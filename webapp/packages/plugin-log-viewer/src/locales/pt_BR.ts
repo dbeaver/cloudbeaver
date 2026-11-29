@@ -15,8 +15,8 @@ export default [
   ['plugin_log_viewer_entry_timestamp', 'Hora'],
   ['plugin_log_viewer_entry_message', 'Mensagem'],
   ['plugin_log_viewer_entry_details', 'Detalhes'],
-  ['plugin_log_viewer_settings_disable', 'Desativar visualizador de logs'],
-  ['plugin_log_viewer_settings_disable_description', 'Desativar a visualização de logs para todos os usuários'],
+  ['plugin_log_viewer_settings_disable', 'Desabilitar visualizador de logs'],
+  ['plugin_log_viewer_settings_disable_description', 'Impedir que os usuários visualizem os logs'],
   ['plugin_log_viewer_settings_max_log_records', 'Número máximo de registros de log'],
   [
     'plugin_log_viewer_settings_max_log_records_description',

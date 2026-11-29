@@ -16,6 +16,6 @@ export default [
     'O nome do script não pode conter os símbolos / : " \\ \' <> | ? * nem começar com um ponto',
   ],
   ['plugin_resource_manager_scripts_save_script_project_restriction_descripion', 'O projeto do script não pode ser diferente do projeto da conexão'],
-  ['plugin_resource_manager_scripts_disable', 'Desativar scripts'],
-  ['plugin_resource_manager_scripts_disable_description', 'Desativar o explorador de scripts para todos os usuários'],
+  ['plugin_resource_manager_scripts_disable', 'Desabilitar scripts'],
+  ['plugin_resource_manager_scripts_disable_description', 'Desabilitar o explorador de scripts para todos os usuários'],
 ];

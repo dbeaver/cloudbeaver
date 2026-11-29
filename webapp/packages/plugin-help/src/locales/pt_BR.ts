@@ -35,11 +35,14 @@ export default [
   ['sql_editor_shortcut_accept_completion', 'Aceitar preenchimento automático'],
   ['sql_editor_shortcut_escape', 'Sair do editor'],
   ['plugin_search_panel_find', 'Localizar'],
-  ['navigation_tree_shortcut_enable_filter', 'Ativar filtragem'],
+  ['navigation_tree_shortcut_enable_filter', 'Habilitar filtragem'],
   ['plugin_help_multi_tab_support_title', 'Várias abas não são compatíveis'],
   [
     'plugin_help_multi_tab_support_description',
-    'Os dados não estão conectados a outras abas do navegador.\n  As abas abertas do aplicativo não serão salvas e provavelmente serão perdidas ao fechar esta aba.\n  Suas configurações locais do aplicativo serão perdidas ao fechar a aba do navegador.\n  Você pode carregar abas e configurações para esta aba',
+    `Os dados não são compartilhados com outras abas do navegador.
+  As abas abertas no aplicativo não serão salvas e provavelmente serão perdidas ao fechar esta aba do navegador.
+  Suas configurações locais do aplicativo serão perdidas ao fechar a aba do navegador.
+  Você pode carregar abas e configurações nesta aba`,
   ],
   ['plugin_help_multi_tab_support_load_settings', 'Carregar abas e configurações'],
 ];
