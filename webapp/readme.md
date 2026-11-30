@@ -115,7 +115,7 @@ To start the local development server, follow these steps:
 
 These steps will launch the frontend in development mode and proxy API requests to your locally running backend, accessible at `http://localhost:8080/`.
 
-# Production build and Vite upgrades
+## Production build and Vite upgrades
 
 Run `yarn bundle` from `packages/product-default`. It generates the GraphQL SDK,
 builds TypeScript project references, and then runs Vite. The application bundle
