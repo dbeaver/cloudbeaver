@@ -7,7 +7,7 @@
  */
 import { indentMore } from '@codemirror/commands';
 
-import { keymap } from '@cloudbeaver/plugin-codemirror6';
+import { EDITOR_INDENT_UNIT, keymap } from '@cloudbeaver/plugin-codemirror6';
 
 export const SQL_EDITOR_TAB_EXTENSION = keymap.of([
   {
@@ -33,7 +33,7 @@ export const SQL_EDITOR_TAB_EXTENSION = keymap.of([
         return indentMore(view);
       }
 
-      view.dispatch(state.replaceSelection('\t'), { scrollIntoView: true, userEvent: 'input' });
+      view.dispatch(state.replaceSelection(EDITOR_INDENT_UNIT), { scrollIntoView: true, userEvent: 'input' });
 
       return true;
     },
