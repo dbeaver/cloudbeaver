@@ -15,7 +15,7 @@ import { DataViewerService } from '../DataViewerService.js';
 import type { IDataViewerPageState } from '../IDataViewerPageState.js';
 import { DataViewerPanel } from './DataViewerPanel.js';
 
-export const DataViewerPanelAccess: ObjectPagePanelComponent<IDataViewerPageState> = observer(function DataViewerPanelAccess(props) {
+export const DataViewerPanelShield: ObjectPagePanelComponent<IDataViewerPageState> = observer(function DataViewerPanelShield(props) {
   const dataViewerService = useService(DataViewerService);
 
   if (!dataViewerService.canReadDataEditor) {

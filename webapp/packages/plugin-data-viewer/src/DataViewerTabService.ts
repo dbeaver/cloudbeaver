@@ -26,7 +26,9 @@ import { DataViewerService } from './DataViewerService.js';
 import { TableViewerStorageService } from './TableViewer/TableViewerStorageService.js';
 
 const DataViewerTab = importLazyComponent(() => import('./DataViewerPage/DataViewerTab.js').then(module => module.DataViewerTab));
-const DataViewerPanel = importLazyComponent(() => import('./DataViewerPage/DataViewerPanelAccess.js').then(module => module.DataViewerPanelAccess));
+const DataViewerPanelShield = importLazyComponent(() =>
+  import('./DataViewerPage/DataViewerPanelShield.js').then(module => module.DataViewerPanelShield),
+);
 
 @injectable(() => [
   NavNodeManagerService,
@@ -58,7 +60,7 @@ export class DataViewerTabService {
       priority: 2,
       order: 2,
       getTabComponent: () => DataViewerTab,
-      getPanelComponent: () => DataViewerPanel,
+      getPanelComponent: () => DataViewerPanelShield,
       onRestore: this.handleTabRestore.bind(this),
       onUnload: this.handleTabClose.bind(this),
       canClose: this.handleTabCanClose.bind(this),
