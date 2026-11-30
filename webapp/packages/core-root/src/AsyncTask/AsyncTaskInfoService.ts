@@ -30,6 +30,7 @@ export class AsyncTaskInfoService extends Disposable {
   private readonly taskIdAliases: Map<string, string>;
   private readonly pendingEvents: Map<string, IBaseAsyncTaskEvent[]>;
   private connection: Subscription | null;
+  private taskEventRetainers = 0;
   private onEventUnsubscribe: Unsubscribe | null;
 
   constructor(
@@ -86,8 +87,31 @@ export class AsyncTaskInfoService extends Disposable {
     this.onEventUnsubscribe?.();
   }
 
+  retainTaskEvents(): Unsubscribe {
+    this.taskEventRetainers++;
+    this.connectTaskEvents();
+
+    let released = false;
+
+    return () => {
+      if (!released) {
+        released = true;
+        this.taskEventRetainers--;
+        this.disconnectTaskEventsIfIdle();
+      }
+    };
+  }
+
   create(getter: () => Promise<AsyncTaskInfo>): AsyncTask {
-    const task = new AsyncTask(getter, this.cancelTask.bind(this));
+    const task = new AsyncTask(async () => {
+      await this.asyncTaskInfoEventHandler.waitUntilReady();
+
+      if (task.cancelled) {
+        throw new Error('Task was cancelled');
+      }
+
+      return getter();
+    }, this.cancelTask.bind(this));
 
     this.tasks.set(task.id, task);
     task.onStatusChange.addHandler(info => {
@@ -110,9 +134,7 @@ export class AsyncTaskInfoService extends Disposable {
       }
     });
 
-    if (this.tasks.size === 1) {
-      this.connection = this.asyncTaskInfoEventHandler.eventsSubject.connect();
-    }
+    this.connectTaskEvents();
 
     return task;
   }
@@ -168,16 +190,24 @@ export class AsyncTaskInfoService extends Disposable {
       this.pendingEvents.delete(task.info.id);
     }
 
-    if (this.tasks.size === 0) {
-      this.connection?.unsubscribe();
-      this.connection = null;
-    }
+    this.disconnectTaskEventsIfIdle();
 
     if (task.info !== null) {
       await this.graphQLService.sdk.getAsyncTaskInfo({
         taskId: task.info.id,
         removeOnFinish: true,
       });
+    }
+  }
+
+  private connectTaskEvents(): void {
+    this.connection ??= this.asyncTaskInfoEventHandler.eventsSubject.connect();
+  }
+
+  private disconnectTaskEventsIfIdle(): void {
+    if (this.tasks.size === 0 && this.taskEventRetainers === 0) {
+      this.connection?.unsubscribe();
+      this.connection = null;
     }
   }
 

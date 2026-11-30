@@ -75,12 +75,18 @@ public class WebSessionEventsFilter {
         }
     }
 
-    public boolean isEventAllowed(WSEvent event) {
+    public boolean isEventAllowed(@NotNull WSEvent event) {
+        return isEventAllowed(event, null);
+    }
+
+    public boolean isEventAllowed(@NotNull WSEvent event, @Nullable Boolean connectionSubscription) {
         if (event.isForceProcessed()) {
             return true;
         }
-        if (!subscribedEventTopics.isEmpty() && !subscribedEventTopics.contains(event.getTopicId())
-        ) {
+        boolean subscribed = connectionSubscription == null
+            ? subscribedEventTopics.isEmpty() || subscribedEventTopics.contains(event.getTopicId())
+            : connectionSubscription;
+        if (!subscribed) {
             return false;
         }
 

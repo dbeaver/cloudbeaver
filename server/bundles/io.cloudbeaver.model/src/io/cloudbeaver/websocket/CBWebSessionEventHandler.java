@@ -18,10 +18,16 @@ package io.cloudbeaver.websocket;
 
 import io.cloudbeaver.model.session.BaseWebSession;
 import org.jkiss.code.NotNull;
+import org.jkiss.code.Nullable;
 import org.jkiss.dbeaver.DBException;
 import org.jkiss.dbeaver.model.websocket.event.WSEvent;
 
 public interface CBWebSessionEventHandler {
+    @Nullable
+    default Boolean getConnectionSubscription(@Nullable String topicId) {
+        return null;
+    }
+
     void handleWebSessionEvent(WSEvent event) throws DBException;
 
     void close();

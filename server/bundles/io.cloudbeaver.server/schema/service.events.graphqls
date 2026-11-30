@@ -24,6 +24,8 @@ enum CBServerEventId {
 
     "Session async task info updated"
     cb_session_task_info_updated @since(version: "24.3.1"),
+    "The task topic was subscribed on the requesting event channel"
+    cb_topic_subscribed @since(version: "26.3.0"),
     "Workspace configuration updated"
     cb_workspace_config_changed @since(version: "25.1.1"),
     "Server notification"
@@ -125,6 +127,15 @@ type CBTopicEvent implements CBClientEvent {
     id: CBClientEventId!
     "topic to subscribe / unsubscribe"
     topicId: CBEventTopic!
+    "For a connection-owned task-topic subscription, a positive decimal ID increasing with each subscribe. Use the same ID to unsubscribe."
+    requestId: ID @since(version: "26.3.0")
+}
+
+"Acknowledgment of a connection-owned task-topic subscription"
+type WSTopicSubscribedEvent implements CBServerEvent @since(version: "26.3.0") {
+    id: CBServerEventId!
+    topicId: CBEventTopic!
+    requestId: ID!
 }
 
 "Project event"
@@ -210,4 +221,3 @@ extend type Query {
 extend type Mutation {
     emptyEventMutation: Boolean
 }
-

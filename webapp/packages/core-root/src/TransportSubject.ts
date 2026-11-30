@@ -6,21 +6,23 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { catchError, EMPTY, Observable, shareReplay, Subject, Subscriber, Subscription, take, throwError } from 'rxjs';
+import { BehaviorSubject, catchError, EMPTY, Observable, shareReplay, Subject, Subscriber, Subscription, take, throwError } from 'rxjs';
 import { webSocket } from 'rxjs/webSocket';
 
 import type { EnvironmentService } from '@cloudbeaver/core-sdk';
-import { GlobalConstants } from '@cloudbeaver/core-utils';
+import { GlobalConstants, uuid } from '@cloudbeaver/core-utils';
 
 import { longPolling } from './longPolling.js';
 
 export class TransportSubject<T> extends Subject<T> {
   readonly ready$: Observable<void>;
+  readonly connected$: Observable<boolean>;
 
   private ws: ReturnType<typeof webSocket<T>>;
   private poll: ReturnType<typeof longPolling<T>>;
 
   private ready: Subject<void>;
+  private readonly connected = new BehaviorSubject(false);
   private active: Subject<T>;
   private output: Subject<T>;
 
@@ -33,6 +35,7 @@ export class TransportSubject<T> extends Subject<T> {
     this.ready = new Subject();
 
     this.ready$ = this.ready.pipe(take(1), shareReplay(1));
+    this.connected$ = this.connected.asObservable();
 
     this.sub = null;
 
@@ -46,8 +49,10 @@ export class TransportSubject<T> extends Subject<T> {
       },
     });
 
+    const pollUrl = new URL(GlobalConstants.absoluteServiceHTTPUrl('events'), window.location.href);
+    pollUrl.searchParams.set('eventChannelId', uuid());
     this.poll = longPolling<T>({
-      url: GlobalConstants.absoluteServiceHTTPUrl('events'),
+      url: pollUrl.href,
       startObserver: { next: () => this.ready.next() },
     });
 
@@ -59,15 +64,15 @@ export class TransportSubject<T> extends Subject<T> {
   }
 
   protected _subscribe(subscriber: Subscriber<T>): Subscription {
-    if (this.output.closed) {
+    if (this.output.isStopped) {
       this.output = new Subject();
     }
+
+    const subscription = this.output.subscribe(subscriber);
 
     if ((!this.sub || this.sub.closed) && !this.closed) {
       this.connect();
     }
-
-    const subscription = this.output.subscribe(subscriber);
 
     return subscription;
   }
@@ -77,10 +82,11 @@ export class TransportSubject<T> extends Subject<T> {
       this.sub.unsubscribe();
     }
 
-    this.sub = this.active
+    const transport = this.active;
+    const subscription = transport
       .pipe(
         catchError(err => {
-          if (this.active === this.ws) {
+          if (transport === this.ws) {
             console.warn('WebSocket failed, switching to polling');
 
             this.switchToPolling();
@@ -93,21 +99,34 @@ export class TransportSubject<T> extends Subject<T> {
       )
       .subscribe({
         next: value => this.output.next(value),
-        error: err => this.output.error(err),
+        error: err => {
+          this.connected.next(false);
+          this.output.error(err);
+        },
         complete: () => {
-          if (this.active === this.ws) {
+          if (transport === this.ws) {
             console.warn('WebSocket closed, switching to polling');
             this.switchToPolling();
 
             return;
           }
 
+          this.connected.next(false);
           this.output.complete();
         },
       });
+
+    if (transport === this.active) {
+      this.sub = subscription;
+
+      if (!subscription.closed) {
+        this.connected.next(true);
+      }
+    }
   }
 
   private switchToPolling(): void {
+    this.connected.next(false);
     this.active = this.poll;
     this.connect();
   }
@@ -119,6 +138,8 @@ export class TransportSubject<T> extends Subject<T> {
     }
 
     this.ready.complete();
+    this.connected.next(false);
+    this.connected.complete();
     this.output.complete();
     super.unsubscribe();
   }

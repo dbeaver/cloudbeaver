@@ -92,13 +92,12 @@ public abstract class BaseWebSession extends AbstractSessionPersistent {
         return workspace;
     }
 
-    public void addSessionEvent(WSEvent event) {
-        boolean eventAllowedByFilter = eventsFilter.isEventAllowed(event);
-        if (!eventAllowedByFilter) {
-            return;
-        }
+    public void addSessionEvent(@NotNull WSEvent event) {
         synchronized (sessionEventHandlers) {
             for (CBWebSessionEventHandler eventHandler : sessionEventHandlers) {
+                if (!eventsFilter.isEventAllowed(event, eventHandler.getConnectionSubscription(event.getTopicId()))) {
+                    continue;
+                }
                 try {
                     eventHandler.handleWebSessionEvent(event);
                 } catch (DBException e) {

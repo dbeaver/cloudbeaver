@@ -32,6 +32,8 @@
 
 
     <extension point="org.jkiss.dbeaver.ws.event">
+        <event topicId="cb_session_task" id="cb_topic_subscribed"
+               class="io.cloudbeaver.websocket.WSTopicSubscribedEvent"/>
         <event topicId="cb_session_task" id="cb_session_task_info_updated"
                class="io.cloudbeaver.websocket.event.task.WSSessionTaskInfoEvent"/>
 

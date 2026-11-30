@@ -27,6 +27,7 @@ import org.jkiss.dbeaver.model.websocket.event.session.WSAccessTokenExpiredEvent
 import org.jkiss.dbeaver.model.websocket.event.session.WSSocketConnectedEvent;
 
 import java.time.Duration;
+import java.util.function.Consumer;
 
 public class CBEventsWebSocket extends CBAbstractWebSocket implements CBWebSessionEventHandler {
     private static final Log log = Log.getLog(CBEventsWebSocket.class);
@@ -34,7 +35,7 @@ public class CBEventsWebSocket extends CBAbstractWebSocket implements CBWebSessi
     @Nullable
     private volatile BaseWebSession webSession;
     @Nullable
-    private FromUserEventHandler eventProcessor;
+    private volatile FromUserEventHandler eventProcessor;
     @Nullable
     private WebSocketPingPongCallback pingPongCallback;
 
@@ -52,15 +53,14 @@ public class CBEventsWebSocket extends CBAbstractWebSocket implements CBWebSessi
                 close();
                 return;
             }
-            this.webSession.addEventHandler(this);
-            handleEvent(new WSSocketConnectedEvent(webSession.getApplication().getApplicationRunId()));
-            log.debug("EventWebSocket connected to the " + webSession.getSessionId() + " session");
-
             session.setMaxIdleTimeout(Duration.ofMinutes(5).toMillis());
-            this.eventProcessor = new FromUserEventHandler(webSession);
+            this.eventProcessor = new FromUserEventHandler(webSession, this::handleWebSessionEvent);
+            this.webSession.addEventHandler(this);
             session.addMessageHandler(String.class, eventProcessor);
             this.pingPongCallback = new WebSocketPingPongCallback(webSession);
             session.addMessageHandler(PongMessage.class, pingPongCallback);
+            handleEvent(new WSSocketConnectedEvent(webSession.getApplication().getApplicationRunId()));
+            log.debug("EventWebSocket connected to the " + webSession.getSessionId() + " session");
 
             CBJettyWebSocketManager.registerWebSocket(webSession.getSessionId(), this);
         }
@@ -84,8 +84,8 @@ public class CBEventsWebSocket extends CBAbstractWebSocket implements CBWebSessi
 
     private static class FromUserEventHandler extends CBClientEventProcessor implements MessageHandler.Whole<String> {
 
-        private FromUserEventHandler(@NotNull BaseWebSession webSession) {
-            super(webSession);
+        private FromUserEventHandler(@NotNull BaseWebSession webSession, @NotNull Consumer<WSEvent> reply) {
+            super(webSession, reply);
         }
 
         @Override
@@ -101,6 +101,13 @@ public class CBEventsWebSocket extends CBAbstractWebSocket implements CBWebSessi
         if (webSession != null) {
             this.webSession.removeEventHandler(this);
         }
+    }
+
+    @Override
+    @Nullable
+    public Boolean getConnectionSubscription(@Nullable String topicId) {
+        var processor = eventProcessor;
+        return processor == null ? null : processor.getConnectionSubscription(topicId);
     }
 
     @Override

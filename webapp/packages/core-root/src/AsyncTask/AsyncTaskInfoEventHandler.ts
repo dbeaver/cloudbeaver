@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -13,11 +13,15 @@ import { type ISessionEvent, type SessionEventId, SessionEventSource, SessionEve
 
 @injectable(() => [SessionEventSource])
 export class AsyncTaskInfoEventHandler extends TopicEventHandler<WsAsyncTaskInfo, ISessionEvent, SessionEventId, SessionEventTopic> {
+  readonly waitUntilReady: () => Promise<void>;
+
   constructor(sessionEventSource: SessionEventSource) {
-    super(SessionEventTopic.CbSessionTask, sessionEventSource);
+    const topic = sessionEventSource.confirmedTopic(SessionEventTopic.CbSessionTask);
+    super(SessionEventTopic.CbSessionTask, sessionEventSource, topic.events$);
+    this.waitUntilReady = topic.waitUntilReady;
   }
 
-  map(event: any): WsAsyncTaskInfo {
-    return event;
+  map(event: ISessionEvent): WsAsyncTaskInfo {
+    return event as unknown as WsAsyncTaskInfo;
   }
 }

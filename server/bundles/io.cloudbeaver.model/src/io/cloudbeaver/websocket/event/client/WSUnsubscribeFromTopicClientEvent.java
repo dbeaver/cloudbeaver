@@ -1,6 +1,6 @@
 /*
  * DBeaver - Universal Database Manager
- * Copyright (C) 2010-2024 DBeaver Corp and others
+ * Copyright (C) 2010-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +16,8 @@
  */
 package io.cloudbeaver.websocket.event.client;
 
+import org.jkiss.code.NotNull;
+import org.jkiss.code.Nullable;
 import org.jkiss.dbeaver.model.websocket.event.WSClientEvent;
 
 /**
@@ -24,7 +26,20 @@ import org.jkiss.dbeaver.model.websocket.event.WSClientEvent;
 public class WSUnsubscribeFromTopicClientEvent extends WSClientEvent {
     public static final String ID = "cb_client_topic_unsubscribe";
 
-    public WSUnsubscribeFromTopicClientEvent(String topicId) {
+    @Nullable
+    private final String requestId;
+
+    public WSUnsubscribeFromTopicClientEvent(@NotNull String topicId) {
+        this(topicId, null);
+    }
+
+    public WSUnsubscribeFromTopicClientEvent(@NotNull String topicId, @Nullable String requestId) {
         super(ID, topicId);
+        this.requestId = requestId;
+    }
+
+    @Nullable
+    public String getRequestId() {
+        return requestId;
     }
 }
