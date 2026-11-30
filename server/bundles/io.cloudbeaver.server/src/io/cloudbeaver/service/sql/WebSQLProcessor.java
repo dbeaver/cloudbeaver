@@ -331,10 +331,24 @@ public class WebSQLProcessor implements WebSessionProvider {
                                 if (asyncTask.isUserCancellationRequested()) {
                                     throw new UserCancelledException();
                                 }
-                                boolean hasResultSet;
                                 try {
-                                    hasResultSet = dbStat.executeStatement();
-                                } catch (DBCException e) {
+                                    boolean hasResultSet = dbStat.executeStatement();
+                                    // Wait SqlLogStateJob, if its starts
+                                    if (sqlOutputLogReaderJob != null) {
+                                        sqlOutputLogReaderJob.join();
+                                    }
+                                    fillQueryResults(
+                                        contextInfo,
+                                        dataContainer,
+                                        dbStat,
+                                        hasResultSet,
+                                        executeInfo,
+                                        webDataFilter,
+                                        dataFilter,
+                                        dataFormat,
+                                        sqlElement.getOriginalText()
+                                    );
+                                } catch (DBException e) {
                                     if (asyncTask.isUserCancellationRequested()
                                         && DBExecUtils.isExecutionCanceled(session.getDataSource(), e)) {
                                         throw new UserCancelledException();
@@ -342,21 +356,6 @@ public class WebSQLProcessor implements WebSessionProvider {
                                     throw e;
                                 }
 
-                                // Wait SqlLogStateJob, if its starts
-                                if (sqlOutputLogReaderJob != null) {
-                                    sqlOutputLogReaderJob.join();
-                                }
-                                fillQueryResults(
-                                    contextInfo,
-                                    dataContainer,
-                                    dbStat,
-                                    hasResultSet,
-                                    executeInfo,
-                                    webDataFilter,
-                                    dataFilter,
-                                    dataFormat,
-                                    sqlElement.getOriginalText()
-                                );
                             }
                         }
                     } catch (UserCancelledException e) {

@@ -27,6 +27,8 @@ import org.jkiss.code.NotNull;
 import org.jkiss.dbeaver.model.DBUtils;
 import org.jkiss.dbeaver.model.exec.DBCException;
 import org.jkiss.dbeaver.model.exec.DBCExecutionContext;
+import org.jkiss.dbeaver.model.exec.DBCResultSet;
+import org.jkiss.dbeaver.model.exec.DBCResultSetMetaData;
 import org.jkiss.dbeaver.model.exec.DBCSession;
 import org.jkiss.dbeaver.model.exec.DBCStatement;
 import org.jkiss.dbeaver.model.sql.SQLState;
@@ -66,7 +68,26 @@ public class WebSQLCancellationTest extends CloudbeaverDBTest {
 
     @Test
     public void cancelledQueryPublishesResultsOnlyAfterExecutionStops() throws Exception {
-        assertCancellationResult(executeFailingStatement(new SQLException("Operation cancelled", SQLState.SQL_HY008.getCode()), true));
+        assertCancellationResult(executeFailingQuery(new SQLException("Operation cancelled", SQLState.SQL_HY008.getCode()), true, false));
+    }
+
+    @Test
+    public void explicitlyCancelledRowFetchReturnsCancellationResult() throws Exception {
+        assertCancellationResult(executeFailingQuery(new SQLException("Operation cancelled", SQLState.SQL_HY008.getCode()), true, true));
+    }
+
+    @ParameterizedTest
+    @MethodSource("fetchFailures")
+    public void genuineRowFetchFailuresRemainErrors(SQLException failure, boolean cancel) throws Exception {
+        Assertions.assertNotNull(executeFailingQuery(failure, cancel, true).get("error"));
+    }
+
+    private static Stream<Arguments> fetchFailures() {
+        return Stream.of(
+            Arguments.of(new SQLException("Operation cancelled", SQLState.SQL_HY008.getCode()), false),
+            Arguments.of(new SQLException("Error reading rows", "22000"), true),
+            Arguments.of(new SQLTimeoutException("JDBC query timeout"), true)
+        );
     }
 
     @Test
@@ -191,7 +212,7 @@ public class WebSQLCancellationTest extends CloudbeaverDBTest {
     @ParameterizedTest
     @MethodSource("queryFailures")
     public void genuineFailuresRemainErrors(SQLException failure, boolean cancel) throws Exception {
-        Map<String, Object> info = executeFailingStatement(failure, cancel);
+        Map<String, Object> info = executeFailingQuery(failure, cancel, false);
         Assertions.assertNotNull(info.get("error"));
     }
 
@@ -205,7 +226,7 @@ public class WebSQLCancellationTest extends CloudbeaverDBTest {
     }
 
     @NotNull
-    private Map<String, Object> executeFailingStatement(@NotNull SQLException failure, boolean cancel) throws Exception {
+    private Map<String, Object> executeFailingQuery(@NotNull SQLException failure, boolean cancel, boolean failOnFetch) throws Exception {
         var entered = new CountDownLatch(1);
         var resume = new CountDownLatch(1);
         DBCExecutionContext executionContext = createExecutionContext();
@@ -214,11 +235,26 @@ public class WebSQLCancellationTest extends CloudbeaverDBTest {
         DBCStatement statement = session.prepareStatement(
             null, "SELECT 1", false, false, false
         );
-        Mockito.when(statement.executeStatement()).thenAnswer(invocation -> {
-            entered.countDown();
-            Assertions.assertTrue(resume.await(10, TimeUnit.SECONDS));
-            throw new DBCException(failure.getMessage(), failure);
-        });
+        if (failOnFetch) {
+            DBCResultSet resultSet = Mockito.mock(DBCResultSet.class);
+            DBCResultSetMetaData metadata = Mockito.mock(DBCResultSetMetaData.class);
+            Mockito.when(metadata.getAttributes()).thenReturn(List.of());
+            Mockito.when(resultSet.getMeta()).thenReturn(metadata);
+            Mockito.when(resultSet.getSourceStatement()).thenReturn(statement);
+            Mockito.when(statement.executeStatement()).thenReturn(true);
+            Mockito.when(statement.openResultSet()).thenReturn(resultSet);
+            Mockito.when(resultSet.nextRow()).thenAnswer(invocation -> {
+                entered.countDown();
+                Assertions.assertTrue(resume.await(10, TimeUnit.SECONDS));
+                throw new DBCException(failure.getMessage(), failure);
+            });
+        } else {
+            Mockito.when(statement.executeStatement()).thenAnswer(invocation -> {
+                entered.countDown();
+                Assertions.assertTrue(resume.await(10, TimeUnit.SECONDS));
+                throw new DBCException(failure.getMessage(), failure);
+            });
+        }
         WebSQLProcessor processor = Mockito.spy(WebServiceBindingSQL.getSQLProcessor(webConnectionInfo));
         WebSQLContextInfo context = mockSqlContext(processor, executionContext, new CountDownLatch(0));
         var task = WebSQLUtils.createAsyncTaskExecuteSqlQuery(webSession, context, "SELECT 1", null, null, null, false, false);
