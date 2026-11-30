@@ -19,7 +19,6 @@ export const SQL_EDITOR_TAB_EXTENSION = keymap.of([
         return false;
       }
 
-      // Like Desktop, indent only if the selection covers a whole line or crosses a line break.
       const indentLines = state.selection.ranges.some(range => {
         if (range.empty) {
           return false;
