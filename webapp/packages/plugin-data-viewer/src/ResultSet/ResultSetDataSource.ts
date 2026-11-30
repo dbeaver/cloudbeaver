@@ -11,7 +11,7 @@ import type { IConnectionExecutionContext, IConnectionExecutionContextInfo } fro
 import type { IServiceProvider } from '@cloudbeaver/core-di';
 import type { ITask } from '@cloudbeaver/core-executor';
 import { type AsyncTask, AsyncTaskInfoService } from '@cloudbeaver/core-root';
-import type { GraphQLService, ResultDataFormat, SqlExecuteInfo, SqlRowIdentifier, SqlRowIdentifierState } from '@cloudbeaver/core-sdk';
+import type { GraphQLService, ResultDataFormat, SqlRowIdentifier, SqlRowIdentifierState } from '@cloudbeaver/core-sdk';
 
 import { DatabaseDataSource } from '../DatabaseDataModel/DatabaseDataSource.js';
 import { type IDatabaseDataOptions } from '../DatabaseDataModel/IDatabaseDataOptions.js';
@@ -43,6 +43,10 @@ import { ResultSetReferencesAction } from '../DatabaseDataModel/Actions/ResultSe
 export interface IRowIdentifierInfo {
   state: SqlRowIdentifierState | null;
   identifier: SqlRowIdentifier | null;
+}
+
+export interface IResultReadResponse {
+  results: readonly { resultSet?: { id: string } | null }[];
 }
 
 export abstract class ResultSetDataSource<TOptions extends IDatabaseDataOptions = IDatabaseDataOptions> extends DatabaseDataSource<
@@ -161,16 +165,21 @@ export abstract class ResultSetDataSource<TOptions extends IDatabaseDataOptions 
   }
 
   /** Read another format of an open result without replacing the source's current data. */
-  readResultInFormat(result: IDatabaseResultSet, format: ResultDataFormat): ITask<SqlExecuteInfo> | null;
+  readResultInFormat<TResult extends IResultReadResponse>(
+    result: IDatabaseResultSet,
+    format: ResultDataFormat,
+    readTaskResult: (taskId: string) => Promise<TResult>,
+  ): ITask<TResult> | null;
   readResultInFormat(): null {
     return null;
   }
 
-  protected runResultRead(
+  protected runResultRead<TResult extends IResultReadResponse>(
     executionContext: IConnectionExecutionContext,
     sourceResult: IDatabaseResultSet,
     createTask: () => AsyncTask | Promise<AsyncTask>,
-  ): ITask<SqlExecuteInfo> {
+    readTaskResult: (taskId: string) => Promise<TResult>,
+  ): ITask<TResult> {
     let activeTask: AsyncTask | undefined;
     let cancelled = false;
 
@@ -185,7 +194,7 @@ export abstract class ResultSetDataSource<TOptions extends IDatabaseDataOptions 
           }
 
           const info = await this.asyncTaskInfoService.run(task);
-          const { result } = await this.graphQLService.sdk.getSqlExecuteTaskResults({ taskId: info.id });
+          const result = await readTaskResult(info.id);
 
           for (const item of result.results) {
             const id = item.resultSet?.id;

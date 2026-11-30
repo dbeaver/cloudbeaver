@@ -35,6 +35,7 @@ import {
   type IDatabaseDataOptions,
   type IDatabaseResultSet,
   type IRequestInfo,
+  type IResultReadResponse,
   type IResultSetBlobValue,
   ResultSetDataSource,
   ResultSetEditAction,
@@ -270,7 +271,11 @@ export class QueryDataSource<TOptions extends IDataQueryOptions = IDataQueryOpti
     }
   }
 
-  override readResultInFormat(result: IDatabaseResultSet, format: ResultDataFormat): ITask<SqlExecuteInfo> | null {
+  override readResultInFormat<TResult extends IResultReadResponse>(
+    result: IDatabaseResultSet,
+    format: ResultDataFormat,
+    readTaskResult: (taskId: string) => Promise<TResult>,
+  ): ITask<TResult> | null {
     const executionContext = this.executionContext;
     const context = executionContext?.context;
     const options = this.prevOptions;
@@ -282,8 +287,11 @@ export class QueryDataSource<TOptions extends IDataQueryOptions = IDataQueryOpti
 
     const limit = this.count;
 
-    return this.runResultRead(executionContext, result, () =>
-      this.asyncTaskInfoService.create(() => this.executeQuery(context, options, resultId, limit, format)),
+    return this.runResultRead(
+      executionContext,
+      result,
+      () => this.asyncTaskInfoService.create(() => this.executeQuery(context, options, resultId, limit, format)),
+      readTaskResult,
     );
   }
 

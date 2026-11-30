@@ -71,7 +71,6 @@ public class WebSQLQueryResultSet {
         this.availableReadFormats = availableReadFormats;
     }
 
-    @Property
     @Nullable
     public Object getTimeSeriesData() {
         return timeSeriesData;

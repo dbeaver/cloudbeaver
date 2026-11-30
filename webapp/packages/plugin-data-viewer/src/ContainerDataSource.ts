@@ -25,7 +25,7 @@ import type { IResultSetBlobValue } from './DatabaseDataModel/Actions/ResultSet/
 import { ResultSetEditAction } from './DatabaseDataModel/Actions/ResultSet/ResultSetEditAction.js';
 import type { IDatabaseDataOptions } from './DatabaseDataModel/IDatabaseDataOptions.js';
 import type { IDatabaseResultSet } from './DatabaseDataModel/IDatabaseResultSet.js';
-import { ResultSetDataSource } from './ResultSet/ResultSetDataSource.js';
+import { type IResultReadResponse, ResultSetDataSource } from './ResultSet/ResultSetDataSource.js';
 import { DatabaseDataFeature } from './DatabaseDataModel/IDatabaseDataSource.js';
 
 export interface IDataContainerOptions extends IDatabaseDataOptions {
@@ -108,7 +108,11 @@ export class ContainerDataSource<TOptions extends IDataContainerOptions = IDataC
     }
   }
 
-  override readResultInFormat(result: IDatabaseResultSet, format: ResultDataFormat): ITask<SqlExecuteInfo> | null {
+  override readResultInFormat<TResult extends IResultReadResponse>(
+    result: IDatabaseResultSet,
+    format: ResultDataFormat,
+    readTaskResult: (taskId: string) => Promise<TResult>,
+  ): ITask<TResult> | null {
     const executionContext = this.executionContext;
     const context = executionContext?.context;
 
@@ -116,7 +120,7 @@ export class ContainerDataSource<TOptions extends IDataContainerOptions = IDataC
       return null;
     }
 
-    return this.runResultRead(executionContext, result, () => this.getRequestTask([result], context, format));
+    return this.runResultRead(executionContext, result, () => this.getRequestTask([result], context, format), readTaskResult);
   }
 
   async save(prevResults: IDatabaseResultSet[]): Promise<IDatabaseResultSet[]> {
