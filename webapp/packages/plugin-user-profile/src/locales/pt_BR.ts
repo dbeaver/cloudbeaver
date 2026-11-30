@@ -9,7 +9,6 @@
 export default [
   ['plugin_user_profile_account_title', 'Conta'],
   ['plugin_user_profile_menu', 'Perfil'],
-  ['plugin_user_profile_info', 'Informações'],
   ['plugin_user_profile_info_id', 'ID do usuário'],
   ['plugin_user_profile_info_displayName', 'Nome de exibição'],
   ['plugin_user_profile_auth_providers', 'Provedores de autenticação'],
