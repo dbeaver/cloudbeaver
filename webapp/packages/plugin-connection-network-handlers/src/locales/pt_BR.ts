@@ -9,7 +9,7 @@
 export default [
   ['plugin_connection_network_handlers_ssh_tunnel_title', 'Túnel SSH'],
   ['plugin_connection_network_handlers_ssh_test', 'Testar túnel'],
-  ['plugin_connection_network_handlers_connection_ssl_enable', 'Ativar SSL'],
+  ['plugin_connection_network_handlers_connection_ssl_enable', 'Habilitar SSL'],
   ['plugin_connection_network_handlers_connection_ssl_optional', 'Todos os parâmetros SSL são opcionais.'],
   [
     'plugin_connection_network_handlers_connection_ssl_description',
