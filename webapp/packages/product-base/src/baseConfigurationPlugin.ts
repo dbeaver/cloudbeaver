@@ -49,7 +49,6 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
       enforce: 'pre',
       config(config) {
         return {
-          ...config,
           root: 'src',
           define: {
             ...config.define,
@@ -87,7 +86,6 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
             },
           },
           build: {
-            ...config.build,
             outDir: '../lib',
             minify: isProduction,
             emptyOutDir: true,
@@ -99,10 +97,10 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
             URLs to avoid extra http requests. Set to 0 to disable inlining altogether. */
             assetsInlineLimit: 0,
 
-            rollupOptions: {
-              ...config.build?.rollupOptions,
+            rolldownOptions: {
+              ...config.build?.rolldownOptions,
               input: {
-                ...(config.build?.rollupOptions?.input as Record<string, string>),
+                ...(config.build?.rolldownOptions?.input as Record<string, string>),
                 main: 'src/index.html',
                 sso: 'src/sso.html',
                 ssoError: 'src/ssoError.html',
