@@ -8,8 +8,8 @@
 
 export default [
   ['core_authentication_auth_settings_group', 'Autenticação'],
-  ['settings_authentication_disable_anonymous_access_name', 'Desativar acesso anônimo'],
-  ['settings_authentication_disable_anonymous_access_description', 'Desativar a função de acesso anônimo'],
+  ['settings_authentication_disable_anonymous_access_name', 'Desabilitar acesso anônimo'],
+  ['settings_authentication_disable_anonymous_access_description', 'Impedir o acesso de usuários anônimos'],
   ['core_authentication_password_policy_min_length', 'A senha deve ter pelo menos {arg:min} caracteres'],
   ['core_authentication_password_policy_upper_lower_case', 'A senha deve conter letras maiúsculas e minúsculas'],
   ['core_authentication_password_policy_min_digits', 'A senha deve conter pelo menos {arg:min} dígitos'],

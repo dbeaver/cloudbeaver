@@ -42,7 +42,7 @@ export default [
   ['plugin_ai_device_open_provider', 'Abrir página de autorização de {arg:provider}'],
   [
     'plugin_ai_device_instructions',
-    'Insira este código na página do fornecedor e aprove o acesso. Mantenha esta janela aberta durante a conexão. Fechá-la cancela a tentativa.',
+    'Insira este código na página do provedor e autorize o acesso. Mantenha esta janela aberta durante a conexão. Fechá-la cancela a tentativa.',
   ],
   ['plugin_ai_device_waiting', 'Aguardando autorização da conta…'],
   ['plugin_ai_device_expiration', 'Este código é válido por até {arg:minutes} minutos.'],

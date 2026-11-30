@@ -7,18 +7,12 @@
  */
 
 export default [
-  ['data_editor_public_settings_disable_edit_name', 'Desativar edição'],
-  ['data_editor_public_settings_disable_edit_description', 'Desativar a edição de dados no editor de dados para usuários não administradores'],
-  ['data_editor_public_settings_disable_data_copy_name', 'Desativar cópia'],
-  ['data_editor_public_settings_disable_data_copy_description', 'Desativar a cópia de dados no editor de dados para usuários não administradores'],
-  ['data_editor_public_settings_disable_data_export_name', 'Desativar exportação'],
-  [
-    'data_editor_public_settings_disable_data_export_description',
-    'Desativar a exportação de dados no editor de dados para usuários não administradores',
-  ],
-  ['data_editor_public_settings_disable_data_import_name', 'Desativar importação'],
-  [
-    'data_editor_public_settings_disable_data_import_description',
-    'Desativar a importação de dados no editor de dados para usuários não administradores',
-  ],
+  ['data_editor_public_settings_disable_edit_name', 'Desabilitar edição'],
+  ['data_editor_public_settings_disable_edit_description', 'Impedir que usuários não administradores editem dados no editor de dados'],
+  ['data_editor_public_settings_disable_data_copy_name', 'Desabilitar cópia'],
+  ['data_editor_public_settings_disable_data_copy_description', 'Impedir que usuários não administradores copiem dados no editor de dados'],
+  ['data_editor_public_settings_disable_data_export_name', 'Desabilitar exportação'],
+  ['data_editor_public_settings_disable_data_export_description', 'Impedir que usuários não administradores exportem dados no editor de dados'],
+  ['data_editor_public_settings_disable_data_import_name', 'Desabilitar importação'],
+  ['data_editor_public_settings_disable_data_import_description', 'Impedir que usuários não administradores importem dados no editor de dados'],
 ];
