@@ -5,9 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { indentMore } from '@codemirror/commands';
-
-import { EDITOR_INDENT_UNIT, keymap } from '@cloudbeaver/plugin-codemirror6';
+import { EDITOR_INDENT_UNIT, indentMore, keymap } from '@cloudbeaver/plugin-codemirror6';
 
 export const SQL_EDITOR_TAB_EXTENSION = keymap.of([
   {

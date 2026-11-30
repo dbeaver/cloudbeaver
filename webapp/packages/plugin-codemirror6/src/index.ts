@@ -26,7 +26,7 @@ export * from '@codemirror/state';
 export * from '@codemirror/autocomplete';
 export * from './highlightNewLine.js';
 
-export { history } from '@codemirror/commands';
+export { history, indentMore } from '@codemirror/commands';
 export { html as HTML_EDITOR } from '@codemirror/lang-html';
 export { javascript as JAVASCRIPT_EDITOR } from '@codemirror/lang-javascript';
 export { json as JSON_EDITOR, jsonParseLinter } from '@codemirror/lang-json';
