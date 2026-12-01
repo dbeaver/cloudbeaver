@@ -8,7 +8,7 @@
     "packages/*"
   ],
   "resolutions": {
-    "cross-spawn": ">=7.1.0",
+    "cross-spawn": ">=7.1.0 <8",
     "@fastify/busboy": ">=3.2.1",
     "probe-image-size": ">=7.4.0",
     "lodash": ">4.17.23",
