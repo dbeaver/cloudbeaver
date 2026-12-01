@@ -31,10 +31,8 @@ export const AIChatFunctionFormatter = observer<Props>(function AIChatFunctionFo
   if (message.functionResult.type !== AiFunctionType.Action) {
     const func = aiChatFunctionRegistryService.getFunction(message.functionCall.functionName);
     const name = func?.name || message.functionCall.functionName;
-    const value = message.functionResult.value;
-    const hasContent = Array.isArray(value?.data?.content) && typeof value?.text === 'string';
-    const displayValue = hasContent ? value.text : value;
-    const resultValue = typeof displayValue === 'string' ? displayValue : JSON.stringify(displayValue, null, 2);
+    const resultValue =
+      typeof message.functionResult.value === 'string' ? message.functionResult.value : JSON.stringify(message.functionResult.value);
 
     return (
       <div className="tw:my-2">
@@ -42,7 +40,7 @@ export const AIChatFunctionFormatter = observer<Props>(function AIChatFunctionFo
           className="tw:!p-0"
           label={
             <div className="tw:text-sm tw:flex tw:items-center tw:gap-2 tw:text-(--theme-text-hint-on-light) tw:truncate">
-              <span className="tw:text-xs">{hasContent && value.data.isError ? '✗' : '✓'}</span>
+              <span className="tw:text-xs">✓</span>
               <span className="tw:truncate" title={func?.description}>
                 {name}
               </span>
@@ -52,7 +50,9 @@ export const AIChatFunctionFormatter = observer<Props>(function AIChatFunctionFo
           <AIChatFunctionCalls calls={[message.functionCall]}>
             <div className="tw:flex tw:flex-col tw:gap-1 tw:pt-2 tw:text-(--theme-text-hint-on-light)">
               <div className="tw:uppercase tw:text-xs tw:tracking-wider tw:mb-1">{translate('plugin_ai_chat_function_result')}</div>
-              <div className="tw:max-h-80 tw:overflow-auto tw:whitespace-pre-wrap tw:break-words tw:text-xs">{resultValue}</div>
+              <div title={resultValue} className="tw:break-all tw:line-clamp-3 tw:text-xs">
+                {resultValue}
+              </div>
             </div>
           </AIChatFunctionCalls>
         </Expandable>
