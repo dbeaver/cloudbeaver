@@ -56,6 +56,9 @@
       "path": "../core-storage"
     },
     {
+      "path": "../core-ui"
+    },
+    {
       "path": "../core-utils"
     }
   ],

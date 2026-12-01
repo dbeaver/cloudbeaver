@@ -2,7 +2,7 @@
 <?pde version="3.5"?>
 
 <product name="CloudBeaver Community" uid="io.cloudbeaver.product" id="io.cloudbeaver.product.ce.product"
-    application="io.cloudbeaver.product.ce.application" version="24.3.2.qualifier" useFeatures="true"
+    application="io.cloudbeaver.product.ce.application" version="26.3.1.qualifier" useFeatures="true"
     includeLaunchers="false">
 
     <configIni use="default">
@@ -33,7 +33,6 @@
             --add-opens=java.base/sun.security.util=ALL-UNNAMED
             --add-opens=java.security.jgss/sun.security.jgss=ALL-UNNAMED
             --add-opens=java.security.jgss/sun.security.krb5=ALL-UNNAMED
-            --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED
             --add-opens=java.sql/java.sql=ALL-UNNAMED
         </vmArgs>
         <vmArgsMac></vmArgsMac>

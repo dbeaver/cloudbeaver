@@ -57,6 +57,9 @@
       "path": "../core-utils"
     },
     {
+      "path": "../plugin-administration"
+    },
+    {
       "path": "../plugin-ai"
     },
     {
