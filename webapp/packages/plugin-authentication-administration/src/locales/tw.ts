@@ -15,7 +15,10 @@ export default [
   ['authentication_administration_providers_available', '可用'],
   ['authentication_administration_providers_empty', '沒有符合篩選條件的提供者'],
   ['authentication_administration_providers_built_in', '內建'],
-  ['authentication_administration_providers_required_features', '若要使用此提供者，請在「伺服器設定 → 功能」中啟用下列服務：{arg:features}'],
+  [
+    'authentication_administration_providers_required_features',
+    '若要使用此提供者，請在「{arg:serverConfiguration} → {arg:featuresTab}」中啟用下列服務：{arg:features}',
+  ],
   ['plugin_authentication_administration_team_grant_manual', '管理員'],
   ['plugin_authentication_administration_team_grant_provider', '驗證提供者'],
   ['plugin_authentication_administration_team_grant_default', '預設團隊'],

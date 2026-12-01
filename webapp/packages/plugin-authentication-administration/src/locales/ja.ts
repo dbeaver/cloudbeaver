@@ -17,7 +17,7 @@ export default [
   ['authentication_administration_providers_built_in', '組み込み'],
   [
     'authentication_administration_providers_required_features',
-    'このプロバイダーを使用するには、サーバー設定 → 機能で次のサービスを有効にしてください: {arg:features}',
+    'このプロバイダーを使用するには、{arg:serverConfiguration} → {arg:featuresTab}で次のサービスを有効にしてください: {arg:features}',
   ],
   ['plugin_authentication_administration_team_grant_manual', '管理者'],
   ['plugin_authentication_administration_team_grant_provider', '認証プロバイダー'],

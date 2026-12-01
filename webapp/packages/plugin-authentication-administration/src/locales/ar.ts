@@ -17,7 +17,7 @@ export default [
   ['authentication_administration_providers_built_in', 'مدمج'],
   [
     'authentication_administration_providers_required_features',
-    'لاستخدام هذا المزود، فعّل الخدمات التالية ضمن إعداد الخادم ← الميزات: {arg:features}',
+    'لاستخدام هذا المزود، فعّل الخدمات التالية ضمن {arg:serverConfiguration} ← {arg:featuresTab}: {arg:features}',
   ],
   ['plugin_authentication_administration_team_grant_manual', 'مسؤول'],
   ['plugin_authentication_administration_team_grant_provider', 'مزود المصادقة'],

@@ -17,7 +17,7 @@ export default [
   ['authentication_administration_providers_built_in', 'Încorporat'],
   [
     'authentication_administration_providers_required_features',
-    'Pentru a utiliza acest furnizor, activează următoarele servicii în Configurarea serverului → Funcționalități: {arg:features}',
+    'Pentru a utiliza acest furnizor, activează următoarele servicii în {arg:serverConfiguration} → {arg:featuresTab}: {arg:features}',
   ],
   ['plugin_authentication_administration_team_grant_manual', 'Administrator'],
   ['plugin_authentication_administration_team_grant_provider', 'Furnizor de autentificare'],

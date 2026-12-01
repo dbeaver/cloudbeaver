@@ -17,7 +17,7 @@ export default [
   ['authentication_administration_providers_built_in', 'Вбудований'],
   [
     'authentication_administration_providers_required_features',
-    'Щоб використовувати цього постачальника, увімкніть такі служби в розділі «Конфігурація сервера → Можливості»: {arg:features}',
+    'Щоб використовувати цього постачальника, увімкніть такі служби в розділі «{arg:serverConfiguration} → {arg:featuresTab}»: {arg:features}',
   ],
   ['plugin_authentication_administration_team_grant_manual', 'Адміністратор'],
   ['plugin_authentication_administration_team_grant_provider', 'Постачальник автентифікації'],

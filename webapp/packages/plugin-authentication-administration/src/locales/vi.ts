@@ -9,7 +9,7 @@ export default [
   ['authentication_administration_providers_built_in', 'Tích hợp sẵn'],
   [
     'authentication_administration_providers_required_features',
-    'Để sử dụng nhà cung cấp này, hãy bật các dịch vụ sau trong Cấu hình Server → Tính năng: {arg:features}',
+    'Để sử dụng nhà cung cấp này, hãy bật các dịch vụ sau trong {arg:serverConfiguration} → {arg:featuresTab}: {arg:features}',
   ],
   ['plugin_authentication_administration_team_grant_manual', 'Quản trị viên'],
   ['plugin_authentication_administration_team_grant_provider', 'Nhà cung cấp xác thực'],

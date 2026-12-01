@@ -17,7 +17,7 @@ export default [
   ['authentication_administration_providers_built_in', 'Integrado'],
   [
     'authentication_administration_providers_required_features',
-    'Para usar este proveedor, active los siguientes servicios en Configuración del servidor → Funciones: {arg:features}',
+    'Para usar este proveedor, active los siguientes servicios en {arg:serverConfiguration} → {arg:featuresTab}: {arg:features}',
   ],
   ['plugin_authentication_administration_team_grant_manual', 'Administrador'],
   ['plugin_authentication_administration_team_grant_provider', 'Proveedor de autenticación'],

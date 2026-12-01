@@ -9,7 +9,7 @@ export default [
   ['authentication_administration_providers_built_in', 'Встроенный'],
   [
     'authentication_administration_providers_required_features',
-    'Чтобы использовать этого провайдера, включите следующие сервисы в разделе «Настройки сервера → Возможности»: {arg:features}',
+    'Чтобы использовать этого провайдера, включите следующие сервисы в разделе «{arg:serverConfiguration} → {arg:featuresTab}»: {arg:features}',
   ],
   ['plugin_authentication_administration_team_grant_manual', 'Администратор'],
   ['plugin_authentication_administration_team_grant_provider', 'Провайдер аутентификации'],
