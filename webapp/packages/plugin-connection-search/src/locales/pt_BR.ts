@@ -8,6 +8,6 @@
 
 export default [
   ['plugin_connection_search_action_search_label', 'Localizar banco de dados'],
-  ['plugin_connection_search_settings_disable', 'Desativar "{alias:plugin_connection_search_action_search_label}"'],
-  ['plugin_connection_search_settings_disable_description', 'Desativar a pesquisa de conexões em um endereço específico'],
+  ['plugin_connection_search_settings_disable', 'Desabilitar "{alias:plugin_connection_search_action_search_label}"'],
+  ['plugin_connection_search_settings_disable_description', 'Impedir a pesquisa de conexões em um endereço específico'],
 ];

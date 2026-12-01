@@ -7,6 +7,7 @@
  */
 
 export default [
+  ['plugin_navigation_tree_create_menu_empty', 'Nenhuma ação de criação disponível'],
   ['plugin_navigation_tree_delete_success', 'Exclusão concluída com sucesso'],
   ['plugin_navigation_tree_delete_partial', 'Exclusão parcialmente concluída'],
   ['plugin_navigation_tree_delete_result', 'Excluídos: {arg:count} de {arg:total} objetos selecionados.'],
@@ -44,10 +45,10 @@ export default [
   ['app_navigationTree_settings_state_description', 'Reabrir nós expandidos após atualizar a página'],
   ['app_navigationTree_node_delete_confirmation', 'Você está prestes a excluir "{arg:name}". Tem certeza?'],
   ['app_navigationTree_node_folder_delete_confirmation', 'Todo o conteúdo da pasta selecionada será excluído.'],
-  ['app_navigationTree_node_delete_error', 'Não foi possível excluir "{arg:name}'],
+  ['app_navigationTree_node_delete_error', 'Não foi possível excluir "{arg:name}"'],
   ['app_navigationTree_node_rename_error', 'Ocorreu um erro ao renomear'],
   ['app_navigationTree_node_empty', 'Vazio'],
-  ['app_navigationTree_node_no_results', "Desculpe, não há resultados correspondentes a '{arg:filter}'"],
+  ['app_navigationTree_node_no_results', "Nenhum resultado encontrado para '{arg:filter}'"],
   ['app_navigationTree_node_not_found', 'Nó não encontrado'],
   ['app_navigationTree_refresh', 'Atualizar'],
   ['app_navigationTree_refresh_error', 'Não foi possível atualizar o nó'],
@@ -60,8 +61,8 @@ export default [
   ['app_navigationTree_drop_here', 'Solte aqui...'],
   ['plugin_navigation_tree_settings_projects_description', 'Exibe elementos em grupos de projetos'],
   ['plugin_navigation_tree_settings_projects_title', 'Agrupar por projeto'],
-  ['plugin_navigation_tree_settings_disable', 'Desativar'],
-  ['plugin_navigation_tree_settings_disable_description', 'Desativar árvore de navegação para todos os usuários'],
+  ['plugin_navigation_tree_settings_disable', 'Desabilitar'],
+  ['plugin_navigation_tree_settings_disable_description', 'Desabilitar a árvore de navegação para todos os usuários'],
   ['plugin_navigation_tree_toolbar_menu_title', 'Barra de ferramentas da árvore'],
   ['plugin_navigation_tree_settings_menu_title', 'Configurações da árvore'],
   ['plugin_navigation_tree_settings_show_filter', 'Mostrar filtro'],
