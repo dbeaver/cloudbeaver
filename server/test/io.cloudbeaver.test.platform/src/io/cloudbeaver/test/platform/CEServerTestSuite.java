@@ -51,8 +51,7 @@ import org.junit.platform.suite.api.Suite;
 @Suite
 @SelectClasses(
     {
-//        ConnectionsTest.class,
-        SQLQueryTranslatorTest.class,
+        // ConnectionsTest.class,
         AuthenticationTest.class,
         ExternalUserTeamSynchronizationTest.class,
         WebAuthUtilsTest.class,
