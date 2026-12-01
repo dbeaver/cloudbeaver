@@ -447,7 +447,8 @@ public class WebSQLProcessor implements WebSessionProvider {
 
     private boolean isReplayableSelect(@NotNull String sql) {
         var dataSource = connection.getDataSource();
-        var parserContext = new SQLParserContext(dataSource, getSyntaxManager(), ruleManager, new Document(sql));
+        var configuration = getParserConfiguration();
+        var parserContext = new SQLParserContext(dataSource, configuration.syntaxManager(), configuration.ruleManager(), new Document(sql));
         var statements = SQLScriptParser.extractScriptQueries(parserContext, 0, sql.length(), true, false, true);
         if (statements.size() != 1 || !(statements.getFirst() instanceof SQLQuery query) || !CommonUtils.isEmpty(query.getParameters())) {
             return false;
