@@ -33,7 +33,7 @@ import { type IColumnInfo, type ITableData } from './TableDataContext.js';
 import { useService } from '@cloudbeaver/core-di';
 import { DataGridSettingsService } from '../DataGridSettingsService.js';
 import type { SqlResultColumn } from '@cloudbeaver/core-sdk';
-import { GridConditionalFormattingAction } from '@cloudbeaver/plugin-data-viewer-conditional-formatting';
+import { GridConditionalFormattingAction } from '@cloudbeaver/plugin-data-viewer-conditional-formatting/action';
 
 interface ITableDataPrivate extends ITableData {
   dataGridSettingsService: DataGridSettingsService;
@@ -45,7 +45,7 @@ export function useTableData(
   resultIndex: number,
   gridDIVElement: React.RefObject<HTMLDivElement | null>,
 ): ITableData {
-  const formatting = model.source.getAction(resultIndex, GridConditionalFormattingAction);
+  const formatting = model.source.tryGetAction(resultIndex, GridConditionalFormattingAction);
   const format = model.source.getAction(resultIndex, IDatabaseDataFormatAction);
   const data = model.source.getAction(resultIndex, IDatabaseDataResultAction, GridDataResultAction);
   const editor = model.source.tryGetAction(resultIndex, IDatabaseDataEditAction, GridEditAction);

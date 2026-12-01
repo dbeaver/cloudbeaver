@@ -5,16 +5,14 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { injectable } from '@cloudbeaver/core-di';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 
 @injectable(() => [LocalizationService])
-export class LocaleService extends Bootstrap {
-  constructor(private readonly localizationService: LocalizationService) {
-    super();
-  }
+export class LocaleService {
+  constructor(private readonly localizationService: LocalizationService) {}
 
-  override register(): void {
+  register(): void {
     this.localizationService.addProvider(this.provider.bind(this));
   }
 

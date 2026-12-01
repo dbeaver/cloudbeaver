@@ -22,14 +22,14 @@ import type {
   IDatabaseValueHolder,
   ResultSetDataContentAction,
 } from '@cloudbeaver/plugin-data-viewer';
-import type { GridConditionalFormattingAction } from '@cloudbeaver/plugin-data-viewer-conditional-formatting';
+import type { GridConditionalFormattingAction } from '@cloudbeaver/plugin-data-viewer-conditional-formatting/action';
 
 export interface IColumnInfo {
   key: IGridColumnKey | null;
 }
 
 export interface ITableData {
-  formatting: GridConditionalFormattingAction;
+  formatting: GridConditionalFormattingAction | undefined;
   format: IDatabaseDataFormatAction<Partial<IGridDataKey>, IResultSetValue, IDatabaseResultSet>;
   dataContent: ResultSetDataContentAction;
   data: GridDataResultAction;

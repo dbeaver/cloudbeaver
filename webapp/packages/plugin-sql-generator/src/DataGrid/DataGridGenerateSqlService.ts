@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { SqlResultSetGeneratorId, type SqlQueryGeneratorOptions, type SqlResultRow } from '@cloudbeaver/core-sdk';
@@ -54,7 +54,7 @@ import { MENU_DATA_GRID_GENERATE_SQL } from './MENU_DATA_GRID_GENERATE_SQL.js';
   LocalizationService,
   NavNodeInfoResource,
 ])
-export class DataGridGenerateSqlBootstrap extends Bootstrap {
+export class DataGridGenerateSqlService {
   constructor(
     private readonly actionService: ActionService,
     private readonly menuService: MenuService,
@@ -63,11 +63,9 @@ export class DataGridGenerateSqlBootstrap extends Bootstrap {
     private readonly sqlGeneratorsResource: SqlGeneratorsResource,
     private readonly localizationService: LocalizationService,
     private readonly navNodeInfoResource: NavNodeInfoResource,
-  ) {
-    super();
-  }
+  ) {}
 
-  override register(): void {
+  register(): void {
     this.menuService.addCreator({
       root: true,
       menus: [],

@@ -12,6 +12,7 @@
   "license": "Apache-2.0",
   "exports": {
     ".": "./lib/index.js",
+    "./action": "./lib/GridConditionalFormattingAction.js",
     "./module": "./lib/module.js"
   },
   "scripts": {

@@ -12,8 +12,8 @@ import { SqlGeneratorsResource } from './SqlGenerators/SqlGeneratorsResource.js'
 import { SqlGenerationService } from './SqlGenerators/SqlGenerationService.js';
 import { ScriptPreviewService } from './ScriptPreview/ScriptPreviewService.js';
 import { LocaleService } from './LocaleService.js';
-import { GeneratorMenuBootstrap } from './GeneratorMenuBootstrap.js';
-import { DataGridGenerateSqlBootstrap } from './DataGrid/DataGridGenerateSqlBootstrap.js';
+import { GeneratorMenuService } from './GeneratorMenuService.js';
+import { DataGridGenerateSqlService } from './DataGrid/DataGridGenerateSqlService.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-sql-generator',
@@ -21,10 +21,10 @@ export default ModuleRegistry.add({
   configure: serviceCollection => {
     serviceCollection
       .addSingleton(Dependency, proxy(SqlGeneratorsResource))
-      .addSingleton(Bootstrap, GeneratorMenuBootstrap)
-      .addSingleton(Bootstrap, DataGridGenerateSqlBootstrap)
       .addSingleton(Bootstrap, SqlGeneratorsBootstrap)
-      .addSingleton(Bootstrap, LocaleService)
+      .addSingleton(GeneratorMenuService)
+      .addSingleton(DataGridGenerateSqlService)
+      .addSingleton(LocaleService)
       .addSingleton(SqlGeneratorsResource)
       .addSingleton(SqlGenerationService)
       .addSingleton(ScriptPreviewService);
