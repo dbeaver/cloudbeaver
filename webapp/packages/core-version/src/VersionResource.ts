@@ -17,7 +17,7 @@ export interface IVersion {
   number: string;
   date: string;
   releaseNotes: string;
-  patches?: { patchNumber: number; releaseNotes: string }[];
+  patches?: { patchNumber: number; date?: string; releaseNotes: string }[];
 }
 
 interface IVersions {
