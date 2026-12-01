@@ -15,7 +15,7 @@ export default [
     'plugin_network_handlers_save_credentials_shared_tooltip',
     'Эти учетные данные будут использоваться для автоматического подключения для всех пользователей с доступом',
   ],
-  ['plugin_network_handlers_ssh_tunnel_enable', 'Использовать SSH Тунель'],
+  ['plugin_network_handlers_ssh_tunnel_enable', 'Использовать SSH-туннель'],
   ['plugin_network_handlers_ssh_test_fail', 'Не удалось установить подключение'],
   ['plugin_network_handlers_ssh_test_success', 'Подключение установлено'],
 ];

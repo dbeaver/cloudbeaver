@@ -45,11 +45,11 @@ You can see a live demo of CloudBeaver server here: https://demo.cloudbeaver.io
   - Added an ability for administrators to control which database objects will be included in AI context.
   - Added the Reset credentials on target change setting in Server configuration, enabled by default, to prevent saved credentials from being reused when a connection’s destination changes.
   - Added team membership sources to the Administration panel to help prevent unintended membership removal during provider synchronization.
-  - Fixed reverse proxy login failures when the team header included groups not configured in CloudBeaver. Unknown groups are now ignored. (thanks to @hbenali)
+  - Fixed reverse proxy login failures when the team header included groups not configured in CloudBeaver. Unknown groups are now ignored. (thanks to [@hbenali](https://github.com/hbenali))
 - Authorization:
-  - Added configurable LDAP attribute mappings to populate users' first and last names on first login. (thanks to @hbenali)
+  - Added configurable LDAP attribute mappings to populate users' first and last names on first login. (thanks to [@hbenali](https://github.com/hbenali))
   - Added synchronization of mapped team memberships with authentication-provider groups at login.
-  - Added the ability to change the database user password from the connection context menu when the corresponding setting is enabled in Server configuration.
+  - Added the ability to change the database user password from the connection context menu when the corresponding setting is enabled in Server configuration. (thanks to [@ThomasSwinicki](https://github.com/ThomasSwinicki))
 - SQL Editor:
   - Added the ability to continue SQL script execution after an error.
   - Added a SQL Editor setting in user preferences to control whether blank lines separate SQL statements.
@@ -77,7 +77,7 @@ You can see a live demo of CloudBeaver server here: https://demo.cloudbeaver.io
   - ClickHouse: Added the ability to rename tables from the Navigator tree.
   - Databend: Removed the connector from CloudBeaver Community due to a security risk in the driver libraries.
   - DuckDB:
-    - Updated the driver to version 1.5.6.0 (thanks to @leonardovida)
+    - Updated the driver to version 1.5.6.0 (thanks to [@leonardovida](https://github.com/leonardovida))
     - Added SQL LIMIT clauses to Data Editor queries to prevent excessive memory use with large tables
   - Firebird: Fixed function DDL generation to preserve parameter and return types, nullability, and SQL security mode.
   - MariaDB:
@@ -115,3 +115,9 @@ You can see a live demo of CloudBeaver server here: https://demo.cloudbeaver.io
   - Fixed one critical and three high-severity vulnerabilities in the shell-quote, source-map-js, @graphql-tools/utils, and @graphql-tools/executor-legacy-ws libraries (CVE-2026-102422, CVE-2026-93749, CVE-2026-104852, and CVE-2026-103921). The libraries were updated to versions 1.12.0, 1.2.2, 12.0.3, and 1.1.37, respectively.
   - Fixed three high-severity vulnerabilities in the @fastify/busboy and probe-image-size libraries (GHSA-x8mw-p69m-v3mx, GHSA-xjh9-v7x6-24jw, and GHSA-gjj5-9665-rwrc). The libraries were updated to versions 3.2.2 and 7.4.0, respectively.
   - Updated frontend dependencies, including Subscript, Execa, concurrently, and jest-dom, to address vulnerabilities in outdated libraries.
+
+## Contribution
+
+As a community-driven open-source project, we warmly welcome contributions through GitHub pull requests.
+
+[We are happy to reward](https://dbeaver.com/help-dbeaver/) our most active contributors every major sprint.

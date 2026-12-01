@@ -1,5 +1,5 @@
 export default [
-  ['plugin_connection_network_handlers_ssh_tunnel_title', 'SSH Тунель'],
+  ['plugin_connection_network_handlers_ssh_tunnel_title', 'SSH-туннель'],
   ['plugin_connection_network_handlers_ssh_test', 'Проверить подключение'],
 
   ['plugin_connection_network_handlers_connection_ssl_enable', 'Включить SSL'],
