@@ -11,7 +11,7 @@ import type { IConnectionExecutionContext, IConnectionExecutionContextInfo } fro
 import type { IServiceProvider } from '@cloudbeaver/core-di';
 import type { ITask } from '@cloudbeaver/core-executor';
 import { type AsyncTask, AsyncTaskInfoService } from '@cloudbeaver/core-root';
-import type { GraphQLService, ResultDataFormat, SqlRowIdentifier, SqlRowIdentifierState } from '@cloudbeaver/core-sdk';
+import type { GraphQLService, ResultDataFormat, SqlResultSet, SqlRowIdentifier, SqlRowIdentifierState } from '@cloudbeaver/core-sdk';
 
 import { DatabaseDataSource } from '../DatabaseDataModel/DatabaseDataSource.js';
 import { type IDatabaseDataOptions } from '../DatabaseDataModel/IDatabaseDataOptions.js';
@@ -46,7 +46,7 @@ export interface IRowIdentifierInfo {
 }
 
 export interface IResultReadResponse {
-  results: readonly { resultSet?: { id: string } | null }[];
+  results: readonly { resultSet?: Pick<SqlResultSet, 'id'> | null }[];
 }
 
 export abstract class ResultSetDataSource<TOptions extends IDatabaseDataOptions = IDatabaseDataOptions> extends DatabaseDataSource<
