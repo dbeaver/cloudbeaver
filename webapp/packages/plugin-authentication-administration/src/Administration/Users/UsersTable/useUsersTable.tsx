@@ -58,18 +58,10 @@ export function useUsersTable(filters: IUserFilters) {
         return pagination.hasNextPage;
       },
       get users() {
-        usersLoader.data; // triggers suspense, behaves differently than forceSuspense action cause used on the getter level
+        this.usersLoader.data; // triggers suspense, behaves differently than forceSuspense action cause used on the getter level
 
         return filters.filterUsers(
-          Array.from(
-            new Set([
-              ...(this.searchFilter ? this.usersLoader.resource.get(UsersResourceFilterKey(this.searchFilter, this.enabledStateFilter)) : []),
-              ...usersLoader.resource.get(pagination.allPages),
-            ]),
-          )
-            .filter(isDefined)
-            .sort(compareUsersById)
-            .sort(compareUsersByNewness),
+          this.usersLoader.resource.get(pagination.allPages).filter(isDefined).sort(compareUsersById).sort(compareUsersByNewness),
         );
       },
       update() {
@@ -85,15 +77,13 @@ export function useUsersTable(filters: IUserFilters) {
       },
     }),
     {
-      searchFilter: observable.ref,
-      enabledStateFilter: observable.ref,
       usersLoader: observable.ref,
       loadableState: observable.ref,
       users: computed<AdminUser[]>({ equals: (first, second) => isArraysEqual(first, second, undefined, true) }),
       update: action.bound,
       loadMore: action.bound,
     },
-    { searchFilter, enabledStateFilter, usersLoader, loadableState: usersLoader },
+    { usersLoader, loadableState: usersLoader },
   );
 
   return state;

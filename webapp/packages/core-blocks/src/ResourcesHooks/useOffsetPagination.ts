@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, computed, observable } from 'mobx';
+import { action, computed, observable, runInAction } from 'mobx';
 
 import { type IServiceConstructor, useService } from '@cloudbeaver/core-di';
 import {
@@ -40,11 +40,11 @@ interface IOffsetPagination<TKey> {
     : ResourceKeyAlias<any, Readonly<ICachedResourceOffsetPageOptions>>;
   hasNextPage: boolean;
   refresh: () => void;
+  reset: () => void;
   loadMore: () => void;
 }
 
 interface IOffsetPaginationPrivate<TKey extends ResourceKey<any>> extends IOffsetPagination<TKey> {
-  offset: number;
   resource: CachedMapResource<any, any, any, any>;
   _key: ResourceKeyAlias<any, Readonly<ICachedResourceOffsetPageOptions>> | ResourceKeyListAlias<any, Readonly<ICachedResourceOffsetPageOptions>>;
   _target: TKey | undefined;
@@ -65,14 +65,14 @@ export function useOffsetPagination<TResource extends CachedMapResource<any, any
 
   const pagination = useObservableRef<IOffsetPaginationPrivate<TKey>>(
     () => ({
-      offset,
+      resource,
       _key: createPageKey(offset, pageSize, targetKey),
       _target: targetKey,
       get currentPage() {
-        for (let i = 0; i < this.offset; i += this._key.options.limit) {
+        for (let i = 0; i < this._key.options.offset; i += this._key.options.limit) {
           const key = createPageKey(i, this._key.options.limit, this._target);
 
-          if (resource.isOutdated(key)) {
+          if (this.resource.isOutdated(key)) {
             return key;
           }
         }
@@ -86,29 +86,38 @@ export function useOffsetPagination<TResource extends CachedMapResource<any, any
         return this.resource.offsetPagination.hasNextPage(this._key);
       },
       loadMore() {
-        if (this.hasNextPage) {
-          this._key = createPageKey(this.offset + this._key.options.limit, this._key.options.limit, this._target);
+        if (this.hasNextPage && !this.resource.isLoading(this.currentPage) && !this.resource.isOutdated(this.currentPage)) {
+          this._key = createPageKey(this._key.options.offset + this._key.options.limit, this._key.options.limit, this._target);
         }
       },
       refresh() {
         this.resource.markOutdated(this._target);
       },
+      reset() {
+        this.resource.offsetPagination.reset(this._key);
+        this._key = createPageKey(CACHED_RESOURCE_DEFAULT_PAGE_OFFSET, this._key.options.limit, this._target);
+      },
     }),
     {
       _key: observable.ref,
-      offset: observable.ref,
+      _target: observable.ref,
       currentPage: computed,
       allPages: computed,
       hasNextPage: computed,
       loadMore: action.bound,
       refresh: action.bound,
+      reset: action.bound,
     },
-    { resource, offset },
+    { resource },
   );
 
   if (!resource.isIntersect(targetKey, pagination._target)) {
-    pagination._key = createPageKey(offset, pageSize, targetKey);
-    pagination._target = targetKey;
+    runInAction(() => {
+      resource.offsetPagination.reset(pagination._key);
+      pagination._target = targetKey;
+      pagination._key = createPageKey(CACHED_RESOURCE_DEFAULT_PAGE_OFFSET, pageSize, targetKey);
+      pagination.reset();
+    });
   }
 
   return pagination;
