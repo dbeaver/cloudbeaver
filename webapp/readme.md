@@ -126,6 +126,8 @@ compiled JavaScript from their own `lib` directories.
 check its [migration guide](https://vite.dev/guide/migration) and preserve these contracts:
 
 - `index.html`, `sso.html`, and `ssoError.html` are separate HTML entries.
+  Their input paths are absolute so the production build and development dependency
+  scan resolve the same files when Vite's root is the product's `src` directory.
   `baseHtmlPlugin` expands their templates and leaves `{ROOT_URI}` and
   `{STATIC_CONTENT}` for the server. Keep `base: './'` so generated asset URLs also
   work when the application is served below a path prefix.
