@@ -16,6 +16,9 @@
  */
 package io.cloudbeaver.service.navigator;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import io.cloudbeaver.BaseWebProjectImpl;
 import io.cloudbeaver.DBWebException;
 import org.jkiss.code.NotNull;
@@ -28,14 +31,18 @@ import org.jkiss.dbeaver.model.connection.DBPConnectionConfiguration;
 import org.jkiss.dbeaver.model.data.json.JSONUtils;
 import org.jkiss.dbeaver.model.navigator.DBNDatabaseNode;
 import org.jkiss.dbeaver.model.navigator.meta.DBXTreeItem;
+import org.jkiss.dbeaver.model.struct.DBSObject;
 import org.jkiss.dbeaver.model.struct.DBSObjectFilter;
 import org.jkiss.dbeaver.registry.DataSourceDescriptor;
+import org.jkiss.dbeaver.registry.FilterMapping;
 import org.jkiss.dbeaver.registry.FilterSerializer;
 import org.jkiss.dbeaver.registry.RegistryConstants;
 import org.jkiss.dbeaver.registry.UserDBSObjectFilterUtils;
 
 import java.io.IOException;
 import java.io.StringReader;
+import java.io.StringWriter;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -91,6 +98,101 @@ public final class WebNavigatorFilterUtils {
             filters.addFilter(serializer.deserializeObjectFilterConfig(filter));
         }
         return filters.getObjectFilter(childClass, node.getFilterObject(), true);
+    }
+
+    public static void setConnectionFilter(
+        @NotNull DBNDatabaseNode node,
+        @Nullable DBXTreeItem itemsMeta,
+        @Nullable DBSObjectFilter filter
+    ) throws DBException {
+        Class<?> childClass = node.getChildrenOrFolderClass(itemsMeta);
+        if (childClass == null || !(node.getDataSourceContainer() instanceof DataSourceDescriptor dataSource)) {
+            throw new DBWebException("Navigator node '" + node.getNodeUri() + "' does not support object filters");
+        }
+        if (!(dataSource.getProject() instanceof BaseWebProjectImpl project) || project.isInMemory() || dataSource.isHidden()) {
+            throw new DBWebException("Shared navigator filters require a saved connection");
+        }
+
+        var resourceController = project.getResourceController();
+        String id = dataSource.getId();
+        String configuration = resourceController.getProjectsDataSources(project.getId(), new String[] {id});
+        JsonObject root = JsonParser.parseString(configuration).getAsJsonObject();
+        JsonObject connections = root.getAsJsonObject("connections");
+        JsonObject connection = connections == null ? null : connections.getAsJsonObject(id);
+        if (connection == null) {
+            throw new DBWebException("Saved connection '" + id + "' not found");
+        }
+        if (updateConnectionFilterEntries(connection, dataSource, childClass, node.getFilterObject(), filter)
+            && !resourceController.updateProjectDataSources(project.getId(), root.toString(), List.of(id))) {
+            throw new DBWebException("Could not save shared navigator filter for connection '" + id + "'");
+        }
+        dataSource.getRegistry().refreshConfig(List.of(id));
+        dataSource.getRegistry().checkForErrors();
+    }
+
+    private static boolean updateConnectionFilterEntries(
+        @NotNull JsonObject connection,
+        @NotNull DataSourceDescriptor dataSource,
+        @NotNull Class<?> childClass,
+        @Nullable DBSObject parent,
+        @Nullable DBSObjectFilter filter
+    ) throws DBException {
+        // Edit the canonical snapshot, not the live descriptor, which contains personal overrides.
+        JsonArray entries = connection.getAsJsonArray(RegistryConstants.TAG_FILTERS);
+        if (entries == null) {
+            entries = new JsonArray();
+        }
+        var serializer = new FilterSerializer<DataSourceDescriptor>();
+        var savedFilters = serializer.deserializeObjectFilterConfig(entries.toString());
+        var lookup = new FilterLookupDataSource(dataSource);
+        savedFilters.forEach(lookup::addFilter);
+        DBSObjectFilter existing = lookup.getObjectFilter(childClass, parent, true);
+        if (existing == null && filter == null) {
+            return false;
+        }
+
+        var removed = existing == null ? null : removeFilterEntry(entries, savedFilters, existing);
+        if (filter != null) {
+            String type = removed == null ? childClass.getName() : removed.typeName();
+            String objectId = removed == null
+                ? (parent == null ? null : FilterMapping.getFilterContainerUniqueID(parent))
+                : removed.objectID();
+            entries.add(serializeFilterEntry(serializer, type, objectId, filter));
+        }
+        connection.add(RegistryConstants.TAG_FILTERS, entries);
+        return true;
+    }
+
+    @Nullable
+    private static FilterSerializer.FilterConfiguration removeFilterEntry(
+        @NotNull JsonArray entries,
+        @NotNull List<FilterSerializer.FilterConfiguration> savedFilters,
+        @NotNull DBSObjectFilter existing
+    ) {
+        for (int i = 0; i < savedFilters.size(); i++) {
+            var saved = savedFilters.get(i);
+            if (saved.filter() == existing) {
+                entries.remove(i);
+                return saved;
+            }
+        }
+        return null;
+    }
+
+    @NotNull
+    private static JsonObject serializeFilterEntry(
+        @NotNull FilterSerializer<DataSourceDescriptor> serializer,
+        @Nullable String type,
+        @Nullable String objectId,
+        @NotNull DBSObjectFilter filter
+    ) throws DBException {
+        var buffer = new StringWriter();
+        try (var writer = JSONUtils.GSON.newJsonWriter(buffer)) {
+            serializer.saveObjectFilter(writer, type, objectId, filter);
+        } catch (IOException e) {
+            throw new DBWebException("Error serializing shared navigator filter", e);
+        }
+        return JsonParser.parseString(buffer.toString()).getAsJsonObject();
     }
 
     public static void setUserFilter(

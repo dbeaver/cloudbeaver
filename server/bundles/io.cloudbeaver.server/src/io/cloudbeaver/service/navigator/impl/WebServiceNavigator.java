@@ -41,7 +41,6 @@ import org.jkiss.dbeaver.model.exec.DBExecUtils;
 import org.jkiss.dbeaver.model.navigator.*;
 import org.jkiss.dbeaver.model.navigator.fs.DBNPathBase;
 import org.jkiss.dbeaver.model.navigator.meta.DBXTreeItem;
-import org.jkiss.dbeaver.model.rm.RMControllerProvider;
 import org.jkiss.dbeaver.model.rm.RMProject;
 import org.jkiss.dbeaver.model.rm.RMProjectPermission;
 import org.jkiss.dbeaver.model.runtime.DBRProgressMonitor;
@@ -221,30 +220,13 @@ public class WebServiceNavigator implements DBWServiceNavigator {
         @Nullable List<String> include,
         @Nullable List<String> exclude) throws DBWebException {
         try {
-            DBRProgressMonitor monitor = webSession.getProgressMonitor();
-
-            DBNNode node = webSession.getNavigatorModelOrThrow().getNodeByPath(monitor, nodePath);
-            if (node == null) {
-                throw new DBWebException("Navigator node '"  + nodePath + "' not found");
+            DBNDatabaseNode node = getDatabaseNode(webSession, nodePath);
+            DBPDataSourceContainer dataSource = node.getDataSourceContainer();
+            if (!new WebConnectionInfo(webSession, dataSource).isCanEdit()) {
+                throw new DBWebException("Connection edit access is required to change shared navigator filters");
             }
-            DBSObjectFilter filter = new DBSObjectFilter();
-            if (!CommonUtils.isEmpty(include)) {
-                filter.setInclude(include);
-            }
-            if (!CommonUtils.isEmpty(exclude)) {
-                filter.setExclude(exclude);
-            }
-            filter.setEnabled(true);
-            if (node instanceof DBNDatabaseNode dbNode) {
-                DBXTreeItem itemsMeta = DBNUtils.getValidItemsMeta(webSession.getProgressMonitor(), dbNode);
-                dbNode.setNodeFilter(itemsMeta, filter, true);
-                if (node.getOwnerProject() instanceof RMControllerProvider rmControllerProvider &&
-                    hasNodeEditPermission(webSession, node, rmControllerProvider.getRMProject())
-                ) {
-                    // Save settings
-                    dbNode.getDataSourceContainer().persistConfiguration();
-                }
-            }
+            DBXTreeItem itemsMeta = DBNUtils.getValidItemsMeta(webSession.getProgressMonitor(), node);
+            WebNavigatorFilterUtils.setConnectionFilter(node, itemsMeta, createFilter(include, exclude));
         } catch (DBException e) {
             if (e instanceof DBWebException) {
                 throw (DBWebException)e;

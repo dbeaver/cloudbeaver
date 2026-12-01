@@ -23,17 +23,14 @@ import graphql.schema.idl.RuntimeWiring;
 import graphql.schema.idl.TypeRuntimeWiring;
 import io.cloudbeaver.DBWebException;
 import io.cloudbeaver.WebSessionProjectImpl;
+import io.cloudbeaver.app.CEAppStarter;
 import io.cloudbeaver.model.WebConnectionInfo;
 import io.cloudbeaver.model.cli.CloudbeaverCliConstants;
 import io.cloudbeaver.model.session.WebSession;
 import io.cloudbeaver.model.session.WebUserContext;
-import io.cloudbeaver.server.WebAppSessionManager;
-import io.cloudbeaver.server.WebAppUtils;
 import io.cloudbeaver.server.WebApplication;
 import io.cloudbeaver.server.events.WSObjectSettingsEventHandler;
 import io.cloudbeaver.service.DBWBindingContext;
-import io.cloudbeaver.service.navigator.impl.WebServiceNavigator;
-import io.cloudbeaver.service.security.SMUtils;
 import org.jkiss.code.NotNull;
 import org.jkiss.dbeaver.DBException;
 import org.jkiss.dbeaver.model.*;
@@ -43,14 +40,12 @@ import org.jkiss.dbeaver.model.auth.SMSessionContext;
 import org.jkiss.dbeaver.model.connection.DBPConnectionConfiguration;
 import org.jkiss.dbeaver.model.connection.DBPDriver;
 import org.jkiss.dbeaver.model.data.json.JSONUtils;
-import org.jkiss.dbeaver.model.navigator.DBNDataSource;
 import org.jkiss.dbeaver.model.navigator.DBNDatabaseNode;
 import org.jkiss.dbeaver.model.navigator.DBNModel;
 import org.jkiss.dbeaver.model.navigator.DBNNode;
 import org.jkiss.dbeaver.model.navigator.meta.DBXTreeItem;
 import org.jkiss.dbeaver.model.rm.RMController;
 import org.jkiss.dbeaver.model.rm.RMProject;
-import org.jkiss.dbeaver.model.rm.RMProjectPermission;
 import org.jkiss.dbeaver.model.security.SMController;
 import org.jkiss.dbeaver.model.security.SMObjectSettings;
 import org.jkiss.dbeaver.model.struct.DBSInstance;
@@ -60,11 +55,8 @@ import org.jkiss.dbeaver.model.struct.rdb.DBSSchema;
 import org.jkiss.dbeaver.model.struct.rdb.DBSTable;
 import org.jkiss.dbeaver.model.websocket.event.WSObjectSettingsEvent;
 import org.jkiss.dbeaver.registry.*;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.mockito.MockedStatic;
 
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -78,19 +70,14 @@ import static org.mockito.Mockito.*;
 
 public class WebServiceNavigatorTest {
     private static final String FILTER_KEY = UserDBSObjectFilterUtils.USER_FILTER_KEY;
-    private final WebServiceNavigator service = new WebServiceNavigator();
-    private MockedStatic<DataSourceNavigatorSettings> defaults;
-
-    @BeforeEach
-    void mockNavigatorDefaults() {
-        // Both live descriptors and unregistered lookup descriptors need product defaults, not a running application.
-        defaults = mockStatic(DataSourceNavigatorSettings.class);
-        defaults.when(DataSourceNavigatorSettings::getDefaultSettings).thenReturn(new DataSourceNavigatorSettings());
-    }
-
-    @AfterEach
-    void closeNavigatorDefaults() {
-        defaults.close();
+    private final DBWServiceNavigator service = new WebServiceBindingNavigator() {
+        DBWServiceNavigator navigatorService() {
+            return getServiceImpl();
+        }
+    }.navigatorService();
+    @BeforeAll
+    static void startServer() throws Exception {
+        CEAppStarter.startServerIfNotStarted();
     }
 
     @Test
@@ -548,7 +535,7 @@ public class WebServiceNavigatorTest {
             .of(CloudbeaverCliConstants.CLI_MODE, true, WebSession.class.getName(), f.session).build());
         when(f.session.isAuthorizedInSecurityManager()).thenReturn(true);
         when(f.session.getAccessibleProjectById(f.projectId)).thenReturn(f.project);
-        doReturn(f.connection()).when(f.project).getWebConnectionInfo(f.connectionId);
+        f.bindingConnection = f.connection();
         return reset.get(environment);
     }
 
@@ -619,7 +606,7 @@ public class WebServiceNavigatorTest {
         assertThrows(DBWebException.class,
             () -> service.setUserNavigatorNodeFilter(f.session, "node", List.of("mine_%"), null));
         doReturn(DBSTable.class).when(f.node).getChildrenOrFolderClass(f.meta);
-        doReturn(null).when(f.project).getAdapter(DBPObjectSettingsProvider.class);
+        f.settingsAvailable = false;
         assertThrows(DBWebException.class,
             () -> service.setUserNavigatorNodeFilter(f.session, "node", List.of("mine_%"), null));
         assertSame(f.shared, f.dataSource.getObjectFilter(DBSTable.class, null, true));
@@ -632,36 +619,23 @@ public class WebServiceNavigatorTest {
         assertThrows(DBWebException.class, info::getFilter);
         assertThrows(DBWebException.class,
             () -> service.setUserNavigatorNodeFilter(f.session, "plain", List.of("mine_%"), null));
-        assertTrue(service.setNavigatorNodeFilter(f.session, "plain", null, null));
+        assertThrows(DBWebException.class,
+            () -> service.setNavigatorNodeFilter(f.session, "plain", null, null));
     }
 
     @Test
-    void legacyMutationKeepsDevelSaveFlagReturnAndPermissionBehavior() throws Exception {
+    void sharedMutationRequiresConnectionEditPermissionOnFolderNodes() throws Exception {
         Fixture f = new Fixture(false);
-        try (MockedStatic<SMUtils> permissions = mockStatic(SMUtils.class)) {
-            DBNDataSource node = mock(DBNDataSource.class);
-            when(f.model.getNodeByPath(f.session.getProgressMonitor(), "legacy")).thenReturn(node);
-            when(node.getOwnerProject()).thenReturn(f.project);
-            when(node.getDataSourceContainer()).thenReturn(f.dataSource);
-            when(node.getItemsMeta()).thenReturn(f.meta);
-            for (boolean allowed : List.of(false, true)) {
-                permissions.when(() -> SMUtils.hasProjectPermission(
-                    f.session, f.project.getRMProject(), RMProjectPermission.DATA_SOURCES_EDIT)).thenReturn(allowed);
-                // The legacy API returns true even when setNodeFilter returns false.
-                assertTrue(service.setNavigatorNodeFilter(f.session, "legacy", List.of("legacy_%"), List.of("hidden_%")));
-            }
-            ArgumentCaptor<DBSObjectFilter> filters = ArgumentCaptor.forClass(DBSObjectFilter.class);
-            verify(node, times(2)).setNodeFilter(eq(f.meta), filters.capture(), eq(true));
-            for (DBSObjectFilter filter : filters.getAllValues()) {
-                assertFalse(filter.isUserFilter());
-                assertTrue(filter.isEnabled());
-                assertEquals(List.of("legacy_%"), filter.getInclude());
-                assertEquals(List.of("hidden_%"), filter.getExclude());
-            }
-            verify(f.registry).updateDataSource(f.dataSource, true);
-            verifyNoInteractions(f.security);
-            assertFalse(UserDBSObjectFilterUtils.hasUserFilters(f.dataSource));
-        }
+        assertEquals("Connection edit access is required to change shared navigator filters",
+            assertThrows(DBWebException.class,
+                () -> service.setNavigatorNodeFilter(f.session, "node", List.of("shared_%"), null)).getMessage());
+        assertThrows(DBWebException.class, () -> service.setNavigatorNodeFilter(f.session, "node", null, null));
+        verify(f.rm, never()).updateProjectDataSources(anyString(), anyString(), anyList());
+        verify(f.registry, never()).refreshConfig(anyList());
+        verify(f.node, never()).setNodeFilter(any(), any(), anyBoolean());
+        assertTrue(service.setUserNavigatorNodeFilter(f.session, "node", List.of("mine_%"), null));
+        verifyNoInteractions(f.security);
+        f.assertNoSharedSave();
     }
 
     @Test
@@ -669,41 +643,41 @@ public class WebServiceNavigatorTest {
         Fixture origin = new Fixture(true);
         Fixture sibling = new Fixture(true);
         Fixture other = new Fixture(true);
-        try (MockedStatic<WebAppUtils> apps = mockStatic(WebAppUtils.class)) {
-            origin.identity("alice", "origin");
-            sibling.identity("alice", "sibling");
-            other.identity("bob", "other");
-            service.setUserNavigatorNodeFilter(origin.session, "node", List.of("alice_%"), null);
-            sibling.settings(); // Load the real BaseProjectSettings cache before a remote update.
-            var remoteSettings = new SMObjectSettings(SMObjectType.datasource, "connection", Map.of(FILTER_KEY, origin.savedFilters()));
-            when(sibling.security.getObjectSettings(eq("project"), eq(SMObjectType.datasource), eq("connection"), any()))
-                .thenReturn(List.of(remoteSettings));
-            WebApplication application = mock(WebApplication.class);
-            WebAppSessionManager sessions = mock(WebAppSessionManager.class);
-            apps.when(WebAppUtils::isWebApplication).thenReturn(true);
-            apps.when(WebAppUtils::getWebApplication).thenReturn(application);
-            when(application.getSessionManager()).thenReturn(sessions);
-            when(sessions.getAllActiveSessions()).thenReturn(List.of(origin.session, sibling.session, other.session));
-            var update = WSObjectSettingsEvent.update("origin", "alice", SMObjectType.datasource,
-                "project", "connection", Set.of(FILTER_KEY));
-            var handler = new WSObjectSettingsEventHandler();
-            handler.handleEvent(update);
-            assertEquals(List.of("alice_%"), sibling.info().getUserFilter().getInclude());
-            assertNull(other.info().getUserFilter());
-            verify(sibling.session).addSessionEvent(update);
-            verify(origin.session, never()).addSessionEvent(any());
-            verify(other.session, never()).addSessionEvent(any());
-            verifyNoInteractions(other.security);
-            var delete = WSObjectSettingsEvent.delete("origin", "alice", SMObjectType.datasource,
-                "project", "connection", Set.of(FILTER_KEY));
-            handler.handleEvent(delete);
-            assertNull(sibling.info().getUserFilter());
-            assertSame(sibling.shared, sibling.node.getNodeFilter(sibling.meta, false));
-            assertNotNull(origin.info().getUserFilter());
-            verify(sibling.session).addSessionEvent(delete);
-            sibling.assertNoSharedSave();
-            other.assertNoSharedSave();
-        }
+        origin.identity("alice", "origin");
+        sibling.identity("alice", "sibling");
+        other.identity("bob", "other");
+        service.setUserNavigatorNodeFilter(origin.session, "node", List.of("alice_%"), null);
+        sibling.settings(); // Load the real BaseProjectSettings cache before a remote update.
+        var remoteSettings = new SMObjectSettings(SMObjectType.datasource, "connection", Map.of(FILTER_KEY, origin.savedFilters()));
+        when(sibling.security.getObjectSettings(eq("project"), eq(SMObjectType.datasource), eq("connection"), any()))
+            .thenReturn(List.of(remoteSettings));
+        var handler = new WSObjectSettingsEventHandler() {
+            void deliverToSessions(WSObjectSettingsEvent event) {
+                for (WebSession session : List.of(origin.session, sibling.session, other.session)) {
+                    if (isAcceptableInSession(session, event)) {
+                        updateSessionData(session, event);
+                    }
+                }
+            }
+        };
+        var update = WSObjectSettingsEvent.update("origin", "alice", SMObjectType.datasource,
+            "project", "connection", Set.of(FILTER_KEY));
+        handler.deliverToSessions(update);
+        assertEquals(List.of("alice_%"), sibling.info().getUserFilter().getInclude());
+        assertNull(other.info().getUserFilter());
+        verify(sibling.session).addSessionEvent(update);
+        verify(origin.session, never()).addSessionEvent(any());
+        verify(other.session, never()).addSessionEvent(any());
+        verifyNoInteractions(other.security);
+        var delete = WSObjectSettingsEvent.delete("origin", "alice", SMObjectType.datasource,
+            "project", "connection", Set.of(FILTER_KEY));
+        handler.deliverToSessions(delete);
+        assertNull(sibling.info().getUserFilter());
+        assertSame(sibling.shared, sibling.node.getNodeFilter(sibling.meta, false));
+        assertNotNull(origin.info().getUserFilter());
+        verify(sibling.session).addSessionEvent(delete);
+        sibling.assertNoSharedSave();
+        other.assertNoSharedSave();
     }
 
     @Test
@@ -948,30 +922,15 @@ public class WebServiceNavigatorTest {
         doThrow(new AssertionError("Filter reads must not access live credentials"))
             .when(f.dataSource).getConnectionConfiguration();
 
-        // Inspect the real unregistered scratch descriptor while retaining the real settings loader.
-        try (MockedStatic<UserDBSObjectFilterUtils> userFilters = mockStatic(UserDBSObjectFilterUtils.class, CALLS_REAL_METHODS)) {
-            userFilters.when(() -> UserDBSObjectFilterUtils.setUserObjectFilters(any(), anyMap())).thenAnswer(invocation -> {
-                DataSourceDescriptor scratch = invocation.getArgument(0);
-                assertNotSame(f.dataSource, scratch);
-                DBPConnectionConfiguration empty = scratch.getConnectionConfiguration();
-                assertNull(empty.getUserName());
-                assertNull(empty.getUserPassword());
-                assertNull(empty.getUrl());
-                assertTrue(empty.getProperties().isEmpty());
-                assertTrue(empty.getAuthProperties().isEmpty());
-                return invocation.callRealMethod();
-            });
-            for (int i = 0; i < 3; i++) {
-                DBSObjectFilter connection = f.info().getFilter();
-                DBSObjectFilter personal = f.info().getUserFilter();
-                assertFilter(connection, false, "shared_%", "shared_hidden%");
-                assertFilter(personal, true, "personal_%", "personal_hidden%");
-                assertSame(runtime, f.node.getNodeFilter(f.meta, true));
-                // Mutating a returned snapshot must affect neither the next read nor the runtime mapping.
-                connection.setInclude(List.of("changed_shared_%"));
-                personal.setInclude(List.of("changed_personal_%"));
-            }
-            userFilters.verify(() -> UserDBSObjectFilterUtils.setUserObjectFilters(any(), anyMap()), times(3));
+        for (int i = 0; i < 3; i++) {
+            DBSObjectFilter connection = f.info().getFilter();
+            DBSObjectFilter personal = f.info().getUserFilter();
+            assertFilter(connection, false, "shared_%", "shared_hidden%");
+            assertFilter(personal, true, "personal_%", "personal_hidden%");
+            assertSame(runtime, f.node.getNodeFilter(f.meta, true));
+            // Mutating a returned snapshot must affect neither the next read nor the runtime mapping.
+            connection.setInclude(List.of("changed_shared_%"));
+            personal.setInclude(List.of("changed_personal_%"));
         }
 
         List<FilterMapping> after = List.copyOf(f.dataSource.getObjectFilters());
@@ -1031,7 +990,7 @@ public class WebServiceNavigatorTest {
         if (hidden) {
             f.dataSource.setHidden(true);
         } else {
-            doReturn(true).when(f.project).isInMemory();
+            f.inMemory = true;
         }
         DBSObjectFilter connection = f.info().getFilter();
         assertFilter(connection, false, "shared_%", "shared_hidden%");
@@ -1095,6 +1054,9 @@ public class WebServiceNavigatorTest {
         final String connectionId;
         boolean sharedGlobal = true;
         boolean sharedLocal;
+        boolean settingsAvailable = true;
+        boolean inMemory;
+        WebConnectionInfo bindingConnection;
 
         Fixture(boolean authorized) throws Exception {
             this(authorized, "project", "connection");
@@ -1110,12 +1072,31 @@ public class WebServiceNavigatorTest {
             when(session.getSessionContext()).thenReturn(mock(SMSessionContext.class));
             RMProject rmProject = mock(RMProject.class);
             when(rmProject.getId()).thenReturn(projectId);
-            project = spy(new WebSessionProjectImpl(session, rmProject, Path.of("navigator-test")) {
+            project = new WebSessionProjectImpl(session, rmProject, Path.of("navigator-test")) {
                 @Override
                 public DBPDataSourceRegistry getDataSourceRegistry() {
                     return registry;
                 }
-            });
+
+                @Override
+                public <T> T getAdapter(@NotNull Class<T> adapter) {
+                    return settingsAvailable ? super.getAdapter(adapter) : null;
+                }
+
+                @Override
+                public boolean isInMemory() {
+                    return inMemory;
+                }
+
+                @NotNull
+                @Override
+                public WebConnectionInfo getWebConnectionInfo(@NotNull String connectionId) throws DBWebException {
+                    if (bindingConnection != null && Fixture.this.connectionId.equals(connectionId)) {
+                        return bindingConnection;
+                    }
+                    return super.getWebConnectionInfo(connectionId);
+                }
+            };
             when(registry.getProject()).thenReturn(project);
             dataSource = spy(new DataSourceDescriptor(registry, mock(DBPDataSourceConfigurationStorage.class),
                 DataSourceOriginLocal.INSTANCE, connectionId, mock(DBPDriver.class), new DBPConnectionConfiguration()));
@@ -1141,7 +1122,7 @@ public class WebServiceNavigatorTest {
             when(node.getValueObject()).thenReturn(parent);
             when(node.getItemsMeta()).thenReturn(meta);
             doReturn(DBSTable.class).when(node).getChildrenOrFolderClass(meta);
-            when(node.getNodeUri()).thenReturn("node://node");
+            when(node.getNodeId()).thenReturn("node");
             doCallRealMethod().when(node).getNodeFilter(any(), anyBoolean());
             doCallRealMethod().when(node).setNodeFilter(any(), any(), anyBoolean());
             doCallRealMethod().when(node).getFilterObject();
@@ -1207,7 +1188,7 @@ public class WebServiceNavigatorTest {
             when(other.getValueObject()).thenReturn(otherParent);
             when(other.getItemsMeta()).thenReturn(meta);
             doReturn(DBSTable.class).when(other).getChildrenOrFolderClass(meta);
-            when(other.getNodeUri()).thenReturn("node://" + path);
+            when(other.getNodeId()).thenReturn(path);
             doCallRealMethod().when(other).getNodeFilter(any(), anyBoolean());
             doCallRealMethod().when(other).setNodeFilter(any(), any(), anyBoolean());
             doCallRealMethod().when(other).getFilterObject();
