@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { ResultDataFormat } from '@cloudbeaver/core-sdk';
 import { ActionService, MenuService } from '@cloudbeaver/core-view';
 import {
@@ -23,16 +23,22 @@ import {
 
 import { ACTION_SQL_GENERATE } from './actions/ACTION_SQL_GENERATE.js';
 import { ScriptPreviewService } from './ScriptPreview/ScriptPreviewService.js';
+import { SqlGenerationService } from './SqlGenerators/SqlGenerationService.js';
 
-@injectable(() => [ScriptPreviewService, ActionService, MenuService])
-export class GeneratorMenuService {
+@injectable(() => [ScriptPreviewService, ActionService, MenuService, SqlGenerationService])
+export class GeneratorMenuBootstrap extends Bootstrap {
   constructor(
     private readonly scriptPreviewService: ScriptPreviewService,
     private readonly actionService: ActionService,
     private readonly menuService: MenuService,
-  ) {}
+    private readonly sqlGenerationService: SqlGenerationService,
+  ) {
+    super();
+  }
 
-  register(): void {
+  override register(): void {
+    this.sqlGenerationService.register();
+
     this.menuService.addCreator({
       menus: [DATA_VIEWER_DATA_MODEL_ACTIONS_MENU],
       contexts: [DATA_CONTEXT_DV_DDM, DATA_CONTEXT_DV_DDM_RESULT_INDEX],

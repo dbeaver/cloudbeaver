@@ -12,45 +12,24 @@ import { getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
 import { MenuBaseItem, MenuService } from '@cloudbeaver/core-view';
 import { DATA_CONTEXT_ELEMENTS_TREE } from '@cloudbeaver/plugin-navigation-tree';
 
-import { DataGridContextMenuGenerateSqlService } from '../DataGrid/DataGridContextMenuGenerateSqlService.js';
-import { GeneratorMenuService } from '../GeneratorMenuService.js';
-import { LocaleService } from '../LocaleService.js';
 import { SqlGeneratorsResource } from './SqlGeneratorsResource.js';
 import { getSqlGenerationActions } from './getSqlGenerationActions.js';
 import { MENU_SQL_GENERATORS } from './MENU_SQL_GENERATORS.js';
 import { getSqlGenerationNodes, isSqlGenerationNode } from './sqlGenerationSelection.js';
 import { SqlGenerationService } from './SqlGenerationService.js';
 
-@injectable(() => [
-  SqlGeneratorsResource,
-  SqlGenerationService,
-  MenuService,
-  NavNodeInfoResource,
-  GeneratorMenuService,
-  DataGridContextMenuGenerateSqlService,
-  LocaleService,
-])
+@injectable(() => [SqlGeneratorsResource, SqlGenerationService, MenuService, NavNodeInfoResource])
 export class SqlGeneratorsBootstrap extends Bootstrap {
   constructor(
     private readonly sqlGeneratorsResource: SqlGeneratorsResource,
     private readonly sqlGenerationService: SqlGenerationService,
     private readonly menuService: MenuService,
     private readonly navNodeInfoResource: NavNodeInfoResource,
-    private readonly generatorMenuService: GeneratorMenuService,
-    private readonly dataGridContextMenuGenerateSqlService: DataGridContextMenuGenerateSqlService,
-    private readonly localeService: LocaleService,
   ) {
     super();
   }
 
   override register(): void {
-    this.generatorMenuService.register();
-    this.dataGridContextMenuGenerateSqlService.register();
-    this.registerNavigatorMenu();
-    this.localeService.register();
-  }
-
-  private registerNavigatorMenu(): void {
     this.menuService.setHandler({
       id: 'node-sql-generators',
       menus: [MENU_SQL_GENERATORS],
