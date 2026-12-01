@@ -6,6 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { action, computed, observable, runInAction } from 'mobx';
+import { useLayoutEffect } from 'react';
 
 import { type IServiceConstructor, useService } from '@cloudbeaver/core-di';
 import {
@@ -111,14 +112,16 @@ export function useOffsetPagination<TResource extends CachedMapResource<any, any
     { resource },
   );
 
-  if (!resource.isIntersect(targetKey, pagination._target)) {
-    runInAction(() => {
-      resource.offsetPagination.reset(pagination._key);
-      pagination._target = targetKey;
-      pagination._key = createPageKey(CACHED_RESOURCE_DEFAULT_PAGE_OFFSET, pageSize, targetKey);
-      pagination.reset();
-    });
-  }
+  useLayoutEffect(() => {
+    if (!resource.isIntersect(targetKey, pagination._target)) {
+      runInAction(() => {
+        resource.offsetPagination.reset(pagination._key);
+        pagination._target = targetKey;
+        pagination._key = createPageKey(CACHED_RESOURCE_DEFAULT_PAGE_OFFSET, pageSize, targetKey);
+        pagination.reset();
+      });
+    }
+  }, [resource, targetKey, pageSize, pagination]);
 
   return pagination;
 }

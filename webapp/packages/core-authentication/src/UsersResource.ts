@@ -27,6 +27,7 @@ import {
   type AdminConnectionGrantInfo,
   type AdminUserInfo,
   type AdminUserInfoFragment,
+  type AdminUserOrderField,
   type GetUsersListQueryVariables,
   GraphQLService,
 } from '@cloudbeaver/core-sdk';
@@ -41,18 +42,25 @@ import type { IAuthCredentials } from './IAuthCredentials.js';
 export type AdminUser = AdminUserInfoFragment;
 export type AdminUserOrigin = AdminUserInfoFragment['origins'][number];
 
-export type UserResourceIncludes = Omit<GetUsersListQueryVariables, 'userId' | 'page' | 'filter'>;
+export type UserResourceIncludes = Omit<GetUsersListQueryVariables, 'userId' | 'page' | 'filter' | 'order'>;
 
 interface IUserResourceFilterOptions {
   userId?: string;
   enabledState?: boolean;
+  orderField?: AdminUserOrderField;
+  orderAscending?: boolean;
 }
 
 export const UsersResourceFilterKey = resourceKeyListAliasFactory<
   any,
-  [userId?: string, enabledState?: boolean],
+  [userId?: string, enabledState?: boolean, orderField?: AdminUserOrderField, orderAscending?: boolean],
   Readonly<IUserResourceFilterOptions>
->('@users-resource/filter', (userId?: string, enabledState?: boolean) => ({ userId, enabledState }));
+>('@users-resource/filter', (userId?: string, enabledState?: boolean, orderField?: AdminUserOrderField, orderAscending?: boolean) => ({
+  userId,
+  enabledState,
+  orderField,
+  orderAscending,
+}));
 
 export const UsersResourceNewUsers = resourceKeyListAlias('@users-resource/new-users');
 
@@ -65,6 +73,7 @@ interface UserCreateOptions {
 @injectable(() => [GraphQLService, ServerConfigResource, AuthProviderService, AuthInfoService, SessionPermissionsResource])
 export class UsersResource extends CachedMapResource<string, AdminUser, UserResourceIncludes> {
   readonly onUserCreate: Executor<AdminUser>;
+  readonly onUserChange: Executor;
 
   constructor(
     private readonly graphQLService: GraphQLService,
@@ -76,6 +85,7 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
     super();
 
     this.onUserCreate = new Executor();
+    this.onUserChange = new Executor();
 
     sessionPermissionsResource.require(this, EAdminPermission.admin);
     sessionPermissionsResource.onDataOutdated.addHandler(() => this.markOutdated());
@@ -201,6 +211,8 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
     if (!skipUpdate) {
       this.markOutdated(userId);
     }
+
+    await this.onUserChange.execute();
   }
 
   async setAuthRole(userId: string, authRole?: string, skipUpdate?: boolean): Promise<void> {
@@ -219,6 +231,8 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
     if (!skipUpdate) {
       this.markOutdated(userId);
     }
+
+    await this.onUserChange.execute();
   }
 
   async updateCredentials(userId: string, credentials: IAuthCredentials): Promise<void> {
@@ -245,6 +259,8 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
       await this.graphQLService.sdk.deleteUser({ userId: key });
       this.delete(key);
     });
+
+    await this.onUserChange.execute();
   }
 
   isActiveUser(userId: string): boolean {
@@ -289,6 +305,7 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
         const pageKey = isPageListKey
           ? CachedResourceOffsetPageListKey(offset, limit).setParent(filterKey)
           : CachedResourceOffsetPageKey(offset, limit).setParent(filterKey);
+
         const pageInfo = this.offsetPagination.getPageInfo(pageKey) ?? this.offsetPagination.reset(pageKey);
 
         let users: AdminUser[];
@@ -303,6 +320,7 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
               userIdMask,
               enabledState,
             },
+            order: filterKey?.options.orderField ? { field: filterKey.options.orderField, ascending: filterKey.options.orderAscending } : undefined,
             ...this.getIncludesMap(userId, includes),
           }));
         } catch (error) {

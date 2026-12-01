@@ -1055,7 +1055,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
             try (PreparedStatement dbStat = dbCon.prepareStatement(
                 "SELECT USER_ID,IS_ACTIVE,DEFAULT_AUTH_ROLE,CHANGE_DATE,DISABLED_BY,"
                     + "DISABLE_REASON,LAST_LOGIN_TIME FROM {table_prefix}CB_USER"
-                    + buildUsersFilter(filter) + "\nORDER BY USER_ID " + getOffsetLimitPart(filter))) {
+                    + buildUsersFilter(filter) + "\nORDER BY " + getUsersOrder(filter) + " " + getOffsetLimitPart(filter))) {
                 setUsersFilterValues(dbStat, filter, 1);
 
                 try (ResultSet dbResult = dbStat.executeQuery()) {
@@ -1126,6 +1126,22 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
 
     private String getOffsetLimitPart(@NotNull SMUserFilter filter) {
         return database.getDialect().getOffsetLimitQueryPart(filter.getPage().getOffset(), filter.getPage().getLimit());
+    }
+
+    @NotNull
+    private String getUsersOrder(@NotNull SMUserFilter filter) {
+        String column = switch (filter.getOrderField()) {
+            case USER_ID -> "USER_ID";
+            case AUTH_ROLE -> "DEFAULT_AUTH_ROLE";
+            case ENABLED -> "IS_ACTIVE";
+            case LAST_LOGIN -> "LAST_LOGIN_TIME";
+        };
+        String direction = filter.isAscending() ? " ASC" : " DESC";
+        if (filter.getOrderField() == SMUserFilter.OrderField.USER_ID) {
+            return column + direction;
+        }
+        // CASE keeps missing values last on all supported database dialects.
+        return "CASE WHEN " + column + " IS NULL THEN 1 ELSE 0 END, " + column + direction + ", USER_ID ASC";
     }
 
     private String buildUsersFilter(SMUserFilter filter) {

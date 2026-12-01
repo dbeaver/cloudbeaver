@@ -259,13 +259,30 @@ input AdminUserFilterInput {
     enabledState: Boolean
 }
 
+enum AdminUserOrderField @since(version: "26.3.1") {
+    USER_ID
+    AUTH_ROLE
+    ENABLED
+    LAST_LOGIN
+}
+
+"Single-column user ordering. Equal values are ordered by user ID; missing values are last."
+input AdminUserOrderInput @since(version: "26.3.1") {
+    field: AdminUserOrderField!
+    ascending: Boolean = true
+}
+
 extend type Query {
     #### Users and teams
 
     "Returns information about user by userId"
     adminUserInfo(userId: ID!): AdminUserInfo!
     "Returns all users with pagination and filter"
-    listUsers(page: PageInput!, filter: AdminUserFilterInput!): [AdminUserInfo!]!
+    listUsers(
+        page: PageInput!,
+        filter: AdminUserFilterInput!,
+        order: AdminUserOrderInput @since(version: "26.3.1")
+    ): [AdminUserInfo!]!
     "Returns information about team by teamId. If teamId is not provided, returns information about all teams"
     listTeams(teamId: ID): [AdminTeamInfo!]!
     "Returns all permissions"

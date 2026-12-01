@@ -12,7 +12,7 @@ import { reaction } from 'mobx';
 
 import { Checkbox, Link, Placeholder, s, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import type { AdminUserInfoFragment } from '@cloudbeaver/core-sdk';
+import { AdminUserOrderField, type AdminUserInfoFragment } from '@cloudbeaver/core-sdk';
 import { UsersResource } from '@cloudbeaver/core-authentication';
 import { NotificationService } from '@cloudbeaver/core-events';
 import {
@@ -29,11 +29,13 @@ import { UsersTableOptionsPanelService } from './UsersTableOptionsPanelService.j
 import { UsersAdministrationService } from '../UsersAdministrationService.js';
 import { Command } from '@dbeaver/ui-kit';
 import { UserTeamsCell } from './UserTeamsCell.js';
+import type { IUsersTableSort } from './useUsersTableSort.js';
 
 interface Props {
   users: AdminUserInfoFragment[];
   isManageable: boolean;
   displayAuthRole: boolean;
+  sort: IUsersTableSort;
   onLoadMore?: () => void;
 }
 
@@ -46,7 +48,14 @@ const LAST_LOGIN_COLUMN = { key: 'lastLogin', label: 'plugin_authentication_admi
 
 const COLUMNS: IAdministrationTableColumn[] = [ID_COLUMN, TEAM_COLUMN, AUTH_COLUMN, LAST_LOGIN_COLUMN, ENABLED_COLUMN];
 
-export const UsersTable = observer<Props>(function UsersTable({ users, isManageable, displayAuthRole, onLoadMore }) {
+const SORT_FIELDS: Readonly<Record<string, AdminUserOrderField>> = {
+  [ID_COLUMN.key]: AdminUserOrderField.UserId,
+  [ROLE_COLUMN.key]: AdminUserOrderField.AuthRole,
+  [ENABLED_COLUMN.key]: AdminUserOrderField.Enabled,
+  [LAST_LOGIN_COLUMN.key]: AdminUserOrderField.LastLogin,
+};
+
+export const UsersTable = observer<Props>(function UsersTable({ users, isManageable, displayAuthRole, sort, onLoadMore }) {
   const translate = useTranslate();
   const styles = useS(AdministrationTableStyles);
   const cellCopy = useCellCopy();
@@ -185,6 +194,26 @@ export const UsersTable = observer<Props>(function UsersTable({ users, isManagea
     translate,
   ]);
 
+  const columnSortable = useCreateGridReactiveValue((colIdx: number) => !!SORT_FIELDS[columns[colIdx]?.key ?? ''], null, [columns]);
+
+  function getColumnSortingState(colIdx: number) {
+    return SORT_FIELDS[columns[colIdx]?.key ?? ''] === sort.field ? sort.order : null;
+  }
+
+  const columnSortingState = useCreateGridReactiveValue(
+    getColumnSortingState,
+    (onValueChange, colIdx) => reaction(() => getColumnSortingState(colIdx), onValueChange),
+    [sort, columns],
+  );
+
+  function handleSort(colIdx: number, order: 'asc' | 'desc' | null) {
+    const field = SORT_FIELDS[columns[colIdx]?.key ?? ''];
+
+    if (field) {
+      sort.setSort(field, order);
+    }
+  }
+
   return (
     <AdministrationTable>
       <DataGrid
@@ -198,8 +227,11 @@ export const UsersTable = observer<Props>(function UsersTable({ users, isManagea
         headerText={headerText}
         headerElement={headerElement}
         cell={cell}
+        columnSortable={columnSortable}
+        columnSortingState={columnSortingState}
         className={s(styles, { table: true })}
         onScrollToBottom={onLoadMore}
+        onColumnSort={handleSort}
         onCellKeyDown={cellCopy.handleKeyDown}
       />
     </AdministrationTable>

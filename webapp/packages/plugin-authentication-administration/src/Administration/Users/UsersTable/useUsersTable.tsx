@@ -7,7 +7,7 @@
  */
 import { action, computed, observable } from 'mobx';
 
-import { type AdminUser, compareUsersById, compareUsersByNewness, UsersResource, UsersResourceFilterKey } from '@cloudbeaver/core-authentication';
+import { type AdminUser, UsersResource, UsersResourceFilterKey } from '@cloudbeaver/core-authentication';
 import { TableState, useExecutor, useObservableRef, useOffsetPagination, useResource } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
@@ -15,6 +15,7 @@ import { type ILoadableState, isArraysEqual } from '@cloudbeaver/core-utils';
 import { isDefined } from '@dbeaver/js-helpers';
 
 import type { IUserFilters } from './Filters/useUsersTableFilters.js';
+import type { IUsersTableSort } from './useUsersTableSort.js';
 
 interface State {
   readonly hasMore: boolean;
@@ -24,7 +25,7 @@ interface State {
   update: () => void;
 }
 
-export function useUsersTable(filters: IUserFilters) {
+export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort) {
   const searchFilter = filters.search.trim().toLowerCase();
   let enabledStateFilter: boolean | undefined;
 
@@ -35,7 +36,7 @@ export function useUsersTable(filters: IUserFilters) {
   }
 
   const pagination = useOffsetPagination(UsersResource, {
-    key: UsersResourceFilterKey(searchFilter, enabledStateFilter),
+    key: UsersResourceFilterKey(searchFilter, enabledStateFilter, sort.field, sort.order === 'asc'),
   });
 
   const usersLoader = useResource(useUsersTable, UsersResource, pagination.currentPage);
@@ -45,9 +46,14 @@ export function useUsersTable(filters: IUserFilters) {
     executor: usersLoader.resource.onUserCreate,
     handlers: [
       function handleUserCreation() {
-        pagination.refresh();
+        pagination.reset();
       },
     ],
+  });
+
+  useExecutor({
+    executor: usersLoader.resource.onUserChange,
+    handlers: [pagination.reset],
   });
 
   const state: State = useObservableRef(
@@ -60,9 +66,7 @@ export function useUsersTable(filters: IUserFilters) {
       get users() {
         this.usersLoader.data; // triggers suspense, behaves differently than forceSuspense action cause used on the getter level
 
-        return filters.filterUsers(
-          this.usersLoader.resource.get(pagination.allPages).filter(isDefined).sort(compareUsersById).sort(compareUsersByNewness),
-        );
+        return filters.filterUsers(this.usersLoader.resource.get(pagination.allPages).filter(isDefined));
       },
       update() {
         try {

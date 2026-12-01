@@ -1,6 +1,6 @@
 /*
  * DBeaver - Universal Database Manager
- * Copyright (C) 2010-2024 DBeaver Corp and others
+ * Copyright (C) 2010-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,6 +17,7 @@
 package io.cloudbeaver.service.admin;
 
 import org.jkiss.code.NotNull;
+import org.jkiss.code.Nullable;
 import org.jkiss.dbeaver.model.DBPPage;
 import org.jkiss.dbeaver.model.data.json.JSONUtils;
 import org.jkiss.dbeaver.model.security.user.SMUserFilter;
@@ -28,6 +29,14 @@ public class AdminUserInfoFilter {
     private final SMUserFilter filter;
 
     public AdminUserInfoFilter(@NotNull Map<String, Object> params, @NotNull Map<String, Object> pageParams) {
+        this(params, pageParams, null);
+    }
+
+    public AdminUserInfoFilter(
+        @NotNull Map<String, Object> params,
+        @NotNull Map<String, Object> pageParams,
+        @Nullable Map<String, Object> orderParams
+    ) {
         DBPPage page = new DBPPage(
             JSONUtils.getInteger(pageParams, "offset", 0),
             JSONUtils.getInteger(pageParams, "limit", Integer.MAX_VALUE)
@@ -39,6 +48,12 @@ public class AdminUserInfoFilter {
             enabledState,
             page
         );
+        if (orderParams != null) {
+            this.filter.setOrderField(SMUserFilter.OrderField.valueOf(JSONUtils.getString(orderParams, "field")));
+            this.filter.setAscending(
+                orderParams.get("ascending") == null || JSONUtils.getBoolean(orderParams, "ascending")
+            );
+        }
     }
 
     public SMUserFilter getFilter() {

@@ -21,6 +21,7 @@ import { UsersTableFilters } from './Filters/UsersTableFilters.js';
 import { useUsersTableFilters } from './Filters/useUsersTableFilters.js';
 import { RefreshUsersButton } from './RefreshUsersButton.js';
 import { useUsersTable } from './useUsersTable.js';
+import { useUsersTableSort } from './useUsersTableSort.js';
 import { UsersTable } from './UsersTable.js';
 import { UsersAdministrationService } from '../UsersAdministrationService.js';
 import style from '../shared/UsersAdministration.module.css';
@@ -38,7 +39,8 @@ export const UsersPage = observer<Props>(function UsersPage({ param }) {
 
   useAutoLoad(UsersPage, administrationUsersManagementService.loaders);
   const filters = useUsersTableFilters();
-  const table = useUsersTable(filters);
+  const sort = useUsersTableSort();
+  const table = useUsersTable(filters, sort);
 
   const displayAuthRole = authRolesResource.data.length > 0;
   const loading = table.loadableState.isLoading();
@@ -63,7 +65,7 @@ export const UsersPage = observer<Props>(function UsersPage({ param }) {
         <Placeholder container={createUserService.toolsContainer} param={param} />
 
         <div className={s(styles, { tableContainer: true })}>
-          <UsersTable users={table.users} isManageable={isManageable} displayAuthRole={displayAuthRole} onLoadMore={table.loadMore} />
+          <UsersTable users={table.users} isManageable={isManageable} displayAuthRole={displayAuthRole} sort={sort} onLoadMore={table.loadMore} />
           <Spinner className="tw:absolute tw:bottom-4 tw:right-8" active={loading} />
         </div>
       </AdministrationPageContent>
