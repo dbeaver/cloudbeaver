@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { SqlResultSetGeneratorId, type SqlQueryGeneratorOptions, type SqlResultRow } from '@cloudbeaver/core-sdk';
@@ -32,16 +32,18 @@ import {
   type IGridRowKey,
 } from '@cloudbeaver/plugin-data-viewer';
 
-import { ACTION_DATA_GRID_GENERATE_SQL_CREATE } from '../Actions/GenerateSQL/ACTION_DATA_GRID_GENERATE_SQL_CREATE.js';
-import { ACTION_DATA_GRID_GENERATE_SQL_DELETE } from '../Actions/GenerateSQL/ACTION_DATA_GRID_GENERATE_SQL_DELETE.js';
-import { ACTION_DATA_GRID_GENERATE_SQL_INSERT } from '../Actions/GenerateSQL/ACTION_DATA_GRID_GENERATE_SQL_INSERT.js';
-import { ACTION_DATA_GRID_GENERATE_SQL_SELECT } from '../Actions/GenerateSQL/ACTION_DATA_GRID_GENERATE_SQL_SELECT.js';
-import { ACTION_DATA_GRID_GENERATE_SQL_SELECT_MANY } from '../Actions/GenerateSQL/ACTION_DATA_GRID_GENERATE_SQL_SELECT_MANY.js';
-import { ACTION_DATA_GRID_GENERATE_SQL_UPDATE } from '../Actions/GenerateSQL/ACTION_DATA_GRID_GENERATE_SQL_UPDATE.js';
-import { MENU_DATA_GRID_GENERATE_SQL } from './GenerateSQL/MENU_DATA_GRID_GENERATE_SQL.js';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { getDefaultQueryGeneratorOptions, SqlGenerationService, SqlGeneratorsResource, DDL_GENERATOR_ID } from '@cloudbeaver/plugin-sql-generator';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
+
+import { SqlGenerationService } from '../SqlGenerators/SqlGenerationService.js';
+import { DDL_GENERATOR_ID, getDefaultQueryGeneratorOptions, SqlGeneratorsResource } from '../SqlGenerators/SqlGeneratorsResource.js';
+import { ACTION_DATA_GRID_GENERATE_SQL_CREATE } from './ACTION_DATA_GRID_GENERATE_SQL_CREATE.js';
+import { ACTION_DATA_GRID_GENERATE_SQL_DELETE } from './ACTION_DATA_GRID_GENERATE_SQL_DELETE.js';
+import { ACTION_DATA_GRID_GENERATE_SQL_INSERT } from './ACTION_DATA_GRID_GENERATE_SQL_INSERT.js';
+import { ACTION_DATA_GRID_GENERATE_SQL_SELECT } from './ACTION_DATA_GRID_GENERATE_SQL_SELECT.js';
+import { ACTION_DATA_GRID_GENERATE_SQL_SELECT_MANY } from './ACTION_DATA_GRID_GENERATE_SQL_SELECT_MANY.js';
+import { ACTION_DATA_GRID_GENERATE_SQL_UPDATE } from './ACTION_DATA_GRID_GENERATE_SQL_UPDATE.js';
+import { MENU_DATA_GRID_GENERATE_SQL } from './MENU_DATA_GRID_GENERATE_SQL.js';
 
 @injectable(() => [
   ActionService,
@@ -52,7 +54,7 @@ import { isNotNullDefined } from '@dbeaver/js-helpers';
   LocalizationService,
   NavNodeInfoResource,
 ])
-export class DataGridContextMenuGenerateSqlService {
+export class DataGridGenerateSqlBootstrap extends Bootstrap {
   constructor(
     private readonly actionService: ActionService,
     private readonly menuService: MenuService,
@@ -61,9 +63,11 @@ export class DataGridContextMenuGenerateSqlService {
     private readonly sqlGeneratorsResource: SqlGeneratorsResource,
     private readonly localizationService: LocalizationService,
     private readonly navNodeInfoResource: NavNodeInfoResource,
-  ) {}
+  ) {
+    super();
+  }
 
-  register(): void {
+  override register(): void {
     this.menuService.addCreator({
       root: true,
       menus: [],
