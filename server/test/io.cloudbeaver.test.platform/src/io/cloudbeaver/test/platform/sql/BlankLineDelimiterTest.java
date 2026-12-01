@@ -35,6 +35,24 @@ import java.util.Map;
 public class BlankLineDelimiterTest extends CloudbeaverDBTest {
 
     @Test
+    public void appliesChangedConnectionDelimiterModeToCachedProcessor() throws Exception {
+        var preferences = databaseContainer.getPreferenceStore();
+        String preference = ModelPreferences.SCRIPT_STATEMENT_DELIMITER_BLANK;
+        try {
+            preferences.setValue(preference, SQLScriptStatementDelimiterMode.BLANK_LINE_AND_SEPARATOR.getName());
+            var processor = WebServiceBindingSQL.getSQLProcessor(webConnectionInfo);
+            var initialSyntax = processor.getSyntaxManager();
+            Assertions.assertEquals(SQLScriptStatementDelimiterMode.BLANK_LINE_AND_SEPARATOR, initialSyntax.getStatementDelimiterMode());
+
+            preferences.setValue(preference, SQLScriptStatementDelimiterMode.ONLY_SEPARATOR.getName());
+            Assertions.assertEquals(SQLScriptStatementDelimiterMode.ONLY_SEPARATOR, processor.getSyntaxManager().getStatementDelimiterMode());
+            Assertions.assertEquals(SQLScriptStatementDelimiterMode.BLANK_LINE_AND_SEPARATOR, initialSyntax.getStatementDelimiterMode());
+        } finally {
+            preferences.setToDefault(preference);
+        }
+    }
+
+    @Test
     public void appliesChangedDelimiterModeToExistingProcessor() throws Exception {
         Map<String, Object> userPreferences = webSession.getUserPreferenceStore().getCustomUserParameters();
         boolean hadDelimiterMode = userPreferences.containsKey(ModelPreferences.SCRIPT_STATEMENT_DELIMITER_BLANK);
