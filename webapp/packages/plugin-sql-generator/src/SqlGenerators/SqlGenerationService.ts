@@ -13,7 +13,7 @@ import { NotificationService } from '@cloudbeaver/core-events';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { NavNodeInfoResource, type NavNode } from '@cloudbeaver/core-navigation-tree';
 import { SqlResultSetGeneratorId, type SqlQueryGenerator, type SqlQueryGeneratorOptions, type SqlResultRow } from '@cloudbeaver/core-sdk';
-import { ActionService, createAction, createMenu, MenuService, type IAction } from '@cloudbeaver/core-view';
+import { ActionService, MenuService, type IAction } from '@cloudbeaver/core-view';
 import {
   DATA_CONTEXT_DV_DDM,
   DATA_CONTEXT_DV_DDM_RESULT_INDEX,
@@ -36,46 +36,18 @@ import {
 } from '@cloudbeaver/plugin-data-viewer';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 
+import { ACTION_DATA_GRID_GENERATE_SQL_CREATE } from '../actions/ACTION_DATA_GRID_GENERATE_SQL_CREATE.js';
+import { ACTION_DATA_GRID_GENERATE_SQL_DELETE } from '../actions/ACTION_DATA_GRID_GENERATE_SQL_DELETE.js';
+import { ACTION_DATA_GRID_GENERATE_SQL_INSERT } from '../actions/ACTION_DATA_GRID_GENERATE_SQL_INSERT.js';
+import { ACTION_DATA_GRID_GENERATE_SQL_SELECT } from '../actions/ACTION_DATA_GRID_GENERATE_SQL_SELECT.js';
+import { ACTION_DATA_GRID_GENERATE_SQL_SELECT_MANY } from '../actions/ACTION_DATA_GRID_GENERATE_SQL_SELECT_MANY.js';
+import { ACTION_DATA_GRID_GENERATE_SQL_UPDATE } from '../actions/ACTION_DATA_GRID_GENERATE_SQL_UPDATE.js';
+import { MENU_DATA_GRID_GENERATE_SQL } from './MENU_DATA_GRID_GENERATE_SQL.js';
 import { DDL_GENERATOR_ID, getDefaultQueryGeneratorOptions, SqlGeneratorsResource } from './SqlGeneratorsResource.js';
 import { isSqlGenerationNode } from './sqlGenerationSelection.js';
 import type { GeneratedSqlPayload } from './GeneratedSqlDialog.js';
 
 const GeneratedSqlDialog = importLazyComponent(() => import('./GeneratedSqlDialog.js').then(m => m.GeneratedSqlDialog));
-
-const MENU_DATA_GRID_GENERATE_SQL = createMenu('data-grid-generate-sql', {
-  label: 'data_grid_table_generate_sql',
-  icon: 'sql-script',
-});
-
-const ACTION_DATA_GRID_GENERATE_SQL_INSERT = createAction('data-grid-generate-sql-insert', {
-  label: 'data_grid_table_generate_sql_insert',
-  tooltip: 'data_grid_table_generate_sql_insert_tooltip',
-});
-
-const ACTION_DATA_GRID_GENERATE_SQL_UPDATE = createAction('data-grid-generate-sql-update', {
-  label: 'data_grid_table_generate_sql_update',
-  tooltip: 'data_grid_table_generate_sql_update_tooltip',
-});
-
-const ACTION_DATA_GRID_GENERATE_SQL_DELETE = createAction('data-grid-generate-sql-delete', {
-  label: 'data_grid_table_generate_sql_delete',
-  tooltip: 'data_grid_table_generate_sql_delete_tooltip',
-});
-
-const ACTION_DATA_GRID_GENERATE_SQL_SELECT = createAction('data-grid-generate-sql-select', {
-  label: 'data_grid_table_generate_sql_select',
-  tooltip: 'data_grid_table_generate_sql_select_tooltip',
-});
-
-const ACTION_DATA_GRID_GENERATE_SQL_SELECT_MANY = createAction('data-grid-generate-sql-select-many', {
-  label: 'data_grid_table_generate_sql_select_many',
-  tooltip: 'data_grid_table_generate_sql_select_many_tooltip',
-});
-
-const ACTION_DATA_GRID_GENERATE_SQL_CREATE = createAction('data-grid-generate-sql-create', {
-  label: 'data_grid_table_generate_sql_create',
-  tooltip: 'data_grid_table_generate_sql_create_tooltip',
-});
 
 @injectable(() => [
   CommonDialogService,
