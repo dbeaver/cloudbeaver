@@ -15,7 +15,10 @@ export default [
   ['authentication_administration_providers_available', 'Доступні'],
   ['authentication_administration_providers_empty', 'Немає постачальників, що відповідають фільтрам'],
   ['authentication_administration_providers_built_in', 'Вбудований'],
-  ['authentication_administration_providers_required_features', 'Увімкніть такі служби, щоб використовувати цього постачальника: {arg:features}'],
+  [
+    'authentication_administration_providers_required_features',
+    'Щоб використовувати цього постачальника, увімкніть такі служби в розділі «Конфігурація сервера → Можливості»: {arg:features}',
+  ],
   ['plugin_authentication_administration_team_grant_manual', 'Адміністратор'],
   ['plugin_authentication_administration_team_grant_provider', 'Постачальник автентифікації'],
   ['plugin_authentication_administration_team_grant_default', 'Типова команда'],

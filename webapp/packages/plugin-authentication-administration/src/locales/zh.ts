@@ -7,7 +7,7 @@ export default [
   ['authentication_administration_providers_available', '可用'],
   ['authentication_administration_providers_empty', '没有符合筛选条件的提供商'],
   ['authentication_administration_providers_built_in', '内置'],
-  ['authentication_administration_providers_required_features', '请启用以下服务以使用此提供商：{arg:features}'],
+  ['authentication_administration_providers_required_features', '要使用此提供商，请在“服务器配置 → 功能”中启用以下服务：{arg:features}'],
   ['plugin_authentication_administration_team_grant_manual', '管理员'],
   ['plugin_authentication_administration_team_grant_provider', '身份验证提供商'],
   ['plugin_authentication_administration_team_grant_default', '默认团队'],

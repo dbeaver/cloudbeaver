@@ -15,7 +15,10 @@ export default [
   ['authentication_administration_providers_available', 'متاح'],
   ['authentication_administration_providers_empty', 'لا يوجد مزودون يطابقون عوامل التصفية'],
   ['authentication_administration_providers_built_in', 'مدمج'],
-  ['authentication_administration_providers_required_features', 'فعّل الخدمات التالية لاستخدام هذا المزود: {arg:features}'],
+  [
+    'authentication_administration_providers_required_features',
+    'لاستخدام هذا المزود، فعّل الخدمات التالية ضمن إعداد الخادم ← الميزات: {arg:features}',
+  ],
   ['plugin_authentication_administration_team_grant_manual', 'مسؤول'],
   ['plugin_authentication_administration_team_grant_provider', 'مزود المصادقة'],
   ['plugin_authentication_administration_team_grant_default', 'الفريق الافتراضي'],

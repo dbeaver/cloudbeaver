@@ -15,7 +15,10 @@ export default [
   ['authentication_administration_providers_available', '사용 가능'],
   ['authentication_administration_providers_empty', '필터에 맞는 공급업체가 없습니다'],
   ['authentication_administration_providers_built_in', '기본 제공'],
-  ['authentication_administration_providers_required_features', '이 공급업체를 사용하려면 다음 서비스를 활성화하세요: {arg:features}'],
+  [
+    'authentication_administration_providers_required_features',
+    '이 공급업체를 사용하려면 서버 구성 → 기능에서 다음 서비스를 활성화하세요: {arg:features}',
+  ],
   ['plugin_authentication_administration_team_grant_manual', '관리자'],
   ['plugin_authentication_administration_team_grant_provider', '인증 공급업체'],
   ['plugin_authentication_administration_team_grant_default', '기본 팀'],
