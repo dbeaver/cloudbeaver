@@ -16,6 +16,7 @@
  */
 package io.cloudbeaver.model.session;
 
+import org.eclipse.core.runtime.ListenerList;
 import org.jkiss.code.NotNull;
 import org.jkiss.dbeaver.DBException;
 import org.jkiss.dbeaver.model.impl.preferences.AbstractUserPreferenceStore;
@@ -23,12 +24,18 @@ import org.jkiss.dbeaver.model.preferences.DBPPreferenceStore;
 import org.jkiss.utils.CommonUtils;
 
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 public class WebSessionPreferenceStore extends AbstractUserPreferenceStore {
 
     @NotNull
     private final WebUserContext userContext;
+    private final ListenerList<Consumer<Set<String>>> preferenceUpdateListeners = new ListenerList<>();
 
     public WebSessionPreferenceStore(
         @NotNull WebUserContext userContext,
@@ -43,17 +50,49 @@ public class WebSessionPreferenceStore extends AbstractUserPreferenceStore {
         return userPreferences;
     }
 
+    public void addPreferenceUpdateListener(@NotNull Consumer<Set<String>> listener) {
+        preferenceUpdateListeners.add(listener);
+    }
+
+    public void removePreferenceUpdateListener(@NotNull Consumer<Set<String>> listener) {
+        preferenceUpdateListeners.remove(listener);
+    }
+
+    @Override
+    public void updateAllUserPreferences(@NotNull Map<String, Object> newUserPreferences) {
+        if (!userPreferences.equals(newUserPreferences)) {
+            Map<String, String> previousValues = new HashMap<>();
+            userPreferences.keySet().forEach(name -> previousValues.put(name, getString(name)));
+            newUserPreferences.keySet().forEach(name -> previousValues.putIfAbsent(name, getString(name)));
+            super.updateAllUserPreferences(newUserPreferences);
+            firePreferenceChanges(previousValues);
+        }
+    }
+
     // to avoid redundant sm api call
     public void updatePreferenceValues(@NotNull Map<String, Object> newValues) throws DBException {
         if (userContext.getUser() != null) {
             userContext.getSecurityController().setCurrentUserParameters(newValues);
         }
-        for (Map.Entry<String, Object> entry : newValues.entrySet()) {
-            if (entry.getValue() == null) {
-                userPreferences.remove(entry.getKey());
+        Map<String, String> previousValues = new HashMap<>();
+        newValues.forEach((name, value) -> {
+            previousValues.put(name, getString(name));
+            if (value == null) {
+                userPreferences.remove(name);
             } else {
-                userPreferences.put(entry.getKey(), entry.getValue());
+                userPreferences.put(name, value);
             }
+        });
+        firePreferenceChanges(previousValues);
+    }
+
+    private void firePreferenceChanges(@NotNull Map<String, String> previousValues) {
+        Set<String> changedProperties = previousValues.entrySet().stream()
+            .filter(entry -> !Objects.equals(entry.getValue(), getString(entry.getKey())))
+            .map(Map.Entry::getKey)
+            .collect(Collectors.toUnmodifiableSet());
+        if (!changedProperties.isEmpty()) {
+            preferenceUpdateListeners.forEach(listener -> listener.accept(changedProperties));
         }
     }
 
