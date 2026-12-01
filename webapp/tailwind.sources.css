@@ -8,4 +8,6 @@
 
 @import './common-react/tailwind.sources.css';
 
-@source './packages/*/src/**/*.{ts,tsx}';
+/* Scan component templates, not every service, locale and generated SDK.
+   Register any utility strings stored outside TSX explicitly. */
+@source './packages/*/src/**/*.tsx';

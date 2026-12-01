@@ -6,4 +6,5 @@
  * you may not use this file except in compliance with the License.
  */
 
-@source './@dbeaver/*/src/**/*.{ts,tsx}';
+/* Utility classes live in component templates. Add non-TSX sources explicitly. */
+@source './@dbeaver/*/src/**/*.tsx';
