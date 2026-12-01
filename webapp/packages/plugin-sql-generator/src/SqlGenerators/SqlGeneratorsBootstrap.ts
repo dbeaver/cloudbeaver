@@ -12,7 +12,7 @@ import { getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
 import { MenuBaseItem, MenuService } from '@cloudbeaver/core-view';
 import { DATA_CONTEXT_ELEMENTS_TREE } from '@cloudbeaver/plugin-navigation-tree';
 
-import { DataGridGenerateSqlService } from '../DataGrid/DataGridGenerateSqlService.js';
+import { DataGridContextMenuGenerateSqlService } from '../DataGrid/DataGridContextMenuGenerateSqlService.js';
 import { GeneratorMenuService } from '../GeneratorMenuService.js';
 import { LocaleService } from '../LocaleService.js';
 import { SqlGeneratorsResource } from './SqlGeneratorsResource.js';
@@ -27,7 +27,7 @@ import { SqlGenerationService } from './SqlGenerationService.js';
   MenuService,
   NavNodeInfoResource,
   GeneratorMenuService,
-  DataGridGenerateSqlService,
+  DataGridContextMenuGenerateSqlService,
   LocaleService,
 ])
 export class SqlGeneratorsBootstrap extends Bootstrap {
@@ -37,7 +37,7 @@ export class SqlGeneratorsBootstrap extends Bootstrap {
     private readonly menuService: MenuService,
     private readonly navNodeInfoResource: NavNodeInfoResource,
     private readonly generatorMenuService: GeneratorMenuService,
-    private readonly dataGridGenerateSqlService: DataGridGenerateSqlService,
+    private readonly dataGridContextMenuGenerateSqlService: DataGridContextMenuGenerateSqlService,
     private readonly localeService: LocaleService,
   ) {
     super();
@@ -45,7 +45,7 @@ export class SqlGeneratorsBootstrap extends Bootstrap {
 
   override register(): void {
     this.generatorMenuService.register();
-    this.dataGridGenerateSqlService.register();
+    this.dataGridContextMenuGenerateSqlService.register();
     this.registerNavigatorMenu();
     this.localeService.register();
   }

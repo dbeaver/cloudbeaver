@@ -22,7 +22,7 @@ import type {
   IDatabaseValueHolder,
   ResultSetDataContentAction,
 } from '@cloudbeaver/plugin-data-viewer';
-import type { GridConditionalFormattingAction } from '@cloudbeaver/plugin-data-viewer-conditional-formatting/action';
+import type { GridConditionalFormattingAction } from '@cloudbeaver/plugin-data-viewer-conditional-formatting';
 
 export interface IColumnInfo {
   key: IGridColumnKey | null;

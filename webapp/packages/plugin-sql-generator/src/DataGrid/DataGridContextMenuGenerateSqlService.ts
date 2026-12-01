@@ -54,7 +54,7 @@ import { MENU_DATA_GRID_GENERATE_SQL } from './MENU_DATA_GRID_GENERATE_SQL.js';
   LocalizationService,
   NavNodeInfoResource,
 ])
-export class DataGridGenerateSqlService {
+export class DataGridContextMenuGenerateSqlService {
   constructor(
     private readonly actionService: ActionService,
     private readonly menuService: MenuService,
