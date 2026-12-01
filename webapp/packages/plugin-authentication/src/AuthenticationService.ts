@@ -25,8 +25,9 @@ import { Executor, ExecutorInterrupter, type IExecutionContextProvider, type IEx
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import { type ISessionAction, ServerConfigResource, sessionActionContext, SessionActionService, SessionDataResource } from '@cloudbeaver/core-root';
 import { ScreenService, WindowsService } from '@cloudbeaver/core-routing';
+import { EServerErrorCode, GQLError, GraphQLService } from '@cloudbeaver/core-sdk';
 import { NavigationService } from '@cloudbeaver/core-ui';
-import { uuid } from '@cloudbeaver/core-utils';
+import { errorOf, uuid } from '@cloudbeaver/core-utils';
 
 import { AuthDialogService } from './Dialog/AuthDialogService.js';
 import type { IAuthOptions } from './IAuthOptions.js';
@@ -48,6 +49,7 @@ export type AuthEventType = 'before' | 'after';
   WindowsService,
   SessionActionService,
   NavigationService,
+  GraphQLService,
 ])
 export class AuthenticationService extends Bootstrap {
   readonly onLogout: Executor<AuthEventType>;
@@ -57,6 +59,7 @@ export class AuthenticationService extends Bootstrap {
   configureIdentityProvider: (() => void) | null;
 
   private authPromise: Promise<DialogueStateResult> | null;
+  private checkingAccess = false;
 
   constructor(
     private readonly screenService: ScreenService,
@@ -72,6 +75,7 @@ export class AuthenticationService extends Bootstrap {
     private readonly windowsService: WindowsService,
     private readonly sessionActionService: SessionActionService,
     private readonly navigationService: NavigationService,
+    private readonly graphQLService: GraphQLService,
   ) {
     super();
 
@@ -219,6 +223,8 @@ export class AuthenticationService extends Bootstrap {
   }
 
   override register(): void {
+    this.graphQLService.registerInterceptor(this.accessDeniedInterceptor.bind(this));
+
     // this.sessionDataResource.beforeLoad.addHandler(
     //   ExecutorInterrupter.interrupter(() => this.appAuthService.isAuthNeeded())
     // );
@@ -243,6 +249,30 @@ export class AuthenticationService extends Bootstrap {
     });
 
     this.authProviderService.requestAuthProvider.addHandler(this.requestAuthProviderHandler);
+  }
+
+  private async accessDeniedInterceptor<T>(request: Promise<T>): Promise<T> {
+    try {
+      return await request;
+    } catch (exception) {
+      if (errorOf(exception, GQLError)?.errorCode === EServerErrorCode.accessDenied && !this.checkingAccess && this.userInfoResource.hasAccess()) {
+        // Keep recovery independent of the failed request: its resource may still be loading.
+        void this.checkAccess().catch(error => this.notificationService.logException(error));
+      }
+
+      throw exception;
+    }
+  }
+
+  private async checkAccess(): Promise<void> {
+    this.checkingAccess = true;
+
+    try {
+      await this.userInfoResource.refresh();
+      await this.requireAuthentication();
+    } finally {
+      this.checkingAccess = false;
+    }
   }
 
   private async authSessionAction(data: ISessionAction | null, contexts: IExecutionContextProvider<ISessionAction | null>) {
