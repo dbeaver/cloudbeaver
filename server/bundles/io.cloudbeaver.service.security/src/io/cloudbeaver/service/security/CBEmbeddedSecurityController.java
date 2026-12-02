@@ -1149,7 +1149,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         StringBuilder where = new StringBuilder();
         List<String> whereParts = new ArrayList<>();
         if (!CommonUtils.isEmpty(filter.getUserIdMask())) {
-            whereParts.add("USER_ID LIKE ?");
+            whereParts.add("LOWER(USER_ID) LIKE LOWER(?)" + (filter.isLiteralSearch() ? " ESCAPE '!'" : ""));
         }
         if (filter.getEnabledState() != null) {
             whereParts.add("IS_ACTIVE=?");
@@ -1166,7 +1166,11 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
     private int setUsersFilterValues(@NotNull PreparedStatement dbStat, @NotNull SMUserFilter filter, int parameterIndex)
             throws SQLException {
         if (!CommonUtils.isEmpty(filter.getUserIdMask())) {
-            dbStat.setString(parameterIndex++, "%" + filter.getUserIdMask() + "%");
+            String mask = filter.getUserIdMask();
+            if (filter.isLiteralSearch()) {
+                mask = mask.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+            }
+            dbStat.setString(parameterIndex++, "%" + mask + "%");
         }
         if (filter.getEnabledState() != null) {
             dbStat.setString(parameterIndex++, filter.getEnabledState() ? CHAR_BOOL_TRUE : CHAR_BOOL_FALSE);

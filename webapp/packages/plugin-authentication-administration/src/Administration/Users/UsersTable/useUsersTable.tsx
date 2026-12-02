@@ -31,7 +31,7 @@ interface State {
 export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): State {
   const notificationService = useService(NotificationService);
   const key = UsersResourceListKey({
-    filter: { userIdMask: filters.searchFilter, enabledState: filters.enabledFilter, authRoles: filters.roleFilter },
+    filter: { userIdMask: filters.searchFilter, literalSearch: true, enabledState: filters.enabledFilter, authRoles: filters.roleFilter },
     order: { field: sort.field, ascending: sort.order === 'asc' },
   });
 
@@ -52,7 +52,8 @@ export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): Sta
       },
       async update() {
         try {
-          await this.loader.resource.refresh(this.pagination.allPages);
+          this.pagination.refresh();
+          await this.loader.resource.load(this.pagination.allPages);
           this.notificationService.logSuccess({ title: 'authentication_administration_tools_refresh_success' });
         } catch (exception: any) {
           this.notificationService.logException(exception, 'authentication_administration_tools_refresh_fail');

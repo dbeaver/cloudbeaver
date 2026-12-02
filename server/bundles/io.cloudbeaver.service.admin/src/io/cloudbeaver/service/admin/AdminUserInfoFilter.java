@@ -49,6 +49,7 @@ public class AdminUserInfoFilter {
             enabledState,
             page
         );
+        this.filter.setLiteralSearch(JSONUtils.getBoolean(params, "literalSearch"));
         String authRole = JSONUtils.getString(params, "authRole");
         if (params.get("authRoles") != null) {
             this.filter.setAuthRoles(Set.copyOf(JSONUtils.getStringList(params, "authRoles")));
