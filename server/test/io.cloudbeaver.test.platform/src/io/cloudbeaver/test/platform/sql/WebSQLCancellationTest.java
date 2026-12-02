@@ -27,6 +27,8 @@ import org.jkiss.code.NotNull;
 import org.jkiss.dbeaver.model.DBUtils;
 import org.jkiss.dbeaver.model.exec.DBCException;
 import org.jkiss.dbeaver.model.exec.DBCExecutionContext;
+import org.jkiss.dbeaver.model.exec.DBCResultSet;
+import org.jkiss.dbeaver.model.exec.DBCResultSetMetaData;
 import org.jkiss.dbeaver.model.exec.DBCSession;
 import org.jkiss.dbeaver.model.exec.DBCStatement;
 import org.jkiss.dbeaver.model.sql.SQLState;
@@ -66,7 +68,112 @@ public class WebSQLCancellationTest extends CloudbeaverDBTest {
 
     @Test
     public void cancelledQueryPublishesResultsOnlyAfterExecutionStops() throws Exception {
-        assertCancellationResult(executeFailingStatement(new SQLException("Operation cancelled", SQLState.SQL_HY008.getCode()), true));
+        assertCancellationResult(executeFailingQuery(new SQLException("Operation cancelled", SQLState.SQL_HY008.getCode()), true, false));
+    }
+
+    @Test
+    public void explicitlyCancelledRowFetchReturnsCancellationResult() throws Exception {
+        assertCancellationResult(executeFailingQuery(new SQLException("Operation cancelled", SQLState.SQL_HY008.getCode()), true, true));
+    }
+
+    @ParameterizedTest
+    @MethodSource("fetchFailures")
+    public void genuineRowFetchFailuresRemainErrors(SQLException failure, boolean cancel) throws Exception {
+        Assertions.assertNotNull(executeFailingQuery(failure, cancel, true).get("error"));
+    }
+
+    private static Stream<Arguments> fetchFailures() {
+        return Stream.of(
+            Arguments.of(new SQLException("Operation cancelled", SQLState.SQL_HY008.getCode()), false),
+            Arguments.of(new SQLException("Error reading rows", "22000"), true),
+            Arguments.of(new SQLTimeoutException("JDBC query timeout"), true)
+        );
+    }
+
+    @Test
+    public void queryOnSharedContextWaitsForSessionCleanup() throws Exception {
+        checkConcurrentQueryExecution(true, false);
+    }
+
+    @Test
+    public void cancellingWaitingQueryDoesNotAffectQueryInCleanup() throws Exception {
+        checkConcurrentQueryExecution(true, true);
+    }
+
+    @Test
+    public void queryOnIndependentContextDoesNotWaitForSessionCleanup() throws Exception {
+        checkConcurrentQueryExecution(false, false);
+    }
+
+    private void checkConcurrentQueryExecution(boolean shareContext, boolean cancelSecond) throws Exception {
+        var cleanupStarted = new CountDownLatch(1);
+        var releaseCleanup = new CountDownLatch(1);
+        var secondContextResolved = new CountDownLatch(1);
+        var secondSessionOpened = new CountDownLatch(1);
+        DBCExecutionContext firstJdbcContext = createExecutionContext();
+        DBCExecutionContext secondJdbcContext = shareContext ? firstJdbcContext : createExecutionContext();
+        DBCSession firstSession = createStatementSession(firstJdbcContext);
+        DBCSession secondSession = createStatementSession(secondJdbcContext);
+
+        Mockito.doAnswer(invocation -> {
+            cleanupStarted.countDown();
+            Assertions.assertTrue(releaseCleanup.await(10, TimeUnit.SECONDS));
+            return null;
+        }).when(firstSession).close();
+        if (shareContext) {
+            Mockito.when(firstJdbcContext.openSession(Mockito.any(), Mockito.any(), Mockito.anyString()))
+                .thenReturn(firstSession)
+                .thenAnswer(invocation -> {
+                    secondSessionOpened.countDown();
+                    return secondSession;
+                });
+        } else {
+            Mockito.when(firstJdbcContext.openSession(Mockito.any(), Mockito.any(), Mockito.anyString())).thenReturn(firstSession);
+            Mockito.when(secondJdbcContext.openSession(Mockito.any(), Mockito.any(), Mockito.anyString()))
+                .thenAnswer(invocation -> {
+                    secondSessionOpened.countDown();
+                    return secondSession;
+                });
+        }
+
+        WebSQLProcessor processor = Mockito.spy(WebServiceBindingSQL.getSQLProcessor(webConnectionInfo));
+        WebSQLContextInfo firstContext = mockSqlContext(processor, firstJdbcContext, new CountDownLatch(0));
+        WebSQLContextInfo secondContext = mockSqlContext(processor, secondJdbcContext, secondContextResolved);
+        var first = WebSQLUtils.createAsyncTaskExecuteSqlQuery(webSession, firstContext, "SELECT 1", null, null, null, false, false);
+        try {
+            Assertions.assertTrue(cleanupStarted.await(10, TimeUnit.SECONDS));
+            var second = WebSQLUtils.createAsyncTaskExecuteSqlQuery(webSession, secondContext, "SELECT 2", null, null, null, false, false);
+            try {
+                Assertions.assertTrue(secondContextResolved.await(10, TimeUnit.SECONDS));
+                if (shareContext) {
+                    Assertions.assertFalse(
+                        secondSessionOpened.await(500, TimeUnit.MILLISECONDS),
+                        "A second query must not open a JDBC session before the first has finished cleanup"
+                    );
+                }
+                if (cancelSecond) {
+                    Assertions.assertEquals(Boolean.TRUE, client.sendQuery(CANCEL_TASK, Map.of("id", second.getId())));
+                    Assertions.assertTimeoutPreemptively(Duration.ofSeconds(3), () -> second.getJob().join());
+                    Assertions.assertTrue(first.isRunning(), "Cancelling the waiting query must not finish the first query");
+                    Assertions.assertEquals(1, secondSessionOpened.getCount());
+                    assertCancellationResult(client.sendQuery(GQL_ASYNC_TASK_INFO, Map.of("id", second.getId(), "removeOnFinish", false)));
+                } else {
+                    if (shareContext) {
+                        releaseCleanup.countDown();
+                    }
+                    Assertions.assertTrue(secondSessionOpened.await(5, TimeUnit.SECONDS));
+                    Assertions.assertTimeoutPreemptively(Duration.ofSeconds(3), () -> second.getJob().join());
+                    Assertions.assertNull(second.getJobError());
+                }
+            } finally {
+                releaseCleanup.countDown();
+                second.getJob().join();
+            }
+        } finally {
+            releaseCleanup.countDown();
+            first.getJob().join();
+        }
+        Assertions.assertNull(first.getJobError());
     }
 
     @Test
@@ -105,7 +212,7 @@ public class WebSQLCancellationTest extends CloudbeaverDBTest {
     @ParameterizedTest
     @MethodSource("queryFailures")
     public void genuineFailuresRemainErrors(SQLException failure, boolean cancel) throws Exception {
-        Map<String, Object> info = executeFailingStatement(failure, cancel);
+        Map<String, Object> info = executeFailingQuery(failure, cancel, false);
         Assertions.assertNotNull(info.get("error"));
     }
 
@@ -119,40 +226,37 @@ public class WebSQLCancellationTest extends CloudbeaverDBTest {
     }
 
     @NotNull
-    private Map<String, Object> executeFailingStatement(@NotNull SQLException failure, boolean cancel) throws Exception {
+    private Map<String, Object> executeFailingQuery(@NotNull SQLException failure, boolean cancel, boolean failOnFetch) throws Exception {
         var entered = new CountDownLatch(1);
         var resume = new CountDownLatch(1);
-        DBCExecutionContext executionContext = Mockito.mock(DBCExecutionContext.class);
-        DBCSession session = Mockito.mock(DBCSession.class);
-        DBCStatement statement = Mockito.mock(DBCStatement.class);
-        Mockito.when(executionContext.getDataSource()).thenReturn(webConnectionInfo.getDataSource());
+        DBCExecutionContext executionContext = createExecutionContext();
+        DBCSession session = createStatementSession(executionContext);
         Mockito.when(executionContext.openSession(Mockito.any(), Mockito.any(), Mockito.anyString())).thenReturn(session);
-        Mockito.when(session.getDataSource()).thenReturn(webConnectionInfo.getDataSource());
-        Mockito.when(session.getExecutionContext()).thenReturn(executionContext);
-        Mockito.when(session.prepareStatement(
-            Mockito.any(), Mockito.anyString(), Mockito.anyBoolean(), Mockito.anyBoolean(), Mockito.anyBoolean()
-        )).thenReturn(statement);
-        Mockito.when(statement.executeStatement()).thenAnswer(invocation -> {
-            entered.countDown();
-            Assertions.assertTrue(resume.await(10, TimeUnit.SECONDS));
-            throw new DBCException(failure.getMessage(), failure);
-        });
-        WebSQLProcessor processor = Mockito.spy(WebServiceBindingSQL.getSQLProcessor(webConnectionInfo));
-        WebSQLContextInfo context = Mockito.mock(WebSQLContextInfo.class);
-        Mockito.when(context.getProcessor()).thenReturn(processor);
-        Mockito.doAnswer(invocation -> {
-            try (var dbUtils = Mockito.mockStatic(
-                DBUtils.class,
-                Mockito.withSettings().mockMaker("mock-maker-inline").defaultAnswer(Mockito.CALLS_REAL_METHODS)
-            )) {
-                dbUtils.when(() -> DBUtils.getDefaultContext(Mockito.any(WebSQLQueryDataContainer.class), Mockito.eq(false)))
-                    .thenReturn(executionContext);
-                return invocation.callRealMethod();
-            }
-        }).when(processor).processQuery(
-            Mockito.any(), Mockito.eq(context), Mockito.anyString(), Mockito.any(), Mockito.any(),
-            Mockito.any(), Mockito.eq(webSession), Mockito.any(), Mockito.eq(false), Mockito.eq(false)
+        DBCStatement statement = session.prepareStatement(
+            null, "SELECT 1", false, false, false
         );
+        if (failOnFetch) {
+            DBCResultSet resultSet = Mockito.mock(DBCResultSet.class);
+            DBCResultSetMetaData metadata = Mockito.mock(DBCResultSetMetaData.class);
+            Mockito.when(metadata.getAttributes()).thenReturn(List.of());
+            Mockito.when(resultSet.getMeta()).thenReturn(metadata);
+            Mockito.when(resultSet.getSourceStatement()).thenReturn(statement);
+            Mockito.when(statement.executeStatement()).thenReturn(true);
+            Mockito.when(statement.openResultSet()).thenReturn(resultSet);
+            Mockito.when(resultSet.nextRow()).thenAnswer(invocation -> {
+                entered.countDown();
+                Assertions.assertTrue(resume.await(10, TimeUnit.SECONDS));
+                throw new DBCException(failure.getMessage(), failure);
+            });
+        } else {
+            Mockito.when(statement.executeStatement()).thenAnswer(invocation -> {
+                entered.countDown();
+                Assertions.assertTrue(resume.await(10, TimeUnit.SECONDS));
+                throw new DBCException(failure.getMessage(), failure);
+            });
+        }
+        WebSQLProcessor processor = Mockito.spy(WebServiceBindingSQL.getSQLProcessor(webConnectionInfo));
+        WebSQLContextInfo context = mockSqlContext(processor, executionContext, new CountDownLatch(0));
         var task = WebSQLUtils.createAsyncTaskExecuteSqlQuery(webSession, context, "SELECT 1", null, null, null, false, false);
         try {
             Assertions.assertTrue(entered.await(10, TimeUnit.SECONDS));
@@ -167,5 +271,52 @@ public class WebSQLCancellationTest extends CloudbeaverDBTest {
             resume.countDown();
         }
         return clientWrapper.waitTaskFinished(task.getId());
+    }
+
+    @NotNull
+    private DBCExecutionContext createExecutionContext() {
+        DBCExecutionContext context = Mockito.mock(DBCExecutionContext.class);
+        Mockito.when(context.getDataSource()).thenReturn(webConnectionInfo.getDataSource());
+        return context;
+    }
+
+    @NotNull
+    private DBCSession createStatementSession(@NotNull DBCExecutionContext context) throws DBCException {
+        DBCSession session = Mockito.mock(DBCSession.class);
+        DBCStatement statement = Mockito.mock(DBCStatement.class);
+        Mockito.when(statement.getSession()).thenReturn(session);
+        Mockito.when(session.getDataSource()).thenReturn(webConnectionInfo.getDataSource());
+        Mockito.when(session.getExecutionContext()).thenReturn(context);
+        Mockito.when(session.prepareStatement(
+            Mockito.any(), Mockito.anyString(), Mockito.anyBoolean(), Mockito.anyBoolean(), Mockito.anyBoolean()
+        )).thenReturn(statement);
+        return session;
+    }
+
+    @NotNull
+    private WebSQLContextInfo mockSqlContext(
+        @NotNull WebSQLProcessor processor,
+        @NotNull DBCExecutionContext executionContext,
+        @NotNull CountDownLatch contextResolved
+    ) throws Exception {
+        WebSQLContextInfo context = Mockito.mock(WebSQLContextInfo.class);
+        Mockito.when(context.getProcessor()).thenReturn(processor);
+        Mockito.doAnswer(invocation -> {
+            try (var dbUtils = Mockito.mockStatic(
+                DBUtils.class,
+                Mockito.withSettings().mockMaker("mock-maker-inline").defaultAnswer(Mockito.CALLS_REAL_METHODS)
+            )) {
+                dbUtils.when(() -> DBUtils.getDefaultContext(Mockito.any(WebSQLQueryDataContainer.class), Mockito.eq(false)))
+                    .thenAnswer(call -> {
+                        contextResolved.countDown();
+                        return executionContext;
+                    });
+                return invocation.callRealMethod();
+            }
+        }).when(processor).processQuery(
+            Mockito.any(), Mockito.eq(context), Mockito.anyString(), Mockito.any(), Mockito.any(),
+            Mockito.any(), Mockito.eq(webSession), Mockito.any(), Mockito.eq(false), Mockito.eq(false)
+        );
+        return context;
     }
 }
