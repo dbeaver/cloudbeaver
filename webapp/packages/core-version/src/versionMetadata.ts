@@ -29,7 +29,7 @@ export function normalizeVersions(versions: readonly IVersion[]): IVersion[] {
         continue;
       }
 
-      releases.push({ number, date: '', releaseNotes: patch.releaseNotes });
+      releases.push({ number, date: patch.date ?? '', releaseNotes: patch.releaseNotes });
     }
 
     return releases;
