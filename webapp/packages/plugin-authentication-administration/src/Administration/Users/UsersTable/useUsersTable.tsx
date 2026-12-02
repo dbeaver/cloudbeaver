@@ -66,7 +66,7 @@ export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): Sta
       loading: computed,
       viewKey: observable.ref,
     },
-    { pagination, loader, notificationService, viewKey: JSON.stringify(key.options) },
+    { pagination, loader, notificationService, viewKey: key.toString() },
     ['loadMore', 'update'],
   );
 

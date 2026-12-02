@@ -121,7 +121,6 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
       }
     };
 
-    this.onClear.addHandler(() => this.listKeys.clear());
     this.onUserCreate.addHandler(invalidateLists);
     this.onItemDelete.addHandler(invalidateLists);
     this.onDataOutdated.addHandler(invalidateLists);
@@ -284,9 +283,21 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
     return this.authInfoService.userInfo?.userId === userId;
   }
 
-  async queryUsers(variables: GetUsersListQueryVariables): Promise<AdminUser[]> {
-    const { users } = await this.graphQLService.sdk.getUsersList(variables);
-    return users;
+  override clear(): void {
+    this.listKeys.clear();
+    super.clear();
+  }
+
+  override isIntersect(key: ResourceKey<string>, nextKey: ResourceKey<string>): boolean {
+    const list = this.aliases.isAlias(key, UsersResourceListKey);
+    const nextList = this.aliases.isAlias(nextKey, UsersResourceListKey);
+
+    if (list && nextList) {
+      // Pages share list metadata, including invalidations received while a page is loading.
+      return UsersResourceListKey(list.options).isEqual(UsersResourceListKey(nextList.options));
+    }
+
+    return super.isIntersect(key, nextKey);
   }
 
   protected async loader(originalKey: ResourceKey<string>, includes?: string[]): Promise<Map<string, AdminUser>> {
@@ -330,7 +341,7 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
           enabledState = filterKey.options.enabledState;
         }
 
-        const users = await this.queryUsers({
+        const { users } = await this.graphQLService.sdk.getUsersList({
           page: {
             offset,
             limit,
