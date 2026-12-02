@@ -136,7 +136,7 @@ export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): Sta
   );
 
   useExecutor({ executor: usersResource.onUserCreate, handlers: [state.reload] });
-  useExecutor({ executor: usersResource.onUserChange, handlers: [state.reload] });
+  useExecutor({ executor: usersResource.onUserUpdate, handlers: [state.reload] });
 
   useLayoutEffect(() => {
     void state.reload();
