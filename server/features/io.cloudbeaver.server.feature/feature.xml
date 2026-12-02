@@ -45,8 +45,6 @@
     <plugin id="io.cloudbeaver.service.auth.ldap" version="0.0.0"/>
 
     <!-- Extra plugins -->
-    <plugin id="org.jkiss.dbeaver.data.office" version="0.0.0"/>
-    <plugin id="org.jkiss.bundle.fastexcel" version="0.0.0"/>
     <plugin id="org.jkiss.dbeaver.net.ssh" version="0.0.0"/>
     <plugin id="org.jkiss.dbeaver.net.ssh.sshj" version="0.0.0"/>
     <plugin id="org.jkiss.bundle.graphql" version="0.0.0"/>
