@@ -9,14 +9,12 @@ import { type RefObject, useLayoutEffect, useRef } from 'react';
 
 import type { DataGridRef } from '@cloudbeaver/plugin-data-grid';
 
-export function useUsersTableScroll(nextOffset: number): RefObject<DataGridRef | null> {
+export function useUsersTableScroll(viewKey: string): RefObject<DataGridRef | null> {
   const gridRef = useRef<DataGridRef>(null);
 
   useLayoutEffect(() => {
-    if (nextOffset === 0) {
-      gridRef.current?.scrollToCell({ rowIdx: 0 });
-    }
-  }, [nextOffset]);
+    gridRef.current?.scrollToCell({ rowIdx: 0 });
+  }, [viewKey]);
 
   return gridRef;
 }

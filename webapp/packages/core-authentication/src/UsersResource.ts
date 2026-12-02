@@ -56,6 +56,13 @@ export const UsersResourceFilterKey = resourceKeyListAliasFactory<
 
 export const UsersResourceNewUsers = resourceKeyListAlias('@users-resource/new-users');
 
+type UsersListOptions = Pick<GetUsersListQueryVariables, 'filter' | 'order'>;
+
+export const UsersResourceListKey = resourceKeyListAliasFactory<string, [options: UsersListOptions], Readonly<UsersListOptions>>(
+  '@users-resource/list',
+  options => options,
+);
+
 interface UserCreateOptions {
   userId: string;
   authRole?: string;
@@ -90,6 +97,27 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
           .map(([userId]) => userId),
       ),
     );
+
+    this.aliases.add(UsersResourceListKey, key => {
+      const pageInfo = this.offsetPagination.getPageInfo(CachedResourceOffsetPageListKey(0, 0).setParent(key));
+      return resourceKeyList(pageInfo?.pages.flatMap(page => page.get(0, pageInfo.end ?? Number.POSITIVE_INFINITY)) ?? []);
+    });
+
+    const invalidateLists = () => {
+      for (const key of this.metadata.keys()) {
+        if (this.aliases.isAlias(key, UsersResourceListKey)) {
+          this.markOutdated(key);
+        }
+      }
+    };
+
+    this.onUserCreate.addHandler(invalidateLists);
+    this.onItemDelete.addHandler(invalidateLists);
+    this.onDataOutdated.addHandler(key => {
+      if (!this.aliases.isAlias(key, UsersResourceListKey)) {
+        invalidateLists();
+      }
+    });
 
     this.aliases.add(UsersResourceNewUsers, () => {
       const orderedKeys = this.entries
@@ -281,6 +309,7 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
       } else {
         const { isPageListKey, offset, limit } = getOffsetPageKeyInfo(this, originalKey);
         const filterKey = this.aliases.isAlias(originalKey, UsersResourceFilterKey);
+        const listKey = this.aliases.isAlias(originalKey, UsersResourceListKey);
         let userIdMask: string | undefined;
         let enabledState: boolean | undefined;
 
@@ -294,10 +323,13 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
             offset,
             limit,
           },
-          filter: {
-            userIdMask,
-            enabledState,
-          },
+          filter: listKey
+            ? listKey.options.filter
+            : {
+                userIdMask,
+                enabledState,
+              },
+          order: listKey ? listKey.options.order : undefined,
           ...this.getIncludesMap(userId, includes),
         });
 
@@ -305,8 +337,8 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
 
         pages.push([
           isPageListKey
-            ? CachedResourceOffsetPageListKey(offset, users.length).setParent(filterKey)
-            : CachedResourceOffsetPageKey(offset, users.length).setParent(filterKey),
+            ? CachedResourceOffsetPageListKey(offset, users.length).setParent(listKey || filterKey)
+            : CachedResourceOffsetPageKey(offset, users.length).setParent(listKey || filterKey),
           users.map(user => user.userId),
           users.length === limit,
         ]);

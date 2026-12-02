@@ -42,7 +42,7 @@ export const UsersPage = observer<Props>(function UsersPage({ param }) {
   const filters = useUsersTableFilters();
   const sort = useUsersTableSort();
   const table = useUsersTable(filters, sort);
-  const gridRef = useUsersTableScroll(table.nextOffset);
+  const gridRef = useUsersTableScroll(table.viewKey);
 
   const displayAuthRole = authRolesResource.data.length > 0;
   const loading = table.loading;

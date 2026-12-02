@@ -87,7 +87,7 @@ export function useOffsetPagination<TResource extends CachedMapResource<any, any
       },
       loadMore() {
         if (this.hasNextPage) {
-          this._key = createPageKey(this.offset + this._key.options.limit, this._key.options.limit, this._target);
+          this._key = createPageKey(this._key.options.offset + this._key.options.limit, this._key.options.limit, this._target);
         }
       },
       refresh() {
