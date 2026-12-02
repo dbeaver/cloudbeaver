@@ -30,7 +30,7 @@ export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort) {
     key: UsersResourceFilterKey(filters.searchFilter, filters.enabledFilter, sort.field, sort.order === 'asc'),
   });
 
-  const usersLoader = useResource(useUsersTable, UsersResource, pagination.currentPage, { forceSuspense: true });
+  const usersLoader = useResource(useUsersTable, UsersResource, pagination.currentPage);
   const notificationService = useService(NotificationService);
 
   useExecutor({
