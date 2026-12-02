@@ -9,5 +9,5 @@
 export default [
   ['plugin_connection_custom_action_custom_label', 'Nova conexão'],
   ['plugin_connection_custom_action_custom_tooltip', 'Criar uma nova conexão'],
-  ['plugin_connection_custom_settings_disabled_name', 'Desativar conexões personalizadas'],
+  ['plugin_connection_custom_settings_disabled_name', 'Desabilitar conexões personalizadas'],
 ];

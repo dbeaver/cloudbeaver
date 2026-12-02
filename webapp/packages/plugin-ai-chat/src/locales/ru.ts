@@ -16,11 +16,11 @@ export default [
   ['plugin_ai_chat_attachment_image_format', 'Используйте изображение в формате PNG, JPEG, GIF или WebP.'],
   ['plugin_ai_chat_attachment_image_limit', 'Прикрепите не более 10 изображений общим размером не более 20 МиБ.'],
   ['plugin_ai_chat_attachment_read_error', 'Не удалось прочитать изображение'],
-  ['plugin_ai_chat_no_context', 'Без соединения'],
+  ['plugin_ai_chat_no_context', 'Без подключения'],
   ['plugin_ai_chat_metadata_transfer_confirmation_title', 'Передача информации поставщику AI'],
   [
     'plugin_ai_chat_metadata_transfer_confirmation_message',
-    'Чтобы использовать функции AI, CloudBeaver должен передать информацию о метаданных вашей базы данных (имена таблиц и столбцов) в API поставщика AI.\n\nВы подтверждаете это для этого соединения?',
+    'Чтобы использовать функции AI, CloudBeaver должен передать информацию о метаданных вашей базы данных (имена таблиц и столбцов) в API поставщика AI.\n\nВы подтверждаете это для этого подключения?',
   ],
   ['plugin_ai_chat_metadata_transfer_rejection', 'Передача метаданных была отклонена'],
   ['plugin_ai_chat_metadata_transfer_confirmation', 'Передать'],
@@ -59,6 +59,7 @@ export default [
   ['plugin_ai_chat_settings', 'Настройки чата'],
   ['plugin_ai_chat_settings_metrics_enable', 'Включить метрики'],
   ['plugin_ai_chat_settings_metrics_tokens', 'Токены'],
+  ['plugin_ai_chat_settings_metrics_tokens_usage', 'Входные токены: {arg:input}. Выходные токены: {arg:output}.'],
 
   ['plugin_ai_chat_function_parameters', 'Параметры'],
   ['plugin_ai_chat_function_result', 'Результат'],

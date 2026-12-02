@@ -9,7 +9,7 @@
 export default [
   ['plugin_connections_delete_connection', 'Conexão'],
   ['plugin_connections_delete_database_object', 'Objeto de banco de dados'],
-  ['plugin_connections_delete_read_only', 'Conexão somente leitura.'],
+  ['plugin_connections_delete_read_only', 'Conexão somente para leitura.'],
   ['plugin_connections_delete_folder_warning', 'As conexões dentro das pastas não serão excluídas, a menos que estejam selecionadas.'],
   ['plugin_connections_new_connection_dialog_title', 'Nova conexão'],
   ['plugin_connections_connection_form_part_main', 'Principal'],
