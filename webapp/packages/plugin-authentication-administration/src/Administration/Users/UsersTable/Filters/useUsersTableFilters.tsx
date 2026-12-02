@@ -38,8 +38,6 @@ export interface IUserFilters {
   search: string;
   role: string;
   status: EnabledStatusType;
-  teamId: string | undefined;
-  authProviderId: string | undefined;
   readonly searchFilter: string;
   readonly enabledFilter: boolean | undefined;
   readonly roleFilter: string | undefined;
@@ -47,8 +45,6 @@ export interface IUserFilters {
   setSearch: (value: string) => void;
   setRole: (role: string) => void;
   setStatus: (status: EnabledStatusType) => void;
-  setTeam: (teamId: string | undefined) => void;
-  setAuthProvider: (authProviderId: string | undefined) => void;
 }
 
 export function useUsersTableFilters(): IUserFilters {
@@ -57,8 +53,6 @@ export function useUsersTableFilters(): IUserFilters {
       search: '',
       role: USER_ROLE_ALL,
       status: 'all',
-      teamId: undefined,
-      authProviderId: undefined,
       get searchFilter() {
         return this.search.trim().toLowerCase();
       },
@@ -80,27 +74,17 @@ export function useUsersTableFilters(): IUserFilters {
       setStatus(status: EnabledStatusType) {
         this.status = status;
       },
-      setTeam(teamId: string | undefined) {
-        this.teamId = teamId;
-      },
-      setAuthProvider(authProviderId: string | undefined) {
-        this.authProviderId = authProviderId;
-      },
     }),
     {
       search: observable.ref,
       role: observable.ref,
       status: observable.ref,
-      teamId: observable.ref,
-      authProviderId: observable.ref,
       searchFilter: computed,
       enabledFilter: computed,
       roleFilter: computed,
       setSearch: action.bound,
       setRole: action.bound,
       setStatus: action.bound,
-      setTeam: action.bound,
-      setAuthProvider: action.bound,
     },
     false,
   );

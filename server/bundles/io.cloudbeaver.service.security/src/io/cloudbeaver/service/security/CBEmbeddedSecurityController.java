@@ -1157,12 +1157,6 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         if (!CommonUtils.isEmpty(filter.getAuthRoles())) {
             whereParts.add("DEFAULT_AUTH_ROLE IN (" + SQLUtils.generateParamList(filter.getAuthRoles().size()) + ")");
         }
-        if (filter.getTeamId() != null) {
-            whereParts.add("USER_ID IN (SELECT USER_ID FROM {table_prefix}CB_USER_TEAM WHERE TEAM_ID=?)");
-        }
-        if (filter.getAuthProviderId() != null) {
-            whereParts.add(getUserProviderFilter(filter.getAuthProviderId()));
-        }
         if (!whereParts.isEmpty()) {
             where.append(whereParts.stream().collect(Collectors.joining(" AND ", " WHERE ", "")));
         }
@@ -1182,27 +1176,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                 dbStat.setString(parameterIndex++, authRole);
             }
         }
-        if (filter.getTeamId() != null) {
-            dbStat.setString(parameterIndex++, filter.getTeamId());
-        }
-        if (filter.getAuthProviderId() != null) {
-            parameterIndex = setUserProviderFilterValue(dbStat, filter.getAuthProviderId(), parameterIndex);
-        }
 
-        return parameterIndex;
-    }
-
-    @NotNull
-    protected String getUserProviderFilter(@NotNull String authProviderId) {
-        return "USER_ID IN (SELECT USER_ID FROM {table_prefix}CB_USER_CREDENTIALS WHERE PROVIDER_ID=?)";
-    }
-
-    protected int setUserProviderFilterValue(
-        @NotNull PreparedStatement dbStat,
-        @NotNull String authProviderId,
-        int parameterIndex
-    ) throws SQLException {
-        dbStat.setString(parameterIndex++, authProviderId);
         return parameterIndex;
     }
 

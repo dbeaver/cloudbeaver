@@ -65,7 +65,7 @@ export class UserFormInfoPart extends FormPart<IUserFormInfoState, IUserFormStat
   }
 
   async disableUser() {
-    await this.usersResource.enableUser(this.state.userId, false, true);
+    await this.usersResource.enableUser(this.state.userId, false);
     this.state.enabled = false;
     this.initialState.enabled = false;
   }
@@ -113,7 +113,6 @@ export class UserFormInfoPart extends FormPart<IUserFormInfoState, IUserFormStat
     await this.updateMetaParameters();
 
     this.usersResource.markOutdated(this.state.userId);
-    await this.usersResource.onUserUpdate.execute();
   }
 
   protected override validate(data: IFormState<IUserFormState>, contexts: IExecutionContextProvider<IFormState<IUserFormState>>) {

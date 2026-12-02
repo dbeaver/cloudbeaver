@@ -65,7 +65,6 @@ interface UserCreateOptions {
 @injectable(() => [GraphQLService, ServerConfigResource, AuthProviderService, AuthInfoService, SessionPermissionsResource])
 export class UsersResource extends CachedMapResource<string, AdminUser, UserResourceIncludes> {
   readonly onUserCreate: Executor<AdminUser>;
-  readonly onUserUpdate: Executor;
 
   constructor(
     private readonly graphQLService: GraphQLService,
@@ -77,7 +76,6 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
     super();
 
     this.onUserCreate = new Executor();
-    this.onUserUpdate = new Executor();
 
     sessionPermissionsResource.require(this, EAdminPermission.admin);
     sessionPermissionsResource.onDataOutdated.addHandler(() => this.markOutdated());
@@ -203,8 +201,6 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
     if (!skipUpdate) {
       this.markOutdated(userId);
     }
-
-    await this.onUserUpdate.execute();
   }
 
   async setAuthRole(userId: string, authRole?: string, skipUpdate?: boolean): Promise<void> {
@@ -216,15 +212,11 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
       if (user) {
         user.authRole = authRole;
       }
-
-      this.onDataOutdated.execute(userId);
     });
 
     if (!skipUpdate) {
       this.markOutdated(userId);
     }
-
-    await this.onUserUpdate.execute();
   }
 
   async updateCredentials(userId: string, credentials: IAuthCredentials): Promise<void> {
@@ -251,8 +243,6 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
       await this.graphQLService.sdk.deleteUser({ userId: key });
       this.delete(key);
     });
-
-    await this.onUserUpdate.execute();
   }
 
   isActiveUser(userId: string): boolean {
