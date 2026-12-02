@@ -19,8 +19,8 @@ export const manualChunks = (): PluginOption => [
             output: {
               ...config.build?.rolldownOptions?.output,
               codeSplitting: {
-                // Keep dependencies in their assigned groups instead of absorbing them into the first matching group.
-                includeDependenciesRecursively: false,
+                // Preserve Rollup's default recursive dependency inclusion for manual chunks.
+                includeDependenciesRecursively: true,
                 groups: [
                   {
                     debugName: 'cloudbeaver',
