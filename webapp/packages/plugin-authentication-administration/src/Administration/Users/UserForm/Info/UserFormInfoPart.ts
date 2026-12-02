@@ -113,6 +113,7 @@ export class UserFormInfoPart extends FormPart<IUserFormInfoState, IUserFormStat
     await this.updateMetaParameters();
 
     this.usersResource.markOutdated(this.state.userId);
+    await this.usersResource.onUserUpdate.execute();
   }
 
   protected override validate(data: IFormState<IUserFormState>, contexts: IExecutionContextProvider<IFormState<IUserFormState>>) {
