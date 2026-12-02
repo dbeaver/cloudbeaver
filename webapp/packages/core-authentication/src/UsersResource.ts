@@ -27,7 +27,6 @@ import {
   type AdminConnectionGrantInfo,
   type AdminUserInfo,
   type AdminUserInfoFragment,
-  type AdminUserOrderField,
   type GetUsersListQueryVariables,
   GraphQLService,
 } from '@cloudbeaver/core-sdk';
@@ -47,25 +46,13 @@ export type UserResourceIncludes = Omit<GetUsersListQueryVariables, 'userId' | '
 interface IUserResourceFilterOptions {
   userId?: string;
   enabledState?: boolean;
-  orderField?: AdminUserOrderField;
-  orderAscending?: boolean;
-  authRole?: string;
 }
 
 export const UsersResourceFilterKey = resourceKeyListAliasFactory<
   any,
-  [userId?: string, enabledState?: boolean, orderField?: AdminUserOrderField, orderAscending?: boolean, authRole?: string],
+  [userId?: string, enabledState?: boolean],
   Readonly<IUserResourceFilterOptions>
->(
-  '@users-resource/filter',
-  (userId?: string, enabledState?: boolean, orderField?: AdminUserOrderField, orderAscending?: boolean, authRole?: string) => ({
-    userId,
-    enabledState,
-    orderField,
-    orderAscending,
-    authRole,
-  }),
-);
+>('@users-resource/filter', (userId?: string, enabledState?: boolean) => ({ userId, enabledState }));
 
 export const UsersResourceNewUsers = resourceKeyListAlias('@users-resource/new-users');
 
@@ -100,8 +87,7 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
           .filter(
             ([userId, user]) =>
               userId.toLowerCase().includes((key.options.userId ?? '').toLowerCase()) &&
-              (key.options.enabledState === undefined || user.enabled === key.options.enabledState) &&
-              (key.options.authRole === undefined || user.authRole === key.options.authRole),
+              (key.options.enabledState === undefined || user.enabled === key.options.enabledState),
           )
           .map(([userId]) => userId),
       ),
@@ -273,6 +259,11 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
     return this.authInfoService.userInfo?.userId === userId;
   }
 
+  async queryUsers(variables: GetUsersListQueryVariables): Promise<AdminUser[]> {
+    const { users } = await this.graphQLService.sdk.getUsersList(variables);
+    return users;
+  }
+
   protected async loader(originalKey: ResourceKey<string>, includes?: string[]): Promise<Map<string, AdminUser>> {
     const all = this.aliases.isAlias(originalKey, CachedMapAllKey);
 
@@ -308,39 +299,17 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
           enabledState = filterKey.options.enabledState;
         }
 
-        const pageKey = isPageListKey
-          ? CachedResourceOffsetPageListKey(offset, limit).setParent(filterKey)
-          : CachedResourceOffsetPageKey(offset, limit).setParent(filterKey);
-
-        const pageInfo = this.offsetPagination.getPageInfo(pageKey) ?? this.offsetPagination.reset(pageKey);
-
-        let users: AdminUser[];
-
-        try {
-          ({ users } = await this.graphQLService.sdk.getUsersList({
-            page: {
-              offset,
-              limit,
-            },
-            filter: {
-              userIdMask,
-              enabledState,
-              authRole: filterKey?.options.authRole,
-            },
-            order: filterKey?.options.orderField ? { field: filterKey.options.orderField, ascending: filterKey.options.orderAscending } : undefined,
-            ...this.getIncludesMap(userId, includes),
-          }));
-        } catch (error) {
-          if (this.offsetPagination.getPageInfo(pageKey) !== pageInfo) {
-            return;
-          }
-
-          throw error;
-        }
-
-        if (this.offsetPagination.getPageInfo(pageKey) !== pageInfo) {
-          return;
-        }
+        const users = await this.queryUsers({
+          page: {
+            offset,
+            limit,
+          },
+          filter: {
+            userIdMask,
+            enabledState,
+          },
+          ...this.getIncludesMap(userId, includes),
+        });
 
         usersList.push(...users);
 

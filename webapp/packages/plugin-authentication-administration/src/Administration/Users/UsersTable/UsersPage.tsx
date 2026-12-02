@@ -45,7 +45,7 @@ export const UsersPage = observer<Props>(function UsersPage({ param }) {
   const gridRef = useUsersTableScroll(filters, sort);
 
   const displayAuthRole = authRolesResource.data.length > 0;
-  const loading = table.loadableState.isLoading();
+  const loading = table.loading;
   const isManageable = !administrationUsersManagementService.externalUserProviderEnabled;
 
   return (

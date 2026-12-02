@@ -111,9 +111,7 @@ export abstract class CachedResource<
           }
         }
 
-        const availableKeys = new Set(key);
-
-        return resourceKeyList(Array.from(keys).filter(value => availableKeys.has(value)));
+        return resourceKeyList(key.filter(value => keys.has(value)));
       },
     );
 
@@ -141,9 +139,7 @@ export abstract class CachedResource<
           }
         }
 
-        const availableKeys = new Set(key);
-
-        return resourceKeyList(Array.from(keys).filter(value => availableKeys.has(value)));
+        return resourceKeyList(key.filter(value => keys.has(value)));
       },
     );
 

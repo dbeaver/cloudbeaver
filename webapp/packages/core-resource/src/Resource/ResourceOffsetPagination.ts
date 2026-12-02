@@ -1,11 +1,11 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2026 DBeaver Corp and others
+ * Copyright (C) 2020-2024 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observable, runInAction } from 'mobx';
+import { observable } from 'mobx';
 
 import { expandOffsetPageRange, type ICachedResourceOffsetPage, type ICachedResourceOffsetPageOptions } from './CachedResourceOffsetPageKeys.js';
 import type { ICachedResourceMetadata } from './ICachedResourceMetadata.js';
@@ -37,25 +37,6 @@ export class ResourceOffsetPagination<TKey, TMetadata extends ICachedResourceMet
     }
 
     return pageInfo.end === undefined || to < pageInfo.end;
-  }
-
-  /**
-   * Discard the result pages for this target without deleting shared resource entries.
-   * Replacing the page info also lets loaders recognize responses started before the reset.
-   */
-  reset(key: ResourceAlias<TKey, Readonly<ICachedResourceOffsetPageOptions>>): ICachedResourceOffsetPage {
-    const pageInfo = observable<ICachedResourceOffsetPage>({ pages: [], end: undefined });
-
-    runInAction(() => {
-      this.metadata.update(key as TKey, metadata => {
-        metadata.offsetPage = pageInfo;
-        metadata.loaded = false;
-        metadata.outdated = true;
-        metadata.exception = null;
-      });
-    });
-
-    return pageInfo;
   }
 
   setPage(key: ResourceAlias<TKey, Readonly<ICachedResourceOffsetPageOptions>>, items: any[], hasNextPage: boolean) {
