@@ -508,12 +508,12 @@ export class SqlEditorTabService extends Bootstrap {
     }
   }
 
-  private async handleCanTabClose(editorTab: ITab<ISqlEditorTabState>, ignoreClosingQueryMessage = false): Promise<boolean> {
+  private async handleCanTabClose(editorTab: ITab<ISqlEditorTabState>, ignoreClosingQuery = false): Promise<boolean> {
     const dataSource = this.sqlDataSourceService.get(editorTab.handlerState.editorId);
     const context = dataSource?.executionContext;
     const executionContext = context && this.connectionExecutionContextService.get(context.id);
 
-    if (!ignoreClosingQueryMessage && executionContext?.executing) {
+    if (!ignoreClosingQuery && executionContext?.executing) {
       const { status } = await this.commonDialogService.open(ConfirmationDialog, {
         title: this.localizationService.translate('plugin_sql_editor_navigation_tab_close_confirmation_title', undefined, {
           name: getSqlEditorName(editorTab.handlerState, dataSource),
