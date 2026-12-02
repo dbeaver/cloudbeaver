@@ -57,7 +57,7 @@ export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): Sta
           filter: {
             userIdMask: this.filters.searchFilter,
             enabledState: this.filters.enabledFilter,
-            authRole: this.filters.roleFilter,
+            authRoles: this.filters.roleFilter,
           },
           order: { field: this.sort.field, ascending: this.sort.order === 'asc' },
         });

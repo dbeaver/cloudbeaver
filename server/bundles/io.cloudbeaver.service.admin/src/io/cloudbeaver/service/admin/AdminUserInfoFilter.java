@@ -50,7 +50,9 @@ public class AdminUserInfoFilter {
             page
         );
         String authRole = JSONUtils.getString(params, "authRole");
-        if (authRole != null) {
+        if (params.get("authRoles") != null) {
+            this.filter.setAuthRoles(Set.copyOf(JSONUtils.getStringList(params, "authRoles")));
+        } else if (authRole != null) {
             this.filter.setAuthRoles(Set.of(authRole));
         }
         if (orderParams != null) {

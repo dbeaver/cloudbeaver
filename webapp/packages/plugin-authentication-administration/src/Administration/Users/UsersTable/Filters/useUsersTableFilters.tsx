@@ -17,8 +17,6 @@ interface IStatus {
   value: EnabledStatusType;
 }
 
-export const USER_ROLE_ALL = 'ALL';
-
 export const USER_STATUSES: IStatus[] = [
   {
     label: 'authentication_administration_users_filters_status_enabled',
@@ -36,14 +34,15 @@ export const USER_STATUSES: IStatus[] = [
 
 export interface IUserFilters {
   search: string;
-  role: string;
+  roles: string[];
   status: EnabledStatusType;
   readonly searchFilter: string;
   readonly enabledFilter: boolean | undefined;
-  readonly roleFilter: string | undefined;
+  readonly roleFilter: string[] | undefined;
   isSearching: boolean;
   setSearch: (value: string) => void;
-  setRole: (role: string) => void;
+  addRole: (role: string) => void;
+  removeRole: (role: string) => void;
   setStatus: (status: EnabledStatusType) => void;
 }
 
@@ -51,7 +50,7 @@ export function useUsersTableFilters(): IUserFilters {
   const filters = useObservableRef<IUserFilters>(
     () => ({
       search: '',
-      role: USER_ROLE_ALL,
+      roles: [],
       status: 'all',
       get searchFilter() {
         return this.search.trim().toLowerCase();
@@ -60,7 +59,7 @@ export function useUsersTableFilters(): IUserFilters {
         return this.status === 'all' ? undefined : this.status === 'true';
       },
       get roleFilter() {
-        return this.role === USER_ROLE_ALL ? undefined : this.role;
+        return this.roles.length ? this.roles : undefined;
       },
       get isSearching() {
         return this.searchFilter !== '';
@@ -68,8 +67,13 @@ export function useUsersTableFilters(): IUserFilters {
       setSearch(value: string) {
         this.search = value;
       },
-      setRole(role: string) {
-        this.role = role;
+      addRole(role: string) {
+        if (!this.roles.includes(role)) {
+          this.roles = [...this.roles, role];
+        }
+      },
+      removeRole(role: string) {
+        this.roles = this.roles.filter(value => value !== role);
       },
       setStatus(status: EnabledStatusType) {
         this.status = status;
@@ -77,13 +81,14 @@ export function useUsersTableFilters(): IUserFilters {
     }),
     {
       search: observable.ref,
-      role: observable.ref,
+      roles: observable.ref,
       status: observable.ref,
       searchFilter: computed,
       enabledFilter: computed,
       roleFilter: computed,
       setSearch: action.bound,
-      setRole: action.bound,
+      addRole: action.bound,
+      removeRole: action.bound,
       setStatus: action.bound,
     },
     false,

@@ -259,6 +259,8 @@ input AdminUserFilterInput {
     enabledState: Boolean
     "Filter by authorization role"
     authRole: String @since(version: "26.3.1")
+    "Filter by any of the specified authorization roles. An empty list includes all roles."
+    authRoles: [String!] @since(version: "26.3.1")
 }
 
 enum AdminUserOrderField @since(version: "26.3.1") {
