@@ -109,7 +109,7 @@ export class SqlEditorTabService extends Bootstrap {
       onUnload: this.handleTabUnload.bind(this),
       onClose: this.handleTabClose.bind(this),
       onCloseSilent: this.handleTabCloseSilent.bind(this),
-      canClose: this.canCloseTab.bind(this),
+      canClose: this.handleCanTabClose.bind(this),
       extensions: [
         objectNavNodeProvider(this.getNavNode.bind(this)),
         projectSetterState(this.getProjectSetState.bind(this)),
@@ -498,7 +498,7 @@ export class SqlEditorTabService extends Bootstrap {
           continue;
         }
 
-        const canDisconnect = await this.handleCanTabClose(tab);
+        const canDisconnect = await this.handleCanTabClose(tab, true);
 
         if (!canDisconnect) {
           ExecutorInterrupter.interrupt(contexts);
@@ -508,15 +508,15 @@ export class SqlEditorTabService extends Bootstrap {
     }
   }
 
-  private async canCloseTab(tab: ITab<ISqlEditorTabState>): Promise<boolean> {
-    const dataSource = this.sqlDataSourceService.get(tab.handlerState.editorId);
+  private async handleCanTabClose(editorTab: ITab<ISqlEditorTabState>, ignoreClosingQueryMessage = false): Promise<boolean> {
+    const dataSource = this.sqlDataSourceService.get(editorTab.handlerState.editorId);
     const context = dataSource?.executionContext;
     const executionContext = context && this.connectionExecutionContextService.get(context.id);
 
-    if (executionContext?.executing) {
+    if (!ignoreClosingQueryMessage && executionContext?.executing) {
       const { status } = await this.commonDialogService.open(ConfirmationDialog, {
         title: this.localizationService.translate('plugin_sql_editor_navigation_tab_close_confirmation_title', undefined, {
-          name: getSqlEditorName(tab.handlerState, dataSource),
+          name: getSqlEditorName(editorTab.handlerState, dataSource),
         }),
         message: 'plugin_sql_editor_navigation_tab_close_confirmation_message',
         confirmActionText: 'ui_close',
@@ -535,10 +535,6 @@ export class SqlEditorTabService extends Bootstrap {
       }
     }
 
-    return this.handleCanTabClose(tab);
-  }
-
-  private async handleCanTabClose(editorTab: ITab<ISqlEditorTabState>) {
     const canCloseTabs = await this.sqlResultTabsService.canCloseResultTabs(editorTab.handlerState);
 
     if (!canCloseTabs) {
@@ -550,8 +546,6 @@ export class SqlEditorTabService extends Bootstrap {
     if (ExecutorInterrupter.isInterrupted(contexts)) {
       return false;
     }
-
-    const dataSource = this.sqlDataSourceService.get(editorTab.handlerState.editorId);
 
     if (dataSource?.isSaved === false && !dataSource?.isReadonly()) {
       const { status, result } = await this.commonDialogService.open(ConfirmationDialog, {
