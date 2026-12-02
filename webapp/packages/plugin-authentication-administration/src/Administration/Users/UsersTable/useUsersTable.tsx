@@ -6,6 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { action, computed, observable } from 'mobx';
+import { useEffect } from 'react';
 
 import { type AdminUser, UsersResource, UsersResourceFilterKey } from '@cloudbeaver/core-authentication';
 import { TableState, useExecutor, useObservableRef, useOffsetPagination, useResource } from '@cloudbeaver/core-blocks';
@@ -78,6 +79,21 @@ export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort) {
     },
     { usersLoader, loadableState: usersLoader },
   );
+
+  const loadNext =
+    state.users.length === 0 &&
+    state.hasMore &&
+    usersLoader.isLoaded() &&
+    !usersLoader.isOutdated() &&
+    !usersLoader.isLoading() &&
+    !usersLoader.isError();
+
+  useEffect(() => {
+    // An empty filtered grid has no last row to trigger scroll-based pagination.
+    if (loadNext) {
+      state.loadMore();
+    }
+  }, [loadNext, state]);
 
   return state;
 }

@@ -61,6 +61,8 @@ The current UI additionally applies its existing name/status predicates and the
 role filter locally. Filtering by role is separate from sorting by role.
 
 Role is not part of `AdminUserFilterInput` yet, so it only filters loaded users.
+If local filtering hides all loaded users, the table automatically requests the
+next page until a match is found or the server result ends.
 Moving role or another filter to the server requires an optional API input,
 regenerated SDK types, and inclusion in both `UsersResourceFilterKey` and the
 request mapping. Every server-side filter must participate in the key so its
