@@ -16,7 +16,7 @@ export default [
     'plugin_sql_editor_navigation_tab_script_state_different_project',
     'O projeto da conexão difere do projeto do script — a alteração da conexão não é salva.',
   ],
-  ['plugin_sql_editor_navigation_tab_script_state_readonly', 'Este script é somente leitura. As alterações não serão salvas.'],
+  ['plugin_sql_editor_navigation_tab_script_state_readonly', 'Este script é somente para leitura. As alterações não serão salvas.'],
   ['plugin_sql_editor_navigation_tab_resource_save_script_success', 'Script salvo com sucesso'],
   ['plugin_sql_editor_navigation_tab_resource_open_script_error', 'Não foi possível abrir o script'],
   ['plugin_sql_editor_navigation_tab_resource_save_script_error', 'Ocorreu um erro ao tentar salvar o script'],

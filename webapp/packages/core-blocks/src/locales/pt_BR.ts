@@ -25,4 +25,6 @@ export default [
   ['core_blocks_export_image_dialog_format', 'Formato de arquivo'],
   ['core_blocks_export_image_dialog_transparent_background', 'Fundo transparente'],
   ['core_blocks_dialog_element_close_tooltip', 'Fechar painel'],
+  ['core_blocks_split_collapse', 'Recolher painel'],
+  ['core_blocks_split_expand', 'Expandir painel'],
 ];

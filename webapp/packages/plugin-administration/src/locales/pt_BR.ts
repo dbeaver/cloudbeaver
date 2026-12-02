@@ -41,11 +41,11 @@ export default [
   ['administration_configuration_wizard_configuration_secure_cookies', 'Forçar modo HTTPS'],
   [
     'administration_configuration_wizard_configuration_secure_cookies_description',
-    'Ative o HTTPS obrigatório para proteger a comunicação entre servidor e cliente. Recomendado para produção. Verifique se o proxy HTTPS está configurado corretamente para garantir o funcionamento do aplicativo',
+    'Exija HTTPS para proteger a comunicação entre servidor e cliente. Recomendado para produção. Configure o proxy HTTPS para que o aplicativo funcione corretamente',
   ],
   [
     'administration_configuration_wizard_configuration_secure_cookies_warning',
-    'Os dados não serão criptografados se o modo HTTPS obrigatório estiver desativado. Isso os torna vulneráveis',
+    'Se o uso de HTTPS não for obrigatório, os dados poderão trafegar sem criptografia',
   ],
   ['administration_configuration_wizard_configuration_secure_cookies_docs', 'Documentação de configuração do proxy do servidor'],
   ['administration_configuration_wizard_configuration_supported_hosts', 'URLs permitidas do servidor'],
@@ -73,7 +73,7 @@ export default [
     'Aqui você pode especificar quantos minutos a sessão pode ficar inativa antes de expirar',
   ],
   ['administration_configuration_wizard_configuration_plugins', 'Recursos'],
-  ['administration_configuration_wizard_configuration_custom_connections', 'Ativar conexões privadas'],
+  ['administration_configuration_wizard_configuration_custom_connections', 'Habilitar conexões privadas'],
   ['administration_configuration_wizard_configuration_custom_connections_description', 'Permite aos usuários criar conexões privadas'],
   ['administration_configuration_wizard_configuration_navigation_tree_view', 'Visualização simplificada do navegador'],
   [
@@ -112,10 +112,10 @@ export default [
     'administration_configuration_wizard_finish_message',
     'Clique em Concluir para finalizar a configuração do servidor. Você pode voltar às páginas anteriores se quiser alterar ou adicionar algo.\nQuando a configuração for concluída, todas as configurações inseridas serão aplicadas ao servidor. Você será redirecionado para a página principal para começar a trabalhar.\nVocê sempre pode entrar como administrador para alterar as configurações do servidor.',
   ],
-  ['administration_disabled_drivers_title', 'Drivers desativados'],
+  ['administration_disabled_drivers_title', 'Drivers desabilitados'],
   ['administration_disabled_drivers_search_placeholder', 'Pesquisar driver...'],
   [
     'administration_disabled_drivers_enable_unsafe_driver_message',
-    'Ativar este driver de banco de dados pode permitir o acesso a arquivos no servidor onde este aplicativo está em execução. Isso pode expor arquivos confidenciais do sistema ou outros dados protegidos.\n\nProssiga apenas se compreender completamente as implicações e confiar na configuração do banco de dados. O uso não autorizado ou inadequado deste driver pode causar riscos de segurança.\n\nDeseja ativar o driver "{arg:driverName}"?',
+    'Habilitar este driver de banco de dados pode permitir o acesso a arquivos no servidor onde este aplicativo está em execução. Isso pode expor arquivos confidenciais do sistema ou outros dados protegidos.\n\nProssiga apenas se compreender completamente as implicações e confiar na configuração do banco de dados. O uso não autorizado ou inadequado deste driver pode causar riscos de segurança.\n\nDeseja habilitar o driver "{arg:driverName}"?',
   ],
 ];

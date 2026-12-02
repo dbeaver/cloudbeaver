@@ -7,6 +7,6 @@
  */
 
 export default [
-  ['plugin_resource_manager_administration_settings_enable', 'Ativar {alias:plugin_resource_manager_title}'],
-  ['plugin_resource_manager_administration_settings_enable_description', 'Ativa a funcionalidade de {alias:plugin_resource_manager_title}'],
+  ['plugin_resource_manager_administration_settings_enable', 'Habilitar {alias:plugin_resource_manager_title}'],
+  ['plugin_resource_manager_administration_settings_enable_description', 'Habilita a funcionalidade de {alias:plugin_resource_manager_title}'],
 ];
