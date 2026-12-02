@@ -18,6 +18,7 @@ export default [
   ['plugin_ai_chat_generate_response_error', '응답 생성에 실패했습니다'],
   ['plugin_ai_chat_send_message', '메시지 보내기'],
   ['plugin_ai_chat_send_message_error', '메시지 전송에 실패했습니다'],
+  ['plugin_ai_chat_sending_message', '메시지 전송 중…'],
   ['plugin_ai_chat_attachment_load_error', '파일 첨부에 실패했습니다'],
   ['plugin_ai_chat_attachment_add', '파일 추가'],
   ['plugin_ai_chat_attachment_remove', '{arg:name} 제거'],
