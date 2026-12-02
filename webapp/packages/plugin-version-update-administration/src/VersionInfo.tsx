@@ -38,10 +38,14 @@ export const VersionInfo = observer<Props>(function VersionInfo({ item }) {
       </GroupTitle>
       {hasPatches && <p className={s(style, { description: true })}>{translate('plugin_version_update_administration_release_notes_description')}</p>}
       {versions.map(version => (
-        <section key={version.number} className={s(style, { section: true })} aria-labelledby={`${titleId}-${version.number}`}>
-          <header className={s(style, { heading: true })}>
-            <h3 id={`${titleId}-${version.number}`}>{version.number}</h3>
-            {hasPatches && (
+        <section
+          key={version.number}
+          className={s(style, { section: true })}
+          aria-labelledby={hasPatches ? `${titleId}-${version.number}` : undefined}
+        >
+          {hasPatches && (
+            <header className={s(style, { heading: true })}>
+              <h3 id={`${titleId}-${version.number}`}>{version.number}</h3>
               <span className={s(style, { badge: true })}>
                 {translate(
                   versionService.isPatch(version.number)
@@ -49,12 +53,14 @@ export const VersionInfo = observer<Props>(function VersionInfo({ item }) {
                     : 'plugin_version_update_administration_base_release',
                 )}
               </span>
-            )}
-            {hasPatches && version.number === item && (
-              <span className={s(style, { badge: true, selected: true })}>{translate('plugin_version_update_administration_selected_version')}</span>
-            )}
-            {version.date && <span>{version.date}</span>}
-          </header>
+              {version.number === item && (
+                <span className={s(style, { badge: true, selected: true })}>
+                  {translate('plugin_version_update_administration_selected_version')}
+                </span>
+              )}
+              {version.date && <span>{version.date}</span>}
+            </header>
+          )}
           <div className={s(style, { notes: true })}>
             <ReactMarkdown
               components={{
