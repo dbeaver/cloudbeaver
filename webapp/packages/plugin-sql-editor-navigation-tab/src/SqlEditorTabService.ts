@@ -526,7 +526,14 @@ export class SqlEditorTabService extends Bootstrap {
         return false;
       }
 
-      const { notification } = this.notificationService.processNotification(() => ProcessSnackbar, {}, { title: 'ui_processing_canceling' });
+      const { notification } = this.notificationService.processNotification(
+        () => ProcessSnackbar,
+        {},
+        {
+          title: 'plugin_sql_editor_navigation_tab_canceling_query',
+          message: getSqlEditorName(editorTab.handlerState, dataSource),
+        },
+      );
 
       try {
         await executionContext.cancel();
