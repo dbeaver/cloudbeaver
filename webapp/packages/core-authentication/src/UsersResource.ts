@@ -72,6 +72,7 @@ interface UserCreateOptions {
 @injectable(() => [GraphQLService, ServerConfigResource, AuthProviderService, AuthInfoService, SessionPermissionsResource])
 export class UsersResource extends CachedMapResource<string, AdminUser, UserResourceIncludes> {
   readonly onUserCreate: Executor<AdminUser>;
+  private readonly listKeys = new Map<string, ReturnType<typeof UsersResourceListKey>>();
 
   constructor(
     private readonly graphQLService: GraphQLService,
@@ -103,21 +104,27 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
       return resourceKeyList(pageInfo?.pages.flatMap(page => page.get(0, pageInfo.end ?? Number.POSITIVE_INFINITY)) ?? []);
     });
 
+    let invalidatingLists = false;
     const invalidateLists = () => {
-      for (const key of this.metadata.keys()) {
-        if (this.aliases.isAlias(key, UsersResourceListKey)) {
+      if (invalidatingLists) {
+        return;
+      }
+
+      invalidatingLists = true;
+
+      try {
+        for (const key of this.listKeys.values()) {
           this.markOutdated(key);
         }
+      } finally {
+        invalidatingLists = false;
       }
     };
 
+    this.onClear.addHandler(() => this.listKeys.clear());
     this.onUserCreate.addHandler(invalidateLists);
     this.onItemDelete.addHandler(invalidateLists);
-    this.onDataOutdated.addHandler(key => {
-      if (!this.aliases.isAlias(key, UsersResourceListKey)) {
-        invalidateLists();
-      }
-    });
+    this.onDataOutdated.addHandler(invalidateLists);
 
     this.aliases.add(UsersResourceNewUsers, () => {
       const orderedKeys = this.entries
@@ -310,6 +317,11 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
         const { isPageListKey, offset, limit } = getOffsetPageKeyInfo(this, originalKey);
         const filterKey = this.aliases.isAlias(originalKey, UsersResourceFilterKey);
         const listKey = this.aliases.isAlias(originalKey, UsersResourceListKey);
+
+        if (listKey) {
+          this.listKeys.set(listKey.toString(), UsersResourceListKey(listKey.options));
+        }
+
         let userIdMask: string | undefined;
         let enabledState: boolean | undefined;
 

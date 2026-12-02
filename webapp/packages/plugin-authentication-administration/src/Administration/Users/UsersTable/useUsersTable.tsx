@@ -53,9 +53,9 @@ export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): Sta
       async update() {
         try {
           await this.loader.resource.refresh(this.pagination.allPages);
-          notificationService.logSuccess({ title: 'authentication_administration_tools_refresh_success' });
+          this.notificationService.logSuccess({ title: 'authentication_administration_tools_refresh_success' });
         } catch (exception: any) {
-          notificationService.logException(exception, 'authentication_administration_tools_refresh_fail');
+          this.notificationService.logException(exception, 'authentication_administration_tools_refresh_fail');
         }
       },
     }),
@@ -66,7 +66,7 @@ export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): Sta
       loading: computed,
       viewKey: observable.ref,
     },
-    { pagination, loader, viewKey: JSON.stringify(key.options) },
+    { pagination, loader, notificationService, viewKey: JSON.stringify(key.options) },
     ['loadMore', 'update'],
   );
 
