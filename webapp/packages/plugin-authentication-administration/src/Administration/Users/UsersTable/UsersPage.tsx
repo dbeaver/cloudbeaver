@@ -7,12 +7,14 @@
  */
 
 import { observer } from 'mobx-react-lite';
+import { useLayoutEffect, useRef } from 'react';
 
 import { AuthRolesResource } from '@cloudbeaver/core-authentication';
 import { AdministrationPageHeader, AdministrationPageContent, AdministrationPageTitle } from '@cloudbeaver/core-administration';
 import { Group, Placeholder, s, Translate, useAutoLoad, useResource, useS } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
+import type { DataGridRef } from '@cloudbeaver/plugin-data-grid';
 import { Spinner } from '@dbeaver/ui-kit';
 
 import { AdministrationUsersManagementService } from '../../../AdministrationUsersManagementService.js';
@@ -41,6 +43,16 @@ export const UsersPage = observer<Props>(function UsersPage({ param }) {
   const filters = useUsersTableFilters();
   const sort = useUsersTableSort();
   const table = useUsersTable(filters, sort);
+  const gridRef = useRef<DataGridRef>(null);
+  const scrollKey = JSON.stringify([filters.search.trim().toLowerCase(), filters.role, filters.status, sort.field, sort.order]);
+  const scrollKeyRef = useRef(scrollKey);
+
+  useLayoutEffect(() => {
+    if (scrollKeyRef.current !== scrollKey) {
+      gridRef.current?.scrollToCell({ rowIdx: 0 });
+      scrollKeyRef.current = scrollKey;
+    }
+  }, [scrollKey]);
 
   const displayAuthRole = authRolesResource.data.length > 0;
   const loading = table.loadableState.isLoading();
@@ -65,7 +77,14 @@ export const UsersPage = observer<Props>(function UsersPage({ param }) {
         <Placeholder container={createUserService.toolsContainer} param={param} />
 
         <div className={s(styles, { tableContainer: true })}>
-          <UsersTable users={table.users} isManageable={isManageable} displayAuthRole={displayAuthRole} sort={sort} onLoadMore={table.loadMore} />
+          <UsersTable
+            ref={gridRef}
+            users={table.users}
+            isManageable={isManageable}
+            displayAuthRole={displayAuthRole}
+            sort={sort}
+            onLoadMore={table.loadMore}
+          />
           <Spinner className="tw:absolute tw:bottom-4 tw:right-8" active={loading} />
         </div>
       </AdministrationPageContent>

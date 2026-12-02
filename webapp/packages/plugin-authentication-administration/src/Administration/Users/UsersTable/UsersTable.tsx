@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { useCallback, useMemo } from 'react';
+import { type Ref, useCallback, useMemo } from 'react';
 import { observer } from 'mobx-react-lite';
 import { reaction } from 'mobx';
 
@@ -23,7 +23,7 @@ import {
   AdministrationTableStyles,
   type IAdministrationTableColumn,
 } from '@cloudbeaver/core-administration';
-import { DataGrid, useCellCopy, useCreateGridReactiveValue } from '@cloudbeaver/plugin-data-grid';
+import { DataGrid, type DataGridRef, useCellCopy, useCreateGridReactiveValue } from '@cloudbeaver/plugin-data-grid';
 
 import { UsersTableOptionsPanelService } from './UsersTableOptionsPanelService.js';
 import { UsersAdministrationService } from '../UsersAdministrationService.js';
@@ -32,6 +32,7 @@ import { UserTeamsCell } from './UserTeamsCell.js';
 import type { IUsersTableSort } from './useUsersTableSort.js';
 
 interface Props {
+  ref?: Ref<DataGridRef>;
   users: AdminUserInfoFragment[];
   isManageable: boolean;
   displayAuthRole: boolean;
@@ -55,7 +56,7 @@ const SORT_FIELDS: Readonly<Record<string, AdminUserOrderField>> = {
   [LAST_LOGIN_COLUMN.key]: AdminUserOrderField.LastLogin,
 };
 
-export const UsersTable = observer<Props>(function UsersTable({ users, isManageable, displayAuthRole, sort, onLoadMore }) {
+export const UsersTable = observer<Props>(function UsersTable({ ref, users, isManageable, displayAuthRole, sort, onLoadMore }) {
   const translate = useTranslate();
   const styles = useS(AdministrationTableStyles);
   const cellCopy = useCellCopy();
@@ -217,6 +218,7 @@ export const UsersTable = observer<Props>(function UsersTable({ users, isManagea
   return (
     <AdministrationTable>
       <DataGrid
+        ref={ref}
         columnCount={columnsCount}
         rowCount={rowsCount}
         getHeaderResizable={() => true}

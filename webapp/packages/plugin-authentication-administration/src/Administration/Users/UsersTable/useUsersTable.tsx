@@ -39,7 +39,7 @@ export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort) {
     key: UsersResourceFilterKey(searchFilter, enabledStateFilter, sort.field, sort.order === 'asc'),
   });
 
-  const usersLoader = useResource(useUsersTable, UsersResource, pagination.currentPage);
+  const usersLoader = useResource(useUsersTable, UsersResource, pagination.currentPage, { forceSuspense: true });
   const notificationService = useService(NotificationService);
 
   useExecutor({
@@ -64,8 +64,6 @@ export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort) {
         return pagination.hasNextPage;
       },
       get users() {
-        this.usersLoader.data; // triggers suspense, behaves differently than forceSuspense action cause used on the getter level
-
         return filters.filterUsers(this.usersLoader.resource.get(pagination.allPages).filter(isDefined));
       },
       update() {
