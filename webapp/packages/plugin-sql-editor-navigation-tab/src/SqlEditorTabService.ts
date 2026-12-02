@@ -7,7 +7,7 @@
  */
 import { computed, makeObservable, observable } from 'mobx';
 
-import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
+import { ConfirmationDialog, importLazyComponent, ProcessSnackbar } from '@cloudbeaver/core-blocks';
 import {
   ConnectionExecutionContextResource,
   ConnectionExecutionContextService,
@@ -31,7 +31,7 @@ import {
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { Executor, ExecutorInterrupter, type IExecutionContextProvider, SyncExecutor } from '@cloudbeaver/core-executor';
+import { Executor, ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { NavNodeInfoResource, NodeManagerUtils, objectNavNodeProvider } from '@cloudbeaver/core-navigation-tree';
 import { projectProvider, projectSetter, projectSetterState } from '@cloudbeaver/core-projects';
@@ -80,7 +80,6 @@ export class SqlEditorTabService extends Bootstrap {
 
   readonly tabHandler: TabHandler<ISqlEditorTabState>;
   readonly onCanClose: Executor<ITab<ISqlEditorTabState>>;
-  readonly onClose: SyncExecutor<{ tab: ITab<ISqlEditorTabState>; stage: 'before' | 'after' }>;
 
   constructor(
     private readonly navigationTabsService: NavigationTabsService,
@@ -101,7 +100,6 @@ export class SqlEditorTabService extends Bootstrap {
     super();
 
     this.onCanClose = new Executor();
-    this.onClose = new SyncExecutor();
 
     this.tabHandler = this.navigationTabsService.registerTabHandler<ISqlEditorTabState>({
       key: sqlEditorTabHandlerKey,
@@ -111,7 +109,7 @@ export class SqlEditorTabService extends Bootstrap {
       onUnload: this.handleTabUnload.bind(this),
       onClose: this.handleTabClose.bind(this),
       onCloseSilent: this.handleTabCloseSilent.bind(this),
-      canClose: this.handleCanTabClose.bind(this),
+      canClose: this.canCloseTab.bind(this),
       extensions: [
         objectNavNodeProvider(this.getNavNode.bind(this)),
         projectSetterState(this.getProjectSetState.bind(this)),
@@ -500,85 +498,84 @@ export class SqlEditorTabService extends Bootstrap {
           continue;
         }
 
-        try {
-          const canDisconnect = await this.handleCanTabClose(tab);
+        const canDisconnect = await this.handleCanTabClose(tab);
 
-          if (!canDisconnect) {
-            ExecutorInterrupter.interrupt(contexts);
-            return;
-          }
-        } finally {
-          this.onClose.execute({ tab, stage: 'after' });
+        if (!canDisconnect) {
+          ExecutorInterrupter.interrupt(contexts);
+          return;
         }
       }
     }
   }
 
-  private async handleCanTabClose(editorTab: ITab<ISqlEditorTabState>) {
-    const dataSource = this.sqlDataSourceService.get(editorTab.handlerState.editorId);
+  private async canCloseTab(tab: ITab<ISqlEditorTabState>): Promise<boolean> {
+    const dataSource = this.sqlDataSourceService.get(tab.handlerState.editorId);
     const context = dataSource?.executionContext;
     const executionContext = context && this.connectionExecutionContextService.get(context.id);
-    let canClose = false;
 
-    try {
-      if (context && executionContext?.executing) {
-        const { status } = await this.commonDialogService.open(ConfirmationDialog, {
-          title: this.localizationService.translate('plugin_sql_editor_navigation_tab_close_confirmation_title', undefined, {
-            name: getSqlEditorName(editorTab.handlerState, dataSource),
-          }),
-          message: 'plugin_sql_editor_navigation_tab_close_confirmation_message',
-          confirmActionText: 'ui_close',
-        });
+    if (executionContext?.executing) {
+      const { status } = await this.commonDialogService.open(ConfirmationDialog, {
+        title: this.localizationService.translate('plugin_sql_editor_navigation_tab_close_confirmation_title', undefined, {
+          name: getSqlEditorName(tab.handlerState, dataSource),
+        }),
+        message: 'plugin_sql_editor_navigation_tab_close_confirmation_message',
+        confirmActionText: 'ui_close',
+      });
 
-        if (status !== DialogueStateResult.Resolved) {
-          return false;
-        }
+      if (status !== DialogueStateResult.Resolved) {
+        return false;
+      }
 
-        this.onClose.execute({ tab: editorTab, stage: 'before' });
+      const { notification } = this.notificationService.processNotification(() => ProcessSnackbar, {}, { title: 'ui_processing_canceling' });
 
+      try {
         await executionContext.cancel();
-      }
-
-      const canCloseTabs = await this.sqlResultTabsService.canCloseResultTabs(editorTab.handlerState);
-
-      if (!canCloseTabs) {
-        return false;
-      }
-
-      const contexts = await this.onCanClose.execute(editorTab);
-
-      if (ExecutorInterrupter.isInterrupted(contexts)) {
-        return false;
-      }
-
-      if (dataSource?.isSaved === false && !dataSource?.isReadonly()) {
-        const { status, result } = await this.commonDialogService.open(ConfirmationDialog, {
-          title: 'plugin_sql_editor_navigation_tab_data_source_save_confirmation_title',
-          subTitle: dataSource.name ?? undefined,
-          message: 'plugin_sql_editor_navigation_tab_data_source_save_confirmation_message',
-          confirmActionText: 'ui_yes',
-          showExtraAction: true,
-        });
-
-        if (status === DialogueStateResult.Rejected) {
-          if (result?.isExtraAction) {
-            await dataSource.reset();
-          } else {
-            return false;
-          }
-        } else {
-          await dataSource.save();
-        }
-      }
-
-      canClose = await this.sqlDataSourceService.canDestroy(editorTab.handlerState.editorId);
-
-      return canClose;
-    } finally {
-      if (!canClose) {
-        this.onClose.execute({ tab: editorTab, stage: 'after' });
+      } finally {
+        notification.close();
       }
     }
+
+    return this.handleCanTabClose(tab);
+  }
+
+  private async handleCanTabClose(editorTab: ITab<ISqlEditorTabState>) {
+    const canCloseTabs = await this.sqlResultTabsService.canCloseResultTabs(editorTab.handlerState);
+
+    if (!canCloseTabs) {
+      return false;
+    }
+
+    const contexts = await this.onCanClose.execute(editorTab);
+
+    if (ExecutorInterrupter.isInterrupted(contexts)) {
+      return false;
+    }
+
+    const dataSource = this.sqlDataSourceService.get(editorTab.handlerState.editorId);
+
+    if (dataSource?.isSaved === false && !dataSource?.isReadonly()) {
+      const { status, result } = await this.commonDialogService.open(ConfirmationDialog, {
+        title: 'plugin_sql_editor_navigation_tab_data_source_save_confirmation_title',
+        subTitle: dataSource.name ?? undefined,
+        message: 'plugin_sql_editor_navigation_tab_data_source_save_confirmation_message',
+        confirmActionText: 'ui_yes',
+        showExtraAction: true,
+      });
+
+      if (status === DialogueStateResult.Rejected) {
+        if (result?.isExtraAction) {
+          await dataSource.reset();
+        } else {
+          return false;
+        }
+      } else {
+        await dataSource.save();
+      }
+    }
+
+    const canDestroyDatasource = await this.sqlDataSourceService.canDestroy(editorTab.handlerState.editorId);
+
+    return canDestroyDatasource;
   }
 
   private async handleTabUnload(editorTab: ITab<ISqlEditorTabState>) {
@@ -601,19 +598,15 @@ export class SqlEditorTabService extends Bootstrap {
   }
 
   private async handleTabClose(editorTab: ITab<ISqlEditorTabState>) {
-    try {
-      await this.sqlEditorModelService.destroy(editorTab.handlerState.editorId);
+    await this.sqlEditorModelService.destroy(editorTab.handlerState.editorId);
 
-      const dataSource = this.sqlDataSourceService.get(editorTab.handlerState.editorId);
+    const dataSource = this.sqlDataSourceService.get(editorTab.handlerState.editorId);
 
-      if (dataSource?.executionContext) {
-        await this.sqlEditorService.destroyContext(dataSource.executionContext);
-      }
-
-      await this.sqlDataSourceService.destroy(editorTab.handlerState.editorId);
-    } finally {
-      this.onClose.execute({ tab: editorTab, stage: 'after' });
+    if (dataSource?.executionContext) {
+      await this.sqlEditorService.destroyContext(dataSource.executionContext);
     }
+
+    await this.sqlDataSourceService.destroy(editorTab.handlerState.editorId);
   }
 }
 

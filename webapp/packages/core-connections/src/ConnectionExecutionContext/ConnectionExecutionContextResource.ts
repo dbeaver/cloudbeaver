@@ -9,7 +9,6 @@ import { action, makeObservable, runInAction } from 'mobx';
 
 import { AppAuthService, UserInfoResource } from '@cloudbeaver/core-authentication';
 import { injectable } from '@cloudbeaver/core-di';
-import { SyncExecutor } from '@cloudbeaver/core-executor';
 import {
   CachedMapAllKey,
   CachedMapResource,
@@ -36,8 +35,6 @@ export type IConnectionExecutionContextInfo = SqlContextInfo & {
 
 @injectable(() => [GraphQLService, ConnectionInfoResource, UserInfoResource, AppAuthService])
 export class ConnectionExecutionContextResource extends CachedMapResource<string, IConnectionExecutionContextInfo> {
-  readonly onDestroy: SyncExecutor<{ contextId: string; stage: 'before' | 'after' }>;
-
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly connectionInfoResource: ConnectionInfoResource,
@@ -45,8 +42,6 @@ export class ConnectionExecutionContextResource extends CachedMapResource<string
     appAuthService: AppAuthService,
   ) {
     super();
-    this.onDestroy = new SyncExecutor();
-
     this.sync(
       connectionInfoResource,
       () => ConnectionInfoActiveProjectKey,
@@ -130,31 +125,25 @@ export class ConnectionExecutionContextResource extends CachedMapResource<string
   }
 
   async destroy(contextId: string): Promise<void> {
-    this.onDestroy.execute({ contextId, stage: 'before' });
+    await this.performUpdate(contextId, [], async () => {
+      const context = this.get(contextId);
 
-    try {
-      await this.performUpdate(contextId, [], async () => {
-        const context = this.get(contextId);
+      if (!context) {
+        return;
+      }
 
-        if (!context) {
-          return;
-        }
-
-        await this.graphQLService.sdk.executionContextDestroy({
-          contextId: context.id,
-          connectionId: context.connectionId,
-          projectId: context.projectId,
-        });
-
-        this.delete(contextId);
+      await this.graphQLService.sdk.executionContextDestroy({
+        contextId: context.id,
+        connectionId: context.connectionId,
+        projectId: context.projectId,
       });
 
-      runInAction(() => {
-        this.markOutdated(); // TODO: should be removed, currently multiple contexts for same connection may change catalog/schema for all contexts of connection
-      });
-    } finally {
-      this.onDestroy.execute({ contextId, stage: 'after' });
-    }
+      this.delete(contextId);
+    });
+
+    runInAction(() => {
+      this.markOutdated(); // TODO: should be removed, currently multiple contexts for same connection may change catalog/schema for all contexts of connection
+    });
   }
 
   protected async loader(originalKey: ResourceKey<string>): Promise<Map<string, IConnectionExecutionContextInfo>> {

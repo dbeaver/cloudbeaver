@@ -8,7 +8,6 @@
 
 import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
 import { SqlEditorTabService } from './SqlEditorTabService.js';
-import { SqlEditorTabsNotificationService } from './SqlEditorTabsNotificationService.js';
 import { SqlEditorNavigatorService } from './SqlEditorNavigatorService.js';
 import { SqlEditorBootstrap } from './SqlEditorBootstrap.js';
 import { LocaleService } from './LocaleService.js';
@@ -21,7 +20,6 @@ export default ModuleRegistry.add({
       .addSingleton(Bootstrap, LocaleService)
       .addSingleton(Bootstrap, proxy(SqlEditorBootstrap))
       .addSingleton(Bootstrap, proxy(SqlEditorTabService))
-      .addSingleton(Bootstrap, SqlEditorTabsNotificationService)
       .addSingleton(SqlEditorTabService)
       .addSingleton(SqlEditorBootstrap)
       .addSingleton(SqlEditorNavigatorService);
