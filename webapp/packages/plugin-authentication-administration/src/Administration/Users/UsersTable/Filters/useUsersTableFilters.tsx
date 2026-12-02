@@ -41,6 +41,7 @@ export interface IUserFilters {
   status: EnabledStatusType;
   readonly searchFilter: string;
   readonly enabledFilter: boolean | undefined;
+  readonly roleFilter: string | undefined;
   isSearching: boolean;
   filterUsers: (users: AdminUser[]) => AdminUser[];
   setSearch: (value: string) => void;
@@ -60,6 +61,9 @@ export function useUsersTableFilters() {
       get enabledFilter() {
         return this.status === 'all' ? undefined : this.status === 'true';
       },
+      get roleFilter() {
+        return this.role === USER_ROLE_ALL ? undefined : this.role;
+      },
       get isSearching() {
         return this.searchFilter !== '';
       },
@@ -67,9 +71,8 @@ export function useUsersTableFilters() {
         return users.filter(user => {
           const matchSearch = user.userId.toLowerCase().includes(this.searchFilter);
           const matchStatus = this.enabledFilter === undefined || user.enabled === this.enabledFilter;
-          const matchRole = this.role === USER_ROLE_ALL || this.role === user.authRole;
 
-          return matchSearch && matchStatus && matchRole;
+          return matchSearch && matchStatus;
         });
       },
       setSearch(value: string) {
@@ -88,6 +91,7 @@ export function useUsersTableFilters() {
       status: observable.ref,
       searchFilter: computed,
       enabledFilter: computed,
+      roleFilter: computed,
       setSearch: action.bound,
       setRole: action.bound,
       setStatus: action.bound,

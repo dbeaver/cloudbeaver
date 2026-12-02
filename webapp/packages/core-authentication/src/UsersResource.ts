@@ -49,18 +49,23 @@ interface IUserResourceFilterOptions {
   enabledState?: boolean;
   orderField?: AdminUserOrderField;
   orderAscending?: boolean;
+  authRole?: string;
 }
 
 export const UsersResourceFilterKey = resourceKeyListAliasFactory<
   any,
-  [userId?: string, enabledState?: boolean, orderField?: AdminUserOrderField, orderAscending?: boolean],
+  [userId?: string, enabledState?: boolean, orderField?: AdminUserOrderField, orderAscending?: boolean, authRole?: string],
   Readonly<IUserResourceFilterOptions>
->('@users-resource/filter', (userId?: string, enabledState?: boolean, orderField?: AdminUserOrderField, orderAscending?: boolean) => ({
-  userId,
-  enabledState,
-  orderField,
-  orderAscending,
-}));
+>(
+  '@users-resource/filter',
+  (userId?: string, enabledState?: boolean, orderField?: AdminUserOrderField, orderAscending?: boolean, authRole?: string) => ({
+    userId,
+    enabledState,
+    orderField,
+    orderAscending,
+    authRole,
+  }),
+);
 
 export const UsersResourceNewUsers = resourceKeyListAlias('@users-resource/new-users');
 
@@ -95,7 +100,8 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
           .filter(
             ([userId, user]) =>
               userId.toLowerCase().includes((key.options.userId ?? '').toLowerCase()) &&
-              (key.options.enabledState === undefined || user.enabled === key.options.enabledState),
+              (key.options.enabledState === undefined || user.enabled === key.options.enabledState) &&
+              (key.options.authRole === undefined || user.authRole === key.options.authRole),
           )
           .map(([userId]) => userId),
       ),
@@ -319,6 +325,7 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
             filter: {
               userIdMask,
               enabledState,
+              authRole: filterKey?.options.authRole,
             },
             order: filterKey?.options.orderField ? { field: filterKey.options.orderField, ascending: filterKey.options.orderAscending } : undefined,
             ...this.getIncludesMap(userId, includes),

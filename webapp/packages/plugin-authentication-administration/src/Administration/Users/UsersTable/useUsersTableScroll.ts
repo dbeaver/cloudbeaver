@@ -14,7 +14,7 @@ import type { IUsersTableSort } from './useUsersTableSort.js';
 
 export function useUsersTableScroll(filters: IUserFilters, sort: IUsersTableSort): RefObject<DataGridRef | null> {
   const gridRef = useRef<DataGridRef>(null);
-  const scrollKey = JSON.stringify([filters.searchFilter, filters.role, filters.enabledFilter, sort.field, sort.order]);
+  const scrollKey = JSON.stringify([filters.searchFilter, filters.roleFilter, filters.enabledFilter, sort.field, sort.order]);
   const scrollKeyRef = useRef(scrollKey);
 
   useLayoutEffect(() => {

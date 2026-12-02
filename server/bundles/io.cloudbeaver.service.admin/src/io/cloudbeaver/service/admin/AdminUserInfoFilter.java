@@ -23,6 +23,7 @@ import org.jkiss.dbeaver.model.data.json.JSONUtils;
 import org.jkiss.dbeaver.model.security.user.SMUserFilter;
 
 import java.util.Map;
+import java.util.Set;
 
 public class AdminUserInfoFilter {
     @NotNull
@@ -48,6 +49,10 @@ public class AdminUserInfoFilter {
             enabledState,
             page
         );
+        String authRole = JSONUtils.getString(params, "authRole");
+        if (authRole != null) {
+            this.filter.setAuthRoles(Set.of(authRole));
+        }
         if (orderParams != null) {
             this.filter.setOrderField(SMUserFilter.OrderField.valueOf(JSONUtils.getString(orderParams, "field")));
             this.filter.setAscending(

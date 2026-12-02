@@ -12,7 +12,8 @@ page metadata.
 
 - `page.offset` is the zero-based position in the **filtered** result set.
 - `page.limit` is the maximum number of records to return.
-- `filter.userIdMask` and `filter.enabledState` are sent on every page request.
+- Each page request uses the same `filter.userIdMask`, `filter.enabledState`,
+  and optional `filter.authRole`. Omitting the role includes all roles.
 - `order.field` accepts `USER_ID`, `AUTH_ROLE`, `ENABLED`, or `LAST_LOGIN`.
   `order.ascending` defaults to `true`.
 - The server applies filtering and ordering before offset/limit. Equal sort
@@ -57,16 +58,14 @@ order instead of being pinned above the sorted result.
 
 ## Existing presentation and future filters
 
-The current UI additionally applies its existing name/status predicates and the
-role filter locally. Filtering by role is separate from sorting by role.
+The current UI additionally applies its existing name/status predicates.
+Role filtering runs on the server before ordering and pagination, using the
+existing security-controller role filter. The role participates in
+`UsersResourceFilterKey`, so changing it resets the result just like other
+server-side filters. The table does not scan unfiltered pages to find role matches.
 
-Role is not part of `AdminUserFilterInput` yet, so it only filters loaded users.
-If local filtering hides all loaded users, the table automatically requests the
-next page until a match is found or the server result ends.
-Moving role or another filter to the server requires an optional API input,
-regenerated SDK types, and inclusion in both `UsersResourceFilterKey` and the
-request mapping. Every server-side filter must participate in the key so its
-pages cannot be reused for a different query.
+Every server-side filter must participate in the key so its pages cannot be
+reused for a different query.
 
 Before removing the local name predicate, agree on the search semantics:
 the current frontend uses a case-insensitive literal substring, whereas the
