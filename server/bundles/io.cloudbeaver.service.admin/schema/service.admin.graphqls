@@ -259,6 +259,10 @@ input AdminUserFilterInput {
     enabledState: Boolean
     "Filter by authorization role"
     authRole: String @since(version: "26.3.1")
+    "Filter by granted team"
+    teamId: ID @since(version: "26.3.1")
+    "Filter by linked authentication provider"
+    authProviderId: ID @since(version: "26.3.1")
 }
 
 enum AdminUserOrderField @since(version: "26.3.1") {

@@ -53,6 +53,8 @@ public class AdminUserInfoFilter {
         if (authRole != null) {
             this.filter.setAuthRoles(Set.of(authRole));
         }
+        this.filter.setTeamId(JSONUtils.getString(params, "teamId"));
+        this.filter.setAuthProviderId(JSONUtils.getString(params, "authProviderId"));
         if (orderParams != null) {
             this.filter.setOrderField(SMUserFilter.OrderField.valueOf(JSONUtils.getString(orderParams, "field")));
             this.filter.setAscending(

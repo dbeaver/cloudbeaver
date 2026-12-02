@@ -58,6 +58,8 @@ export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): Sta
             userIdMask: this.filters.searchFilter,
             enabledState: this.filters.enabledFilter,
             authRole: this.filters.roleFilter,
+            teamId: this.filters.teamId,
+            authProviderId: this.filters.authProviderId,
           },
           order: { field: this.sort.field, ascending: this.sort.order === 'asc' },
         });
@@ -141,7 +143,7 @@ export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): Sta
   useLayoutEffect(() => {
     void state.reload();
     return state.cancel;
-  }, [state, filters.searchFilter, filters.enabledFilter, filters.roleFilter, sort.field, sort.order]);
+  }, [state, filters.searchFilter, filters.enabledFilter, filters.roleFilter, filters.teamId, filters.authProviderId, sort.field, sort.order]);
 
   return state;
 }
