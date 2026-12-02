@@ -1,11 +1,11 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, observable } from 'mobx';
+import { action, computed, observable } from 'mobx';
 
 import type { AdminUser } from '@cloudbeaver/core-authentication';
 import { useObservableRef } from '@cloudbeaver/core-blocks';
@@ -39,6 +39,8 @@ export interface IUserFilters {
   search: string;
   role: string;
   status: EnabledStatusType;
+  readonly searchFilter: string;
+  readonly enabledFilter: boolean | undefined;
   isSearching: boolean;
   filterUsers: (users: AdminUser[]) => AdminUser[];
   setSearch: (value: string) => void;
@@ -52,13 +54,19 @@ export function useUsersTableFilters() {
       search: '',
       role: USER_ROLE_ALL,
       status: 'all',
+      get searchFilter() {
+        return this.search.trim().toLowerCase();
+      },
+      get enabledFilter() {
+        return this.status === 'all' ? undefined : this.status === 'true';
+      },
       get isSearching() {
-        return this.search.trim() !== '';
+        return this.searchFilter !== '';
       },
       filterUsers(users: AdminUser[]) {
         return users.filter(user => {
-          const matchSearch = user.userId.toLowerCase().includes(this.search.trim().toLowerCase());
-          const matchStatus = String(user.enabled) === this.status || this.status === 'all';
+          const matchSearch = user.userId.toLowerCase().includes(this.searchFilter);
+          const matchStatus = this.enabledFilter === undefined || user.enabled === this.enabledFilter;
           const matchRole = this.role === USER_ROLE_ALL || this.role === user.authRole;
 
           return matchSearch && matchStatus && matchRole;
@@ -78,6 +86,8 @@ export function useUsersTableFilters() {
       search: observable.ref,
       role: observable.ref,
       status: observable.ref,
+      searchFilter: computed,
+      enabledFilter: computed,
       setSearch: action.bound,
       setRole: action.bound,
       setStatus: action.bound,

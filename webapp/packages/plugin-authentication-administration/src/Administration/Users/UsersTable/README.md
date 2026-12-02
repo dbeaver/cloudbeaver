@@ -29,6 +29,9 @@ available to other consumers. Responses started before a reset must not repopula
 the discarded pages or replace user records. Resets happen after the new target
 commits, so speculative renders do not discard the current view's pages.
 
+Refreshing the table also discards its pages and loads from offset zero, rather
+than combining refreshed leading pages with stale trailing pages.
+
 The table reads only the IDs belonging to its current pages. It does not add
 matching records from the global user cache. Page IDs are read in server order,
 regardless of when individual user records entered the shared cache.

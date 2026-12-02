@@ -7,14 +7,12 @@
  */
 
 import { observer } from 'mobx-react-lite';
-import { useLayoutEffect, useRef } from 'react';
 
 import { AuthRolesResource } from '@cloudbeaver/core-authentication';
 import { AdministrationPageHeader, AdministrationPageContent, AdministrationPageTitle } from '@cloudbeaver/core-administration';
 import { Group, Placeholder, s, Translate, useAutoLoad, useResource, useS } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
-import type { DataGridRef } from '@cloudbeaver/plugin-data-grid';
 import { Spinner } from '@dbeaver/ui-kit';
 
 import { AdministrationUsersManagementService } from '../../../AdministrationUsersManagementService.js';
@@ -24,6 +22,7 @@ import { useUsersTableFilters } from './Filters/useUsersTableFilters.js';
 import { RefreshUsersButton } from './RefreshUsersButton.js';
 import { useUsersTable } from './useUsersTable.js';
 import { useUsersTableSort } from './useUsersTableSort.js';
+import { useUsersTableScroll } from './useUsersTableScroll.js';
 import { UsersTable } from './UsersTable.js';
 import { UsersAdministrationService } from '../UsersAdministrationService.js';
 import style from '../shared/UsersAdministration.module.css';
@@ -43,16 +42,7 @@ export const UsersPage = observer<Props>(function UsersPage({ param }) {
   const filters = useUsersTableFilters();
   const sort = useUsersTableSort();
   const table = useUsersTable(filters, sort);
-  const gridRef = useRef<DataGridRef>(null);
-  const scrollKey = JSON.stringify([filters.search.trim().toLowerCase(), filters.role, filters.status, sort.field, sort.order]);
-  const scrollKeyRef = useRef(scrollKey);
-
-  useLayoutEffect(() => {
-    if (scrollKeyRef.current !== scrollKey) {
-      gridRef.current?.scrollToCell({ rowIdx: 0 });
-      scrollKeyRef.current = scrollKey;
-    }
-  }, [scrollKey]);
+  const gridRef = useUsersTableScroll(filters, sort);
 
   const displayAuthRole = authRolesResource.data.length > 0;
   const loading = table.loadableState.isLoading();

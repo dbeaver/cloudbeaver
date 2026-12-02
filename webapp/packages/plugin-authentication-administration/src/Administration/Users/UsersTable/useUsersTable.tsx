@@ -26,17 +26,8 @@ interface State {
 }
 
 export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort) {
-  const searchFilter = filters.search.trim().toLowerCase();
-  let enabledStateFilter: boolean | undefined;
-
-  if (filters.status === 'true') {
-    enabledStateFilter = true;
-  } else if (filters.status === 'false') {
-    enabledStateFilter = false;
-  }
-
   const pagination = useOffsetPagination(UsersResource, {
-    key: UsersResourceFilterKey(searchFilter, enabledStateFilter, sort.field, sort.order === 'asc'),
+    key: UsersResourceFilterKey(filters.searchFilter, filters.enabledFilter, sort.field, sort.order === 'asc'),
   });
 
   const usersLoader = useResource(useUsersTable, UsersResource, pagination.currentPage, { forceSuspense: true });
@@ -68,7 +59,7 @@ export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort) {
       },
       update() {
         try {
-          pagination.refresh();
+          pagination.reset();
           notificationService.logSuccess({ title: 'authentication_administration_tools_refresh_success' });
         } catch (exception: any) {
           notificationService.logException(exception, 'authentication_administration_tools_refresh_fail');

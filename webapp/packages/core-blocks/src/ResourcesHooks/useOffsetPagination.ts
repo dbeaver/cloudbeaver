@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, computed, observable, runInAction } from 'mobx';
+import { action, computed, observable } from 'mobx';
 import { useLayoutEffect } from 'react';
 
 import { type IServiceConstructor, useService } from '@cloudbeaver/core-di';
@@ -49,6 +49,7 @@ interface IOffsetPaginationPrivate<TKey extends ResourceKey<any>> extends IOffse
   resource: CachedMapResource<any, any, any, any>;
   _key: ResourceKeyAlias<any, Readonly<ICachedResourceOffsetPageOptions>> | ResourceKeyListAlias<any, Readonly<ICachedResourceOffsetPageOptions>>;
   _target: TKey | undefined;
+  setTarget: (target: TKey | undefined, pageSize: number) => void;
 }
 
 export function useOffsetPagination<TResource extends CachedMapResource<any, any, any, any>, TKey extends ResourceKey<any>>(
@@ -98,6 +99,16 @@ export function useOffsetPagination<TResource extends CachedMapResource<any, any
         this.resource.offsetPagination.reset(this._key);
         this._key = createPageKey(CACHED_RESOURCE_DEFAULT_PAGE_OFFSET, this._key.options.limit, this._target);
       },
+      setTarget(target: TKey | undefined, pageSize: number) {
+        if (this.resource.isIntersect(target, this._target)) {
+          return;
+        }
+
+        this.resource.offsetPagination.reset(this._key);
+        this._target = target;
+        this._key = createPageKey(CACHED_RESOURCE_DEFAULT_PAGE_OFFSET, pageSize, target);
+        this.resource.offsetPagination.reset(this._key);
+      },
     }),
     {
       _key: observable.ref,
@@ -108,19 +119,13 @@ export function useOffsetPagination<TResource extends CachedMapResource<any, any
       loadMore: action.bound,
       refresh: action.bound,
       reset: action.bound,
+      setTarget: action.bound,
     },
     { resource },
   );
 
   useLayoutEffect(() => {
-    if (!resource.isIntersect(targetKey, pagination._target)) {
-      runInAction(() => {
-        resource.offsetPagination.reset(pagination._key);
-        pagination._target = targetKey;
-        pagination._key = createPageKey(CACHED_RESOURCE_DEFAULT_PAGE_OFFSET, pageSize, targetKey);
-        pagination.reset();
-      });
-    }
+    pagination.setTarget(targetKey, pageSize);
   }, [resource, targetKey, pageSize, pagination]);
 
   return pagination;
