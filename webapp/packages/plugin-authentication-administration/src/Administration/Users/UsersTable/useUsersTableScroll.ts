@@ -9,20 +9,14 @@ import { type RefObject, useLayoutEffect, useRef } from 'react';
 
 import type { DataGridRef } from '@cloudbeaver/plugin-data-grid';
 
-import type { IUserFilters } from './Filters/useUsersTableFilters.js';
-import type { IUsersTableSort } from './useUsersTableSort.js';
-
-export function useUsersTableScroll(filters: IUserFilters, sort: IUsersTableSort): RefObject<DataGridRef | null> {
+export function useUsersTableScroll(nextOffset: number): RefObject<DataGridRef | null> {
   const gridRef = useRef<DataGridRef>(null);
-  const scrollKey = JSON.stringify([filters.searchFilter, filters.roleFilter, filters.enabledFilter, sort.field, sort.order]);
-  const scrollKeyRef = useRef(scrollKey);
 
   useLayoutEffect(() => {
-    if (scrollKeyRef.current !== scrollKey) {
+    if (nextOffset === 0) {
       gridRef.current?.scrollToCell({ rowIdx: 0 });
-      scrollKeyRef.current = scrollKey;
     }
-  }, [scrollKey]);
+  }, [nextOffset]);
 
   return gridRef;
 }

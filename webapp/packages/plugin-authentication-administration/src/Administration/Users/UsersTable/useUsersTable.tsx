@@ -23,13 +23,13 @@ interface State {
   filters: IUserFilters;
   sort: IUsersTableSort;
   userIds: string[];
-  limit: number;
+  nextOffset: number;
   hasMore: boolean;
   loading: boolean;
   pending: Promise<AdminUser[]> | null;
   readonly users: AdminUser[];
-  load(limit: number): Promise<boolean>;
-  reload(): Promise<void>;
+  load(offset: number): Promise<boolean>;
+  reload(): Promise<boolean>;
   update(): Promise<void>;
   loadMore(): Promise<void>;
   cancel(): void;
@@ -44,16 +44,16 @@ export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): Sta
       filters,
       sort,
       userIds: [],
-      limit: CACHED_RESOURCE_DEFAULT_PAGE_LIMIT,
+      nextOffset: 0,
       hasMore: false,
       loading: false,
       pending: null,
       get users() {
-        return this.filters.filterUsers(usersResource.get(resourceKeyList(this.userIds)).filter(isDefined));
+        return usersResource.get(resourceKeyList(this.userIds)).filter(isDefined);
       },
-      async load(limit: number) {
+      async load(offset: number) {
         const request = usersResource.queryUsers({
-          page: { offset: 0, limit },
+          page: { offset, limit: CACHED_RESOURCE_DEFAULT_PAGE_LIMIT },
           filter: {
             userIdMask: this.filters.searchFilter,
             enabledState: this.filters.enabledFilter,
@@ -75,9 +75,9 @@ export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): Sta
           runInAction(() => {
             const userIds = users.map(user => user.userId);
             usersResource.set(resourceKeyList(userIds), users);
-            this.userIds = userIds;
-            this.limit = limit;
-            this.hasMore = users.length === limit;
+            this.userIds = Array.from(new Set([...this.userIds, ...userIds]));
+            this.nextOffset = offset + users.length;
+            this.hasMore = users.length === CACHED_RESOURCE_DEFAULT_PAGE_LIMIT;
           });
 
           return true;
@@ -96,22 +96,21 @@ export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): Sta
           }
         }
       },
-      async reload() {
+      reload() {
         this.userIds = [];
         this.hasMore = false;
-        this.limit = CACHED_RESOURCE_DEFAULT_PAGE_LIMIT;
-        await this.load(this.limit);
+        this.nextOffset = 0;
+
+        return this.load(0);
       },
       async update() {
-        this.userIds = [];
-
-        if (await this.load(this.limit)) {
+        if (await this.reload()) {
           notificationService.logSuccess({ title: 'authentication_administration_tools_refresh_success' });
         }
       },
       async loadMore() {
         if (this.hasMore && !this.loading) {
-          await this.load(this.limit + CACHED_RESOURCE_DEFAULT_PAGE_LIMIT);
+          await this.load(this.nextOffset);
         }
       },
       cancel() {
@@ -123,7 +122,7 @@ export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): Sta
       filters: observable.ref,
       sort: observable.ref,
       userIds: observable.ref,
-      limit: observable.ref,
+      nextOffset: observable.ref,
       hasMore: observable.ref,
       loading: observable.ref,
       users: computed<AdminUser[]>({ equals: (first, second) => isArraysEqual(first, second, undefined, true) }),

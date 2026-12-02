@@ -7,7 +7,6 @@
  */
 import { action, computed, observable } from 'mobx';
 
-import type { AdminUser } from '@cloudbeaver/core-authentication';
 import { useObservableRef } from '@cloudbeaver/core-blocks';
 import type { TLocalizationToken } from '@cloudbeaver/core-localization';
 
@@ -43,14 +42,13 @@ export interface IUserFilters {
   readonly enabledFilter: boolean | undefined;
   readonly roleFilter: string | undefined;
   isSearching: boolean;
-  filterUsers: (users: AdminUser[]) => AdminUser[];
   setSearch: (value: string) => void;
   setRole: (role: string) => void;
   setStatus: (status: EnabledStatusType) => void;
 }
 
-export function useUsersTableFilters() {
-  const filters: IUserFilters = useObservableRef(
+export function useUsersTableFilters(): IUserFilters {
+  const filters = useObservableRef<IUserFilters>(
     () => ({
       search: '',
       role: USER_ROLE_ALL,
@@ -66,14 +64,6 @@ export function useUsersTableFilters() {
       },
       get isSearching() {
         return this.searchFilter !== '';
-      },
-      filterUsers(users: AdminUser[]) {
-        return users.filter(user => {
-          const matchSearch = user.userId.toLowerCase().includes(this.searchFilter);
-          const matchStatus = this.enabledFilter === undefined || user.enabled === this.enabledFilter;
-
-          return matchSearch && matchStatus;
-        });
       },
       setSearch(value: string) {
         this.search = value;

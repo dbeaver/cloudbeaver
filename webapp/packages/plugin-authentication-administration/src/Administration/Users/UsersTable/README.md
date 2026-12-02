@@ -1,8 +1,8 @@
 # Users pagination and sorting
 
-The Users table follows the Query Manager's growing-prefix approach: it requests
-the first 100 users, then the first 200, 300, and so on as the user scrolls.
-`useUsersTable` owns the current request, limit, and ordered user IDs;
+The Users table requests consecutive pages of 100 users as the user scrolls:
+offset 0, then 100, 200, and so on.
+`useUsersTable` owns the current request, next offset, and ordered user IDs;
 `UsersResource` provides the query and shared user cache.
 
 ## Frontend/backend contract
@@ -10,8 +10,9 @@ the first 100 users, then the first 200, 300, and so on as the user scrolls.
 `getUsersList` calls
 `listUsers(page: PageInput!, filter: AdminUserFilterInput!, order: AdminUserOrderInput)`.
 
-- The table always sends `page.offset: 0`.
-- `page.limit` grows by 100 when more data is requested.
+- The table sends the next offset with a fixed `page.limit: 100`.
+- The offset advances by the raw response length only after an accepted response,
+  independently of duplicate IDs.
 - Each request uses the current `filter.userIdMask`, `filter.enabledState`,
   and optional `filter.authRole`. Omitting the role includes all roles.
 - `order.field` accepts `USER_ID`, `AUTH_ROLE`, `ENABLED`, or `LAST_LOGIN`.
@@ -20,25 +21,27 @@ the first 100 users, then the first 200, 300, and so on as the user scrolls.
   values are ordered by `userId` ascending; missing roles and login timestamps
   are always last. Without `order`, the existing `userId` ascending order applies.
 - The response is an array, without a total count or an explicit next-page flag.
-  A full prefix permits another request; a shorter response establishes the end.
-  Exactly 100, 200, etc. results therefore require one additional larger request.
+  A full page permits another request; a shorter response establishes the end.
+  Exactly 100, 200, etc. results therefore require one additional empty request.
 
 Changing filters or sorting clears the displayed IDs and starts a fresh request
-with limit 100. Returning to a previous filter also starts a fresh request.
+at offset zero. Returning to a previous filter also starts a fresh request.
 User creation, deletion, and role/status changes reload the first 100 users.
 These requests start after the new view commits.
 
-Refresh clears the displayed IDs and reloads the current limit. Loading more keeps
-the previous complete result visible until its replacement arrives.
+Refresh clears the displayed IDs and reloads the first page. Resetting pagination
+also scrolls to the top. Loading more keeps the previous rows visible and appends
+the next page. A failed request leaves its offset unchanged for a retry.
 
-Only the latest request may update the shared cache and replace the displayed IDs.
+Only the latest request may update the shared cache and append displayed IDs.
 Late responses and errors are ignored, including after unmount. User records remain
 available to other consumers through the existing cache.
 
 The table resolves its IDs in server order, independently of cache insertion order.
-Each accepted response replaces the entire result; it is never appended to older
-pages. This avoids combining rows from different snapshots when users change
-between requests, at the cost of transferring the prefix again on each load.
+Each accepted response appends IDs in server order, excluding duplicates.
+Pages are not a shared snapshot: concurrent changes can shift offsets and cause
+missing rows or outdated ordering. Refresh rebuilds the list from the first page;
+deduplication prevents repeated rows but does not recover skipped records.
 
 The shared `useOffsetPagination`, `CachedResource`, and `ResourceOffsetPagination`
 implementations are unchanged. Existing resource consumers retain their pagination.
@@ -55,24 +58,25 @@ order instead of being pinned above the sorted result.
 
 ## Result states
 
-- Multiple pages: increase the limit on scroll and replace the complete result.
+- Multiple pages: request the next offset on scroll and append the result.
   Do not request more while loading.
 - One short page: display the returned users and stop requesting more.
 - No results: display zero rows and stop requesting more.
-- Exactly a full page: request a larger prefix; if its response is shorter than
-  the new limit, display that response and stop.
+- Exactly a full page: request the next page; if it is empty, retain the displayed
+  rows and stop.
 
-## Existing presentation and future filters
+## Filtering and cache
 
-The current UI additionally applies its existing name/status predicates.
-Role filtering runs on the server before ordering and pagination, using the
-existing security-controller role filter. Changing the role starts a fresh query,
-just like other server-side filters. The table does not scan unfiltered pages to
-find role matches.
+Name, status, and role filtering run on the server before ordering and pagination.
+The frontend displays the returned page without filtering it again. Each load
+performs one request; further pages are requested by scrolling.
 
-Before removing the local name predicate, agree on the search semantics:
-the current frontend uses a case-insensitive literal substring, whereas the
-backend uses SQL `LIKE` and database collation.
+Name search follows the backend's SQL `LIKE` and database collation semantics,
+including wildcard characters, rather than a local literal substring check.
+
+User records stay in the shared `UsersResource` cache. The table keeps its own
+ordered IDs and next offset; it does not cache pages for previous filters or sorts.
+Changing the query always starts with a fresh first page.
 
 Regression scenarios include switching A → B → A with pending requests,
 0/1/99/100/101/200 results, changing every sort direction after several pages,
