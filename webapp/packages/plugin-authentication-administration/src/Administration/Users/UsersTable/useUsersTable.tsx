@@ -36,7 +36,7 @@ export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): Sta
   });
 
   const pagination = useOffsetPagination(UsersResource, { key });
-  const loader = useResource(useUsersTable, UsersResource, pagination.allPages);
+  const loader = useResource(useUsersTable, UsersResource, pagination.currentPage);
   const state = useObservableRef(
     () => ({
       get users() {
@@ -52,7 +52,8 @@ export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): Sta
       },
       async update() {
         try {
-          await this.loader.resource.refresh(this.pagination.allPages);
+          this.pagination.refresh();
+          await this.loader.resource.load(this.pagination.currentPage);
           this.notificationService.logSuccess({ title: 'authentication_administration_tools_refresh_success' });
         } catch (exception: any) {
           this.notificationService.logException(exception, 'authentication_administration_tools_refresh_fail');
