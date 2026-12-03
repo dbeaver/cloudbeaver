@@ -7,36 +7,32 @@
  */
 
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { ServerEventId, SessionEventSource, SessionEventTopic, type ISessionEvent } from '@cloudbeaver/core-root';
-import type { WsNavigatorMetadataChangedEvent } from '@cloudbeaver/core-sdk';
+import { ServerEventId, SessionResource, type Unsubscribe } from '@cloudbeaver/core-root';
 
+import { NavMetadataEventHandler } from './NavMetadataEventHandler.js';
 import { NavNodeManagerService } from './NavNodeManagerService.js';
 
-@injectable(() => [SessionEventSource, NavNodeManagerService])
+@injectable(() => [NavMetadataEventHandler, NavNodeManagerService, SessionResource])
 export class NavMetadataRefreshBootstrap extends Bootstrap {
-  private unsubscribe?: () => void;
+  private readonly unsubscribe: Unsubscribe;
 
   constructor(
-    private readonly sessionEventSource: SessionEventSource,
+    navMetadataEventHandler: NavMetadataEventHandler,
     private readonly navNodeManagerService: NavNodeManagerService,
+    sessionResource: SessionResource,
   ) {
     super();
+
+    this.unsubscribe = navMetadataEventHandler.onEvent(
+      ServerEventId.CbNavigatorMetadataChanged,
+      event => this.refresh(event.nodePaths),
+      undefined,
+      sessionResource,
+    );
   }
 
-  override register(): void {
-    const subscription = this.sessionEventSource
-      .multiplex<ISessionEvent & WsNavigatorMetadataChangedEvent>(SessionEventTopic.CbNavigatorMetadata)
-      .subscribe(event => {
-        if (event.id === ServerEventId.CbNavigatorMetadataChanged) {
-          void this.refresh(event.nodePaths);
-        }
-      });
-
-    this.unsubscribe = () => subscription.unsubscribe();
-  }
-
-  override dispose(): void {
-    this.unsubscribe?.();
+  protected override dispose(): void {
+    this.unsubscribe();
     super.dispose();
   }
 
