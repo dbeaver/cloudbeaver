@@ -15,7 +15,10 @@ export default [
   ['authentication_administration_providers_available', 'Disponible'],
   ['authentication_administration_providers_empty', 'Ningún proveedor coincide con sus filtros'],
   ['authentication_administration_providers_built_in', 'Integrado'],
-  ['authentication_administration_providers_required_features', 'Active los siguientes servicios para usar este proveedor: {arg:features}'],
+  [
+    'authentication_administration_providers_required_features',
+    'Para usar este proveedor, active los siguientes servicios en {arg:serverConfiguration} → {arg:featuresTab}: {arg:features}',
+  ],
   ['plugin_authentication_administration_team_grant_manual', 'Administrador'],
   ['plugin_authentication_administration_team_grant_provider', 'Proveedor de autenticación'],
   ['plugin_authentication_administration_team_grant_default', 'Equipo predeterminado'],
