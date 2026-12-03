@@ -15,7 +15,7 @@ import { LocalizationService } from '@cloudbeaver/core-localization';
 import { App, AppContext, HideAppLoadingScreen, IServiceProvider, ServiceProvider } from '@cloudbeaver/core-di';
 
 import styles from './renderLayout.module.css';
-import { TranslateContext } from '@dbeaver/react-translate';
+import { WidgetTranslationProvider } from './WidgetTranslationProvider.js';
 
 interface IRender {
   initRoot(): Root;
@@ -51,28 +51,23 @@ export function renderLayout(app: App): IRender {
     },
     renderApp(serviceProvider: IServiceProvider | null) {
       const localization = serviceProvider!.getService(LocalizationService);
-      const translate = localization.translate;
 
       this.initRoot().render(
         <AppContext value={app}>
-          <TranslateContext.Provider
-            value={{
-              translate,
-            }}
-          >
-            <ErrorBoundary fallback={<HideAppLoadingScreen />} simple>
-              <ServiceProvider provider={serviceProvider!}>
-                <ErrorBoundary fallback={<HideAppLoadingScreen />} root>
-                  <Suspense fallback={<Loader className={s(styles, { loader: true })} />}>
-                    <I18nProvider i18n={localization.i18n}>
+          <I18nProvider i18n={localization.i18n}>
+            <WidgetTranslationProvider localization={localization}>
+              <ErrorBoundary fallback={<HideAppLoadingScreen />} simple>
+                <ServiceProvider provider={serviceProvider!}>
+                  <ErrorBoundary fallback={<HideAppLoadingScreen />} root>
+                    <Suspense fallback={<Loader className={s(styles, { loader: true })} />}>
                       <BodyLazy />
-                    </I18nProvider>
-                    <HideAppLoadingScreen />
-                  </Suspense>
-                </ErrorBoundary>
-              </ServiceProvider>
-            </ErrorBoundary>
-          </TranslateContext.Provider>
+                      <HideAppLoadingScreen />
+                    </Suspense>
+                  </ErrorBoundary>
+                </ServiceProvider>
+              </ErrorBoundary>
+            </WidgetTranslationProvider>
+          </I18nProvider>
         </AppContext>,
       );
     },
