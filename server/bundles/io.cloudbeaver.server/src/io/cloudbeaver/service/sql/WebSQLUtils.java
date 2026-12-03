@@ -447,10 +447,13 @@ public class WebSQLUtils {
         webSession.setAttribute(attributeName, confirmationFuture);
 
         try {
-            if (asyncTask.isUserCancellationRequested()) {
-                confirmationFuture.cancel(false);
-            } else {
-                webSession.addSessionEvent(confirmationEvent);
+            // Use the same monitor as requestUserCancellation so publication cannot overtake cancellation.
+            synchronized (asyncTask) {
+                if (asyncTask.isUserCancellationRequested()) {
+                    confirmationFuture.cancel(false);
+                } else {
+                    webSession.addSessionEvent(confirmationEvent);
+                }
             }
             return confirmationFuture.get(WebSQLConstants.TASK_CONFIRMATION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (TimeoutException e) {

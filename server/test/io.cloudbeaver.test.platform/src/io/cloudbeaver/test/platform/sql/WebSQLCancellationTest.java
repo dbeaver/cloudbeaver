@@ -16,6 +16,7 @@
  */
 package io.cloudbeaver.test.platform.sql;
 
+import io.cloudbeaver.DBWebException;
 import io.cloudbeaver.service.sql.WebSQLConstants;
 import io.cloudbeaver.service.sql.WebSQLContextInfo;
 import io.cloudbeaver.service.sql.WebSQLProcessor;
@@ -23,6 +24,8 @@ import io.cloudbeaver.service.sql.WebSQLQueryDataContainer;
 import io.cloudbeaver.service.sql.WebSQLUtils;
 import io.cloudbeaver.service.sql.WebServiceBindingSQL;
 import io.cloudbeaver.test.platform.CloudbeaverDBTest;
+import io.cloudbeaver.websocket.CBWebSessionEventHandler;
+import io.cloudbeaver.websocket.event.task.WSSessionTaskQueryParamsConfirmationEvent;
 import org.jkiss.code.NotNull;
 import org.jkiss.dbeaver.model.DBUtils;
 import org.jkiss.dbeaver.model.exec.DBCException;
@@ -44,8 +47,11 @@ import java.sql.SQLTimeoutException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
 
 import static io.cloudbeaver.test.platform.util.GraphQLTestConstant.GQL_ASYNC_TASK_INFO;
@@ -174,6 +180,67 @@ public class WebSQLCancellationTest extends CloudbeaverDBTest {
             first.getJob().join();
         }
         Assertions.assertNull(first.getJobError());
+    }
+
+    @Test
+    public void cancellationCannotOvertakeConfirmationPublication() throws Exception {
+        var publishing = new CountDownLatch(1);
+        var releasePublication = new CountDownLatch(1);
+        var cancellationStarted = new CountDownLatch(1);
+        var handler = Mockito.mock(CBWebSessionEventHandler.class);
+        Mockito.doAnswer(invocation -> {
+            publishing.countDown();
+            Assertions.assertTrue(releasePublication.await(5, TimeUnit.SECONDS));
+            return null;
+        }).when(handler).handleWebSessionEvent(Mockito.isA(WSSessionTaskQueryParamsConfirmationEvent.class));
+
+        WebSQLProcessor processor = WebServiceBindingSQL.getSQLProcessor(webConnectionInfo);
+        WebSQLContextInfo context = processor.createContext(null, "PUBLIC", globalProject.getId());
+        webSession.addEventHandler(handler);
+        var task = WebSQLUtils.createAsyncTaskExecuteSqlQuery(
+            webSession, context, "SELECT :cancel_test_param", null, null, null, false, true
+        );
+        FutureTask<Boolean> cancellation = new FutureTask<>(() -> {
+            cancellationStarted.countDown();
+            return webSession.asyncTaskCancel(task.getId());
+        });
+        try {
+            Assertions.assertTrue(publishing.await(5, TimeUnit.SECONDS));
+            Thread.ofVirtual().start(cancellation);
+            Assertions.assertTrue(cancellationStarted.await(5, TimeUnit.SECONDS));
+            Assertions.assertThrows(TimeoutException.class, () -> cancellation.get(300, TimeUnit.MILLISECONDS));
+            Assertions.assertFalse(task.isUserCancellationRequested(), "Cancellation must not be accepted while confirmation is being published");
+            releasePublication.countDown();
+            Assertions.assertTrue(cancellation.get(5, TimeUnit.SECONDS));
+            assertCancellationResult(clientWrapper.waitTaskFinished(task.getId()));
+        } finally {
+            releasePublication.countDown();
+            webSession.removeEventHandler(handler);
+            if (task.isRunning()) {
+                webSession.asyncTaskCancel(task.getId());
+                task.getJob().join();
+            }
+            processor.destroyContext(context);
+        }
+    }
+
+    @Test
+    public void acceptedCancellationPreventsConfirmationPublication() throws Exception {
+        var task = webSession.createAsyncTask("SQL execute");
+        task.setRunning(true);
+        Assertions.assertTrue(task.requestUserCancellation());
+        var event = new WSSessionTaskQueryParamsConfirmationEvent(task.getId(), "", "", "SELECT :param", List.of());
+        var future = new CompletableFuture<>();
+        var handler = Mockito.mock(CBWebSessionEventHandler.class);
+        webSession.addEventHandler(handler);
+        try {
+            Assertions.assertThrows(DBWebException.class, () -> WebSQLUtils.requestConfirmation(webSession, task, event, future));
+            Assertions.assertTrue(future.isCancelled());
+            Mockito.verify(handler, Mockito.never()).handleWebSessionEvent(event);
+        } finally {
+            task.setRunning(false);
+            webSession.removeEventHandler(handler);
+        }
     }
 
     @Test
