@@ -72,6 +72,7 @@ interface UserCreateOptions {
 @injectable(() => [GraphQLService, ServerConfigResource, AuthProviderService, AuthInfoService, SessionPermissionsResource])
 export class UsersResource extends CachedMapResource<string, AdminUser, UserResourceIncludes> {
   readonly onUserCreate: Executor<AdminUser>;
+  private readonly listKeys = new Map<string, ReturnType<typeof UsersResourceListKey>>();
 
   constructor(
     private readonly graphQLService: GraphQLService,
@@ -103,19 +104,11 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
       return resourceKeyList(pageInfo?.pages.flatMap(page => page.get(0, pageInfo.end ?? Number.POSITIVE_INFINITY)) ?? []);
     });
 
-    const invalidateLists = () => {
-      for (const key of this.metadata.keys()) {
-        if (this.aliases.isAlias(key, UsersResourceListKey)) {
-          this.markOutdated(key);
-        }
-      }
-    };
-
-    this.onUserCreate.addHandler(invalidateLists);
-    this.onItemDelete.addHandler(invalidateLists);
+    this.onUserCreate.addHandler(() => this.invalidateLists());
+    this.onItemDelete.addHandler(() => this.invalidateLists());
     this.onDataOutdated.addHandler(key => {
       if (!this.aliases.isAlias(key, UsersResourceListKey)) {
-        invalidateLists();
+        this.invalidateLists();
       }
     });
 
@@ -228,6 +221,8 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
 
     if (!skipUpdate) {
       this.markOutdated(userId);
+    } else {
+      this.invalidateLists();
     }
   }
 
@@ -275,6 +270,17 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
 
   isActiveUser(userId: string): boolean {
     return this.authInfoService.userInfo?.userId === userId;
+  }
+
+  override clear(): void {
+    this.listKeys.clear();
+    super.clear();
+  }
+
+  private invalidateLists(): void {
+    for (const key of this.listKeys.values()) {
+      this.markOutdated(key);
+    }
   }
 
   override isIntersect(key: ResourceKey<string>, nextKey: ResourceKey<string>): boolean {
@@ -333,6 +339,11 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
         const { isPageListKey, offset, limit } = getOffsetPageKeyInfo(this, originalKey);
         const filterKey = this.aliases.isAlias(originalKey, UsersResourceFilterKey);
         const listKey = this.aliases.isAlias(originalKey, UsersResourceListKey);
+
+        if (listKey) {
+          const key = UsersResourceListKey(listKey.options);
+          this.listKeys.set(key.toString(), key);
+        }
 
         let userIdMask: string | undefined;
         let enabledState: boolean | undefined;

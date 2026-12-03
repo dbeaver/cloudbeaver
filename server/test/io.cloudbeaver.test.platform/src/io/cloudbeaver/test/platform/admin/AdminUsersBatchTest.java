@@ -84,16 +84,7 @@ class AdminUsersBatchTest {
                 List<String> ids = parameters.values().stream().skip(extraParameters).toList();
                 List<String> loadedIds = metadata ? metadataIds : sql.contains("CB_USER_TEAM") ? teamIds : providerIds;
                 loadedIds.addAll(ids);
-                var rows = metadata ? rows("SUBJECT_ID", "META_ID", "META_VALUE") : rows("USER_ID", "VALUE");
-                for (String userId : ids) {
-                    if (metadata) {
-                        addRow(rows, userId, "firstName", userId);
-                    } else {
-                        addRow(rows, userId, sql.contains("CB_USER_TEAM") ? "user" : "local");
-                    }
-                }
-                rows.beforeFirst();
-                return rows;
+                return detailRows(ids, metadata, sql.contains("CB_USER_TEAM"));
             });
             return statement;
         });
@@ -113,6 +104,21 @@ class AdminUsersBatchTest {
             assertArrayEquals(new String[]{"user"}, users[i].getUserTeams());
             assertArrayEquals(new String[]{"local"}, users[i].getLinkedAuthProviders());
         }
+    }
+
+    @NotNull
+    private static CachedRowSet detailRows(@NotNull List<String> ids, boolean metadata, boolean teams)
+        throws SQLException {
+        var rows = metadata ? rows("SUBJECT_ID", "META_ID", "META_VALUE") : rows("USER_ID", "VALUE");
+        for (String userId : ids) {
+            if (metadata) {
+                addRow(rows, userId, "firstName", userId);
+            } else {
+                addRow(rows, userId, teams ? "user" : "local");
+            }
+        }
+        rows.beforeFirst();
+        return rows;
     }
 
     @NotNull

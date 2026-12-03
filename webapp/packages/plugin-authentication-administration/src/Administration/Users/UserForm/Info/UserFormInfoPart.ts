@@ -65,7 +65,7 @@ export class UserFormInfoPart extends FormPart<IUserFormInfoState, IUserFormStat
   }
 
   async disableUser() {
-    await this.usersResource.enableUser(this.state.userId, false);
+    await this.usersResource.enableUser(this.state.userId, false, true);
     this.state.enabled = false;
     this.initialState.enabled = false;
   }
