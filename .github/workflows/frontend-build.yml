@@ -69,6 +69,9 @@ jobs:
       - run: yarn bundle
         working-directory: ./cloudbeaver/webapp/packages/product-default
 
+      - name: Test chunk splitting
+        run: yarn workspace @cloudbeaver/product-base node --test test/manualChunks.test.ts
+
       - run: yarn test
 
       # - name: Archive build artifacts
