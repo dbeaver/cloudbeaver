@@ -117,6 +117,9 @@ public class WebPropertyInfo {
     @Nullable
     @Property
     public String getCategory() {
+        if (property instanceof PropertyDescriptor descriptor) {
+            return descriptor.getLocalizedCategory(session.getLocale());
+        }
         return property.getCategory();
     }
 

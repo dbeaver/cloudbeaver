@@ -64,6 +64,7 @@ import org.junit.platform.suite.api.Suite;
         LocalResourceControllerTest.class,
         NoSessionTest.class,
         ConfigurationModeAccessTest.class,
+        ConnectionMetadataLocalizationTest.class,
         FileSystemMutationTest.class,
         FileSystemSecurityTest.class,
         CBSecretControllerEmbeddedTest.class,
