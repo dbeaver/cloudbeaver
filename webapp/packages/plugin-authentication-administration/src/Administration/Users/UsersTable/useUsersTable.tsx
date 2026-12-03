@@ -36,7 +36,7 @@ export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): Sta
   });
 
   const pagination = useOffsetPagination(UsersResource, { key });
-  const loader = useResource(useUsersTable, UsersResource, pagination.currentPage);
+  const loader = useResource(useUsersTable, UsersResource, pagination.allPages);
   const state = useObservableRef(
     () => ({
       get users() {
@@ -46,14 +46,13 @@ export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): Sta
         return this.loader.isLoading();
       },
       loadMore() {
-        if (!this.loading) {
+        if (!this.loading && this.pagination.hasNextPage) {
           this.pagination.loadMore();
         }
       },
       async update() {
         try {
-          this.pagination.refresh();
-          await this.loader.resource.load(this.pagination.allPages);
+          await this.loader.resource.refresh(this.pagination.allPages);
           this.notificationService.logSuccess({ title: 'authentication_administration_tools_refresh_success' });
         } catch (exception: any) {
           this.notificationService.logException(exception, 'authentication_administration_tools_refresh_fail');

@@ -50,17 +50,10 @@ public class AdminUserInfoFilter {
             page
         );
         this.filter.setLiteralSearch(JSONUtils.getBoolean(params, "literalSearch"));
-        String authRole = JSONUtils.getString(params, "authRole");
-        if (params.get("authRoles") != null) {
-            this.filter.setAuthRoles(Set.copyOf(JSONUtils.getStringList(params, "authRoles")));
-        } else if (authRole != null) {
-            this.filter.setAuthRoles(Set.of(authRole));
-        }
+        this.filter.setAuthRoles(Set.copyOf(JSONUtils.getStringList(params, "authRoles")));
         if (orderParams != null) {
             this.filter.setOrderField(SMUserFilter.OrderField.valueOf(JSONUtils.getString(orderParams, "field")));
-            this.filter.setAscending(
-                orderParams.get("ascending") == null || JSONUtils.getBoolean(orderParams, "ascending")
-            );
+            this.filter.setAscending(JSONUtils.getBoolean(orderParams, "ascending", true));
         }
     }
 
