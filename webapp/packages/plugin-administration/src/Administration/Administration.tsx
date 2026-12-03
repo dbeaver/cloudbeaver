@@ -14,7 +14,19 @@ import {
   filterOnlyActive,
   type IAdministrationItemRoute,
 } from '@cloudbeaver/core-administration';
-import { s, SContext, SlideDialog, type StyleRegistry, ToolsActionStyles, ToolsPanelStyles, useAutoLoad, useS } from '@cloudbeaver/core-blocks';
+import { AdministrationFormLoading, AdministrationPageSkeleton, AdministrationSkeleton } from '@cloudbeaver/core-administration/loading';
+import {
+  Loader,
+  LoaderFallbackContext,
+  s,
+  SContext,
+  SlideDialog,
+  type StyleRegistry,
+  ToolsActionStyles,
+  ToolsPanelStyles,
+  useAutoLoad,
+  useS,
+} from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { OptionsPanelService, TabList, TabListStyles, TabsState, VerticalTabsStyleRegistry } from '@cloudbeaver/core-ui';
 import type { ILoadableState } from '@cloudbeaver/core-utils';
@@ -62,6 +74,11 @@ const tabsRegistry: StyleRegistry = [
     },
   ],
 ];
+
+const pageFallbacks = {
+  block: <AdministrationPageSkeleton />,
+  inline: <AdministrationSkeleton className="tw:h-9 tw:w-24" />,
+};
 
 export const Administration = observer<React.PropsWithChildren<Props>>(function Administration({
   configurationWizard,
@@ -122,11 +139,21 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
           <SContext registry={adminPageRegistry}>
             <div className={s(styles, { container: true })}>
               <div className={s(styles, { mainContent: true })}>
-                <ItemContent activeScreen={activeScreen} configurationWizard={configurationWizard} />
+                <LoaderFallbackContext.Provider value={configurationWizard ? undefined : pageFallbacks}>
+                  <ItemContent activeScreen={activeScreen} configurationWizard={configurationWizard} />
+                </LoaderFallbackContext.Provider>
               </div>
               <SlideDialog open={optionsPanelService.active} onClose={close}>
                 <div className={s(styles, { content: true })}>
-                  <OptionsPanel />
+                  {configurationWizard ? (
+                    <OptionsPanel />
+                  ) : (
+                    <AdministrationFormLoading>
+                      <Loader suspense>
+                        <OptionsPanel />
+                      </Loader>
+                    </AdministrationFormLoading>
+                  )}
                 </div>
               </SlideDialog>
             </div>

@@ -8,6 +8,7 @@
 import { observer } from 'mobx-react-lite';
 
 import { AdministrationItemService, type IAdministrationItemRoute } from '@cloudbeaver/core-administration';
+import { AdministrationPageSkeleton } from '@cloudbeaver/core-administration/loading';
 import { Loader, TextPlaceholder, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { TabPanel } from '@cloudbeaver/core-ui';
@@ -32,7 +33,7 @@ export const ItemContent = observer<Props>(function ItemContent({ activeScreen, 
   }
 
   if (administrationItemService.itemActivating) {
-    return <Loader />;
+    return configurationWizard ? <Loader /> : <AdministrationPageSkeleton />;
   }
 
   if (activeScreen.sub) {

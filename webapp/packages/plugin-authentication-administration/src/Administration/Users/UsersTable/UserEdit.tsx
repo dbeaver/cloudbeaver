@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -25,6 +25,7 @@ import { FormMode } from '@cloudbeaver/core-ui';
 
 import { AdministrationUserForm } from '../UserForm/AdministrationUserForm.js';
 import { useAdministrationUserFormState } from './useAdministrationUserFormState.js';
+import { UserEditSkeleton } from './UserEditSkeleton.js';
 import { UsersTableOptionsPanelService } from './UsersTableOptionsPanelService.js';
 
 export const UserEdit = observer<TableItemExpandProps<string>>(function UserEdit({ item, onClose }) {
@@ -55,7 +56,7 @@ export const UserEdit = observer<TableItemExpandProps<string>>(function UserEdit
 
   return (
     <ColoredContainer aria-label={translate('plugin_authentication_administration_user_form_edit_label')} vertical parent noWrap surface gap compact>
-      <GroupTitle header>
+      <GroupTitle header keepSize>
         <GroupBack onClick={usersTableOptionsPanelService.close}>
           <Text truncate>
             {translate('ui_edit')}
@@ -63,7 +64,7 @@ export const UserEdit = observer<TableItemExpandProps<string>>(function UserEdit
           </Text>
         </GroupBack>
       </GroupTitle>
-      <Loader suspense>
+      <Loader fallback={<UserEditSkeleton />} suspense>
         <AdministrationUserForm state={state} onClose={onClose} />
       </Loader>
     </ColoredContainer>

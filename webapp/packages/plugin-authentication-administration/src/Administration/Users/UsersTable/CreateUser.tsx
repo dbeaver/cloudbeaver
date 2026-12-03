@@ -7,6 +7,7 @@
  */
 import { observer } from 'mobx-react-lite';
 
+import { AdministrationFormLoading } from '@cloudbeaver/core-administration/loading';
 import { Container, Group, GroupTitle, Loader, s, Translate, useS } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 
@@ -28,9 +29,11 @@ export const CreateUser = observer(function CreateUser() {
         <Translate token="authentication_administration_user_connections_user_add" />
       </GroupTitle>
       <Container overflow vertical>
-        <Loader suspense>
-          <AdministrationUserForm state={createUserService.formState} onClose={createUserService.cancelCreate} />
-        </Loader>
+        <AdministrationFormLoading>
+          <Loader suspense>
+            <AdministrationUserForm state={createUserService.formState} onClose={createUserService.cancelCreate} />
+          </Loader>
+        </AdministrationFormLoading>
       </Container>
     </Group>
   );

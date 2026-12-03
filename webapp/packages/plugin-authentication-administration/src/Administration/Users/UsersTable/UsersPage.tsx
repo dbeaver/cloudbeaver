@@ -8,12 +8,11 @@
 
 import { observer } from 'mobx-react-lite';
 
-import { AuthRolesResource } from '@cloudbeaver/core-authentication';
 import { AdministrationPageHeader, AdministrationPageContent, AdministrationPageTitle } from '@cloudbeaver/core-administration';
-import { Group, Placeholder, s, Translate, useAutoLoad, useResource, useS } from '@cloudbeaver/core-blocks';
+import { AdministrationTableSkeleton } from '@cloudbeaver/core-administration/loading';
+import { Group, Loader, Placeholder, s, Translate, useAutoLoad, useS } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
-import { Spinner } from '@dbeaver/ui-kit';
 
 import { AdministrationUsersManagementService } from '../../../AdministrationUsersManagementService.js';
 import { CreateUserService } from './CreateUserService.js';
@@ -21,7 +20,7 @@ import { UsersTableFilters } from './Filters/UsersTableFilters.js';
 import { useUsersTableFilters } from './Filters/useUsersTableFilters.js';
 import { RefreshUsersButton } from './RefreshUsersButton.js';
 import { useUsersTable } from './useUsersTable.js';
-import { UsersTable } from './UsersTable.js';
+import { UsersTableContent } from './UsersTableContent.js';
 import { UsersAdministrationService } from '../UsersAdministrationService.js';
 import style from '../shared/UsersAdministration.module.css';
 
@@ -31,7 +30,6 @@ interface Props {
 
 export const UsersPage = observer<Props>(function UsersPage({ param }) {
   const createUserService = useService(CreateUserService);
-  const authRolesResource = useResource(UsersPage, AuthRolesResource, undefined);
   const administrationUsersManagementService = useService(AdministrationUsersManagementService);
   const usersAdministrationService = useService(UsersAdministrationService);
   const styles = useS(style);
@@ -40,8 +38,6 @@ export const UsersPage = observer<Props>(function UsersPage({ param }) {
   const filters = useUsersTableFilters();
   const table = useUsersTable(filters);
 
-  const displayAuthRole = authRolesResource.data.length > 0;
-  const loading = table.loadableState.isLoading();
   const isManageable = !administrationUsersManagementService.externalUserProviderEnabled;
 
   return (
@@ -63,8 +59,9 @@ export const UsersPage = observer<Props>(function UsersPage({ param }) {
         <Placeholder container={createUserService.toolsContainer} param={param} />
 
         <div className={s(styles, { tableContainer: true })}>
-          <UsersTable users={table.users} isManageable={isManageable} displayAuthRole={displayAuthRole} onLoadMore={table.loadMore} />
-          <Spinner className="tw:absolute tw:bottom-4 tw:right-8" active={loading} />
+          <Loader fallback={<AdministrationTableSkeleton />} suspense>
+            <UsersTableContent table={table} isManageable={isManageable} />
+          </Loader>
         </div>
       </AdministrationPageContent>
     </>

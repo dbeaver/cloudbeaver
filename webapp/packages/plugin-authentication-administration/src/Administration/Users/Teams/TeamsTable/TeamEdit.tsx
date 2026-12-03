@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -53,7 +53,7 @@ export const TeamEdit = observer<Props>(function TeamEdit({ item }) {
 
   return (
     <ColoredContainer aria-label={translate('plugin_authentication_administration_team_form_edit_label')} parent vertical noWrap surface gap compact>
-      <GroupTitle header>
+      <GroupTitle header keepSize>
         <GroupBack onClick={teamsTableOptionsPanelService.close}>
           <Text truncate>
             {translate('ui_edit')}

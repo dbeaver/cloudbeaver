@@ -19,6 +19,7 @@ import { s } from '../s.js';
 import { useS } from '../useS.js';
 import styles from './Loader.module.css';
 import { type ILoaderContext, LoaderContext } from './LoaderContext.js';
+import { LoaderFallbackContext } from './LoaderFallbackContext.js';
 import { Spinner } from '@dbeaver/ui-kit';
 
 import { useStateDelay } from '../useStateDelay.js';
@@ -26,8 +27,8 @@ import { useStateDelay } from '../useStateDelay.js';
 type LoaderState =
   | ILoadableState
   | {
-    loading: boolean;
-  };
+      loading: boolean;
+    };
 
 interface Props {
   /** if false, nothing will be rendered, by default true */
@@ -53,6 +54,7 @@ interface Props {
   className?: string;
   fullSize?: boolean;
   state?: LoaderState | LoaderState[];
+  fallback?: React.ReactNode;
   children?: (() => React.ReactNode) | React.ReactNode;
   onCancel?: () => void;
 }
@@ -73,10 +75,12 @@ export const Loader = observer<Props>(function Loader({
   loading,
   inlineException,
   state,
+  fallback,
   children,
   onCancel,
 }) {
   const context = useContext(LoaderContext);
+  const fallbackContext = useContext(LoaderFallbackContext);
   const [loaderId] = useState(() => uuid());
   const [contextState] = useState<ILoaderContext>(() => ({ state: observable(new Set<string>()) }));
   const loaderRef = useRef<HTMLDivElement>(null);
@@ -195,23 +199,30 @@ export const Loader = observer<Props>(function Loader({
   });
 
   function renderWrappedChildren() {
+    const contextualFallback = !overlay && !message && !onCancel ? fallbackContext?.[inline || small ? 'inline' : 'block'] : undefined;
+    const suspenseFallback = fallback === undefined ? contextualFallback : fallback;
+
     return (
       <LoaderContext.Provider value={contextState}>
         <ErrorBoundary icon={small} inline={inline} remount>
           <Suspense
             fallback={
-              <Loader
-                message={message}
-                hideMessage={hideMessage}
-                hideException={hideException}
-                secondary={secondary}
-                small={small}
-                inline={inline}
-                fullSize={fullSize}
-                overlay={overlay}
-                className={className}
-                inlineException={inlineException}
-              />
+              suspenseFallback === undefined ? (
+                <Loader
+                  message={message}
+                  hideMessage={hideMessage}
+                  hideException={hideException}
+                  secondary={secondary}
+                  small={small}
+                  inline={inline}
+                  fullSize={fullSize}
+                  overlay={overlay}
+                  className={className}
+                  inlineException={inlineException}
+                />
+              ) : (
+                suspenseFallback
+              )
             }
           >
             {typeof children === 'function' ? children() : children}
@@ -238,7 +249,7 @@ export const Loader = observer<Props>(function Loader({
       return renderWrappedChildren();
     }
 
-    if (!debouncedLoading) {
+    if (!debouncedLoading && fallback === undefined) {
       return null;
     }
   }
@@ -252,6 +263,10 @@ export const Loader = observer<Props>(function Loader({
   }
 
   refLoaderDisplayed.state = true;
+
+  if (fallback !== undefined && !overlay) {
+    return <LoaderContext.Provider value={contextState}>{fallback}</LoaderContext.Provider>;
+  }
 
   return (
     <LoaderContext.Provider value={contextState}>
@@ -276,3 +291,5 @@ export const Loader = observer<Props>(function Loader({
     </LoaderContext.Provider>
   );
 });
+
+export { LoaderFallbackContext };

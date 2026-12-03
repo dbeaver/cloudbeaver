@@ -16,6 +16,7 @@ import {
   type AdministrationItemContentComponent,
   ConfigurationWizardService,
 } from '@cloudbeaver/core-administration';
+import { AdministrationFormLoading, AdministrationFormSkeleton } from '@cloudbeaver/core-administration/loading';
 import { Button, ConfirmationDialog, Form, Loader, useAutoLoad, useFocus, useForm, useFormValidator, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
@@ -97,7 +98,20 @@ export const ServerConfigurationPage: AdministrationItemContentComponent = obser
   });
 
   if (!formState || !part) {
-    return <Loader />;
+    if (configurationWizard) {
+      return <Loader />;
+    }
+
+    return (
+      <AdministrationPageLayout>
+        <AdministrationPageHeader>
+          <ServerConfigurationPageHeader configurationWizard={false} />
+        </AdministrationPageHeader>
+        <AdministrationPageContent>
+          <AdministrationFormSkeleton />
+        </AdministrationPageContent>
+      </AdministrationPageLayout>
+    );
   }
 
   return (
@@ -136,7 +150,13 @@ export const ServerConfigurationPage: AdministrationItemContentComponent = obser
             <AdministrationTabList aria-label={translate('administration_configuration_wizard_configuration')} />
           </AdministrationPageNavigation>
           <AdministrationPageContent>
-            <TabPanelList contents />
+            {configurationWizard ? (
+              <TabPanelList contents />
+            ) : (
+              <AdministrationFormLoading>
+                <TabPanelList contents />
+              </AdministrationFormLoading>
+            )}
           </AdministrationPageContent>
         </TabsState>
       </Form>

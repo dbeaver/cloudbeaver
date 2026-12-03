@@ -7,6 +7,7 @@
  */
 import { observer } from 'mobx-react-lite';
 
+import { AdministrationFormLoading } from '@cloudbeaver/core-administration/loading';
 import { Container, Group, GroupTitle, Loader, s, Translate, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 
@@ -29,9 +30,11 @@ export const CreateTeam: React.FC = observer(function CreateTeam() {
         <Translate token="administration_teams_team_creation" />
       </GroupTitle>
       <Container overflow vertical>
-        <Loader suspense>
-          <TeamForm state={createTeamService.formState} onCancel={createTeamService.cancelCreate} />
-        </Loader>
+        <AdministrationFormLoading>
+          <Loader suspense>
+            <TeamForm state={createTeamService.formState} onCancel={createTeamService.cancelCreate} />
+          </Loader>
+        </AdministrationFormLoading>
       </Container>
     </Group>
   );

@@ -8,6 +8,7 @@
 
 import { observer } from 'mobx-react-lite';
 
+import { AdministrationFormLoading } from '@cloudbeaver/core-administration/loading';
 import { Loader } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 
@@ -22,8 +23,10 @@ export const AIProfileForm = observer(function AIProfileForm() {
   }
 
   return (
-    <Loader suspense>
-      <AIProfileFormPanel formState={aiProfileFormService.formState} />
-    </Loader>
+    <AdministrationFormLoading>
+      <Loader suspense>
+        <AIProfileFormPanel formState={aiProfileFormService.formState} />
+      </Loader>
+    </AdministrationFormLoading>
   );
 });

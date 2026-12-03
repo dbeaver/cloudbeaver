@@ -1,0 +1,23 @@
+/*
+ * CloudBeaver - Cloud Database Manager
+ * Copyright (C) 2020-2026 DBeaver Corp and others
+ *
+ * Licensed under the Apache License, Version 2.0.
+ * you may not use this file except in compliance with the License.
+ */
+
+import type { PropsWithChildren } from 'react';
+
+import { LoaderFallbackContext } from '@cloudbeaver/core-blocks';
+
+import { AdministrationFormSkeleton } from './AdministrationFormSkeleton.js';
+import { AdministrationSkeleton } from './AdministrationSkeleton.js';
+
+const fallbacks = {
+  block: <AdministrationFormSkeleton />,
+  inline: <AdministrationSkeleton className="tw:h-9 tw:w-24" />,
+};
+
+export function AdministrationFormLoading({ children }: PropsWithChildren): React.JSX.Element {
+  return <LoaderFallbackContext.Provider value={fallbacks}>{children}</LoaderFallbackContext.Provider>;
+}

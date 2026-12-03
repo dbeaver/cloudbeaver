@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -15,6 +15,7 @@ import { EAdminPermission } from '@cloudbeaver/core-root';
 import type { ScreenComponent } from '@cloudbeaver/core-routing';
 
 import { Administration } from '../Administration/Administration.js';
+import { AdministrationScreenSkeleton } from './AdministrationScreenSkeleton.js';
 import { AdministrationTopAppBar } from './AdministrationTopAppBar/AdministrationTopAppBar.js';
 import type { IAdministrationScreenParams } from './IAdministrationScreenParams.js';
 
@@ -29,7 +30,7 @@ export const AdministrationScreen: ScreenComponent<IAdministrationScreenParams> 
     <>
       <AdministrationTopAppBar />
       {accessProvided && (
-        <Loader suspense>
+        <Loader fallback={<AdministrationScreenSkeleton />} suspense>
           <Administration configurationWizard={false} activeScreen={administrationScreenService.activeScreen} onItemSelect={handleSelect} />
         </Loader>
       )}
