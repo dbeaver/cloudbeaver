@@ -22,6 +22,7 @@ import { NotificationService } from '@cloudbeaver/core-events';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
 import { Settings } from '@cloudbeaver/plugin-settings-panel';
 import { TabList, TabsState, type ITabData } from '@cloudbeaver/core-ui';
+import { SettingsAdministrationContentSkeleton } from './SettingsAdministrationContentSkeleton.js';
 import { SettingsAdministrationService } from './SettingsAdministrationService.js';
 import { useState } from 'react';
 import { SettingsResolverService } from '@cloudbeaver/core-settings';
@@ -68,7 +69,8 @@ export const SettingsAdministration = observer<AdministrationItemContentProps>(f
     setTabId(tab.tabId);
   }
 
-  const hideSingleTab = settingsAdministrationService.tabsContainer.getDisplayed().length === 1;
+  const tabCount = settingsAdministrationService.tabsContainer.getDisplayed().length;
+  const hideSingleTab = tabCount === 1;
 
   const settingsContent = settingsSource ? (
     <Settings resolver={settingsResolverService} source={settingsSource} accessor={accessor} />
@@ -77,7 +79,7 @@ export const SettingsAdministration = observer<AdministrationItemContentProps>(f
   );
 
   return (
-    <AdministrationPageLayout>
+    <AdministrationPageLayout data-app-loading-ready={!configurationWizard || undefined}>
       <TabsState container={settingsAdministrationService.tabsContainer} currentTabId={tabId} onChange={handleTabChange}>
         <Form context={form} contents>
           <AdministrationPageHeader
@@ -112,7 +114,13 @@ export const SettingsAdministration = observer<AdministrationItemContentProps>(f
             <TabList aria-label={translate('plugin_settings_administration_drawer_item_title')} underline />
           </AdministrationPageNavigation>
           <AdministrationPageContent>
-            {configurationWizard ? settingsContent : <AdministrationFormLoading>{settingsContent}</AdministrationFormLoading>}
+            {configurationWizard ? (
+              settingsContent
+            ) : (
+              <AdministrationFormLoading fallback={<SettingsAdministrationContentSkeleton />}>
+                {tabId === null && tabCount > 0 ? <SettingsAdministrationContentSkeleton /> : settingsContent}
+              </AdministrationFormLoading>
+            )}
           </AdministrationPageContent>
         </Form>
       </TabsState>

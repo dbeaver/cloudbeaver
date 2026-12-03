@@ -22,12 +22,13 @@ import { AdministrationTableSkeleton } from './AdministrationTableSkeleton.js';
 interface Props extends PropsWithChildren {
   titleToken?: string;
   navigationSlot?: ReactNode;
+  actionsSlot?: ReactNode;
 }
 
-export function AdministrationPageSkeleton({ titleToken, children, navigationSlot }: Props): React.JSX.Element {
+export function AdministrationPageSkeleton({ titleToken, children, navigationSlot, actionsSlot }: Props): React.JSX.Element {
   return (
     <AdministrationPageLayout className={styles['page']}>
-      <AdministrationPageHeader actionsSlot={<AdministrationSkeleton className="tw:h-8 tw:w-28" />}>
+      <AdministrationPageHeader actionsSlot={actionsSlot ?? <AdministrationSkeleton className="tw:h-8 tw:w-28" />}>
         {titleToken ? (
           <AdministrationPageTitle>
             <Translate token={titleToken} />

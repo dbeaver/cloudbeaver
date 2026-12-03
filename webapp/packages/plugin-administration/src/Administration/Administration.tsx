@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import { useLayoutEffect, useRef } from 'react';
+import { Suspense, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import {
   AdministrationItemService,
@@ -23,7 +23,6 @@ import {
   type StyleRegistry,
   ToolsActionStyles,
   ToolsPanelStyles,
-  useAutoLoad,
   useS,
 } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
@@ -32,9 +31,8 @@ import type { ILoadableState } from '@cloudbeaver/core-utils';
 import { CaptureView } from '@cloudbeaver/core-view';
 import { SupportService } from '@cloudbeaver/core-support';
 
-import { ADMINISTRATION_SERVER_CONFIGURATION_ITEM } from '../ConfigurationWizard/ServerConfiguration/ADMINISTRATION_SERVER_CONFIGURATION_ITEM.js';
-import { ServerConfigurationPageSkeleton } from '../ConfigurationWizard/ServerConfiguration/ServerConfigurationPageSkeleton.js';
 import { AdministrationCaptureViewContext } from './AdministrationCaptureViewContext.js';
+import { AdministrationItemResources } from './AdministrationItemResources.js';
 import { AdministrationViewService } from './AdministrationViewService.js';
 import { DrawerItem } from './DrawerItem.js';
 import { ItemContent } from './ItemContent.js';
@@ -46,6 +44,7 @@ interface Props {
   configurationWizard: boolean;
   activeScreen: IAdministrationItemRoute | null;
   onItemSelect: (name: string) => void;
+  loadingSlot?: ReactNode;
 }
 
 const adminPageRegistry: StyleRegistry = [
@@ -80,12 +79,12 @@ const pageFallbacks = {
   block: <AdministrationPageSkeleton />,
   inline: <AdministrationSkeleton className="tw:h-9 tw:w-24" />,
 };
-const serverConfigurationFallbacks = { ...pageFallbacks, block: <ServerConfigurationPageSkeleton /> };
 
 export const Administration = observer<React.PropsWithChildren<Props>>(function Administration({
   configurationWizard,
   activeScreen,
   onItemSelect,
+  loadingSlot,
   children,
 }) {
   const styles = useS(style);
@@ -101,8 +100,6 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
   const onlyActiveItem = administrationItemService.items.find(filterOnlyActive(configurationWizard));
   const loaders = administrationItemService.items.reduce<ILoadableState[]>((acc, item) => [...acc, item.getLoader?.() || []].flat(), []);
 
-  useAutoLoad(Administration, loaders);
-
   useLayoutEffect(() => {
     contentRef.current?.scrollTo({ top: 0, left: 0 });
   }, [activeScreen?.item]);
@@ -111,12 +108,14 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
     optionsPanelService.close();
   }
 
+  const itemResources = <AdministrationItemResources loaders={loaders} />;
   const SupportInstruction = supportService.supportInstruction?.();
-  const fallback = activeScreen?.item === ADMINISTRATION_SERVER_CONFIGURATION_ITEM ? serverConfigurationFallbacks : pageFallbacks;
+  const fallback = loadingSlot ? { ...pageFallbacks, block: loadingSlot } : pageFallbacks;
 
   return (
     <CaptureView view={administrationViewService} className={s(styles, { captureView: true })}>
       <AdministrationCaptureViewContext />
+      {configurationWizard ? itemResources : <Suspense fallback={null}>{itemResources}</Suspense>}
       <TabsState currentTabId={activeScreen?.item} localState={administrationScreenService.itemState} orientation="vertical">
         <SContext registry={tabsRegistry}>
           <TabList aria-label="Administration items" data-dialog-persistent-element vertical>
@@ -132,7 +131,9 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
 
             {!configurationWizard && SupportInstruction && (
               <div className="tw:mt-auto tw:p-2">
-                <SupportInstruction />
+                <Suspense fallback={<AdministrationSkeleton className="tw:h-8 tw:w-full" />}>
+                  <SupportInstruction />
+                </Suspense>
               </div>
             )}
           </TabList>

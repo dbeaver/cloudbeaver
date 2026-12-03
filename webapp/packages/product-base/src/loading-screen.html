@@ -125,12 +125,12 @@
       margin: 6px 8px -6px;
     }
 
-    .app-loading-screen__admin-heading .app-loading-screen__admin-bar:first-child {
+    .app-loading-screen__admin-heading > span:first-child {
       width: 224px;
       height: 24px;
     }
 
-    .app-loading-screen__admin-heading .app-loading-screen__admin-bar:last-child {
+    .app-loading-screen__admin-heading > span:nth-child(2) {
       width: 144px;
       height: 32px;
     }
@@ -193,6 +193,110 @@
       margin-bottom: 4px;
     }
 
+    .app-loading-screen__settings {
+      display: none;
+    }
+
+    #app-loading-screen[data-admin-startup='settings'] .app-loading-screen__admin-config {
+      display: none;
+    }
+
+    .app-loading-screen__settings-actions {
+      display: none;
+    }
+
+    #app-loading-screen[data-admin-startup='settings'] .app-loading-screen__admin-heading {
+      height: auto;
+      flex-wrap: wrap;
+      gap: 16px 24px;
+    }
+
+    #app-loading-screen[data-admin-startup='settings'] .app-loading-screen__admin-heading > span:first-child {
+      width: 96px;
+      margin-block: 5px;
+    }
+
+    #app-loading-screen[data-admin-startup='settings'] .app-loading-screen__admin-heading > span:nth-child(2) {
+      display: none;
+    }
+
+    #app-loading-screen[data-admin-startup='settings'] .app-loading-screen__settings-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .app-loading-screen__settings-actions > span {
+      width: 64px;
+      height: 32px;
+    }
+
+    .app-loading-screen__settings-actions > span:first-child {
+      width: 129px;
+    }
+
+    .app-loading-screen__settings-actions > span:nth-child(2) {
+      width: 68px;
+    }
+
+    #app-loading-screen[data-admin-startup='settings'] .app-loading-screen__admin-content {
+      display: grid;
+      grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+      gap: 24px;
+    }
+
+    #app-loading-screen[data-admin-startup='settings'] .app-loading-screen__settings {
+      display: flex;
+      gap: 24px;
+      min-height: 0;
+    }
+
+    .app-loading-screen__settings-groups {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+      width: 240px;
+      padding-block: 10px;
+      border-radius: 4px;
+      background: white;
+      overflow: hidden;
+    }
+
+    .app-loading-screen__settings-groups > span {
+      margin-inline: 28px;
+      max-width: calc(100% - 56px);
+    }
+
+    .app-loading-screen__settings-content {
+      display: flex;
+      flex: 1 1 100%;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .app-loading-screen__settings-filter {
+      height: 32px;
+      width: min(384px, 100%);
+    }
+
+    .app-loading-screen__settings-fields {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      gap: 20px;
+      padding: 24px;
+      border-radius: 4px;
+      background: white;
+      overflow: hidden;
+    }
+
+    .app-loading-screen__settings-fields > span:nth-child(3n + 3) {
+      height: 32px;
+      width: min(390px, 100%);
+    }
+
     @media (max-width: 720px) {
       .app-loading-screen__admin-content {
         padding: 20px 16px 24px;
@@ -220,8 +324,14 @@
   </style>
 
   <script>
-    if (/^#\/admin(?:\/?(?:\?.*)?$|\/configuration(?:[/?]|$))/.test(window.location.hash)) {
-      document.getElementById('app-loading-screen').setAttribute('data-admin-startup', '');
+    {
+      const path = window.location.hash;
+      const loadingScreen = document.getElementById('app-loading-screen');
+      if (/^#\/admin\/settings(?:[/?]|$)/.test(path)) {
+        loadingScreen.dataset.adminStartup = 'settings';
+      } else if (/^#\/admin(?:\/?(?:\?.*)?$|\/configuration(?:[/?]|$))/.test(path)) {
+        loadingScreen.dataset.adminStartup = 'configuration';
+      }
     }
   </script>
   <div class="app-loading-screen__admin" aria-hidden="true">
@@ -237,31 +347,65 @@
     <div class="app-loading-screen__admin-content">
       <div class="app-loading-screen__admin-heading">
         <span class="app-loading-screen__admin-bar"></span><span class="app-loading-screen__admin-bar"></span>
-      </div>
-      <div class="app-loading-screen__admin-tabs">
-        <span class="app-loading-screen__admin-bar"></span><span class="app-loading-screen__admin-bar"></span
-        ><span class="app-loading-screen__admin-bar"></span><span class="app-loading-screen__admin-bar"></span>
-      </div>
-      <div class="app-loading-screen__admin-card" data-admin-loading-card>
-        <div class="app-loading-screen__admin-field">
-          <span class="app-loading-screen__admin-bar app-loading-screen__admin-field-label"></span>
-          <span class="app-loading-screen__admin-bar app-loading-screen__admin-field-value"></span>
-        </div>
-        <div class="app-loading-screen__admin-field">
-          <span class="app-loading-screen__admin-bar app-loading-screen__admin-field-label"></span>
-          <span class="app-loading-screen__admin-bar app-loading-screen__admin-field-value"></span>
-          <span class="app-loading-screen__admin-bar app-loading-screen__admin-description"></span>
-          <span class="app-loading-screen__admin-bar app-loading-screen__admin-description--short"></span>
-        </div>
-        <div class="app-loading-screen__admin-field">
-          <span class="app-loading-screen__admin-bar app-loading-screen__admin-field-label"></span>
-          <span class="app-loading-screen__admin-bar app-loading-screen__admin-field-value"></span>
-        </div>
-        <div class="app-loading-screen__admin-field">
+        <div class="app-loading-screen__settings-actions">
           <span class="app-loading-screen__admin-bar"></span>
-          <span class="app-loading-screen__admin-bar app-loading-screen__admin-description"></span>
-          <span class="app-loading-screen__admin-bar app-loading-screen__admin-description--short"></span>
-          <span class="app-loading-screen__admin-bar app-loading-screen__admin-description--short"></span>
+          <span class="app-loading-screen__admin-bar"></span>
+          <span class="app-loading-screen__admin-bar"></span>
+        </div>
+      </div>
+      <div class="app-loading-screen__admin-config">
+        <div class="app-loading-screen__admin-tabs">
+          <span class="app-loading-screen__admin-bar"></span><span class="app-loading-screen__admin-bar"></span
+          ><span class="app-loading-screen__admin-bar"></span><span class="app-loading-screen__admin-bar"></span>
+        </div>
+        <div class="app-loading-screen__admin-card" data-admin-loading-card>
+          <div class="app-loading-screen__admin-field">
+            <span class="app-loading-screen__admin-bar app-loading-screen__admin-field-label"></span>
+            <span class="app-loading-screen__admin-bar app-loading-screen__admin-field-value"></span>
+          </div>
+          <div class="app-loading-screen__admin-field">
+            <span class="app-loading-screen__admin-bar app-loading-screen__admin-field-label"></span>
+            <span class="app-loading-screen__admin-bar app-loading-screen__admin-field-value"></span>
+            <span class="app-loading-screen__admin-bar app-loading-screen__admin-description"></span>
+            <span class="app-loading-screen__admin-bar app-loading-screen__admin-description--short"></span>
+          </div>
+          <div class="app-loading-screen__admin-field">
+            <span class="app-loading-screen__admin-bar app-loading-screen__admin-field-label"></span>
+            <span class="app-loading-screen__admin-bar app-loading-screen__admin-field-value"></span>
+          </div>
+          <div class="app-loading-screen__admin-field">
+            <span class="app-loading-screen__admin-bar"></span>
+            <span class="app-loading-screen__admin-bar app-loading-screen__admin-description"></span>
+            <span class="app-loading-screen__admin-bar app-loading-screen__admin-description--short"></span>
+            <span class="app-loading-screen__admin-bar app-loading-screen__admin-description--short"></span>
+          </div>
+        </div>
+      </div>
+      <div class="app-loading-screen__settings">
+        <div class="app-loading-screen__settings-groups">
+          <span class="app-loading-screen__admin-bar"></span>
+          <span class="app-loading-screen__admin-bar"></span>
+          <span class="app-loading-screen__admin-bar"></span>
+          <span class="app-loading-screen__admin-bar"></span>
+          <span class="app-loading-screen__admin-bar"></span>
+          <span class="app-loading-screen__admin-bar"></span>
+          <span class="app-loading-screen__admin-bar"></span>
+          <span class="app-loading-screen__admin-bar"></span>
+        </div>
+        <div class="app-loading-screen__settings-content">
+          <span class="app-loading-screen__admin-bar app-loading-screen__settings-filter" data-settings-startup-filter></span>
+          <div class="app-loading-screen__settings-fields">
+            <span class="app-loading-screen__admin-bar"></span>
+            <span class="app-loading-screen__admin-bar"></span>
+            <span class="app-loading-screen__admin-bar"></span>
+            <span class="app-loading-screen__admin-bar"></span>
+            <span class="app-loading-screen__admin-bar"></span>
+            <span class="app-loading-screen__admin-bar"></span>
+            <span class="app-loading-screen__admin-bar"></span>
+            <span class="app-loading-screen__admin-bar"></span>
+            <span class="app-loading-screen__admin-bar"></span>
+            <span class="app-loading-screen__admin-bar"></span>
+          </div>
         </div>
       </div>
     </div>
