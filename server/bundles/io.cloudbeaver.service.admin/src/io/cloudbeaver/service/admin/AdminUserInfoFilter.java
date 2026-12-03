@@ -49,7 +49,6 @@ public class AdminUserInfoFilter {
             enabledState,
             page
         );
-        this.filter.setLiteralSearch(JSONUtils.getBoolean(params, "literalSearch"));
         this.filter.setAuthRoles(Set.copyOf(JSONUtils.getStringList(params, "authRoles")));
         if (orderParams != null) {
             this.filter.setOrderField(SMUserFilter.OrderField.valueOf(JSONUtils.getString(orderParams, "field")));

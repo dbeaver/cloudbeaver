@@ -68,7 +68,6 @@ public class AdminCreateUserTest extends CloudbeaverMockTest {
         controller.createUser(userId, metadata, true, null);
         try {
             var filter = new SMUserFilter(userId.toUpperCase(Locale.ROOT), null, new DBPPage(0, 100));
-            filter.setLiteralSearch(true);
             var users = controller.findUsers(filter);
 
             Assertions.assertEquals(1, users.length);
@@ -80,22 +79,22 @@ public class AdminCreateUserTest extends CloudbeaverMockTest {
     }
 
     @Test
-    public void testLiteralSearchPreservesBracketsAndWildcards() throws Exception {
+    public void testUserIdMaskSupportsWildcards() throws Exception {
         var controller = CEAppStarter.getTestApp().getSecurityController();
         String prefix = UUID.randomUUID().toString();
-        String userId = prefix + "team[1]!_%";
-        String otherId = prefix + "team1!xy";
+        String userId = prefix + "team-one";
+        String otherId = prefix + "team-two";
         controller.createUser(userId, Map.of(), true, null);
         try {
             controller.createUser(otherId, Map.of(), true, null);
             try {
-                var filter = new SMUserFilter(userId, null, new DBPPage(0, 100));
-                filter.setLiteralSearch(true);
+                var filter = new SMUserFilter(prefix + "team-%", null, new DBPPage(0, 100));
                 var users = controller.findUsers(filter);
 
-                Assertions.assertEquals(1, users.length);
+                Assertions.assertEquals(2, users.length);
                 Assertions.assertEquals(userId, users[0].getUserId());
-                Assertions.assertEquals(1, controller.countUsers(filter));
+                Assertions.assertEquals(otherId, users[1].getUserId());
+                Assertions.assertEquals(2, controller.countUsers(filter));
             } finally {
                 controller.deleteUser(otherId);
             }

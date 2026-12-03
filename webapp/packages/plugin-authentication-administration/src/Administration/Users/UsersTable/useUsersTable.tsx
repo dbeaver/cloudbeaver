@@ -31,7 +31,7 @@ interface State {
 export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): State {
   const notificationService = useService(NotificationService);
   const key = UsersResourceListKey({
-    filter: { userIdMask: filters.searchFilter, literalSearch: true, enabledState: filters.enabledFilter, authRoles: filters.roleFilter },
+    filter: { userIdMask: filters.searchFilter, enabledState: filters.enabledFilter, authRoles: filters.roleFilter },
     order: { field: sort.field, ascending: sort.order === 'asc' },
   });
 

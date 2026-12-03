@@ -86,7 +86,6 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
     protected static final String CHAR_BOOL_FALSE = "N";
     private static final String CRED_ID_PROVISIONED = "$provisioned";
     private static final String CRED_VALUE_PROVISIONED = "Y";
-    private static final String SQL_SERVER_PRODUCT_NAME = "Microsoft SQL Server";
     // Oracle limits IN lists to 1,000 expressions; also stay below SQL Server's parameter limit.
     private static final int USER_DETAILS_BATCH_SIZE = 1000;
 
@@ -1168,7 +1167,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         StringBuilder where = new StringBuilder();
         List<String> whereParts = new ArrayList<>();
         if (!CommonUtils.isEmpty(filter.getUserIdMask())) {
-            whereParts.add("LOWER(USER_ID) LIKE LOWER(?)" + (filter.isLiteralSearch() ? " ESCAPE '!'" : ""));
+            whereParts.add("LOWER(USER_ID) LIKE LOWER(?)");
         }
         if (filter.getEnabledState() != null) {
             whereParts.add("IS_ACTIVE=?");
@@ -1185,15 +1184,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
     private int setUsersFilterValues(@NotNull PreparedStatement dbStat, @NotNull SMUserFilter filter, int parameterIndex)
             throws SQLException {
         if (!CommonUtils.isEmpty(filter.getUserIdMask())) {
-            String mask = filter.getUserIdMask();
-            if (filter.isLiteralSearch()) {
-                mask = mask.replace("!", "!!").replace("%", "!%").replace("_", "!_");
-                // SQL Server also treats bracket expressions as LIKE patterns.
-                if (SQL_SERVER_PRODUCT_NAME.equals(database.getMetaDataInfo().getProductName())) {
-                    mask = mask.replace("[", "![");
-                }
-            }
-            dbStat.setString(parameterIndex++, "%" + mask + "%");
+            dbStat.setString(parameterIndex++, "%" + filter.getUserIdMask() + "%");
         }
         if (filter.getEnabledState() != null) {
             dbStat.setString(parameterIndex++, filter.getEnabledState() ? CHAR_BOOL_TRUE : CHAR_BOOL_FALSE);
