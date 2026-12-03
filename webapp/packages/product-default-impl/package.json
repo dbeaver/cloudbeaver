@@ -30,8 +30,8 @@
     "@cloudbeaver/core-version-update": "workspace:*",
     "@cloudbeaver/plugin-data-editor-public-settings": "workspace:*",
     "@cloudbeaver/plugin-set-common": "workspace:*",
-    "react": "^19",
-    "tslib": "^2"
+    "react": "^19.3.1",
+    "tslib": "^2.9.1"
   },
   "product": {
     "name": "CloudBeaver Community"
@@ -39,8 +39,8 @@
   "devDependencies": {
     "@cloudbeaver/core-cli": "workspace:*",
     "@cloudbeaver/tsconfig": "workspace:*",
-    "@types/react": "^19",
-    "rimraf": "^6",
-    "typescript": "^5"
+    "@types/react": "^19.3.3",
+    "rimraf": "^6.1.4",
+    "typescript": "^5.9.3"
   }
 }

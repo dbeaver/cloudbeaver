@@ -19,15 +19,15 @@
   "dependencies": {
     "@cloudbeaver/core-di": "workspace:*",
     "@dbeaver/react-tests": "workspace:*",
-    "@testing-library/dom": "^10",
-    "@testing-library/jest-dom": "^7",
-    "@testing-library/react": "^16",
-    "@testing-library/user-event": "^14",
-    "mobx": "^6",
-    "react": "^19",
-    "react-dom": "^19",
-    "tslib": "^2",
-    "vitest": "^4"
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.14",
+    "mobx": "^6.16.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tslib": "^2.9.1",
+    "vitest": "^4.1.12"
   },
   "sideEffects": [
     "./lib/module.js",
@@ -40,10 +40,10 @@
     "@cloudbeaver/tsconfig": "workspace:*",
     "@dbeaver/cli": "workspace:*",
     "@dbeaver/react-tests": "workspace:*",
-    "@types/node": "^22",
-    "@types/react": "^19",
-    "rimraf": "^6",
-    "typescript": "^5",
-    "vitest": "^4"
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
+    "rimraf": "^6.1.4",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
   }
 }

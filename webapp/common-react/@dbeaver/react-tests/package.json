@@ -27,14 +27,14 @@
   "devDependencies": {
     "@dbeaver/cli": "workspace:^",
     "@dbeaver/tsconfig": "workspace:^",
-    "@testing-library/dom": "^10",
-    "@testing-library/jest-dom": "^7",
-    "@testing-library/react": "^16",
-    "@types/node": "^22",
-    "@types/ws": "^8",
-    "rimraf": "^6",
-    "typescript": "^5",
-    "vitest": "^4",
-    "ws": "^8"
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^24.19.4",
+    "@types/ws": "^8.18.2",
+    "rimraf": "^6.1.4",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12",
+    "ws": "^8.23.1"
   }
 }

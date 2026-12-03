@@ -13,8 +13,8 @@
   "devDependencies": {
     "@dbeaver/cli": "workspace:^",
     "@dbeaver/prettier-config": "workspace:^",
-    "@wroud/ts-template": "^0",
-    "prettier": "^3.6.2",
-    "rimraf": "^6"
+    "@wroud/ts-template": "^0.5.5",
+    "prettier": "^3.10.1",
+    "rimraf": "^6.1.4"
   }
 }

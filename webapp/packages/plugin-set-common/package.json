@@ -141,12 +141,12 @@
     "@cloudbeaver/plugin-user-profile-settings": "workspace:*",
     "@cloudbeaver/plugin-version": "workspace:*",
     "@cloudbeaver/plugin-version-update-administration": "workspace:*",
-    "tslib": "^2"
+    "tslib": "^2.9.1"
   },
   "devDependencies": {
     "@cloudbeaver/core-cli": "workspace:*",
     "@cloudbeaver/tsconfig": "workspace:*",
-    "rimraf": "^6",
-    "typescript": "^5"
+    "rimraf": "^6.1.4",
+    "typescript": "^5.9.3"
   }
 }

@@ -32,9 +32,9 @@
     "@cloudbeaver/core-settings": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
     "@dbeaver/js-helpers": "workspace:*",
-    "mobx": "^6",
-    "rxjs": "^7",
-    "tslib": "^2"
+    "mobx": "^6.16.1",
+    "rxjs": "^7.8.2",
+    "tslib": "^2.9.1"
   },
   "devDependencies": {
     "@cloudbeaver/core-cli": "workspace:*",
@@ -43,9 +43,9 @@
     "@cloudbeaver/tests-runner": "workspace:*",
     "@cloudbeaver/tsconfig": "workspace:*",
     "@dbeaver/react-tests": "workspace:*",
-    "msw": "^2",
-    "rimraf": "^6",
-    "typescript": "^5",
-    "vitest": "^4"
+    "msw": "^2.15.0",
+    "rimraf": "^6.1.4",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
   }
 }

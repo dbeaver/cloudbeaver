@@ -26,28 +26,28 @@
   "dependencies": {
     "@cloudbeaver/core-di": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
-    "@graphql-typed-document-node/core": "^3",
-    "axios": "^1",
-    "graphql": "^16",
-    "graphql-request": "^7",
-    "mobx": "^6",
-    "tslib": "^2"
+    "@graphql-typed-document-node/core": "^3.2.0",
+    "axios": "^1.22.0",
+    "graphql": "^16.15.0",
+    "graphql-request": "^7.4.0",
+    "mobx": "^6.16.1",
+    "tslib": "^2.9.1"
   },
   "devDependencies": {
     "@cloudbeaver/core-cli": "workspace:*",
     "@cloudbeaver/tsconfig": "workspace:*",
     "@dbeaver/cli": "workspace:*",
-    "@graphql-codegen/add": "^6",
-    "@graphql-codegen/cli": "^6",
-    "@graphql-codegen/near-operation-file-preset": "^4",
-    "@graphql-codegen/typescript": "^5",
-    "@graphql-codegen/typescript-graphql-files-modules": "^3",
-    "@graphql-codegen/typescript-graphql-request": "^6",
-    "@graphql-codegen/typescript-operations": "^5",
-    "@parcel/watcher": "^2",
-    "graphql": "^16",
-    "graphql-tag": "^2",
-    "rimraf": "^6",
-    "typescript": "^5"
+    "@graphql-codegen/add": "^6.0.1",
+    "@graphql-codegen/cli": "^6.3.1",
+    "@graphql-codegen/near-operation-file-preset": "^4.0.0",
+    "@graphql-codegen/typescript": "^5.0.10",
+    "@graphql-codegen/typescript-graphql-files-modules": "^3.0.1",
+    "@graphql-codegen/typescript-graphql-request": "^6.4.0",
+    "@graphql-codegen/typescript-operations": "^5.1.0",
+    "@parcel/watcher": "^2.6.0",
+    "graphql": "^16.15.0",
+    "graphql-tag": "^2.12.7",
+    "rimraf": "^6.1.4",
+    "typescript": "^5.9.3"
   }
 }

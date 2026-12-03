@@ -9,8 +9,8 @@
   },
   "dependencies": {
     "@dbeaver/ui-kit": "workspace:^",
-    "react": "^19",
-    "react-dom": "^19"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@cloudbeaver/tsconfig": "workspace:*",
@@ -18,16 +18,16 @@
     "@storybook/addon-storysource": "^8",
     "@storybook/react-vite": "^10",
     "@tailwindcss/vite": "4.0.7",
-    "@types/node": "^22",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5",
     "@wroud/vite-plugin-asset-resolver": "^0",
     "@wroud/vite-plugin-tsc": "^0",
-    "globals": "^17",
+    "globals": "^17.15.0",
     "storybook": "^10",
     "tailwindcss": "4.0.7",
-    "typescript": "^5",
+    "typescript": "^5.9.3",
     "vite": "^7"
   }
 }

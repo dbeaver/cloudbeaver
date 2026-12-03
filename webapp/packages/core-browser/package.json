@@ -27,23 +27,23 @@
     "@cloudbeaver/core-di": "workspace:*",
     "@cloudbeaver/core-executor": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
-    "dexie": "^4",
-    "mobx": "^6",
-    "tslib": "^2",
-    "workbox-cacheable-response": "^7",
-    "workbox-core": "^7",
-    "workbox-expiration": "^7",
-    "workbox-precaching": "^7",
-    "workbox-routing": "^7",
-    "workbox-strategies": "^7",
-    "workbox-window": "^7"
+    "dexie": "^4.4.7",
+    "mobx": "^6.16.1",
+    "tslib": "^2.9.1",
+    "workbox-cacheable-response": "^7.4.1",
+    "workbox-core": "^7.4.1",
+    "workbox-expiration": "^7.4.1",
+    "workbox-precaching": "^7.4.1",
+    "workbox-routing": "^7.4.1",
+    "workbox-strategies": "^7.4.1",
+    "workbox-window": "^7.4.1"
   },
   "devDependencies": {
     "@cloudbeaver/core-cli": "workspace:*",
     "@cloudbeaver/tsconfig": "workspace:*",
     "@dbeaver/cli": "workspace:*",
-    "rimraf": "^6",
-    "typescript": "^5",
+    "rimraf": "^6.1.4",
+    "typescript": "^5.9.3",
     "vite": "^7"
   }
 }

@@ -23,8 +23,8 @@
     "lint": "eslint ."
   },
   "devDependencies": {
-    "@typescript-eslint/parser": "^8",
-    "eslint": "^9",
-    "typescript": "^5.8.3"
+    "@typescript-eslint/parser": "^8.74.0",
+    "eslint": "^9.39.5",
+    "typescript": "^5.9.3"
   }
 }

@@ -26,12 +26,12 @@
   "packageManager": "yarn@4.14.1",
   "devDependencies": {
     "@dbeaver/tsconfig": "workspace:^",
-    "@types/react": "^19",
-    "rimraf": "^6",
-    "typescript": "^5",
-    "vitest": "^4"
+    "@types/react": "^19.3.3",
+    "rimraf": "^6.1.4",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
   },
   "dependencies": {
-    "react": "^19"
+    "react": "^19.3.1"
   }
 }

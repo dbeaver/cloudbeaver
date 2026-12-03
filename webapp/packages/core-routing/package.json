@@ -24,15 +24,15 @@
     "@cloudbeaver/core-di": "workspace:*",
     "@cloudbeaver/core-executor": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
-    "mobx": "^6",
-    "router5": "^8",
-    "router5-plugin-browser": "^8",
-    "tslib": "^2"
+    "mobx": "^6.16.1",
+    "router5": "^8.0.1",
+    "router5-plugin-browser": "^8.0.1",
+    "tslib": "^2.9.1"
   },
   "devDependencies": {
     "@cloudbeaver/core-cli": "workspace:*",
     "@cloudbeaver/tsconfig": "workspace:*",
-    "rimraf": "^6",
-    "typescript": "^5"
+    "rimraf": "^6.1.4",
+    "typescript": "^5.9.3"
   }
 }

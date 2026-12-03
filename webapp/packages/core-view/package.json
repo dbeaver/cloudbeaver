@@ -30,11 +30,11 @@
     "@cloudbeaver/core-localization": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
     "@dbeaver/js-helpers": "workspace:*",
-    "mobx": "^6",
-    "mobx-react-lite": "^4",
-    "react": "^19",
-    "react-dom": "^19",
-    "tslib": "^2"
+    "mobx": "^6.16.1",
+    "mobx-react-lite": "^4.1.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tslib": "^2.9.1"
   },
   "devDependencies": {
     "@cloudbeaver/core-cli": "workspace:*",
@@ -42,10 +42,10 @@
     "@cloudbeaver/tsconfig": "workspace:*",
     "@dbeaver/cli": "workspace:*",
     "@dbeaver/react-tests": "workspace:*",
-    "@types/react": "^19",
-    "rimraf": "^6",
-    "typescript": "^5",
-    "typescript-plugin-css-modules": "^5",
-    "vitest": "^4"
+    "@types/react": "^19.3.3",
+    "rimraf": "^6.1.4",
+    "typescript": "^5.9.3",
+    "typescript-plugin-css-modules": "^5.3.1",
+    "vitest": "^4.1.12"
   }
 }

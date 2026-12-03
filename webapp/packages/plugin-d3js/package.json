@@ -22,17 +22,17 @@
     "validate-dependencies": "core-cli-validate-dependencies"
   },
   "dependencies": {
-    "d3": "^7",
-    "d3-drag": "^3",
-    "tslib": "^2"
+    "d3": "^7.9.2",
+    "d3-drag": "^3.0.1",
+    "tslib": "^2.9.1"
   },
   "devDependencies": {
     "@cloudbeaver/core-cli": "workspace:*",
     "@cloudbeaver/tsconfig": "workspace:*",
     "@dbeaver/cli": "workspace:*",
-    "@types/d3": "^7",
-    "@types/d3-drag": "^3",
-    "rimraf": "^6",
-    "typescript": "^5"
+    "@types/d3": "^7.4.3",
+    "@types/d3-drag": "^3.0.7",
+    "rimraf": "^6.1.4",
+    "typescript": "^5.9.3"
   }
 }
