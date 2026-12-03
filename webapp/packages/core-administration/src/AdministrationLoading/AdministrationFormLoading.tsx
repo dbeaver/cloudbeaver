@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import type { PropsWithChildren } from 'react';
+import type { PropsWithChildren, ReactNode } from 'react';
 
 import { Loader, LoaderFallbackContext } from '@cloudbeaver/core-blocks';
 
@@ -21,9 +21,9 @@ const fallbacks = {
   inline: <AdministrationSkeleton className="tw:h-8 tw:w-24" />,
 };
 
-export function AdministrationFormLoading({ children }: PropsWithChildren): React.JSX.Element {
+export function AdministrationFormLoading({ children, fallback }: PropsWithChildren<{ fallback?: ReactNode }>): React.JSX.Element {
   return (
-    <LoaderFallbackContext.Provider value={fallbacks}>
+    <LoaderFallbackContext.Provider value={fallback ? { ...fallbacks, block: fallback } : fallbacks}>
       <AdministrationSpinnerScope>
         <Loader suspense>{children}</Loader>
       </AdministrationSpinnerScope>

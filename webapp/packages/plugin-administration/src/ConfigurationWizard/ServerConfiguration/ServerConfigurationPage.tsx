@@ -16,7 +16,7 @@ import {
   type AdministrationItemContentComponent,
   ConfigurationWizardService,
 } from '@cloudbeaver/core-administration';
-import { AdministrationFormLoading, AdministrationFormSkeleton } from '@cloudbeaver/core-administration/loading';
+import { AdministrationFormSkeleton } from '@cloudbeaver/core-administration/loading';
 import { Button, ConfirmationDialog, Form, Loader, useAutoLoad, useFocus, useForm, useFormValidator, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
@@ -27,6 +27,7 @@ import { TabPanelList, TabsState } from '@cloudbeaver/core-ui';
 import { getServerConfigurationFormPart } from './getServerConfigurationFormPart.js';
 import { ServerConfigurationFormService } from './ServerConfigurationFormService.js';
 import { ServerConfigurationFormStateManager } from './ServerConfigurationFormStateManager.js';
+import { ServerConfigurationPanels } from './ServerConfigurationPanels.js';
 import { ServerConfigurationPageHeader } from './ServerConfigurationPageHeader.js';
 import { ServerConfigurationService } from './ServerConfigurationService.js';
 
@@ -43,7 +44,7 @@ export const ServerConfigurationPage: AdministrationItemContentComponent = obser
   const formState = serverConfigurationFormStateManager.formState;
   const part = formState ? getServerConfigurationFormPart(formState) : null;
 
-  useAutoLoad(ServerConfigurationPage, part ?? []);
+  useAutoLoad(ServerConfigurationPage, configurationWizard && part ? part : []);
   useFormValidator(formState?.validationTask, ref.reference);
 
   function handleChange() {
@@ -150,13 +151,7 @@ export const ServerConfigurationPage: AdministrationItemContentComponent = obser
             <AdministrationTabList aria-label={translate('administration_configuration_wizard_configuration')} />
           </AdministrationPageNavigation>
           <AdministrationPageContent>
-            {configurationWizard ? (
-              <TabPanelList contents />
-            ) : (
-              <AdministrationFormLoading>
-                <TabPanelList contents />
-              </AdministrationFormLoading>
-            )}
+            {configurationWizard ? <TabPanelList contents /> : <ServerConfigurationPanels part={part} />}
           </AdministrationPageContent>
         </TabsState>
       </Form>
