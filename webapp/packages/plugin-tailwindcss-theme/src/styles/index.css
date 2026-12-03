@@ -1,4 +1,4 @@
-@import 'tailwindcss' layer(base) prefix(tw);
+@import 'tailwindcss' layer(base) prefix(tw) theme(static);
 @import '../../../../tailwind.sources.css';
 @import './animation.css';
 @import './shadow.css';
