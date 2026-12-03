@@ -1,0 +1,22 @@
+diff --git a/lib/install.js b/lib/install.js
+--- a/lib/install.js
++++ b/lib/install.js
+@@ -217,6 +217,7 @@ async function install (gyp, argv) {
+           await tar.extract({
+             file: tarPath,
++            noMtime: true,
+             strip: 1,
+             filter: isValid,
+             onwarn,
+             cwd: tarExtractDir
+@@ -240,7 +241,9 @@ async function install (gyp, argv) {
+                 contentShasums[filename] = checksum
+                 log.verbose('content checksum', filename, checksum)
+               }),
+-              tar.extract({
++              async input => tar.extract({
++                input,
++                noMtime: true,
+                 strip: 1,
+                 cwd: tarExtractDir,
+                 filter: isValid,
