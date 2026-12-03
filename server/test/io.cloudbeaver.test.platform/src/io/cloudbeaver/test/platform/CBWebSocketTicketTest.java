@@ -26,7 +26,6 @@ import jakarta.servlet.http.HttpSession;
 import org.jkiss.dbeaver.model.websocket.WSConstants;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -40,18 +39,17 @@ import static org.mockito.Mockito.*;
 public class CBWebSocketTicketTest {
     private HttpServletRequest request;
     private HttpServletResponse response;
-    private HttpSession session;
     private FilterChain chain;
     private CBWebSocketTickets tickets;
     private Clock clock;
 
     @BeforeEach
     public void setUp() {
-        request = Mockito.mock(HttpServletRequest.class);
-        response = Mockito.mock(HttpServletResponse.class);
-        session = Mockito.mock(HttpSession.class);
-        chain = Mockito.mock(FilterChain.class);
-        clock = Mockito.mock(Clock.class);
+        request = mock(HttpServletRequest.class);
+        response = mock(HttpServletResponse.class);
+        HttpSession session = mock(HttpSession.class);
+        chain = mock(FilterChain.class);
+        clock = mock(Clock.class);
         when(clock.millis()).thenReturn(1000L);
         tickets = new CBWebSocketTickets(clock);
         when(request.getMethod()).thenReturn("POST");
