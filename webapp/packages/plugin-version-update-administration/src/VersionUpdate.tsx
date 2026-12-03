@@ -5,6 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { AdministrationFormSkeleton } from '@cloudbeaver/core-administration/loading';
 import { observer } from 'mobx-react-lite';
 
 import {
@@ -28,7 +29,7 @@ export const VersionUpdate: TabContainerPanelComponent<AdministrationItemContent
   const translate = useTranslate();
   const style = useS(styles);
   const versionUpdateService = useService(VersionUpdateService);
-  useResource(VersionUpdate, VersionResource, CachedMapAllKey, {
+  const versionsLoader = useResource(VersionUpdate, VersionResource, CachedMapAllKey, {
     silent: true,
   });
 
@@ -43,15 +44,19 @@ export const VersionUpdate: TabContainerPanelComponent<AdministrationItemContent
         </AdministrationPageTitle>
       </AdministrationPageHeader>
       <AdministrationPageContent>
-        <div className={s(style, { content: true })}>
-          <VersionChecker />
-          {versions.length > 0 && (
-            <>
-              {GeneralInstructions && <GeneralInstructions />}
-              <VersionSelector versions={versions} />
-            </>
-          )}
-        </div>
+        {!versionsLoader.isLoaded() && !versionsLoader.isError() ? (
+          <AdministrationFormSkeleton />
+        ) : (
+          <div className={s(style, { content: true })}>
+            <VersionChecker />
+            {versions.length > 0 && (
+              <>
+                {GeneralInstructions && <GeneralInstructions />}
+                <VersionSelector versions={versions} />
+              </>
+            )}
+          </div>
+        )}
       </AdministrationPageContent>
     </>
   );

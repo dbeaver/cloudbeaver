@@ -6,6 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { AdministrationPageSkeleton, withAdministrationLoading } from '@cloudbeaver/core-administration/loading';
 import { observer } from 'mobx-react-lite';
 
 import { compareTeams, TeamsResource } from '@cloudbeaver/core-authentication';
@@ -24,11 +25,11 @@ import { useTeamsTableFilters } from './Filters/useTeamsTableFilters.js';
 import { TeamsTableContext } from './TeamsTableContext.js';
 import { useTeamsTable } from './useTeamsTable.js';
 
-export const TeamsPage = observer(function TeamsPage() {
+const TeamsPageContent = observer(function TeamsPageContent() {
   const translate = useTranslate();
   const styles = useS(style);
   const teamsAdministrationService = useService(TeamsAdministrationService);
-  const teamsLoader = useResource(TeamsPage, TeamsResource, CachedMapAllKey);
+  const teamsLoader = useResource(TeamsPageContent, TeamsResource, CachedMapAllKey);
   const teams = teamsLoader.data.filter(isDefined).sort(compareTeams);
   const filters = useTeamsTableFilters(teams);
   const selection = useTableSelection(filters.filteredTeams.map(team => team.teamId));
@@ -70,3 +71,5 @@ export const TeamsPage = observer(function TeamsPage() {
     </TeamsTableContext>
   );
 });
+
+export const TeamsPage = withAdministrationLoading(<AdministrationPageSkeleton titleToken="administration_teams_tab_title" />, TeamsPageContent);

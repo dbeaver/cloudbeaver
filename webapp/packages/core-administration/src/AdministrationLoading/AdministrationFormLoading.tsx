@@ -8,16 +8,20 @@
 
 import type { PropsWithChildren } from 'react';
 
-import { LoaderFallbackContext } from '@cloudbeaver/core-blocks';
+import { Loader, LoaderFallbackContext } from '@cloudbeaver/core-blocks';
 
 import { AdministrationFormSkeleton } from './AdministrationFormSkeleton.js';
 import { AdministrationSkeleton } from './AdministrationSkeleton.js';
 
 const fallbacks = {
   block: <AdministrationFormSkeleton />,
-  inline: <AdministrationSkeleton className="tw:h-9 tw:w-24" />,
+  inline: <AdministrationSkeleton className="tw:h-8 tw:w-24" />,
 };
 
 export function AdministrationFormLoading({ children }: PropsWithChildren): React.JSX.Element {
-  return <LoaderFallbackContext.Provider value={fallbacks}>{children}</LoaderFallbackContext.Provider>;
+  return (
+    <LoaderFallbackContext.Provider value={fallbacks}>
+      <Loader suspense>{children}</Loader>
+    </LoaderFallbackContext.Provider>
+  );
 }

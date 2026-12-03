@@ -6,22 +6,41 @@
  * you may not use this file except in compliance with the License.
  */
 
+import type { PropsWithChildren } from 'react';
+
+import { Translate } from '@cloudbeaver/core-blocks';
+
 import { AdministrationPageContent } from '../AdministrationPage/AdministrationPageContent.js';
 import { AdministrationPageHeader } from '../AdministrationPage/AdministrationPageHeader.js';
 import { AdministrationPageLayout } from '../AdministrationPage/AdministrationPageLayout.js';
+import { AdministrationPageTitle } from '../AdministrationPage/AdministrationPageTitle.js';
 import styles from './AdministrationPageSkeleton.module.css';
 import { AdministrationSkeleton } from './AdministrationSkeleton.js';
 import { AdministrationTableSkeleton } from './AdministrationTableSkeleton.js';
 
-export function AdministrationPageSkeleton(): React.JSX.Element {
+interface Props extends PropsWithChildren {
+  titleToken?: string;
+}
+
+export function AdministrationPageSkeleton({ titleToken, children }: Props): React.JSX.Element {
   return (
     <AdministrationPageLayout className={styles['page']}>
-      <AdministrationPageHeader actionsSlot={<AdministrationSkeleton className="tw:h-9 tw:w-28" />}>
-        <AdministrationSkeleton className="tw:my-1 tw:h-7 tw:w-44 tw:max-w-full" />
+      <AdministrationPageHeader actionsSlot={<AdministrationSkeleton className="tw:h-8 tw:w-28" />}>
+        {titleToken ? (
+          <AdministrationPageTitle>
+            <Translate token={titleToken} />
+          </AdministrationPageTitle>
+        ) : (
+          <AdministrationSkeleton className="tw:my-1 tw:h-7 tw:w-44 tw:max-w-full" />
+        )}
       </AdministrationPageHeader>
       <AdministrationPageContent>
-        <AdministrationSkeleton className="tw:h-9 tw:w-full tw:max-w-sm tw:shrink-0" />
-        <AdministrationTableSkeleton />
+        {children ?? (
+          <>
+            <AdministrationSkeleton className="tw:h-8 tw:w-full tw:max-w-sm tw:shrink-0" />
+            <AdministrationTableSkeleton />
+          </>
+        )}
       </AdministrationPageContent>
     </AdministrationPageLayout>
   );

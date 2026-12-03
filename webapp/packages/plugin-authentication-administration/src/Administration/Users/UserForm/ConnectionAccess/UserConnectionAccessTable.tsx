@@ -6,6 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { AdministrationTableSkeleton, withAdministrationLoading } from '@cloudbeaver/core-administration/loading';
 import { observer } from 'mobx-react-lite';
 
 import { Alert, StaticImage, useAutoLoad, useResource, useTranslate } from '@cloudbeaver/core-blocks';
@@ -38,19 +39,19 @@ const GRANTED_BY_COLUMN: IGrantManagementTableColumn = {
 
 const COLUMNS: IGrantManagementTableColumn[] = [NAME_COLUMN, GRANTED_BY_COLUMN];
 
-export const UserConnectionAccessTable: TabContainerPanelComponent<UserFormProps> = observer(function UserConnectionAccessTable({
+const UserConnectionAccessTableContent: TabContainerPanelComponent<UserFormProps> = observer(function UserConnectionAccessTableContent({
   tabId,
   formState,
 }) {
   const translate = useTranslate();
   const tab = useTab(tabId);
   const tabState = useTabState<UserFormConnectionAccessPart>();
-  const projectLoader = useResource(UserConnectionAccessTable, ProjectInfoResource, CachedMapAllKey, { active: tab.selected });
+  const projectLoader = useResource(UserConnectionAccessTableContent, ProjectInfoResource, CachedMapAllKey, { active: tab.selected });
 
   const userFormInfoPart = getUserFormInfoPart(formState);
   const key = ConnectionInfoProjectKey(...projectLoader.data.filter(isGlobalProject).map(project => project.id));
-  const connectionsLoader = useResource(UserConnectionAccessTable, ConnectionInfoResource, key, { active: tab.selected });
-  const connectionsOriginsLoader = useResource(UserConnectionAccessTable, ConnectionInfoOriginResource, key, { active: tab.selected });
+  const connectionsLoader = useResource(UserConnectionAccessTableContent, ConnectionInfoResource, key, { active: tab.selected });
+  const connectionsOriginsLoader = useResource(UserConnectionAccessTableContent, ConnectionInfoOriginResource, key, { active: tab.selected });
 
   const connectionsOrigins = connectionsOriginsLoader.data.filter(isDefined);
   const isCloud = connectionsOrigins.some(connectionOrigin => isCloudConnection(connectionOrigin.origin));
@@ -71,12 +72,17 @@ export const UserConnectionAccessTable: TabContainerPanelComponent<UserFormProps
     })
     .sort(compareConnectionsInfo);
 
-  const driversLoader = useResource(UserConnectionAccessTable, DBDriverResource, resourceKeyList(items.map(connection => connection.driverId)), {
-    active: tab.selected,
-  });
+  const driversLoader = useResource(
+    UserConnectionAccessTableContent,
+    DBDriverResource,
+    resourceKeyList(items.map(connection => connection.driverId)),
+    {
+      active: tab.selected,
+    },
+  );
 
-  useAutoLoad(UserConnectionAccessTable, tabState, tab.selected);
-  useAutoLoad(UserConnectionAccessTable, userFormInfoPart, tab.selected);
+  useAutoLoad(UserConnectionAccessTableContent, tabState, tab.selected);
+  useAutoLoad(UserConnectionAccessTableContent, userFormInfoPart, tab.selected);
 
   if (!tab.selected) {
     return null;
@@ -167,3 +173,5 @@ export const UserConnectionAccessTable: TabContainerPanelComponent<UserFormProps
     </div>
   );
 });
+
+export const UserConnectionAccessTable = withAdministrationLoading(<AdministrationTableSkeleton />, UserConnectionAccessTableContent);

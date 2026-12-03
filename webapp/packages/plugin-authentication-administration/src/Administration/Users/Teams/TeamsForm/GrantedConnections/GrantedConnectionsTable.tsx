@@ -6,6 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { AdministrationTableSkeleton, withAdministrationLoading } from '@cloudbeaver/core-administration/loading';
 import { observer } from 'mobx-react-lite';
 
 import { useTab, useTabState, type TabContainerPanelComponent } from '@cloudbeaver/core-ui';
@@ -35,26 +36,29 @@ const ADDRESS_COLUMN: IGrantManagementTableColumn = { key: 'address', label: 'co
 
 const COLUMNS: IGrantManagementTableColumn[] = [NAME_COLUMN, ADDRESS_COLUMN];
 
-export const GrantedConnectionsTable: TabContainerPanelComponent<TeamFormProps> = observer(function GrantedConnectionsTable({ tabId, formState }) {
+const GrantedConnectionsTableContent: TabContainerPanelComponent<TeamFormProps> = observer(function GrantedConnectionsTableContent({
+  tabId,
+  formState,
+}) {
   const translate = useTranslate();
   const tabState = useTabState<GrantedConnectionsFormPart>();
   const teamOptionsPart = getTeamOptionsFormPart(formState);
   const { selected } = useTab(tabId);
 
-  const driverLoader = useResource(GrantedConnectionsTable, DBDriverResource, CachedMapAllKey, { active: selected });
-  const projects = useResource(GrantedConnectionsTable, ProjectInfoResource, CachedMapAllKey, { active: selected });
+  const driverLoader = useResource(GrantedConnectionsTableContent, DBDriverResource, CachedMapAllKey, { active: selected });
+  const projects = useResource(GrantedConnectionsTableContent, ProjectInfoResource, CachedMapAllKey, { active: selected });
 
   const loaded = tabState.isLoaded();
   const key = ConnectionInfoProjectKey(...(projects.data as Array<ProjectInfo | undefined>).filter(isGlobalProject).map(project => project.id));
 
-  const connectionLoader = useResource(GrantedConnectionsTable, ConnectionInfoCustomOptionsResource, key, { active: selected });
-  const connectionsOriginLoader = useResource(GrantedConnectionsTable, ConnectionInfoOriginResource, key, { active: selected });
+  const connectionLoader = useResource(GrantedConnectionsTableContent, ConnectionInfoCustomOptionsResource, key, { active: selected });
+  const connectionsOriginLoader = useResource(GrantedConnectionsTableContent, ConnectionInfoOriginResource, key, { active: selected });
 
   const connections = connectionLoader.data as ConnectionInfoCustomOptions[];
   const connectionsOrigins = (connectionsOriginLoader.data ?? []) as ConnectionInfoOrigin[];
 
-  useAutoLoad(GrantedConnectionsTable, tabState, selected && !loaded);
-  useAutoLoad(GrantedConnectionsTable, teamOptionsPart);
+  useAutoLoad(GrantedConnectionsTableContent, tabState, selected && !loaded);
+  useAutoLoad(GrantedConnectionsTableContent, teamOptionsPart);
 
   if (!selected) {
     return null;
@@ -140,3 +144,5 @@ export const GrantedConnectionsTable: TabContainerPanelComponent<TeamFormProps> 
     </div>
   );
 });
+
+export const GrantedConnectionsTable = withAdministrationLoading(<AdministrationTableSkeleton />, GrantedConnectionsTableContent);

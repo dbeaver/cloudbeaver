@@ -5,6 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { AdministrationFormLoading } from '@cloudbeaver/core-administration/loading';
 import { observer } from 'mobx-react-lite';
 
 import {
@@ -69,6 +70,12 @@ export const SettingsAdministration = observer<AdministrationItemContentProps>(f
 
   const hideSingleTab = settingsAdministrationService.tabsContainer.getDisplayed().length === 1;
 
+  const settingsContent = settingsSource ? (
+    <Settings resolver={settingsResolverService} source={settingsSource} accessor={accessor} />
+  ) : (
+    <TextPlaceholder>{translate('plugin_settings_administration_no_settings')}</TextPlaceholder>
+  );
+
   return (
     <AdministrationPageLayout>
       <TabsState container={settingsAdministrationService.tabsContainer} currentTabId={tabId} onChange={handleTabChange}>
@@ -105,11 +112,7 @@ export const SettingsAdministration = observer<AdministrationItemContentProps>(f
             <TabList aria-label={translate('plugin_settings_administration_drawer_item_title')} underline />
           </AdministrationPageNavigation>
           <AdministrationPageContent>
-            {settingsSource ? (
-              <Settings resolver={settingsResolverService} source={settingsSource} accessor={accessor} />
-            ) : (
-              <TextPlaceholder>{translate('plugin_settings_administration_no_settings')}</TextPlaceholder>
-            )}
+            {configurationWizard ? settingsContent : <AdministrationFormLoading>{settingsContent}</AdministrationFormLoading>}
           </AdministrationPageContent>
         </Form>
       </TabsState>

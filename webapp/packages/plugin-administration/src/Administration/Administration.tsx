@@ -16,7 +16,6 @@ import {
 } from '@cloudbeaver/core-administration';
 import { AdministrationFormLoading, AdministrationPageSkeleton, AdministrationSkeleton } from '@cloudbeaver/core-administration/loading';
 import {
-  Loader,
   LoaderFallbackContext,
   s,
   SContext,
@@ -149,9 +148,7 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
                     <OptionsPanel />
                   ) : (
                     <AdministrationFormLoading>
-                      <Loader suspense>
-                        <OptionsPanel />
-                      </Loader>
+                      <OptionsPanel />
                     </AdministrationFormLoading>
                   )}
                 </div>

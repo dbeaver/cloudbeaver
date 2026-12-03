@@ -6,14 +6,16 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { clsx } from '@dbeaver/ui-kit';
+
 import { AdministrationLoadingStatus } from './AdministrationLoadingStatus.js';
 import { AdministrationSkeleton } from './AdministrationSkeleton.js';
 
 const LABEL_WIDTHS = ['tw:w-20', 'tw:w-28', 'tw:w-24', 'tw:w-16'];
 
-export function AdministrationFormSkeleton(): React.JSX.Element {
+export function AdministrationFormSkeleton({ className = 'tw:max-w-xl tw:p-4' }: { className?: string }): React.JSX.Element {
   return (
-    <AdministrationLoadingStatus className="tw:flex tw:w-full tw:max-w-xl tw:flex-col tw:gap-5 tw:p-4">
+    <AdministrationLoadingStatus className={clsx('tw:flex tw:w-full tw:flex-col tw:gap-5', className)}>
       {LABEL_WIDTHS.map(width => (
         <div key={width} className="tw:flex tw:flex-col tw:gap-2">
           <AdministrationSkeleton className={`tw:h-3 ${width}`} />

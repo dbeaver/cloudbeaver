@@ -5,6 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { AdministrationFormLoading } from '@cloudbeaver/core-administration/loading';
 import { observer } from 'mobx-react-lite';
 
 import { TeamsResource } from '@cloudbeaver/core-authentication';
@@ -61,7 +62,9 @@ export const TeamEdit = observer<Props>(function TeamEdit({ item }) {
           </Text>
         </GroupBack>
       </GroupTitle>
-      <TeamForm state={formState} onCancel={teamsTableOptionsPanelService.close} />
+      <AdministrationFormLoading>
+        <TeamForm state={formState} onCancel={teamsTableOptionsPanelService.close} />
+      </AdministrationFormLoading>
     </ColoredContainer>
   );
 });

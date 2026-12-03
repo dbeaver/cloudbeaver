@@ -6,6 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { AdministrationFormSkeleton, AdministrationPageSkeleton, withAdministrationLoading } from '@cloudbeaver/core-administration/loading';
 import { observer } from 'mobx-react-lite';
 
 import {
@@ -28,10 +29,10 @@ import {
 import type { TabContainerPanelComponent } from '@cloudbeaver/core-ui';
 import { SystemInformationResource } from './SystemInformationResource.js';
 
-export const SystemInformation: TabContainerPanelComponent<AdministrationItemContentProps> = observer(function SystemInformation() {
+const SystemInformationContent: TabContainerPanelComponent<AdministrationItemContentProps> = observer(function SystemInformationContent() {
   const translate = useTranslate();
   const copy = useClipboard();
-  const systemInformationResource = useResource(SystemInformation, SystemInformationResource, undefined);
+  const systemInformationResource = useResource(SystemInformationContent, SystemInformationResource, undefined);
   const properties = systemInformationResource.data ?? [];
   const { categories, isUncategorizedExists } = useObjectPropertyCategories(properties);
 
@@ -77,3 +78,10 @@ export const SystemInformation: TabContainerPanelComponent<AdministrationItemCon
     </>
   );
 });
+
+export const SystemInformation = withAdministrationLoading(
+  <AdministrationPageSkeleton titleToken="plugin_system_information_administration_tab_title">
+    <AdministrationFormSkeleton />
+  </AdministrationPageSkeleton>,
+  SystemInformationContent,
+);
