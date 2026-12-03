@@ -87,6 +87,8 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
     private static final String CRED_ID_PROVISIONED = "$provisioned";
     private static final String CRED_VALUE_PROVISIONED = "Y";
     private static final String SQL_SERVER_PRODUCT_NAME = "Microsoft SQL Server";
+    // Oracle limits IN lists to 1,000 expressions; also stay below SQL Server's parameter limit.
+    private static final int USER_DETAILS_BATCH_SIZE = 1000;
 
     private static final Type MAP_STRING_OBJECT_TYPE = new TypeToken<Map<String, Object>>() {
     }.getType();
@@ -1070,34 +1072,50 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                 return new SMUser[0];
             }
 
-            readSubjectsMetas(dbCon, SMSubjectType.user, result.keySet(), result);
-            String teamsSql =
-                "SELECT USER_ID,TEAM_ID FROM {table_prefix}CB_USER_TEAM\n" +
-                "WHERE USER_ID IN (" + SQLUtils.generateParamList(result.size()) + ")";
-            // Read teams
-            try (PreparedStatement dbStat = dbCon.prepareStatement(teamsSql)) {
-                int parameterIndex = 1;
-                for (String userId : result.keySet()) {
-                    dbStat.setString(parameterIndex++, userId);
+            var users = result.values().iterator();
+            while (users.hasNext()) {
+                Map<String, SMUser> batch = new LinkedHashMap<>();
+                while (users.hasNext() && batch.size() < USER_DETAILS_BATCH_SIZE) {
+                    SMUser user = users.next();
+                    batch.put(user.getUserId(), user);
                 }
-                try (ResultSet dbResult = dbStat.executeQuery()) {
-                    while (dbResult.next()) {
-                        String userId = dbResult.getString(1);
-                        String teamId = dbResult.getString(2);
-                        SMUser user = result.get(userId);
-                        if (user != null) {
-                            String[] teams = ArrayUtils.add(String.class, user.getUserTeams(), teamId);
-                            user.setUserTeams(teams);
-                        }
-                    }
-                }
-            }
-            if (filter.isIncludeLinkedProviders()) {
-                readUsersLinkedProviders(dbCon, result);
+                readUsersDetails(dbCon, batch, filter.isIncludeLinkedProviders());
             }
             return result.values().toArray(new SMUser[0]);
         } catch (SQLException e) {
             throw new DBCException("Error while loading users", e);
+        }
+    }
+
+    private void readUsersDetails(
+        @NotNull Connection dbCon,
+        @NotNull Map<String, SMUser> users,
+        boolean includeLinkedProviders
+    ) throws SQLException {
+        readSubjectsMetas(dbCon, SMSubjectType.user, users.keySet(), users);
+        String teamsSql =
+            "SELECT USER_ID,TEAM_ID FROM {table_prefix}CB_USER_TEAM\n" +
+            "WHERE USER_ID IN (" + SQLUtils.generateParamList(users.size()) + ")";
+        // Read teams
+        try (PreparedStatement dbStat = dbCon.prepareStatement(teamsSql)) {
+            int parameterIndex = 1;
+            for (String userId : users.keySet()) {
+                dbStat.setString(parameterIndex++, userId);
+            }
+            try (ResultSet dbResult = dbStat.executeQuery()) {
+                while (dbResult.next()) {
+                    String userId = dbResult.getString(1);
+                    String teamId = dbResult.getString(2);
+                    SMUser user = users.get(userId);
+                    if (user != null) {
+                        String[] teams = ArrayUtils.add(String.class, user.getUserTeams(), teamId);
+                        user.setUserTeams(teams);
+                    }
+                }
+            }
+        }
+        if (includeLinkedProviders) {
+            readUsersLinkedProviders(dbCon, users);
         }
     }
 

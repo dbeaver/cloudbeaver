@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { runInAction } from 'mobx';
+import { observable, runInAction } from 'mobx';
 
 import { injectable } from '@cloudbeaver/core-di';
 import {
@@ -123,7 +123,11 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
 
     this.onUserCreate.addHandler(invalidateLists);
     this.onItemDelete.addHandler(invalidateLists);
-    this.onDataOutdated.addHandler(invalidateLists);
+    this.onDataOutdated.addHandler(key => {
+      if (!this.aliases.isAlias(key, UsersResourceListKey)) {
+        invalidateLists();
+      }
+    });
 
     this.aliases.add(UsersResourceNewUsers, () => {
       const orderedKeys = this.entries
@@ -298,6 +302,22 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
     }
 
     return super.isIntersect(key, nextKey);
+  }
+
+  protected override markOutdatedSync(key: ResourceKey<string>): void {
+    if (!this.aliases.isAlias(key, UsersResourceListKey)) {
+      super.markOutdatedSync(key);
+      return;
+    }
+
+    // List membership/order may change without invalidating unrelated form-owned user keys.
+    this.metadata.update(key, metadata => {
+      metadata.outdated = true;
+      metadata.outdatedIncludes = observable([...metadata.includes]);
+      metadata.offsetPage?.pages.forEach(page => page.setOutdated(true));
+    });
+
+    this.onDataOutdated.execute(key);
   }
 
   protected async loader(originalKey: ResourceKey<string>, includes?: string[]): Promise<Map<string, AdminUser>> {
