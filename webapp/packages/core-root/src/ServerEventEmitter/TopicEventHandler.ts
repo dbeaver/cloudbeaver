@@ -23,8 +23,7 @@ export abstract class TopicEventHandler<
   SourceEvent extends IBaseServerEvent<TEventID, TTopic>,
   TEventID extends string = string,
   TTopic extends string = string,
-> implements IServerEventEmitter<TEvent, SourceEvent, TEventID, TTopic>
-{
+> implements IServerEventEmitter<TEvent, SourceEvent, TEventID, TTopic> {
   readonly onInit: ISyncExecutor;
   readonly eventsSubject: Connectable<TEvent>;
 
@@ -36,13 +35,14 @@ export abstract class TopicEventHandler<
   constructor(
     readonly topic: string,
     private readonly emitter: IServerEventEmitter<SourceEvent>,
+    serverEvents?: Observable<SourceEvent>,
   ) {
     this.onInit = new SyncExecutor();
     this.subject = new Subject();
     this.activeResources = [];
     this.subscribedResources = new Map();
     this.disposeSubscription = null;
-    this.serverSubject = this.emitter.multiplex(topic, this.map);
+    this.serverSubject = serverEvents ? serverEvents.pipe(map(event => this.map(event))) : this.emitter.multiplex(topic, this.map);
     this.eventsSubject = connectable(merge(this.subject, this.serverSubject), {
       connector: () => new Subject(),
       resetOnDisconnect: false, // used because subscribers won't receive events after reconnect otherwise

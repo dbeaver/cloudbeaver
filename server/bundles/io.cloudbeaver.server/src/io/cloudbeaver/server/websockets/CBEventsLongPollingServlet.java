@@ -44,6 +44,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class CBEventsLongPollingServlet extends HttpServlet {
@@ -52,9 +53,11 @@ public class CBEventsLongPollingServlet extends HttpServlet {
 
     private static final int POLL_TIMEOUT_SEC = 25;
     private static final int SESSION_IDLE_TIMEOUT_SEC = 60;
+    private static final int MAX_CHANNELS_PER_SESSION = 16;
+    private static final String EVENT_CHANNEL_PARAMETER = "eventChannelId";
 
     private volatile boolean running = false;
-    private final Map<String, CBEventsLongPolling> sessions = new ConcurrentHashMap<>();
+    private final Map<PollChannelKey, CBEventsLongPolling> sessions = new ConcurrentHashMap<>();
     private final List<SessionResolver> resolvers = List.of(
         new HeadlessSessionResolver(),
         new CookieSessionResolver()
@@ -83,7 +86,10 @@ public class CBEventsLongPollingServlet extends HttpServlet {
                 return;
             }
 
-            CBEventsLongPolling ps = getOrCreatePollSession(ws, resp);
+            CBEventsLongPolling ps = getOrCreatePollSession(ws, req, resp);
+            if (ps == null) {
+                return;
+            }
             ps.onPoll();
 
             List<WSEvent> events = ps.pollEvents(POLL_TIMEOUT_SEC);
@@ -111,7 +117,10 @@ public class CBEventsLongPollingServlet extends HttpServlet {
             return;
         }
 
-        CBEventsLongPolling ps = getOrCreatePollSession(ws, resp);
+        CBEventsLongPolling ps = getOrCreatePollSession(ws, req, resp);
+        if (ps == null) {
+            return;
+        }
         ps.onUserActivity();
 
         String json = new String(req.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
@@ -130,25 +139,27 @@ public class CBEventsLongPollingServlet extends HttpServlet {
     public void destroy() {
         super.destroy();
         running = false;
-        sessions.clear();
+        List<CBEventsLongPolling> openChannels;
+        synchronized (sessions) {
+            openChannels = List.copyOf(sessions.values());
+            sessions.clear();
+        }
+        openChannels.forEach(CBEventsLongPolling::close);
         log.debug("HTTP Long-Polling transport stopped");
     }
 
     public void cleanupIdleSessions() {
         long now = System.currentTimeMillis();
 
-        sessions.entrySet().removeIf(entry -> {
-            CBEventsLongPolling ps = entry.getValue();
+        sessions.forEach((key, ps) -> {
             long idleMillis = now - ps.lastPoll();
-            if (idleMillis > SESSION_IDLE_TIMEOUT_SEC * 1000L) {
+            if (idleMillis > SESSION_IDLE_TIMEOUT_SEC * 1000L && sessions.remove(key, ps)) {
                 try {
                     ps.close();
                 } catch (Exception e) {
-                    log.debug("Failed to remove event handler for " + entry.getKey(), e);
+                    log.debug("Failed to remove event handler for " + key.sessionId(), e);
                 }
-                return true;
             }
-            return false;
         });
     }
 
@@ -202,24 +213,47 @@ public class CBEventsLongPollingServlet extends HttpServlet {
         throw new SecurityException("No web session found for long-poll request");
     }
 
-    @NotNull
-    private CBEventsLongPolling getOrCreatePollSession(@NotNull BaseWebSession ws, @NotNull HttpServletResponse resp) {
-        final String sid = ws.getSessionId();
+    @Nullable
+    private CBEventsLongPolling getOrCreatePollSession(
+        @NotNull BaseWebSession ws,
+        @NotNull HttpServletRequest req,
+        @NotNull HttpServletResponse resp
+    ) {
+        String rawChannelId = req.getParameter(EVENT_CHANNEL_PARAMETER);
+        UUID channelId;
+        try {
+            channelId = rawChannelId == null ? null : UUID.fromString(rawChannelId);
+        } catch (IllegalArgumentException e) {
+            sendError(resp, HttpServletResponse.SC_BAD_REQUEST, "Invalid event channel ID");
+            return null;
+        }
+        var key = new PollChannelKey(ws.getSessionId(), channelId);
+        var existing = sessions.get(key);
+        if (existing != null) {
+            return existing;
+        }
 
-        return sessions.compute(sid, (key, existing) -> {
-            if (existing != null) {
-                return existing;
+        // Register and close handlers outside the channel-map lock: session rotation takes the session lock first.
+        var created = new CBEventsLongPolling(ws, this);
+        created.handleWebSessionEvent(new WSSocketConnectedEvent(ws.getApplication().getApplicationRunId()));
+        synchronized (sessions) {
+            key = new PollChannelKey(created.webSession().getSessionId(), channelId);
+            existing = sessions.get(key);
+            String sid = key.sessionId();
+            if (existing == null && (channelId == null || sessions.keySet().stream()
+                .filter(channel -> channel.channelId() != null && channel.sessionId().equals(sid))
+                .limit(MAX_CHANNELS_PER_SESSION).count() < MAX_CHANNELS_PER_SESSION)) {
+                sessions.put(key, created);
+                resp.setHeader(WSConstants.WS_SESSION_HEADER, sid);
+                resp.setHeader(WSConstants.WS_SESSION_HEADER_LEGACY, sid);
+                return created;
             }
-
-            CBEventsLongPolling ps = new CBEventsLongPolling(ws, this);
-
-            ps.handleWebSessionEvent(new WSSocketConnectedEvent(ws.getApplication().getApplicationRunId()));
-            resp.setHeader(WSConstants.WS_SESSION_HEADER, sid);
-            resp.setHeader(WSConstants.WS_SESSION_HEADER_LEGACY, sid);
-            log.debug("HTTP Long-Poll channel opened for session " + sid);
-
-            return ps;
-        });
+        }
+        created.close();
+        if (existing == null) {
+            sendError(resp, 429, "Too many event channels for this session");
+        }
+        return existing;
     }
 
     public static void sendError(
@@ -255,11 +289,17 @@ public class CBEventsLongPollingServlet extends HttpServlet {
         );
     }
 
-    void rekeySession(@NotNull String oldSid, @NotNull String newSid) {
-        CBEventsLongPolling moved = sessions.get(oldSid);
-        if (moved != null) {
-            sessions.put(newSid, moved);
+    void rekeySession(@NotNull CBEventsLongPolling channel, @NotNull String oldSid, @NotNull String newSid) {
+        synchronized (sessions) {
+            sessions.forEach((key, existing) -> {
+                if (key.sessionId().equals(oldSid) && existing == channel && sessions.remove(key, existing)) {
+                    sessions.put(new PollChannelKey(newSid, key.channelId()), existing);
+                }
+            });
         }
+    }
+
+    private record PollChannelKey(@NotNull String sessionId, @Nullable UUID channelId) {
     }
 
     /**

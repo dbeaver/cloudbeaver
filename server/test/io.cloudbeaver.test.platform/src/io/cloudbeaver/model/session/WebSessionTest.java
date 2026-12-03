@@ -21,11 +21,19 @@ import io.cloudbeaver.DBWebException;
 import io.cloudbeaver.WebSessionProjectImpl;
 import io.cloudbeaver.model.WebAsyncTaskInfo;
 import io.cloudbeaver.model.app.ServletAuthApplication;
+import io.cloudbeaver.server.websockets.CBEventsLongPolling;
+import io.cloudbeaver.server.websockets.CBEventsLongPollingServlet;
+import io.cloudbeaver.websocket.WSTopicSubscribedEvent;
+import io.cloudbeaver.websocket.event.client.WSSubscribeOnTopicClientEvent;
+import io.cloudbeaver.websocket.event.client.WSUnsubscribeFromTopicClientEvent;
+import io.cloudbeaver.websocket.event.task.WSSessionTaskInfoEvent;
 import org.jkiss.dbeaver.model.DBPDataSourceContainer;
 import org.jkiss.dbeaver.model.access.DBACredentialsProvider;
 import org.jkiss.dbeaver.model.auth.SMSession;
 import org.jkiss.dbeaver.model.connection.DBPConnectionConfiguration;
 import org.jkiss.dbeaver.model.connection.DBPDriver;
+import org.jkiss.dbeaver.model.websocket.WSConstants;
+import org.jkiss.dbeaver.model.websocket.WSUtils;
 import org.jkiss.dbeaver.model.websocket.event.WSEventController;
 import org.jkiss.utils.function.ThrowableConsumer;
 import org.jkiss.utils.function.ThrowableFunction;
@@ -86,6 +94,59 @@ public class WebSessionTest extends CloudbeaverMockTest {
             DBWebException.class, () -> session.asyncTaskStatus("nonexistent-task", false),
             "DBWebException must be thrown for unknown async task"
         );
+    }
+
+    @Test
+    public void taskTopicConfirmationAndEventsBelongToTheSubscribingChannel() throws Exception {
+        var owner = new CBEventsLongPollingServlet();
+        var subscriber = new CBEventsLongPolling(session, owner);
+        var otherChannel = new CBEventsLongPolling(session, owner);
+        var filter = session.getEventsFilter();
+        filter.subscribeOnEventTopic(WSConstants.TOPIC_SESSION);
+        try {
+            var first = new WSSessionTaskInfoEvent("task-1", "Finished", false);
+            session.addSessionEvent(first);
+            Assertions.assertTrue(subscriber.pollEvents(0).isEmpty());
+
+            var topic = WSConstants.TOPIC_SESSION_TASK;
+            subscriber.onMessage(WSUtils.clientGson.toJson(new WSSubscribeOnTopicClientEvent(topic, "1")));
+            session.addSessionEvent(first);
+            var events = subscriber.pollEvents(0);
+            Assertions.assertEquals(2, events.size());
+            var ack = Assertions.assertInstanceOf(WSTopicSubscribedEvent.class, events.getFirst());
+            Assertions.assertEquals("1", ack.getRequestId());
+            Assertions.assertSame(first, events.getLast());
+            Assertions.assertTrue(otherChannel.pollEvents(0).isEmpty());
+
+            otherChannel.onMessage(WSUtils.clientGson.toJson(new WSSubscribeOnTopicClientEvent(topic)));
+            otherChannel.onMessage(WSUtils.clientGson.toJson(new WSUnsubscribeFromTopicClientEvent(topic)));
+            var second = new WSSessionTaskInfoEvent("task-2", "Finished", false);
+            session.addSessionEvent(second);
+            Assertions.assertEquals(List.of(second), subscriber.pollEvents(0));
+            Assertions.assertTrue(otherChannel.pollEvents(0).isEmpty());
+
+            subscriber.onMessage(WSUtils.clientGson.toJson(new WSUnsubscribeFromTopicClientEvent(topic, "1")));
+            otherChannel.onMessage(WSUtils.clientGson.toJson(new WSSubscribeOnTopicClientEvent(topic)));
+            session.addSessionEvent(second);
+            Assertions.assertTrue(subscriber.pollEvents(0).isEmpty());
+            Assertions.assertEquals(List.of(second), otherChannel.pollEvents(0));
+
+            subscriber.onMessage(WSUtils.clientGson.toJson(new WSUnsubscribeFromTopicClientEvent(topic, "2")));
+            subscriber.onMessage(WSUtils.clientGson.toJson(new WSSubscribeOnTopicClientEvent(topic, "2")));
+            session.addSessionEvent(second);
+            Assertions.assertTrue(subscriber.pollEvents(0).isEmpty());
+
+            subscriber.onMessage(WSUtils.clientGson.toJson(new WSSubscribeOnTopicClientEvent(topic, "3")));
+            subscriber.onMessage(WSUtils.clientGson.toJson(new WSUnsubscribeFromTopicClientEvent(topic, "2")));
+            session.addSessionEvent(second);
+            events = subscriber.pollEvents(0);
+            Assertions.assertEquals(2, events.size());
+            Assertions.assertEquals("3", Assertions.assertInstanceOf(WSTopicSubscribedEvent.class, events.getFirst()).getRequestId());
+            Assertions.assertSame(second, events.getLast());
+        } finally {
+            subscriber.close();
+            otherChannel.close();
+        }
     }
 
     @Test

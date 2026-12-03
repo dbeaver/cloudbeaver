@@ -251,6 +251,8 @@ export class SqlQueryService {
   async executeQueries(editorState: ISqlEditorTabState, queries: string[], options?: IQueryExecutionOptions): Promise<void> {
     await this.onQueryExecution.execute(editorState);
 
+    let releaseTaskEvents: (() => void) | undefined;
+
     try {
       const dataSource = this.sqlDataSourceService.get(editorState.editorId);
 
@@ -290,6 +292,10 @@ export class SqlQueryService {
       let model: IDatabaseDataModel<QueryDataSource> | undefined;
       let resultCount = 0;
       let skipErrors = false;
+
+      if (queries.length > 0) {
+        releaseTaskEvents = this.asyncTaskInfoService.retainTaskEvents();
+      }
 
       for (let i = 0; i < queries.length; i++) {
         const query = queries[i]!;
@@ -392,6 +398,8 @@ export class SqlQueryService {
     } catch (exception: any) {
       this.notificationService.logException(exception, 'Query execution Error', exception.message);
       throw exception;
+    } finally {
+      releaseTaskEvents?.();
     }
   }
 

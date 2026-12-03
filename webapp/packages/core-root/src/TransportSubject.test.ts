@@ -13,16 +13,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EnvironmentService } from '@cloudbeaver/core-sdk';
 
 import * as polling from './longPolling.js';
+import { ClientEventId, type ISessionEvent, ServerEventId, SessionEventSource, SessionEventTopic } from './SessionEventSource.js';
+import type { SessionExpireService } from './SessionExpireService.js';
 import { TransportSubject } from './TransportSubject.js';
 
-interface ITestEvent {
-  id: string;
-}
-
 describe('TransportSubject', () => {
-  let websocketSubject: Subject<ITestEvent>;
-  let pollingSubject: Subject<ITestEvent>;
-  let transport: TransportSubject<ITestEvent>;
+  let websocketSubject: Subject<ISessionEvent>;
+  let pollingSubject: Subject<ISessionEvent>;
+  let transport: TransportSubject<ISessionEvent>;
 
   beforeEach(() => {
     vi.stubGlobal('_ROOT_URI_', '{ROOT_URI}');
@@ -42,6 +40,7 @@ describe('TransportSubject', () => {
     pollingSubject.unsubscribe();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   it('switches to polling when the WebSocket closes cleanly', () => {
@@ -108,8 +107,119 @@ describe('TransportSubject', () => {
     expect(error).toHaveBeenCalledWith(pollingError);
   });
 
-  function createTransport(): TransportSubject<ITestEvent> {
-    transport = new TransportSubject<ITestEvent>({ wsEndpoint: 'ws://localhost/api/ws' } as EnvironmentService);
+  it('waits for the matching ACK, reuses it, and releases the topic when the operation ends', async () => {
+    const send = vi.spyOn(websocketSubject, 'next');
+    const topic = createTaskTopic();
+    const startTask = vi.fn();
+    expect(send).not.toHaveBeenCalled();
+
+    const operation = topic.events$.subscribe();
+
+    try {
+      const first = topic.waitUntilReady().then(startTask);
+      await vi.waitFor(() => expect(send).toHaveBeenCalledWith(topicEvent(ClientEventId.CbClientTopicSubscribe, '1')));
+      websocketSubject.next(topicEvent(ServerEventId.CbTopicSubscribed, 'another-request'));
+      await Promise.resolve();
+      expect(startTask).not.toHaveBeenCalled();
+
+      websocketSubject.next(topicEvent(ServerEventId.CbTopicSubscribed, '1'));
+      await first;
+      await topic.waitUntilReady().then(startTask);
+      expect(startTask).toHaveBeenCalledTimes(2);
+      expect(send.mock.calls.filter(([event]) => event.id === ClientEventId.CbClientTopicSubscribe)).toHaveLength(1);
+      expect(send).not.toHaveBeenCalledWith(topicEvent(ClientEventId.CbClientTopicUnsubscribe, '1'));
+    } finally {
+      operation.unsubscribe();
+    }
+
+    expect(send).toHaveBeenCalledWith(topicEvent(ClientEventId.CbClientTopicUnsubscribe, '1'));
+  });
+
+  it('requires a fresh ACK after switching to long polling', async () => {
+    const sentOverWebSocket = vi.spyOn(websocketSubject, 'next');
+    const sentOverPolling = vi.spyOn(pollingSubject, 'next');
+    const topic = createTaskTopic();
+    const operation = topic.events$.subscribe();
+
+    try {
+      await vi.waitFor(() => expect(sentOverWebSocket).toHaveBeenCalledWith(topicEvent(ClientEventId.CbClientTopicSubscribe, '1')));
+      websocketSubject.next(topicEvent(ServerEventId.CbTopicSubscribed, '1'));
+      await topic.waitUntilReady();
+      websocketSubject.complete();
+      await vi.waitFor(() => expect(sentOverPolling).toHaveBeenCalledWith(topicEvent(ClientEventId.CbClientTopicSubscribe, '2')));
+
+      const startTask = vi.fn();
+      const ready = topic.waitUntilReady().then(startTask);
+      pollingSubject.next(topicEvent(ServerEventId.CbTopicSubscribed, '1'));
+      await Promise.resolve();
+      expect(startTask).not.toHaveBeenCalled();
+
+      pollingSubject.next(topicEvent(ServerEventId.CbTopicSubscribed, '2'));
+      await ready;
+      expect(startTask).toHaveBeenCalledOnce();
+    } finally {
+      operation.unsubscribe();
+    }
+  });
+
+  it('releases before ACK and ignores that ACK when work resumes', async () => {
+    const send = vi.spyOn(websocketSubject, 'next');
+    const topic = createTaskTopic();
+    const first = topic.events$.subscribe();
+
+    try {
+      await vi.waitFor(() => expect(send).toHaveBeenCalledWith(topicEvent(ClientEventId.CbClientTopicSubscribe, '1')));
+    } finally {
+      first.unsubscribe();
+    }
+
+    expect(send).toHaveBeenCalledWith(topicEvent(ClientEventId.CbClientTopicUnsubscribe, '1'));
+
+    const second = topic.events$.subscribe();
+
+    try {
+      await vi.waitFor(() => expect(send).toHaveBeenCalledWith(topicEvent(ClientEventId.CbClientTopicSubscribe, '2')));
+      const startTask = vi.fn();
+      const ready = topic.waitUntilReady().then(startTask);
+      websocketSubject.next(topicEvent(ServerEventId.CbTopicSubscribed, '1'));
+      await Promise.resolve();
+      expect(startTask).not.toHaveBeenCalled();
+
+      websocketSubject.next(topicEvent(ServerEventId.CbTopicSubscribed, '2'));
+      await ready;
+      expect(startTask).toHaveBeenCalledOnce();
+    } finally {
+      second.unsubscribe();
+    }
+  });
+
+  it('fails without starting a task when no ACK arrives', async () => {
+    vi.useFakeTimers();
+    const topic = createTaskTopic();
+    const operation = topic.events$.subscribe();
+
+    try {
+      const startTask = vi.fn();
+      const result = expect(topic.waitUntilReady().then(startTask)).rejects.toThrow('did not confirm');
+      await vi.advanceTimersByTimeAsync(15_000);
+      await result;
+      expect(startTask).not.toHaveBeenCalled();
+    } finally {
+      operation.unsubscribe();
+    }
+  });
+
+  function createTaskTopic() {
+    const source = new SessionEventSource({ expired: false } as SessionExpireService, { wsEndpoint: 'ws://localhost/api/ws' } as EnvironmentService);
+    return source.confirmedTopic(SessionEventTopic.CbSessionTask);
+  }
+
+  function topicEvent(id: ISessionEvent['id'], requestId: string): ISessionEvent {
+    return { id, topicId: SessionEventTopic.CbSessionTask, requestId };
+  }
+
+  function createTransport(): TransportSubject<ISessionEvent> {
+    transport = new TransportSubject<ISessionEvent>({ wsEndpoint: 'ws://localhost/api/ws' } as EnvironmentService);
     return transport;
   }
 });

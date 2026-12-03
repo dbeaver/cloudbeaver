@@ -52,9 +52,9 @@ public class CBEventsLongPolling implements CBWebSessionEventHandler {
     ) {
         this.webSession = webSession;
         this.lastPoll = System.currentTimeMillis();
-        this.webSession.addEventHandler(this);
-        this.processor = new CBClientEventProcessor(this.webSession);
+        this.processor = new CBClientEventProcessor(this.webSession, this::handleWebSessionEvent);
         this.servlet = owner;
+        this.webSession.addEventHandler(this);
     }
 
     @NotNull
@@ -98,7 +98,13 @@ public class CBEventsLongPolling implements CBWebSessionEventHandler {
         String oldSid = this.webSession.getSessionId();
         this.webSession = newSession;
         this.processor.setWebSession(newSession);
-        servlet.rekeySession(oldSid, newSession.getSessionId());
+        servlet.rekeySession(this, oldSid, newSession.getSessionId());
+    }
+
+    @Override
+    @Nullable
+    public Boolean getConnectionSubscription(@Nullable String topicId) {
+        return processor.getConnectionSubscription(topicId);
     }
 
     @Override

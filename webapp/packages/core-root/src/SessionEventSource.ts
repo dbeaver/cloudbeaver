@@ -6,13 +6,19 @@
  * you may not use this file except in compliance with the License.
  */
 import {
+  BehaviorSubject,
   catchError,
+  combineLatest,
+  concat,
   concatMap,
   debounceTime,
   defer,
   delayWhen,
+  distinctUntilChanged,
   filter,
+  firstValueFrom,
   from,
+  ignoreElements,
   map,
   merge,
   Observable,
@@ -24,7 +30,9 @@ import {
   shareReplay,
   Subject,
   switchMap,
+  take,
   throwError,
+  timeout,
   timer,
 } from 'rxjs';
 
@@ -34,6 +42,7 @@ import {
   CbClientEventId as ClientEventId,
   EnvironmentService,
   CbServerEventId as ServerEventId,
+  type WsTopicSubscribedEvent,
   ServiceError,
   CbEventTopic as SessionEventTopic,
 } from '@cloudbeaver/core-sdk';
@@ -58,8 +67,14 @@ export interface ITopicSubEvent extends ISessionEvent {
   topicId: SessionEventTopic;
 }
 
+interface IConfirmedSessionTopic {
+  events$: Observable<ISessionEvent>;
+  waitUntilReady: () => Promise<void>;
+}
+
 const RETRY_INTERVALS = [1000, 5000, 30000, 60000]; // 1s, 5s, 30s, 1m
 const MAX_RETRY_ATTEMPTS = 4;
+const SUBSCRIPTION_TIMEOUT_MS = 15_000;
 
 @injectable(() => [SessionExpireService, EnvironmentService])
 export class SessionEventSource implements IServerEventEmitter<ISessionEvent, ISessionEvent, SessionEventId, SessionEventTopic> {
@@ -69,10 +84,11 @@ export class SessionEventSource implements IServerEventEmitter<ISessionEvent, IS
 
   private readonly errorSubject: Subject<Error>;
   private readonly subject: TransportSubject<ISessionEvent>;
+  private readonly transportEvents$: Observable<ISessionEvent>;
   private readonly oldEventsSubject: Subject<ISessionEvent>;
   private readonly emitSubject: Subject<ISessionEvent>;
-  private readonly disconnectSubject: Subject<boolean>;
-  private disconnected: boolean;
+  private readonly disconnectSubject = new BehaviorSubject(false);
+  private nextTopicRequestId = 0;
 
   constructor(
     private readonly sessionExpireService: SessionExpireService,
@@ -81,9 +97,7 @@ export class SessionEventSource implements IServerEventEmitter<ISessionEvent, IS
     this.onActivate = new Executor();
     this.onInit = new SyncExecutor();
     this.oldEventsSubject = new Subject();
-    this.disconnectSubject = new Subject();
     this.errorSubject = new Subject();
-    this.disconnected = false;
 
     this.subject = new TransportSubject<ISessionEvent>(environmentService);
 
@@ -101,13 +115,70 @@ export class SessionEventSource implements IServerEventEmitter<ISessionEvent, IS
       this.onInit.execute();
     });
 
-    this.eventsSubject = merge(this.oldEventsSubject, ready$.pipe(switchMap(() => this.subject))).pipe(this.handleErrors());
+    this.transportEvents$ = merge(this.oldEventsSubject, ready$.pipe(switchMap(() => this.subject))).pipe(this.handleErrors());
+    this.eventsSubject = this.transportEvents$.pipe(filter(event => event.id !== ServerEventId.CbTopicSubscribed));
 
     this.errorSubject.pipe(debounceTime(1000)).subscribe(error => {
       console.error('Transport:', error);
     });
 
     this.errorHandler = this.errorHandler.bind(this);
+  }
+
+  confirmedTopic(topicId: SessionEventTopic.CbSessionTask): IConfirmedSessionTopic {
+    const connected$ = combineLatest([this.subject.connected$, this.disconnectSubject]).pipe(
+      map(([connected, disconnected]) => connected && !disconnected),
+      distinctUntilChanged(),
+    );
+
+    const acknowledgments$ = this.transportEvents$.pipe(
+      filter((event): event is WsTopicSubscribedEvent => event.id === ServerEventId.CbTopicSubscribed && event.topicId === topicId),
+      map(event => event.requestId),
+    );
+
+    const ready$ = connected$.pipe(
+      switchMap(connected => {
+        if (!connected) {
+          return of(false);
+        }
+
+        const subscription$ = new Observable<boolean>(observer => {
+          const requestId = String(++this.nextTopicRequestId);
+          // Install the listener before sending the subscribe request.
+          const listener = acknowledgments$
+            .pipe(
+              filter(id => id === requestId),
+              take(1),
+            )
+            .subscribe({ next: () => observer.next(true), error: error => observer.error(error) });
+
+          this.emit({ id: ClientEventId.CbClientTopicSubscribe, topicId, requestId });
+
+          return () => {
+            listener.unsubscribe();
+            this.emit({ id: ClientEventId.CbClientTopicUnsubscribe, topicId, requestId });
+          };
+        });
+
+        return concat(of(false), subscription$);
+      }),
+      shareReplay({ bufferSize: 1, refCount: true }),
+    );
+
+    return {
+      events$: merge(this.eventsSubject.pipe(filter(event => event.topicId === topicId)), ready$.pipe(ignoreElements())),
+      waitUntilReady: async () => {
+        await firstValueFrom(
+          ready$.pipe(
+            filter(ready => ready),
+            timeout({
+              first: SUBSCRIPTION_TIMEOUT_MS,
+              with: () => throwError(() => new ServiceError('The server did not confirm the event subscription')),
+            }),
+          ),
+        );
+      },
+    };
   }
 
   onEvent<T = ISessionEvent>(id: SessionEventId, callback: IServerEventCallback<T>, mapTo: (event: ISessionEvent) => T = e => e as T): Unsubscribe {
@@ -175,18 +246,16 @@ export class SessionEventSource implements IServerEventEmitter<ISessionEvent, IS
   }
 
   connect(): void {
-    this.disconnected = false;
-    this.disconnectSubject.next(this.disconnected);
+    this.disconnectSubject.next(false);
   }
 
   disconnect(): void {
-    this.disconnected = true;
-    this.disconnectSubject.next(this.disconnected);
+    this.disconnectSubject.next(true);
   }
 
   private handleDisconnected() {
     return delayWhen<ISessionEvent>(() => {
-      if (this.disconnected) {
+      if (this.disconnectSubject.value) {
         return this.disconnectSubject.pipe(filter(disconnected => !disconnected));
       }
 
@@ -203,7 +272,7 @@ export class SessionEventSource implements IServerEventEmitter<ISessionEvent, IS
           count: MAX_RETRY_ATTEMPTS,
           delay: (error, retryCount) => {
             // Stop retrying if session expired or disconnected
-            if (this.sessionExpireService.expired || this.disconnected) {
+            if (this.sessionExpireService.expired || this.disconnectSubject.value) {
               return throwError(() => error);
             }
 
