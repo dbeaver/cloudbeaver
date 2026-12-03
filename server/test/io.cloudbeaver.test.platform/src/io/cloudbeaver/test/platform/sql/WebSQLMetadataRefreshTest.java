@@ -16,6 +16,7 @@
  */
 package io.cloudbeaver.test.platform.sql;
 
+import io.cloudbeaver.model.WebAsyncTaskInfo;
 import io.cloudbeaver.service.sql.WSNavigatorMetadataChangedEvent;
 import io.cloudbeaver.service.sql.WebServiceBindingSQL;
 import io.cloudbeaver.test.platform.CloudbeaverDBTest;
@@ -24,6 +25,7 @@ import org.jkiss.dbeaver.ModelPreferences;
 import org.jkiss.dbeaver.model.DBPRefreshableObject;
 import org.jkiss.dbeaver.model.DBUtils;
 import org.jkiss.dbeaver.model.exec.DBCDDLTransactionBehavior;
+import org.jkiss.dbeaver.model.exec.DBCTransactionManager;
 import org.jkiss.dbeaver.model.struct.DBSObjectContainer;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -63,6 +65,35 @@ public class WebSQLMetadataRefreshTest extends CloudbeaverDBTest {
         } finally {
             webSession.removeEventHandler(handler);
             manager.setAutoCommit(monitor, autoCommit);
+            processor.destroyContext(context);
+        }
+    }
+
+    @Test
+    public void transactionalDdlRefreshesWhenTransactionListenersAreUnavailable() throws Exception {
+        var processor = WebServiceBindingSQL.getSQLProcessor(webConnectionInfo);
+        var context = processor.createContext(null, "PUBLIC", globalProject.getId());
+        String schemaPath = schemaPath("PUBLIC");
+        var manager = Mockito.mock(DBCTransactionManager.class);
+        Mockito.when(manager.isSupportsTransactions()).thenReturn(true);
+        Mockito.when(manager.getDDLTransactionBehavior()).thenReturn(DBCDDLTransactionBehavior.TRANSACTIONAL);
+        var events = new CopyOnWriteArrayList<WSNavigatorMetadataChangedEvent>();
+        var handler = collectEvents(events);
+        webSession.addEventHandler(handler);
+        try (var dbUtils = Mockito.mockStatic(
+            DBUtils.class,
+            Mockito.withSettings().mockMaker("mock-maker-inline").defaultAnswer(Mockito.CALLS_REAL_METHODS)
+        )) {
+            var executionContext = processor.getExecutionContext();
+            dbUtils.when(() -> DBUtils.getTransactionManager(executionContext)).thenReturn(manager);
+            processor.processQuery(
+                monitor, context, "CREATE TABLE PUBLIC.METADATA_NO_LISTENER (ID INT)", null, null, null,
+                webSession, new WebAsyncTaskInfo("metadata-no-listener", "Execute SQL"), false, false
+            );
+            Assertions.assertEquals(1, events.size());
+            Assertions.assertEquals(List.of(schemaPath), events.getFirst().getNodePaths());
+        } finally {
+            webSession.removeEventHandler(handler);
             processor.destroyContext(context);
         }
     }

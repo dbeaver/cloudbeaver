@@ -97,10 +97,11 @@ final class WebSQLMetadataRefresh {
                 }
             }
             if (!paths.isEmpty()) {
-                if (behavior == DBCDDLTransactionBehavior.IMMEDIATE) {
-                    immediatePaths.addAll(paths);
-                } else if (manager != null && manager.supportsTransactionListeners()) {
+                if (behavior != DBCDDLTransactionBehavior.IMMEDIATE && manager != null && manager.supportsTransactionListeners()) {
                     defer(executionContext, manager, paths);
+                } else {
+                    // Without a commit callback, refresh on a best-effort basis instead of dropping the event.
+                    immediatePaths.addAll(paths);
                 }
             }
         } catch (DBException | RuntimeException e) {
