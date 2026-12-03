@@ -5,136 +5,51 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { type PluginOption } from 'vite';
+import type { PluginOption } from 'vite';
+
+const localeModule = /[/\\]packages[/\\][^/\\]+[/\\]lib[/\\]locales[/\\](\w+)\.js$/;
+const gisModules = /[/\\]plugin-gis-viewer[/\\]lib[/\\](?:(?:CrsInput|GISValuePresentation|GISViewer|LeafletMap)\.|styles[/\\])/;
+const gisLibraries = /[/\\]node_modules[/\\](?:leaflet|react-leaflet|@react-leaflet[/\\]core|proj4|wkt-parser|mgrs)[/\\]/;
+const ssoModules = /[/\\](?:sso(?:Error)?\.(?:ts|html)(?:$|\?)|plugin-sso[/\\])/;
 
 export const manualChunks = (): PluginOption => [
   {
     name: 'manual-chunks',
+    apply: 'build',
     enforce: 'pre',
-    config(config) {
+    config() {
       return {
         build: {
           rolldownOptions: {
-            ...config.build?.rolldownOptions,
             output: {
-              ...config.build?.rolldownOptions?.output,
               codeSplitting: {
-                // Keep dependencies in their assigned groups instead of absorbing them into the first matching group.
                 includeDependenciesRecursively: false,
                 groups: [
                   {
-                    debugName: 'cloudbeaver',
-                    name(id, context) {
-                      // Normalize path separators for cross-platform compatibility
-                      const normalizedId = id.replace(/\\/g, '/');
-
-                      function isModuleSync(moduleId: string) {
-                        // Use a non-recursive approach to detect circular dependencies
-                        const visited = new Set<string>();
-                        const queue = [moduleId];
-
-                        // Track which modules we've already determined to be sync
-                        const syncModules = new Set<string>();
-
-                        while (queue.length > 0) {
-                          const currentId = queue.shift()!;
-
-                          // Skip if we've already processed this module in this traversal
-                          if (visited.has(currentId)) {
-                            continue;
-                          }
-
-                          visited.add(currentId);
-
-                          const info = context.getModuleInfo(currentId);
-
-                          // No module info available, assume it's sync as a fallback
-                          if (!info) {
-                            syncModules.add(currentId);
-                            continue;
-                          }
-
-                          // Entry modules are always sync
-                          if (info.isEntry) {
-                            syncModules.add(currentId);
-                            continue;
-                          }
-
-                          // If there are no importers at all, it might be dynamically imported somewhere
-                          if (!info.importers || info.importers.length === 0) {
-                            // Not marking as sync
-                            continue;
-                          }
-
-                          // If dynamicImporters is undefined or not an array, handle safely
-                          const dynamicImports = Array.isArray(info.dynamicImporters) ? info.dynamicImporters : [];
-
-                          // Check if any importer imports this module statically
-                          let hasStaticImporter = false;
-
-                          for (const importer of info.importers) {
-                            if (!dynamicImports.includes(importer)) {
-                              hasStaticImporter = true;
-                              break;
-                            }
-                          }
-
-                          if (hasStaticImporter) {
-                            syncModules.add(currentId);
-                          }
-                        }
-
-                        return syncModules.has(moduleId);
-                      }
-
-                      const langMatch = /[\\/]locales[\\/](\w+)\.js/.exec(normalizedId);
-
-                      if (langMatch) {
-                        const language = langMatch[1]; // e.g. "en"
-                        return `locales/${language}`;
-                      }
-
-                      if (normalizedId.includes('packages/core-')) {
-                        if (!isModuleSync(id)) {
-                          return 'core-async';
-                        }
-
-                        return 'core';
-                      }
-
-                      if (normalizedId.includes('packages/plugin-')) {
-                        if (!isModuleSync(id)) {
-                          return 'plugins-async';
-                        }
-
-                        return 'plugins';
-                      }
-
-                      if (normalizedId.includes('packages/product-')) {
-                        if (!isModuleSync(id)) {
-                          return 'products-async';
-                        }
-
-                        return 'products';
-                      }
-
-                      if (normalizedId.includes('@dbeaver/')) {
-                        if (!isModuleSync(id)) {
-                          return 'dbeaver-async';
-                        }
-
-                        return 'dbeaver';
-                      }
-
-                      if (normalizedId.includes('node_modules')) {
-                        if (!isModuleSync(id)) {
-                          return 'vendor-async';
-                        }
-
-                        return 'vendor';
-                      }
-
-                      return null;
+                    debugName: 'locales',
+                    name(id) {
+                      const locale = localeModule.exec(id)?.[1];
+                      return locale ? `locales/${locale}` : null;
+                    },
+                    priority: 3,
+                  },
+                  {
+                    name: 'gis',
+                    test: id => gisModules.test(id) || gisLibraries.test(id),
+                    priority: 3,
+                  },
+                  {
+                    // Rolldown follows the full static import chain from the HTML entries.
+                    debugName: 'initial',
+                    name: getChunkName,
+                    tags: ['$initial'],
+                    priority: 2,
+                  },
+                  {
+                    debugName: 'async',
+                    name(id) {
+                      const name = getChunkName(id);
+                      return name ? `${name}-async` : null;
                     },
                   },
                 ],
@@ -146,3 +61,34 @@ export const manualChunks = (): PluginOption => [
     },
   },
 ];
+
+function getChunkName(id: string): string | null {
+  // Keep the small SSO entry points outside the application groups.
+  if (ssoModules.test(id)) {
+    return null;
+  }
+
+  const path = id.replaceAll('\\', '/');
+
+  if (path.includes('/packages/core-')) {
+    return 'core';
+  }
+
+  if (path.includes('/packages/plugin-')) {
+    return 'plugins';
+  }
+
+  if (path.includes('/packages/product-')) {
+    return 'products';
+  }
+
+  if (path.includes('/@dbeaver/')) {
+    return 'dbeaver';
+  }
+
+  if (path.includes('/node_modules/')) {
+    return 'vendor';
+  }
+
+  return null;
+}

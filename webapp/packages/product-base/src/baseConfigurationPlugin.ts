@@ -94,9 +94,8 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
             outDir: '../lib',
             minify: isProduction,
             emptyOutDir: true,
-            modulePreload: false,
-            /* We need to disable css splitting because of the issue with loading CSS for some chunks
-            (dbeaver/pro#5599), can be removed when dbeaver/pro#5204 is done */
+            modulePreload: { polyfill: false },
+            // Keep styles together for SQL Editor tabs opened in a separate browser tab (dbeaver/pro#5599).
             cssCodeSplit: false,
             /* Imported or referenced assets that are smaller than this threshold will be inlined as base64 
             URLs to avoid extra http requests. Set to 0 to disable inlining altogether. */

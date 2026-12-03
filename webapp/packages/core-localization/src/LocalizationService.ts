@@ -13,6 +13,7 @@ import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
 import { DEFAULT_LOCALE } from './DEFAULT_LOCALE.js';
 import type { ILocale } from './ILocale.js';
 import type { ILocaleProvider } from './ILocaleProvider.js';
+import english from './locales/en.js';
 import type { TLocalizationToken } from './TLocalizationToken.js';
 
 @injectable()
@@ -249,7 +250,7 @@ export class LocalizationService extends Bootstrap {
       case 'vi':
         return (await import('./locales/vi.js')).default;
       default:
-        return (await import('./locales/en.js')).default;
+        return english;
     }
   }
 

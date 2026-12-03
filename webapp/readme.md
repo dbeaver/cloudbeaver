@@ -131,15 +131,15 @@ check its [migration guide](https://vite.dev/guide/migration) and preserve these
   `baseHtmlPlugin` expands their templates and leaves `{ROOT_URI}` and
   `{STATIC_CONTENT}` for the server. Keep `base: './'` so generated asset URLs also
   work when the application is served below a path prefix.
-- `manualChunks` uses Rolldown's `codeSplitting.groups` to retain the existing
-  core/plugin/product/shared-library/vendor groups and per-language chunks.
-  `includeDependenciesRecursively: false` prevents one group from absorbing the
-  dependencies assigned to another. The sync/async classification checks direct
-  importers; it does not calculate reachability from the application entry.
-  Compare actual startup requests, not just chunk names.
-- CSS splitting and module preloading remain disabled. Assets are emitted as
-  files rather than inlined. Check both total and initial-load JS/CSS sizes when
-  changing the bundler or minifiers.
+- `manualChunks` uses Rolldown's `$initial` tag to group modules reached through
+  static imports from an HTML entry. Dynamic imports use separate groups. GIS
+  has its own chunk, and translations are grouped by language.
+  The English fallback loads with the application because every
+  locale uses it. Compare the HTML entry's static imports and the requests made
+  by the running app, including the SSO pages.
+- Vite preloads dependencies of entry chunks and dynamic imports. The build emits
+  one stylesheet so a SQL Editor opened in a separate browser tab gets its styles.
+  Check both initial-load sizes and request counts when changing chunk groups.
 - Tailwind scans explicitly registered workspace sources through `@source`.
   Paths are centralized in `webapp/tailwind.sources.css` and
   `webapp/common-react/tailwind.sources.css`; Enterprise products also import
