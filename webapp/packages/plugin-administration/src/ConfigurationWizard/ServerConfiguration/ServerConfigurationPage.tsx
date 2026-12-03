@@ -16,7 +16,6 @@ import {
   type AdministrationItemContentComponent,
   ConfigurationWizardService,
 } from '@cloudbeaver/core-administration';
-import { AdministrationFormSkeleton } from '@cloudbeaver/core-administration/loading';
 import { Button, ConfirmationDialog, Form, Loader, useAutoLoad, useFocus, useForm, useFormValidator, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
@@ -29,6 +28,7 @@ import { ServerConfigurationFormService } from './ServerConfigurationFormService
 import { ServerConfigurationFormStateManager } from './ServerConfigurationFormStateManager.js';
 import { ServerConfigurationPanels } from './ServerConfigurationPanels.js';
 import { ServerConfigurationPageHeader } from './ServerConfigurationPageHeader.js';
+import { ServerConfigurationPageSkeleton } from './ServerConfigurationPageSkeleton.js';
 import { ServerConfigurationService } from './ServerConfigurationService.js';
 
 export const ServerConfigurationPage: AdministrationItemContentComponent = observer(function ServerConfigurationPage({ configurationWizard }) {
@@ -103,16 +103,7 @@ export const ServerConfigurationPage: AdministrationItemContentComponent = obser
       return <Loader />;
     }
 
-    return (
-      <AdministrationPageLayout>
-        <AdministrationPageHeader>
-          <ServerConfigurationPageHeader configurationWizard={false} />
-        </AdministrationPageHeader>
-        <AdministrationPageContent>
-          <AdministrationFormSkeleton />
-        </AdministrationPageContent>
-      </AdministrationPageLayout>
-    );
+    return <ServerConfigurationPageSkeleton />;
   }
 
   return (

@@ -24,7 +24,7 @@ export function ServerConfigurationInfoLayout({ children, configurationWizard }:
   }
 
   return (
-    <Container className="tw:w-full tw:max-w-160" keepSize>
+    <Container className="tw:w-full tw:max-w-160" data-app-loading-ready keepSize>
       {children}
     </Container>
   );

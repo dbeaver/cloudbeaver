@@ -6,13 +6,14 @@
  * you may not use this file except in compliance with the License.
  */
 
-import type { PropsWithChildren } from 'react';
+import type { PropsWithChildren, ReactNode } from 'react';
 
 import { Translate } from '@cloudbeaver/core-blocks';
 
 import { AdministrationPageContent } from '../AdministrationPage/AdministrationPageContent.js';
 import { AdministrationPageHeader } from '../AdministrationPage/AdministrationPageHeader.js';
 import { AdministrationPageLayout } from '../AdministrationPage/AdministrationPageLayout.js';
+import { AdministrationPageNavigation } from '../AdministrationPage/AdministrationPageNavigation.js';
 import { AdministrationPageTitle } from '../AdministrationPage/AdministrationPageTitle.js';
 import styles from './AdministrationPageSkeleton.module.css';
 import { AdministrationSkeleton } from './AdministrationSkeleton.js';
@@ -20,9 +21,10 @@ import { AdministrationTableSkeleton } from './AdministrationTableSkeleton.js';
 
 interface Props extends PropsWithChildren {
   titleToken?: string;
+  navigationSlot?: ReactNode;
 }
 
-export function AdministrationPageSkeleton({ titleToken, children }: Props): React.JSX.Element {
+export function AdministrationPageSkeleton({ titleToken, children, navigationSlot }: Props): React.JSX.Element {
   return (
     <AdministrationPageLayout className={styles['page']}>
       <AdministrationPageHeader actionsSlot={<AdministrationSkeleton className="tw:h-8 tw:w-28" />}>
@@ -34,6 +36,7 @@ export function AdministrationPageSkeleton({ titleToken, children }: Props): Rea
           <AdministrationSkeleton className="tw:my-1 tw:h-7 tw:w-44 tw:max-w-full" />
         )}
       </AdministrationPageHeader>
+      {navigationSlot && <AdministrationPageNavigation>{navigationSlot}</AdministrationPageNavigation>}
       <AdministrationPageContent>
         {children ?? (
           <>

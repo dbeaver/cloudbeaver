@@ -37,6 +37,168 @@
       display: none;
     }
 
+    /* Keep the initial admin shell aligned with the Server Configuration page. */
+    #app-loading-screen > .app-loading-screen__admin {
+      display: none;
+    }
+
+    #app-loading-screen[data-admin-startup] > :not(style, script, .app-loading-screen__admin) {
+      display: none;
+    }
+
+    #app-loading-screen[data-admin-startup] > .app-loading-screen__admin {
+      --admin-skeleton: #e5e5e5;
+      display: grid;
+      grid-template: 48px minmax(0, 1fr) / 240px minmax(0, 1fr);
+      width: 100%;
+      height: 100%;
+      color: #2a2a2a;
+      background: #f6f6f6;
+      overflow: hidden;
+    }
+
+    .app-loading-screen__admin-toolbar {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-inline: 16px;
+      background: #2677a8;
+    }
+
+    .app-loading-screen__admin-toolbar > span {
+      display: block;
+      width: 128px;
+      height: 32px;
+      border-radius: 4px;
+      background: rgb(255 255 255 / 25%);
+    }
+
+    .app-loading-screen__admin-toolbar > span:first-child {
+      width: 160px;
+    }
+
+    .app-loading-screen__admin-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 16px 8px;
+      background: white;
+      border-inline-end: 1px solid #dedede;
+    }
+
+    .app-loading-screen__admin-content {
+      padding: 24px 32px;
+    }
+
+    .app-loading-screen__admin-heading {
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .app-loading-screen__admin-tabs {
+      height: 45px;
+      margin-block: 15px 20px;
+      display: flex;
+      gap: 24px;
+      align-items: center;
+      box-sizing: border-box;
+      border-bottom: 1px solid #dedede;
+      overflow: hidden;
+    }
+
+    .app-loading-screen__admin-bar {
+      display: block;
+      flex-shrink: 0;
+      height: 12px;
+      width: 96px;
+      border-radius: 4px;
+      background: var(--admin-skeleton);
+    }
+
+    .app-loading-screen__admin-nav .app-loading-screen__admin-bar {
+      height: 20px;
+      width: 75%;
+      margin: 6px 8px -6px;
+    }
+
+    .app-loading-screen__admin-heading .app-loading-screen__admin-bar:first-child {
+      width: 224px;
+      height: 24px;
+    }
+
+    .app-loading-screen__admin-heading .app-loading-screen__admin-bar:last-child {
+      width: 144px;
+      height: 32px;
+    }
+
+    .app-loading-screen__admin-card {
+      box-sizing: border-box;
+      width: min(640px, 100%);
+      padding: 24px;
+      border: 1px solid #dedede;
+      border-radius: 12px;
+      background: white;
+    }
+
+    .app-loading-screen__admin-field {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .app-loading-screen__admin-field + .app-loading-screen__admin-field {
+      margin-top: 24px;
+    }
+
+    .app-loading-screen__admin-field-label {
+      margin-block: 6px;
+    }
+
+    .app-loading-screen__admin-field:nth-child(n + 2) .app-loading-screen__admin-field-label {
+      width: 144px;
+    }
+
+    .app-loading-screen__admin-field-value {
+      height: 32px;
+      width: 100%;
+    }
+
+    .app-loading-screen__admin-field:nth-child(2) .app-loading-screen__admin-field-value {
+      height: 73px;
+    }
+
+    .app-loading-screen__admin-field:nth-child(3) .app-loading-screen__admin-field-value {
+      width: min(210px, 100%);
+    }
+
+    .app-loading-screen__admin-description {
+      width: 100%;
+    }
+
+    .app-loading-screen__admin-description--short {
+      width: 66.667%;
+    }
+
+    .app-loading-screen__admin-field:last-child .app-loading-screen__admin-bar:first-child {
+      height: 24px;
+      width: min(208px, 100%);
+    }
+
+    .app-loading-screen__admin-field:nth-child(2) .app-loading-screen__admin-bar:last-child,
+    .app-loading-screen__admin-field:last-child .app-loading-screen__admin-bar:last-child {
+      margin-bottom: 4px;
+    }
+
+    @media (max-width: 720px) {
+      .app-loading-screen__admin-content {
+        padding: 20px 16px 24px;
+      }
+    }
+
     @-moz-keyframes spin {
       100% {
         -moz-transform: rotate(360deg);
@@ -56,6 +218,54 @@
       }
     }
   </style>
+
+  <script>
+    if (/^#\/admin(?:\/?(?:\?.*)?$|\/configuration(?:[/?]|$))/.test(window.location.hash)) {
+      document.getElementById('app-loading-screen').setAttribute('data-admin-startup', '');
+    }
+  </script>
+  <div class="app-loading-screen__admin" aria-hidden="true">
+    <div class="app-loading-screen__admin-toolbar"><span></span><span></span></div>
+    <div class="app-loading-screen__admin-nav">
+      <span class="app-loading-screen__admin-bar"></span>
+      <span class="app-loading-screen__admin-bar"></span>
+      <span class="app-loading-screen__admin-bar"></span>
+      <span class="app-loading-screen__admin-bar"></span>
+      <span class="app-loading-screen__admin-bar"></span>
+      <span class="app-loading-screen__admin-bar"></span>
+    </div>
+    <div class="app-loading-screen__admin-content">
+      <div class="app-loading-screen__admin-heading">
+        <span class="app-loading-screen__admin-bar"></span><span class="app-loading-screen__admin-bar"></span>
+      </div>
+      <div class="app-loading-screen__admin-tabs">
+        <span class="app-loading-screen__admin-bar"></span><span class="app-loading-screen__admin-bar"></span
+        ><span class="app-loading-screen__admin-bar"></span><span class="app-loading-screen__admin-bar"></span>
+      </div>
+      <div class="app-loading-screen__admin-card" data-admin-loading-card>
+        <div class="app-loading-screen__admin-field">
+          <span class="app-loading-screen__admin-bar app-loading-screen__admin-field-label"></span>
+          <span class="app-loading-screen__admin-bar app-loading-screen__admin-field-value"></span>
+        </div>
+        <div class="app-loading-screen__admin-field">
+          <span class="app-loading-screen__admin-bar app-loading-screen__admin-field-label"></span>
+          <span class="app-loading-screen__admin-bar app-loading-screen__admin-field-value"></span>
+          <span class="app-loading-screen__admin-bar app-loading-screen__admin-description"></span>
+          <span class="app-loading-screen__admin-bar app-loading-screen__admin-description--short"></span>
+        </div>
+        <div class="app-loading-screen__admin-field">
+          <span class="app-loading-screen__admin-bar app-loading-screen__admin-field-label"></span>
+          <span class="app-loading-screen__admin-bar app-loading-screen__admin-field-value"></span>
+        </div>
+        <div class="app-loading-screen__admin-field">
+          <span class="app-loading-screen__admin-bar"></span>
+          <span class="app-loading-screen__admin-bar app-loading-screen__admin-description"></span>
+          <span class="app-loading-screen__admin-bar app-loading-screen__admin-description--short"></span>
+          <span class="app-loading-screen__admin-bar app-loading-screen__admin-description--short"></span>
+        </div>
+      </div>
+    </div>
+  </div>
   <svg xmlns="http://www.w3.org/2000/svg" width="197" height="197" fill="none" viewBox="0 0 197 197">
     <path
       fill="#244357"

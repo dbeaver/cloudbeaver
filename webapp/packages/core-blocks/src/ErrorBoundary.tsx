@@ -125,6 +125,7 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren<Props
                   <Button onClick={this.refresh}>Refresh</Button>
                 </div>
               )}
+              {this.props.fallback}
             </DisplayError>
           </Suspense>
         );

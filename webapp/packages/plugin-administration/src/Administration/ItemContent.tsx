@@ -6,9 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
+import type { ReactNode } from 'react';
 
 import { AdministrationItemService, type IAdministrationItemRoute } from '@cloudbeaver/core-administration';
-import { AdministrationPageSkeleton } from '@cloudbeaver/core-administration/loading';
 import { Loader, TextPlaceholder, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { TabPanel } from '@cloudbeaver/core-ui';
@@ -16,9 +16,10 @@ import { TabPanel } from '@cloudbeaver/core-ui';
 interface Props {
   activeScreen: IAdministrationItemRoute | null;
   configurationWizard: boolean;
+  loadingSlot: ReactNode;
 }
 
-export const ItemContent = observer<Props>(function ItemContent({ activeScreen, configurationWizard }) {
+export const ItemContent = observer<Props>(function ItemContent({ activeScreen, configurationWizard, loadingSlot }) {
   const translate = useTranslate();
   const administrationItemService = useService(AdministrationItemService);
 
@@ -33,7 +34,7 @@ export const ItemContent = observer<Props>(function ItemContent({ activeScreen, 
   }
 
   if (administrationItemService.itemActivating) {
-    return configurationWizard ? <Loader /> : <AdministrationPageSkeleton />;
+    return configurationWizard ? <Loader /> : loadingSlot;
   }
 
   if (activeScreen.sub) {

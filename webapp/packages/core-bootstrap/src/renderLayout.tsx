@@ -58,9 +58,9 @@ export function renderLayout(app: App): IRender {
               translate,
             }}
           >
-            <ErrorBoundary fallback={<HideAppLoadingScreen />} simple>
+            <ErrorBoundary fallback={<HideAppLoadingScreen skipWait />} simple>
               <ServiceProvider provider={serviceProvider!}>
-                <ErrorBoundary fallback={<HideAppLoadingScreen />} root>
+                <ErrorBoundary fallback={<HideAppLoadingScreen skipWait />} root>
                   <Suspense fallback={<Loader className={s(styles, { loader: true })} />}>
                     <BodyLazy />
                     <HideAppLoadingScreen />
@@ -79,10 +79,10 @@ export function renderLayout(app: App): IRender {
 
       this.initRoot().render(
         <AppContext value={app}>
-          <ErrorBoundary fallback={<HideAppLoadingScreen />} simple>
+          <ErrorBoundary fallback={<HideAppLoadingScreen skipWait />} simple>
             <ServiceProvider provider={serviceProvider!}>
               <DisplayError error={exception} root />
-              <HideAppLoadingScreen />
+              <HideAppLoadingScreen skipWait />
             </ServiceProvider>
           </ErrorBoundary>
         </AppContext>,

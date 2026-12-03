@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -11,12 +11,46 @@ function onTransitionEnd(this: HTMLElement) {
   this.classList.add('app-loading-screen--hidden');
 }
 
-export function useAppLoadingScreen() {
+export function useAppLoadingScreen(skipWait = false) {
   useLayoutEffect(() => {
     const appLoadingScreen = document.getElementById('app-loading-screen');
 
     if (!appLoadingScreen) {
       return;
+    }
+
+    if (appLoadingScreen.hasAttribute('data-admin-startup')) {
+      const root = document.getElementById('root');
+      const loadingScreen = appLoadingScreen;
+
+      function hideWhenReady() {
+        const ready = Array.from(root?.querySelectorAll('[data-app-loading-ready]') ?? []).some(
+          element => element.getClientRects().length > 0 || (element.firstElementChild?.getClientRects().length ?? 0) > 0,
+        );
+        const onAdminRoute = /^#\/admin(?:[/?]|$)/.test(window.location.hash);
+
+        if (!skipWait && onAdminRoute && !ready) {
+          return;
+        }
+
+        loadingScreen.classList.add('app-loading-screen--hidden');
+        observer.disconnect();
+        window.removeEventListener('hashchange', hideWhenReady);
+      }
+
+      const observer = new MutationObserver(hideWhenReady);
+
+      if (root) {
+        observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-app-loading-ready', 'style'] });
+      }
+      window.addEventListener('hashchange', hideWhenReady);
+      hideWhenReady();
+
+      return () => {
+        observer.disconnect();
+        window.removeEventListener('hashchange', hideWhenReady);
+        appLoadingScreen.classList.remove('app-loading-screen--hidden');
+      };
     }
 
     if (appLoadingScreen.classList.contains('app-loading-screen--fade-out')) {
@@ -36,5 +70,5 @@ export function useAppLoadingScreen() {
       appLoadingScreen.removeEventListener('transitionend', onTransitionEnd);
       appLoadingScreen.classList.remove('app-loading-screen--fade-out', 'app-loading-screen--hidden');
     };
-  }, []);
+  }, [skipWait]);
 }

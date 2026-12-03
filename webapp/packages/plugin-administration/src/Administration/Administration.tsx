@@ -32,6 +32,8 @@ import type { ILoadableState } from '@cloudbeaver/core-utils';
 import { CaptureView } from '@cloudbeaver/core-view';
 import { SupportService } from '@cloudbeaver/core-support';
 
+import { ADMINISTRATION_SERVER_CONFIGURATION_ITEM } from '../ConfigurationWizard/ServerConfiguration/ADMINISTRATION_SERVER_CONFIGURATION_ITEM.js';
+import { ServerConfigurationPageSkeleton } from '../ConfigurationWizard/ServerConfiguration/ServerConfigurationPageSkeleton.js';
 import { AdministrationCaptureViewContext } from './AdministrationCaptureViewContext.js';
 import { AdministrationViewService } from './AdministrationViewService.js';
 import { DrawerItem } from './DrawerItem.js';
@@ -78,6 +80,7 @@ const pageFallbacks = {
   block: <AdministrationPageSkeleton />,
   inline: <AdministrationSkeleton className="tw:h-9 tw:w-24" />,
 };
+const serverConfigurationFallbacks = { ...pageFallbacks, block: <ServerConfigurationPageSkeleton /> };
 
 export const Administration = observer<React.PropsWithChildren<Props>>(function Administration({
   configurationWizard,
@@ -109,6 +112,7 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
   }
 
   const SupportInstruction = supportService.supportInstruction?.();
+  const fallback = activeScreen?.item === ADMINISTRATION_SERVER_CONFIGURATION_ITEM ? serverConfigurationFallbacks : pageFallbacks;
 
   return (
     <CaptureView view={administrationViewService} className={s(styles, { captureView: true })}>
@@ -138,8 +142,8 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
           <SContext registry={adminPageRegistry}>
             <div className={s(styles, { container: true })}>
               <div className={s(styles, { mainContent: true })}>
-                <LoaderFallbackContext.Provider value={configurationWizard ? undefined : pageFallbacks}>
-                  <ItemContent activeScreen={activeScreen} configurationWizard={configurationWizard} />
+                <LoaderFallbackContext.Provider value={configurationWizard ? undefined : fallback}>
+                  <ItemContent activeScreen={activeScreen} configurationWizard={configurationWizard} loadingSlot={fallback.block} />
                 </LoaderFallbackContext.Provider>
               </div>
               <SlideDialog open={optionsPanelService.active} onClose={close}>
