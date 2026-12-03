@@ -30,6 +30,13 @@
     height: var(--dbv-kit-spinner-xlarge-height);
   }
 
+  .dbv-kit-spinner__skeleton {
+    width: min(75%, 24px);
+    height: clamp(3px, 25%, 8px);
+    border-radius: 4px;
+    background-color: color-mix(in srgb, currentColor 28%, transparent);
+  }
+
   .dbv-kit-spinner__svg {
     stroke-dasharray: 40px, 100px;
     stroke-dashoffset: 5px;

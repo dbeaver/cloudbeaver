@@ -5,6 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { AdministrationSpinnerScope } from '@cloudbeaver/core-administration/loading';
 import { observer } from 'mobx-react-lite';
 import { useCallback } from 'react';
 
@@ -27,13 +28,13 @@ export const AdministrationScreen: ScreenComponent<IAdministrationScreenParams> 
   const accessProvided = usePermission(EAdminPermission.admin);
 
   return (
-    <>
+    <AdministrationSpinnerScope>
       <AdministrationTopAppBar />
       {accessProvided && (
         <Loader fallback={<AdministrationScreenSkeleton />} suspense>
           <Administration configurationWizard={false} activeScreen={administrationScreenService.activeScreen} onItemSelect={handleSelect} />
         </Loader>
       )}
-    </>
+    </AdministrationSpinnerScope>
   );
 });

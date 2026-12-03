@@ -6,6 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { SpinnerSkeletonContext } from '@dbeaver/ui-kit';
 import { act, render, screen } from '@testing-library/react';
 import { use } from 'react';
 import { describe, expect, it } from 'vitest';
@@ -14,6 +15,25 @@ import { Loader } from './Loader.js';
 import { LoaderFallbackContext } from './LoaderFallbackContext.js';
 
 describe('Loader', () => {
+  it('keeps the spinner outside the scoped skeleton presentation', () => {
+    render(
+      <>
+        <div data-testid="default-loader">
+          <Loader hideMessage small />
+        </div>
+        <SpinnerSkeletonContext.Provider value>
+          <div data-testid="skeleton-loader">
+            <Loader hideMessage small />
+          </div>
+        </SpinnerSkeletonContext.Provider>
+      </>,
+    );
+
+    expect(screen.getByTestId('default-loader').querySelector('svg')).toBeInTheDocument();
+    expect(screen.getByTestId('skeleton-loader').querySelector('.dbv-kit-spinner__skeleton')).toBeInTheDocument();
+    expect(screen.getByTestId('skeleton-loader').querySelector('svg')).not.toBeInTheDocument();
+  });
+
   it('uses the scoped fallback while content is suspended', async () => {
     const { promise, resolve } = Promise.withResolvers<string>();
 

@@ -7,4 +7,4 @@
  */
 import { createContext, type ReactNode } from 'react';
 
-export const LoaderFallbackContext = createContext<{ block: ReactNode; inline: ReactNode } | undefined>(undefined);
+export const LoaderFallbackContext = createContext<{ block: ReactNode; inline: ReactNode; table?: ReactNode } | undefined>(undefined);

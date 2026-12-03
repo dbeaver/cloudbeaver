@@ -12,16 +12,21 @@ import { Loader, LoaderFallbackContext } from '@cloudbeaver/core-blocks';
 
 import { AdministrationFormSkeleton } from './AdministrationFormSkeleton.js';
 import { AdministrationSkeleton } from './AdministrationSkeleton.js';
+import { AdministrationSpinnerScope } from './AdministrationSpinnerScope.js';
+import { AdministrationTableSkeleton } from './AdministrationTableSkeleton.js';
 
 const fallbacks = {
   block: <AdministrationFormSkeleton />,
+  table: <AdministrationTableSkeleton />,
   inline: <AdministrationSkeleton className="tw:h-8 tw:w-24" />,
 };
 
 export function AdministrationFormLoading({ children }: PropsWithChildren): React.JSX.Element {
   return (
     <LoaderFallbackContext.Provider value={fallbacks}>
-      <Loader suspense>{children}</Loader>
+      <AdministrationSpinnerScope>
+        <Loader suspense>{children}</Loader>
+      </AdministrationSpinnerScope>
     </LoaderFallbackContext.Provider>
   );
 }

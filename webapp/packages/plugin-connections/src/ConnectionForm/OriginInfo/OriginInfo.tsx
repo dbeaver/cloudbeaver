@@ -5,6 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { useContext } from 'react';
 import { observer } from 'mobx-react-lite';
 
 import { AUTH_PROVIDER_LOCAL_ID, AuthProvidersResource, UserInfoResource } from '@cloudbeaver/core-authentication';
@@ -12,6 +13,7 @@ import {
   ColoredContainer,
   ExceptionMessage,
   Loader,
+  LoaderFallbackContext,
   ObjectPropertyInfoForm,
   Placeholder,
   s,
@@ -41,6 +43,7 @@ import { getConnectionFormOptionsPart } from '../Options/getConnectionFormOption
 
 export const OriginInfo: TabContainerPanelComponent<IConnectionFormProps> = observer(function OriginInfo({ tabId, formState }) {
   const tab = useTab(tabId);
+  const fallback = useContext(LoaderFallbackContext)?.block;
   const translate = useTranslate();
   const originInfoPart = getConnectionFormOriginInfoFormPart(formState);
   const style = useS(styles);
@@ -89,7 +92,7 @@ export const OriginInfo: TabContainerPanelComponent<IConnectionFormProps> = obse
   if (connection.isLoading()) {
     return (
       <ColoredContainer className={s(style, { coloredContainer: true })} surface>
-        <Loader key="static" className={s(style, { loader: true })} />
+        <Loader key="static" className={s(style, { loader: true })} fallback={fallback} />
       </ColoredContainer>
     );
   }
