@@ -5,7 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { computed, type IReactionDisposer, makeObservable, observable, reaction } from 'mobx';
+import { i18n, setupI18n, type I18n, type Messages } from '@lingui/core';
+import { computed, type IReactionDisposer, makeObservable, observable, reaction, runInAction } from 'mobx';
 
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
@@ -42,25 +43,42 @@ export class LocalizationService extends Bootstrap {
 
   readonly onChange: IExecutor<string>;
   private language: string | null;
-  private readonly localeMap: Map<string, Map<string, string>>;
+  private runtime = setupI18n();
+  private loadCatalog: (locale: string) => Promise<Messages>;
+
+  get i18n(): I18n {
+    return this.runtime;
+  }
+
+  useProductCatalog(loader: (locale: string) => Promise<Messages>): void {
+    // Unbound Lingui core macros use its default runtime. Bind it only for the running product.
+    this.runtime = i18n;
+    this.loadCatalog = loader;
+  }
+
+  private readonly catalogs = new Map<string, Promise<{ messages: Messages; overrides: Map<string, string> }>>();
+  private englishProviders?: Promise<Map<string, string>>;
+  private overrides = new Map<string, string>();
+  private requested = 0;
+  private started = false;
   private readonly localeProviders: ILocaleProvider[];
   private reactionDisposer: IReactionDisposer | null;
 
-  constructor() {
+  constructor(loadCatalog: (locale: string) => Promise<Messages> = () => Promise.resolve({})) {
     super();
+    this.loadCatalog = loadCatalog;
 
     this.supportedLanguages = [DEFAULT_LOCALE];
     this.language = null;
     this.reactionDisposer = null;
     this.onChange = new Executor();
-    this.localeMap = new Map();
     this.localeProviders = [];
 
-    makeObservable<LocalizationService, 'localeMap' | 'supportedLanguages' | 'language'>(this, {
+    makeObservable<LocalizationService, 'overrides' | 'supportedLanguages' | 'language'>(this, {
       preferredLanguage: computed,
       language: observable,
       supportedLanguages: observable,
-      localeMap: observable.shallow, // observable.shallow - don't treat locales as observables
+      overrides: observable.ref,
     });
   }
 
@@ -107,7 +125,12 @@ export class LocalizationService extends Bootstrap {
   }
 
   setLanguage(lang: string): void {
-    this.language = lang;
+    if (!this.started || !this.isLanguageSupported(lang)) {
+      this.language = lang;
+      return;
+    }
+
+    void this.activate(lang).catch(console.error);
   }
 
   readonly translate = <T extends TLocalizationToken | undefined>(token: T, fallback?: T, args: Record<string | number, any> = {}): T => {
@@ -115,21 +138,25 @@ export class LocalizationService extends Bootstrap {
       return undefined as T;
     }
 
-    let translation = this.localeMap.get(this.currentLanguage)?.get(token as TLocalizationToken);
+    const override = this.overrides.get(token);
 
-    if (translation === undefined) {
-      translation = this.localeMap.get(DEFAULT_LOCALE.isoCode)?.get(token as TLocalizationToken);
+    if (override !== undefined) {
+      const formatted = Object.entries(args).reduce((text, [key, value]) => text.replace(`{arg:${key}}`, value), override);
+      return formatted.replace(/{alias:(\w+)}/g, (_, id: string) => this.translate(id)) as T;
     }
 
-    if (typeof translation === 'string') {
-      translation = Object.entries(args).reduce<string>(
-        (translation, [key, value]) => translation.replace(`{arg:${key}}`, value),
-        translation,
-      ) as string;
+    if (Object.hasOwn(this.i18n.messages, token)) {
+      const message = this.i18n.messages[token];
 
-      translation = translation.replace(/({alias:(\w*?)})/g, (substr, group1, group2) => this.translate(group2));
+      if (Array.isArray(message)) {
+        for (const part of message) {
+          if (Array.isArray(part) && part.length === 1 && !Object.hasOwn(args, part[0])) {
+            args = { ...args, [part[0]]: `{arg:${part[0]}}` };
+          }
+        }
+      }
 
-      return translation as T;
+      return this.i18n._(token, args) as T;
     }
 
     if (fallback !== undefined) {
@@ -172,23 +199,28 @@ export class LocalizationService extends Bootstrap {
         nativeName: 'Tiếng Việt',
       },
     ]);
-
-    this.addProvider(this.coreProvider.bind(this));
   }
 
   override async load(): Promise<void> {
+    this.started = true;
     this.reactionDisposer = reaction(
       () => this.currentLanguage,
-      lang => {
-        this.loadLocale(lang);
+      language => {
+        if (language !== this.i18n.locale) {
+          void this.activate(language).catch(console.error);
+        }
       },
     );
 
-    await this.loadLocale(DEFAULT_LOCALE.isoCode);
-    await this.loadLocale(this.currentLanguage);
+    await this.activate(this.currentLanguage);
   }
 
   override dispose(): void {
+    this.requested++;
+    this.started = false;
+    this.catalogs.clear();
+    this.englishProviders = undefined;
+
     if (this.reactionDisposer) {
       this.reactionDisposer();
     }
@@ -197,75 +229,83 @@ export class LocalizationService extends Bootstrap {
   async changeLocale(key: string): Promise<void> {
     const prevLocale = this.currentLanguage;
 
-    if (key === this.currentLanguage) {
-      return;
-    }
-
     if (!this.isLanguageSupported(key)) {
       throw new Error(`Language '${key}' is not supported`);
     }
 
-    await this.loadLocale(key);
-
-    try {
-      this.setLanguage(key);
-      await this.onChange.execute(key);
-    } catch (e) {
-      this.setLanguage(prevLocale);
-      throw e;
-    }
-  }
-
-  private async coreProvider(locale: string) {
-    switch (locale) {
-      case 'de':
-        return (await import('./locales/de.js')).default;
-      case 'pl':
-        return (await import('./locales/pl.js')).default;
-      case 'ja':
-        return (await import('./locales/ja.js')).default;
-      case 'ko':
-        return (await import('./locales/ko.js')).default;
-      case 'pt_BR':
-        return (await import('./locales/pt_BR.js')).default;
-      case 'ro':
-        return (await import('./locales/ro.js')).default;
-      case 'es':
-        return (await import('./locales/es.js')).default;
-      case 'tw':
-        return (await import('./locales/tw.js')).default;
-      case 'uk':
-        return (await import('./locales/uk.js')).default;
-      case 'ar':
-        return (await import('./locales/ar.js')).default;
-      case 'ru':
-        return (await import('./locales/ru.js')).default;
-      case 'it':
-        return (await import('./locales/it.js')).default;
-      case 'zh':
-        return (await import('./locales/zh.js')).default;
-      case 'fr':
-        return (await import('./locales/fr.js')).default;
-      case 'vi':
-        return (await import('./locales/vi.js')).default;
-      default:
-        return (await import('./locales/en.js')).default;
-    }
-  }
-
-  private async loadLocale(localeKey: string): Promise<void> {
-    if (this.localeMap.has(localeKey)) {
+    if (!(await this.activate(key)) || prevLocale === key) {
       return;
     }
 
-    const locale = new Map<string, string>();
+    try {
+      await this.onChange.execute(key);
+    } catch (error) {
+      if (this.currentLanguage === key) {
+        await this.activate(prevLocale);
+      }
 
-    for (const provider of this.localeProviders) {
-      for (const [key, value] of await provider(localeKey)) {
-        locale.set(key!, value!);
+      throw error;
+    }
+  }
+
+  private async activate(language: string): Promise<boolean> {
+    const request = ++this.requested;
+    let catalog = this.catalogs.get(language);
+
+    if (!catalog) {
+      catalog = this.readCatalog(language).catch(error => {
+        this.catalogs.delete(language);
+        throw error;
+      });
+
+      this.catalogs.set(language, catalog);
+    }
+
+    const { messages, overrides } = await catalog;
+
+    if (request !== this.requested) {
+      return false;
+    }
+
+    runInAction(() => {
+      this.i18n.loadAndActivate({ locale: language, locales: language === 'tw' ? 'zh-TW' : language.replace('_', '-'), messages });
+      this.overrides = overrides;
+      this.language = language;
+    });
+
+    return true;
+  }
+
+  private async readCatalog(language: string) {
+    const english = (this.englishProviders ??= this.readProviders(DEFAULT_LOCALE.isoCode).catch(error => {
+      this.englishProviders = undefined;
+      throw error;
+    }));
+
+    const [messages, defaults, overrides] = await Promise.all([
+      this.loadCatalog(language),
+      english,
+      language === DEFAULT_LOCALE.isoCode ? english : this.readProviders(language),
+    ]);
+
+    for (const [key, value] of defaults) {
+      if (!overrides.has(key) && !Object.hasOwn(messages, key)) {
+        overrides.set(key, value);
       }
     }
 
-    this.localeMap.set(localeKey, locale);
+    return { messages, overrides };
+  }
+
+  private async readProviders(language: string): Promise<Map<string, string>> {
+    const overrides = new Map<string, string>();
+
+    for (const provider of this.localeProviders) {
+      for (const [key, value] of await provider(language)) {
+        overrides.set(key!, value!);
+      }
+    }
+
+    return overrides;
   }
 }

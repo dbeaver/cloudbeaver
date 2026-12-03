@@ -20,9 +20,6 @@
       "path": "../core-events"
     },
     {
-      "path": "../core-localization"
-    },
-    {
       "path": "../core-task-manager"
     }
   ],

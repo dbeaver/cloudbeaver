@@ -29,9 +29,6 @@
       "path": "../core-events"
     },
     {
-      "path": "../core-localization"
-    },
-    {
       "path": "../core-resource"
     },
     {

@@ -5,8 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { loadCatalog } from 'virtual:cloudbeaver-catalog';
 import { configure } from 'mobx';
 
+import { LocalizationService } from '@cloudbeaver/core-localization';
 import { App, type IModule } from '@cloudbeaver/core-di';
 import { executionExceptionContext, SyncExecutor } from '@cloudbeaver/core-executor';
 
@@ -14,6 +16,13 @@ export async function bootstrap(modules: IModule[]): Promise<App> {
   configure({ enforceActions: 'never' });
 
   const app = new App(modules);
+  app.onStart.addPostHandler(({ preload }) => {
+    if (preload) {
+      const localization = app.getServiceProvider()?.getService(LocalizationService);
+      localization?.useProductCatalog(loadCatalog);
+    }
+  });
+
   (window as any).internalRestartApp = () => app.restart();
   let exception: Error | null = null;
 

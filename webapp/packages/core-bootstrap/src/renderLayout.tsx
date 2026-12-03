@@ -5,16 +5,17 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { I18nProvider } from '@lingui/react';
 import { Suspense } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import { BodyLazy } from '@cloudbeaver/core-app';
 import { DisplayError, ErrorBoundary, Loader, s } from '@cloudbeaver/core-blocks';
+import { LocalizationService } from '@cloudbeaver/core-localization';
 import { App, AppContext, HideAppLoadingScreen, IServiceProvider, ServiceProvider } from '@cloudbeaver/core-di';
 
 import styles from './renderLayout.module.css';
-import { defaultTranslateFn, TranslateContext } from '@dbeaver/react-translate';
-import { LocalizationService } from '@cloudbeaver/core-localization';
+import { TranslateContext } from '@dbeaver/react-translate';
 
 interface IRender {
   initRoot(): Root;
@@ -49,7 +50,8 @@ export function renderLayout(app: App): IRender {
       }
     },
     renderApp(serviceProvider: IServiceProvider | null) {
-      const translate = serviceProvider?.getService(LocalizationService).translate || defaultTranslateFn;
+      const localization = serviceProvider!.getService(LocalizationService);
+      const translate = localization.translate;
 
       this.initRoot().render(
         <AppContext value={app}>
@@ -62,7 +64,9 @@ export function renderLayout(app: App): IRender {
               <ServiceProvider provider={serviceProvider!}>
                 <ErrorBoundary fallback={<HideAppLoadingScreen />} root>
                   <Suspense fallback={<Loader className={s(styles, { loader: true })} />}>
-                    <BodyLazy />
+                    <I18nProvider i18n={localization.i18n}>
+                      <BodyLazy />
+                    </I18nProvider>
                     <HideAppLoadingScreen />
                   </Suspense>
                 </ErrorBoundary>

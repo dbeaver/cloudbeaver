@@ -24,6 +24,7 @@
   "dependencies": {
     "@cloudbeaver/core-di": "workspace:*",
     "@cloudbeaver/core-executor": "workspace:*",
+    "@lingui/core": "6.9.0",
     "mobx": "^6",
     "tslib": "^2"
   },

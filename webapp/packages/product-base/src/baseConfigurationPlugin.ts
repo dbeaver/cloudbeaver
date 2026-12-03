@@ -18,6 +18,9 @@ import { manualChunks } from './manualChunks.js';
 import tailwindcss from '@tailwindcss/vite';
 import legacy from '@vitejs/plugin-legacy';
 
+import { productCatalogs } from './localization/productCatalogs.js';
+import { linguiMacros } from './localization/linguiMacros.js';
+
 export function baseConfigurationPlugin(mode: string, packageJson: any): PluginOption {
   const isProduction = mode === 'production';
   const envServer = process.env['server'];
@@ -30,6 +33,8 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
       enableOverlay: true,
       prebuild: true,
     }),
+    productCatalogs(),
+    linguiMacros(),
     manualChunks(),
     assetResolverPlugin({}),
     baseHtmlPlugin({

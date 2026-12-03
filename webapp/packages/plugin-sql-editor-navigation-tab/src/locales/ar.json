@@ -1,0 +1,7 @@
+{
+  "plugin_sql_editor_navigation_tab_action_sql_editor_new": "SQL",
+  "plugin_sql_editor_navigation_tab_action_sql_editor_new_tooltip": "فتح محرر SQL",
+  "plugin_sql_editor_navigation_tab_action_sql_editor_new_tooltip_context": "فتح محرر SQL للاتصال {connection}",
+  "plugin_sql_editor_navigation_tab_data_source_save_confirmation_title": "حفظ التغييرات",
+  "plugin_sql_editor_navigation_tab_data_source_save_confirmation_message": "هل تريد حفظ التغييرات؟"
+}

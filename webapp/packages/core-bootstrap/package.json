@@ -27,6 +27,7 @@
     "@cloudbeaver/core-executor": "workspace:*",
     "@cloudbeaver/core-localization": "workspace:*",
     "@dbeaver/react-translate": "workspace:*",
+    "@lingui/react": "6.9.0",
     "mobx": "^6",
     "react": "^19",
     "react-dom": "^19",

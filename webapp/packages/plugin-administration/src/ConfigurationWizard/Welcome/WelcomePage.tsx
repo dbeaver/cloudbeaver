@@ -1,10 +1,11 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Trans } from '@lingui/react/macro';
 import { ColoredContainer, Group, GroupItem, s, Translate, useS } from '@cloudbeaver/core-blocks';
 
 import styles from './WelcomePage.module.css';
@@ -23,7 +24,9 @@ export const WelcomePage: React.FC = function WelcomePage() {
             <Translate token="administration_configuration_wizard_welcome_message" />
           </p>
           <div className={s(style, { note: true })}>
-            <Translate token="administration_configuration_wizard_welcome_note" />
+            <Trans id="administration_configuration_wizard_welcome_note">
+              Note: you will be able to change these configuration parameters later on the administration panel.
+            </Trans>
           </div>
         </GroupItem>
       </Group>

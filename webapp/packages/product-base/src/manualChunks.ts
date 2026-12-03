@@ -83,6 +83,10 @@ export const manualChunks = (): PluginOption => [
                   return syncModules.has(moduleId);
                 }
 
+                if (id.startsWith('\0virtual:cloudbeaver-catalog/')) {
+                  return 'messages/' + id.slice(id.lastIndexOf('/') + 1);
+                }
+
                 const langMatch = /[\\/]locales[\\/](\w+)\.js/.exec(normalizedId);
 
                 if (langMatch) {

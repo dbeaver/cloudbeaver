@@ -35,9 +35,6 @@
       "path": "../core-executor"
     },
     {
-      "path": "../core-localization"
-    },
-    {
       "path": "../core-navigation-tree"
     },
     {

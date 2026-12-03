@@ -1,0 +1,5 @@
+{
+  "sql_editor_screen_no_context_title": "在新分頁中開啟時發生錯誤",
+  "sql_editor_screen_no_context_message": "請為目前的 SQL 編輯器選取連線",
+  "sql_editor_screen_context_not_found": "找不到上下文"
+}

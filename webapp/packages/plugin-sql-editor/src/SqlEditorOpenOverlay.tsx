@@ -5,6 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Trans } from '@lingui/react/macro';
 import { observer } from 'mobx-react-lite';
 
 import {
@@ -37,7 +38,9 @@ export const SqlEditorOpenOverlay = observer<Props>(function SqlEditorOpenOverla
     <Overlay active={!dataSource?.isOpened()}>
       <OverlayHeader>
         <OverlayHeaderIcon icon={dataSource?.icon} />
-        <OverlayHeaderTitle>{translate('plugin_sql_editor_action_overlay_title')}</OverlayHeaderTitle>
+        <OverlayHeaderTitle>
+          <Trans id="plugin_sql_editor_action_overlay_title">Action required</Trans>
+        </OverlayHeaderTitle>
       </OverlayHeader>
       <OverlayMessage>{translate('plugin_sql_editor_action_overlay_description')}</OverlayMessage>
       <OverlayActions>
