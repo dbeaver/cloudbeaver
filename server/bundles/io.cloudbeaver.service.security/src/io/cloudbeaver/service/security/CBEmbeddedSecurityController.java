@@ -86,6 +86,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
     protected static final String CHAR_BOOL_FALSE = "N";
     private static final String CRED_ID_PROVISIONED = "$provisioned";
     private static final String CRED_VALUE_PROVISIONED = "Y";
+    private static final String SQL_SERVER_PRODUCT_NAME = "Microsoft SQL Server";
 
     private static final Type MAP_STRING_OBJECT_TYPE = new TypeToken<Map<String, Object>>() {
     }.getType();
@@ -1069,7 +1070,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                 return new SMUser[0];
             }
 
-            readSubjectsMetas(dbCon, SMSubjectType.user, filter.getUserIdMask(), result);
+            readSubjectsMetas(dbCon, SMSubjectType.user, result.keySet(), result);
             String teamsSql =
                 "SELECT USER_ID,TEAM_ID FROM {table_prefix}CB_USER_TEAM\n" +
                 "WHERE USER_ID IN (" + SQLUtils.generateParamList(result.size()) + ")";
@@ -1169,6 +1170,10 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
             String mask = filter.getUserIdMask();
             if (filter.isLiteralSearch()) {
                 mask = mask.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+                // SQL Server also treats bracket expressions as LIKE patterns.
+                if (SQL_SERVER_PRODUCT_NAME.equals(database.getMetaDataInfo().getProductName())) {
+                    mask = mask.replace("[", "![");
+                }
             }
             dbStat.setString(parameterIndex++, "%" + mask + "%");
         }
@@ -1211,18 +1216,28 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         }
     }
 
-    private void readSubjectsMetas(Connection dbCon, SMSubjectType subjectType, String userIdMask,
-                                   Map<String, ? extends SMSubject> result) throws SQLException {
+    private void readSubjectsMetas(
+        @NotNull Connection dbCon,
+        @NotNull SMSubjectType subjectType,
+        @Nullable Collection<String> subjectIds,
+        @NotNull Map<String, ? extends SMSubject> result
+    ) throws SQLException {
+        if (result.isEmpty()) {
+            return;
+        }
         // Read metas
         try (PreparedStatement dbStat = dbCon.prepareStatement(
             "SELECT m.SUBJECT_ID,m.META_ID,m.META_VALUE FROM {table_prefix}CB_AUTH_SUBJECT s, " +
                 "{table_prefix}CB_SUBJECT_META m\n" +
                 "WHERE s.SUBJECT_TYPE=? AND s.SUBJECT_ID=m.SUBJECT_ID" +
-                (CommonUtils.isEmpty(userIdMask) ? "" : " AND s.SUBJECT_ID LIKE ?"))
+                (subjectIds == null ? "" : " AND s.SUBJECT_ID IN (" + SQLUtils.generateParamList(subjectIds.size()) + ")"))
         ) {
             dbStat.setString(1, subjectType.getCode());
-            if (!CommonUtils.isEmpty(userIdMask)) {
-                dbStat.setString(2, "%" + userIdMask + "%");
+            if (subjectIds != null) {
+                int parameterIndex = 2;
+                for (String subjectId : subjectIds) {
+                    dbStat.setString(parameterIndex++, subjectId);
+                }
             }
             try (ResultSet dbResult = dbStat.executeQuery()) {
                 while (dbResult.next()) {
