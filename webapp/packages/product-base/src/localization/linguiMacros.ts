@@ -8,7 +8,7 @@
 import { transform } from '@lingui/native-tools';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { transformWithEsbuild, type Plugin } from 'vite';
+import { transformWithOxc, type Plugin } from 'vite';
 
 export function linguiMacros(): Plugin {
   return {
@@ -32,7 +32,7 @@ export function linguiMacros(): Plugin {
 
       const result = await transform(code, source, { sourceMaps: 'inline' });
 
-      return transformWithEsbuild(result.code, source, { loader: 'jsx', jsx: 'automatic', target: 'esnext' });
+      return transformWithOxc(result.code, source, { lang: 'jsx', jsx: { runtime: 'automatic' }, target: 'esnext' });
     },
   };
 }
