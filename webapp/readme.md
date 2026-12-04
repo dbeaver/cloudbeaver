@@ -137,9 +137,9 @@ check its [migration guide](https://vite.dev/guide/migration) and preserve these
   The English fallback loads with the application because every
   locale uses it. Compare the HTML entry's static imports and the requests made
   by the running app, including the SSO pages.
-- Vite preloads dependencies of entry chunks and dynamic imports. The build emits
-  one stylesheet so a SQL Editor opened in a separate browser tab gets its styles.
-  Check both initial-load sizes and request counts when changing chunk groups.
+- Vite preloads chunk dependencies and loads stylesheets for lazy screens.
+  When changing chunk groups, compare initial-load sizes and request counts and
+  verify SQL Editor styles after opening it in a separate browser tab.
 - Tailwind scans explicitly registered workspace sources through `@source`.
   Paths are centralized in `webapp/tailwind.sources.css` and
   `webapp/common-react/tailwind.sources.css`; Enterprise products also import

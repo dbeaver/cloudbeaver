@@ -95,8 +95,6 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
             minify: isProduction,
             emptyOutDir: true,
             modulePreload: { polyfill: false },
-            // Keep styles together for SQL Editor tabs opened in a separate browser tab (dbeaver/pro#5599).
-            cssCodeSplit: false,
             /* Imported or referenced assets that are smaller than this threshold will be inlined as base64 
             URLs to avoid extra http requests. Set to 0 to disable inlining altogether. */
             assetsInlineLimit: 0,
