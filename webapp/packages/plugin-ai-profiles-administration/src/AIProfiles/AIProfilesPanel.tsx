@@ -122,6 +122,8 @@ const AIProfilesPanelContent = observer(function AIProfilesPanelContent() {
 
 export const AIProfilesPanel = withAdministrationLoading(
   <AdministrationTablePageSkeleton
+    docLink={WEBSITE_LINKS.AI_PROFILES_DOCUMENTATION_PAGE}
+    createActionToken="plugin_ai_administration_create_profile"
     titleToken="plugin_ai_administration_profiles_title"
     columns={[
       AI_PROFILE_SELECT_COLUMN,
