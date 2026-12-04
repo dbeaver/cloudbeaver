@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { AdministrationPageSkeleton, withAdministrationLoading } from '@cloudbeaver/core-administration/loading';
+import { AdministrationTablePageSkeleton, withAdministrationLoading } from '@cloudbeaver/core-administration/loading';
 import { observer } from 'mobx-react-lite';
 import { useMemo } from 'react';
 
@@ -16,12 +16,18 @@ import { useService } from '@cloudbeaver/core-di';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import { AISettingsResource } from '@cloudbeaver/plugin-ai';
-import { AIProfilesResource, useAIProfilesTableFilters } from '@cloudbeaver/plugin-ai-profiles';
+import {
+  AI_PROFILE_ENGINE_COLUMN,
+  AI_PROFILE_NAME_COLUMN,
+  AI_PROFILE_SELECT_COLUMN,
+  AIProfilesResource,
+  useAIProfilesTableFilters,
+} from '@cloudbeaver/plugin-ai-profiles';
 import { TableSelectionContext, useTableSelection } from '@cloudbeaver/plugin-data-grid';
 import { isDefined } from '@dbeaver/js-helpers';
 
 import { AIProfileFormService } from './AIProfileForm/AIProfileFormService.js';
-import { AIProfilesAdministrationTable } from './AIProfilesAdministrationTable.js';
+import { AI_PROFILE_SCOPE_COLUMN, AIProfilesAdministrationTable } from './AIProfilesAdministrationTable.js';
 import { useAIProfilesTable } from './useAIProfilesTable.js';
 
 const AIProfilesPanelContent = observer(function AIProfilesPanelContent() {
@@ -115,6 +121,14 @@ const AIProfilesPanelContent = observer(function AIProfilesPanelContent() {
 });
 
 export const AIProfilesPanel = withAdministrationLoading(
-  <AdministrationPageSkeleton titleToken="plugin_ai_administration_profiles_title" />,
+  <AdministrationTablePageSkeleton
+    titleToken="plugin_ai_administration_profiles_title"
+    columns={[
+      AI_PROFILE_SELECT_COLUMN,
+      { ...AI_PROFILE_NAME_COLUMN, label: 'plugin_ai_administration_profile_column_name' },
+      { ...AI_PROFILE_ENGINE_COLUMN, label: 'plugin_ai_administration_profile_column_engine' },
+      AI_PROFILE_SCOPE_COLUMN,
+    ]}
+  />,
   AIProfilesPanelContent,
 );

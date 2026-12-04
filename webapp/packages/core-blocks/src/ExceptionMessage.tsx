@@ -44,7 +44,7 @@ export const ExceptionMessage = observer<Props>(function ExceptionMessage({ exce
   }
 
   return (
-    <div className={s(styles, { error: true, icon, inline }, className)}>
+    <div className={s(styles, { error: true, icon, inline }, className)} data-app-loading-error>
       <div className={s(styles, { errorIcon: true })} title={error.message}>
         <IconOrImage
           className={s(styles, { iconOrImage: true })}

@@ -42,8 +42,31 @@
       display: none;
     }
 
-    #app-loading-screen[data-admin-startup] > :not(style, script, .app-loading-screen__admin) {
+    .app-loading-screen__status-group {
+      display: contents;
+    }
+
+    #app-loading-screen[data-admin-startup] > svg {
       display: none;
+    }
+
+    #app-loading-screen[data-admin-startup] .app-loading-screen__status-group {
+      position: absolute;
+      inset-inline-start: 16px;
+      inset-block-end: 16px;
+      display: flex;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 4px;
+      background: white;
+    }
+
+    #app-loading-screen[data-admin-startup] .app-loading-screen__status-group:not(:has(.app-loading-screen__status_percent:not(:empty))) {
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
 
     #app-loading-screen[data-admin-startup] > .app-loading-screen__admin {
@@ -197,7 +220,8 @@
       display: none;
     }
 
-    #app-loading-screen[data-admin-startup='settings'] .app-loading-screen__admin-config {
+    #app-loading-screen:not([data-admin-startup='configuration']) .app-loading-screen__admin-config,
+    #app-loading-screen[data-admin-startup='section'] .app-loading-screen__admin-heading > span:nth-child(2) {
       display: none;
     }
 
@@ -331,6 +355,13 @@
         loadingScreen.dataset.adminStartup = 'settings';
       } else if (/^#\/admin(?:\/?(?:\?.*)?$|\/configuration(?:[/?]|$))/.test(path)) {
         loadingScreen.dataset.adminStartup = 'configuration';
+      } else if (/^#\/admin(?:[/?]|$)/.test(path)) {
+        loadingScreen.dataset.adminStartup = 'section';
+      }
+      if (loadingScreen.dataset.adminStartup) {
+        loadingScreen.dataset.loadingRoute = 'admin';
+        loadingScreen.dataset.loadingTarget =
+          loadingScreen.dataset.adminStartup === 'section' ? '[data-administration-screen]' : '[data-app-loading-ready]';
       }
     }
   </script>
@@ -438,6 +469,8 @@
       </radialGradient>
     </defs>
   </svg>
-  <div class="app-loading-screen__status app-loading-screen__status_message">Loading...</div>
-  <div class="app-loading-screen__status app-loading-screen__status_percent"></div>
+  <div class="app-loading-screen__status-group" role="status">
+    <div class="app-loading-screen__status app-loading-screen__status_message">Loading...</div>
+    <div class="app-loading-screen__status app-loading-screen__status_percent"></div>
+  </div>
 </div>

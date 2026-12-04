@@ -14,17 +14,8 @@ import {
   filterOnlyActive,
   type IAdministrationItemRoute,
 } from '@cloudbeaver/core-administration';
-import { AdministrationFormLoading, AdministrationPageSkeleton, AdministrationSkeleton } from '@cloudbeaver/core-administration/loading';
-import {
-  LoaderFallbackContext,
-  s,
-  SContext,
-  SlideDialog,
-  type StyleRegistry,
-  ToolsActionStyles,
-  ToolsPanelStyles,
-  useS,
-} from '@cloudbeaver/core-blocks';
+import { AdministrationLoadingStatus, AdministrationPageSkeleton, AdministrationSkeleton } from '@cloudbeaver/core-administration/loading';
+import { Loader, s, SContext, SlideDialog, type StyleRegistry, ToolsActionStyles, ToolsPanelStyles, useS } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { OptionsPanelService, TabList, TabListStyles, TabsState, VerticalTabsStyleRegistry } from '@cloudbeaver/core-ui';
 import type { ILoadableState } from '@cloudbeaver/core-utils';
@@ -75,11 +66,6 @@ const tabsRegistry: StyleRegistry = [
   ],
 ];
 
-const pageFallbacks = {
-  block: <AdministrationPageSkeleton />,
-  inline: <AdministrationSkeleton className="tw:h-9 tw:w-24" />,
-};
-
 export const Administration = observer<React.PropsWithChildren<Props>>(function Administration({
   configurationWizard,
   activeScreen,
@@ -110,7 +96,6 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
 
   const itemResources = <AdministrationItemResources loaders={loaders} />;
   const SupportInstruction = supportService.supportInstruction?.();
-  const fallback = loadingSlot ? { ...pageFallbacks, block: loadingSlot } : pageFallbacks;
 
   return (
     <CaptureView view={administrationViewService} className={s(styles, { captureView: true })}>
@@ -143,18 +128,20 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
           <SContext registry={adminPageRegistry}>
             <div className={s(styles, { container: true })}>
               <div className={s(styles, { mainContent: true })}>
-                <LoaderFallbackContext.Provider value={configurationWizard ? undefined : fallback}>
-                  <ItemContent activeScreen={activeScreen} configurationWizard={configurationWizard} loadingSlot={fallback.block} />
-                </LoaderFallbackContext.Provider>
+                <ItemContent
+                  activeScreen={activeScreen}
+                  configurationWizard={configurationWizard}
+                  loadingSlot={loadingSlot ?? <AdministrationPageSkeleton />}
+                />
               </div>
               <SlideDialog open={optionsPanelService.active} onClose={close}>
                 <div className={s(styles, { content: true })}>
                   {configurationWizard ? (
                     <OptionsPanel />
                   ) : (
-                    <AdministrationFormLoading>
+                    <Loader fallback={<AdministrationLoadingStatus />} suspense>
                       <OptionsPanel />
-                    </AdministrationFormLoading>
+                    </Loader>
                   )}
                 </div>
               </SlideDialog>

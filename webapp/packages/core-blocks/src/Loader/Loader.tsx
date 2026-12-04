@@ -19,7 +19,6 @@ import { s } from '../s.js';
 import { useS } from '../useS.js';
 import styles from './Loader.module.css';
 import { type ILoaderContext, LoaderContext } from './LoaderContext.js';
-import { LoaderFallbackContext } from './LoaderFallbackContext.js';
 import { Spinner } from '@dbeaver/ui-kit';
 
 import { useStateDelay } from '../useStateDelay.js';
@@ -80,7 +79,6 @@ export const Loader = observer<Props>(function Loader({
   onCancel,
 }) {
   const context = useContext(LoaderContext);
-  const fallbackContext = useContext(LoaderFallbackContext);
   const [loaderId] = useState(() => uuid());
   const [contextState] = useState<ILoaderContext>(() => ({ state: observable(new Set<string>()) }));
   const loaderRef = useRef<HTMLDivElement>(null);
@@ -199,15 +197,12 @@ export const Loader = observer<Props>(function Loader({
   });
 
   function renderWrappedChildren() {
-    const contextualFallback = !overlay && !message && !onCancel ? fallbackContext?.[inline || small ? 'inline' : 'block'] : undefined;
-    const suspenseFallback = fallback === undefined ? contextualFallback : fallback;
-
     return (
       <LoaderContext.Provider value={contextState}>
         <ErrorBoundary icon={small} inline={inline} remount>
           <Suspense
             fallback={
-              suspenseFallback === undefined ? (
+              fallback === undefined ? (
                 <Loader
                   message={message}
                   hideMessage={hideMessage}
@@ -221,7 +216,7 @@ export const Loader = observer<Props>(function Loader({
                   inlineException={inlineException}
                 />
               ) : (
-                suspenseFallback
+                fallback
               )
             }
           >
@@ -291,5 +286,3 @@ export const Loader = observer<Props>(function Loader({
     </LoaderContext.Provider>
   );
 });
-
-export { LoaderFallbackContext };

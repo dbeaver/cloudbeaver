@@ -13,9 +13,7 @@ import { useState, type ReactNode } from 'react';
 import { IconOrImage, s, TextPlaceholder, useResource, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import {
   ADMINISTRATION_TABLE_DEFAULT_HEADER_HEIGHT,
-  ADMINISTRATION_TABLE_DEFAULT_NAME_COLUMN_WIDTH,
   ADMINISTRATION_TABLE_DEFAULT_ROW_HEIGHT,
-  ADMINISTRATION_TABLE_DEFAULT_SELECTION_COLUMN_WIDTH,
   AdministrationTable,
   AdministrationTableStyles,
   type IAdministrationTableColumn,
@@ -24,6 +22,7 @@ import { AiEnginesResource } from '@cloudbeaver/plugin-ai';
 import { DataGrid, TableRowSelect, useCellCopy, useCreateGridReactiveValue } from '@cloudbeaver/plugin-data-grid';
 
 import type { AIProfile } from './AIProfilesResource.js';
+import { ENGINE_COLUMN, NAME_COLUMN, SELECT_COLUMN } from './AIProfilesTableColumns.js';
 import { AIProfileNameCell } from './AIProfileNameCell.js';
 
 export interface IAIProfilesTableColumn extends IAdministrationTableColumn {
@@ -51,10 +50,6 @@ export interface IAIProfilesTableProps {
   onSetDefault?: (profileId: string) => void;
   onProfileClick?: (profile: AIProfile) => void;
 }
-
-const SELECT_COLUMN = { key: 'select', label: '', width: ADMINISTRATION_TABLE_DEFAULT_SELECTION_COLUMN_WIDTH };
-const NAME_COLUMN = { key: 'name', minWidth: 160, width: ADMINISTRATION_TABLE_DEFAULT_NAME_COLUMN_WIDTH };
-const ENGINE_COLUMN = { key: 'engine', minWidth: 160 };
 
 export const AIProfilesTable = observer<IAIProfilesTableProps>(function AIProfilesTable({
   profiles,

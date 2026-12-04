@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { AdministrationFormSkeleton } from '@cloudbeaver/core-administration/loading';
+import { AdministrationLoadingStatus, AdministrationSkeleton } from '@cloudbeaver/core-administration/loading';
 import { observer } from 'mobx-react-lite';
 
 import {
@@ -45,7 +45,15 @@ export const VersionUpdate: TabContainerPanelComponent<AdministrationItemContent
       </AdministrationPageHeader>
       <AdministrationPageContent>
         {!versionsLoader.isLoaded() && !versionsLoader.isError() ? (
-          <AdministrationFormSkeleton />
+          <AdministrationLoadingStatus className={s(style, { content: true })}>
+            <div className="tw:flex tw:min-h-[64px] tw:items-center tw:gap-4 tw:px-4">
+              <AdministrationSkeleton className="tw:size-8 tw:shrink-0 tw:rounded-full" />
+              <div className="tw:flex tw:flex-col tw:gap-2">
+                <AdministrationSkeleton className="tw:h-4 tw:w-48" />
+                <AdministrationSkeleton className="tw:h-3 tw:w-32" />
+              </div>
+            </div>
+          </AdministrationLoadingStatus>
         ) : (
           <div className={s(style, { content: true })}>
             <VersionChecker />

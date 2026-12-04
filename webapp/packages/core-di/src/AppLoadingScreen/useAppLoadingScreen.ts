@@ -19,17 +19,19 @@ export function useAppLoadingScreen(skipWait = false) {
       return;
     }
 
-    if (appLoadingScreen.hasAttribute('data-admin-startup')) {
+    const { loadingTarget, loadingRoute } = appLoadingScreen.dataset;
+
+    if (loadingTarget) {
       const root = document.getElementById('root');
       const loadingScreen = appLoadingScreen;
 
       function hideWhenReady() {
-        const ready = Array.from(root?.querySelectorAll('[data-app-loading-ready]') ?? []).some(
+        const ready = Array.from(root?.querySelectorAll(`${loadingTarget}, [data-app-loading-error]`) ?? []).some(
           element => element.getClientRects().length > 0 || (element.firstElementChild?.getClientRects().length ?? 0) > 0,
         );
-        const onAdminRoute = /^#\/admin(?:[/?]|$)/.test(window.location.hash);
+        const awaitingRoute = window.location.hash.split(/[/?]/)[1] === loadingRoute;
 
-        if (!skipWait && onAdminRoute && !ready) {
+        if (!skipWait && awaitingRoute && !ready) {
           return;
         }
 

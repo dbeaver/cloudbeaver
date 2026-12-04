@@ -177,4 +177,7 @@ const ConnectionAccessTableContent: TabContainerPanelComponent<IConnectionFormPr
   );
 });
 
-export const ConnectionAccessTable = withAdministrationLoading(<AdministrationTableSkeleton />, ConnectionAccessTableContent);
+export const ConnectionAccessTable = withAdministrationLoading(
+  <AdministrationTableSkeleton columns={COLUMNS} selection />,
+  ConnectionAccessTableContent,
+);

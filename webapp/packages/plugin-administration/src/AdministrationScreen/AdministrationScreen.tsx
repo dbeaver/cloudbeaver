@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { AdministrationPageSkeleton, AdministrationSpinnerScope } from '@cloudbeaver/core-administration/loading';
+import { AdministrationPageSkeleton } from '@cloudbeaver/core-administration/loading';
 import { observer } from 'mobx-react-lite';
 import { useCallback } from 'react';
 
@@ -33,15 +33,13 @@ export const AdministrationScreen: ScreenComponent<IAdministrationScreenParams> 
   const pageLoading = loadingSlot ?? <AdministrationPageSkeleton />;
 
   return (
-    <AdministrationSpinnerScope>
-      <div className="tw:contents" data-app-loading-ready={!accessProvided || !loadingSlot ? true : undefined}>
-        <AdministrationTopAppBar />
-        {accessProvided && (
-          <Loader fallback={<AdministrationScreenSkeleton contentSlot={pageLoading} />} suspense>
-            <Administration configurationWizard={false} activeScreen={activeScreen} loadingSlot={pageLoading} onItemSelect={handleSelect} />
-          </Loader>
-        )}
-      </div>
-    </AdministrationSpinnerScope>
+    <div className="tw:contents" data-administration-screen data-app-loading-ready={!accessProvided || !loadingSlot ? true : undefined}>
+      <AdministrationTopAppBar />
+      {accessProvided && (
+        <Loader fallback={<AdministrationScreenSkeleton contentSlot={pageLoading} />} suspense>
+          <Administration configurationWizard={false} activeScreen={activeScreen} loadingSlot={pageLoading} onItemSelect={handleSelect} />
+        </Loader>
+      )}
+    </div>
   );
 });

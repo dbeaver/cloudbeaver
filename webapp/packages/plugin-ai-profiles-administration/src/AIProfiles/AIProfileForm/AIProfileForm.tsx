@@ -8,7 +8,7 @@
 
 import { observer } from 'mobx-react-lite';
 
-import { AdministrationFormLoading } from '@cloudbeaver/core-administration/loading';
+import { AdministrationFormLoading, AdministrationFormSkeleton } from '@cloudbeaver/core-administration/loading';
 import { useService } from '@cloudbeaver/core-di';
 
 import { AIProfileFormService } from './AIProfileFormService.js';
@@ -22,7 +22,7 @@ export const AIProfileForm = observer(function AIProfileForm() {
   }
 
   return (
-    <AdministrationFormLoading>
+    <AdministrationFormLoading fallback={<AdministrationFormSkeleton tabCount={1} fields={['input', 'input', 'input']} />}>
       <AIProfileFormPanel formState={aiProfileFormService.formState} />
     </AdministrationFormLoading>
   );

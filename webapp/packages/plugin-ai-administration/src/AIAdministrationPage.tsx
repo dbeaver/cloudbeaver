@@ -5,7 +5,12 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { AdministrationFormSkeleton, AdministrationPageSkeleton, withAdministrationLoading } from '@cloudbeaver/core-administration/loading';
+import {
+  AdministrationFieldSkeleton,
+  AdministrationLoadingStatus,
+  AdministrationPageSkeleton,
+  withAdministrationLoading,
+} from '@cloudbeaver/core-administration/loading';
 import { observer } from 'mobx-react-lite';
 
 import { AdministrationPageContent, AdministrationPageHeader, AdministrationPageTitle } from '@cloudbeaver/core-administration';
@@ -130,7 +135,10 @@ const AIAdministrationPageContent = observer<{
 
 export const AIAdministrationPage = withAdministrationLoading(
   <AdministrationPageSkeleton titleToken="ai_administration_settings">
-    <AdministrationFormSkeleton className="tw:max-w-sm" />
+    <AdministrationLoadingStatus className="tw:flex tw:w-full tw:max-w-sm tw:flex-col tw:gap-6">
+      <AdministrationFieldSkeleton description />
+      <AdministrationFieldSkeleton description />
+    </AdministrationLoadingStatus>
   </AdministrationPageSkeleton>,
   AIAdministrationPageContent,
 );

@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { AdministrationPageSkeleton, withAdministrationLoading } from '@cloudbeaver/core-administration/loading';
+import { AdministrationTablePageSkeleton, withAdministrationLoading } from '@cloudbeaver/core-administration/loading';
 import { observer } from 'mobx-react-lite';
 
 import { compareTeams, TeamsResource } from '@cloudbeaver/core-authentication';
@@ -18,7 +18,7 @@ import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import { TableSelectionContext, useTableSelection } from '@cloudbeaver/plugin-data-grid';
 import { isDefined } from '@dbeaver/js-helpers';
 
-import { TeamsTable } from './TeamsTable.js';
+import { TEAM_COLUMNS, TeamsTable } from './TeamsTable.js';
 import style from '../../shared/UsersAdministration.module.css';
 import { TeamsAdministrationService } from '../TeamsAdministrationService.js';
 import { useTeamsTableFilters } from './Filters/useTeamsTableFilters.js';
@@ -72,4 +72,7 @@ const TeamsPageContent = observer(function TeamsPageContent() {
   );
 });
 
-export const TeamsPage = withAdministrationLoading(<AdministrationPageSkeleton titleToken="administration_teams_tab_title" />, TeamsPageContent);
+export const TeamsPage = withAdministrationLoading(
+  <AdministrationTablePageSkeleton titleToken="administration_teams_tab_title" columns={TEAM_COLUMNS} />,
+  TeamsPageContent,
+);

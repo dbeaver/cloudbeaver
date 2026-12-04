@@ -11,6 +11,7 @@ import { AdministrationFormLoading } from '@cloudbeaver/core-administration/load
 import { Container, Group, GroupTitle, s, Translate, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 
+import { TeamFormSkeleton } from '../TeamsForm/TeamFormSkeleton.js';
 import { TeamForm } from '../TeamsForm/TeamForm.js';
 import style from './CreateTeam.module.css';
 import { CreateTeamService } from './CreateTeamService.js';
@@ -30,7 +31,7 @@ export const CreateTeam: React.FC = observer(function CreateTeam() {
         <Translate token="administration_teams_team_creation" />
       </GroupTitle>
       <Container overflow vertical>
-        <AdministrationFormLoading>
+        <AdministrationFormLoading fallback={<TeamFormSkeleton />}>
           <TeamForm state={createTeamService.formState} onCancel={createTeamService.cancelCreate} />
         </AdministrationFormLoading>
       </Container>

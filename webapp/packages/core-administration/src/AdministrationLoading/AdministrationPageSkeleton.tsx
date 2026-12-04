@@ -17,7 +17,7 @@ import { AdministrationPageNavigation } from '../AdministrationPage/Administrati
 import { AdministrationPageTitle } from '../AdministrationPage/AdministrationPageTitle.js';
 import styles from './AdministrationPageSkeleton.module.css';
 import { AdministrationSkeleton } from './AdministrationSkeleton.js';
-import { AdministrationTableSkeleton } from './AdministrationTableSkeleton.js';
+import { AdministrationLoadingStatus } from './AdministrationLoadingStatus.js';
 
 interface Props extends PropsWithChildren {
   titleToken?: string;
@@ -38,14 +38,7 @@ export function AdministrationPageSkeleton({ titleToken, children, navigationSlo
         )}
       </AdministrationPageHeader>
       {navigationSlot && <AdministrationPageNavigation>{navigationSlot}</AdministrationPageNavigation>}
-      <AdministrationPageContent>
-        {children ?? (
-          <>
-            <AdministrationSkeleton className="tw:h-8 tw:w-full tw:max-w-sm tw:shrink-0" />
-            <AdministrationTableSkeleton />
-          </>
-        )}
-      </AdministrationPageContent>
+      <AdministrationPageContent>{children ?? <AdministrationLoadingStatus />}</AdministrationPageContent>
     </AdministrationPageLayout>
   );
 }

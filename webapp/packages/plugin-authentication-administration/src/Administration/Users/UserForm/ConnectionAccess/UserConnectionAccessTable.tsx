@@ -174,4 +174,7 @@ const UserConnectionAccessTableContent: TabContainerPanelComponent<UserFormProps
   );
 });
 
-export const UserConnectionAccessTable = withAdministrationLoading(<AdministrationTableSkeleton />, UserConnectionAccessTableContent);
+export const UserConnectionAccessTable = withAdministrationLoading(
+  <AdministrationTableSkeleton columns={COLUMNS} selection />,
+  UserConnectionAccessTableContent,
+);

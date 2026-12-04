@@ -6,18 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { type ComponentType, type ReactNode, useContext } from 'react';
+import { type ComponentType, type ReactNode } from 'react';
 
-import { Loader, LoaderFallbackContext } from '@cloudbeaver/core-blocks';
+import { Loader } from '@cloudbeaver/core-blocks';
 
 export function withAdministrationLoading<P extends object>(fallback: ReactNode, Component: ComponentType<P>): React.FC<P> {
   return function AdministrationLoading(props) {
-    const fallbacks = useContext(LoaderFallbackContext);
-
-    if (!fallbacks) {
-      return <Component {...props} />;
-    }
-
     return (
       <Loader fallback={fallback} suspense>
         <Component {...props} />

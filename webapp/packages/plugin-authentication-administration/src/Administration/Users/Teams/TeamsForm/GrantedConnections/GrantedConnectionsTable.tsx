@@ -145,4 +145,7 @@ const GrantedConnectionsTableContent: TabContainerPanelComponent<TeamFormProps> 
   );
 });
 
-export const GrantedConnectionsTable = withAdministrationLoading(<AdministrationTableSkeleton />, GrantedConnectionsTableContent);
+export const GrantedConnectionsTable = withAdministrationLoading(
+  <AdministrationTableSkeleton columns={COLUMNS} selection />,
+  GrantedConnectionsTableContent,
+);

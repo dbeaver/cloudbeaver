@@ -213,4 +213,4 @@ const GrantedUsersTableContent: TabContainerPanelComponent<TeamFormProps> = obse
   );
 });
 
-export const GrantedUsersTable = withAdministrationLoading(<AdministrationTableSkeleton />, GrantedUsersTableContent);
+export const GrantedUsersTable = withAdministrationLoading(<AdministrationTableSkeleton columns={COLUMNS} selection />, GrantedUsersTableContent);
