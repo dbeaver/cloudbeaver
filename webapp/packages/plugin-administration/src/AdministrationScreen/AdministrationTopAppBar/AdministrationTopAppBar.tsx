@@ -18,8 +18,8 @@ export function AdministrationTopAppBar() {
     <Loader
       fallback={
         <div className="tw:flex tw:h-12 tw:shrink-0 tw:items-center tw:justify-between tw:bg-(--theme-primary) tw:px-4 tw:text-(--theme-on-primary)">
-          <AdministrationSkeleton className="tw:h-8 tw:w-40 tw:[--administration-skeleton-color:color-mix(in_srgb,currentColor_25%,transparent)]" />
-          <AdministrationSkeleton className="tw:h-8 tw:w-32 tw:[--administration-skeleton-color:color-mix(in_srgb,currentColor_25%,transparent)]" />
+          <AdministrationSkeleton className="tw:h-8 tw:w-40 tw:[--dbv-kit-skeleton-color:color-mix(in_srgb,currentColor_25%,transparent)]" />
+          <AdministrationSkeleton className="tw:h-8 tw:w-32 tw:[--dbv-kit-skeleton-color:color-mix(in_srgb,currentColor_25%,transparent)]" />
         </div>
       }
       suspense

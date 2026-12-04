@@ -15,7 +15,6 @@ import { getFirstException } from '@cloudbeaver/core-utils';
 
 import { ADMINISTRATION_SERVER_CONFIGURATION_ITEM } from './ServerConfiguration/ADMINISTRATION_SERVER_CONFIGURATION_ITEM.js';
 import { ServerConfigurationFormStateManager } from './ServerConfiguration/ServerConfigurationFormStateManager.js';
-import { ServerConfigurationPageSkeleton } from './ServerConfiguration/ServerConfigurationPageSkeleton.js';
 import { ServerConfigurationService } from './ServerConfiguration/ServerConfigurationService.js';
 
 const FinishPage = importLazyComponent(() => import('./Finish/FinishPage.js').then(m => m.FinishPage));
@@ -140,7 +139,6 @@ export class ConfigurationWizardPagesBootstrapService extends Bootstrap {
         return true;
       },
       getContentComponent: () => ServerConfigurationPage,
-      getLoadingSlot: () => <ServerConfigurationPageSkeleton />,
       getDrawerComponent: () => ServerConfigurationDrawerItem,
     });
 

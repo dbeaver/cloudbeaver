@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import { Suspense, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { Suspense, useLayoutEffect, useRef } from 'react';
 
 import {
   AdministrationItemService,
@@ -14,7 +14,6 @@ import {
   filterOnlyActive,
   type IAdministrationItemRoute,
   AdministrationLoadingStatus,
-  AdministrationPageSkeleton,
 } from '@cloudbeaver/core-administration';
 import { Loader, s, SContext, SlideDialog, type StyleRegistry, ToolsActionStyles, ToolsPanelStyles, useS } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
@@ -24,7 +23,6 @@ import { CaptureView } from '@cloudbeaver/core-view';
 import { SupportService } from '@cloudbeaver/core-support';
 
 import { AdministrationCaptureViewContext } from './AdministrationCaptureViewContext.js';
-import { AdministrationContentSkeleton } from './AdministrationContentSkeleton.js';
 import { AdministrationItemResources } from './AdministrationItemResources.js';
 import { AdministrationNavigationSkeleton } from './AdministrationNavigationSkeleton.js';
 import { AdministrationViewService } from './AdministrationViewService.js';
@@ -38,7 +36,6 @@ interface Props {
   configurationWizard: boolean;
   activeScreen: IAdministrationItemRoute | null;
   onItemSelect: (name: string) => void;
-  loadingSlot?: ReactNode;
 }
 
 const adminPageRegistry: StyleRegistry = [
@@ -73,7 +70,6 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
   configurationWizard,
   activeScreen,
   onItemSelect,
-  loadingSlot,
   children,
 }) {
   const styles = useS(style);
@@ -87,7 +83,17 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
   const OptionsPanel = optionsPanelService.getPanelComponent();
   const visibleItems = administrationItemService.getActiveItems(configurationWizard);
   const onlyActiveItem = administrationItemService.items.find(filterOnlyActive(configurationWizard));
-  const loaders = administrationItemService.items.reduce<ILoadableState[]>((acc, item) => [...acc, item.getLoader?.() || []].flat(), []);
+  const loaders: ILoadableState[] = [];
+  const requiredNavigationLoaders: ILoadableState[] = [];
+
+  for (const item of administrationItemService.items) {
+    const itemLoaders = item.getLoader?.();
+    if (itemLoaders) {
+      // An exclusive item can disable other navigation links.
+      const target = !configurationWizard && item.isOnlyActive ? requiredNavigationLoaders : loaders;
+      target.push(...[itemLoaders].flat());
+    }
+  }
 
   useLayoutEffect(() => {
     contentRef.current?.scrollTo({ top: 0, left: 0 });
@@ -123,20 +129,24 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
     </SContext>
   );
 
-  const itemContent = (
-    <ItemContent activeScreen={activeScreen} configurationWizard={configurationWizard} loadingSlot={loadingSlot ?? <AdministrationPageSkeleton />} />
-  );
+  const itemContent = <ItemContent activeScreen={activeScreen} configurationWizard={configurationWizard} />;
 
   return (
     <CaptureView view={administrationViewService} className={s(styles, { captureView: true })}>
       <AdministrationCaptureViewContext />
-      {configurationWizard && <AdministrationItemResources loaders={loaders} />}
+      {configurationWizard ? (
+        <AdministrationItemResources loaders={loaders} />
+      ) : (
+        <Suspense fallback={null}>
+          <AdministrationItemResources loaders={loaders} />
+        </Suspense>
+      )}
       <TabsState currentTabId={activeScreen?.item} localState={administrationScreenService.itemState} orientation="vertical">
         {configurationWizard ? (
           navigation
         ) : (
           <Suspense fallback={navigationLoading}>
-            <AdministrationItemResources loaders={loaders} fallback={navigationLoading}>
+            <AdministrationItemResources loaders={requiredNavigationLoaders} fallback={navigationLoading}>
               {navigation}
             </AdministrationItemResources>
           </Suspense>
@@ -146,7 +156,7 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
           <SContext registry={adminPageRegistry}>
             <div className={s(styles, { container: true })}>
               <div className={s(styles, { mainContent: true })}>
-                {configurationWizard ? itemContent : <Suspense fallback={<AdministrationContentSkeleton />}>{itemContent}</Suspense>}
+                {configurationWizard ? itemContent : <Suspense fallback={null}>{itemContent}</Suspense>}
               </div>
               <SlideDialog open={optionsPanelService.active} onClose={close}>
                 <div className={s(styles, { content: true })}>

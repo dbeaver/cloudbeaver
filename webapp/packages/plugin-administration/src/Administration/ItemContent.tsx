@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import type { ReactNode } from 'react';
 
 import { AdministrationItemService, type IAdministrationItemRoute } from '@cloudbeaver/core-administration';
 import { Loader, TextPlaceholder, useTranslate } from '@cloudbeaver/core-blocks';
@@ -16,10 +15,9 @@ import { TabPanel } from '@cloudbeaver/core-ui';
 interface Props {
   activeScreen: IAdministrationItemRoute | null;
   configurationWizard: boolean;
-  loadingSlot: ReactNode;
 }
 
-export const ItemContent = observer<Props>(function ItemContent({ activeScreen, configurationWizard, loadingSlot }) {
+export const ItemContent = observer<Props>(function ItemContent({ activeScreen, configurationWizard }) {
   const translate = useTranslate();
   const administrationItemService = useService(AdministrationItemService);
 
@@ -34,7 +32,7 @@ export const ItemContent = observer<Props>(function ItemContent({ activeScreen, 
   }
 
   if (administrationItemService.itemActivating) {
-    return configurationWizard ? <Loader /> : loadingSlot;
+    return configurationWizard ? <Loader /> : null;
   }
 
   if (activeScreen.sub) {
@@ -44,7 +42,7 @@ export const ItemContent = observer<Props>(function ItemContent({ activeScreen, 
       const Component = sub.getComponent ? sub.getComponent() : item.getContentComponent();
 
       return (
-        <TabPanel tabId={activeScreen.item} loadingSlot={configurationWizard ? undefined : loadingSlot} contents>
+        <TabPanel tabId={activeScreen.item} loadingSlot={configurationWizard ? undefined : null} contents>
           <Component item={item} sub={sub} param={activeScreen.param} configurationWizard={configurationWizard} />
         </TabPanel>
       );
@@ -54,7 +52,7 @@ export const ItemContent = observer<Props>(function ItemContent({ activeScreen, 
   const Component = item.getContentComponent();
 
   return (
-    <TabPanel tabId={activeScreen.item} loadingSlot={configurationWizard ? undefined : loadingSlot} contents>
+    <TabPanel tabId={activeScreen.item} loadingSlot={configurationWizard ? undefined : null} contents>
       <Component item={item} configurationWizard={configurationWizard} />
     </TabPanel>
   );

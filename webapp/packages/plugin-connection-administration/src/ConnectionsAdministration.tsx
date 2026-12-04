@@ -11,7 +11,6 @@ import { observer } from 'mobx-react-lite';
 import {
   AdministrationPageLayout,
   AdministrationPageNavigation,
-  AdministrationPageSkeleton,
   AdministrationTabList,
   type AdministrationItemContentComponent,
   type AdministrationItemContentProps,
@@ -56,7 +55,7 @@ export const ConnectionsAdministration: AdministrationItemContentComponent = obs
         <AdministrationPageNavigation>
           <AdministrationTabList aria-label={translate('plugin_connection_administration_label')} childrenFirst />
         </AdministrationPageNavigation>
-        <TabPanelList getLoadingSlot={() => <AdministrationPageSkeleton />} contents />
+        <TabPanelList getLoadingSlot={() => null} contents />
       </TabsState>
     </AdministrationPageLayout>
   );

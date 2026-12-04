@@ -18,7 +18,7 @@ export const AdministrationLoadingStatus = importLazyComponent(() =>
 export const AdministrationPageSkeleton = importLazyComponent(() =>
   import('./AdministrationPageSkeleton.js').then(m => m.AdministrationPageSkeleton),
 );
-export const AdministrationSkeleton = importLazyComponent(() => import('./AdministrationSkeleton.js').then(m => m.AdministrationSkeleton));
+export { AdministrationSkeleton } from './AdministrationSkeleton.js';
 export const AdministrationTableSkeleton = importLazyComponent(() =>
   import('./AdministrationTableSkeleton.js').then(m => m.AdministrationTableSkeleton),
 );

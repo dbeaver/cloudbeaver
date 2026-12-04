@@ -6,17 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 
-import type { ReactNode } from 'react';
-
-import { AdministrationPageSkeleton } from '@cloudbeaver/core-administration';
-
 import { AdministrationNavigationSkeleton } from '../Administration/AdministrationNavigationSkeleton.js';
 
-export function AdministrationScreenSkeleton({ contentSlot }: { contentSlot?: ReactNode }): React.JSX.Element {
+export function AdministrationScreenSkeleton(): React.JSX.Element {
   return (
-    <div className="tw:flex tw:flex-1 tw:min-h-0 tw:min-w-0">
+    <div className="tw:flex tw:flex-1 tw:min-h-0 tw:min-w-0 tw:bg-(--theme-sub-secondary)" aria-busy="true">
       <AdministrationNavigationSkeleton />
-      {contentSlot ?? <AdministrationPageSkeleton />}
     </div>
   );
 }

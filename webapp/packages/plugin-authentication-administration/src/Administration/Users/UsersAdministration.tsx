@@ -7,12 +7,7 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import {
-  AdministrationPageLayout,
-  AdministrationPageNavigation,
-  AdministrationPageSkeleton,
-  type AdministrationItemContentComponent,
-} from '@cloudbeaver/core-administration';
+import { AdministrationPageLayout, AdministrationPageNavigation, type AdministrationItemContentComponent } from '@cloudbeaver/core-administration';
 import { useService } from '@cloudbeaver/core-di';
 import { type ITabData, TabPanel, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
 
@@ -41,21 +36,13 @@ export const UsersAdministration: AdministrationItemContentComponent = observer(
         <AdministrationPageNavigation>
           <UsersAdministrationTabs />
         </AdministrationPageNavigation>
-        <TabPanel
-          tabId={EUsersAdministrationSub.Users}
-          loadingSlot={<AdministrationPageSkeleton titleToken="authentication_administration_item_users" />}
-          contents
-        >
+        <TabPanel tabId={EUsersAdministrationSub.Users} loadingSlot={null} contents>
           <UsersPage param={param} />
         </TabPanel>
-        <TabPanel
-          tabId={EUsersAdministrationSub.Teams}
-          loadingSlot={<AdministrationPageSkeleton titleToken="administration_teams_tab_title" />}
-          contents
-        >
+        <TabPanel tabId={EUsersAdministrationSub.Teams} loadingSlot={null} contents>
           <TeamsPage />
         </TabPanel>
-        <TabPanelList getLoadingSlot={() => <AdministrationPageSkeleton />} contents />
+        <TabPanelList getLoadingSlot={() => null} contents />
       </TabsState>
     </AdministrationPageLayout>
   );

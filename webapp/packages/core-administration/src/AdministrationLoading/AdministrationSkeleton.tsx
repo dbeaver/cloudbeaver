@@ -6,10 +6,4 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { clsx } from '@dbeaver/ui-kit';
-
-import styles from './AdministrationSkeleton.module.css';
-
-export function AdministrationSkeleton({ className }: { className?: string }): React.JSX.Element {
-  return <div aria-hidden="true" className={clsx(styles['skeleton'], className)} />;
-}
+export { Skeleton as AdministrationSkeleton } from '@dbeaver/ui-kit';

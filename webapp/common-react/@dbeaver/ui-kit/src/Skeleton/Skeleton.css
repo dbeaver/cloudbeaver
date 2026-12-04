@@ -6,7 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
-.skeleton {
-  border-radius: 4px;
-  background: var(--administration-skeleton-color, color-mix(in srgb, var(--theme-on-surface) 12%, transparent));
+@layer base {
+  .dbv-kit-skeleton {
+    border-radius: 4px;
+    background: var(--dbv-kit-skeleton-color, color-mix(in srgb, currentColor 12%, transparent));
+  }
 }

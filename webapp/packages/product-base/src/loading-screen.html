@@ -54,17 +54,6 @@
         linear-gradient(90deg, #fff 240px, #f5f5f5 240px);
     }
 
-    #app-loading-screen .app-loading-screen__administration::before {
-      content: '';
-      position: absolute;
-      top: 76px;
-      left: 272px;
-      width: min(160px, calc(100% - 288px));
-      height: 20px;
-      border-radius: 4px;
-      background: #dedede;
-    }
-
     #app-loading-screen[data-administration] > .app-loading-screen__status {
       position: relative;
     }
@@ -76,14 +65,6 @@
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
-    }
-
-    @media (max-width: 720px) {
-      #app-loading-screen .app-loading-screen__administration::before {
-        top: 72px;
-        left: 256px;
-        width: min(160px, calc(100% - 272px));
-      }
     }
 
     @-moz-keyframes spin {

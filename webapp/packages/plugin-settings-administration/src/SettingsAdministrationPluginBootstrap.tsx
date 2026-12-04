@@ -12,7 +12,6 @@ import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import type { IEditableSettingsSource } from '@cloudbeaver/core-settings';
 
-import { SettingsAdministrationPageSkeleton } from './SettingsAdministrationPageSkeleton.js';
 import { SettingsAdministrationService } from './SettingsAdministrationService.js';
 
 const SettingsAdministration = importLazyComponent(() => import('./SettingsAdministration.js').then(module => module.SettingsAdministration));
@@ -71,7 +70,6 @@ export class SettingsAdministrationPluginBootstrap extends Bootstrap {
         });
       },
       getContentComponent: () => SettingsAdministration,
-      getLoadingSlot: () => <SettingsAdministrationPageSkeleton />,
       getDrawerComponent: () => SettingsDrawerItem,
     });
   }
