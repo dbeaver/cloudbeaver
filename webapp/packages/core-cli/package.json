@@ -38,18 +38,17 @@
     "node": ">=22.0.0"
   },
   "dependencies": {
-    "glob": "^15.0.0",
-    "js-yaml": "^5.5.0",
-    "tslib": "^2.9.1"
+    "glob": "^15",
+    "js-yaml": "^5",
+    "tslib": "^2"
   },
   "devDependencies": {
     "@cloudbeaver/tsconfig": "workspace:*",
-    "@types/js-yaml": "^4.0.9",
-    "@types/node": "^24.19.4",
-    "enquirer": "^2.4.1",
-    "execa": "^10.2.1",
-    "glob": "^15.0.0",
-    "hygen": "^6.2.11",
-    "typescript": "^5.9.3"
+    "@types/node": "^24",
+    "enquirer": "^2",
+    "execa": "^10",
+    "glob": "^15",
+    "hygen": "^6",
+    "typescript": "^5"
   }
 }

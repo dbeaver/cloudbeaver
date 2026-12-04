@@ -27,18 +27,18 @@
   "devDependencies": {
     "@dbeaver/cli": "workspace:^",
     "@dbeaver/tsconfig": "workspace:^",
-    "rimraf": "^6.1.4",
-    "typescript": "^5.9.3",
-    "vite": "^8.4.1",
-    "vitest": "^5.1.2"
+    "rimraf": "^6",
+    "typescript": "^5",
+    "vite": "^8",
+    "vitest": "^5"
   },
   "dependencies": {
-    "async-mutex": "^0.5.0",
-    "color": "^5.0.3",
-    "modern-screenshot": "^4.7.0",
-    "p-debounce": "^6.0.0",
-    "p-memoize": "^9.0.0",
-    "quick-lru": "^8.0.0",
-    "uuid": "^14.0.3"
+    "async-mutex": "^0",
+    "color": "^5",
+    "modern-screenshot": "^4",
+    "p-debounce": "^6",
+    "p-memoize": "^9",
+    "quick-lru": "^8",
+    "uuid": "^14"
   }
 }

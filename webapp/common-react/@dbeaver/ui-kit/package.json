@@ -18,24 +18,24 @@
   "packageManager": "yarn@4.14.1",
   "devDependencies": {
     "@dbeaver/tsconfig": "workspace:^",
-    "@ladle/react": "^5.1.1",
+    "@ladle/react": "^5",
     "@tailwindcss/vite": "4.3.5",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
     "@wroud/vite-plugin-asset-resolver": "^0",
-    "@wroud/vite-plugin-tsc": "^1.0.1",
-    "rimraf": "^6.1.4",
+    "@wroud/vite-plugin-tsc": "^1",
+    "rimraf": "^6",
     "tailwindcss": "4.3.5",
-    "typescript": "^5.9.3",
-    "vite": "^8.4.1",
+    "typescript": "^5",
+    "vite": "^8",
     "vite-plugin-svgr": "^5"
   },
   "dependencies": {
-    "@ariakit/react": "^0.4.44",
+    "@ariakit/react": "^0",
     "@dbeaver/js-helpers": "workspace:*",
     "@dbeaver/react-translate": "workspace:^",
-    "clsx": "^2.1.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "clsx": "^2",
+    "react": "^19",
+    "react-dom": "^19"
   }
 }

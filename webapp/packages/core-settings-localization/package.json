@@ -26,17 +26,17 @@
     "@cloudbeaver/core-localization": "workspace:*",
     "@cloudbeaver/core-settings": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
-    "mobx": "^6.16.1",
-    "tslib": "^2.9.1"
+    "mobx": "^6",
+    "tslib": "^2"
   },
   "devDependencies": {
     "@cloudbeaver/core-cli": "workspace:*",
     "@cloudbeaver/tsconfig": "workspace:*",
     "@dbeaver/cli": "workspace:*",
     "@dbeaver/react-tests": "workspace:*",
-    "rimraf": "^6.1.4",
-    "typescript": "^5.9.3",
-    "vite": "^8.4.1",
-    "vitest": "^5.1.2"
+    "rimraf": "^6",
+    "typescript": "^5",
+    "vite": "^8",
+    "vitest": "^5"
   }
 }

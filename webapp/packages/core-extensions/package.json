@@ -21,12 +21,12 @@
     "validate-dependencies": "core-cli-validate-dependencies"
   },
   "dependencies": {
-    "tslib": "^2.9.1"
+    "tslib": "^2"
   },
   "devDependencies": {
     "@cloudbeaver/core-cli": "workspace:*",
     "@cloudbeaver/tsconfig": "workspace:*",
-    "rimraf": "^6.1.4",
-    "typescript": "^5.9.3"
+    "rimraf": "^6",
+    "typescript": "^5"
   }
 }

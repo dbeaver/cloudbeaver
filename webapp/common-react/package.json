@@ -15,11 +15,11 @@
     "@dbeaver/cli": "workspace:^",
     "@dbeaver/prettier-config": "workspace:^",
     "@dbeaver/react-tests": "workspace:^",
-    "@wroud/ts-template": "^0.5.5",
-    "happy-dom": "^21.0.4",
-    "prettier": "^3.10.2",
-    "rimraf": "^6.1.4",
-    "vite": "^8.4.1",
-    "vitest": "^5.1.2"
+    "@wroud/ts-template": "^0",
+    "happy-dom": "^21",
+    "prettier": "^3",
+    "rimraf": "^6",
+    "vite": "^8",
+    "vitest": "^5"
   }
 }

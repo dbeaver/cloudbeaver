@@ -26,15 +26,15 @@
     "@cloudbeaver/core-di": "workspace:*",
     "@cloudbeaver/core-links": "workspace:*",
     "@cloudbeaver/core-localization": "workspace:*",
-    "react": "^19.3.1",
-    "tslib": "^2.9.1"
+    "react": "^19",
+    "tslib": "^2"
   },
   "devDependencies": {
     "@cloudbeaver/core-cli": "workspace:*",
     "@cloudbeaver/tsconfig": "workspace:*",
     "@dbeaver/cli": "workspace:*",
-    "@types/react": "^19.3.3",
-    "rimraf": "^6.1.4",
-    "typescript": "^5.9.3"
+    "@types/react": "^19",
+    "rimraf": "^6",
+    "typescript": "^5"
   }
 }

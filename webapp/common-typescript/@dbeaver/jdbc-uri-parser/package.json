@@ -26,9 +26,9 @@
   "packageManager": "yarn@4.14.1",
   "devDependencies": {
     "@dbeaver/tsconfig": "workspace:^",
-    "rimraf": "^6.1.4",
-    "typescript": "^5.9.3",
-    "vite": "^8.4.1",
-    "vitest": "^5.1.2"
+    "rimraf": "^6",
+    "typescript": "^5",
+    "vite": "^8",
+    "vitest": "^5"
   }
 }
