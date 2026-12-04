@@ -26,7 +26,16 @@ export function AdministrationFormSkeleton({ className, withActions }: Props): R
         </div>
       )}
       <div className={clsx('tw:w-full tw:p-6', className)}>
-        <AdministrationSkeleton className="tw:h-48 tw:w-full tw:max-w-xl" />
+        <div className="tw:flex tw:w-full tw:max-w-xl tw:flex-col tw:gap-5" aria-hidden="true">
+          <div className="tw:flex tw:flex-col tw:gap-2">
+            <AdministrationSkeleton className="tw:h-3 tw:w-20" />
+            <AdministrationSkeleton className="tw:h-8 tw:w-full" />
+          </div>
+          <div className="tw:flex tw:flex-col tw:gap-2">
+            <AdministrationSkeleton className="tw:h-3 tw:w-28" />
+            <AdministrationSkeleton className="tw:h-8 tw:w-full" />
+          </div>
+        </div>
       </div>
     </AdministrationLoadingStatus>
   );

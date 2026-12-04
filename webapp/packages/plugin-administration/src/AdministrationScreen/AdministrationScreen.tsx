@@ -5,11 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { AdministrationPageSkeleton } from '@cloudbeaver/core-administration/loading';
+import { AdministrationPageSkeleton, AdministrationItemService, AdministrationScreenService } from '@cloudbeaver/core-administration';
 import { observer } from 'mobx-react-lite';
 import { useCallback } from 'react';
 
-import { AdministrationItemService, AdministrationScreenService } from '@cloudbeaver/core-administration';
 import { Loader, usePermission } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { EAdminPermission } from '@cloudbeaver/core-root';
@@ -33,13 +32,13 @@ export const AdministrationScreen: ScreenComponent<IAdministrationScreenParams> 
   const pageLoading = loadingSlot ?? <AdministrationPageSkeleton />;
 
   return (
-    <div className="tw:contents" data-administration-screen data-app-loading-ready={!accessProvided || !loadingSlot ? true : undefined}>
+    <>
       <AdministrationTopAppBar />
       {accessProvided && (
         <Loader fallback={<AdministrationScreenSkeleton contentSlot={pageLoading} />} suspense>
           <Administration configurationWizard={false} activeScreen={activeScreen} loadingSlot={pageLoading} onItemSelect={handleSelect} />
         </Loader>
       )}
-    </div>
+    </>
   );
 });

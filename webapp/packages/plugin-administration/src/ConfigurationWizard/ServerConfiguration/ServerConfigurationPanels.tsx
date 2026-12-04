@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { AdministrationFormLoading, AdministrationLoadingStatus } from '@cloudbeaver/core-administration/loading';
+import { AdministrationFormLoading, AdministrationLoadingStatus } from '@cloudbeaver/core-administration';
 import { useService } from '@cloudbeaver/core-di';
 import { TabPanelList, useTabsState } from '@cloudbeaver/core-ui';
 

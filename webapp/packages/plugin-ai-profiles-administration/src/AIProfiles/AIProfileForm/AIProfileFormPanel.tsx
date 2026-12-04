@@ -8,7 +8,7 @@
 
 import { observer } from 'mobx-react-lite';
 
-import { AdministrationFormSkeleton } from '@cloudbeaver/core-administration/loading';
+import { AdministrationFormSkeleton } from '@cloudbeaver/core-administration';
 import { Button, Form, GroupBack, GroupTitle, StatusMessage, useForm, useTranslate, Text } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { ENotificationType, NotificationService } from '@cloudbeaver/core-events';

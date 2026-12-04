@@ -7,19 +7,17 @@
  */
 
 import {
-  AdministrationLoadingStatus,
+  AdministrationFormSkeleton,
   AdministrationPageSkeleton,
   AdministrationSkeleton,
   withAdministrationLoading,
-} from '@cloudbeaver/core-administration/loading';
-import { observer } from 'mobx-react-lite';
-
-import {
   AdministrationPageContent,
   AdministrationPageHeader,
   AdministrationPageTitle,
   type AdministrationItemContentProps,
 } from '@cloudbeaver/core-administration';
+import { observer } from 'mobx-react-lite';
+
 import {
   Button,
   Group,
@@ -90,9 +88,7 @@ export const SystemInformation = withAdministrationLoading(
     actionsSlot={<AdministrationSkeleton className="tw:h-8 tw:w-16" />}
   >
     <Group gap medium wrap>
-      <AdministrationLoadingStatus className="tw:w-full tw:max-w-160">
-        <AdministrationSkeleton className="tw:h-80 tw:w-full" />
-      </AdministrationLoadingStatus>
+      <AdministrationFormSkeleton />
     </Group>
   </AdministrationPageSkeleton>,
   SystemInformationContent,

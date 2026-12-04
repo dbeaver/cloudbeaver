@@ -10,10 +10,12 @@ import {
   AdministrationLoadingStatus,
   AdministrationPageSkeleton,
   withAdministrationLoading,
-} from '@cloudbeaver/core-administration/loading';
+  AdministrationPageContent,
+  AdministrationPageHeader,
+  AdministrationPageTitle,
+} from '@cloudbeaver/core-administration';
 import { observer } from 'mobx-react-lite';
 
-import { AdministrationPageContent, AdministrationPageHeader, AdministrationPageTitle } from '@cloudbeaver/core-administration';
 import {
   Alert,
   Button,

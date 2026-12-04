@@ -8,7 +8,10 @@
 import { observer } from 'mobx-react-lite';
 
 import {
+  AdministrationFormSkeleton,
   AdministrationPageLayout,
+  AdministrationPageSkeleton,
+  AdministrationSkeleton,
   AdministrationPageNavigation,
   AdministrationTabList,
   type AdministrationItemContentComponent,
@@ -31,7 +34,7 @@ export const ProductInfoPage: AdministrationItemContentComponent = observer(func
   }
 
   return (
-    <AdministrationPageLayout>
+    <AdministrationPageLayout className="tw:grid-rows-[minmax(58px,auto)_auto_minmax(0,1fr)]">
       <TabsState
         currentTabId={sub?.name}
         item={item}
@@ -43,7 +46,17 @@ export const ProductInfoPage: AdministrationItemContentComponent = observer(func
         <AdministrationPageNavigation>
           <AdministrationTabList aria-label={translate('administration_settings_menu_title')} />
         </AdministrationPageNavigation>
-        <TabPanelList contents />
+        <TabPanelList
+          contents
+          getLoadingSlot={tabId => (
+            <AdministrationPageSkeleton
+              titleToken={productInfoService.tabsContainer.getTabInfo(tabId)?.name}
+              actionsSlot={<AdministrationSkeleton className="tw:h-8 tw:w-16" />}
+            >
+              <AdministrationFormSkeleton />
+            </AdministrationPageSkeleton>
+          )}
+        />
       </TabsState>
     </AdministrationPageLayout>
   );

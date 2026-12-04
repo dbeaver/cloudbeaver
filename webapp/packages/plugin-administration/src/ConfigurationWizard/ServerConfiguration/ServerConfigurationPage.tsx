@@ -9,14 +9,13 @@ import { observer } from 'mobx-react-lite';
 
 import {
   AdministrationPageContent,
-  AdministrationPageHeader,
   AdministrationPageLayout,
   AdministrationPageNavigation,
   AdministrationTabList,
   type AdministrationItemContentComponent,
   ConfigurationWizardService,
 } from '@cloudbeaver/core-administration';
-import { Button, ConfirmationDialog, Form, Loader, useAutoLoad, useFocus, useForm, useFormValidator, useTranslate } from '@cloudbeaver/core-blocks';
+import { ConfirmationDialog, Form, Loader, useAutoLoad, useFocus, useForm, useFormValidator, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
@@ -108,35 +107,12 @@ export const ServerConfigurationPage: AdministrationItemContentComponent = obser
 
   return (
     <AdministrationPageLayout>
-      <AdministrationPageHeader
-        className={configurationWizard ? undefined : 'tw:gap-x-3!'}
-        actionsSlot={
-          !configurationWizard && (
-            <>
-              <Button
-                type="button"
-                variant="secondary"
-                title={translate('administration_configuration_tools_cancel_tooltip')}
-                disabled={!changed}
-                onClick={() => formState.reset()}
-              >
-                {translate('ui_processing_cancel')}
-              </Button>
-              <Button
-                type="button"
-                variant="primary"
-                title={translate('administration_configuration_tools_save_tooltip')}
-                disabled={!changed}
-                onClick={() => form.submit()}
-              >
-                {translate('ui_processing_save')}
-              </Button>
-            </>
-          )
-        }
-      >
-        <ServerConfigurationPageHeader configurationWizard={configurationWizard} />
-      </AdministrationPageHeader>
+      <ServerConfigurationPageHeader
+        configurationWizard={configurationWizard}
+        disabled={!changed}
+        onCancel={() => formState.reset()}
+        onSave={() => form.submit()}
+      />
       <Form ref={focusedRef} context={form} name="server_config" contents onChange={handleChange}>
         <TabsState container={serverConfigurationFormService.parts} formState={formState} configurationWizard={configurationWizard}>
           <AdministrationPageNavigation>

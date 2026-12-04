@@ -6,11 +6,16 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { AdministrationTablePageSkeleton, withAdministrationLoading } from '@cloudbeaver/core-administration/loading';
+import {
+  AdministrationTablePageSkeleton,
+  withAdministrationLoading,
+  AdministrationPageContent,
+  AdministrationPageHeader,
+  AdministrationPageTitle,
+} from '@cloudbeaver/core-administration';
 import { observer } from 'mobx-react-lite';
 import { useMemo } from 'react';
 
-import { AdministrationPageContent, AdministrationPageHeader, AdministrationPageTitle } from '@cloudbeaver/core-administration';
 import { Button, Filter, IconOrImage, ToolbarAction, ToolbarActions, useResource, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';

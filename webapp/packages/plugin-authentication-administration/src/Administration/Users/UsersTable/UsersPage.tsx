@@ -7,20 +7,25 @@
  */
 
 import { observer } from 'mobx-react-lite';
+import { Fragment } from 'react';
 
-import { AdministrationPageHeader, AdministrationPageContent, AdministrationPageTitle } from '@cloudbeaver/core-administration';
-import { AdministrationTableActionsSkeleton, AdministrationTableSkeleton } from '@cloudbeaver/core-administration/loading';
-import { Group, Loader, Placeholder, s, Translate, useAutoLoad, useS } from '@cloudbeaver/core-blocks';
+import {
+  AdministrationPageHeader,
+  AdministrationPageContent,
+  AdministrationPageTitle,
+  AdministrationTableSkeleton,
+} from '@cloudbeaver/core-administration';
+import { Button, Group, Loader, Placeholder, s, Translate, useS } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
 
-import { AdministrationUsersManagementService } from '../../../AdministrationUsersManagementService.js';
 import { CreateUserService } from './CreateUserService.js';
 import { UsersTableFilters } from './Filters/UsersTableFilters.js';
 import { useUsersTableFilters } from './Filters/useUsersTableFilters.js';
 import { RefreshUsersButton } from './RefreshUsersButton.js';
 import { useUsersTable } from './useUsersTable.js';
 import { UsersTableContent } from './UsersTableContent.js';
+import { UsersActions } from './UsersActions.js';
 import { UsersAdministrationService } from '../UsersAdministrationService.js';
 import style from '../shared/UsersAdministration.module.css';
 
@@ -30,22 +35,26 @@ interface Props {
 
 export const UsersPage = observer<Props>(function UsersPage({ param }) {
   const createUserService = useService(CreateUserService);
-  const administrationUsersManagementService = useService(AdministrationUsersManagementService);
   const usersAdministrationService = useService(UsersAdministrationService);
   const styles = useS(style);
 
-  useAutoLoad(UsersPage, administrationUsersManagementService.loaders);
   const filters = useUsersTableFilters();
   const table = useUsersTable(filters);
 
-  const isManageable = !administrationUsersManagementService.externalUserProviderEnabled;
+  const actionsLoading = (
+    <>
+      {usersAdministrationService.actions.getDisplayed({}).map(({ id, getLoadingSlot }) => (
+        <Fragment key={id}>{getLoadingSlot?.()}</Fragment>
+      ))}
+      <Button disabled>
+        <Translate token="authentication_administration_create_user" />
+      </Button>
+    </>
+  );
 
   return (
     <>
-      <AdministrationPageHeader
-        actionsSlot={<Placeholder container={usersAdministrationService.actions} />}
-        actionsLoadingSlot={<AdministrationTableActionsSkeleton createActionToken="authentication_administration_create_user" />}
-      >
+      <AdministrationPageHeader actionsSlot={<UsersActions fallback={actionsLoading} />} actionsLoadingSlot={actionsLoading}>
         <AdministrationPageTitle docLink={WEBSITE_LINKS.USERS_DOCUMENTATION_PAGE}>
           <Translate token="authentication_administration_item_users" />
         </AdministrationPageTitle>
@@ -63,7 +72,7 @@ export const UsersPage = observer<Props>(function UsersPage({ param }) {
 
         <div className={s(styles, { tableContainer: true })}>
           <Loader fallback={<AdministrationTableSkeleton />} suspense>
-            <UsersTableContent table={table} isManageable={isManageable} />
+            <UsersTableContent table={table} />
           </Loader>
         </div>
       </AdministrationPageContent>

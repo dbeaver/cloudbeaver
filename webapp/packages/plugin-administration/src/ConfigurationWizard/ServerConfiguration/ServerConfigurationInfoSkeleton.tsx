@@ -9,7 +9,7 @@
 import { observer } from 'mobx-react-lite';
 import { Fragment } from 'react';
 
-import { AdministrationLoadingStatus, AdministrationSkeleton } from '@cloudbeaver/core-administration/loading';
+import { AdministrationLoadingStatus } from '@cloudbeaver/core-administration';
 import { useService } from '@cloudbeaver/core-di';
 
 import { ServerConfigurationInfoFields } from './Form/ServerConfigurationInfoFields.js';
@@ -21,9 +21,8 @@ export const ServerConfigurationInfoSkeleton = observer(function ServerConfigura
 
   return (
     <ServerConfigurationInfoLayout>
-      <AdministrationLoadingStatus className="tw:relative">
-        <AdministrationSkeleton className="tw:absolute tw:inset-0 tw:rounded-xl" />
-        <div className="tw:invisible" inert>
+      <AdministrationLoadingStatus>
+        <div className="tw:[&_input]:text-transparent! tw:[&_textarea]:text-transparent!" aria-hidden="true" inert>
           <ServerConfigurationInfoFields>
             {serverConfigurationService.serverInfoContainer.get().map(({ id, getLoadingSlot }) => (
               <Fragment key={id}>{getLoadingSlot?.()}</Fragment>

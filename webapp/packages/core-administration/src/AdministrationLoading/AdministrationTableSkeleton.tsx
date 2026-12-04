@@ -14,7 +14,19 @@ export function AdministrationTableSkeleton(): React.JSX.Element {
   return (
     <AdministrationLoadingStatus className="tw:flex tw:h-full tw:flex-1 tw:min-h-0 tw:min-w-0">
       <AdministrationTable>
-        <AdministrationSkeleton className="tw:size-full tw:min-h-40" />
+        <div
+          className="tw:grid tw:h-11 tw:grid-cols-2 tw:items-center tw:gap-6 tw:border-b tw:border-(--theme-background) tw:bg-(--theme-sub-secondary) tw:px-3"
+          aria-hidden="true"
+        >
+          <AdministrationSkeleton className="tw:h-2.5 tw:w-20 tw:max-w-full" />
+          <AdministrationSkeleton className="tw:h-2.5 tw:w-24 tw:max-w-full" />
+        </div>
+        <div className="tw:flex tw:h-11 tw:items-center tw:border-b tw:border-(--theme-background) tw:px-3" aria-hidden="true">
+          <AdministrationSkeleton className="tw:h-2.5 tw:w-40 tw:opacity-60" />
+        </div>
+        <div className="tw:flex tw:h-11 tw:items-center tw:border-b tw:border-(--theme-background) tw:px-3" aria-hidden="true">
+          <AdministrationSkeleton className="tw:h-2.5 tw:w-28 tw:opacity-60" />
+        </div>
       </AdministrationTable>
     </AdministrationLoadingStatus>
   );

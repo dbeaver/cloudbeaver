@@ -9,19 +9,23 @@
 import { observer } from 'mobx-react-lite';
 
 import { AuthRolesResource } from '@cloudbeaver/core-authentication';
-import { useResource } from '@cloudbeaver/core-blocks';
+import { useAutoLoad, useResource } from '@cloudbeaver/core-blocks';
+import { useService } from '@cloudbeaver/core-di';
 import { Spinner } from '@dbeaver/ui-kit';
 
+import { AdministrationUsersManagementService } from '../../../AdministrationUsersManagementService.js';
 import type { useUsersTable } from './useUsersTable.js';
 import { UsersTable } from './UsersTable.js';
 
 interface Props {
   table: ReturnType<typeof useUsersTable>;
-  isManageable: boolean;
 }
 
-export const UsersTableContent = observer<Props>(function UsersTableContent({ table, isManageable }) {
+export const UsersTableContent = observer<Props>(function UsersTableContent({ table }) {
+  const administrationUsersManagementService = useService(AdministrationUsersManagementService);
   const authRolesResource = useResource(UsersTableContent, AuthRolesResource, undefined);
+  useAutoLoad(UsersTableContent, administrationUsersManagementService.loaders);
+  const isManageable = !administrationUsersManagementService.externalUserProviderEnabled;
   const displayAuthRole = authRolesResource.data.length > 0;
 
   return (

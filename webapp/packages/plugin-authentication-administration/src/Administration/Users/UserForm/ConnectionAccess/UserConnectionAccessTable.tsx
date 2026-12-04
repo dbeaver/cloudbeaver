@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { withAdministrationLoading } from '@cloudbeaver/core-administration/loading';
+import { withAdministrationLoading } from '@cloudbeaver/core-administration';
 import { observer } from 'mobx-react-lite';
 
 import { Alert, StaticImage, useAutoLoad, useResource, useTranslate } from '@cloudbeaver/core-blocks';

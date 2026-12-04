@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { type ComponentType, type ReactNode } from 'react';
+import { createElement, type ComponentType, type ReactNode } from 'react';
 
 import { Loader } from '@cloudbeaver/core-blocks';
 
@@ -15,10 +15,7 @@ export function withAdministrationLoading<P extends object>(
   Component: ComponentType<P>,
 ): React.FC<P> {
   return function AdministrationLoading(props) {
-    return (
-      <Loader fallback={typeof fallback === 'function' ? fallback(props) : fallback} suspense>
-        <Component {...props} />
-      </Loader>
-    );
+    const loadingSlot = typeof fallback === 'function' ? fallback(props) : fallback;
+    return createElement(Loader, { fallback: loadingSlot, suspense: true }, createElement(Component, props));
   };
 }

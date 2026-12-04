@@ -8,7 +8,7 @@
 import { observer } from 'mobx-react-lite';
 import type { ReactNode } from 'react';
 
-import { AdministrationFormLoading, AdministrationFormSkeleton } from '@cloudbeaver/core-administration/loading';
+import { AdministrationFormLoading, AdministrationFormSkeleton } from '@cloudbeaver/core-administration';
 
 import { Alert, Button, Container, Form, s, StatusMessage, useForm, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
@@ -16,7 +16,7 @@ import { ENotificationType, NotificationService } from '@cloudbeaver/core-events
 import { EAdminPermission, ServerConfigResource } from '@cloudbeaver/core-root';
 import { FormMode, TabList, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
 import { getFirstException } from '@cloudbeaver/core-utils';
-import { GrantManagementTableSkeleton } from '@cloudbeaver/plugin-data-grid/loading';
+import { GrantManagementTableSkeleton } from '@cloudbeaver/plugin-data-grid';
 
 import { ConnectionAccessPlaceholder } from '../../shared/ConnectionAccessPlaceholder.js';
 import { getTeamOptionsFormPart } from './Options/getTeamOptionsFormPart.js';

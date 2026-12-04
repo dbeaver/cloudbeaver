@@ -8,7 +8,7 @@
 
 import { observer } from 'mobx-react-lite';
 
-import { AdministrationFormLoading, AdministrationFormSkeleton } from '@cloudbeaver/core-administration/loading';
+import { AdministrationFormLoading, AdministrationFormSkeleton } from '@cloudbeaver/core-administration';
 import { useService } from '@cloudbeaver/core-di';
 
 import { AIProfileFormService } from './AIProfileFormService.js';

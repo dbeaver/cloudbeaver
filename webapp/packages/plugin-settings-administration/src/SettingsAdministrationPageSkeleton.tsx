@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { AdministrationPageSkeleton, AdministrationSkeleton } from '@cloudbeaver/core-administration/loading';
+import { AdministrationPageSkeleton, AdministrationSkeleton } from '@cloudbeaver/core-administration';
 
 import { SettingsAdministrationContentSkeleton } from './SettingsAdministrationContentSkeleton.js';
 

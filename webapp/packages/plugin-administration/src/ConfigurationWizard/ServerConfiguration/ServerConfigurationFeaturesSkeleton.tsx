@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { AdministrationLoadingStatus, AdministrationSkeleton } from '@cloudbeaver/core-administration/loading';
+import { AdministrationLoadingStatus, AdministrationSkeleton } from '@cloudbeaver/core-administration';
 
 export function ServerConfigurationFeaturesSkeleton(): React.JSX.Element {
   return (

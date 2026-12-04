@@ -8,12 +8,14 @@
 
 import type { ReactNode } from 'react';
 
-import { AdministrationPageSkeleton } from '@cloudbeaver/core-administration/loading';
+import { AdministrationPageSkeleton } from '@cloudbeaver/core-administration';
+
+import { AdministrationNavigationSkeleton } from '../Administration/AdministrationNavigationSkeleton.js';
 
 export function AdministrationScreenSkeleton({ contentSlot }: { contentSlot?: ReactNode }): React.JSX.Element {
   return (
     <div className="tw:flex tw:flex-1 tw:min-h-0 tw:min-w-0">
-      <div aria-hidden="true" className="tw:w-60 tw:shrink-0 tw:border-e tw:border-(--theme-background)" />
+      <AdministrationNavigationSkeleton />
       {contentSlot ?? <AdministrationPageSkeleton />}
     </div>
   );

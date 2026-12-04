@@ -12,8 +12,7 @@
   "license": "Apache-2.0",
   "exports": {
     ".": "./lib/index.js",
-    "./module": "./lib/module.js",
-    "./loading": "./lib/AdministrationLoading/index.js"
+    "./module": "./lib/module.js"
   },
   "scripts": {
     "build": "tsc -b",

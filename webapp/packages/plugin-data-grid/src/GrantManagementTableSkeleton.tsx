@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { AdministrationTableSkeleton } from '@cloudbeaver/core-administration/loading';
+import { AdministrationTableSkeleton } from '@cloudbeaver/core-administration';
 
 import { GrantManagementTableLayout } from './GrantManagementTableLayout.js';
 

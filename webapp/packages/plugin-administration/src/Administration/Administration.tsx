@@ -13,8 +13,9 @@ import {
   AdministrationScreenService,
   filterOnlyActive,
   type IAdministrationItemRoute,
+  AdministrationLoadingStatus,
+  AdministrationPageSkeleton,
 } from '@cloudbeaver/core-administration';
-import { AdministrationLoadingStatus, AdministrationPageSkeleton } from '@cloudbeaver/core-administration/loading';
 import { Loader, s, SContext, SlideDialog, type StyleRegistry, ToolsActionStyles, ToolsPanelStyles, useS } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { OptionsPanelService, TabList, TabListStyles, TabsState, VerticalTabsStyleRegistry } from '@cloudbeaver/core-ui';
@@ -24,6 +25,7 @@ import { SupportService } from '@cloudbeaver/core-support';
 
 import { AdministrationCaptureViewContext } from './AdministrationCaptureViewContext.js';
 import { AdministrationItemResources } from './AdministrationItemResources.js';
+import { AdministrationNavigationSkeleton } from './AdministrationNavigationSkeleton.js';
 import { AdministrationViewService } from './AdministrationViewService.js';
 import { DrawerItem } from './DrawerItem.js';
 import { ItemContent } from './ItemContent.js';
@@ -94,35 +96,46 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
     optionsPanelService.close();
   }
 
-  const itemResources = <AdministrationItemResources loaders={loaders} />;
   const SupportInstruction = supportService.supportInstruction?.();
+  const navigationLoading = <AdministrationNavigationSkeleton />;
+  const navigation = (
+    <SContext registry={tabsRegistry}>
+      <TabList aria-label="Administration items" data-dialog-persistent-element vertical>
+        {visibleItems.map(item => (
+          <DrawerItem
+            key={item.name}
+            item={item}
+            configurationWizard={configurationWizard}
+            disabled={!!(onlyActiveItem && onlyActiveItem.filterOnlyActive?.(configurationWizard, item) !== true)}
+            onSelect={onItemSelect}
+          />
+        ))}
+
+        {!configurationWizard && SupportInstruction && (
+          <div className="tw:mt-auto tw:p-2">
+            <Suspense fallback={<div className="tw:h-8" aria-hidden="true" />}>
+              <SupportInstruction />
+            </Suspense>
+          </div>
+        )}
+      </TabList>
+    </SContext>
+  );
 
   return (
     <CaptureView view={administrationViewService} className={s(styles, { captureView: true })}>
       <AdministrationCaptureViewContext />
-      {configurationWizard ? itemResources : <Suspense fallback={null}>{itemResources}</Suspense>}
+      {configurationWizard && <AdministrationItemResources loaders={loaders} />}
       <TabsState currentTabId={activeScreen?.item} localState={administrationScreenService.itemState} orientation="vertical">
-        <SContext registry={tabsRegistry}>
-          <TabList aria-label="Administration items" data-dialog-persistent-element vertical>
-            {visibleItems.map(item => (
-              <DrawerItem
-                key={item.name}
-                item={item}
-                configurationWizard={configurationWizard}
-                disabled={!!(onlyActiveItem && onlyActiveItem.filterOnlyActive?.(configurationWizard, item) !== true)}
-                onSelect={onItemSelect}
-              />
-            ))}
-
-            {!configurationWizard && SupportInstruction && (
-              <div className="tw:mt-auto tw:p-2">
-                <Suspense fallback={<div className="tw:h-8" aria-hidden="true" />}>
-                  <SupportInstruction />
-                </Suspense>
-              </div>
-            )}
-          </TabList>
-        </SContext>
+        {configurationWizard ? (
+          navigation
+        ) : (
+          <Suspense fallback={navigationLoading}>
+            <AdministrationItemResources loaders={loaders} fallback={navigationLoading}>
+              {navigation}
+            </AdministrationItemResources>
+          </Suspense>
+        )}
         <div ref={contentRef} className={s(styles, { contentContainer: true })}>
           {children}
           <SContext registry={adminPageRegistry}>

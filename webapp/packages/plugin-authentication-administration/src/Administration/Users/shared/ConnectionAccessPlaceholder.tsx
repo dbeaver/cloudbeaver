@@ -7,7 +7,7 @@
  */
 
 import { Alert, Translate } from '@cloudbeaver/core-blocks';
-import { GrantManagementTableSkeleton } from '@cloudbeaver/plugin-data-grid/loading';
+import { GrantManagementTableSkeleton } from '@cloudbeaver/plugin-data-grid';
 
 export function ConnectionAccessPlaceholder({ fullAccess }: { fullAccess: boolean }): React.JSX.Element {
   if (!fullAccess) {

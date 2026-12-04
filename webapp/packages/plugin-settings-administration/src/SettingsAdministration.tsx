@@ -5,10 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { AdministrationFormLoading } from '@cloudbeaver/core-administration/loading';
-import { observer } from 'mobx-react-lite';
-
 import {
+  AdministrationFormLoading,
   AdministrationPageContent,
   AdministrationPageHeader,
   AdministrationPageLayout,
@@ -16,6 +14,8 @@ import {
   AdministrationPageTitle,
   type AdministrationItemContentProps,
 } from '@cloudbeaver/core-administration';
+import { observer } from 'mobx-react-lite';
+
 import { Button, Form, useForm, useTranslate, getComputed, TextPlaceholder } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
@@ -79,7 +79,7 @@ export const SettingsAdministration = observer<AdministrationItemContentProps>(f
   );
 
   return (
-    <AdministrationPageLayout data-app-loading-ready={!configurationWizard || undefined}>
+    <AdministrationPageLayout>
       <TabsState container={settingsAdministrationService.tabsContainer} currentTabId={tabId} onChange={handleTabChange}>
         <Form context={form} contents>
           <AdministrationPageHeader

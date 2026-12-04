@@ -6,20 +6,21 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { AdministrationPageSkeleton } from '@cloudbeaver/core-administration/loading';
-
-import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
+import { AdministrationPageContent, AdministrationPageLayout, AdministrationPageNavigation } from '@cloudbeaver/core-administration';
 
 import { ServerConfigurationInfoSkeleton } from './ServerConfigurationInfoSkeleton.js';
+import { ServerConfigurationPageHeader } from './ServerConfigurationPageHeader.js';
 
 export function ServerConfigurationPageSkeleton(): React.JSX.Element {
   return (
-    <AdministrationPageSkeleton
-      titleToken="administration_configuration_wizard_configuration"
-      docLink={WEBSITE_LINKS.SERVER_CONFIGURATION_DOCUMENTATION_PAGE}
-      navigationSlot={<div aria-hidden="true" className="tw:h-[45px]" />}
-    >
-      <ServerConfigurationInfoSkeleton />
-    </AdministrationPageSkeleton>
+    <AdministrationPageLayout>
+      <ServerConfigurationPageHeader />
+      <AdministrationPageNavigation>
+        <div className="tw:h-11" aria-hidden="true" />
+      </AdministrationPageNavigation>
+      <AdministrationPageContent>
+        <ServerConfigurationInfoSkeleton />
+      </AdministrationPageContent>
+    </AdministrationPageLayout>
   );
 }
