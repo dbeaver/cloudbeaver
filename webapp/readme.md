@@ -132,8 +132,9 @@ check its [migration guide](https://vite.dev/guide/migration) and preserve these
   `{STATIC_CONTENT}` for the server. Keep `base: './'` so generated asset URLs also
   work when the application is served below a path prefix.
 - `manualChunks` uses Rolldown's `$initial` tag to group modules reached through
-  static imports from an HTML entry. Dynamic imports use separate groups. GIS
-  has its own chunk, and translations are grouped by language.
+  static imports from the main HTML entry. Rolldown handles the secondary
+  entries and their dependencies. Large lazy features use separate chunks for
+  modules reached through a single dynamic entry. Translations are grouped by language.
   The English fallback loads with the application because every
   locale uses it. Compare the HTML entry's static imports and the requests made
   by the running app, including the SSO pages.

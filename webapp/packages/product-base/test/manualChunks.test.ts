@@ -14,21 +14,21 @@ import { build, type Manifest } from 'vite';
 import { manualChunks } from '../lib/manualChunks.js';
 
 const main = 'packages/product-test/index.html';
-const sso = 'packages/product-test/sso.html';
-const ssoError = 'packages/product-test/ssoError.html';
+const complete = 'packages/product-test/complete.html';
+const failed = 'packages/product-test/failed.html';
 const fixture = {
   [main]: '<script type="module" src="./main.js"></script>',
-  [sso]: '<script type="module" src="./sso.ts"></script>',
-  [ssoError]: '<script type="module" src="./ssoError.ts"></script>',
-  'packages/product-test/sso.ts': 'import "../plugin-sso/lib/callback.js"; console.log("SSO success");',
-  'packages/product-test/ssoError.ts': 'import "../plugin-sso/lib/callback.js"; console.log("SSO error");',
-  'packages/plugin-sso/lib/callback.js': 'console.log("SSO callback");',
+  [complete]: '<script type="module" src="./complete.js"></script>',
+  [failed]: '<script type="module" src="./failed.js"></script>',
+  'packages/product-test/complete.js': 'import "../plugin-companion/lib/callback.js"; console.log("Success");',
+  'packages/product-test/failed.js': 'import "../plugin-companion/lib/callback.js"; console.log("Failure");',
+  'packages/plugin-companion/lib/callback.js': 'console.log("Callback");',
   'packages/product-test/main.js': `
     import { start } from '../core-test/lib/start.js';
     import english from '../core-test/lib/locales/en.js';
     console.log(start, english);
     globalThis.openPanel = () => import('../plugin-test/lib/panel.js');
-    globalThis.openMap = () => import('../plugin-gis-viewer/lib/GISViewer.js');
+    globalThis.openFeature = () => import('../plugin-feature/lib/viewer.js');
     globalThis.moreEnglish = () => import('../plugin-test/lib/locales/en.js');
     globalThis.german = () => import('../core-test/lib/locales/de.js');
   `,
@@ -42,7 +42,12 @@ const fixture = {
     import { feature } from '../../core-test/lib/feature.js';
     export const panel = () => start + feature;
   `,
-  'packages/plugin-gis-viewer/lib/GISViewer.js': 'export const map = "GIS";',
+  'packages/plugin-feature/lib/viewer.js': `
+    import { feature } from '../../core-test/lib/feature.js';
+    import { payload } from './payload.js';
+    export const viewer = () => payload + feature;
+  `,
+  'packages/plugin-feature/lib/payload.js': `export const payload = '${'x'.repeat(256 * 1024)}';`,
 };
 
 let root: string | undefined;
@@ -65,7 +70,7 @@ before(async () => {
     build: {
       manifest: true,
       rolldownOptions: {
-        input: { main: join(root, main), sso: join(root, sso), ssoError: join(root, ssoError) },
+        input: { main: join(root, main), complete: join(root, complete), failed: join(root, failed) },
       },
     },
   });
@@ -102,14 +107,18 @@ test('keeps dependencies behind a dynamic import out of the initial graph', () =
   const panel = [...staticFiles('packages/plugin-test/lib/panel.js')].join('\n');
   assert.match(panel, /^assets\/core-async-/m);
   assert.match(panel, /^assets\/plugins-async-/m);
+  assert.doesNotMatch(panel, /^assets\/feature-/m);
+
+  const viewer = manifest['packages/plugin-feature/lib/viewer.js'];
+  assert.match(viewer.file, /^assets\/feature-/);
+  assert.doesNotMatch(startup, /^assets\/feature-/m);
 });
 
-test('uses dedicated GIS and language chunks ahead of generic groups', async () => {
+test('groups translations by language', async () => {
   const startup = [...staticFiles(main)].join('\n');
   assert.match(startup, /^assets\/locales\/en-/m);
-  assert.doesNotMatch(startup, /^assets\/(?:gis-|locales\/de-)/m);
+  assert.doesNotMatch(startup, /^assets\/locales\/de-/m);
 
-  assert.match(manifest['packages/plugin-gis-viewer/lib/GISViewer.js'].file, /^assets\/gis-/);
   assert.match(manifest['packages/core-test/lib/locales/de.js'].file, /^assets\/locales\/de-/);
 
   const english = Object.values(manifest).filter(chunk => chunk.file.startsWith('assets/locales/en-'));
@@ -122,11 +131,11 @@ test('uses dedicated GIS and language chunks ahead of generic groups', async () 
   assert.match(translations, /plugin English/);
 });
 
-test('keeps both SSO pages outside the application chunks', () => {
+test('keeps secondary entries outside the application chunks', () => {
   const application = staticFiles(main);
   const buildRuntime = /^assets\/(?:modulepreload-polyfill|rolldown-runtime)-/;
 
-  for (const entry of [sso, ssoError]) {
+  for (const entry of [complete, failed]) {
     const sharedFiles = [...staticFiles(entry)].filter(file => application.has(file) && !buildRuntime.test(file));
     assert.deepEqual(sharedFiles, []);
   }
