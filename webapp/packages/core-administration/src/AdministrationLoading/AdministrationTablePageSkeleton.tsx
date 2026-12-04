@@ -8,10 +8,9 @@
 
 import type { PropsWithChildren, ReactNode } from 'react';
 
-import { Button, Translate } from '@cloudbeaver/core-blocks';
-
 import { AdministrationPageSkeleton } from './AdministrationPageSkeleton.js';
 import { AdministrationSkeleton } from './AdministrationSkeleton.js';
+import { AdministrationTableActionsSkeleton } from './AdministrationTableActionsSkeleton.js';
 import { AdministrationTableSkeleton } from './AdministrationTableSkeleton.js';
 
 interface Props extends PropsWithChildren {
@@ -36,32 +35,5 @@ export function AdministrationTablePageSkeleton({ titleToken, docLink, createAct
       </div>
       <AdministrationTableSkeleton />
     </AdministrationPageSkeleton>
-  );
-}
-
-export function AdministrationTableActionsSkeleton({
-  createActionToken,
-  deleteAction,
-}: {
-  createActionToken: string;
-  deleteAction?: boolean;
-}): React.JSX.Element {
-  return (
-    <>
-      {deleteAction && (
-        <span className="tw:relative" aria-hidden="true">
-          <Button className="tw:invisible" variant="secondary" icon="trash" iconPlacement="start" viewBox="0 0 24 24" disabled>
-            <Translate token="ui_delete" />
-          </Button>
-          <AdministrationSkeleton className="tw:absolute tw:inset-0" />
-        </span>
-      )}
-      <span className="tw:relative" aria-hidden="true">
-        <Button className="tw:invisible" variant="primary" disabled>
-          <Translate token={createActionToken} />
-        </Button>
-        <AdministrationSkeleton className="tw:absolute tw:inset-0" />
-      </span>
-    </>
   );
 }
