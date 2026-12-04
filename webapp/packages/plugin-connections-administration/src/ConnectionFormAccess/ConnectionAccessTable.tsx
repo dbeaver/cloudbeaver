@@ -23,7 +23,8 @@ import {
   type TeamInfo,
 } from '@cloudbeaver/core-authentication';
 import { ConnectionInfoOriginResource, ConnectionInfoResource, createConnectionParam, isCloudConnection } from '@cloudbeaver/core-connections';
-import { GrantManagementTable, GrantManagementTableSkeleton, type IGrantManagementTableColumn } from '@cloudbeaver/plugin-data-grid';
+import { GrantManagementTable, type IGrantManagementTableColumn } from '@cloudbeaver/plugin-data-grid';
+import { GrantManagementTableSkeleton } from '@cloudbeaver/plugin-data-grid/loading';
 
 import { getConnectionFormAccessPart } from './getConnectionFormAccessPart.js';
 

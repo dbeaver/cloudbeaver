@@ -16,7 +16,7 @@ import { ENotificationType, NotificationService } from '@cloudbeaver/core-events
 import { EAdminPermission, ServerConfigResource } from '@cloudbeaver/core-root';
 import { FormMode, TabList, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
 import { getFirstException } from '@cloudbeaver/core-utils';
-import { GrantManagementTableSkeleton } from '@cloudbeaver/plugin-data-grid';
+import { GrantManagementTableSkeleton } from '@cloudbeaver/plugin-data-grid/loading';
 
 import { ConnectionAccessPlaceholder } from '../../shared/ConnectionAccessPlaceholder.js';
 import { getTeamOptionsFormPart } from './Options/getTeamOptionsFormPart.js';

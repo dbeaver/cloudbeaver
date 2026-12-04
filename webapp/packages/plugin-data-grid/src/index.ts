@@ -32,7 +32,6 @@ export {
 } from '@dbeaver/react-data-grid';
 
 export { GrantManagementTable } from './GrantManagementTableLazy.js';
-export { GrantManagementTableSkeleton } from './GrantManagementTableSkeleton.js';
 export { TableRowSelect } from './TableRowSelectLazy.js';
 export { useTableSelection } from './useTableSelection.js';
 export { useCellCopy } from './useCellCopy.js';
