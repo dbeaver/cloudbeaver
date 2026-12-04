@@ -38,22 +38,26 @@ export function AdministrationTableSkeleton({
 }: Props): React.JSX.Element {
   const displayedColumns = selection ? [SELECTION_COLUMN, ...columns] : columns;
   const gridTemplateColumns = displayedColumns
-    .map(({ width, minWidth = 26 }) => {
+    .map(({ width }) => {
       if (typeof width === 'number') {
         return `${width}px`;
       }
 
-      return !width || width === 'auto' ? `minmax(${minWidth}px, auto)` : width;
+      return !width || width === 'auto' ? 'minmax(min-content, auto)' : width;
     })
     .join(' ');
 
   return (
-    <AdministrationLoadingStatus className="tw:flex tw:h-full tw:flex-1 tw:min-h-0">
+    <AdministrationLoadingStatus className="tw:flex tw:h-full tw:flex-1 tw:min-h-0 tw:min-w-0">
       <AdministrationTable>
         <div aria-hidden="true" className="tw:grid" style={{ gridTemplateColumns }}>
           <div className="tw:col-span-full tw:grid tw:grid-cols-subgrid tw:bg-(--theme-sub-secondary)" style={{ height: headerHeight }}>
-            {displayedColumns.map(({ key, label }) => (
-              <div key={key} className="tw:relative tw:flex tw:items-center tw:overflow-hidden tw:px-3">
+            {displayedColumns.map(({ key, label, width, minWidth = 26 }) => (
+              <div
+                key={key}
+                className="tw:relative tw:flex tw:items-center tw:overflow-hidden tw:px-3"
+                style={{ minWidth: width === undefined || width === 'auto' ? minWidth : undefined }}
+              >
                 {label && (
                   <span className="tw:invisible tw:shrink-0 tw:text-sm tw:font-semibold tw:whitespace-nowrap">
                     <Translate token={label} />
