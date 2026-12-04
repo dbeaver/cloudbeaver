@@ -32,7 +32,7 @@ export const ItemContent = observer<Props>(function ItemContent({ activeScreen, 
   }
 
   if (administrationItemService.itemActivating) {
-    return <Loader />;
+    return configurationWizard ? <Loader /> : null;
   }
 
   if (activeScreen.sub) {
@@ -42,7 +42,7 @@ export const ItemContent = observer<Props>(function ItemContent({ activeScreen, 
       const Component = sub.getComponent ? sub.getComponent() : item.getContentComponent();
 
       return (
-        <TabPanel tabId={activeScreen.item} contents>
+        <TabPanel tabId={activeScreen.item} loadingSlot={configurationWizard ? undefined : null} contents>
           <Component item={item} sub={sub} param={activeScreen.param} configurationWizard={configurationWizard} />
         </TabPanel>
       );
@@ -52,7 +52,7 @@ export const ItemContent = observer<Props>(function ItemContent({ activeScreen, 
   const Component = item.getContentComponent();
 
   return (
-    <TabPanel tabId={activeScreen.item} contents>
+    <TabPanel tabId={activeScreen.item} loadingSlot={configurationWizard ? undefined : null} contents>
       <Component item={item} configurationWizard={configurationWizard} />
     </TabPanel>
   );

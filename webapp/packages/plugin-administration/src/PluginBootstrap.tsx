@@ -17,6 +17,8 @@ import { TOP_NAV_BAR_SETTINGS_MENU } from '@cloudbeaver/plugin-settings-menu';
 
 import { AdministrationTopAppBarService } from './AdministrationScreen/AdministrationTopAppBar/AdministrationTopAppBarService.js';
 import { ServerConfigurationConfigurationService } from './ConfigurationWizard/ServerConfiguration/ServerConfigurationConfigurationService.js';
+import { ServerConfigurationInfoSkeleton } from './ConfigurationWizard/ServerConfiguration/ServerConfigurationInfoSkeleton.js';
+import { ServerConfigurationSecuritySkeleton } from './ConfigurationWizard/ServerConfiguration/ServerConfigurationSecuritySkeleton.js';
 import { ServerConfigurationFormService } from './ConfigurationWizard/ServerConfiguration/ServerConfigurationFormService.js';
 
 const AdministrationMenu = lazy(() => import('./AdministrationMenu/AdministrationMenu.js').then(m => ({ default: m.AdministrationMenu })));
@@ -86,6 +88,7 @@ export class PluginBootstrap extends Bootstrap {
       name: 'administration_configuration_wizard_configuration_server_info',
       order: 0,
       panel: () => ServerConfigurationInfoPanel,
+      options: { getLoadingSlot: () => <ServerConfigurationInfoSkeleton /> },
     });
 
     this.serverConfigurationFormService.parts.add({
@@ -93,6 +96,7 @@ export class PluginBootstrap extends Bootstrap {
       name: 'administration_configuration_wizard_configuration_security',
       order: 3,
       panel: () => ServerConfigurationSecurityPanel,
+      options: { getLoadingSlot: () => <ServerConfigurationSecuritySkeleton /> },
     });
 
     this.serverConfigurationConfigurationService.register();

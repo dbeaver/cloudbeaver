@@ -31,7 +31,7 @@ export const ProductInfoPage: AdministrationItemContentComponent = observer(func
   }
 
   return (
-    <AdministrationPageLayout>
+    <AdministrationPageLayout className="tw:grid-rows-[minmax(58px,auto)_auto_minmax(0,1fr)]">
       <TabsState
         currentTabId={sub?.name}
         item={item}
@@ -43,7 +43,7 @@ export const ProductInfoPage: AdministrationItemContentComponent = observer(func
         <AdministrationPageNavigation>
           <AdministrationTabList aria-label={translate('administration_settings_menu_title')} />
         </AdministrationPageNavigation>
-        <TabPanelList contents />
+        <TabPanelList getLoadingSlot={() => null} contents />
       </TabsState>
     </AdministrationPageLayout>
   );

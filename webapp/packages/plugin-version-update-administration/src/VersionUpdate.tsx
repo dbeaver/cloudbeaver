@@ -5,14 +5,16 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
-
 import {
+  AdministrationLoadingStatus,
+  AdministrationSkeleton,
   AdministrationPageContent,
   AdministrationPageHeader,
   AdministrationPageTitle,
   type AdministrationItemContentProps,
 } from '@cloudbeaver/core-administration';
+import { observer } from 'mobx-react-lite';
+
 import { s, useResource, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
@@ -28,7 +30,7 @@ export const VersionUpdate: TabContainerPanelComponent<AdministrationItemContent
   const translate = useTranslate();
   const style = useS(styles);
   const versionUpdateService = useService(VersionUpdateService);
-  useResource(VersionUpdate, VersionResource, CachedMapAllKey, {
+  const versionsLoader = useResource(VersionUpdate, VersionResource, CachedMapAllKey, {
     silent: true,
   });
 
@@ -43,15 +45,21 @@ export const VersionUpdate: TabContainerPanelComponent<AdministrationItemContent
         </AdministrationPageTitle>
       </AdministrationPageHeader>
       <AdministrationPageContent>
-        <div className={s(style, { content: true })}>
-          <VersionChecker />
-          {versions.length > 0 && (
-            <>
-              {GeneralInstructions && <GeneralInstructions />}
-              <VersionSelector versions={versions} />
-            </>
-          )}
-        </div>
+        {!versionsLoader.isLoaded() && !versionsLoader.isError() ? (
+          <AdministrationLoadingStatus className={s(style, { content: true })}>
+            <AdministrationSkeleton className="tw:h-16 tw:w-full" />
+          </AdministrationLoadingStatus>
+        ) : (
+          <div className={s(style, { content: true })}>
+            <VersionChecker />
+            {versions.length > 0 && (
+              <>
+                {GeneralInstructions && <GeneralInstructions />}
+                <VersionSelector versions={versions} />
+              </>
+            )}
+          </div>
+        )}
       </AdministrationPageContent>
     </>
   );

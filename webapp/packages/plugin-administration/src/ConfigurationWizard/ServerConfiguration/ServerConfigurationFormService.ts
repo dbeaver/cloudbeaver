@@ -15,7 +15,7 @@ export type ServerConfigurationFormProps = IFormProps<null> & {
 };
 
 @injectable(() => [LocalizationService, NotificationService])
-export class ServerConfigurationFormService extends FormBaseService<null, ServerConfigurationFormProps> {
+export class ServerConfigurationFormService extends FormBaseService<null, ServerConfigurationFormProps, { getLoadingSlot: () => React.ReactNode }> {
   constructor(localizationService: LocalizationService, notificationService: NotificationService) {
     super(localizationService, notificationService, 'Server Configuration form');
   }

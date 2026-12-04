@@ -36,6 +36,7 @@ export * from './getPathParts.js';
 export * from './isIp.js';
 export * from './GlobalConstants.js';
 export * from './ILoadableState.js';
+export * from './getLoaderState.js';
 export * from './errorOf.js';
 export * from './isArraysEqual.js';
 export * from './isPrimitive.js';

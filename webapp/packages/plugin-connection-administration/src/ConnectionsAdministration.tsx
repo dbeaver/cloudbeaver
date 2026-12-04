@@ -55,7 +55,7 @@ export const ConnectionsAdministration: AdministrationItemContentComponent = obs
         <AdministrationPageNavigation>
           <AdministrationTabList aria-label={translate('plugin_connection_administration_label')} childrenFirst />
         </AdministrationPageNavigation>
-        <TabPanelList contents />
+        <TabPanelList getLoadingSlot={() => null} contents />
       </TabsState>
     </AdministrationPageLayout>
   );

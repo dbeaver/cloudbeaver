@@ -8,6 +8,7 @@
 import type { TabStoreState } from '@dbeaver/ui-kit';
 
 export interface TabPanelProps {
+  loadingSlot?: React.ReactNode;
   tabId: string;
   contents?: boolean;
   className?: string;

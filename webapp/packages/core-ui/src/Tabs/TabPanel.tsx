@@ -19,7 +19,7 @@ import { useTabsValidation } from './useTabsValidation.js';
 import { useTabsState } from './useTabsState.js';
 import { useTabsStore } from './useTabsStore.js';
 
-export const TabPanel: React.FC<TabPanelProps> = observer(function TabPanel({ tabId, children, contents, className, lazy }) {
+export const TabPanel: React.FC<TabPanelProps> = observer(function TabPanel({ tabId, loadingSlot, children, contents, className, lazy }) {
   const tabContextState = useContext(TabsContext);
   const styles = useS(tabPanelStyles);
 
@@ -50,7 +50,9 @@ export const TabPanel: React.FC<TabPanelProps> = observer(function TabPanel({ ta
   return (
     <TabContext.Provider value={tabContext}>
       <BaseTabPanel ref={panelRef} tabId={tabId} className={s(styles, { tabPanel: true, contents }, className)}>
-        <Loader suspense>{renderChildren()}</Loader>
+        <Loader fallback={loadingSlot} suspense>
+          {renderChildren()}
+        </Loader>
       </BaseTabPanel>
     </TabContext.Provider>
   );

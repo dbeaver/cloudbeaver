@@ -24,6 +24,7 @@ interface Props {
   remount?: boolean;
   className?: string;
   fallback?: React.ReactElement;
+  suspenseFallback?: React.ReactNode;
   onClose?: () => any;
   onRefresh?: () => any;
 }
@@ -72,7 +73,7 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren<Props
   }
 
   override render(): React.ReactElement<any, any> | null {
-    const { root, inline, icon, children, className, onClose } = this.props;
+    const { root, inline, icon, children, className, onClose, suspenseFallback = <Spinner size="large" /> } = this.props;
 
     for (const errorData of this.state.exceptions) {
       if (this.props.simple) {
@@ -146,7 +147,7 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren<Props
 
     return (
       <ErrorContext.Provider value={this}>
-        <Suspense fallback={<Spinner size="large" />}>{children}</Suspense>
+        <Suspense fallback={suspenseFallback}>{children}</Suspense>
       </ErrorContext.Provider>
     );
   }

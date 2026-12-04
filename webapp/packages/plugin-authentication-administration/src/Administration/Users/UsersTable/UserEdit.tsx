@@ -1,23 +1,14 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
 
-import {
-  ColoredContainer,
-  ConfirmationDialog,
-  GroupBack,
-  GroupTitle,
-  Loader,
-  type TableItemExpandProps,
-  Text,
-  useExecutor,
-  useTranslate,
-} from '@cloudbeaver/core-blocks';
+import { AdministrationFormSkeleton } from '@cloudbeaver/core-administration';
+import { ConfirmationDialog, Loader, type TableItemExpandProps, useExecutor } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
@@ -25,10 +16,10 @@ import { FormMode } from '@cloudbeaver/core-ui';
 
 import { AdministrationUserForm } from '../UserForm/AdministrationUserForm.js';
 import { useAdministrationUserFormState } from './useAdministrationUserFormState.js';
+import { UserEditLayout } from './UserEditLayout.js';
 import { UsersTableOptionsPanelService } from './UsersTableOptionsPanelService.js';
 
 export const UserEdit = observer<TableItemExpandProps<string>>(function UserEdit({ item, onClose }) {
-  const translate = useTranslate();
   const usersTableOptionsPanelService = useService(UsersTableOptionsPanelService);
   const commonDialogService = useService(CommonDialogService);
   const state = useAdministrationUserFormState(item, state => state.setMode(FormMode.Edit));
@@ -54,18 +45,10 @@ export const UserEdit = observer<TableItemExpandProps<string>>(function UserEdit
   });
 
   return (
-    <ColoredContainer aria-label={translate('plugin_authentication_administration_user_form_edit_label')} vertical parent noWrap surface gap compact>
-      <GroupTitle header>
-        <GroupBack onClick={usersTableOptionsPanelService.close}>
-          <Text truncate>
-            {translate('ui_edit')}
-            {state.state.userId ? ` "${state.state.userId}"` : ''}
-          </Text>
-        </GroupBack>
-      </GroupTitle>
-      <Loader suspense>
+    <UserEditLayout userId={item} onClose={usersTableOptionsPanelService.close}>
+      <Loader fallback={<AdministrationFormSkeleton withActions />} suspense>
         <AdministrationUserForm state={state} onClose={onClose} />
       </Loader>
-    </ColoredContainer>
+    </UserEditLayout>
   );
 });

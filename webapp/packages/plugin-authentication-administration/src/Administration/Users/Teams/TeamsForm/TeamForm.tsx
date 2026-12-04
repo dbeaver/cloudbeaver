@@ -6,16 +6,28 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
+import type { ReactNode } from 'react';
 
-import { Button, Container, Form, s, StatusMessage, useForm, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { AdministrationFormLoading, AdministrationFormSkeleton } from '@cloudbeaver/core-administration';
+
+import { Alert, Button, Container, Form, s, StatusMessage, useForm, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { ENotificationType, NotificationService } from '@cloudbeaver/core-events';
+import { EAdminPermission, ServerConfigResource } from '@cloudbeaver/core-root';
 import { FormMode, TabList, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
 import { getFirstException } from '@cloudbeaver/core-utils';
+import { GrantManagementTableSkeleton } from '@cloudbeaver/plugin-data-grid';
 
+import { ConnectionAccessPlaceholder } from '../../shared/ConnectionAccessPlaceholder.js';
+import { getTeamOptionsFormPart } from './Options/getTeamOptionsFormPart.js';
 import style from './TeamForm.module.css';
 import { TeamsAdministrationFormService } from './TeamsAdministrationFormService.js';
 import type { TeamsAdministrationFormState } from './TeamsAdministrationFormState.js';
+
+const loadingSlots: Record<string, ReactNode> = {
+  options: <AdministrationFormSkeleton />,
+  'granted-users': <GrantManagementTableSkeleton />,
+};
 
 interface Props {
   state: TeamsAdministrationFormState;
@@ -26,6 +38,7 @@ interface Props {
 export const TeamForm = observer<Props>(function TeamForm({ state, onCancel, className }) {
   const styles = useS(style);
   const teamsAdministrationFormService = useService(TeamsAdministrationFormService);
+  const serverConfigResource = useService(ServerConfigResource);
   const notificationService = useService(NotificationService);
   const translate = useTranslate();
   const editing = state.mode === 'edit';
@@ -59,14 +72,28 @@ export const TeamForm = observer<Props>(function TeamForm({ state, onCancel, cla
     },
   });
 
+  function getTabLoadingSlot(tabId: string) {
+    const teamId = state.state.teamId;
+
+    if (tabId === 'granted-users' && teamId && teamId === serverConfigResource.data?.defaultUserTeam) {
+      return <Alert className="tw:h-max">{translate('plugin_authentication_administration_team_default_users_tooltip')}</Alert>;
+    }
+
+    if (tabId === 'granted-connections') {
+      return <ConnectionAccessPlaceholder fullAccess={getTeamOptionsFormPart(state).state.teamPermissions.includes(EAdminPermission.admin)} />;
+    }
+
+    return loadingSlots[tabId];
+  }
+
   return (
     <Form context={form} contents>
       <TabsState container={teamsAdministrationFormService.parts} formState={state}>
         <Container noWrap vertical>
           <Container className={s(styles, { topBar: true })} gap keepSize noWrap>
-            <Container fill>
+            <Container className="tw:min-w-0" fill>
               <StatusMessage exception={getFirstException(state.exception)} message={state.statusMessage} type={ENotificationType.Info} />
-              <TabList disabled={false} underline big />
+              <TabList className="tw:overflow-x-auto" disabled={false} underline big />
             </Container>
             <Container keepSize noWrap center gap compact>
               <Button type="button" disabled={state.isDisabled} variant="secondary" onClick={onCancel}>
@@ -78,7 +105,9 @@ export const TeamForm = observer<Props>(function TeamForm({ state, onCancel, cla
             </Container>
           </Container>
           <Container vertical>
-            <TabPanelList />
+            <AdministrationFormLoading fallback={loadingSlots['options']}>
+              <TabPanelList getLoadingSlot={getTabLoadingSlot} />
+            </AdministrationFormLoading>
           </Container>
         </Container>
       </TabsState>

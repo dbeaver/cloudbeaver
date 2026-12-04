@@ -5,9 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
-
 import {
+  AdministrationFormLoading,
   AdministrationPageContent,
   AdministrationPageHeader,
   AdministrationPageLayout,
@@ -15,12 +14,15 @@ import {
   AdministrationPageTitle,
   type AdministrationItemContentProps,
 } from '@cloudbeaver/core-administration';
+import { observer } from 'mobx-react-lite';
+
 import { Button, Form, useForm, useTranslate, getComputed, TextPlaceholder } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
 import { Settings } from '@cloudbeaver/plugin-settings-panel';
 import { TabList, TabsState, type ITabData } from '@cloudbeaver/core-ui';
+import { SettingsAdministrationContentSkeleton } from './SettingsAdministrationContentSkeleton.js';
 import { SettingsAdministrationService } from './SettingsAdministrationService.js';
 import { useState } from 'react';
 import { SettingsResolverService } from '@cloudbeaver/core-settings';
@@ -67,7 +69,14 @@ export const SettingsAdministration = observer<AdministrationItemContentProps>(f
     setTabId(tab.tabId);
   }
 
-  const hideSingleTab = settingsAdministrationService.tabsContainer.getDisplayed().length === 1;
+  const tabCount = settingsAdministrationService.tabsContainer.getDisplayed().length;
+  const hideSingleTab = tabCount === 1;
+
+  const settingsContent = settingsSource ? (
+    <Settings resolver={settingsResolverService} source={settingsSource} accessor={accessor} />
+  ) : (
+    <TextPlaceholder>{translate('plugin_settings_administration_no_settings')}</TextPlaceholder>
+  );
 
   return (
     <AdministrationPageLayout>
@@ -105,10 +114,12 @@ export const SettingsAdministration = observer<AdministrationItemContentProps>(f
             <TabList aria-label={translate('plugin_settings_administration_drawer_item_title')} underline />
           </AdministrationPageNavigation>
           <AdministrationPageContent>
-            {settingsSource ? (
-              <Settings resolver={settingsResolverService} source={settingsSource} accessor={accessor} />
+            {configurationWizard ? (
+              settingsContent
             ) : (
-              <TextPlaceholder>{translate('plugin_settings_administration_no_settings')}</TextPlaceholder>
+              <AdministrationFormLoading fallback={<SettingsAdministrationContentSkeleton />}>
+                {tabId === null && tabCount > 0 ? <SettingsAdministrationContentSkeleton /> : settingsContent}
+              </AdministrationFormLoading>
             )}
           </AdministrationPageContent>
         </Form>

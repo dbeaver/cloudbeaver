@@ -35,7 +35,7 @@ const ID_COLUMN = { key: 'id', label: 'administration_teams_team_id', width: ADM
 const NAME_COLUMN = { key: 'name', label: 'administration_teams_team_name' };
 const DESCRIPTION_COLUMN = { key: 'description', label: 'administration_teams_team_description' };
 
-const COLUMNS: IAdministrationTableColumn[] = [SELECT_COLUMN, ID_COLUMN, NAME_COLUMN, DESCRIPTION_COLUMN];
+export const TEAM_COLUMNS: IAdministrationTableColumn[] = [SELECT_COLUMN, ID_COLUMN, NAME_COLUMN, DESCRIPTION_COLUMN];
 
 export const TeamsTable = observer<Props>(function TeamsTable({ teams }) {
   const translate = useTranslate();
@@ -43,7 +43,7 @@ export const TeamsTable = observer<Props>(function TeamsTable({ teams }) {
   const cellCopy = useCellCopy();
   const teamsTableOptionsPanelService = useService(TeamsTableOptionsPanelService);
 
-  const columnsCount = useCreateGridReactiveValue(() => COLUMNS.length, null, [COLUMNS]);
+  const columnsCount = useCreateGridReactiveValue(() => TEAM_COLUMNS.length, null, [TEAM_COLUMNS]);
   const rowsCount = useCreateGridReactiveValue(
     () => teams.length,
     onValueChange => reaction(() => teams.length, onValueChange),
@@ -52,7 +52,7 @@ export const TeamsTable = observer<Props>(function TeamsTable({ teams }) {
 
   function getCell(rowIdx: number, colIdx: number) {
     const row = teams[rowIdx];
-    const column = COLUMNS[colIdx];
+    const column = TEAM_COLUMNS[colIdx];
 
     if (!row || !column) {
       return null;
@@ -89,13 +89,13 @@ export const TeamsTable = observer<Props>(function TeamsTable({ teams }) {
   }
 
   const cell = useCreateGridReactiveValue(getCell, (onValueChange, rowIdx, colIdx) => reaction(() => getCell(rowIdx, colIdx), onValueChange), [
-    COLUMNS,
+    TEAM_COLUMNS,
     teams,
     teamsTableOptionsPanelService,
   ]);
 
   function getHeaderText(colIdx: number) {
-    return translate(COLUMNS[colIdx]?.label) ?? '';
+    return translate(TEAM_COLUMNS[colIdx]?.label) ?? '';
   }
 
   function getHeaderElement(colIdx: number) {
@@ -109,11 +109,11 @@ export const TeamsTable = observer<Props>(function TeamsTable({ teams }) {
   const headerElement = useCreateGridReactiveValue(
     getHeaderElement,
     (onValueChange, colIdx) => reaction(() => getHeaderElement(colIdx), onValueChange),
-    [COLUMNS, translate],
+    [TEAM_COLUMNS, translate],
   );
 
   const headerText = useCreateGridReactiveValue(getHeaderText, (onValueChange, colIdx) => reaction(() => getHeaderText(colIdx), onValueChange), [
-    COLUMNS,
+    TEAM_COLUMNS,
     translate,
   ]);
 
@@ -125,7 +125,7 @@ export const TeamsTable = observer<Props>(function TeamsTable({ teams }) {
         getHeaderResizable={colIdx => colIdx > 0}
         getHeaderHeight={() => ADMINISTRATION_TABLE_DEFAULT_HEADER_HEIGHT}
         getRowHeight={() => ADMINISTRATION_TABLE_DEFAULT_ROW_HEIGHT}
-        getHeaderWidth={colIdx => COLUMNS[colIdx]?.width ?? 'auto'}
+        getHeaderWidth={colIdx => TEAM_COLUMNS[colIdx]?.width ?? 'auto'}
         getHeaderPinned={colIdx => colIdx <= 0}
         headerText={headerText}
         headerElement={headerElement}

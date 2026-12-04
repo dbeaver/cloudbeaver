@@ -51,6 +51,7 @@ export * from './Combobox/Combobox.js';
 export * from './Command/Command.js';
 export { Popover, usePopoverStore, type PopoverStore } from './Popover/Popover.js';
 export { SelectField, type ISelectFieldProps, type ISelectItem } from './Select/SelectField.js';
+export { Skeleton, type SkeletonProps } from './Skeleton/Skeleton.js';
 export { Spinner, type SpinnerProps } from './Spinner/Spinner.js';
 export { Switch, useSwitchContext, type SwitchProps } from './Switch/Switch.js';
 export { SwitchProvider, type SwitchProviderProps } from './Switch/SwitchProvider.js';

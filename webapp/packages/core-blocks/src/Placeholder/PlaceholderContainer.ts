@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -17,6 +17,7 @@ export interface PlaceholderElement<T extends Record<string, any> = Record<strin
   isHidden?: (props: T) => boolean;
   order?: number;
   getLoaders?: (props: T) => ILoadableState[];
+  getLoadingSlot?: () => React.ReactNode;
 }
 
 export class PlaceholderContainer<T extends Record<string, any> = Record<string, any>> {
@@ -31,20 +32,18 @@ export class PlaceholderContainer<T extends Record<string, any> = Record<string,
   }
 
   add(component: PlaceholderComponent<T>, order?: number, isHidden?: (props: T) => boolean, getLoaders?: (props: T) => ILoadableState[]): void {
-    const placeholder: PlaceholderElement<T> = {
-      id: uuid(),
-      component,
-      order,
-      isHidden,
-      getLoaders,
-    };
+    this.register({ component, order, isHidden, getLoaders });
+  }
 
-    if (order === undefined) {
+  register(registration: Omit<PlaceholderElement<T>, 'id'>): void {
+    const placeholder: PlaceholderElement<T> = { ...registration, id: uuid() };
+
+    if (placeholder.order === undefined) {
       this.placeholders.push(placeholder);
       return;
     }
 
-    this.placeholders.splice(this.findPosition(order), 0, placeholder);
+    this.placeholders.splice(this.findPosition(placeholder.order), 0, placeholder);
   }
 
   private findPosition(order: number) {

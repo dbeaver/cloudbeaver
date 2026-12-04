@@ -9,7 +9,14 @@
 import { observer } from 'mobx-react-lite';
 
 import { compareTeams, TeamsResource } from '@cloudbeaver/core-authentication';
-import { AdministrationPageHeader, AdministrationPageContent, AdministrationPageTitle } from '@cloudbeaver/core-administration';
+import {
+  AdministrationPageHeader,
+  AdministrationPageContent,
+  AdministrationPageTitle,
+  AdministrationTableActionsSkeleton,
+  AdministrationTablePageSkeleton,
+  withAdministrationLoading,
+} from '@cloudbeaver/core-administration';
 import { Filter, IconOrImage, Placeholder, s, ToolbarAction, ToolbarActions, useResource, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
@@ -24,11 +31,11 @@ import { useTeamsTableFilters } from './Filters/useTeamsTableFilters.js';
 import { TeamsTableContext } from './TeamsTableContext.js';
 import { useTeamsTable } from './useTeamsTable.js';
 
-export const TeamsPage = observer(function TeamsPage() {
+const TeamsPageContent = observer(function TeamsPageContent() {
   const translate = useTranslate();
   const styles = useS(style);
   const teamsAdministrationService = useService(TeamsAdministrationService);
-  const teamsLoader = useResource(TeamsPage, TeamsResource, CachedMapAllKey);
+  const teamsLoader = useResource(TeamsPageContent, TeamsResource, CachedMapAllKey);
   const teams = teamsLoader.data.filter(isDefined).sort(compareTeams);
   const filters = useTeamsTableFilters(teams);
   const selection = useTableSelection(filters.filteredTeams.map(team => team.teamId));
@@ -36,7 +43,10 @@ export const TeamsPage = observer(function TeamsPage() {
 
   return (
     <TeamsTableContext value={{ selection, table }}>
-      <AdministrationPageHeader actionsSlot={<Placeholder container={teamsAdministrationService.actions} />}>
+      <AdministrationPageHeader
+        actionsSlot={<Placeholder container={teamsAdministrationService.actions} />}
+        actionsLoadingSlot={<AdministrationTableActionsSkeleton createActionToken="administration_teams_create" deleteAction />}
+      >
         <AdministrationPageTitle docLink={WEBSITE_LINKS.TEAMS_DOCUMENTATION_PAGE}>
           {translate('administration_teams_tab_title')}
         </AdministrationPageTitle>
@@ -70,3 +80,12 @@ export const TeamsPage = observer(function TeamsPage() {
     </TeamsTableContext>
   );
 });
+
+export const TeamsPage = withAdministrationLoading(
+  <AdministrationTablePageSkeleton
+    titleToken="administration_teams_tab_title"
+    docLink={WEBSITE_LINKS.TEAMS_DOCUMENTATION_PAGE}
+    createActionToken="administration_teams_create"
+  />,
+  TeamsPageContent,
+);

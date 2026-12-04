@@ -8,6 +8,7 @@
 
 import { observer } from 'mobx-react-lite';
 
+import { AdministrationFormSkeleton } from '@cloudbeaver/core-administration';
 import { Button, Form, GroupBack, GroupTitle, StatusMessage, useForm, useTranslate, Text } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { ENotificationType, NotificationService } from '@cloudbeaver/core-events';
@@ -80,7 +81,7 @@ export const AIProfileFormPanel = observer<IAIProfileFormProps>(function AIProfi
             </div>
           </div>
           <div className="tw:relative tw:flex tw:flex-1 tw:flex-col tw:overflow-auto theme-background-secondary theme-border-color-background">
-            <TabPanelList />
+            <TabPanelList getLoadingSlot={() => <AdministrationFormSkeleton />} />
           </div>
         </div>
       </TabsState>

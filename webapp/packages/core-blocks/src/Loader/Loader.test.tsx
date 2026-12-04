@@ -1,0 +1,105 @@
+/*
+ * CloudBeaver - Cloud Database Manager
+ * Copyright (C) 2020-2026 DBeaver Corp and others
+ *
+ * Licensed under the Apache License, Version 2.0.
+ * you may not use this file except in compliance with the License.
+ */
+
+import { act, render, screen } from '@testing-library/react';
+import { use } from 'react';
+import { describe, expect, it } from 'vitest';
+
+import { Loader } from './Loader.js';
+
+describe('Loader', () => {
+  it('keeps the surrounding page visible when only its table is suspended', async () => {
+    const { promise, resolve } = Promise.withResolvers<string>();
+
+    function Content() {
+      return <p>{use(promise)}</p>;
+    }
+
+    await act(() => {
+      render(
+        <Loader fallback={<div>Page skeleton</div>} suspense>
+          <h1>Users</h1>
+          <Loader fallback={<div>Table skeleton</div>} suspense>
+            <Content />
+          </Loader>
+        </Loader>,
+      );
+    });
+
+    expect(screen.getByRole('heading', { name: 'Users' })).toBeInTheDocument();
+    expect(screen.getByText('Table skeleton')).toBeInTheDocument();
+    expect(screen.queryByText('Page skeleton')).not.toBeInTheDocument();
+
+    await act(async () => {
+      resolve('Loaded content');
+      await promise;
+    });
+
+    expect(screen.getByText('Loaded content')).toBeInTheDocument();
+    expect(screen.queryByText('Table skeleton')).not.toBeInTheDocument();
+  });
+
+  it('uses the enclosing loading fallback while a nested fallback is still loading', async () => {
+    const content = Promise.withResolvers<string>();
+    const nestedFallback = Promise.withResolvers<string>();
+
+    function Content() {
+      return <p>{use(content.promise)}</p>;
+    }
+
+    function NestedFallback() {
+      return <p>{use(nestedFallback.promise)}</p>;
+    }
+
+    await act(async () => {
+      render(
+        <Loader fallback={<p>Page skeleton</p>} suspense>
+          <Loader fallback={<NestedFallback />} suspense>
+            <Content />
+          </Loader>
+        </Loader>,
+      );
+    });
+
+    expect(screen.getByText('Page skeleton')).toBeInTheDocument();
+
+    await act(async () => {
+      nestedFallback.resolve('Table skeleton');
+      await nestedFallback.promise;
+    });
+
+    expect(screen.getByText('Table skeleton')).toBeInTheDocument();
+    expect(screen.queryByText('Page skeleton')).not.toBeInTheDocument();
+
+    await act(async () => {
+      content.resolve('Loaded nested content');
+      await content.promise;
+    });
+
+    expect(screen.getByText('Loaded nested content')).toBeInTheDocument();
+  });
+
+  it('swaps an explicit loading fallback for the loaded content', () => {
+    const { rerender } = render(
+      <Loader fallback={<div>Form skeleton</div>} loading>
+        <p>Form fields</p>
+      </Loader>,
+    );
+
+    expect(screen.getByText('Form skeleton')).toBeInTheDocument();
+
+    rerender(
+      <Loader loading={false} fallback={<div>Form skeleton</div>}>
+        <p>Form fields</p>
+      </Loader>,
+    );
+
+    expect(screen.getByText('Form fields')).toBeInTheDocument();
+    expect(screen.queryByText('Form skeleton')).not.toBeInTheDocument();
+  });
+});

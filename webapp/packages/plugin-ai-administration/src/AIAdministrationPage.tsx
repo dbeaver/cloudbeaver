@@ -5,9 +5,17 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import {
+  AdministrationSkeleton,
+  AdministrationFormSkeleton,
+  AdministrationPageSkeleton,
+  withAdministrationLoading,
+  AdministrationPageContent,
+  AdministrationPageHeader,
+  AdministrationPageTitle,
+} from '@cloudbeaver/core-administration';
 import { observer } from 'mobx-react-lite';
 
-import { AdministrationPageContent, AdministrationPageHeader, AdministrationPageTitle } from '@cloudbeaver/core-administration';
 import {
   Alert,
   Button,
@@ -34,19 +42,19 @@ import { getFirstException } from '@cloudbeaver/core-utils';
 import { isDefined } from '@dbeaver/js-helpers';
 import { AiEnginesResource } from '@cloudbeaver/plugin-ai';
 
-export const AIAdministrationPage = observer<{
+const AIAdministrationPageContent = observer<{
   formState: AdministrationAISettingsFormState;
-}>(function AIAdministrationPage({ formState }) {
+}>(function AIAdministrationPageContent({ formState }) {
   const translate = useTranslate();
   const notificationService = useService(NotificationService);
-  const profilesLoader = useResource(AIAdministrationPage, AIProfilesResource, CachedMapAllKey);
-  const aiEnginesResource = useResource(AIAdministrationPage, AiEnginesResource, undefined);
+  const profilesLoader = useResource(AIAdministrationPageContent, AIProfilesResource, CachedMapAllKey);
+  const aiEnginesResource = useResource(AIAdministrationPageContent, AiEnginesResource, undefined);
   const profiles = profilesLoader.data.filter(isDefined).sort(compareAIProfiles);
 
   const settingsInfoPart = getAdministrationAISettingsFormInfoPart(formState);
   const exception = getFirstException(formState.exception);
 
-  useAutoLoad(AIAdministrationPage, settingsInfoPart);
+  useAutoLoad(AIAdministrationPageContent, settingsInfoPart);
 
   const changed = settingsInfoPart.isChanged;
   const form = useForm({
@@ -126,3 +134,19 @@ export const AIAdministrationPage = observer<{
     </Form>
   );
 });
+
+export const AIAdministrationPage = withAdministrationLoading(
+  <AdministrationPageSkeleton
+    titleToken="ai_administration_settings"
+    docLink={WEBSITE_LINKS.AI_SETTINGS_DOCUMENTATION_PAGE}
+    actionsSlot={
+      <>
+        <AdministrationSkeleton className="tw:h-8 tw:w-[69px]" />
+        <AdministrationSkeleton className="tw:h-8 tw:w-16" />
+      </>
+    }
+  >
+    <AdministrationFormSkeleton className="tw:max-w-sm tw:p-0!" />
+  </AdministrationPageSkeleton>,
+  AIAdministrationPageContent,
+);
