@@ -27,11 +27,11 @@ import {
   usePermission,
   useResource,
   useTranslate,
-  useAuthenticationAction,
   useAutoLoad,
   Text,
   GroupTitle,
 } from '@cloudbeaver/core-blocks';
+import { useAuthenticationAction } from '@cloudbeaver/core-blocks/authentication';
 import {
   ConnectionInfoAuthPropertiesResource,
   ConnectionInfoOriginResource,

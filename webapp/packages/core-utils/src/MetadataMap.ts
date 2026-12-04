@@ -81,6 +81,17 @@ export class MetadataMap<TKey, TValue> implements Map<TKey, TValue> {
     return this.temp.has(key);
   }
 
+  getOrInsert(key: TKey, defaultValue: TValue): TValue {
+    return this.getOrInsertComputed(key, () => defaultValue);
+  }
+
+  getOrInsertComputed(key: TKey, callback: (key: TKey) => TValue): TValue {
+    return this.temp.getOrInsertComputed(key, key => {
+      const value = callback(key);
+      return typeof value === 'object' && value !== null ? observable(value) : value;
+    });
+  }
+
   set(key: TKey, value: TValue): this {
     this.temp.set(key, value);
     return this;

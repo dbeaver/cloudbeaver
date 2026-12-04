@@ -12,6 +12,7 @@
   "license": "Apache-2.0",
   "exports": {
     ".": "./lib/index.js",
+    "./authentication": "./lib/authentication.js",
     "./module": "./lib/module.js",
     "./*.css": "./src/*.css"
   },

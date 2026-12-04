@@ -38,7 +38,6 @@
     "@tailwindcss/vite": "4.3.5",
     "@vitejs/plugin-react": "^6",
     "@wroud/vite-plugin-asset-resolver": "^0",
-    "@wroud/vite-plugin-tsc": "^0",
     "fs-extra": "^11",
     "tslib": "^2",
     "vite": "^8",

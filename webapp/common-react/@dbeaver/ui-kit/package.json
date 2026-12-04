@@ -11,8 +11,8 @@
     "./assets/icons/*.svg": "./assets/icons/*.svg"
   },
   "scripts": {
-    "build": "tsc -b",
-    "docs": "ladle serve",
+    "build": "dbeaver-tsc -b",
+    "docs": "pnpm run build && concurrently -P -k \"dbeaver-tsc -b --watch --preserveWatchOutput\" \"ladle serve {@}\"",
     "clean": "rimraf --glob lib"
   },
   "devDependencies": {
@@ -22,7 +22,6 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@wroud/vite-plugin-asset-resolver": "^0",
-    "@wroud/vite-plugin-tsc": "^0",
     "rimraf": "^6",
     "tailwindcss": "4.3.5",
     "typescript": "^5",

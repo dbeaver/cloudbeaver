@@ -4,8 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build"
+    "storybook": "dbeaver-tsc -b && concurrently -P -k \"dbeaver-tsc -b --watch --preserveWatchOutput\" \"storybook dev -p 6006 {@}\"",
+    "build-storybook": "dbeaver-tsc -b && storybook build"
   },
   "dependencies": {
     "@dbeaver/ui-kit": "workspace:^",
@@ -23,7 +23,6 @@
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6",
     "@wroud/vite-plugin-asset-resolver": "^0",
-    "@wroud/vite-plugin-tsc": "^0",
     "globals": "^17",
     "storybook": "^10",
     "tailwindcss": "4.3.5",

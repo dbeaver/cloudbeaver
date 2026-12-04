@@ -119,6 +119,12 @@ builds TypeScript project references, and then runs Vite. The application bundle
 is written to `packages/product-default/lib`, while shared packages expose their
 compiled JavaScript from their own `lib` directories.
 
+Product builds use `dbeaver-tsc` to invoke native TypeScript. `pnpm dev` runs the
+same compiler in watch mode alongside Vite and GraphQL code generation. It emits
+updated JavaScript for Vite and reports TypeScript diagnostics in the terminal.
+Vite's own browser error overlay is unchanged. The `typescript` package remains
+available for tooling that uses the JavaScript compiler API.
+
 `packages/product-base` owns the shared build configuration. When updating Vite,
 check its [migration guide](https://vite.dev/guide/migration) and preserve these contracts:
 

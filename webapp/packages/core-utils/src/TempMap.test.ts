@@ -10,6 +10,25 @@ import { describe, expect, it } from 'vitest';
 import { TempMap } from './TempMap.js';
 
 describe('TempMap', () => {
+  it('should retain a stored undefined and not compute a replacement', () => {
+    const map = new TempMap(new Map<string, number | undefined>([['key', undefined]]));
+
+    expect(map.getOrInsert('key', 1)).toBeUndefined();
+    expect(
+      map.getOrInsertComputed('key', () => {
+        throw new Error('Value already exists');
+      }),
+    ).toBeUndefined();
+  });
+
+  it('should compute and store a value for a deleted key', () => {
+    const map = new TempMap(new Map([['key', 'old']]));
+    map.delete('key');
+
+    expect(map.getOrInsertComputed('key', key => key.toUpperCase())).toBe('KEY');
+    expect(map.get('key')).toBe('KEY');
+  });
+
   it('should create empty map', () => {
     const target = new Map();
     const map = new TempMap<string, string>(target);
