@@ -59,7 +59,9 @@ jobs:
           path: |
             "cloudbeaver/webapp/common-*/**/*/lib"
             "cloudbeaver/webapp/**/packages/*/dist"
-          key: ${{ runner.os }}-native-ts-dist-${{ hashFiles('cloudbeaver/webapp/pnpm-lock.yaml') }}
+          key: ${{ runner.os }}-dist-${{ hashFiles('cloudbeaver/webapp/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-dist-
 
       - run: pnpm install --frozen-lockfile
 

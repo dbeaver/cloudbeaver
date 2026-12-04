@@ -33,6 +33,7 @@ overrides:
   browserslist: '>=4.28.7'
   postcss-selector-parser: '>=7.1.3'
   rollup: 4.61.1
+  '@wroud/vite-plugin-tsc': 0.12.3
   vite-plugin-pwa: 1.3.0
   vitest: '>=4.1.11 <5'
   follow-redirects: '>=1.16.2'
@@ -308,6 +309,9 @@ importers:
       '@wroud/vite-plugin-asset-resolver':
         specifier: ^0
         version: 0.3.1(vite@8.4.0(@types/node@22.20.5)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass@1.105.2)(stylus@0.62.0(supports-color@10.2.2))(terser@5.51.2)(yaml@2.9.1))
+      '@wroud/vite-plugin-tsc':
+        specifier: 0.12.3
+        version: 0.12.3(typescript@5.9.3)(vite@8.4.0(@types/node@22.20.5)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass@1.105.2)(stylus@0.62.0(supports-color@10.2.2))(terser@5.51.2)(yaml@2.9.1))
       rimraf:
         specifier: ^6
         version: 6.1.3
@@ -9757,6 +9761,9 @@ importers:
       '@wroud/vite-plugin-asset-resolver':
         specifier: ^0
         version: 0.3.1(vite@8.4.0(@types/node@22.20.5)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass@1.105.2)(stylus@0.62.0(supports-color@10.2.2))(terser@5.51.2)(yaml@2.9.1))
+      '@wroud/vite-plugin-tsc':
+        specifier: 0.12.3
+        version: 0.12.3(typescript@5.9.3)(vite@8.4.0(@types/node@22.20.5)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass@1.105.2)(stylus@0.62.0(supports-color@10.2.2))(terser@5.51.2)(yaml@2.9.1))
       globals:
         specifier: ^17
         version: 17.13.0
@@ -12907,6 +12914,12 @@ packages:
     resolution: {integrity: sha512-rSsP/ewlezhM4sMMnbEDtwMMoK1i2XC1bqHAwh73oESa4Y9/+aldW+G+Qayc3x3tBUCp48YSp6W0vYM08YcyGA==}
     hasBin: true
     peerDependencies:
+      vite: '*'
+
+  '@wroud/vite-plugin-tsc@0.12.3':
+    resolution: {integrity: sha512-ToYABjU2wFnmFBex/RHDwY9KJ2BmSXz8rW7ebTweQ+w16ZvhYVXSnkIRu8UEEPRrz7JvxVTTs1hP6NTLgWbbmw==}
+    peerDependencies:
+      typescript: ^5.9.3
       vite: '*'
 
   accepts@1.3.8:
@@ -20311,6 +20324,13 @@ snapshots:
 
   '@wroud/vite-plugin-asset-resolver@0.3.1(vite@8.4.0(@types/node@22.20.5)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass@1.105.2)(stylus@0.62.0(supports-color@10.2.2))(terser@5.51.2)(yaml@2.9.1))':
     dependencies:
+      vite: 8.4.0(@types/node@22.20.5)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass@1.105.2)(stylus@0.62.0(supports-color@10.2.2))(terser@5.51.2)(yaml@2.9.1)
+
+  '@wroud/vite-plugin-tsc@0.12.3(typescript@5.9.3)(vite@8.4.0(@types/node@22.20.5)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass@1.105.2)(stylus@0.62.0(supports-color@10.2.2))(terser@5.51.2)(yaml@2.9.1))':
+    dependencies:
+      picocolors: 1.1.1
+      strip-ansi: 7.2.0
+      typescript: 5.9.3
       vite: 8.4.0(@types/node@22.20.5)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass@1.105.2)(stylus@0.62.0(supports-color@10.2.2))(terser@5.51.2)(yaml@2.9.1)
 
   accepts@1.3.8:
