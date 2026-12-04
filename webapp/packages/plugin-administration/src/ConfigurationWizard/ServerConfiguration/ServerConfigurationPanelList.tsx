@@ -17,14 +17,15 @@ import type { ServerConfigurationFormPart } from './ServerConfigurationFormPart.
 interface Props {
   part: ServerConfigurationFormPart;
   fallback: ReactNode;
+  getLoadingSlot: (tabId: string) => ReactNode;
 }
 
-export const ServerConfigurationPanelList = observer<Props>(function ServerConfigurationPanelList({ part, fallback }) {
+export const ServerConfigurationPanelList = observer<Props>(function ServerConfigurationPanelList({ part, fallback, getLoadingSlot }) {
   useAutoLoad(ServerConfigurationPanelList, part);
 
   if (!part.isLoaded() && !part.isError()) {
     return fallback;
   }
 
-  return <TabPanelList contents />;
+  return <TabPanelList getLoadingSlot={getLoadingSlot} contents />;
 });

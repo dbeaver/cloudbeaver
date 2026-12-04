@@ -17,11 +17,16 @@ import { ServerConfigurationPanelList } from './ServerConfigurationPanelList.js'
 export function ServerConfigurationPanels({ part }: { part: ServerConfigurationFormPart }): React.JSX.Element {
   const selected = useTabsState('selectedId') ?? 'info';
   const serverConfigurationFormService = useService(ServerConfigurationFormService);
-  const fallback = serverConfigurationFormService.parts.getTabInfo(selected)?.options?.getLoadingSlot() ?? <AdministrationLoadingStatus />;
+
+  function getLoadingSlot(tabId: string): React.ReactNode {
+    return serverConfigurationFormService.parts.getTabInfo(tabId)?.options?.getLoadingSlot() ?? <AdministrationLoadingStatus />;
+  }
+
+  const fallback = getLoadingSlot(selected);
 
   return (
     <AdministrationFormLoading fallback={fallback}>
-      <ServerConfigurationPanelList fallback={fallback} part={part} />
+      <ServerConfigurationPanelList fallback={fallback} getLoadingSlot={getLoadingSlot} part={part} />
     </AdministrationFormLoading>
   );
 }

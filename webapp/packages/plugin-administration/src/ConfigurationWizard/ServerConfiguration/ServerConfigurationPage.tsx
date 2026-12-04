@@ -109,6 +109,7 @@ export const ServerConfigurationPage: AdministrationItemContentComponent = obser
   return (
     <AdministrationPageLayout>
       <AdministrationPageHeader
+        className={configurationWizard ? undefined : 'tw:gap-x-3!'}
         actionsSlot={
           !configurationWizard && (
             <>
