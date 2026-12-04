@@ -29,15 +29,16 @@
     "@dbeaver/tsconfig": "workspace:^",
     "rimraf": "^6",
     "typescript": "^5",
-    "vitest": "^4"
+    "vite": "^8",
+    "vitest": "^5"
   },
   "dependencies": {
     "async-mutex": "^0",
-    "color": "^5.0.2",
+    "color": "^5",
     "modern-screenshot": "^4",
     "p-debounce": "^6",
     "p-memoize": "^9",
-    "quick-lru": "^7.1.0",
+    "quick-lru": "^8",
     "uuid": "^14"
   }
 }

@@ -27,7 +27,7 @@
     "@cloudbeaver/core-cli": "workspace:*",
     "@cloudbeaver/tsconfig": "workspace:*",
     "@types/fs-extra": "^11",
-    "@types/node": "^22",
+    "@types/node": "^24",
     "@vitejs/plugin-legacy": "^8",
     "rimraf": "^6",
     "terser": "^5",
@@ -38,11 +38,13 @@
     "@tailwindcss/vite": "4.3.5",
     "@vitejs/plugin-react": "^6",
     "@wroud/vite-plugin-asset-resolver": "^0",
-    "@wroud/vite-plugin-tsc": "^0",
+    "@wroud/vite-plugin-tsc": "^1",
     "fs-extra": "^11",
     "tslib": "^2",
     "vite": "^8",
     "vite-multiple-assets": "^2",
-    "vite-plugin-pwa": "^1"
+    "vite-plugin-pwa": "^2",
+    "workbox-build": "^7",
+    "workbox-window": "^7"
   }
 }

@@ -43,9 +43,11 @@
     "@cloudbeaver/tests-runner": "workspace:*",
     "@cloudbeaver/tsconfig": "workspace:*",
     "@dbeaver/react-tests": "workspace:*",
-    "msw": "^2",
+    "graphql": "^16",
+    "msw": "^3",
     "rimraf": "^6",
     "typescript": "^5",
-    "vitest": "^4"
+    "vite": "^8",
+    "vitest": "^5"
   }
 }

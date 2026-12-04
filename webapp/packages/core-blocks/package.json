@@ -44,7 +44,7 @@
     "react-dom": "^19",
     "react-hotkeys-hook": "^5",
     "react-minisearch": "^7",
-    "subscript": "^9",
+    "subscript": "^10",
     "tslib": "^2"
   },
   "devDependencies": {
@@ -58,7 +58,7 @@
     "@dbeaver/cli": "workspace:*",
     "@dbeaver/react-tests": "workspace:*",
     "@testing-library/dom": "^10",
-    "@testing-library/jest-dom": "^7",
+    "@testing-library/jest-dom": "^8",
     "@testing-library/react": "^16",
     "@testing-library/user-event": "^14",
     "@types/react": "^19",
@@ -68,6 +68,7 @@
     "rimraf": "^6",
     "typescript": "^5",
     "typescript-plugin-css-modules": "^5",
-    "vitest": "^4"
+    "vite": "^8",
+    "vitest": "^5"
   }
 }

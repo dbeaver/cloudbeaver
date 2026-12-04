@@ -14,7 +14,7 @@ import { execSync } from 'child_process';
 import fs from 'fs';
 import path, { resolve } from 'path';
 import { createInterface } from 'readline';
-import yaml from 'js-yaml';
+import { load } from 'js-yaml';
 
 interface IConfig {
   text: string;
@@ -24,7 +24,7 @@ const staged = process.argv.slice(2) as string[];
 
 const configurationPath = resolve(process.cwd(), 'licensifyrc.yml');
 const content = fs.readFileSync(configurationPath, 'utf8');
-const config = yaml.load(content) as IConfig;
+const config = load(content) as IConfig;
 const template = config.text;
 const currentYear = new Date().getFullYear();
 const license = template.replace('${currentYear}', String(currentYear)).trim().split('\n');

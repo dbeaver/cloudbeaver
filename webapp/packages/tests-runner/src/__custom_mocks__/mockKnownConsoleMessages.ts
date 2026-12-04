@@ -113,7 +113,7 @@ function filterPatterns(patterns: any[][], args: any[]) {
   );
 }
 
-export const consoleSpy = {
+export const consoleSpy: Record<'log' | 'warn' | 'error' | 'info' | 'debug', MockInstance> = {
   get log() {
     return logSpy;
   },
