@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, PropsWithChildren, ReactNode } from 'react';
 
 import { Button, Translate } from '@cloudbeaver/core-blocks';
 
@@ -14,7 +14,7 @@ import { AdministrationPageSkeleton } from './AdministrationPageSkeleton.js';
 import { AdministrationSkeleton } from './AdministrationSkeleton.js';
 import { AdministrationTableSkeleton } from './AdministrationTableSkeleton.js';
 
-interface Props {
+interface Props extends PropsWithChildren {
   titleToken: string;
   columns: NonNullable<ComponentProps<typeof AdministrationTableSkeleton>['columns']>;
   docLink?: string;
@@ -22,7 +22,14 @@ interface Props {
   filterActionsSlot?: ReactNode;
 }
 
-export function AdministrationTablePageSkeleton({ titleToken, columns, docLink, createActionToken, filterActionsSlot }: Props): React.JSX.Element {
+export function AdministrationTablePageSkeleton({
+  titleToken,
+  columns,
+  docLink,
+  createActionToken,
+  filterActionsSlot,
+  children,
+}: Props): React.JSX.Element {
   return (
     <AdministrationPageSkeleton
       titleToken={titleToken}
@@ -46,6 +53,7 @@ export function AdministrationTablePageSkeleton({ titleToken, columns, docLink, 
         )
       }
     >
+      {children}
       <div className="tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-3">
         <AdministrationSkeleton className="tw:h-8 tw:w-full tw:max-w-sm" />
         {filterActionsSlot}
