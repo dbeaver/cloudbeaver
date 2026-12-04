@@ -26,24 +26,7 @@ export function AdministrationTablePageSkeleton({ titleToken, docLink, createAct
     <AdministrationPageSkeleton
       titleToken={titleToken}
       docLink={docLink}
-      actionsSlot={
-        !!createActionToken && (
-          <>
-            <span className="tw:relative" aria-hidden="true">
-              <Button className="tw:invisible" variant="secondary" icon="trash" iconPlacement="start" viewBox="0 0 24 24" disabled>
-                <Translate token="ui_delete" />
-              </Button>
-              <AdministrationSkeleton className="tw:absolute tw:inset-0" />
-            </span>
-            <span className="tw:relative" aria-hidden="true">
-              <Button className="tw:invisible" variant="primary" disabled>
-                <Translate token={createActionToken} />
-              </Button>
-              <AdministrationSkeleton className="tw:absolute tw:inset-0" />
-            </span>
-          </>
-        )
-      }
+      actionsSlot={createActionToken ? <AdministrationTableActionsSkeleton createActionToken={createActionToken} deleteAction /> : false}
     >
       {children}
       <div aria-hidden="true" className="tw:invisible tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-3">
@@ -53,5 +36,32 @@ export function AdministrationTablePageSkeleton({ titleToken, docLink, createAct
       </div>
       <AdministrationTableSkeleton />
     </AdministrationPageSkeleton>
+  );
+}
+
+export function AdministrationTableActionsSkeleton({
+  createActionToken,
+  deleteAction,
+}: {
+  createActionToken: string;
+  deleteAction?: boolean;
+}): React.JSX.Element {
+  return (
+    <>
+      {deleteAction && (
+        <span className="tw:relative" aria-hidden="true">
+          <Button className="tw:invisible" variant="secondary" icon="trash" iconPlacement="start" viewBox="0 0 24 24" disabled>
+            <Translate token="ui_delete" />
+          </Button>
+          <AdministrationSkeleton className="tw:absolute tw:inset-0" />
+        </span>
+      )}
+      <span className="tw:relative" aria-hidden="true">
+        <Button className="tw:invisible" variant="primary" disabled>
+          <Translate token={createActionToken} />
+        </Button>
+        <AdministrationSkeleton className="tw:absolute tw:inset-0" />
+      </span>
+    </>
   );
 }

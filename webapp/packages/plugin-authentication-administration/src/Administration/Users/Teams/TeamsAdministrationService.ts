@@ -6,11 +6,11 @@
  * you may not use this file except in compliance with the License.
  */
 import type { TeamInfo } from '@cloudbeaver/core-authentication';
-import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
+import { importLazyComponent, PlaceholderContainer } from '@cloudbeaver/core-blocks';
 import { injectable } from '@cloudbeaver/core-di';
 
-import { CreateTeamButton } from './TeamsTable/CreateTeamButton.js';
-import { DeleteTeamsButton } from './TeamsTable/DeleteTeamsButton.js';
+const DeleteTeamsButton = importLazyComponent(() => import('./TeamsTable/DeleteTeamsButton.js').then(m => m.DeleteTeamsButton));
+const CreateTeamButton = importLazyComponent(() => import('./TeamsTable/CreateTeamButton.js').then(m => m.CreateTeamButton));
 
 export interface ITeamDetailsInfoProps {
   team: TeamInfo;

@@ -16,10 +16,12 @@ import { AdministrationSkeleton } from '../AdministrationLoading/AdministrationS
 
 export interface IAdministrationPageHeaderProps extends ComponentPropsWithRef<'header'> {
   actionsSlot?: ReactNode;
+  actionsLoadingSlot?: ReactNode;
 }
 
 export const AdministrationPageHeader = observer<IAdministrationPageHeaderProps>(function AdministrationPageHeader({
   actionsSlot,
+  actionsLoadingSlot,
   className,
   children,
   ...props
@@ -35,7 +37,7 @@ export const AdministrationPageHeader = observer<IAdministrationPageHeaderProps>
       {children}
       {actionsSlot && (
         <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-3 tw:min-w-0">
-          <Loader fallback={<AdministrationSkeleton className="tw:h-8 tw:w-28" />} suspense inline>
+          <Loader fallback={actionsLoadingSlot ?? <AdministrationSkeleton className="tw:h-8 tw:w-28" />} suspense inline>
             {actionsSlot}
           </Loader>
         </div>

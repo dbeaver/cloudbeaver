@@ -9,7 +9,7 @@
 import { observer } from 'mobx-react-lite';
 
 import { AdministrationPageHeader, AdministrationPageContent, AdministrationPageTitle } from '@cloudbeaver/core-administration';
-import { AdministrationTableSkeleton } from '@cloudbeaver/core-administration/loading';
+import { AdministrationTableActionsSkeleton, AdministrationTableSkeleton } from '@cloudbeaver/core-administration/loading';
 import { Group, Loader, Placeholder, s, Translate, useAutoLoad, useS } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
@@ -42,7 +42,10 @@ export const UsersPage = observer<Props>(function UsersPage({ param }) {
 
   return (
     <>
-      <AdministrationPageHeader actionsSlot={<Placeholder container={usersAdministrationService.actions} />}>
+      <AdministrationPageHeader
+        actionsSlot={<Placeholder container={usersAdministrationService.actions} />}
+        actionsLoadingSlot={<AdministrationTableActionsSkeleton createActionToken="authentication_administration_create_user" />}
+      >
         <AdministrationPageTitle docLink={WEBSITE_LINKS.USERS_DOCUMENTATION_PAGE}>
           <Translate token="authentication_administration_item_users" />
         </AdministrationPageTitle>

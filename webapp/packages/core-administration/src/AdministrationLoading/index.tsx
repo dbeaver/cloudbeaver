@@ -13,4 +13,4 @@ export { AdministrationPageSkeleton } from './AdministrationPageSkeleton.js';
 export { AdministrationSkeleton } from './AdministrationSkeleton.js';
 export { AdministrationTableSkeleton } from './AdministrationTableSkeleton.js';
 export { withAdministrationLoading } from './withAdministrationLoading.js';
-export { AdministrationTablePageSkeleton } from './AdministrationTablePageSkeleton.js';
+export { AdministrationTableActionsSkeleton, AdministrationTablePageSkeleton } from './AdministrationTablePageSkeleton.js';
