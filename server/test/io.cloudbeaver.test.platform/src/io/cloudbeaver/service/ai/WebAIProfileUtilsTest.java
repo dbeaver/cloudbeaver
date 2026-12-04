@@ -76,27 +76,23 @@ public class WebAIProfileUtilsTest extends CloudbeaverMockTest {
         }).when(secretController).setPrivateSecretValue(Mockito.anyString(), Mockito.nullable(String.class));
         Mockito.doAnswer(invocation -> {
             DBSSecretValue secret = invocation.getArgument(1, DBSSecretValue.class);
-            secrets.put(secret.getId(), secret.getValue());
-            return null;
-        }).when(secretController).setPrivateSecretValue(
-            Mockito.any(DBSSecretObject.class),
-            Mockito.any(DBSSecretValue.class)
-        );
-        Mockito.doAnswer(invocation -> {
-            String subjectId = invocation.getArgument(0, String.class);
-            DBSSecretValue secret = invocation.getArgument(2, DBSSecretValue.class);
-            Assertions.assertEquals("test-user", subjectId);
+            Assertions.assertEquals("test-user", secret.getSubjectId());
             if (secret.getValue() == null) {
                 secrets.remove(secret.getId());
             } else {
                 secrets.put(secret.getId(), secret.getValue());
             }
             return null;
-        }).when(secretController).setSubjectSecretValue(
-            Mockito.anyString(),
+        }).when(secretController).setPrivateSecretValue(
             Mockito.any(DBSSecretObject.class),
             Mockito.any(DBSSecretValue.class)
         );
+        Mockito.doThrow(new DBException("Access denied"))
+            .when(secretController).setSubjectSecretValue(
+                Mockito.anyString(),
+                Mockito.any(DBSSecretObject.class),
+                Mockito.any(DBSSecretValue.class)
+            );
         Mockito.doAnswer(invocation -> {
             secrets.clear();
             return null;
