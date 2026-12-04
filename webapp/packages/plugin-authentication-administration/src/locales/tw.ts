@@ -62,7 +62,6 @@ export default [
   ['authentication_administration_users_filters_status_enabled', '已啟用'],
   ['authentication_administration_users_filters_status_disabled', '已停用'],
   ['authentication_administration_users_filters_status_all', '全部'],
-  ['authentication_administration_users_filters_filter_label', '篩選器'],
   ['authentication_administration_users_empty', '沒有使用者'],
   ['authentication_administration_users_delete_user', '刪除使用者'],
   ['authentication_administration_users_delete_user_fail', '無法刪除使用者'],
