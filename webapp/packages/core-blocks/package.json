@@ -4,6 +4,7 @@
   "sideEffects": [
     "./lib/module.js",
     "./lib/index.js",
+    "./lib/public.js",
     "src/**/*.css",
     "public/**/*"
   ],
@@ -11,7 +12,7 @@
   "description": "",
   "license": "Apache-2.0",
   "exports": {
-    ".": "./lib/index.js",
+    ".": "./lib/public.js",
     "./module": "./lib/module.js",
     "./*.css": "./src/*.css"
   },

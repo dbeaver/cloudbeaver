@@ -19,9 +19,10 @@
     "extends @cloudbeaver/browserslist-config"
   ],
   "scripts": {
-    "build": "rimraf --glob dist && pnpm --filter @cloudbeaver/core-sdk run gql:gen && tsc -b",
+    "gql:gen": "pnpm --filter @cloudbeaver/core-sdk run gql:gen",
+    "build": "rimraf --glob dist && pnpm run gql:gen && dbeaver-tsc -b",
     "bundle": "pnpm run build && vite build --mode production",
-    "dev": "pnpm run build && concurrently -P -k \"pnpm --filter @cloudbeaver/core-sdk run gql:gen:dev\" \"vite {@}\"",
+    "dev": "pnpm run gql:gen && tsc -b && concurrently -P -k \"tsc -b --watch --preserveWatchOutput\" \"pnpm --filter @cloudbeaver/core-sdk run gql:gen:dev\" \"vite {@}\"",
     "lint": "eslint ./src/ --ext .ts,.tsx",
     "version:set": "core-cli-set-version",
     "validate-dependencies": "core-cli-validate-dependencies"

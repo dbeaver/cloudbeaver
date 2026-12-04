@@ -8,9 +8,8 @@
 /// <reference types="node" />
 import react from '@vitejs/plugin-react';
 import { assetResolverPlugin } from '@wroud/vite-plugin-asset-resolver';
-import { tscPlugin } from '@wroud/vite-plugin-tsc';
 import { resolve } from 'node:path';
-import type { Plugin, PluginOption } from 'vite';
+import type { PluginOption } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 import { baseHtmlPlugin } from './baseHtmlPlugin.js';
@@ -26,15 +25,6 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
   const iconSprite = getIconSpriteAsset();
 
   return [
-    {
-      ...(tscPlugin({
-        tscArgs: ['-b'],
-        enableOverlay: true,
-        prebuild: true,
-      }) as Plugin),
-      // Production bundles already compile project references in `pnpm build`.
-      apply: 'serve',
-    },
     manualChunks(),
     assetResolverPlugin({}),
     baseHtmlPlugin({

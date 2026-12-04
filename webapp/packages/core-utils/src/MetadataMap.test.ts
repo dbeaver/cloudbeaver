@@ -5,12 +5,23 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { isObservable } from 'mobx';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { MetadataMap } from './MetadataMap.js';
 
 describe('MetadataMap', () => {
+  it('should use the explicit insertion value instead of the default getter', () => {
+    const map = new MetadataMap<string, { value: number }>(() => ({ value: 0 }));
+
+    const inserted = map.getOrInsert('key', { value: 1 });
+
+    expect(inserted.value).toBe(1);
+    expect(isObservable(inserted)).toBe(true);
+    expect(map.getOrInsertComputed('key', () => ({ value: 2 }))).toBe(inserted);
+  });
+
   it('should create an empty map', () => {
     const map = new MetadataMap<number, string>();
 
