@@ -9,7 +9,8 @@
 import react from '@vitejs/plugin-react';
 import { assetResolverPlugin } from '@wroud/vite-plugin-asset-resolver';
 import { tscPlugin } from '@wroud/vite-plugin-tsc';
-import type { PluginOption } from 'vite';
+import { resolve } from 'node:path';
+import type { Plugin, PluginOption } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 import { baseHtmlPlugin } from './baseHtmlPlugin.js';
@@ -25,11 +26,15 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
   const iconSprite = getIconSpriteAsset();
 
   return [
-    tscPlugin({
-      tscArgs: ['-b'],
-      enableOverlay: true,
-      prebuild: true,
-    }),
+    {
+      ...(tscPlugin({
+        tscArgs: ['-b'],
+        enableOverlay: true,
+        prebuild: true,
+      }) as Plugin),
+      // Production bundles already compile project references in `yarn build`.
+      apply: 'serve',
+    },
     manualChunks(),
     assetResolverPlugin({}),
     baseHtmlPlugin({
@@ -49,7 +54,6 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
       enforce: 'pre',
       config(config) {
         return {
-          ...config,
           root: 'src',
           define: {
             ...config.define,
@@ -93,25 +97,24 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
             },
           },
           build: {
-            ...config.build,
             outDir: '../lib',
             minify: isProduction,
             emptyOutDir: true,
             modulePreload: false,
-            /* We need to disable css splitting because of the issue with loading CSS for some chunks 
+            /* We need to disable css splitting because of the issue with loading CSS for some chunks
             (dbeaver/pro#5599), can be removed when dbeaver/pro#5204 is done */
             cssCodeSplit: false,
             /* Imported or referenced assets that are smaller than this threshold will be inlined as base64 
             URLs to avoid extra http requests. Set to 0 to disable inlining altogether. */
             assetsInlineLimit: 0,
 
-            rollupOptions: {
-              ...config.build?.rollupOptions,
+            rolldownOptions: {
+              ...config.build?.rolldownOptions,
               input: {
-                ...(config.build?.rollupOptions?.input as Record<string, string>),
-                main: 'src/index.html',
-                sso: 'src/sso.html',
-                ssoError: 'src/ssoError.html',
+                ...(config.build?.rolldownOptions?.input as Record<string, string>),
+                main: resolve('src/index.html'),
+                sso: resolve('src/sso.html'),
+                ssoError: resolve('src/ssoError.html'),
               },
             },
           },

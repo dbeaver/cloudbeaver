@@ -6,13 +6,14 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Subject } from 'rxjs';
+import { retry, Subject } from 'rxjs';
 import * as websocket from 'rxjs/webSocket';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { EnvironmentService } from '@cloudbeaver/core-sdk';
 
 import * as polling from './longPolling.js';
+import { LongPollingSubject } from './LongPollingSubject.js';
 import { TransportSubject } from './TransportSubject.js';
 
 interface ITestEvent {
@@ -124,6 +125,40 @@ describe('TransportSubject', () => {
 
     expect(websocket.webSocket).not.toHaveBeenCalled();
     expect(next).toHaveBeenCalledWith({ id: 'event' });
+  });
+
+  it('receives the server restart event after a failed polling request', async () => {
+    const connected = { id: 'cb_session_websocket_connected', applicationRunId: 'initial' };
+    const event = { id: 'cb_session_websocket_connected', applicationRunId: 'restarted' };
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(new Response('a'.repeat(43)))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ events: [event] })))
+      .mockImplementation(() => new Promise(() => {}));
+
+    const longPolling = new LongPollingSubject({ url: 'http://localhost/api/events' });
+    vi.mocked(polling.longPolling).mockReturnValue(longPolling);
+
+    const transport = createTransport();
+    const next = vi.fn();
+    const error = vi.fn();
+    const subscription = transport.pipe(retry({ count: 1, delay: 1 })).subscribe({ next, error });
+
+    try {
+      await vi.waitFor(() => expect(websocketSubject.observed).toBe(true));
+      websocketSubject.next(connected);
+      websocketSubject.complete();
+
+      await vi.waitFor(() => {
+        expect(next).toHaveBeenCalledWith(event);
+      });
+
+      expect(next).toHaveBeenNthCalledWith(1, connected);
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      subscription.unsubscribe();
+      longPolling.unsubscribe();
+    }
   });
 
   function createTransport(): TransportSubject<ITestEvent> {

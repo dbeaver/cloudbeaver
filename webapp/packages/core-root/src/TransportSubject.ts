@@ -62,7 +62,7 @@ export class TransportSubject<T> extends Subject<T> {
   }
 
   protected _subscribe(subscriber: Subscriber<T>): Subscription {
-    if (this.output.closed) {
+    if (this.output.isStopped) {
       this.output = new Subject();
     }
 
