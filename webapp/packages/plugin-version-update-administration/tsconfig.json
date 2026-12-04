@@ -26,9 +26,6 @@
       "path": "../core-di"
     },
     {
-      "path": "../core-localization"
-    },
-    {
       "path": "../core-resource"
     },
     {

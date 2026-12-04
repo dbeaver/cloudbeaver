@@ -20,9 +20,6 @@
       "path": "../core-di/tsconfig.json"
     },
     {
-      "path": "../core-localization"
-    },
-    {
       "path": "../core-settings"
     },
     {

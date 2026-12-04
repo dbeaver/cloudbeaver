@@ -19,7 +19,6 @@ import { TableRefreshActionBootstrap } from './TableViewer/TableFooter/TableFoot
 import { TableFetchSizeActionBootstrap } from './TableViewer/TableFooter/TableFooterMenu/FetchSizeAction/TableFetchSizeActionBootstrap.js';
 import { DataViewerViewService } from './TableViewer/DataViewerViewService.js';
 import { ResultSetTableFooterMenuService } from './ResultSet/ResultSetTableFooterMenuService.js';
-import { LocaleService } from './LocaleService.js';
 import { DataViewerTabService } from './DataViewerTabService.js';
 import { DataViewerTableService } from './DataViewerTableService.js';
 import { DataViewerSettingsService } from './DataViewerSettingsService.js';
@@ -66,7 +65,6 @@ export default ModuleRegistry.add({
       .addSingleton(Bootstrap, proxy(DataValuePanelBootstrap))
       .addSingleton(Bootstrap, proxy(DataViewerBootstrap))
       .addSingleton(Bootstrap, proxy(ImageValuePresentationBootstrap))
-      .addSingleton(Bootstrap, LocaleService)
       .addSingleton(Bootstrap, proxy(TableFetchSizeActionBootstrap))
       .addSingleton(Bootstrap, proxy(TableHeaderService))
       .addSingleton(Bootstrap, proxy(TableRefreshActionBootstrap))
@@ -91,21 +89,16 @@ export default ModuleRegistry.add({
       .addSingleton(DataViewerService)
       .addSingleton(DataViewerDataChangeConfirmationService)
       .addSingleton(DataViewerBootstrap)
-
       .addScoped(IDatabaseDataActions, DatabaseDataActions)
       .addTransient(IDatabaseDataSource, external())
-
       .addTransient(IDatabaseDataResult, external())
       .addScoped(IDatabaseDataMetadataAction, DatabaseMetadataAction)
       .addScoped(DatabaseRefreshAction)
-
       .addScoped(DocumentDataAction)
       .addScoped(DocumentEditAction)
-
       .addScoped(GridEditAction)
       .addScoped(GridViewAction)
       .addScoped(GridHistoryAction)
-
       .addScoped(ResultSetDataAction)
       .addScoped(ResultSetEditAction)
       .addScoped(ResultSetViewAction)
@@ -115,7 +108,6 @@ export default ModuleRegistry.add({
       .addScoped(DatabaseDataConstraintAction)
       .addScoped(ResultSetDataContentAction)
       .addScoped(ResultSetReferencesAction)
-
       .addScoped(
         IDatabaseDataResultAction,
         conditional(actions => proxy(actions.actions.getConstructor(IDatabaseDataResultAction)), IDatabaseDataSource),

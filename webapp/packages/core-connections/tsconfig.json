@@ -44,9 +44,6 @@
       "path": "../core-extensions"
     },
     {
-      "path": "../core-localization"
-    },
-    {
       "path": "../core-navigation-tree"
     },
     {

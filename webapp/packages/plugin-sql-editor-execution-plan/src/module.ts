@@ -7,7 +7,6 @@
  */
 import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
 
-import { LocaleService } from './LocaleService.js';
 import { SqlExecutionPlanMenuBootstrap } from './SqlExecutionPlanMenuBootstrap.js';
 import { SqlExecutionPlanResultBootstrap } from './SqlExecutionPlanResultBootstrap.js';
 import { SqlExecutionPlanService } from './SqlExecutionPlanService.js';
@@ -19,7 +18,6 @@ export default ModuleRegistry.add({
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(Bootstrap, LocaleService)
       .addSingleton(SqlExecutionPlanService)
       .addSingleton(SqlExecutionPlanViewService)
       .addSingleton(Bootstrap, SqlExecutionPlanViewBootstrap)

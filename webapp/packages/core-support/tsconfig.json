@@ -21,9 +21,6 @@
     },
     {
       "path": "../core-links"
-    },
-    {
-      "path": "../core-localization"
     }
   ],
   "include": [
