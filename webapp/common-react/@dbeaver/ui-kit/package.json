@@ -12,7 +12,7 @@
   },
   "scripts": {
     "build": "dbeaver-tsc -b",
-    "docs": "pnpm run build && concurrently -P -k \"dbeaver-tsc -b --watch --preserveWatchOutput\" \"ladle serve {@}\"",
+    "docs": "tsc -b && concurrently -P -k \"tsc -b --watch --preserveWatchOutput\" \"ladle serve {@}\"",
     "clean": "rimraf --glob lib"
   },
   "devDependencies": {

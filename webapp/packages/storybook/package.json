@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "storybook": "dbeaver-tsc -b && concurrently -P -k \"dbeaver-tsc -b --watch --preserveWatchOutput\" \"storybook dev -p 6006 {@}\"",
+    "storybook": "tsc -b && concurrently -P -k \"tsc -b --watch --preserveWatchOutput\" \"storybook dev -p 6006 {@}\"",
     "build-storybook": "dbeaver-tsc -b && storybook build"
   },
   "dependencies": {
