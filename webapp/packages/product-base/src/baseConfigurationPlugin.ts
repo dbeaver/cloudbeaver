@@ -71,6 +71,12 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
               origin: /(^https?:\/\/(?:(?:[^:]+\.)?localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$|^vscode-webview:\/\/|^vscode-file:\/\/vscode-app)/,
             },
             proxy: {
+              // Event HTTP requests validate the browser's Origin against the public Host.
+              '^/api/(ws-ticket|events)([/?]|$)': {
+                target: envServer,
+                changeOrigin: false,
+                secure: false,
+              },
               '/api': {
                 target: envServer,
                 changeOrigin: true,

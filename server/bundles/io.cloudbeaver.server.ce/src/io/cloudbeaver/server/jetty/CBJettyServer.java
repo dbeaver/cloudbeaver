@@ -27,14 +27,19 @@ import io.cloudbeaver.server.servlets.CBImageServlet;
 import io.cloudbeaver.server.servlets.CBManifestServlet;
 import io.cloudbeaver.server.servlets.CBStaticServlet;
 import io.cloudbeaver.server.servlets.WebStatusServlet;
+import io.cloudbeaver.server.websockets.CBEventOriginFilter;
 import io.cloudbeaver.server.websockets.CBEventsLongPollingServlet;
 import io.cloudbeaver.server.websockets.CBEventsWebSocket;
 import io.cloudbeaver.server.websockets.CBWebSocketServerConfigurator;
+import io.cloudbeaver.server.websockets.CBWebSocketTicketFilter;
+import io.cloudbeaver.server.websockets.CBWebSocketTicketServlet;
 import io.cloudbeaver.service.DBWServiceBindingServlet;
 import io.cloudbeaver.service.DBWServiceBindingWebSocket;
+import jakarta.servlet.DispatcherType;
 import jakarta.websocket.server.ServerEndpointConfig;
 import org.eclipse.jetty.ee11.servlet.*;
 import org.eclipse.jetty.ee11.websocket.jakarta.server.config.JakartaWebSocketServletContainerInitializer;
+import org.eclipse.jetty.ee11.websocket.servlet.WebSocketUpgradeFilter;
 import org.eclipse.jetty.server.*;
 import org.eclipse.jetty.util.resource.ResourceFactory;
 import org.eclipse.jetty.xml.XmlConfiguration;
@@ -48,6 +53,7 @@ import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -55,6 +61,10 @@ import java.util.Set;
 public class CBJettyServer {
 
     private static final Log log = Log.getLog(CBJettyServer.class);
+
+    private static final String WEB_SOCKET_ENDPOINT = "ws";
+    private static final String WEB_SOCKET_TICKET_ENDPOINT = "ws-ticket";
+    private static final String EVENTS_ENDPOINT = "events";
 
     static {
         // Set Jetty log level to WARN
@@ -125,8 +135,14 @@ public class CBJettyServer {
 
                 servletContextHandler.addServlet(new ServletHolder("status", new WebStatusServlet()), "/status");
 
-                ServletHolder eventsServletHolder = new ServletHolder("events", new CBEventsLongPollingServlet());
-                servletContextHandler.addServlet(eventsServletHolder, serverConfiguration.getServicesURI() + "events/*");
+                String eventsPathSpec = serverConfiguration.getServicesURI() + EVENTS_ENDPOINT + "/*";
+                String webSocketPath = serverConfiguration.getServicesURI() + WEB_SOCKET_ENDPOINT;
+                ServletHolder eventsServletHolder = new ServletHolder(EVENTS_ENDPOINT, new CBEventsLongPollingServlet());
+                servletContextHandler.addServlet(eventsServletHolder, eventsPathSpec);
+                servletContextHandler.addServlet(
+                    new ServletHolder("websocket-ticket", new CBWebSocketTicketServlet()),
+                    serverConfiguration.getServicesURI() + WEB_SOCKET_TICKET_ENDPOINT
+                );
 
                 GraphQLEndpoint endpoint = application.createGraphQLEndpoint(new ServerConfigurationTimeLimitFilter(application));
                 application.addApplicationContextValue(GraphQL.class.getName(), endpoint.getGraphQL());
@@ -168,6 +184,26 @@ public class CBJettyServer {
                         }
                     }
                 }
+                // Jetty prepends its WebSocket upgrade filter. Register it first so that origin validation
+                // runs before the upgrade rather than being bypassed by a successful handshake.
+                WebSocketUpgradeFilter.ensureFilter(servletContextHandler.getServletContext());
+                FilterHolder ticketFilter = new FilterHolder(new CBWebSocketTicketFilter());
+                ticketFilter.setName("cb-websocket-ticket");
+                FilterMapping ticketMapping = new FilterMapping();
+                ticketMapping.setFilterName(ticketFilter.getName());
+                ticketMapping.setPathSpec(webSocketPath);
+                ticketMapping.setDispatcherTypes(EnumSet.of(DispatcherType.REQUEST));
+                servletContextHandler.getServletHandler().prependFilter(ticketFilter);
+                servletContextHandler.getServletHandler().prependFilterMapping(ticketMapping);
+                FilterHolder eventOriginFilter = new FilterHolder(new CBEventOriginFilter());
+                eventOriginFilter.setName("cb-event-origin");
+                FilterMapping eventOriginMapping = new FilterMapping();
+                eventOriginMapping.setFilterName(eventOriginFilter.getName());
+                eventOriginMapping.setPathSpecs(new String[] {webSocketPath, eventsPathSpec});
+                eventOriginMapping.setDispatcherTypes(EnumSet.of(DispatcherType.REQUEST));
+                servletContextHandler.getServletHandler().prependFilter(eventOriginFilter);
+                servletContextHandler.getServletHandler().prependFilterMapping(eventOriginMapping);
+
                 FilterHolder hostsFilter = new FilterHolder(new RequestHostFilter(
                     application,
                     excludedFilterPaths,
@@ -181,7 +217,7 @@ public class CBJettyServer {
                     ServerEndpointConfig eventWsEnpoint = ServerEndpointConfig.Builder
                         .create(
                             CBEventsWebSocket.class,
-                            serverConfiguration.getServicesURI() + "ws"
+                            webSocketPath
                         ).configurator(new CBWebSocketServerConfigurator(application.getSessionManager()))
                         .build();
                     container.addEndpoint(eventWsEnpoint);
