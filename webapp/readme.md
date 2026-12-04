@@ -134,13 +134,16 @@ check its [migration guide](https://vite.dev/guide/migration) and preserve these
 - `manualChunks` uses Rolldown's `$initial` tag to group modules reached through
   static imports from the main HTML entry. Rolldown handles the secondary
   entries and their dependencies. Large lazy features use separate chunks for
-  modules reached through a single dynamic entry. Translations are grouped by language.
+  modules reached through a single dynamic entry. Rolldown groups other lazy
+  modules by the entries that import them. Translations are grouped by language.
   The English fallback loads with the application because every
   locale uses it. Compare the HTML entry's static imports and the requests made
   by the running app, including the SSO pages.
 - Vite preloads chunk dependencies and loads stylesheets for lazy screens.
-  When changing chunk groups, compare initial-load sizes and request counts and
-  verify SQL Editor styles after opening it in a separate browser tab.
+  When changing chunk groups, compare cold-browser startup time, transferred
+  JS/CSS, and request counts against the target branch using the same backend
+  and network profile. Verify SQL Editor styles after opening it in a separate
+  browser tab.
 - Tailwind scans explicitly registered workspace sources through `@source`.
   Paths are centralized in `webapp/tailwind.sources.css` and
   `webapp/common-react/tailwind.sources.css`; Enterprise products also import

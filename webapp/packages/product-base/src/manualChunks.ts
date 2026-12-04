@@ -77,13 +77,6 @@ export function manualChunks(): Plugin {
                     priority: 1,
                     minSize: minFeatureSize,
                   },
-                  {
-                    debugName: 'async',
-                    name(id, context) {
-                      const name = getApplicationGraph(context)?.modules.has(id) ? getPackageGroup(id) : null;
-                      return name ? `${name}-async` : null;
-                    },
-                  },
                 ],
               },
             },
