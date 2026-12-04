@@ -7,7 +7,7 @@
  */
 import {
   AdministrationSkeleton,
-  AdministrationLoadingStatus,
+  AdministrationFormSkeleton,
   AdministrationPageSkeleton,
   withAdministrationLoading,
   AdministrationPageContent,
@@ -136,10 +136,17 @@ const AIAdministrationPageContent = observer<{
 });
 
 export const AIAdministrationPage = withAdministrationLoading(
-  <AdministrationPageSkeleton titleToken="ai_administration_settings">
-    <AdministrationLoadingStatus className="tw:flex tw:w-full tw:max-w-sm tw:flex-col tw:gap-6">
-      <AdministrationSkeleton className="tw:h-48 tw:w-full" />
-    </AdministrationLoadingStatus>
+  <AdministrationPageSkeleton
+    titleToken="ai_administration_settings"
+    docLink={WEBSITE_LINKS.AI_SETTINGS_DOCUMENTATION_PAGE}
+    actionsSlot={
+      <>
+        <AdministrationSkeleton className="tw:h-8 tw:w-[69px]" />
+        <AdministrationSkeleton className="tw:h-8 tw:w-16" />
+      </>
+    }
+  >
+    <AdministrationFormSkeleton className="tw:max-w-sm tw:p-0!" />
   </AdministrationPageSkeleton>,
   AIAdministrationPageContent,
 );
