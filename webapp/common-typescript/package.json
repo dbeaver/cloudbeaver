@@ -3,7 +3,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "clear": "rimraf -g './*/*/{dist,lib}'",
+    "clear": "rimraf -g '@dbeaver/*/{dist,lib}'",
     "test": "dbeaver-test"
   },
   "devDependencies": {
