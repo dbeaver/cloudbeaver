@@ -134,8 +134,9 @@ check its [migration guide](https://vite.dev/guide/migration) and preserve these
 - `manualChunks` uses Rolldown's `$initial` tag to group modules reached through
   static imports from the main HTML entry. Rolldown handles the secondary
   entries and their dependencies. Large lazy features use separate chunks for
-  modules reached through a single dynamic entry. Rolldown groups other lazy
-  modules by the entries that import them. Translations are grouped by language.
+  modules reached through a single dynamic entry. The remaining lazy application
+  modules are grouped in `*-async` chunks by package category. Translations are
+  grouped by language.
   The English fallback loads with the application because every
   locale uses it. Compare the HTML entry's static imports and the requests made
   by the running app, including the SSO pages.
