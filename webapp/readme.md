@@ -181,3 +181,17 @@ sets of checkouts for simultaneous installs or builds.
 
 When switching from a Yarn PnP branch, remove its generated `.pnp.cjs` and
 `.pnp.loader.mjs` files before running pnpm; some tools load them automatically.
+
+## Lint and formatting
+
+Run `pnpm lint` from `webapp/` to lint `packages/` with Oxlint. For a smaller
+check, pass paths relative to `webapp/` (`pnpm lint -- packages/core-utils/src`)
+or use the package's `lint` script. CI continues to lint changed source files.
+Oxlint runs the CloudBeaver custom rules and Storybook rules as JavaScript
+plugins. Formatting-only ESLint rules were retired; Oxfmt handles layout,
+and neither import nor `package.json` key sorting is enabled.
+
+Run `pnpm format -- <paths>` to format specific files and
+`pnpm format:check -- <paths>` to check them. The migration does not reformat
+existing sources in bulk. Keep the shared ESLint and Prettier config packages
+and `.prettierignore` while downstream workspaces still consume them.
