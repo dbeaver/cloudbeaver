@@ -1,13 +1,9 @@
 {
   "name": "common-typescript",
   "type": "module",
-  "packageManager": "yarn@4.18.1",
   "private": true,
-  "workspaces": [
-    "@dbeaver/*"
-  ],
   "scripts": {
-    "clear": "rimraf -g './*/*/{dist,lib}'",
+    "clear": "rimraf -g '@dbeaver/*/{dist,lib}'",
     "test": "dbeaver-test"
   },
   "devDependencies": {
