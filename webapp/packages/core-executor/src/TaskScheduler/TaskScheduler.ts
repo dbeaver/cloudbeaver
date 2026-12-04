@@ -105,6 +105,11 @@ export class TaskScheduler<TIdentifier = void> {
     }
   }
 
+  async waitForTasks(id: TIdentifier): Promise<void> {
+    const tasks = this.queue.filter(container => container.id === id).map(container => container.task);
+    await Promise.allSettled(tasks);
+  }
+
   async wait(): Promise<void> {
     const queueList = this.queue.slice();
 
@@ -121,7 +126,7 @@ export class TaskScheduler<TIdentifier = void> {
 
       for (const _container of queueList) {
         if (container.task.cancelled) {
-          throw new Error('Task was cancelled');
+          return;
         }
 
         if (!_container.task.cancelled) {

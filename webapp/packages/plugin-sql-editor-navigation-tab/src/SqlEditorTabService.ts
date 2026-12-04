@@ -536,7 +536,7 @@ export class SqlEditorTabService extends Bootstrap {
       );
 
       try {
-        await executionContext.cancel();
+        await executionContext.cancelAndWait();
       } finally {
         notification.close();
       }

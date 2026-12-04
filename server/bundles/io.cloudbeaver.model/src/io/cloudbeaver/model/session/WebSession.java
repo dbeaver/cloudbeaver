@@ -654,7 +654,12 @@ public class WebSession extends BaseWebSession
             }
         }
         AbstractJob job = taskInfo.getJob();
-        if (job instanceof CustomCancelableJob cancelableJob) {
+        if (job instanceof SessionAsyncTaskJob taskJob && taskJob.supportsUserCancellationResult) {
+            if (!taskInfo.requestUserCancellation()) {
+                return false;
+            }
+            taskJob.processor.cancel();
+        } else if (job instanceof CustomCancelableJob cancelableJob) {
             cancelableJob.cancelJob(this, taskInfo);
         }
         CompletableFuture<?> future = getAttribute(getTaskConfirmationAttributeName(taskId));
@@ -694,15 +699,9 @@ public class WebSession extends BaseWebSession
     @NotNull
     public WebAsyncTaskInfo runAsyncTask(@NotNull WebAsyncTaskInfo asyncTask, @NotNull WebAsyncTaskProcessor<?> runnable) {
         boolean supportsUserCancellationResult = runnable.supportsUserCancellationResult();
-        AbstractJob job = new AbstractCancelableJob(asyncTask.getName()) {
+        AbstractJob job = new SessionAsyncTaskJob(asyncTask.getName(), runnable, supportsUserCancellationResult) {
             @Override
             public void cancelJob(@NotNull WebSession webSession, @NotNull WebAsyncTaskInfo taskInfo) {
-                if (supportsUserCancellationResult) {
-                    if (taskInfo.requestUserCancellation()) {
-                        runnable.cancel();
-                    }
-                    return;
-                }
                 try {
                     runnable.cancel();
                 } finally {
@@ -719,8 +718,7 @@ public class WebSession extends BaseWebSession
 
                 try {
                     if (asyncTask.isUserCancellationRequested()) {
-                        runnable.prepareUserCancellationResult();
-                        storeAsyncTaskResult(asyncTask, runnable);
+                        completeCancellableTask(asyncTask, runnable);
                         return Status.OK_STATUS;
                     }
 
@@ -731,7 +729,11 @@ public class WebSession extends BaseWebSession
                     }
 
                     runnable.run(taskMonitor);
-                    storeAsyncTaskResult(asyncTask, runnable);
+                    if (supportsUserCancellationResult) {
+                        completeCancellableTask(asyncTask, runnable);
+                    } else {
+                        storeAsyncTaskResult(asyncTask, runnable);
+                    }
                 } catch (InvocationTargetException e) {
                     addSessionError(e.getTargetException());
                     asyncTask.setJobError(e.getTargetException());
@@ -751,11 +753,13 @@ public class WebSession extends BaseWebSession
                 @Override
                 public void done(@NotNull IJobChangeEvent event) {
                     // Eclipse can cancel a queued job without invoking run().
-                    if (event.getResult().getSeverity() == IStatus.CANCEL && asyncTask.isRunning()
-                        && asyncTask.isUserCancellationRequested()) {
-                        runnable.prepareUserCancellationResult();
-                        storeAsyncTaskResult(asyncTask, runnable);
-                        asyncTask.setRunning(false);
+                    if (event.getResult().getSeverity() == IStatus.CANCEL) {
+                        synchronized (asyncTask) {
+                            if (!asyncTask.isRunning() || !asyncTask.isUserCancellationRequested()) {
+                                return;
+                            }
+                            completeCancellableTask(asyncTask, runnable);
+                        }
                         WebEventUtils.sendAsyncTaskEvent(WebSession.this, asyncTask);
                     }
                 }
@@ -765,6 +769,31 @@ public class WebSession extends BaseWebSession
         asyncTask.setRunning(true);
         job.schedule();
         return asyncTask;
+    }
+
+    private static void completeCancellableTask(@NotNull WebAsyncTaskInfo task, @NotNull WebAsyncTaskProcessor<?> processor) {
+        synchronized (task) {
+            if (task.isUserCancellationRequested()) {
+                processor.prepareUserCancellationResult();
+            }
+            storeAsyncTaskResult(task, processor);
+            task.setRunning(false);
+        }
+    }
+
+    private abstract static class SessionAsyncTaskJob extends AbstractCancelableJob {
+        private final WebAsyncTaskProcessor<?> processor;
+        private final boolean supportsUserCancellationResult;
+
+        private SessionAsyncTaskJob(
+            @NotNull String name,
+            @NotNull WebAsyncTaskProcessor<?> processor,
+            boolean supportsUserCancellationResult
+        ) {
+            super(name);
+            this.processor = processor;
+            this.supportsUserCancellationResult = supportsUserCancellationResult;
+        }
     }
 
     private static void storeAsyncTaskResult(@NotNull WebAsyncTaskInfo task, @NotNull WebAsyncTaskProcessor<?> runnable) {

@@ -41,6 +41,8 @@ import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class WebSessionTest extends CloudbeaverMockTest {
@@ -114,7 +116,7 @@ public class WebSessionTest extends CloudbeaverMockTest {
         try {
             WebAsyncTaskInfo task = session.createAndRunAsyncTask("Queued test task", processor);
             Assertions.assertTrue(session.asyncTaskCancel(task.getId()));
-            Assertions.assertTrue(session.asyncTaskCancel(task.getId()));
+            Assertions.assertFalse(session.asyncTaskCancel(task.getId()));
 
             Assertions.assertFalse(task.isRunning());
             Assertions.assertNull(task.getError());
@@ -142,11 +144,50 @@ public class WebSessionTest extends CloudbeaverMockTest {
         };
         WebAsyncTaskInfo task = session.createAndRunAsyncTask("Finished test task", processor);
         Assertions.assertTimeoutPreemptively(Duration.ofSeconds(10), () -> task.getJob().join());
-        Assertions.assertTrue(session.asyncTaskCancel(task.getId()));
+        Assertions.assertFalse(session.asyncTaskCancel(task.getId()));
 
         Assertions.assertFalse(task.isUserCancellationRequested());
         Assertions.assertNull(task.getError());
         Assertions.assertEquals("original result", task.getResult());
+    }
+
+    @Test
+    public void acceptedCancellationWinsOverSuccessfulCompletion() throws Exception {
+        var readyToReturn = new CountDownLatch(1);
+        var allowReturn = new CountDownLatch(1);
+        WebAsyncTaskProcessor<String> processor = new WebAsyncTaskProcessor<>() {
+            @Override
+            public boolean supportsUserCancellationResult() {
+                return true;
+            }
+
+            @Override
+            public void prepareUserCancellationResult() {
+                this.result = "canceled";
+                this.extendedResults = "cancellation result";
+            }
+
+            @Override
+            public void run(DBRProgressMonitor monitor) throws InterruptedException {
+                this.result = "success";
+                this.extendedResults = "query result";
+                readyToReturn.countDown();
+                Assertions.assertTrue(allowReturn.await(5, TimeUnit.SECONDS));
+            }
+        };
+        WebAsyncTaskInfo task = session.createAndRunAsyncTask("Completion race test task", processor);
+        try {
+            Assertions.assertTrue(readyToReturn.await(5, TimeUnit.SECONDS));
+            Assertions.assertTrue(session.asyncTaskCancel(task.getId()));
+            Assertions.assertTrue(task.isRunning());
+        } finally {
+            allowReturn.countDown();
+            Assertions.assertTimeoutPreemptively(Duration.ofSeconds(5), () -> task.getJob().join());
+        }
+        Assertions.assertFalse(task.isRunning());
+        Assertions.assertNull(task.getError());
+        Assertions.assertEquals("canceled", task.getResult());
+        Assertions.assertEquals("cancellation result", task.getExtendedResult());
     }
 
     @Test
