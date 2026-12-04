@@ -31,12 +31,22 @@ jobs:
           cache: "pnpm"
           cache-dependency-path: "./cloudbeaver/webapp/pnpm-lock.yaml"
 
-      - run: |
+      - shell: bash
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
           pnpm install --frozen-lockfile
-          git fetch origin "${{ github.base_ref }}" --depth=1
-          FILES=$(git diff --name-only 'origin/${{ github.base_ref }}' ${{ github.sha }} -- . | sed 's|^webapp/||')
-          if [ -n "$FILES" ]; then
-            pnpm lint --pass-on-no-patterns --no-error-on-unmatched-pattern $FILES
+          git fetch --depth=1 origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+          git diff --relative --name-only --diff-filter=ACMRT -z "origin/$BASE_REF" "$HEAD_SHA" -- packages/ > "$RUNNER_TEMP/lint-files"
+          files=()
+          while IFS= read -r -d '' file; do
+            case "$file" in
+              *.js|*.jsx|*.mjs|*.cjs|*.ts|*.tsx|*.mts|*.cts) files+=("$file") ;;
+            esac
+          done < "$RUNNER_TEMP/lint-files"
+          if (( ${#files[@]} )); then
+            pnpm lint --no-error-on-unmatched-pattern -- "${files[@]}"
           else
             echo "No files to lint"
           fi
