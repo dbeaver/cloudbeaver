@@ -62,6 +62,10 @@ public class CBJettyServer {
 
     private static final Log log = Log.getLog(CBJettyServer.class);
 
+    private static final String WEB_SOCKET_ENDPOINT = "ws";
+    private static final String WEB_SOCKET_TICKET_ENDPOINT = "ws-ticket";
+    private static final String EVENTS_ENDPOINT = "events";
+
     static {
         // Set Jetty log level to WARN
         System.setProperty("org.eclipse.jetty.util.log.class", "org.eclipse.jetty.util.log.StdErrLog");
@@ -131,11 +135,13 @@ public class CBJettyServer {
 
                 servletContextHandler.addServlet(new ServletHolder("status", new WebStatusServlet()), "/status");
 
-                ServletHolder eventsServletHolder = new ServletHolder("events", new CBEventsLongPollingServlet());
-                servletContextHandler.addServlet(eventsServletHolder, serverConfiguration.getServicesURI() + "events/*");
+                String eventsPathSpec = serverConfiguration.getServicesURI() + EVENTS_ENDPOINT + "/*";
+                String webSocketPath = serverConfiguration.getServicesURI() + WEB_SOCKET_ENDPOINT;
+                ServletHolder eventsServletHolder = new ServletHolder(EVENTS_ENDPOINT, new CBEventsLongPollingServlet());
+                servletContextHandler.addServlet(eventsServletHolder, eventsPathSpec);
                 servletContextHandler.addServlet(
                     new ServletHolder("websocket-ticket", new CBWebSocketTicketServlet()),
-                    serverConfiguration.getServicesURI() + "ws-ticket"
+                    serverConfiguration.getServicesURI() + WEB_SOCKET_TICKET_ENDPOINT
                 );
 
                 GraphQLEndpoint endpoint = application.createGraphQLEndpoint(new ServerConfigurationTimeLimitFilter(application));
@@ -185,7 +191,7 @@ public class CBJettyServer {
                 ticketFilter.setName("cb-websocket-ticket");
                 FilterMapping ticketMapping = new FilterMapping();
                 ticketMapping.setFilterName(ticketFilter.getName());
-                ticketMapping.setPathSpec(serverConfiguration.getServicesURI() + "ws");
+                ticketMapping.setPathSpec(webSocketPath);
                 ticketMapping.setDispatcherTypes(EnumSet.of(DispatcherType.REQUEST));
                 servletContextHandler.getServletHandler().prependFilter(ticketFilter);
                 servletContextHandler.getServletHandler().prependFilterMapping(ticketMapping);
@@ -193,10 +199,7 @@ public class CBJettyServer {
                 eventOriginFilter.setName("cb-event-origin");
                 FilterMapping eventOriginMapping = new FilterMapping();
                 eventOriginMapping.setFilterName(eventOriginFilter.getName());
-                eventOriginMapping.setPathSpecs(new String[] {
-                    serverConfiguration.getServicesURI() + "ws",
-                    serverConfiguration.getServicesURI() + "events/*"
-                });
+                eventOriginMapping.setPathSpecs(new String[] {webSocketPath, eventsPathSpec});
                 eventOriginMapping.setDispatcherTypes(EnumSet.of(DispatcherType.REQUEST));
                 servletContextHandler.getServletHandler().prependFilter(eventOriginFilter);
                 servletContextHandler.getServletHandler().prependFilterMapping(eventOriginMapping);
@@ -214,7 +217,7 @@ public class CBJettyServer {
                     ServerEndpointConfig eventWsEnpoint = ServerEndpointConfig.Builder
                         .create(
                             CBEventsWebSocket.class,
-                            serverConfiguration.getServicesURI() + "ws"
+                            webSocketPath
                         ).configurator(new CBWebSocketServerConfigurator(application.getSessionManager()))
                         .build();
                     container.addEndpoint(eventWsEnpoint);

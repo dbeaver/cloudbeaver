@@ -16,13 +16,13 @@
  */
 package io.cloudbeaver.server.websockets;
 
-import io.cloudbeaver.server.CBConstants;
 import jakarta.servlet.*;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.eclipse.jetty.http.HttpScheme;
 import org.jkiss.code.NotNull;
 import org.jkiss.code.Nullable;
+import org.jkiss.utils.HttpConstants;
 
 import java.io.IOException;
 import java.net.URI;
@@ -52,12 +52,12 @@ public class CBEventOriginFilter implements Filter {
     }
 
     public static boolean isAllowedOrigin(@NotNull HttpServletRequest request) {
-        String fetchSite = request.getHeader(CBConstants.HEADER_SEC_FETCH_SITE);
+        String fetchSite = request.getHeader(HttpConstants.HEADER_SEC_FETCH_SITE);
         if (fetchSite != null && REJECTED_FETCH_SITES.contains(fetchSite)) {
             return false;
         }
 
-        String origin = request.getHeader(CBConstants.HEADER_ORIGIN);
+        String origin = request.getHeader(HttpConstants.HEADER_ORIGIN);
         if (origin == null) {
             // Non-browser clients do not necessarily send an Origin header.
             return true;
@@ -79,7 +79,7 @@ public class CBEventOriginFilter implements Filter {
     private static Origin getRequestOrigin(@NotNull HttpServletRequest request) {
         // Bundled Nginx and HAProxy overwrite X-Origin with the public request origin.
         // Keep supporting it for compatibility with existing proxy deployments.
-        String proxyOrigin = request.getHeader(CBConstants.HEADER_X_ORIGIN);
+        String proxyOrigin = request.getHeader(HttpConstants.HEADER_X_ORIGIN);
         Origin parsedProxyOrigin = proxyOrigin == null ? null : parseOrigin(proxyOrigin);
         if (proxyOrigin != null && parsedProxyOrigin == null) {
             return null;
@@ -100,11 +100,11 @@ public class CBEventOriginFilter implements Filter {
 
     @Nullable
     private static Origin getForwardedOrigin(@NotNull HttpServletRequest request) {
-        String scheme = request.getHeader(CBConstants.HEADER_X_FORWARDED_SCHEME);
+        String scheme = request.getHeader(HttpConstants.HEADER_X_FORWARDED_SCHEME);
         if (isBlank(scheme)) {
-            scheme = request.getHeader(CBConstants.HEADER_X_FORWARDED_PROTO);
+            scheme = request.getHeader(HttpConstants.HEADER_X_FORWARDED_PROTO);
         }
-        String host = request.getHeader(CBConstants.HEADER_X_FORWARDED_HOST);
+        String host = request.getHeader(HttpConstants.HEADER_X_FORWARDED_HOST);
         if (!hasForwardedOrigin(scheme, host)) {
             return null;
         }
@@ -113,7 +113,7 @@ public class CBEventOriginFilter implements Filter {
         if (origin == null) {
             return null;
         }
-        String port = request.getHeader(CBConstants.HEADER_X_FORWARDED_PORT);
+        String port = request.getHeader(HttpConstants.HEADER_X_FORWARDED_PORT);
         if (isBlank(port)) {
             return origin;
         }

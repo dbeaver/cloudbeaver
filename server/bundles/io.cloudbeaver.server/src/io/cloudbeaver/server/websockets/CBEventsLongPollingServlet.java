@@ -176,12 +176,12 @@ public class CBEventsLongPollingServlet extends HttpServlet {
     }
 
     private void addCorsHeaders(@NotNull HttpServletRequest req, @NotNull HttpServletResponse resp) {
-        String origin = req.getHeader(CBConstants.HEADER_ORIGIN);
+        String origin = req.getHeader(HttpConstants.HEADER_ORIGIN);
         if (origin == null) {
             return;
         }
 
-        resp.addHeader(HttpHeader.VARY.asString(), CBConstants.HEADER_ORIGIN);
+        resp.addHeader(HttpHeader.VARY.asString(), HttpConstants.HEADER_ORIGIN);
         if (!CBEventOriginFilter.isAllowedOrigin(req)) {
             return;
         }
