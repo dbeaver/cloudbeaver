@@ -8,13 +8,15 @@
 import { observer } from 'mobx-react-lite';
 import type { ReactNode } from 'react';
 
-import { AdministrationFormLoading, AdministrationFormSkeleton, AdministrationTableSkeleton } from '@cloudbeaver/core-administration/loading';
+import { AdministrationFormLoading, AdministrationFormSkeleton } from '@cloudbeaver/core-administration/loading';
 import { Button, Container, Form, s, StatusMessage, useFocus, useForm, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { FormMode, type IFormState, TabList, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
 import { getFirstException } from '@cloudbeaver/core-utils';
+import { EAdminPermission } from '@cloudbeaver/core-root';
 
+import { ConnectionAccessPlaceholder } from '../shared/ConnectionAccessPlaceholder.js';
 import style from './AdministrationUserForm.module.css';
 import { AdministrationUserFormDeleteButton } from './AdministrationUserFormDeleteButton.js';
 import { AdministrationUserFormService, type IUserFormState } from './AdministrationUserFormService.js';
@@ -24,7 +26,6 @@ const detailsLoading = <AdministrationFormSkeleton />;
 const loadingSlots: Record<string, ReactNode> = {
   info: detailsLoading,
   origin: detailsLoading,
-  connections_access: <AdministrationTableSkeleton />,
 };
 
 interface Props {
@@ -71,6 +72,14 @@ export const AdministrationUserForm = observer<Props>(function AdministrationUse
     },
   });
 
+  function getTabLoadingSlot(tabId: string) {
+    if (tabId === 'connections_access') {
+      return <ConnectionAccessPlaceholder fullAccess={userFormInfoPart.state.teams.includes(EAdminPermission.admin)} />;
+    }
+
+    return loadingSlots[tabId];
+  }
+
   return (
     <Form ref={waitingForInfo ? undefined : focusedRef} context={form} disabled={state.isDisabled || waitingForInfo} contents>
       <TabsState container={administrationUserFormService.parts} localState={state.parts} formState={state}>
@@ -103,7 +112,7 @@ export const AdministrationUserForm = observer<Props>(function AdministrationUse
           </Container>
           <Container vertical>
             <AdministrationFormLoading fallback={detailsLoading} state={userFormInfoPart}>
-              <TabPanelList getLoadingSlot={tabId => loadingSlots[tabId]} />
+              <TabPanelList getLoadingSlot={getTabLoadingSlot} />
             </AdministrationFormLoading>
           </Container>
         </Container>

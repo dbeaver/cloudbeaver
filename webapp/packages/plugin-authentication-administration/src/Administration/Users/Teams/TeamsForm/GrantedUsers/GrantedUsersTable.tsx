@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { AdministrationTableSkeleton, withAdministrationLoading } from '@cloudbeaver/core-administration/loading';
+import { withAdministrationLoading } from '@cloudbeaver/core-administration/loading';
 import { useMemo } from 'react';
 import { computed } from 'mobx';
 import { observer } from 'mobx-react-lite';
@@ -14,7 +14,7 @@ import { observer } from 'mobx-react-lite';
 import { useTab, useTabState, type TabContainerPanelComponent } from '@cloudbeaver/core-ui';
 import { Alert, Checkbox, StaticImage, useAutoLoad, useResource, useTranslate } from '@cloudbeaver/core-blocks';
 import { CachedMapAllKey, CachedResourceOffsetPageListKey } from '@cloudbeaver/core-resource';
-import { GrantManagementTable, type IGrantManagementTableColumn } from '@cloudbeaver/plugin-data-grid';
+import { GrantManagementTable, GrantManagementTableSkeleton, type IGrantManagementTableColumn } from '@cloudbeaver/plugin-data-grid';
 import { EAdminPermission, ServerConfigResource } from '@cloudbeaver/core-root';
 import {
   compareUsersById,
@@ -213,4 +213,4 @@ const GrantedUsersTableContent: TabContainerPanelComponent<TeamFormProps> = obse
   );
 });
 
-export const GrantedUsersTable = withAdministrationLoading(<AdministrationTableSkeleton />, GrantedUsersTableContent);
+export const GrantedUsersTable = withAdministrationLoading(<GrantManagementTableSkeleton />, GrantedUsersTableContent);

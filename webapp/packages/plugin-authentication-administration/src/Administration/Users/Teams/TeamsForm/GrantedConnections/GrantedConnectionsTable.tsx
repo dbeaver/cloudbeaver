@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { AdministrationTableSkeleton, withAdministrationLoading } from '@cloudbeaver/core-administration/loading';
+import { withAdministrationLoading } from '@cloudbeaver/core-administration/loading';
 import { observer } from 'mobx-react-lite';
 
 import { useTab, useTabState, type TabContainerPanelComponent } from '@cloudbeaver/core-ui';
@@ -29,6 +29,7 @@ import { GrantManagementTable, type IGrantManagementTableColumn } from '@cloudbe
 
 import type { TeamFormProps } from '../TeamsAdministrationFormService.js';
 import type { GrantedConnectionsFormPart } from './GrantedConnectionsFormPart.js';
+import { ConnectionAccessPlaceholder } from '../../../shared/ConnectionAccessPlaceholder.js';
 import { getTeamOptionsFormPart } from '../Options/getTeamOptionsFormPart.js';
 
 const NAME_COLUMN: IGrantManagementTableColumn = { key: 'name', label: 'connections_connection_name' };
@@ -67,7 +68,7 @@ const GrantedConnectionsTableContent: TabContainerPanelComponent<TeamFormProps> 
   const fullAccess = teamOptionsPart.state.teamPermissions.includes(EAdminPermission.admin);
 
   if (fullAccess) {
-    return <Alert className="tw:h-max">{translate('connections_connection_access_admin_info')}</Alert>;
+    return <ConnectionAccessPlaceholder fullAccess />;
   }
 
   function isGranted(connection: DatabaseConnectionCustomOptionsFragment) {
@@ -145,4 +146,9 @@ const GrantedConnectionsTableContent: TabContainerPanelComponent<TeamFormProps> 
   );
 });
 
-export const GrantedConnectionsTable = withAdministrationLoading(<AdministrationTableSkeleton />, GrantedConnectionsTableContent);
+export const GrantedConnectionsTable = withAdministrationLoading(
+  ({ formState }) => (
+    <ConnectionAccessPlaceholder fullAccess={getTeamOptionsFormPart(formState).state.teamPermissions.includes(EAdminPermission.admin)} />
+  ),
+  GrantedConnectionsTableContent,
+);

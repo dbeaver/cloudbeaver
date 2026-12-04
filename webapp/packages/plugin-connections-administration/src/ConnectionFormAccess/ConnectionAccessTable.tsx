@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { AdministrationTableSkeleton, withAdministrationLoading } from '@cloudbeaver/core-administration/loading';
+import { withAdministrationLoading } from '@cloudbeaver/core-administration/loading';
 import { observer } from 'mobx-react-lite';
 
 import { Alert, StaticImage, useAutoLoad, useResource, useTranslate } from '@cloudbeaver/core-blocks';
@@ -23,7 +23,7 @@ import {
   type TeamInfo,
 } from '@cloudbeaver/core-authentication';
 import { ConnectionInfoOriginResource, ConnectionInfoResource, createConnectionParam, isCloudConnection } from '@cloudbeaver/core-connections';
-import { GrantManagementTable, type IGrantManagementTableColumn } from '@cloudbeaver/plugin-data-grid';
+import { GrantManagementTable, GrantManagementTableSkeleton, type IGrantManagementTableColumn } from '@cloudbeaver/plugin-data-grid';
 
 import { getConnectionFormAccessPart } from './getConnectionFormAccessPart.js';
 
@@ -177,4 +177,11 @@ const ConnectionAccessTableContent: TabContainerPanelComponent<IConnectionFormPr
   );
 });
 
-export const ConnectionAccessTable = withAdministrationLoading(<AdministrationTableSkeleton />, ConnectionAccessTableContent);
+export const ConnectionAccessTable = withAdministrationLoading(
+  <div className="tw:flex tw:flex-1 tw:overflow-auto">
+    <ConnectionSectionWrapper>
+      <GrantManagementTableSkeleton />
+    </ConnectionSectionWrapper>
+  </div>,
+  ConnectionAccessTableContent,
+);

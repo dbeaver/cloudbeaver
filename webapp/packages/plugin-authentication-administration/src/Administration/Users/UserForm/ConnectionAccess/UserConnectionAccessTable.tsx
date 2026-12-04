@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { AdministrationTableSkeleton, withAdministrationLoading } from '@cloudbeaver/core-administration/loading';
+import { withAdministrationLoading } from '@cloudbeaver/core-administration/loading';
 import { observer } from 'mobx-react-lite';
 
 import { Alert, StaticImage, useAutoLoad, useResource, useTranslate } from '@cloudbeaver/core-blocks';
@@ -26,6 +26,7 @@ import { AdminSubjectType } from '@cloudbeaver/core-sdk';
 import { GrantManagementTable, type IGrantManagementTableColumn } from '@cloudbeaver/plugin-data-grid';
 import { isDefined } from '@dbeaver/js-helpers';
 
+import { ConnectionAccessPlaceholder } from '../../shared/ConnectionAccessPlaceholder.js';
 import type { UserFormProps } from '../AdministrationUserFormService.js';
 import type { UserFormConnectionAccessPart } from './UserFormConnectionAccessPart.js';
 import { getUserFormInfoPart } from '../Info/getUserFormInfoPart.js';
@@ -89,7 +90,7 @@ const UserConnectionAccessTableContent: TabContainerPanelComponent<UserFormProps
   }
 
   if (isAdmin) {
-    return <Alert className="tw:h-max">{translate('connections_connection_access_admin_info')}</Alert>;
+    return <ConnectionAccessPlaceholder fullAccess />;
   }
 
   function isGranted(connection: DatabaseConnection) {
@@ -174,4 +175,7 @@ const UserConnectionAccessTableContent: TabContainerPanelComponent<UserFormProps
   );
 });
 
-export const UserConnectionAccessTable = withAdministrationLoading(<AdministrationTableSkeleton />, UserConnectionAccessTableContent);
+export const UserConnectionAccessTable = withAdministrationLoading(
+  ({ formState }) => <ConnectionAccessPlaceholder fullAccess={getUserFormInfoPart(formState).state.teams.includes(EAdminPermission.admin)} />,
+  UserConnectionAccessTableContent,
+);
