@@ -7,7 +7,7 @@
  */
 import { observable } from 'mobx';
 import { observer } from 'mobx-react-lite';
-import { Suspense, useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 
 import { type ILoadableState, uuid } from '@cloudbeaver/core-utils';
 
@@ -199,29 +199,30 @@ export const Loader = observer<Props>(function Loader({
   function renderWrappedChildren() {
     return (
       <LoaderContext.Provider value={contextState}>
-        <ErrorBoundary icon={small} inline={inline} remount>
-          <Suspense
-            fallback={
-              fallback === undefined ? (
-                <Loader
-                  message={message}
-                  hideMessage={hideMessage}
-                  hideException={hideException}
-                  secondary={secondary}
-                  small={small}
-                  inline={inline}
-                  fullSize={fullSize}
-                  overlay={overlay}
-                  className={className}
-                  inlineException={inlineException}
-                />
-              ) : (
-                fallback
-              )
-            }
-          >
-            {typeof children === 'function' ? children() : children}
-          </Suspense>
+        <ErrorBoundary
+          icon={small}
+          inline={inline}
+          remount
+          suspenseFallback={
+            fallback === undefined ? (
+              <Loader
+                message={message}
+                hideMessage={hideMessage}
+                hideException={hideException}
+                secondary={secondary}
+                small={small}
+                inline={inline}
+                fullSize={fullSize}
+                overlay={overlay}
+                className={className}
+                inlineException={inlineException}
+              />
+            ) : (
+              fallback
+            )
+          }
+        >
+          {typeof children === 'function' ? children() : children}
         </ErrorBoundary>
       </LoaderContext.Provider>
     );

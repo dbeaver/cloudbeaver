@@ -24,6 +24,7 @@ import { CaptureView } from '@cloudbeaver/core-view';
 import { SupportService } from '@cloudbeaver/core-support';
 
 import { AdministrationCaptureViewContext } from './AdministrationCaptureViewContext.js';
+import { AdministrationContentSkeleton } from './AdministrationContentSkeleton.js';
 import { AdministrationItemResources } from './AdministrationItemResources.js';
 import { AdministrationNavigationSkeleton } from './AdministrationNavigationSkeleton.js';
 import { AdministrationViewService } from './AdministrationViewService.js';
@@ -122,6 +123,10 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
     </SContext>
   );
 
+  const itemContent = (
+    <ItemContent activeScreen={activeScreen} configurationWizard={configurationWizard} loadingSlot={loadingSlot ?? <AdministrationPageSkeleton />} />
+  );
+
   return (
     <CaptureView view={administrationViewService} className={s(styles, { captureView: true })}>
       <AdministrationCaptureViewContext />
@@ -141,11 +146,7 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
           <SContext registry={adminPageRegistry}>
             <div className={s(styles, { container: true })}>
               <div className={s(styles, { mainContent: true })}>
-                <ItemContent
-                  activeScreen={activeScreen}
-                  configurationWizard={configurationWizard}
-                  loadingSlot={loadingSlot ?? <AdministrationPageSkeleton />}
-                />
+                {configurationWizard ? itemContent : <Suspense fallback={<AdministrationContentSkeleton />}>{itemContent}</Suspense>}
               </div>
               <SlideDialog open={optionsPanelService.active} onClose={close}>
                 <div className={s(styles, { content: true })}>

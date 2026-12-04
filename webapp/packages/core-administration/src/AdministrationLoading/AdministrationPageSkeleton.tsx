@@ -29,16 +29,7 @@ interface Props extends PropsWithChildren {
 export function AdministrationPageSkeleton({ titleToken, docLink, children, navigationSlot, actionsSlot }: Props): React.JSX.Element {
   return (
     <AdministrationPageLayout className={styles['page']}>
-      <AdministrationPageHeader
-        actionsSlot={
-          actionsSlot ?? (
-            <>
-              <AdministrationSkeleton className="tw:h-8 tw:w-16" />
-              <AdministrationSkeleton className="tw:h-8 tw:w-16" />
-            </>
-          )
-        }
-      >
+      <AdministrationPageHeader actionsSlot={actionsSlot}>
         {titleToken ? (
           <AdministrationPageTitle docLink={docLink}>
             <Translate token={titleToken} />

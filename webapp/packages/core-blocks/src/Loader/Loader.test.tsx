@@ -44,6 +44,46 @@ describe('Loader', () => {
     expect(screen.queryByText('Table skeleton')).not.toBeInTheDocument();
   });
 
+  it('uses the enclosing loading fallback while a nested fallback is still loading', async () => {
+    const content = Promise.withResolvers<string>();
+    const nestedFallback = Promise.withResolvers<string>();
+
+    function Content() {
+      return <p>{use(content.promise)}</p>;
+    }
+
+    function NestedFallback() {
+      return <p>{use(nestedFallback.promise)}</p>;
+    }
+
+    await act(async () => {
+      render(
+        <Loader fallback={<p>Page skeleton</p>} suspense>
+          <Loader fallback={<NestedFallback />} suspense>
+            <Content />
+          </Loader>
+        </Loader>,
+      );
+    });
+
+    expect(screen.getByText('Page skeleton')).toBeInTheDocument();
+
+    await act(async () => {
+      nestedFallback.resolve('Table skeleton');
+      await nestedFallback.promise;
+    });
+
+    expect(screen.getByText('Table skeleton')).toBeInTheDocument();
+    expect(screen.queryByText('Page skeleton')).not.toBeInTheDocument();
+
+    await act(async () => {
+      content.resolve('Loaded nested content');
+      await content.promise;
+    });
+
+    expect(screen.getByText('Loaded nested content')).toBeInTheDocument();
+  });
+
   it('swaps an explicit loading fallback for the loaded content', () => {
     const { rerender } = render(
       <Loader fallback={<div>Form skeleton</div>} loading>

@@ -9,6 +9,7 @@
 import {
   AdministrationPageLayout,
   AdministrationPageNavigation,
+  AdministrationPageSkeleton,
   AdministrationTabList,
   type AdministrationItemContentProps,
 } from '@cloudbeaver/core-administration';
@@ -41,7 +42,7 @@ export const AIAdministrationPanel = observer<AdministrationItemContentProps>(fu
         <AdministrationPageNavigation hidden={hasOneTab}>
           <AdministrationTabList aria-label={translate('ai_administration_tab_title')} />
         </AdministrationPageNavigation>
-        <TabPanelList contents />
+        <TabPanelList getLoadingSlot={() => <AdministrationPageSkeleton />} contents />
       </TabsState>
     </AdministrationPageLayout>
   );

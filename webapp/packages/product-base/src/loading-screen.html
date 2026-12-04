@@ -37,6 +37,55 @@
       display: none;
     }
 
+    #app-loading-screen:not([data-administration]) .app-loading-screen__administration {
+      display: none;
+    }
+
+    #app-loading-screen[data-administration] > svg {
+      display: none;
+    }
+
+    #app-loading-screen .app-loading-screen__administration {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(#2778a5, #2778a5) top / 100% 48px no-repeat,
+        linear-gradient(90deg, #fff 240px, #f5f5f5 240px);
+    }
+
+    #app-loading-screen .app-loading-screen__administration::before {
+      content: '';
+      position: absolute;
+      top: 76px;
+      left: 272px;
+      width: min(160px, calc(100% - 288px));
+      height: 20px;
+      border-radius: 4px;
+      background: #dedede;
+    }
+
+    #app-loading-screen[data-administration] > .app-loading-screen__status {
+      position: relative;
+    }
+
+    #app-loading-screen[data-administration] > .app-loading-screen__status_message:not(:has(+ :not(:empty))) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    @media (max-width: 720px) {
+      #app-loading-screen .app-loading-screen__administration::before {
+        top: 72px;
+        left: 256px;
+        width: min(160px, calc(100% - 272px));
+      }
+    }
+
     @-moz-keyframes spin {
       100% {
         -moz-transform: rotate(360deg);
@@ -56,6 +105,12 @@
       }
     }
   </style>
+  <script>
+    if (/^#\/admin(?:[/?]|$)/.test(window.location.hash)) {
+      document.getElementById('app-loading-screen').setAttribute('data-administration', '');
+    }
+  </script>
+  <div class="app-loading-screen__administration" aria-hidden="true"></div>
   <svg xmlns="http://www.w3.org/2000/svg" width="197" height="197" fill="none" viewBox="0 0 197 197">
     <path
       fill="#244357"
