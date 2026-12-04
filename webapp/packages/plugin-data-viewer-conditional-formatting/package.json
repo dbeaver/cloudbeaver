@@ -3,7 +3,6 @@
   "type": "module",
   "sideEffects": [
     "./lib/module.js",
-    "./lib/index.js",
     "src/**/*.css",
     "public/**/*"
   ],
