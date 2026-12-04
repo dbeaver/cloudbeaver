@@ -6,11 +6,11 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { AdministrationTablePageSkeleton, withAdministrationLoading } from '@cloudbeaver/core-administration/loading';
 import { observer } from 'mobx-react-lite';
 
 import { compareTeams, TeamsResource } from '@cloudbeaver/core-authentication';
 import { AdministrationPageHeader, AdministrationPageContent, AdministrationPageTitle } from '@cloudbeaver/core-administration';
+import { AdministrationTablePageSkeleton, withAdministrationLoading } from '@cloudbeaver/core-administration/loading';
 import { Filter, IconOrImage, Placeholder, s, ToolbarAction, ToolbarActions, useResource, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
@@ -72,4 +72,11 @@ const TeamsPageContent = observer(function TeamsPageContent() {
   );
 });
 
-export const TeamsPage = withAdministrationLoading(<AdministrationTablePageSkeleton titleToken="administration_teams_tab_title" />, TeamsPageContent);
+export const TeamsPage = withAdministrationLoading(
+  <AdministrationTablePageSkeleton
+    titleToken="administration_teams_tab_title"
+    docLink={WEBSITE_LINKS.TEAMS_DOCUMENTATION_PAGE}
+    createActionToken="administration_teams_create"
+  />,
+  TeamsPageContent,
+);
