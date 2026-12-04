@@ -69,8 +69,12 @@ import org.jkiss.utils.CommonUtils;
 import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
 import java.util.*;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 
 /**
@@ -81,6 +85,8 @@ public class WebSQLProcessor implements WebSessionProvider {
     private static final Log log = Log.getLog(WebSQLProcessor.class);
 
     private static final int MAX_RESULTS_COUNT = 100;
+    private static final long QUERY_LOCK_WAIT_MILLIS = 100;
+    private static final Map<DBCExecutionContext, QueryExecutionLock> QUERY_EXECUTION_LOCKS = new IdentityHashMap<>();
 
     private final WebSession webSession;
     private final WebConnectionInfo connection;
@@ -202,6 +208,9 @@ public class WebSQLProcessor implements WebSessionProvider {
         boolean readLogs,
         boolean useEvents
     ) throws DBWebException, DBCException {
+        if (asyncTask.isUserCancellationRequested()) {
+            return WebSQLUtils.createUserCancellationResult(0);
+        }
         if (filter == null) {
             // Use default filter
             filter = new WebSQLDataFilter();
@@ -216,8 +225,21 @@ public class WebSQLProcessor implements WebSessionProvider {
         var dataContainer = new WebSQLQueryDataContainer(connection.getDataSource(), syntaxManager, sql, parametersProvider);
 
         DBCExecutionContext context = getExecutionContext(dataContainer);
+        if (context == null) {
+            throw new DBWebException("SQL execution context is not available");
+        }
 
+        QueryExecutionLock queryLock = retainQueryExecutionLock(context);
+        boolean acquired = false;
         try {
+            // Job cancellation does not necessarily interrupt a worker waiting outside JDBC.
+            while (!asyncTask.isUserCancellationRequested() && !acquired) {
+                acquired = queryLock.lock.tryLock(QUERY_LOCK_WAIT_MILLIS, TimeUnit.MILLISECONDS);
+            }
+            if (asyncTask.isUserCancellationRequested()) {
+                throw new UserCancelledException();
+            }
+
             final DBDDataFilter dataFilter = filter.makeDataFilter(
                 monitor, (resultId == null ? null : contextInfo.getResults(resultId)));
             if (dataFilter.hasFilters()) {
@@ -264,14 +286,25 @@ public class WebSQLProcessor implements WebSessionProvider {
                         dataContainer.getScriptContext().fillQueryParameters(mainQuery, () -> null, true) &&
                             confirmDangerousQueryIfNeeded(mainQuery.getScriptElements(), asyncTask, isGenerated);
                     if (!isConfirmed) {
+                        DBWebException parameterError = parametersProvider.getConfirmationError();
+                        if (parameterError != null) {
+                            throw parameterError;
+                        }
                         throw new DBWebException("Query execution was cancelled by user");
                     }
                 }
 
+                AtomicReference<DBException> lastAttemptFailure = new AtomicReference<>();
                 DBExecUtils.tryExecuteRecover(monitor, connection.getDataSource(), param -> {
+                    if (asyncTask.isUserCancellationRequested() && lastAttemptFailure.get() != null) {
+                        return;
+                    }
                     try (DBCSession session = context.openSession(monitor, resolveQueryPurpose(dataFilter), "Execute SQL")) {
                         List<SQLScriptElement> sqlQueries = mainQuery.getScriptElements();
                         for (SQLScriptElement sqlElement : sqlQueries) {
+                            if (asyncTask.isUserCancellationRequested()) {
+                                throw new UserCancelledException();
+                            }
                             if (!(sqlElement instanceof SQLQuery sqlQuery)) {
                                 log.error("Non-query script elements are not allowed: " + sqlElement);
                                 continue;
@@ -318,36 +351,80 @@ public class WebSQLProcessor implements WebSessionProvider {
                                     }
                                 }
 
-                                boolean hasResultSet = dbStat.executeStatement();
-
-                                // Wait SqlLogStateJob, if its starts
-                                if (sqlOutputLogReaderJob != null) {
-                                    sqlOutputLogReaderJob.join();
+                                if (asyncTask.isUserCancellationRequested()) {
+                                    throw new UserCancelledException();
                                 }
-                                fillQueryResults(
-                                    contextInfo,
-                                    dataContainer,
-                                    dbStat,
-                                    hasResultSet,
-                                    executeInfo,
-                                    webDataFilter,
-                                    dataFilter,
-                                    dataFormat,
-                                    sqlElement.getOriginalText()
-                                );
+                                try {
+                                    boolean hasResultSet = dbStat.executeStatement();
+                                    // Wait SqlLogStateJob, if its starts
+                                    if (sqlOutputLogReaderJob != null) {
+                                        sqlOutputLogReaderJob.join();
+                                    }
+                                    fillQueryResults(
+                                        contextInfo,
+                                        dataContainer,
+                                        dbStat,
+                                        hasResultSet,
+                                        executeInfo,
+                                        webDataFilter,
+                                        dataFilter,
+                                        dataFormat,
+                                        sqlElement.getOriginalText()
+                                    );
+                                } catch (DBException e) {
+                                    if (asyncTask.isUserCancellationRequested()
+                                        && DBExecUtils.isExecutionCanceled(session.getDataSource(), e)) {
+                                        throw new UserCancelledException();
+                                    }
+                                    throw e;
+                                }
+
                             }
                         }
+                    } catch (UserCancelledException e) {
+                        if (lastAttemptFailure.get() == null) {
+                            throw e;
+                        }
+                        return;
+                    } catch (DBException e) {
+                        // Do not let a cancellation during recovery replace the original query failure.
+                        lastAttemptFailure.set(e);
+                        if (!asyncTask.isUserCancellationRequested()) {
+                            throw e;
+                        }
+                        return;
                     }
+                    lastAttemptFailure.set(null);
                 });
+                if (lastAttemptFailure.get() != null) {
+                    throw lastAttemptFailure.get();
+                }
             } else {
                 executeInfo.setResults(new WebSQLQueryResults[0]);
             }
+            DBCTransactionManager txnManager = DBUtils.getTransactionManager(context);
+            if (txnManager != null && !txnManager.isAutoCommit()) {
+                sendTransactionalEvent(contextInfo);
+            }
+        } catch (UserCancelledException e) {
+            return WebSQLUtils.createUserCancellationResult(System.currentTimeMillis() - startTime);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            if (asyncTask.isUserCancellationRequested()) {
+                return WebSQLUtils.createUserCancellationResult(System.currentTimeMillis() - startTime);
+            }
+            throw new DBWebException("Interrupted while waiting for SQL execution context", e);
         } catch (DBException e) {
+            if (asyncTask.isUserCancellationRequested() && e.getCause() instanceof CancellationException) {
+                return WebSQLUtils.createUserCancellationResult(System.currentTimeMillis() - startTime);
+            }
             throw new DBWebException("Error executing query", e);
-        }
-        DBCTransactionManager txnManager = DBUtils.getTransactionManager(context);
-        if (txnManager != null && !txnManager.isAutoCommit()) {
-            sendTransactionalEvent(contextInfo);
+        } finally {
+            // Session cleanup may still call the JDBC driver after the statement has returned.
+            if (acquired) {
+                queryLock.lock.unlock();
+            }
+            releaseQueryExecutionLock(context, queryLock);
         }
 
         executeInfo.setDuration(System.currentTimeMillis() - startTime);
@@ -358,6 +435,35 @@ public class WebSQLProcessor implements WebSessionProvider {
         }
 
         return executeInfo;
+    }
+
+    @NotNull
+    private static QueryExecutionLock retainQueryExecutionLock(@NotNull DBCExecutionContext context) {
+        synchronized (QUERY_EXECUTION_LOCKS) {
+            QueryExecutionLock queryLock = QUERY_EXECUTION_LOCKS.computeIfAbsent(context, ignored -> new QueryExecutionLock());
+            queryLock.users++;
+            return queryLock;
+        }
+    }
+
+    private static void releaseQueryExecutionLock(@NotNull DBCExecutionContext context, @NotNull QueryExecutionLock queryLock) {
+        synchronized (QUERY_EXECUTION_LOCKS) {
+            // Keep the same lock registered until the owner and all waiters have released it.
+            if (--queryLock.users == 0) {
+                QUERY_EXECUTION_LOCKS.remove(context);
+            }
+        }
+    }
+
+    private static final class QueryExecutionLock {
+        private final ReentrantLock lock = new ReentrantLock(true);
+        private int users;
+    }
+
+    private static final class UserCancelledException extends DBCException {
+        private UserCancelledException() {
+            super("Canceled by the user");
+        }
     }
 
     @NotNull
