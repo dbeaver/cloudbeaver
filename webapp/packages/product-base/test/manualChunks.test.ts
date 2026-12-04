@@ -64,7 +64,6 @@ before(async () => {
     logLevel: 'error',
     build: {
       manifest: true,
-      modulePreload: { polyfill: false },
       rolldownOptions: {
         input: { main: join(root, main), sso: join(root, sso), ssoError: join(root, ssoError) },
       },
@@ -125,9 +124,10 @@ test('uses dedicated GIS and language chunks ahead of generic groups', async () 
 
 test('keeps both SSO pages outside the application chunks', () => {
   const application = staticFiles(main);
+  const buildRuntime = /^assets\/(?:modulepreload-polyfill|rolldown-runtime)-/;
 
   for (const entry of [sso, ssoError]) {
-    const sharedFiles = [...staticFiles(entry)].filter(file => application.has(file) && !file.startsWith('assets/rolldown-runtime-'));
+    const sharedFiles = [...staticFiles(entry)].filter(file => application.has(file) && !buildRuntime.test(file));
     assert.deepEqual(sharedFiles, []);
   }
 });

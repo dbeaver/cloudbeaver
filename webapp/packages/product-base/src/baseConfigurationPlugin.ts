@@ -94,7 +94,6 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
             outDir: '../lib',
             minify: isProduction,
             emptyOutDir: true,
-            modulePreload: { polyfill: false },
             /* Imported or referenced assets that are smaller than this threshold will be inlined as base64 
             URLs to avoid extra http requests. Set to 0 to disable inlining altogether. */
             assetsInlineLimit: 0,
