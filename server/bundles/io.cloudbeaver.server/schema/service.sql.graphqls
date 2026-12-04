@@ -148,6 +148,8 @@ type DatabaseDocument {
 type SQLResultSet {
     "Result set ID"
     id: ID!
+    "Additional formats available when reading this result again"
+    availableReadFormats: [ResultDataFormat!]! @since(version: "26.3.0")
     "Returns list of columns in the result set"
     columns: [ SQLResultColumn ]
     "Returns list of rows in the result set. Each row is an array of column values"

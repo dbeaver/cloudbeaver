@@ -10,8 +10,8 @@ import { autorun, type IReactionDisposer, makeObservable, observable } from 'mob
 import type { IConnectionExecutionContext, IConnectionExecutionContextInfo } from '@cloudbeaver/core-connections';
 import type { IServiceProvider } from '@cloudbeaver/core-di';
 import type { ITask } from '@cloudbeaver/core-executor';
-import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
-import type { GraphQLService, SqlRowIdentifier, SqlRowIdentifierState } from '@cloudbeaver/core-sdk';
+import { type AsyncTask, AsyncTaskInfoService } from '@cloudbeaver/core-root';
+import type { GraphQLService, ResultDataFormat, SqlResultSet, SqlRowIdentifier, SqlRowIdentifierState } from '@cloudbeaver/core-sdk';
 
 import { DatabaseDataSource } from '../DatabaseDataModel/DatabaseDataSource.js';
 import { type IDatabaseDataOptions } from '../DatabaseDataModel/IDatabaseDataOptions.js';
@@ -43,6 +43,10 @@ import { ResultSetReferencesAction } from '../DatabaseDataModel/Actions/ResultSe
 export interface IRowIdentifierInfo {
   state: SqlRowIdentifierState | null;
   identifier: SqlRowIdentifier | null;
+}
+
+export interface IResultReadResponse {
+  results: readonly { resultSet?: Pick<SqlResultSet, 'id'> | null }[];
 }
 
 export abstract class ResultSetDataSource<TOptions extends IDatabaseDataOptions = IDatabaseDataOptions> extends DatabaseDataSource<
@@ -160,6 +164,64 @@ export abstract class ResultSetDataSource<TOptions extends IDatabaseDataOptions 
     return this.totalCountRequestTask;
   }
 
+  /** Read another format of an open result without replacing the source's current data. */
+  readResultInFormat<TResult extends IResultReadResponse>(
+    result: IDatabaseResultSet,
+    format: ResultDataFormat,
+    readTaskResult: (taskId: string) => Promise<TResult>,
+  ): ITask<TResult> | null;
+  readResultInFormat(): null {
+    return null;
+  }
+
+  protected runResultRead<TResult extends IResultReadResponse>(
+    executionContext: IConnectionExecutionContext,
+    sourceResult: IDatabaseResultSet,
+    createTask: () => AsyncTask | Promise<AsyncTask>,
+    readTaskResult: (taskId: string) => Promise<TResult>,
+  ): ITask<TResult> {
+    let activeTask: AsyncTask | undefined;
+    let cancelled = false;
+
+    return executionContext.run(
+      async () => {
+        const task = await createTask();
+        activeTask = task;
+
+        try {
+          if (cancelled) {
+            throw new Error('Task was cancelled');
+          }
+
+          const info = await this.asyncTaskInfoService.run(task);
+          const result = await readTaskResult(info.id);
+
+          for (const item of result.results) {
+            const id = item.resultSet?.id;
+
+            if (id && id !== sourceResult.id) {
+              await this.closeResult({
+                id,
+                projectId: sourceResult.projectId,
+                connectionId: sourceResult.connectionId,
+                contextId: sourceResult.contextId,
+              });
+            }
+          }
+
+          return result;
+        } finally {
+          activeTask = undefined;
+          await this.asyncTaskInfoService.remove(task.id);
+        }
+      },
+      () => {
+        cancelled = true;
+        return activeTask?.pending ? this.asyncTaskInfoService.cancel(activeTask.id) : undefined;
+      },
+    );
+  }
+
   override setResults(results: IDatabaseResultSet[]): this {
     this.closeResults(this.results.filter(result => !results.some(r => r.id === result.id)));
     return super.setResults(results);
@@ -231,7 +293,7 @@ export abstract class ResultSetDataSource<TOptions extends IDatabaseDataOptions 
     }
   }
 
-  private async closeResult(result: IDatabaseResultSet): Promise<void> {
+  private async closeResult(result: Pick<IDatabaseResultSet, 'id' | 'projectId' | 'connectionId' | 'contextId'>): Promise<void> {
     const context = this.executionContext?.context;
     const { id: resultId, projectId, connectionId, contextId } = result;
 
