@@ -14,7 +14,7 @@
     "@dbeaver/cli": "workspace:^",
     "@dbeaver/prettier-config": "workspace:^",
     "@wroud/ts-template": "^0.5.5",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "rimraf": "^6.1.4"
   }
 }

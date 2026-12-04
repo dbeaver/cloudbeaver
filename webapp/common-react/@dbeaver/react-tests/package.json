@@ -28,13 +28,14 @@
     "@dbeaver/cli": "workspace:^",
     "@dbeaver/tsconfig": "workspace:^",
     "@testing-library/dom": "^10.4.2",
-    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^24.19.4",
     "@types/ws": "^8.18.2",
     "rimraf": "^6.1.4",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.12",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
     "ws": "^8.23.1"
   }
 }

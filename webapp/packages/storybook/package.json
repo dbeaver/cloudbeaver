@@ -14,20 +14,20 @@
   },
   "devDependencies": {
     "@cloudbeaver/tsconfig": "workspace:*",
-    "@storybook/addon-docs": "^10",
+    "@storybook/addon-docs": "^10.6.10",
     "@storybook/addon-storysource": "^8",
-    "@storybook/react-vite": "^10",
-    "@tailwindcss/vite": "4.0.7",
+    "@storybook/react-vite": "^10.6.10",
+    "@tailwindcss/vite": "4.3.5",
     "@types/node": "^24.19.4",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^5",
+    "@vitejs/plugin-react": "^6.3.1",
     "@wroud/vite-plugin-asset-resolver": "^0",
-    "@wroud/vite-plugin-tsc": "^0",
+    "@wroud/vite-plugin-tsc": "^1.0.1",
     "globals": "^17.15.0",
-    "storybook": "^10",
-    "tailwindcss": "4.0.7",
+    "storybook": "^10.6.10",
+    "tailwindcss": "4.3.5",
     "typescript": "^5.9.3",
-    "vite": "^7"
+    "vite": "^8.4.1"
   }
 }

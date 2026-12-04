@@ -41,6 +41,7 @@
     "@dbeaver/react-tests": "workspace:*",
     "rimraf": "^6.1.4",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.12"
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   }
 }

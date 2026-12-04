@@ -30,7 +30,7 @@
     "modern-screenshot": "^4.7.0",
     "tslib": "^2.9.1",
     "underscore": "^1.13.8",
-    "vitest": "^4.1.12",
+    "vitest": "^5.1.2",
     "whatwg-mimetype": "^5.0.0",
     "zod": "^4.6.7",
     "zod-validation-error": "^5.0.0"
@@ -46,7 +46,8 @@
     "@types/whatwg-mimetype": "^5.0.0",
     "rimraf": "^6.1.4",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.12",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
     "zod": "^4.6.7"
   }
 }

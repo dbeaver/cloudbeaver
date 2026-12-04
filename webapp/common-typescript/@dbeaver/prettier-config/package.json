@@ -11,9 +11,9 @@
     "@trivago/prettier-plugin-sort-imports": "^5"
   },
   "peerDependencies": {
-    "prettier": ">=3.0.0"
+    "prettier": "^3.10.2"
   },
   "devDependencies": {
-    "prettier": "^3.10.1"
+    "prettier": "^3.10.2"
   }
 }

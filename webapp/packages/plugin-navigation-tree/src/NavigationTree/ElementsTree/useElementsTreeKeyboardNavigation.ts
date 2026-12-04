@@ -14,7 +14,7 @@ import { NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
 
 import type { IElementsTree } from './useElementsTree.js';
 
-export function useElementsTreeKeyboardNavigation(tree: IElementsTree): React.RefObject<HTMLDivElement | null> {
+export function useElementsTreeKeyboardNavigation(tree: IElementsTree): React.RefCallback<HTMLDivElement> {
   const navNodeInfoResource = useService(NavNodeInfoResource);
   const expandingNodes = useRef(new Set<string>()).current;
 
