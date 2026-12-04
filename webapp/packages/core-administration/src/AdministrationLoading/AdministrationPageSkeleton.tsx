@@ -16,7 +16,7 @@ import { AdministrationPageLayout } from '../AdministrationPage/AdministrationPa
 import { AdministrationPageNavigation } from '../AdministrationPage/AdministrationPageNavigation.js';
 import { AdministrationPageTitle } from '../AdministrationPage/AdministrationPageTitle.js';
 import styles from './AdministrationPageSkeleton.module.css';
-import { AdministrationSkeleton } from './AdministrationSkeleton.js';
+import { Skeleton } from '@dbeaver/ui-kit';
 import { AdministrationLoadingStatus } from './AdministrationLoadingStatus.js';
 
 interface Props extends PropsWithChildren {
@@ -35,14 +35,14 @@ export function AdministrationPageSkeleton({ titleToken, docLink, children, navi
             <Translate token={titleToken} />
           </AdministrationPageTitle>
         ) : (
-          <AdministrationSkeleton className="tw:my-1 tw:h-7 tw:w-44 tw:max-w-full" />
+          <Skeleton className="tw:my-1 tw:h-7 tw:w-44 tw:max-w-full" />
         )}
       </AdministrationPageHeader>
       {navigationSlot && <AdministrationPageNavigation>{navigationSlot}</AdministrationPageNavigation>}
       <AdministrationPageContent>
         {children ?? (
           <AdministrationLoadingStatus className="tw:flex tw:flex-1 tw:min-h-0">
-            <AdministrationSkeleton className="tw:flex-1" />
+            <Skeleton className="tw:flex-1" />
           </AdministrationLoadingStatus>
         )}
       </AdministrationPageContent>

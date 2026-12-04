@@ -8,13 +8,13 @@
 
 import { AdministrationTable } from '../AdministrationTable/AdministrationTable.js';
 import { AdministrationLoadingStatus } from './AdministrationLoadingStatus.js';
-import { AdministrationSkeleton } from './AdministrationSkeleton.js';
+import { Skeleton } from '@dbeaver/ui-kit';
 
 export function AdministrationTableSkeleton(): React.JSX.Element {
   return (
     <AdministrationLoadingStatus className="tw:flex tw:h-full tw:flex-1 tw:min-h-0 tw:min-w-0">
       <AdministrationTable>
-        <AdministrationSkeleton className="tw:h-full tw:rounded-none" />
+        <Skeleton className="tw:h-full tw:rounded-none" />
       </AdministrationTable>
     </AdministrationLoadingStatus>
   );

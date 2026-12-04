@@ -8,7 +8,7 @@
 
 import { Button, Translate } from '@cloudbeaver/core-blocks';
 
-import { AdministrationSkeleton } from './AdministrationSkeleton.js';
+import { Skeleton } from '@dbeaver/ui-kit';
 
 export function AdministrationTableActionsSkeleton({
   createActionToken,
@@ -24,14 +24,14 @@ export function AdministrationTableActionsSkeleton({
           <Button className="tw:invisible" variant="secondary" icon="trash" iconPlacement="start" viewBox="0 0 24 24" disabled>
             <Translate token="ui_delete" />
           </Button>
-          <AdministrationSkeleton className="tw:absolute tw:inset-0" />
+          <Skeleton className="tw:absolute tw:inset-0" />
         </div>
       )}
       <div className="tw:relative" aria-hidden="true">
         <Button className="tw:invisible" variant="primary" disabled>
           <Translate token={createActionToken} />
         </Button>
-        <AdministrationSkeleton className="tw:absolute tw:inset-0" />
+        <Skeleton className="tw:absolute tw:inset-0" />
       </div>
     </>
   );

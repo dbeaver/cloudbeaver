@@ -15,7 +15,7 @@ const meta = {
 
 export default meta;
 
-export function Placeholder() {
+export function Placeholder(): React.JSX.Element {
   return (
     <div className="tw:flex tw:max-w-xl tw:flex-col tw:gap-4">
       <div className="tw:flex tw:justify-between">

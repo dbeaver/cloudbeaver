@@ -36,5 +36,7 @@ export * from './AdministrationTable/ADMINISTRATION_TABLE_CONFIG.js';
 export { AdministrationTable } from './AdministrationTable/AdministrationTableLazy.js';
 export type { IAdministrationTableColumn } from './AdministrationTable/IAdministrationTableColumn.js';
 
+export { Skeleton as AdministrationSkeleton } from '@dbeaver/ui-kit';
+
 export * from './AdministrationLoading/AdministrationLoadingLazy.js';
 export { withAdministrationLoading } from './AdministrationLoading/withAdministrationLoading.js';

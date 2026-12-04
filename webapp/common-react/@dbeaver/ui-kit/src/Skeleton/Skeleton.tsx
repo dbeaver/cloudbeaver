@@ -14,6 +14,6 @@ export interface SkeletonProps {
   className?: string;
 }
 
-export function Skeleton({ className }: SkeletonProps) {
+export function Skeleton({ className }: SkeletonProps): React.JSX.Element {
   return <div className={clsx('dbv-kit-skeleton', className)} aria-hidden="true" />;
 }

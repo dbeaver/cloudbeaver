@@ -9,7 +9,7 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 
 import { AdministrationPageSkeleton } from './AdministrationPageSkeleton.js';
-import { AdministrationSkeleton } from './AdministrationSkeleton.js';
+import { Skeleton } from '@dbeaver/ui-kit';
 import { AdministrationTableActionsSkeleton } from './AdministrationTableActionsSkeleton.js';
 import { AdministrationTableSkeleton } from './AdministrationTableSkeleton.js';
 
@@ -29,9 +29,9 @@ export function AdministrationTablePageSkeleton({ titleToken, docLink, createAct
     >
       {children}
       <div aria-hidden="true" className="tw:invisible tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-3">
-        <AdministrationSkeleton className="tw:h-8 tw:w-full tw:max-w-sm" />
+        <Skeleton className="tw:h-8 tw:w-full tw:max-w-sm" />
         {filterActionsSlot}
-        <AdministrationSkeleton className="tw:ml-auto tw:h-8 tw:w-[30px]" />
+        <Skeleton className="tw:ml-auto tw:h-8 tw:w-[30px]" />
       </div>
       <AdministrationTableSkeleton />
     </AdministrationPageSkeleton>
