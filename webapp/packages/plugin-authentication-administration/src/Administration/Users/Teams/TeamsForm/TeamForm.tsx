@@ -6,6 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
+import type { ReactNode } from 'react';
+
+import { AdministrationFormLoading, AdministrationFormSkeleton, AdministrationTableSkeleton } from '@cloudbeaver/core-administration/loading';
 
 import { Button, Container, Form, s, StatusMessage, useForm, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
@@ -16,6 +19,12 @@ import { getFirstException } from '@cloudbeaver/core-utils';
 import style from './TeamForm.module.css';
 import { TeamsAdministrationFormService } from './TeamsAdministrationFormService.js';
 import type { TeamsAdministrationFormState } from './TeamsAdministrationFormState.js';
+
+const loadingSlots: Record<string, ReactNode> = {
+  options: <AdministrationFormSkeleton />,
+  'granted-users': <AdministrationTableSkeleton />,
+  'granted-connections': <AdministrationTableSkeleton />,
+};
 
 interface Props {
   state: TeamsAdministrationFormState;
@@ -64,9 +73,9 @@ export const TeamForm = observer<Props>(function TeamForm({ state, onCancel, cla
       <TabsState container={teamsAdministrationFormService.parts} formState={state}>
         <Container noWrap vertical>
           <Container className={s(styles, { topBar: true })} gap keepSize noWrap>
-            <Container fill>
+            <Container className="tw:min-w-0" fill>
               <StatusMessage exception={getFirstException(state.exception)} message={state.statusMessage} type={ENotificationType.Info} />
-              <TabList disabled={false} underline big />
+              <TabList className="tw:overflow-x-auto" disabled={false} underline big />
             </Container>
             <Container keepSize noWrap center gap compact>
               <Button type="button" disabled={state.isDisabled} variant="secondary" onClick={onCancel}>
@@ -78,7 +87,9 @@ export const TeamForm = observer<Props>(function TeamForm({ state, onCancel, cla
             </Container>
           </Container>
           <Container vertical>
-            <TabPanelList />
+            <AdministrationFormLoading fallback={loadingSlots['options']}>
+              <TabPanelList getLoadingSlot={tabId => loadingSlots[tabId]} />
+            </AdministrationFormLoading>
           </Container>
         </Container>
       </TabsState>

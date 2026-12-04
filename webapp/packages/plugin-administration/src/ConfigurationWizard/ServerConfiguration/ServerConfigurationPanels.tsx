@@ -8,11 +8,10 @@
 
 import { AdministrationFormLoading, AdministrationLoadingStatus } from '@cloudbeaver/core-administration/loading';
 import { useService } from '@cloudbeaver/core-di';
-import { useTabsState } from '@cloudbeaver/core-ui';
+import { TabPanelList, useTabsState } from '@cloudbeaver/core-ui';
 
 import type { ServerConfigurationFormPart } from './ServerConfigurationFormPart.js';
 import { ServerConfigurationFormService } from './ServerConfigurationFormService.js';
-import { ServerConfigurationPanelList } from './ServerConfigurationPanelList.js';
 
 export function ServerConfigurationPanels({ part }: { part: ServerConfigurationFormPart }): React.JSX.Element {
   const selected = useTabsState('selectedId') ?? 'info';
@@ -25,8 +24,8 @@ export function ServerConfigurationPanels({ part }: { part: ServerConfigurationF
   const fallback = getLoadingSlot(selected);
 
   return (
-    <AdministrationFormLoading fallback={fallback}>
-      <ServerConfigurationPanelList fallback={fallback} getLoadingSlot={getLoadingSlot} part={part} />
+    <AdministrationFormLoading fallback={fallback} state={part}>
+      <TabPanelList getLoadingSlot={getLoadingSlot} contents />
     </AdministrationFormLoading>
   );
 }

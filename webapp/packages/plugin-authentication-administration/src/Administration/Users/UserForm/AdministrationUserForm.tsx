@@ -6,8 +6,10 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
+import type { ReactNode } from 'react';
 
-import { Button, Container, Form, s, StatusMessage, useAutoLoad, useForm, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { AdministrationFormLoading, AdministrationFormSkeleton, AdministrationTableSkeleton } from '@cloudbeaver/core-administration/loading';
+import { Button, Container, Form, s, StatusMessage, useFocus, useForm, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { FormMode, type IFormState, TabList, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
@@ -17,6 +19,13 @@ import style from './AdministrationUserForm.module.css';
 import { AdministrationUserFormDeleteButton } from './AdministrationUserFormDeleteButton.js';
 import { AdministrationUserFormService, type IUserFormState } from './AdministrationUserFormService.js';
 import { getUserFormInfoPart } from './Info/getUserFormInfoPart.js';
+
+const detailsLoading = <AdministrationFormSkeleton />;
+const loadingSlots: Record<string, ReactNode> = {
+  info: detailsLoading,
+  origin: detailsLoading,
+  connections_access: <AdministrationTableSkeleton />,
+};
 
 interface Props {
   state: IFormState<IUserFormState>;
@@ -31,6 +40,8 @@ export const AdministrationUserForm = observer<Props>(function AdministrationUse
   const administrationUserFormService = useService(AdministrationUserFormService);
 
   const editing = state.mode === FormMode.Edit;
+  const waitingForInfo = !userFormInfoPart.isLoaded() && !userFormInfoPart.isError();
+  const [focusedRef] = useFocus<HTMLFormElement>({ focusFirstChild: true });
 
   const form = useForm({
     async onSubmit() {
@@ -60,21 +71,19 @@ export const AdministrationUserForm = observer<Props>(function AdministrationUse
     },
   });
 
-  useAutoLoad(AdministrationUserForm, [userFormInfoPart]);
-
   return (
-    <Form context={form} disabled={state.isDisabled} contents focusFirstChild>
+    <Form ref={waitingForInfo ? undefined : focusedRef} context={form} disabled={state.isDisabled || waitingForInfo} contents>
       <TabsState container={administrationUserFormService.parts} localState={state.parts} formState={state}>
         <Container noWrap vertical>
           <Container className={s(styles, { header: true })} gap keepSize noWrap>
-            <Container fill>
+            <Container className="tw:min-w-0" fill>
               <StatusMessage
                 className={s(styles, { statusMessage: true })}
                 exception={getFirstException(userFormInfoPart.exception)}
                 type={state.statusType}
                 message={state.statusMessage}
               />
-              <TabList underline big />
+              <TabList className="tw:overflow-x-auto" disabled={waitingForInfo} underline big />
             </Container>
             <Container keepSize noWrap center gap compact>
               {editing && (
@@ -93,7 +102,9 @@ export const AdministrationUserForm = observer<Props>(function AdministrationUse
             </Container>
           </Container>
           <Container vertical>
-            <TabPanelList />
+            <AdministrationFormLoading fallback={detailsLoading} state={userFormInfoPart}>
+              <TabPanelList getLoadingSlot={tabId => loadingSlots[tabId]} />
+            </AdministrationFormLoading>
           </Container>
         </Container>
       </TabsState>

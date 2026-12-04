@@ -9,11 +9,25 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 
 import { Loader } from '@cloudbeaver/core-blocks';
+import type { ILoadableState } from '@cloudbeaver/core-utils';
 
-export function AdministrationFormLoading({ children, fallback }: PropsWithChildren<{ fallback: ReactNode }>): React.JSX.Element {
+import { AdministrationFormContent } from './AdministrationFormContent.js';
+
+interface Props extends PropsWithChildren {
+  fallback: ReactNode;
+  state?: ILoadableState;
+}
+
+export function AdministrationFormLoading({ children, fallback, state }: Props): React.JSX.Element {
   return (
     <Loader fallback={fallback} suspense>
-      {children}
+      {state ? (
+        <AdministrationFormContent state={state} fallback={fallback}>
+          {children}
+        </AdministrationFormContent>
+      ) : (
+        children
+      )}
     </Loader>
   );
 }
