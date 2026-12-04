@@ -12,7 +12,6 @@ import type { ComponentPropsWithRef, ReactNode } from 'react';
 import { Loader } from '@cloudbeaver/core-blocks';
 import { clsx, Skeleton } from '@dbeaver/ui-kit';
 
-
 export interface IAdministrationPageHeaderProps extends ComponentPropsWithRef<'header'> {
   actionsSlot?: ReactNode;
   actionsLoadingSlot?: ReactNode;
