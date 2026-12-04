@@ -22,7 +22,7 @@ export const AIProfileForm = observer(function AIProfileForm() {
   }
 
   return (
-    <AdministrationFormLoading fallback={<AdministrationFormSkeleton tabCount={1} fields={['input', 'input', 'input']} />}>
+    <AdministrationFormLoading fallback={<AdministrationFormSkeleton withActions />}>
       <AIProfileFormPanel formState={aiProfileFormService.formState} />
     </AdministrationFormLoading>
   );

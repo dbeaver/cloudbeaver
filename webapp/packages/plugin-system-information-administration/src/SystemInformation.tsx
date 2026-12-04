@@ -7,7 +7,6 @@
  */
 
 import {
-  AdministrationFieldSkeleton,
   AdministrationLoadingStatus,
   AdministrationPageSkeleton,
   AdministrationSkeleton,
@@ -91,16 +90,8 @@ export const SystemInformation = withAdministrationLoading(
     actionsSlot={<AdministrationSkeleton className="tw:h-8 tw:w-16" />}
   >
     <Group gap medium wrap>
-      <AdministrationLoadingStatus className="tw:grid tw:w-full tw:max-w-160 tw:grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] tw:gap-6 tw:rounded-sm tw:bg-(--theme-surface) tw:p-6">
-        <AdministrationFieldSkeleton />
-        <AdministrationFieldSkeleton />
-        <AdministrationFieldSkeleton />
-        <AdministrationFieldSkeleton />
-        <AdministrationFieldSkeleton kind="textarea" />
-        <AdministrationFieldSkeleton kind="textarea" />
-        <AdministrationFieldSkeleton />
-        <AdministrationFieldSkeleton kind="textarea" />
-        <AdministrationFieldSkeleton className="tw:col-span-full" kind="textarea" />
+      <AdministrationLoadingStatus className="tw:w-full tw:max-w-160">
+        <AdministrationSkeleton className="tw:h-80 tw:w-full" />
       </AdministrationLoadingStatus>
     </Group>
   </AdministrationPageSkeleton>,

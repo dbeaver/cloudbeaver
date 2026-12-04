@@ -6,33 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { AdministrationFieldSkeleton, AdministrationLoadingStatus, AdministrationSkeleton } from '@cloudbeaver/core-administration/loading';
-import { Card, CardHeader, CardSection, s, useS } from '@cloudbeaver/core-blocks';
-
-import styles from './Features/ServerConfigurationFeatures.module.css';
-
-const GROUPS = ['connections', 'workspace', 'additional'];
+import { AdministrationLoadingStatus, AdministrationSkeleton } from '@cloudbeaver/core-administration/loading';
 
 export function ServerConfigurationFeaturesSkeleton(): React.JSX.Element {
-  const classes = useS(styles);
-
   return (
-    <AdministrationLoadingStatus className={s(classes, { layout: true })}>
-      <div className={s(classes, { grid: true })}>
-        {GROUPS.map(group => (
-          <Card key={group}>
-            <CardHeader>
-              <AdministrationSkeleton className="tw:h-4 tw:w-32" />
-            </CardHeader>
-            <CardSection>
-              <AdministrationFieldSkeleton kind="checkbox" description />
-            </CardSection>
-            <CardSection>
-              <AdministrationFieldSkeleton kind="checkbox" description />
-            </CardSection>
-          </Card>
-        ))}
-      </div>
+    <AdministrationLoadingStatus>
+      <AdministrationSkeleton className="tw:h-80 tw:w-full tw:max-w-160" />
     </AdministrationLoadingStatus>
   );
 }

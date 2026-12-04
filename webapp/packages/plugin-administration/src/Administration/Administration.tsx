@@ -14,7 +14,7 @@ import {
   filterOnlyActive,
   type IAdministrationItemRoute,
 } from '@cloudbeaver/core-administration';
-import { AdministrationLoadingStatus, AdministrationPageSkeleton, AdministrationSkeleton } from '@cloudbeaver/core-administration/loading';
+import { AdministrationLoadingStatus, AdministrationPageSkeleton } from '@cloudbeaver/core-administration/loading';
 import { Loader, s, SContext, SlideDialog, type StyleRegistry, ToolsActionStyles, ToolsPanelStyles, useS } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { OptionsPanelService, TabList, TabListStyles, TabsState, VerticalTabsStyleRegistry } from '@cloudbeaver/core-ui';
@@ -116,7 +116,7 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
 
             {!configurationWizard && SupportInstruction && (
               <div className="tw:mt-auto tw:p-2">
-                <Suspense fallback={<AdministrationSkeleton className="tw:h-8 tw:w-full" />}>
+                <Suspense fallback={<div className="tw:h-8" aria-hidden="true" />}>
                   <SupportInstruction />
                 </Suspense>
               </div>

@@ -7,12 +7,11 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { AdministrationFormLoading } from '@cloudbeaver/core-administration/loading';
+import { AdministrationFormLoading, AdministrationFormSkeleton } from '@cloudbeaver/core-administration/loading';
 import { Container, Group, GroupTitle, s, Translate, useS } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 
 import { AdministrationUserForm } from '../UserForm/AdministrationUserForm.js';
-import { UserFormSkeleton } from '../UserForm/UserFormSkeleton.js';
 import style from './CreateUser.module.css';
 import { CreateUserService } from './CreateUserService.js';
 
@@ -30,7 +29,7 @@ export const CreateUser = observer(function CreateUser() {
         <Translate token="authentication_administration_user_connections_user_add" />
       </GroupTitle>
       <Container overflow vertical>
-        <AdministrationFormLoading fallback={<UserFormSkeleton />}>
+        <AdministrationFormLoading fallback={<AdministrationFormSkeleton withActions />}>
           <AdministrationUserForm state={createUserService.formState} onClose={createUserService.cancelCreate} />
         </AdministrationFormLoading>
       </Container>

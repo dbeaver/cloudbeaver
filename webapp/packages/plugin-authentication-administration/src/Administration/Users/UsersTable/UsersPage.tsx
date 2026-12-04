@@ -9,7 +9,6 @@
 import { observer } from 'mobx-react-lite';
 
 import { AdministrationPageHeader, AdministrationPageContent, AdministrationPageTitle } from '@cloudbeaver/core-administration';
-import { AuthRolesResource } from '@cloudbeaver/core-authentication';
 import { AdministrationTableSkeleton } from '@cloudbeaver/core-administration/loading';
 import { Group, Loader, Placeholder, s, Translate, useAutoLoad, useS } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
@@ -20,7 +19,6 @@ import { CreateUserService } from './CreateUserService.js';
 import { UsersTableFilters } from './Filters/UsersTableFilters.js';
 import { useUsersTableFilters } from './Filters/useUsersTableFilters.js';
 import { RefreshUsersButton } from './RefreshUsersButton.js';
-import { getUsersTableColumns } from './getUsersTableColumns.js';
 import { useUsersTable } from './useUsersTable.js';
 import { UsersTableContent } from './UsersTableContent.js';
 import { UsersAdministrationService } from '../UsersAdministrationService.js';
@@ -31,7 +29,6 @@ interface Props {
 }
 
 export const UsersPage = observer<Props>(function UsersPage({ param }) {
-  const authRolesResource = useService(AuthRolesResource);
   const createUserService = useService(CreateUserService);
   const administrationUsersManagementService = useService(AdministrationUsersManagementService);
   const usersAdministrationService = useService(UsersAdministrationService);
@@ -62,7 +59,7 @@ export const UsersPage = observer<Props>(function UsersPage({ param }) {
         <Placeholder container={createUserService.toolsContainer} param={param} />
 
         <div className={s(styles, { tableContainer: true })}>
-          <Loader fallback={<AdministrationTableSkeleton columns={getUsersTableColumns(authRolesResource.data.length > 0)} />} suspense>
+          <Loader fallback={<AdministrationTableSkeleton />} suspense>
             <UsersTableContent table={table} isManageable={isManageable} />
           </Loader>
         </div>

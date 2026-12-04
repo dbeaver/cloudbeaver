@@ -14,7 +14,6 @@ import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
 
 import type { IServerConfig } from '../IServerConfigurationFormPartState.js';
 import { MIN_SESSION_EXPIRE_TIME } from './MIN_SESSION_EXPIRE_TIME.js';
-import styles from './ServerConfigurationInfoFields.module.css';
 
 const EMPTY_SERVER_CONFIG: IServerConfig = { supportedHosts: '' };
 
@@ -36,7 +35,7 @@ export const ServerConfigurationInfoFields = observer<Props>(function ServerConf
 
   return (
     <Card aria-label={translate('administration_configuration_wizard_configuration_server_info')}>
-      <Container className={loading ? styles['loading'] : undefined} gap parent>
+      <Container gap parent>
         <InputField type="text" name="serverName" state={serverConfig} disabled={loading} required medium>
           {translate('administration_configuration_wizard_configuration_server_name')}
         </InputField>

@@ -7,6 +7,7 @@
  */
 import { observer } from 'mobx-react-lite';
 
+import { AdministrationFormSkeleton } from '@cloudbeaver/core-administration/loading';
 import { ConfirmationDialog, Loader, type TableItemExpandProps, useExecutor } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
@@ -16,7 +17,6 @@ import { FormMode } from '@cloudbeaver/core-ui';
 import { AdministrationUserForm } from '../UserForm/AdministrationUserForm.js';
 import { useAdministrationUserFormState } from './useAdministrationUserFormState.js';
 import { UserEditLayout } from './UserEditLayout.js';
-import { UserFormSkeleton } from '../UserForm/UserFormSkeleton.js';
 import { UsersTableOptionsPanelService } from './UsersTableOptionsPanelService.js';
 
 export const UserEdit = observer<TableItemExpandProps<string>>(function UserEdit({ item, onClose }) {
@@ -46,7 +46,7 @@ export const UserEdit = observer<TableItemExpandProps<string>>(function UserEdit
 
   return (
     <UserEditLayout userId={item} onClose={usersTableOptionsPanelService.close}>
-      <Loader fallback={<UserFormSkeleton userId={item} />} suspense>
+      <Loader fallback={<AdministrationFormSkeleton withActions />} suspense>
         <AdministrationUserForm state={state} onClose={onClose} />
       </Loader>
     </UserEditLayout>

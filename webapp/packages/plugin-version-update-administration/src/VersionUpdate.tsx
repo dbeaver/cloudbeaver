@@ -46,13 +46,7 @@ export const VersionUpdate: TabContainerPanelComponent<AdministrationItemContent
       <AdministrationPageContent>
         {!versionsLoader.isLoaded() && !versionsLoader.isError() ? (
           <AdministrationLoadingStatus className={s(style, { content: true })}>
-            <div className="tw:flex tw:min-h-[64px] tw:items-center tw:gap-4 tw:px-4">
-              <AdministrationSkeleton className="tw:size-8 tw:shrink-0 tw:rounded-full" />
-              <div className="tw:flex tw:flex-col tw:gap-2">
-                <AdministrationSkeleton className="tw:h-4 tw:w-48" />
-                <AdministrationSkeleton className="tw:h-3 tw:w-32" />
-              </div>
-            </div>
+            <AdministrationSkeleton className="tw:h-16 tw:w-full" />
           </AdministrationLoadingStatus>
         ) : (
           <div className={s(style, { content: true })}>

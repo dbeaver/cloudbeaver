@@ -6,23 +6,18 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { AdministrationPageSkeleton, AdministrationSkeleton } from '@cloudbeaver/core-administration/loading';
+import { AdministrationPageSkeleton } from '@cloudbeaver/core-administration/loading';
+
+import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
 
 import { ServerConfigurationInfoSkeleton } from './ServerConfigurationInfoSkeleton.js';
-
-const TAB_WIDTHS = ['tw:w-32', 'tw:w-24', 'tw:w-28', 'tw:w-20'];
 
 export function ServerConfigurationPageSkeleton(): React.JSX.Element {
   return (
     <AdministrationPageSkeleton
       titleToken="administration_configuration_wizard_configuration"
-      navigationSlot={
-        <div className="tw:flex tw:h-[45px] tw:items-center tw:gap-6 tw:overflow-hidden tw:border-b tw:border-(--theme-background)">
-          {TAB_WIDTHS.map(width => (
-            <AdministrationSkeleton key={width} className={`tw:h-3 tw:shrink-0 ${width}`} />
-          ))}
-        </div>
-      }
+      docLink={WEBSITE_LINKS.SERVER_CONFIGURATION_DOCUMENTATION_PAGE}
+      navigationSlot={<div aria-hidden="true" className="tw:h-[45px]" />}
     >
       <ServerConfigurationInfoSkeleton />
     </AdministrationPageSkeleton>

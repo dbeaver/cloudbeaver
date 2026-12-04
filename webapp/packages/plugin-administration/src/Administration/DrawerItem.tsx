@@ -9,7 +9,6 @@ import { observer } from 'mobx-react-lite';
 import { Suspense } from 'react';
 
 import { type AdministrationItemDrawerProps, ConfigurationWizardService, filterOnlyActive } from '@cloudbeaver/core-administration';
-import { AdministrationSkeleton } from '@cloudbeaver/core-administration/loading';
 import { useService } from '@cloudbeaver/core-di';
 
 export const DrawerItem = observer<AdministrationItemDrawerProps>(function DrawerItem({ item, onSelect, configurationWizard, disabled }) {
@@ -28,5 +27,5 @@ export const DrawerItem = observer<AdministrationItemDrawerProps>(function Drawe
     return drawerItem;
   }
 
-  return <Suspense fallback={<AdministrationSkeleton className="tw:h-8 tw:w-full tw:shrink-0" />}>{drawerItem}</Suspense>;
+  return <Suspense fallback={<div className="tw:h-8 tw:shrink-0" aria-hidden="true" />}>{drawerItem}</Suspense>;
 });

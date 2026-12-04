@@ -7,10 +7,10 @@
  */
 import { observer } from 'mobx-react-lite';
 
+import { AdministrationFormSkeleton } from '@cloudbeaver/core-administration/loading';
 import { useService } from '@cloudbeaver/core-di';
 
 import { UserEditLayout } from './UserEditLayout.js';
-import { UserFormSkeleton } from '../UserForm/UserFormSkeleton.js';
 import { UsersTableOptionsPanelService } from './UsersTableOptionsPanelService.js';
 
 export const UserEditPanelLoading = observer(function UserEditPanelLoading() {
@@ -19,7 +19,7 @@ export const UserEditPanelLoading = observer(function UserEditPanelLoading() {
 
   return (
     <UserEditLayout userId={userId} onClose={usersTableOptionsPanelService.close}>
-      <UserFormSkeleton userId={userId} />
+      <AdministrationFormSkeleton withActions />
     </UserEditLayout>
   );
 });

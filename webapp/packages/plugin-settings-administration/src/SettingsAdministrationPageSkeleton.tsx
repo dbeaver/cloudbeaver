@@ -16,7 +16,7 @@ export function SettingsAdministrationPageSkeleton(): React.JSX.Element {
       titleToken="plugin_settings_administration_drawer_item_title"
       actionsSlot={
         <>
-          <AdministrationSkeleton className="tw:h-8 tw:w-32" />
+          <span aria-hidden="true" className="tw:h-8 tw:w-32" />
           <AdministrationSkeleton className="tw:h-8 tw:w-[68px]" />
           <AdministrationSkeleton className="tw:h-8 tw:w-16" />
         </>

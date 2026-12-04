@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { AdministrationFormLoading } from '@cloudbeaver/core-administration/loading';
+import { AdministrationFormLoading, AdministrationFormSkeleton } from '@cloudbeaver/core-administration/loading';
 import { observer } from 'mobx-react-lite';
 
 import { TeamsResource } from '@cloudbeaver/core-authentication';
@@ -15,7 +15,6 @@ import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dial
 import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
 import { FormMode } from '@cloudbeaver/core-ui';
 
-import { TeamFormSkeleton } from '../TeamsForm/TeamFormSkeleton.js';
 import { TeamForm } from '../TeamsForm/TeamForm.js';
 import { useTeamsAdministrationFormState } from '../TeamsForm/useTeamsAdministrationFormState.js';
 import { TeamsTableOptionsPanelService } from './TeamsTableOptionsPanelService.js';
@@ -63,7 +62,7 @@ export const TeamEdit = observer<Props>(function TeamEdit({ item }) {
           </Text>
         </GroupBack>
       </GroupTitle>
-      <AdministrationFormLoading fallback={<TeamFormSkeleton />}>
+      <AdministrationFormLoading fallback={<AdministrationFormSkeleton withActions />}>
         <TeamForm state={formState} onCancel={teamsTableOptionsPanelService.close} />
       </AdministrationFormLoading>
     </ColoredContainer>

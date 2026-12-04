@@ -18,7 +18,7 @@ import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import { TableSelectionContext, useTableSelection } from '@cloudbeaver/plugin-data-grid';
 import { isDefined } from '@dbeaver/js-helpers';
 
-import { TEAM_COLUMNS, TeamsTable } from './TeamsTable.js';
+import { TeamsTable } from './TeamsTable.js';
 import style from '../../shared/UsersAdministration.module.css';
 import { TeamsAdministrationService } from '../TeamsAdministrationService.js';
 import { useTeamsTableFilters } from './Filters/useTeamsTableFilters.js';
@@ -72,7 +72,4 @@ const TeamsPageContent = observer(function TeamsPageContent() {
   );
 });
 
-export const TeamsPage = withAdministrationLoading(
-  <AdministrationTablePageSkeleton titleToken="administration_teams_tab_title" columns={TEAM_COLUMNS} />,
-  TeamsPageContent,
-);
+export const TeamsPage = withAdministrationLoading(<AdministrationTablePageSkeleton titleToken="administration_teams_tab_title" />, TeamsPageContent);

@@ -8,18 +8,12 @@
 
 import type { ReactNode } from 'react';
 
-import { AdministrationPageSkeleton, AdministrationSkeleton } from '@cloudbeaver/core-administration/loading';
-
-const MENU_ITEMS = [0, 1, 2, 3, 4, 5];
+import { AdministrationPageSkeleton } from '@cloudbeaver/core-administration/loading';
 
 export function AdministrationScreenSkeleton({ contentSlot }: { contentSlot?: ReactNode }): React.JSX.Element {
   return (
     <div className="tw:flex tw:flex-1 tw:min-h-0 tw:min-w-0">
-      <div className="tw:flex tw:w-60 tw:shrink-0 tw:flex-col tw:gap-4 tw:border-e tw:border-(--theme-background) tw:p-4">
-        {MENU_ITEMS.map(item => (
-          <AdministrationSkeleton key={item} className="tw:h-5 tw:w-3/4" />
-        ))}
-      </div>
+      <div aria-hidden="true" className="tw:w-60 tw:shrink-0 tw:border-e tw:border-(--theme-background)" />
       {contentSlot ?? <AdministrationPageSkeleton />}
     </div>
   );

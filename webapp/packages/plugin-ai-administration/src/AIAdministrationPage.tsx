@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import {
-  AdministrationFieldSkeleton,
+  AdministrationSkeleton,
   AdministrationLoadingStatus,
   AdministrationPageSkeleton,
   withAdministrationLoading,
@@ -136,8 +136,7 @@ const AIAdministrationPageContent = observer<{
 export const AIAdministrationPage = withAdministrationLoading(
   <AdministrationPageSkeleton titleToken="ai_administration_settings">
     <AdministrationLoadingStatus className="tw:flex tw:w-full tw:max-w-sm tw:flex-col tw:gap-6">
-      <AdministrationFieldSkeleton description />
-      <AdministrationFieldSkeleton description />
+      <AdministrationSkeleton className="tw:h-48 tw:w-full" />
     </AdministrationLoadingStatus>
   </AdministrationPageSkeleton>,
   AIAdministrationPageContent,
