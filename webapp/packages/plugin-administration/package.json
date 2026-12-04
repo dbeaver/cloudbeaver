@@ -42,7 +42,6 @@
     "@cloudbeaver/plugin-settings-menu": "workspace:*",
     "@cloudbeaver/plugin-top-app-bar": "workspace:*",
     "@dbeaver/js-helpers": "workspace:*",
-    "@lingui/react": "6.9.0",
     "mobx": "^6",
     "mobx-react-lite": "^4",
     "react": "^19",

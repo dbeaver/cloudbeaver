@@ -5,11 +5,13 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { i18n, setupI18n, type I18n, type Messages } from '@lingui/core';
+import { setupI18n, type Messages } from '@lingui/core';
 import { computed, type IReactionDisposer, makeObservable, observable, reaction, runInAction } from 'mobx';
 
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
+
+import { loadCatalog as loadProductCatalog } from '#cloudbeaver-product-catalog';
 
 import { DEFAULT_LOCALE } from './DEFAULT_LOCALE.js';
 import type { ILocale } from './ILocale.js';
@@ -42,31 +44,19 @@ export class LocalizationService extends Bootstrap {
   supportedLanguages: ILocale[];
 
   readonly onChange: IExecutor<string>;
+  readonly i18n = setupI18n();
   private language: string | null;
-  private runtime = setupI18n();
-  private loadCatalog: (locale: string) => Promise<Messages>;
-
-  get i18n(): I18n {
-    return this.runtime;
-  }
-
-  useProductCatalog(loader: (locale: string) => Promise<Messages>): void {
-    // Unbound Lingui core macros use its default runtime. Bind it only for the running product.
-    this.runtime = i18n;
-    this.loadCatalog = loader;
-  }
 
   private readonly catalogs = new Map<string, Promise<{ messages: Messages; overrides: Map<string, string> }>>();
-  private englishProviders?: Promise<Map<string, string>>;
+  private defaultLocaleProviders?: Promise<Map<string, string>>;
   private overrides = new Map<string, string>();
   private requested = 0;
   private started = false;
   private readonly localeProviders: ILocaleProvider[];
   private reactionDisposer: IReactionDisposer | null;
 
-  constructor(loadCatalog: (locale: string) => Promise<Messages> = () => Promise.resolve({})) {
+  constructor(private readonly loadCatalog = loadProductCatalog) {
     super();
-    this.loadCatalog = loadCatalog;
 
     this.supportedLanguages = [DEFAULT_LOCALE];
     this.language = null;
@@ -219,7 +209,7 @@ export class LocalizationService extends Bootstrap {
     this.requested++;
     this.started = false;
     this.catalogs.clear();
-    this.englishProviders = undefined;
+    this.defaultLocaleProviders = undefined;
 
     if (this.reactionDisposer) {
       this.reactionDisposer();
@@ -277,15 +267,15 @@ export class LocalizationService extends Bootstrap {
   }
 
   private async readCatalog(language: string) {
-    const english = (this.englishProviders ??= this.readProviders(DEFAULT_LOCALE.isoCode).catch(error => {
-      this.englishProviders = undefined;
+    const defaultLocaleMessages = (this.defaultLocaleProviders ??= this.readProviders(DEFAULT_LOCALE.isoCode).catch(error => {
+      this.defaultLocaleProviders = undefined;
       throw error;
     }));
 
     const [messages, defaults, overrides] = await Promise.all([
       this.loadCatalog(language),
-      english,
-      language === DEFAULT_LOCALE.isoCode ? english : this.readProviders(language),
+      defaultLocaleMessages,
+      language === DEFAULT_LOCALE.isoCode ? defaultLocaleMessages : this.readProviders(language),
     ]);
 
     for (const [key, value] of defaults) {

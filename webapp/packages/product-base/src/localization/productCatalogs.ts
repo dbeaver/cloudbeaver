@@ -67,6 +67,7 @@ export function productCatalogs(): Plugin {
 
   return {
     name: 'cloudbeaver-product-catalogs',
+    enforce: 'pre',
     configResolved(config) {
       root = config.root;
     },
@@ -92,7 +93,11 @@ export function productCatalogs(): Plugin {
       devServer.watcher.on('add', refresh).on('unlink', refresh).on('change', refresh);
     },
     resolveId(id) {
-      if (id === catalogId || id.startsWith(localePrefix)) {
+      if (id === '#cloudbeaver-product-catalog') {
+        return '\0' + catalogId;
+      }
+
+      if (id.startsWith(localePrefix)) {
         return '\0' + id;
       }
 

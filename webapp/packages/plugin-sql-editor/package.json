@@ -47,7 +47,6 @@
     "@cloudbeaver/plugin-script-export": "workspace:*",
     "@cloudbeaver/plugin-sql-editor-codemirror": "workspace:*",
     "@dbeaver/js-helpers": "workspace:*",
-    "@lingui/react": "6.9.0",
     "mobx": "^6",
     "mobx-react-lite": "^4",
     "react": "^19",

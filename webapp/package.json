@@ -57,7 +57,6 @@
   "devDependencies": {
     "@cloudbeaver/core-cli": "workspace:*",
     "@cloudbeaver/eslint-config": "workspace:*",
-    "@cloudbeaver/product-base": "workspace:*",
     "@cloudbeaver/tests-runner": "workspace:*",
     "@dbeaver/cli": "workspace:^",
     "@dbeaver/prettier-config": "workspace:*",

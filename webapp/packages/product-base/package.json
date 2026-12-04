@@ -35,8 +35,7 @@
     "typescript": "^5"
   },
   "dependencies": {
-    "@lingui/message-utils": "6.9.0",
-    "@lingui/native-tools": "0.1.5",
+    "@lingui/message-utils": "^6",
     "@tailwindcss/vite": "4.3.5",
     "@vitejs/plugin-react": "^6",
     "@wroud/vite-plugin-asset-resolver": "^0",

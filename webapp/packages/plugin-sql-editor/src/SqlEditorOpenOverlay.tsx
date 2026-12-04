@@ -5,7 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Trans } from '@lingui/react/macro';
 import { observer } from 'mobx-react-lite';
 
 import {
@@ -17,6 +16,7 @@ import {
   OverlayHeaderIcon,
   OverlayHeaderTitle,
   OverlayMessage,
+  Translate,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
 
@@ -39,7 +39,7 @@ export const SqlEditorOpenOverlay = observer<Props>(function SqlEditorOpenOverla
       <OverlayHeader>
         <OverlayHeaderIcon icon={dataSource?.icon} />
         <OverlayHeaderTitle>
-          <Trans id="plugin_sql_editor_action_overlay_title">Action required</Trans>
+          <Translate token="plugin_sql_editor_action_overlay_title" />
         </OverlayHeaderTitle>
       </OverlayHeader>
       <OverlayMessage>{translate('plugin_sql_editor_action_overlay_description')}</OverlayMessage>

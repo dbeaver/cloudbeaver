@@ -87,7 +87,7 @@ export const manualChunks = (): PluginOption => [
                         return syncModules.has(moduleId);
                       }
 
-                      // Keep core-bootstrap's static catalog loader out of the HTML entry
+                      // Keep core-localization's static catalog loader out of the HTML entry
                       // so Vite can emit direct module scripts for the startup chunks.
                       if (id === '\0virtual:cloudbeaver-catalog') {
                         return 'core';
