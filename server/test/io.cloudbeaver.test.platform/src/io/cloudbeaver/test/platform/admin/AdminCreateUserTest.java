@@ -19,11 +19,15 @@ package io.cloudbeaver.test.platform.admin;
 import io.cloudbeaver.CloudbeaverMockTest;
 import io.cloudbeaver.app.CEAppStarter;
 import io.cloudbeaver.test.WebGQLClient;
+import org.jkiss.dbeaver.model.DBPPage;
 import org.jkiss.dbeaver.model.data.json.JSONUtils;
+import org.jkiss.dbeaver.model.security.user.SMUserFilter;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 public class AdminCreateUserTest extends CloudbeaverMockTest {
 
@@ -53,6 +57,49 @@ public class AdminCreateUserTest extends CloudbeaverMockTest {
             Assertions.assertEquals(expectedUserId, JSONUtils.getString(created, "userId"));
         } finally {
             adminClient.sendQuery(GQL_DELETE_USER, Map.of("userId", expectedUserId));
+        }
+    }
+
+    @Test
+    public void testCaseInsensitiveSearchRetainsUserMetadata() throws Exception {
+        var controller = CEAppStarter.getTestApp().getSecurityController();
+        String userId = "mixed-case-" + UUID.randomUUID();
+        Map<String, String> metadata = Map.of("firstName", "Search regression");
+        controller.createUser(userId, metadata, true, null);
+        try {
+            var filter = new SMUserFilter(userId.toUpperCase(Locale.ROOT), null, new DBPPage(0, 100));
+            var users = controller.findUsers(filter);
+
+            Assertions.assertEquals(1, users.length);
+            Assertions.assertEquals(userId, users[0].getUserId());
+            Assertions.assertEquals(metadata, users[0].getMetaParameters());
+        } finally {
+            controller.deleteUser(userId);
+        }
+    }
+
+    @Test
+    public void testUserIdMaskSupportsWildcards() throws Exception {
+        var controller = CEAppStarter.getTestApp().getSecurityController();
+        String prefix = UUID.randomUUID().toString();
+        String userId = prefix + "team-one";
+        String otherId = prefix + "team-two";
+        controller.createUser(userId, Map.of(), true, null);
+        try {
+            controller.createUser(otherId, Map.of(), true, null);
+            try {
+                var filter = new SMUserFilter(prefix + "team-%", null, new DBPPage(0, 100));
+                var users = controller.findUsers(filter);
+
+                Assertions.assertEquals(2, users.length);
+                Assertions.assertEquals(userId, users[0].getUserId());
+                Assertions.assertEquals(otherId, users[1].getUserId());
+                Assertions.assertEquals(2, controller.countUsers(filter));
+            } finally {
+                controller.deleteUser(otherId);
+            }
+        } finally {
+            controller.deleteUser(userId);
         }
     }
 }
