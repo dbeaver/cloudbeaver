@@ -6,19 +6,30 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { observer } from 'mobx-react-lite';
+import { Fragment } from 'react';
+
 import { AdministrationLoadingStatus } from '@cloudbeaver/core-administration/loading';
+import { useService } from '@cloudbeaver/core-di';
 
 import { ServerConfigurationInfoFields } from './Form/ServerConfigurationInfoFields.js';
 import { ServerConfigurationInfoLayout } from './ServerConfigurationInfoLayout.js';
+import { ServerConfigurationService } from './ServerConfigurationService.js';
 
-export function ServerConfigurationInfoSkeleton(): React.JSX.Element {
+export const ServerConfigurationInfoSkeleton = observer(function ServerConfigurationInfoSkeleton() {
+  const serverConfigurationService = useService(ServerConfigurationService);
+
   return (
     <ServerConfigurationInfoLayout>
       <AdministrationLoadingStatus>
         <div inert>
-          <ServerConfigurationInfoFields />
+          <ServerConfigurationInfoFields>
+            {serverConfigurationService.serverInfoContainer.get().map(({ id, getLoadingSlot }) => (
+              <Fragment key={id}>{getLoadingSlot?.()}</Fragment>
+            ))}
+          </ServerConfigurationInfoFields>
         </div>
       </AdministrationLoadingStatus>
     </ServerConfigurationInfoLayout>
   );
-}
+});
