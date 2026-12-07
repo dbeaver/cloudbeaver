@@ -18,6 +18,7 @@ export default [
   ['plugin_ai_chat_generate_response_error', 'Không thể tạo phản hồi'],
   ['plugin_ai_chat_send_message', 'Gửi tin nhắn'],
   ['plugin_ai_chat_send_message_error', 'Không thể gửi tin nhắn'],
+  ['plugin_ai_chat_sending_message', 'Đang gửi tin nhắn…'],
   ['plugin_ai_chat_attachment_load_error', 'Không thể đính kèm tệp'],
   ['plugin_ai_chat_attachment_add', 'Thêm tệp'],
   ['plugin_ai_chat_attachment_remove', 'Xóa {arg:name}'],
