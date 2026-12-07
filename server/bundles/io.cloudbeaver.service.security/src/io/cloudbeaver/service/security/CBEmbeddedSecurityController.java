@@ -23,6 +23,8 @@ import com.google.gson.ToNumberPolicy;
 import com.google.gson.reflect.TypeToken;
 import io.cloudbeaver.DBWConstants;
 import io.cloudbeaver.auth.*;
+import io.cloudbeaver.auth.provider.local.LocalAuthProviderConstants;
+import io.cloudbeaver.auth.provider.local.LocalV2AuthProvider;
 import io.cloudbeaver.model.app.ServletAuthApplication;
 import io.cloudbeaver.model.app.ServletAuthConfiguration;
 import io.cloudbeaver.model.config.SMControllerConfiguration;
@@ -1546,17 +1548,22 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         }
         try {
             SMAuthCredentialsProfile credProfile = getCredentialProfileByParameters(authProvider, credentials.keySet());
-            String finalUserId = userId;
-            transformedCredentials = credentials.entrySet().stream().map(cred -> {
+            transformedCredentials = new ArrayList<>(credentials.size());
+            for (var cred : credentials.entrySet()) {
                 String propertyName = cred.getKey();
                 AuthPropertyDescriptor property = credProfile.getCredentialParameter(propertyName);
                 if (property == null) {
-                    return null;
+                    continue;
                 }
                 String encodedValue = CommonUtils.toString(cred.getValue());
-                encodedValue = property.getEncryption().encrypt(finalUserId, encodedValue);
-                return new String[]{propertyName, encodedValue};
-            }).toList();
+                if (LocalAuthProviderConstants.V2_PROVIDER_ID.equals(authProviderId)
+                    && LocalAuthProviderConstants.CRED_PASSWORD.equals(propertyName)) {
+                    encodedValue = LocalV2AuthProvider.hashPassword(encodedValue);
+                } else {
+                    encodedValue = property.getEncryption().encrypt(userId, encodedValue);
+                }
+                transformedCredentials.add(new String[]{propertyName, encodedValue});
+            }
         } catch (Exception e) {
             throw new DBCException(e.getMessage(), e);
         }
@@ -1572,9 +1579,6 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                     "(USER_ID,PROVIDER_ID,CRED_ID,CRED_VALUE) VALUES(?,?,?,?)")
             ) {
                 for (String[] cred : transformedCredentials) {
-                    if (cred == null) {
-                        continue;
-                    }
                     dbStat.setString(1, userId);
                     dbStat.setString(2, authProvider.getId());
                     dbStat.setString(3, cred[0]);

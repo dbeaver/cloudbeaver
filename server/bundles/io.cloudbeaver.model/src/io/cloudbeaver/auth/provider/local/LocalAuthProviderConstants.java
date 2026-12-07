@@ -1,6 +1,6 @@
 /*
  * DBeaver - Universal Database Manager
- * Copyright (C) 2010-2024 DBeaver Corp and others
+ * Copyright (C) 2010-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,7 +20,12 @@ package io.cloudbeaver.auth.provider.local;
 //TODO remove after CBDatabase refactoring
 public class LocalAuthProviderConstants {
     public static final String PROVIDER_ID = "local";
+    public static final String V2_PROVIDER_ID = "local-v2";
     public static final String CRED_USER = "user";
     public static final String CRED_DISPLAY_NAME = "displayName";
     public static final String CRED_PASSWORD = "password";
+
+    public static boolean isLocalProvider(String providerId) {
+        return PROVIDER_ID.equals(providerId) || V2_PROVIDER_ID.equals(providerId);
+    }
 }
