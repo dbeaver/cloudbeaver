@@ -17,17 +17,55 @@
 package io.cloudbeaver.model;
 
 import io.cloudbeaver.model.session.WebSession;
+import io.cloudbeaver.utils.WebDataSourceUtils;
 import org.eclipse.core.runtime.IAdaptable;
 import org.jkiss.dbeaver.model.DBPDataSource;
 import org.jkiss.dbeaver.model.DBPDataSourceContainer;
 import org.jkiss.dbeaver.model.access.DBAUserPasswordManager;
+import org.jkiss.dbeaver.model.connection.DBPConnectionConfiguration;
+import org.jkiss.dbeaver.model.connection.DBPDriver;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import java.util.Arrays;
+import java.util.Map;
 
 public class WebConnectionInfoTest {
+    @Test
+    public void idleConnectionSettingsRoundTripThroughExpertSettings() {
+        DBPConnectionConfiguration configuration = new DBPConnectionConfiguration();
+        configuration.setCloseIdleConnection(true);
+        configuration.setCloseIdleInterval(600);
+        DBPDataSourceContainer container = Mockito.mock(DBPDataSourceContainer.class);
+        Mockito.when(container.getConnectionConfiguration()).thenReturn(configuration);
+        DBPDriver driver = Mockito.mock(DBPDriver.class);
+        WebConnectionInfo connection = new WebConnectionInfo(Mockito.mock(WebSession.class), container);
+        Map<String, Object> expertSettings = connection.getExpertSettingsValues();
+        var copy = new DBPConnectionConfiguration();
+        copy.setCloseIdleConnection(false);
+        WebDataSourceUtils.setConnectionConfiguration(driver, copy, new WebConnectionConfig(Map.of(
+            "expertSettingsValues", Map.of(
+                "closeIdleConnection", expertSettings.get("closeIdleConnection"),
+                "closeIdle", expertSettings.get("closeIdle")
+            )
+        )));
+        Assertions.assertTrue(copy.isCloseIdleConnection());
+        Assertions.assertEquals(600, copy.getCloseIdleInterval());
+
+        WebDataSourceUtils.setConnectionConfiguration(driver, copy, new WebConnectionConfig(Map.of(
+            "expertSettingsValues", Map.of("keepAliveInterval", 30)
+        )));
+        Assertions.assertTrue(copy.isCloseIdleConnection());
+        Assertions.assertEquals(600, copy.getCloseIdleInterval());
+
+        WebDataSourceUtils.setConnectionConfiguration(driver, copy, new WebConnectionConfig(Map.of(
+            "expertSettingsValues", Map.of("closeIdleConnection", false, "closeIdle", "0")
+        )));
+        Assertions.assertFalse(copy.isCloseIdleConnection());
+        Assertions.assertEquals(0, copy.getCloseIdleInterval());
+    }
+
     @Test
     public void passwordChangeFeatureFollowsConnectedDataSourceSupport() {
         DBPDataSourceContainer container = Mockito.mock(DBPDataSourceContainer.class);

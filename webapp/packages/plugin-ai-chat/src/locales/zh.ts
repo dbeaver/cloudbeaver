@@ -10,6 +10,7 @@ export default [
   ['plugin_ai_chat_generate_response_error', '回复生成失败'],
   ['plugin_ai_chat_send_message', '发送消息'],
   ['plugin_ai_chat_send_message_error', '消息发送失败'],
+  ['plugin_ai_chat_sending_message', '正在发送消息…'],
   ['plugin_ai_chat_attachment_load_error', '无法附加文件'],
   ['plugin_ai_chat_attachment_add', '添加文件'],
   ['plugin_ai_chat_attachment_remove', '移除 {arg:name}'],
