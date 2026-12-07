@@ -13,7 +13,11 @@ import { webSocket, type WebSocketSubject, type WebSocketSubjectConfig } from 'r
  * Obtains a one-use, session-bound ticket before opening a browser WebSocket.
  * The ticket endpoint deliberately has no CORS support.
  */
-export class TicketedWebSocketSubject<T> extends Subject<T> {
+export function webSocketWithTicket<T>(config: WebSocketSubjectConfig<T>, ticketUrl: string): Subject<T> {
+  return new WebSocketWithTicketSubject(config, ticketUrl);
+}
+
+class WebSocketWithTicketSubject<T> extends Subject<T> {
   private readonly output = new Subject<T>();
   private readonly pending: T[] = [];
   private socket: WebSocketSubject<T> | null = null;

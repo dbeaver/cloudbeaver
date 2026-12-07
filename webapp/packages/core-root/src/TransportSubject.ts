@@ -12,12 +12,12 @@ import type { EnvironmentService } from '@cloudbeaver/core-sdk';
 import { GlobalConstants } from '@cloudbeaver/core-utils';
 
 import { longPolling } from './longPolling.js';
-import { TicketedWebSocketSubject } from './TicketedWebSocketSubject.js';
+import { webSocketWithTicket } from './webSocketWithTicket.js';
 
 export class TransportSubject<T> extends Subject<T> {
   readonly ready$: Observable<void>;
 
-  private ws: TicketedWebSocketSubject<T>;
+  private ws: ReturnType<typeof webSocketWithTicket<T>>;
   private poll: ReturnType<typeof longPolling<T>>;
 
   private ready: Subject<void>;
@@ -36,7 +36,7 @@ export class TransportSubject<T> extends Subject<T> {
 
     this.sub = null;
 
-    this.ws = new TicketedWebSocketSubject<T>(
+    this.ws = webSocketWithTicket<T>(
       {
         url: environmentService.wsEndpoint,
         openObserver: { next: () => this.ready.next() },

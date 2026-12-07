@@ -10,11 +10,11 @@ import { Subject } from 'rxjs';
 import * as websocket from 'rxjs/webSocket';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TicketedWebSocketSubject } from './TicketedWebSocketSubject.js';
+import { webSocketWithTicket } from './webSocketWithTicket.js';
 
-describe('TicketedWebSocketSubject', () => {
+describe('webSocketWithTicket', () => {
   let socket: Subject<string>;
-  let transport: TicketedWebSocketSubject<string>;
+  let transport: Subject<string>;
 
   beforeEach(() => {
     socket = new Subject<string>();
@@ -24,7 +24,7 @@ describe('TicketedWebSocketSubject', () => {
       vi.fn().mockImplementation(() => Promise.resolve(new Response('a'.repeat(43)))),
     );
 
-    transport = new TicketedWebSocketSubject({ url: 'wss://app.example/api/ws' }, 'https://app.example/api/ws-ticket');
+    transport = webSocketWithTicket({ url: 'wss://app.example/api/ws' }, 'https://app.example/api/ws-ticket');
   });
 
   afterEach(() => {
