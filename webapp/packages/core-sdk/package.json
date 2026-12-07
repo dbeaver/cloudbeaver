@@ -19,7 +19,7 @@
     "build": "yarn run gql:gen && tsc -b",
     "gql:gen": "yarn run clean && graphql-codegen",
     "gql:gen:dev": "yarn run clean && graphql-codegen --watch",
-    "lint": "eslint ./src/ --ext .ts,.tsx",
+    "lint": "yarn run -T oxlint ./src/",
     "test": "dbeaver-test",
     "validate-dependencies": "core-cli-validate-dependencies"
   },

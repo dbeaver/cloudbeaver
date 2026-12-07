@@ -172,3 +172,18 @@ Related upstream guidance:
 [React plugin migration](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/CHANGELOG.md),
 [legacy plugin changes](https://github.com/vitejs/vite/blob/main/packages/plugin-legacy/CHANGELOG.md),
 and [Tailwind source detection](https://tailwindcss.com/docs/detecting-classes-in-source-files).
+
+## Lint and formatting
+
+Run `yarn lint` from `webapp/` to lint `packages/` with Oxlint. For a smaller
+check, pass paths relative to `webapp/` (`yarn lint -- packages/core-utils/src`)
+or use the package's `lint` script. CI continues to lint changed source files.
+Oxlint loads the shared `@cloudbeaver/lint-rules` configuration and custom
+rules. Use `yarn workspace @cloudbeaver/lint-rules test` to test the rules.
+Storybook-specific checks that require the old linter are no longer run; use
+`yarn workspace @cloudbeaver/storybook build-storybook` to validate stories.
+Oxfmt handles layout without sorting imports or `package.json` keys.
+
+Run `yarn format -- <paths>` to format specific files and
+`yarn format:check -- <paths>` to check them. The migration does not reformat
+existing sources in bulk.

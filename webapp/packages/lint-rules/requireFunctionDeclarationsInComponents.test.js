@@ -8,8 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { RuleTester } from 'eslint';
-import parser from '@typescript-eslint/parser';
+import { RuleTester } from 'oxlint/plugins-dev';
 
 import plugin from './plugin.js';
 import rule from './requireFunctionDeclarationsInComponents.js';
@@ -18,7 +17,7 @@ RuleTester.describe = describe;
 RuleTester.it = it;
 
 const ruleTester = new RuleTester({
-  languageOptions: { parser, parserOptions: { ecmaFeatures: { jsx: true } } },
+  languageOptions: { parserOptions: { lang: 'tsx' } },
 });
 
 const filename = 'Component.tsx';

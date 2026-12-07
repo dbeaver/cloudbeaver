@@ -22,7 +22,7 @@
     "build": "rimraf --glob dist && yarn workspaces foreach -Ap --include '@cloudbeaver/core-sdk' run gql:gen && yarn tsc -b",
     "bundle": "yarn build && vite build --mode production",
     "dev": "yarn build && concurrently -P -k \"yarn workspaces foreach -Ap --include '@cloudbeaver/core-sdk' run gql:gen:dev\" \"vite {@}\"",
-    "lint": "eslint ./src/ --ext .ts,.tsx",
+    "lint": "yarn run -T oxlint ./src/",
     "version:set": "yarn core-cli-set-version",
     "validate-dependencies": "core-cli-validate-dependencies"
   },

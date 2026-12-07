@@ -1,0 +1,12 @@
+{
+  "tabWidth": 2,
+  "semi": true,
+  "singleQuote": true,
+  "trailingComma": "all",
+  "endOfLine": "lf",
+  "printWidth": 150,
+  "arrowParens": "avoid",
+  "sortImports": false,
+  "sortPackageJson": false,
+  "ignorePatterns": ["**/allure-results/", "**/artifacts/", "yarn.lock"],
+}
