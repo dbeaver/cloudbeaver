@@ -11,29 +11,31 @@ export default {
     docs: { description: 'Require exported interface names to start with I followed by an uppercase letter.' },
     messages: { invalidName: 'Exported interface {{name}} must start with I followed by an uppercase letter.' },
   },
-  create: function create(context) {
-    return {
-      TSInterfaceDeclaration(node) {
-        const { name } = node.id;
-
-        if (/^I[A-Z]/.test(name)) {
-          return;
-        }
-
-        const exported =
-          node.parent.type === 'ExportNamedDeclaration' ||
-          node.parent.type === 'ExportDefaultDeclaration' ||
-          context.sourceCode
-            .getScope(node)
-            .set.get(name)
-            ?.references.some(
-              ({ identifier }) => identifier.parent.type === 'ExportSpecifier' || identifier.parent.type === 'ExportDefaultDeclaration',
-            );
-
-        if (exported) {
-          context.report({ node: node.id, messageId: 'invalidName', data: { name } });
-        }
-      },
-    };
-  },
+  create,
 };
+
+function create(context) {
+  return { TSInterfaceDeclaration: checkInterface };
+
+  function checkInterface(node) {
+    const name = node.id.name;
+
+    if (/^I[A-Z]/.test(name)) {
+      return;
+    }
+
+    const exported =
+      node.parent.type === 'ExportNamedDeclaration' ||
+      node.parent.type === 'ExportDefaultDeclaration' ||
+      context.sourceCode.getScope(node).set.get(name)?.references.some(isExportReference);
+
+    if (exported) {
+      context.report({ node: node.id, messageId: 'invalidName', data: { name } });
+    }
+  }
+}
+
+function isExportReference(reference) {
+  const type = reference.identifier.parent.type;
+  return type === 'ExportSpecifier' || type === 'ExportDefaultDeclaration';
+}
