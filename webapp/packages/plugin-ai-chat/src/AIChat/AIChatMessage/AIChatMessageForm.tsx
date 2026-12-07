@@ -34,13 +34,15 @@ export const AIChatMessageForm = observer<PropsWithChildren<Props>>(function AIC
   const aiChatConversationsService = useService(AIChatConversationsService);
   const aiChatInputService = useService(AIChatInputService);
 
-  const [value, setValue] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [cancelling, setCancelling] = useState(false);
   const { input, dragHandlers, onPaste } = useAIChatInput({
     conversationId: currentConversationId,
     connectionKey: context.connectionKey,
     textareaRef,
   });
+
+  const state = aiChatInputService.getState(input);
 
   useExecutor({
     executor: aiChatConversationsService.onNewConversation,
@@ -55,11 +57,11 @@ export const AIChatMessageForm = observer<PropsWithChildren<Props>>(function AIC
 
   async function sendMessage() {
     try {
-      const v = value.trim();
-      const message = await aiChatInputService.submit(input, v);
+      const prompt = state.prompt.trim();
+      const message = await aiChatInputService.submit(input, prompt);
 
       if (message) {
-        setValue('');
+        state.setPrompt('');
       }
     } catch (exception: any) {
       notificationService.logException(exception, 'plugin_ai_chat_send_message_error');
@@ -68,10 +70,14 @@ export const AIChatMessageForm = observer<PropsWithChildren<Props>>(function AIC
 
   async function cancel() {
     if (currentConversationId) {
+      setCancelling(true);
+
       try {
         await aiChatConversationsService.cancelConversation(currentConversationId);
       } catch (exception: any) {
         notificationService.logException(exception, 'plugin_ai_chat_conversation_cancel_failed');
+      } finally {
+        setCancelling(false);
       }
     }
   }
@@ -83,13 +89,14 @@ export const AIChatMessageForm = observer<PropsWithChildren<Props>>(function AIC
     return translate('plugin_ai_chat_submit_message_placeholder', undefined, { symbol });
   }
 
-  const disabled = context.disabled || !aiChatInputService.canSubmit(input, value);
+  const disabled = context.disabled || !aiChatInputService.canSubmit(input, state.prompt);
+  const stopLabel = translate(cancelling ? 'plugin_ai_chat_conversation_cancelling' : 'ui_processing_stop');
 
   return (
     <div className={s(styles, { container: true })}>
       <Form
         className="tw:flex tw:items-end tw:gap-2"
-        disableEnterSubmit={disabled}
+        disableEnterSubmit={disabled || cancelling}
         contents
         onSubmit={aiChatConversationsService.processing ? cancel : sendMessage}
       >
@@ -99,12 +106,13 @@ export const AIChatMessageForm = observer<PropsWithChildren<Props>>(function AIC
           </Suspense>
           <AutoResizeTextarea
             ref={textareaRef}
+            writingsuggestions="false"
             className={s(styles, { textarea: true })}
             placeholder={getPlaceholder()}
-            value={value}
+            value={state.prompt}
             readOnly={aiChatConversationsService.processing}
             autoFocus
-            onChange={v => setValue(v)}
+            onChange={value => state.setPrompt(value)}
             onPaste={context.disabled ? undefined : onPaste}
           />
           <Suspense fallback={null}>
@@ -122,8 +130,11 @@ export const AIChatMessageForm = observer<PropsWithChildren<Props>>(function AIC
               />
             ) : (
               <Command
-                className="tw:cursor-pointer tw:w-10 tw:h-10 tw:bg-[var(--theme-primary)] tw:rounded-md tw:flex tw:items-center tw:justify-center tw:focus:opacity-80 tw:hover:opacity-80 tw:transition-opacity"
-                aria-label={translate('ui_processing_stop')}
+                className="tw:cursor-pointer tw:w-10 tw:h-10 tw:bg-[var(--theme-primary)] tw:rounded-md tw:flex tw:items-center tw:justify-center tw:focus:opacity-80 tw:hover:opacity-80 tw:transition-opacity tw:aria-disabled:cursor-default tw:aria-disabled:opacity-50"
+                aria-label={stopLabel}
+                title={stopLabel}
+                disabled={cancelling}
+                accessibleWhenDisabled
                 onClick={cancel}
               >
                 <div className="tw:w-3 tw:h-3 tw:bg-[var(--theme-surface)] tw:rounded-xs" />

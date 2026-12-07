@@ -8,7 +8,7 @@
     "public/**/*",
     "src/**/*.css"
   ],
-  "version": "26.2.5",
+  "version": "26.3.1",
   "description": "CloudBeaver Community",
   "license": "DBeaver Corp",
   "exports": {
@@ -35,7 +35,7 @@
     "react": "^19",
     "react-dom": "^19",
     "tslib": "^2",
-    "vite": "^7"
+    "vite": "^8"
   },
   "product": {
     "name": "CloudBeaver Community"
@@ -48,7 +48,7 @@
     "@types/react-dom": "^19",
     "concurrently": "^10",
     "rimraf": "^6",
-    "tailwindcss": "4.0.7",
+    "tailwindcss": "4.3.5",
     "typescript": "^5"
   }
 }

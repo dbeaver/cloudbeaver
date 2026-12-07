@@ -19,15 +19,15 @@
   "devDependencies": {
     "@dbeaver/tsconfig": "workspace:^",
     "@ladle/react": "^5",
-    "@tailwindcss/vite": "4.0.7",
+    "@tailwindcss/vite": "4.3.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@wroud/vite-plugin-asset-resolver": "^0",
-    "@wroud/vite-plugin-tsc": "^1",
+    "@wroud/vite-plugin-tsc": "^0",
     "rimraf": "^6",
-    "tailwindcss": "4.0.7",
+    "tailwindcss": "4.3.5",
     "typescript": "^5",
-    "vite": "^7",
+    "vite": "^8",
     "vite-plugin-svgr": "^5"
   },
   "dependencies": {

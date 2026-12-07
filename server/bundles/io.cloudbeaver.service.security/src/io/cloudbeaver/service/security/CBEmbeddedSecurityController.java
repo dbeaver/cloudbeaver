@@ -534,7 +534,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
     }
 
     @NotNull
-    private String extractUserId(SMUserProvisioning user) {
+    protected String extractUserId(SMUserProvisioning user) {
         String metaUserId = user.getMetaParameters().get(SMStandardMeta.META_USER_ID);
         if (CommonUtils.isNotEmpty(metaUserId)) {
             return metaUserId;
@@ -580,7 +580,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         @NotNull SMTeamGrantType grantType
     ) throws DBCException {
         if (grantType == SMTeamGrantType.AUTH_PROVIDER) {
-            syncAuthProviderTeams(userId, grantorId, teamIds);
+            syncAuthProviderTeams(userId, grantorId, teamIds, true, true);
             return;
         }
         boolean changed;
@@ -1843,6 +1843,35 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         }
     }
 
+    /**
+     * Returns the ids among the given ones that belong to an existing team, without loading the teams themselves.
+     */
+    @NotNull
+    private Set<String> findExistingTeamIds(@NotNull Collection<String> teamIds) throws DBCException {
+        if (teamIds.isEmpty()) {
+            return Set.of();
+        }
+        List<String> ids = teamIds.stream().distinct().toList();
+        try (Connection dbCon = database.openConnection();
+             PreparedStatement dbStat = dbCon.prepareStatement(
+                 "SELECT TEAM_ID FROM {table_prefix}CB_TEAM WHERE TEAM_ID IN (" + SQLUtils.generateParamList(ids.size()) + ")"
+             )
+        ) {
+            for (int i = 0; i < ids.size(); i++) {
+                dbStat.setString(i + 1, ids.get(i));
+            }
+            Set<String> result = new LinkedHashSet<>();
+            try (ResultSet dbResult = dbStat.executeQuery()) {
+                while (dbResult.next()) {
+                    result.add(dbResult.getString(1));
+                }
+            }
+            return result;
+        } catch (SQLException e) {
+            throw new DBCException("Error reading teams from database", e);
+        }
+    }
+
     @Override
     public SMTeam findTeam(@NotNull String teamId) throws DBCException {
         return Arrays.stream(readAllTeams())
@@ -3042,7 +3071,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                     detectedAuthRole = autoAssign.getAuthRole();
                 }
 
-                var userIdFromCreds = findOrCreateExternalUserByCredentials(
+                var resolvedUser = findOrCreateExternalUserByCredentials(
                     authProvider,
                     authAttemptSessionInfo.getSessionParams(),
                     providerAuthData,
@@ -3053,18 +3082,20 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                     providerConfig
                 );
 
-                if (userIdFromCreds == null) {
+                if (resolvedUser == null) {
                     var error = "Invalid user credentials";
                     updateAuthStatus(authId, SMAuthStatus.ERROR, dbStoredUserData, error, null);
                     return SMAuthInfo.error(authId, error, isMainAuthSession, null, authInfo.getAppSessionId());
                 }
+                String userIdFromCreds = resolvedUser.userId();
 
                 if (autoAssign != null && (autoAssign.isTeamAssignmentsAuthoritative()
                     || !CommonUtils.isEmpty(autoAssign.getExternalTeamIds()))) {
                     if (allTeams == null) {
                         allTeams = readAllTeams();
                     }
-                    autoUpdateUserTeams(authProvider, autoAssign, userIdFromCreds, allTeams);
+                    // The new user's initial session already includes these team assignments.
+                    autoUpdateUserTeams(authProvider, autoAssign, userIdFromCreds, allTeams, !resolvedUser.created());
                 }
 
                 if (activeUserId == null) {
@@ -3165,10 +3196,11 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
     }
 
     private void autoUpdateUserTeams(
-        WebAuthProviderDescriptor authProvider,
-        SMAutoAssign autoAssign,
-        String userId,
-        SMTeam[] allTeams
+        @NotNull WebAuthProviderDescriptor authProvider,
+        @NotNull SMAutoAssign autoAssign,
+        @NotNull String userId,
+        @NotNull SMTeam[] allTeams,
+        boolean publishPermissionUpdate
     ) throws DBException {
         if (!(authProvider.getInstance() instanceof SMAuthProviderAssigner authProviderAssigner)) {
             return;
@@ -3186,16 +3218,12 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                 ).stream())
                 .map(SMTeam::getTeamId)
                 .toArray(String[]::new);
-            String[] providerManagedTeamIds = Arrays.stream(allTeams)
-                .filter(team -> CommonUtils.isNotEmpty(team.getMetaParameters().get(externalTeamIdMetadataFieldName)))
-                .map(SMTeam::getTeamId)
-                .toArray(String[]::new);
             syncAuthProviderTeams(
                 userId,
                 authProvider.getId(),
                 newTeamIds,
-                providerManagedTeamIds,
-                autoAssign.isTeamAssignmentsAuthoritative()
+                autoAssign.isTeamAssignmentsAuthoritative(),
+                publishPermissionUpdate
             );
         }
     }
@@ -3203,36 +3231,15 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
     private void syncAuthProviderTeams(
         @NotNull String userId,
         @NotNull String authProviderId,
-        @NotNull String[] teamIds
-    ) throws DBCException {
-        String[] providerManagedTeamIds = teamIds;
-        WebAuthProviderDescriptor authProvider = WebAuthProviderRegistry.getInstance().getAuthProvider(authProviderId);
-        if (authProvider != null && authProvider.getInstance() instanceof SMAuthProviderAssigner assigner) {
-            String metadataFieldName = assigner.getExternalTeamIdMetadataFieldName();
-            if (CommonUtils.isNotEmpty(metadataFieldName)) {
-                providerManagedTeamIds = Arrays.stream(readAllTeams())
-                    .filter(team -> CommonUtils.isNotEmpty(team.getMetaParameters().get(metadataFieldName)))
-                    .map(SMTeam::getTeamId)
-                    .toArray(String[]::new);
-            }
-        }
-        syncAuthProviderTeams(userId, authProviderId, teamIds, providerManagedTeamIds, true);
-    }
-
-    private void syncAuthProviderTeams(
-        @NotNull String userId,
-        @NotNull String authProviderId,
         @NotNull String[] teamIds,
-        @NotNull String[] providerManagedTeamIds,
-        boolean authoritative
+        boolean authoritative,
+        boolean publishPermissionUpdate
     ) throws DBCException {
         boolean changed = false;
         try (Connection dbCon = database.openConnection()) {
             try (JDBCTransaction txn = new JDBCTransaction(dbCon)) {
                 lockUserTeamGrants(dbCon, userId);
                 Set<String> mappedTeamIds = new LinkedHashSet<>(Arrays.asList(teamIds));
-                Set<String> managedTeamIds = new LinkedHashSet<>(Arrays.asList(providerManagedTeamIds));
-                managedTeamIds.addAll(mappedTeamIds);
                 Map<String, UserTeamGrant> currentGrants = getCurrentUserTeamGrants(dbCon, userId);
 
                 if (authoritative) {
@@ -3254,26 +3261,6 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                 }
 
                 String defaultUserTeam = getDefaultUserTeam();
-                // A configured provider mapping owns membership in that team, even if the existing grant was manual.
-                if (authoritative) {
-                    for (String teamId : managedTeamIds) {
-                        UserTeamGrant currentGrant = currentGrants.get(teamId);
-                        if (currentGrant == null
-                            || currentGrant.grantType() == SMTeamGrantType.AUTH_PROVIDER
-                            || teamId.equals(defaultUserTeam)
-                            || mappedTeamIds.contains(teamId)) {
-                            continue;
-                        }
-                        try (PreparedStatement dbStat = dbCon.prepareStatement(
-                            "DELETE FROM {table_prefix}CB_USER_TEAM WHERE USER_ID=? AND TEAM_ID=?")
-                        ) {
-                            dbStat.setString(1, userId);
-                            dbStat.setString(2, teamId);
-                            changed |= dbStat.executeUpdate() > 0;
-                        }
-                    }
-                }
-
                 for (String teamId : mappedTeamIds) {
                     UserTeamGrant currentGrant = currentGrants.get(teamId);
                     if (currentGrant == null) {
@@ -3286,8 +3273,10 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                         );
                         changed = true;
                     } else if (!teamId.equals(defaultUserTeam)
-                        && (currentGrant.grantType() != SMTeamGrantType.AUTH_PROVIDER
-                            || !authProviderId.equals(currentGrant.grantedBy()))) {
+                        // Only confirmed legacy memberships and provider-owned grants may change ownership.
+                        && (currentGrant.grantType() == SMTeamGrantType.UNKNOWN
+                            || (currentGrant.grantType() == SMTeamGrantType.AUTH_PROVIDER
+                                && !authProviderId.equals(currentGrant.grantedBy())))) {
                         updateUserTeamGrant(
                             dbCon,
                             userId,
@@ -3303,7 +3292,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         } catch (SQLException e) {
             throw new DBCException("Error synchronizing auth provider user teams", e);
         }
-        if (changed) {
+        if (changed && publishPermissionUpdate) {
             addSubjectPermissionsUpdateEvent(userId, SMSubjectType.user);
         }
     }
@@ -3434,7 +3423,8 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         }
     }
 
-    private String findOrCreateExternalUserByCredentials(
+    @Nullable
+    private ExternalUserLookup findOrCreateExternalUserByCredentials(
         @NotNull WebAuthProviderDescriptor authProvider,
         @NotNull Map<String, Object> sessionParameters,
         @NotNull Map<String, Object> userCredentials,
@@ -3447,6 +3437,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         SMAuthProvider<?> smAuthProviderInstance = authProvider.getInstance();
 
         String userId = findUserByCredentials(authProvider, userCredentials, true);
+        boolean created = false;
         String userIdFromCredentials;
         try {
             userIdFromCredentials = smAuthProviderInstance.validateLocalAuth(progressMonitor, this, providerConfig, userCredentials, userId);
@@ -3481,6 +3472,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                     true,
                     resolveUserAuthRole(null, authRole)
                 );
+                created = true;
             }
             setUserCredentials(userId, authProvider.getId(), userCredentials);
         } else if (userId == null) {
@@ -3493,15 +3485,27 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
             }
             Object reverseProxyUserTeams = sessionParameters.get(SMConstants.SESSION_PARAM_TRUSTED_USER_TEAMS);
             if (reverseProxyUserTeams instanceof List) {
+                // A value that is not a team is ignored instead of failing the whole login on a foreign key error
+                List<String> submittedTeams = ((List<?>) reverseProxyUserTeams).stream().map(String::valueOf).toList();
+                var trustedTeams = TrustedTeamsUtils.filterExistingTeams(
+                    submittedTeams,
+                    findExistingTeamIds(submittedTeams)
+                );
+                if (!trustedTeams.unknownValues().isEmpty()) {
+                    log.debug("Ignored values of the trusted teams header that match no team: " + trustedTeams.unknownValues());
+                }
                 setUserTeams(
                     userId,
-                    ((List<?>) reverseProxyUserTeams).stream().map(Object::toString).toArray(String[]::new),
+                    trustedTeams.teamIds().toArray(String[]::new),
                     authProvider.getId(),
                     SMTeamGrantType.AUTH_PROVIDER
                 );
             }
         }
-        return userId;
+        return userId == null ? null : new ExternalUserLookup(userId, created);
+    }
+
+    private record ExternalUserLookup(@NotNull String userId, boolean created) {
     }
 
     @Nullable
