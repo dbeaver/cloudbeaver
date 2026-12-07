@@ -242,7 +242,9 @@ export class QueryDataSource<TOptions extends IDataQueryOptions = IDataQueryOpti
     this.currentTask = executionContext.run(
       async () => {
         const info = await this.asyncTaskInfoService.run(task);
-        return this.loadTaskResults(info.id);
+        const { result } = await this.graphQLService.sdk.getSqlExecuteTaskResults({ taskId: info.id });
+
+        return result;
       },
       () => this.asyncTaskInfoService.cancel(task.id),
       () => {

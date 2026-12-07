@@ -79,7 +79,9 @@ export class ContainerDataSource<TOptions extends IDataContainerOptions = IDataC
     this.currentTask = executionContext.run(
       async () => {
         const info = await this.asyncTaskInfoService.run(task);
-        return this.loadTaskResults(info.id);
+        const { result } = await this.graphQLService.sdk.getSqlExecuteTaskResults({ taskId: info.id });
+
+        return result;
       },
       () => this.asyncTaskInfoService.cancel(task.id),
       () => this.asyncTaskInfoService.remove(task.id),

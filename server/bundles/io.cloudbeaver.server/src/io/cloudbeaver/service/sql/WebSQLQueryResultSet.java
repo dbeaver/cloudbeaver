@@ -43,7 +43,6 @@ public class WebSQLQueryResultSet {
     private boolean hasRowIdentifier;
     private WebSQLResultSetRowIdentifierState rowIdentifierState;
     private WebSQLResultSetRowIdentifier rowIdentifier;
-    private Object presentationData;
     private Integer sourceRowCount;
 
     private boolean hasChildrenCollection;
@@ -92,13 +91,10 @@ public class WebSQLQueryResultSet {
         this.rows = rows;
     }
 
-    @Nullable
-    public Object getPresentationData() {
-        return presentationData;
-    }
-
-    public void setPresentationData(@NotNull Object presentationData) {
-        this.presentationData = presentationData;
+    public void setPresentationData(@NotNull Object presentationData, int sourceRowCount) {
+        setColumns(new WebSQLQueryResultColumn[0]);
+        setRows(List.of(new WebSQLQueryResultSetRow(new Object[] {presentationData}, null)));
+        setSourceRowCount(sourceRowCount);
     }
 
     @Property

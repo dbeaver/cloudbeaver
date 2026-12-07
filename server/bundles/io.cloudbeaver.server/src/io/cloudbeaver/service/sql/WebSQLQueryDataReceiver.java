@@ -187,9 +187,7 @@ class WebSQLQueryDataReceiver implements DBDDataReceiver {
                     dataContainer,
                     bindings,
                     rows.stream().map(WebSQLQueryResultSetRow::getData).toArray(Object[][]::new)
-                ));
-                webResultSet.setSourceRowCount(rows.size());
-                webResultSet.setColumns(new WebSQLQueryResultColumn[0]);
+                ), rows.size());
             } catch (DBException e) {
                 throw new DBCException("Error reading presentation data", e);
             }

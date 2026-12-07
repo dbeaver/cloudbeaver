@@ -19,6 +19,7 @@ package io.cloudbeaver.service.sql;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -26,39 +27,37 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class WebSQLQueryResultSetPresentationTest {
     @Test
-    void presentationResultKeepsSourceCountWithoutRows() {
+    void presentationResultKeepsSourceCountWithOnePayloadRow() {
         WebSQLQueryResultSet result = new WebSQLQueryResultSet();
         result.setHasMoreData(true);
-        result.setRows(List.of());
-        result.setColumns(new WebSQLQueryResultColumn[0]);
-        result.setSourceRowCount(1);
-        Object graph = new Object();
-        result.setPresentationData(graph);
+        var graph = Map.of("series", List.of(Map.of("id", "a"), Map.of("id", "b")));
+        result.setPresentationData(graph, 100);
 
         assertTrue(result.isHasMoreData());
-        assertTrue(result.getRowsWithMetaData().isEmpty());
+        assertEquals(1, result.getRowsWithMetaData().size());
+        assertEquals(graph, result.getRowsWithMetaData().getFirst().getData()[0]);
         assertEquals(0, result.getColumns().length);
-        assertEquals(1, result.getSourceRowCount());
-        assertEquals(graph, result.getPresentationData());
+        assertEquals(100, result.getSourceRowCount());
     }
 
     @Test
-    void ordinaryResultRetainsRowsWithoutPresentationData() {
+    void ordinaryResultRetainsRowsWithoutSourceCount() {
         WebSQLQueryResultSet result = new WebSQLQueryResultSet();
         var row = new WebSQLQueryResultSetRow(new Object[] {"2026-11-05 12:34:56", "12.50"}, null);
         result.setRows(List.of(row));
 
         assertEquals(List.of(row), result.getRowsWithMetaData());
         assertNull(result.getSourceRowCount());
-        assertNull(result.getPresentationData());
     }
 
     @Test
-    void emptyPresentationRetainsFetchedRowCount() {
+    void emptyPresentationRetainsZeroSourceRowCount() {
         WebSQLQueryResultSet result = new WebSQLQueryResultSet();
-        result.setSourceRowCount(3);
+        var graph = Map.of("series", List.of());
+        result.setPresentationData(graph, 0);
 
-        assertTrue(result.getRowsWithMetaData().isEmpty());
-        assertEquals(3, result.getSourceRowCount());
+        assertEquals(1, result.getRowsWithMetaData().size());
+        assertEquals(graph, result.getRowsWithMetaData().getFirst().getData()[0]);
+        assertEquals(0, result.getSourceRowCount());
     }
 }
