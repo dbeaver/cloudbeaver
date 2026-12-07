@@ -22,25 +22,27 @@ export class ConnectionViewService {
   ) {}
 
   async changeConnectionView(connectionKey: IConnectionInfoParams, settings: NavigatorViewSettings): Promise<void> {
+    const { hideFolders } = (await this.connectionViewResource.load(connectionKey)).navigatorSettings;
     const view = await this.connectionViewResource.changeConnectionView(connectionKey, settings);
 
     if (settings.userSettings === false && view.navigatorSettings.userSettings) {
       return;
     }
 
-    await this.syncNode(connectionKey);
+    await this.syncNode(connectionKey, hideFolders !== view.navigatorSettings.hideFolders);
   }
 
   async clearConnectionView(connectionKey: IConnectionInfoParams): Promise<void> {
-    await this.connectionViewResource.clearConnectionView(connectionKey);
-    await this.syncNode(connectionKey);
+    const { hideFolders } = (await this.connectionViewResource.load(connectionKey)).navigatorSettings;
+    const view = await this.connectionViewResource.clearConnectionView(connectionKey);
+    await this.syncNode(connectionKey, hideFolders !== view.navigatorSettings.hideFolders);
   }
 
-  private async syncNode(connectionKey: IConnectionInfoParams) {
+  private async syncNode(connectionKey: IConnectionInfoParams, folderVisibilityChanged: boolean) {
     const connection = await this.connectionInfoResource.load(connectionKey);
 
     if (connection.nodePath && connection.connected) {
-      await this.navNodeManagerService.refreshNode(connection.nodePath);
+      await this.navNodeManagerService.refreshNode(connection.nodePath, { refreshCachedChildren: folderVisibilityChanged });
     }
   }
 }
