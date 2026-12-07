@@ -3,7 +3,6 @@
   "categories": { "correctness": "off" },
   "settings": { "react": { "version": "19.0" } },
   "rules": {
-    // Keep the existing recommended checks without picking up unrelated Oxlint defaults.
     "constructor-super": "error",
     "for-direction": "error",
     "getter-return": "error",
