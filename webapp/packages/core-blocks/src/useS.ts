@@ -5,13 +5,13 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { useContext, useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useService } from '@cloudbeaver/core-di';
-import { type BaseStyles, type ComponentStyle, type Style, type ThemeSelector, ThemeService } from '@cloudbeaver/core-theming';
+import { type BaseStyles, type ClassCollection, type ComponentStyle, type Style, type ThemeSelector, ThemeService } from '@cloudbeaver/core-theming';
 import { MetadataMap } from '@cloudbeaver/core-utils';
 
-import { SContextReact } from './SContextReact.js';
+import { SContextReact } from './SContext.js';
 import { useExecutor } from './useExecutor.js';
 
 const stylesCache = new MetadataMap<string, Map<ThemeSelector<any>, Promise<undefined | BaseStyles | BaseStyles[]>>>(() => new Map());
@@ -43,17 +43,21 @@ export function useS<T extends ComponentStyle[]>(...componentStyles: [...T]): Ex
   // todo do you understand that we store ALL STYLES in each component that uses this hook?
 
   const context = useContext(SContextReact);
+  const stylesRef = useRef<ComponentStyle[]>([]);
+  const [patch, forceUpdate] = useState(0);
+  const loadedStyles = useRef<BaseStyles[]>([]);
   let themeService: ThemeService | undefined;
 
   try {
     // this service not required, in some cases we don't have services initialized and need to show basic UI
-    // oxlint-disable-next-line react-hooks/rules-of-hooks
+    // eslint-disable-next-line react-hooks/rules-of-hooks
     themeService = useService(ThemeService);
   } catch {
     themeService = undefined;
   }
 
   const [currentThemeId, setCurrentThemeId] = useState(() => themeService?.themeId);
+  const lastThemeRef = useRef<string | undefined>(currentThemeId);
   const filteredStyles = themeService
     ? // @ts-ignore
       themeService.mapStyles(componentStyles.flat(Infinity).filter(Boolean) as Style[], context)
@@ -72,49 +76,56 @@ export function useS<T extends ComponentStyle[]>(...componentStyles: [...T]): Ex
     ],
   });
 
-  return useResolvedStyles(filteredStyles, currentThemeId) as ExtractStyles<T>;
-}
+  const staticStyles: BaseStyles[] = [];
+  const themedStyles: Array<Promise<undefined | BaseStyles | BaseStyles[]>> = [];
+  let changed = lastThemeRef.current !== currentThemeId || filteredStyles.length !== stylesRef.current.length;
 
-function useResolvedStyles(styles: Style[], themeId: string | undefined): BaseStyles {
-  const loaders = styles.filter(style => typeof style === 'function');
-  const staticStyles = styles.filter(style => typeof style === 'object');
-  const [loaded, setLoaded] = useState<{ themeId: string; loaders: ThemeSelector[]; styles: BaseStyles[] }>();
-  const current = loaded?.themeId === themeId && loaded !== undefined && sameLoaders(loaded.loaders, loaders) ? loaded : undefined;
+  for (let i = 0; !changed && i < filteredStyles.length; i++) {
+    changed = stylesRef.current[i] !== filteredStyles[i];
+  }
 
-  useEffect(() => {
-    if (themeId === undefined || loaders.length === 0 || current) {
-      return;
+  if (changed) {
+    stylesRef.current = filteredStyles;
+    lastThemeRef.current = currentThemeId;
+
+    for (const style of filteredStyles) {
+      let data: ClassCollection<Record<string, string>> | Promise<undefined | BaseStyles | BaseStyles[]> | undefined;
+
+      if (typeof style === 'object') {
+        data = style;
+      } else {
+        if (currentThemeId !== undefined) {
+          if (!stylesCache.get(currentThemeId).has(style)) {
+            data = style(currentThemeId);
+            stylesCache.get(currentThemeId).set(style, style(currentThemeId));
+          } else {
+            data = stylesCache.get(currentThemeId).get(style)!;
+          }
+        }
+      }
+
+      if (data instanceof Promise) {
+        themedStyles.push(data);
+      } else if (data !== undefined) {
+        staticStyles.push(data);
+      }
     }
 
-    const cache = stylesCache.get(themeId);
-    const promises = loaders.map(loader => {
-      let promise = cache.get(loader);
+    loadedStyles.current = staticStyles.flat(Infinity);
+  }
 
-      if (!promise) {
-        promise = loader(themeId);
-        cache.set(loader, promise);
-      }
+  useEffect(() => {
+    if (changed && themedStyles.length > 0) {
+      Promise.all(themedStyles).then(styles => {
+        loadedStyles.current = [staticStyles, styles].flat(Infinity).filter(Boolean) as BaseStyles[];
+        forceUpdate(patch + 1);
+      });
+    }
+  });
 
-      return promise;
-    });
+  const styles = useMemo(() => combineStyles(loadedStyles.current), [patch, loadedStyles.current]);
 
-    let active = true;
-    Promise.all(promises).then(resolved => {
-      if (active) {
-        setLoaded({ themeId, loaders, styles: resolved.flat().filter(style => style !== undefined) });
-      }
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [themeId, loaders, current]);
-
-  return useMemo(() => combineStyles(current ? [...staticStyles, ...current.styles] : staticStyles), [current, staticStyles]);
-}
-
-function sameLoaders(previous: ThemeSelector[], next: ThemeSelector[]): boolean {
-  return previous.length === next.length && next.every((loader, index) => loader === previous[index]);
+  return styles as ExtractStyles<T>; // todo this method is called in each rerender
 }
 
 export function combineStyles(styles: BaseStyles[]): BaseStyles {

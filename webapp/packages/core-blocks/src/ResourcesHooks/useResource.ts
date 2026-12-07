@@ -109,9 +109,9 @@ export function useResource<
   component: { name: string },
   ctor: IServiceConstructor<TResource> | TResource,
   keyObj: TResource extends any ? TKeyArg | null | ResourceKeyWithIncludes<TKeyArg, TIncludes> : never,
-  actionOptions?: IActions,
+  actions?: IActions,
 ): IMapResourceResult<TResource, TIncludes> | IMapResourceListResult<TResource, TIncludes> | IDataResourceResult<TResource, TIncludes> {
-  // oxlint-disable-next-line react-hooks/rules-of-hooks
+  // eslint-disable-next-line react-hooks/rules-of-hooks
   const resource = ctor instanceof Resource ? ctor : useService(ctor);
   const sessionExpireService = useService(SessionExpireService);
   const unmountedRef = useObjectRef({ unmounted: false });
@@ -119,7 +119,7 @@ export function useResource<
   const [loadingException, setLoadingException] = useState<Error | null>(null);
   const [loadFunctionName] = useState(`${component.name}.useResource(${resource.getName()}).load` as const);
 
-  const actions = useObjectRef(actionOptions ?? {});
+  actions = useObjectRef(actions ?? ({} as any));
 
   const { key, includes, isChanged } = useResourceStableKey(resource, keyObj);
 
