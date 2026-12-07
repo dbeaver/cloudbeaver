@@ -9,8 +9,8 @@ import { SqlRowIdentifierState, type SqlResultColumn } from '@cloudbeaver/core-s
 import { observer } from 'mobx-react-lite';
 import { useContext } from 'react';
 
-import { IconOrImage, s, useResource, useS, useTranslate } from '@cloudbeaver/core-blocks';
-import { ConnectionInfoResource, createConnectionParam } from '@cloudbeaver/core-connections';
+import { IconOrImage, s, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { createConnectionParam, useConnectionSnapshot } from '@cloudbeaver/core-connections';
 import { DatabaseDataFeature, isResultSetDataSource } from '@cloudbeaver/plugin-data-viewer';
 
 import { DataGridContext } from '../DataGridContext.js';
@@ -31,8 +31,7 @@ export const TableStatusIndicator = observer(function TableStatusIndicator() {
   and loses information about WHY editing isn't allowed. */
   const contextInfo = resultSetSource?.executionContext?.context;
   const connectionKey = contextInfo ? createConnectionParam(contextInfo.projectId, contextInfo.connectionId) : null;
-  const connectionInfoLoader = useResource(TableStatusIndicator, ConnectionInfoResource, connectionKey);
-  const readOnlyConnection = connectionInfoLoader.data?.readOnly ?? false;
+  const readOnlyConnection = useConnectionSnapshot(connectionKey)?.readOnly ?? false;
 
   const readOnlyPresentation = source.hasFeature(DatabaseDataFeature.Grouping);
 

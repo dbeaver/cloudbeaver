@@ -27,7 +27,7 @@ export class CustomGraphQLClient extends GraphQLClient {
     return this.requestsBlockedReason;
   }
 
-  private readonly interceptors: IResponseInterceptor[] = [];
+  private interceptors: IResponseInterceptor[] = [];
   private isRequestsBlocked = false;
   private requestsBlockedReason: Error | string | null = null;
 
@@ -51,15 +51,70 @@ export class CustomGraphQLClient extends GraphQLClient {
     query?: string,
     variables?: V,
     onUploadProgress?: (event: UploadProgressEvent) => void,
+    signal?: AbortSignal,
   ): Promise<T> {
     return this.interceptors.reduce(
       (accumulator, interceptor) => interceptor(accumulator),
-      this.overrideFilesUpload<T, V>(url, files, query, variables, onUploadProgress),
+      this.overrideFilesUpload<T, V>(url, files, query, variables, onUploadProgress, signal),
     );
   }
 
   registerInterceptor(interceptor: IResponseInterceptor): void {
     this.interceptors.push(interceptor);
+  }
+
+  retainInterceptor(interceptor: IResponseInterceptor): () => void {
+    const entry: IResponseInterceptor = request => interceptor(request);
+    this.interceptors.push(entry);
+    let active = true;
+
+    return () => {
+      if (active) {
+        active = false;
+        this.interceptors = this.interceptors.filter(current => current !== entry);
+      }
+    };
+  }
+
+  async fetchNative(input: Parameters<typeof fetch>[0], init?: RequestInit, enter?: () => void): Promise<Response> {
+    let response: Response | undefined;
+    let responseError: GQLError | PlainGQLError | undefined;
+    const request = (async () => {
+      this.blockRequestsReasonHandler();
+      init?.signal?.throwIfAborted();
+      enter?.();
+      response = await fetch(input, init);
+      const text = await response.clone().text();
+      let body: Record<string, unknown> | undefined;
+
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = undefined;
+      }
+
+      if (!response.ok || (Array.isArray(body?.['errors']) && body['errors'].length > 0)) {
+        const error = new ClientError(
+          { ...body, body: text, status: response.status, headers: response.headers },
+          { query: typeof init?.body === 'string' ? init.body : '' },
+        );
+
+        responseError = Array.isArray(body?.['errors']) ? new GQLError(error) : new PlainGQLError(error);
+        throw responseError;
+      }
+
+      return response;
+    })();
+
+    try {
+      return await this.interceptors.reduce<Promise<Response>>((previous, interceptor) => interceptor(previous), request);
+    } catch (error) {
+      if (response && responseError && error === responseError) {
+        return response;
+      }
+
+      throw error;
+    }
   }
 
   override request<T, V extends Variables = Variables>(

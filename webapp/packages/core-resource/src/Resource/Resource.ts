@@ -27,8 +27,7 @@ export abstract class Resource<
   TInclude extends ReadonlyArray<string>,
   TValue = TData,
   TMetadata extends ICachedResourceMetadata = ICachedResourceMetadata,
-> implements IResource<TData, TKey, TInclude, TValue, TMetadata>
-{
+> implements IResource<TData, TKey, TInclude, TValue, TMetadata> {
   data: TData;
 
   readonly aliases: ResourceAliases<TKey>;
@@ -151,6 +150,10 @@ export abstract class Resource<
 
   getName(): string {
     return this.constructor.name;
+  }
+
+  readResourceValue(_key: ResourceKey<TKey> | null): unknown {
+    return this.data;
   }
 
   getException(param: ResourceKeyFlat<TKey>): Error | null;

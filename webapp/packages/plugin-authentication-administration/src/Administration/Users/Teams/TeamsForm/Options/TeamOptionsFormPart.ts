@@ -5,11 +5,12 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import type { TeamInfo, TeamInfoMetaParametersResource, TeamsResource } from '@cloudbeaver/core-authentication';
-import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
+import type { AdminTeamMetaParametersAccess, TeamInfo, TeamsResource } from '@cloudbeaver/core-authentication';
+import { ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import type { LocalizationService } from '@cloudbeaver/core-localization';
 import { FormMode, FormPart, formValidationContext, type IFormState } from '@cloudbeaver/core-ui';
-import { getUniqueName } from '@cloudbeaver/core-utils';
+import { getUniqueName, isObjectsEqual } from '@cloudbeaver/core-utils';
+import { makeObservable, observable, runInAction, toJS } from 'mobx';
 
 import type { ITeamFormState } from '../TeamsAdministrationFormService.js';
 import type { ITeamOptionsState } from './ITeamOptionsState.js';
@@ -25,34 +26,103 @@ function getInitialState(): ITeamOptionsState {
 }
 
 export class TeamOptionsFormPart extends FormPart<ITeamOptionsState, ITeamFormState> {
+  private edit: { readonly teamId: string; readonly isCurrent: () => boolean; readonly receipt?: object } | undefined = undefined;
+  private disposed = false;
+
   constructor(
-    formState: IFormState<ITeamFormState>,
+    private readonly teamForm: IFormState<ITeamFormState> & { readonly isDisposed?: boolean },
     private readonly teamsResource: TeamsResource,
-    private readonly teamInfoMetaParametersResource: TeamInfoMetaParametersResource,
+    private readonly metadata: AdminTeamMetaParametersAccess,
     private readonly localizationService: LocalizationService,
   ) {
-    super(formState, getInitialState());
+    super(teamForm, getInitialState());
+    makeObservable<this, 'edit'>(this, { edit: observable.ref });
+  }
+
+  override isLoadable(): boolean {
+    return super.isLoadable() && !this.disposed && !this.teamForm.isDisposed;
+  }
+
+  override isLoaded(): boolean {
+    const teamId = this.editTeamId;
+    return super.isLoaded() && (!teamId || this.edit?.teamId === teamId);
+  }
+
+  override isOutdated(): boolean {
+    const teamId = this.editTeamId;
+
+    if (!teamId) {
+      return super.isOutdated();
+    }
+
+    const { loaded, freshReceipt } = this.metadata.observe(teamId);
+
+    return super.isOutdated() || !loaded || !freshReceipt || this.edit?.receipt !== freshReceipt;
+  }
+
+  override async reload(): Promise<void> {
+    await this.load();
+  }
+
+  private get editTeamId(): string | null {
+    return this.formState.mode === FormMode.Edit ? this.formState.state.teamId : null;
+  }
+
+  private ownsAddress(mode: FormMode, teamId: string | null): boolean {
+    return !this.disposed && !this.teamForm.isDisposed && this.formState.mode === mode && this.formState.state.teamId === teamId;
   }
 
   protected override async loader(): Promise<void> {
-    if (this.formState.mode === 'edit' && this.formState.state.teamId) {
-      const [team, metaParameters] = await Promise.all([
-        this.teamsResource.load(this.formState.state.teamId),
-        this.teamInfoMetaParametersResource.load(this.formState.state.teamId),
-      ]);
+    const { mode, state } = this.formState;
+    const { teamId } = state;
 
-      this.setInitialState({
+    if (mode === FormMode.Edit && teamId) {
+      if (this.isChanged && this.edit && !this.edit.isCurrent()) {
+        throw new Error('The edited team is no longer current');
+      }
+
+      const operation = this.metadata.capture(teamId, () => this.ownsAddress(mode, teamId));
+      const { team, values, receipt } = await operation.read();
+      operation.assertCurrent();
+
+      if (this.metadata.observe(teamId).freshReceipt !== receipt) {
+        throw new Error('The team metadata read was invalidated');
+      }
+
+      const initial: ITeamOptionsState = {
         teamId: team.teamId,
         teamName: team.teamName ?? '',
         description: team.description ?? '',
-        teamPermissions: team.teamPermissions,
-        metaParameters: metaParameters,
+        teamPermissions: [...team.teamPermissions],
+        metaParameters: values,
+      };
+
+      runInAction(() => {
+        const previous = this.initialState;
+        const draft = this.isChanged ? toJS(this.state) : undefined;
+        const hadMetadataBaseline = this.edit?.receipt !== undefined;
+        this.edit = { teamId, isCurrent: operation.isCurrent, receipt };
+        this.setInitialState(initial);
+
+        if (draft) {
+          this.setState({
+            teamId,
+            teamName: draft.teamName === previous.teamName ? initial.teamName : draft.teamName,
+            description: draft.description === previous.description ? initial.description : draft.description,
+            teamPermissions: isObjectsEqual(draft.teamPermissions, previous.teamPermissions) ? [...initial.teamPermissions] : draft.teamPermissions,
+            metaParameters:
+              hadMetadataBaseline && isObjectsEqual(draft.metaParameters, previous.metaParameters) ? structuredClone(values) : draft.metaParameters,
+          });
+        }
       });
 
       return;
     }
 
-    this.setInitialState(getInitialState());
+    runInAction(() => {
+      this.edit = undefined;
+      this.setInitialState(getInitialState());
+    });
   }
 
   protected override validate(
@@ -76,7 +146,7 @@ export class TeamOptionsFormPart extends FormPart<ITeamOptionsState, ITeamFormSt
     }
   }
 
-  protected override format(data: IFormState<ITeamFormState>, contexts: IExecutionContextProvider<IFormState<ITeamFormState>>): void | Promise<void> {
+  protected override format(): void {
     this.state.teamId = this.state.teamId.trim();
 
     if (this.state.teamName) {
@@ -92,7 +162,7 @@ export class TeamOptionsFormPart extends FormPart<ITeamOptionsState, ITeamFormSt
       this.state.description = this.state.description.trim();
     }
 
-    if (this.state.metaParameters) {
+    if (this.formState.mode === FormMode.Create || !isObjectsEqual(this.state.metaParameters, this.initialState.metaParameters)) {
       for (const key of Object.keys(this.state.metaParameters)) {
         if (typeof this.state.metaParameters[key] === 'string') {
           this.state.metaParameters[key] = (this.state.metaParameters[key] as any).trim();
@@ -102,31 +172,94 @@ export class TeamOptionsFormPart extends FormPart<ITeamOptionsState, ITeamFormSt
   }
 
   protected override async saveChanges(
-    data: IFormState<ITeamFormState>,
+    _data: IFormState<ITeamFormState>,
     contexts: IExecutionContextProvider<IFormState<ITeamFormState>>,
   ): Promise<void> {
+    const draft = this.state;
+    const { mode, state } = this.formState;
+    const address = state.teamId;
+    const teamId = mode === FormMode.Create ? draft.teamId : address;
+
+    if (!teamId || draft.teamId !== teamId || (mode === FormMode.Edit && !this.edit?.isCurrent())) {
+      throw new Error('The edited team is no longer current');
+    }
+
+    const snapshot = toJS(draft);
     const teamInfo: TeamInfo = {
-      teamId: this.state.teamId,
-      teamName: this.state.teamName,
-      description: this.state.description,
-      teamPermissions: this.state.teamPermissions,
+      teamId,
+      teamName: snapshot.teamName,
+      description: snapshot.description,
+      teamPermissions: [...snapshot.teamPermissions],
     };
 
-    if (this.formState.mode === 'create') {
-      const team = await this.teamsResource.createTeam(teamInfo);
-      this.formState.setMode(FormMode.Edit);
-      await this.teamInfoMetaParametersResource.setMetaParameters(this.state.teamId, this.state.metaParameters);
+    let expectedMode = mode;
+    let expectedAddress = address;
+    const operation = this.metadata.capture(teamId, () => this.ownsAddress(expectedMode, expectedAddress));
 
-      this.formState.setState({
-        teamId: team.teamId,
+    const ownsDraft = () => this.state === draft && isObjectsEqual(toJS(draft), snapshot);
+    const stillOwnsCompletion = () => {
+      if (operation.isCurrent() && ownsDraft()) {
+        return true;
+      }
+
+      ExecutorInterrupter.interrupt(contexts);
+
+      return false;
+    };
+
+    if (!stillOwnsCompletion()) {
+      return;
+    }
+
+    if (mode === FormMode.Create) {
+      await this.teamsResource.createTeam(teamInfo, team => {
+        if (team.teamId !== teamId) {
+          throw new Error('The created team did not match the requested team');
+        }
+
+        operation.assertCurrent();
+        expectedMode = FormMode.Edit;
+        expectedAddress = teamId;
+        runInAction(() => {
+          this.edit = { teamId, isCurrent: operation.isCurrent };
+          this.formState.setMode(FormMode.Edit).setState({ teamId });
+        });
+
+        if (!ownsDraft()) {
+          throw new Error('The team draft was superseded');
+        }
       });
+
+      if (stillOwnsCompletion()) {
+        await operation.replace(snapshot.metaParameters, ownsDraft);
+        stillOwnsCompletion();
+      }
 
       return;
     }
 
-    await Promise.all([
-      this.teamsResource.updateTeam(teamInfo),
-      this.teamInfoMetaParametersResource.setMetaParameters(this.state.teamId, this.state.metaParameters),
-    ]);
+    const initial = this.initialState;
+
+    if (
+      snapshot.teamName !== initial.teamName ||
+      snapshot.description !== initial.description ||
+      !isObjectsEqual(snapshot.teamPermissions, initial.teamPermissions)
+    ) {
+      await this.teamsResource.updateTeam(teamInfo);
+
+      if (!stillOwnsCompletion()) {
+        return;
+      }
+    }
+
+    if (!isObjectsEqual(snapshot.metaParameters, initial.metaParameters)) {
+      await operation.replace(snapshot.metaParameters, ownsDraft);
+    }
+
+    stillOwnsCompletion();
+  }
+
+  override dispose(): void {
+    this.disposed = true;
   }
 }

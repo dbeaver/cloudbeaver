@@ -22,9 +22,12 @@ export * from './ConfigurationWizard/ServerConfiguration/IServerConfigurationPag
 export * from './ConfigurationWizard/ServerConfiguration/ServerConfigurationService.js';
 export * from './ConfigurationWizard/ServerConfiguration/ServerConfigurationFormService.js';
 export * from './ConfigurationWizard/ServerConfiguration/ServerConfigurationConfigurationService.js';
-export * from './ConfigurationWizard/ServerConfiguration/getServerConfigurationFormPart.js';
+export { getServerConfigurationFormPart } from './ConfigurationWizard/ServerConfiguration/getServerConfigurationFormPart.js';
 export * from './ConfigurationWizard/ServerConfiguration/ServerConfigurationFormStateManager.js';
+export * from './ConfigurationWizard/ServerConfiguration/ServerConfigurationFormState.js';
 export * from './ConfigurationWizard/ServerConfigurationAdministrationNavService.js';
 export * from './ConfigurationWizard/ServerConfiguration/ADMINISTRATION_SERVER_CONFIGURATION_ITEM.js';
 export * from './ConfigurationWizard/ServerConfiguration/IServerConfigurationFormPartState.js';
 export { WELCOME_WIZARD_PAGE_NAME } from './ConfigurationWizard/ConfigurationWizardPagesBootstrapService.js';
+export * from './ConfigurationWizard/ServerConfiguration/ConfigurationEditor.js';
+export * from './ConfigurationWizard/ServerConfiguration/useConfigurationEditor.js';

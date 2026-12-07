@@ -8,11 +8,11 @@
 import { observer } from 'mobx-react-lite';
 import { useContext } from 'react';
 
-import { AUTH_PROVIDER_LOCAL_ID, AuthProviderService, AuthProvidersResource, AuthSettingsService } from '@cloudbeaver/core-authentication';
-import { FormContext, type PlaceholderComponent, s, useExecutor, useResource, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { AUTH_PROVIDER_LOCAL_ID, AuthProviderService, AuthSettingsService } from '@cloudbeaver/core-authentication';
+import { FormContext, type PlaceholderComponent, s, useExecutor, usePublicAuthProviders, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
-import type { IConfigurationPlaceholderProps } from '@cloudbeaver/plugin-administration';
+import { type IConfigurationPlaceholderProps, useConfigurationEditor } from '@cloudbeaver/plugin-administration';
+import { isObjectsEqual } from '@cloudbeaver/core-utils';
 
 import { AnonymousAccessCard } from './AnonymousAccessCard.js';
 import { AuthenticationProviderCard } from './AuthenticationProviderCard.js';
@@ -22,22 +22,26 @@ import { ServerConfigurationAdminForm } from './ServerConfigurationAdminForm.js'
 import { useAuthenticationProviderList } from './useAuthenticationProviderList.js';
 
 export const AuthenticationProviders: PlaceholderComponent<IConfigurationPlaceholderProps> = observer(function AuthenticationProviders({
-  state: { serverConfig },
+  editor,
   configurationWizard,
 }) {
+  const {
+    draft: { serverConfig },
+  } = useConfigurationEditor(editor);
+
   const authProviderService = useService(AuthProviderService);
-  const providers = useResource(AuthenticationProviders, AuthProvidersResource, CachedMapAllKey);
+  const { rows: providers } = usePublicAuthProviders();
   const translate = useTranslate();
   const formContext = useContext(FormContext);
   const authSettingsService = useService(AuthSettingsService);
   const classes = useS(styles);
-  const list = useAuthenticationProviderList(providers.resource, serverConfig, configurationWizard);
+  const list = useAuthenticationProviderList(providers, serverConfig, configurationWizard);
 
   if (formContext === null) {
     throw new Error('Form state should be provided');
   }
 
-  const localProvider = providers.resource.get(AUTH_PROVIDER_LOCAL_ID);
+  const localProvider = providers.find(provider => provider.id === AUTH_PROVIDER_LOCAL_ID);
   const externalAuthentication = list.providerList.length === 0;
   const authenticationDisabled = serverConfig.enabledAuthProviders?.length === 0;
   const isAnonymousAccessDisabled = authSettingsService.disableAnonymousAccess;
@@ -47,17 +51,25 @@ export const AuthenticationProviders: PlaceholderComponent<IConfigurationPlaceho
     executor: formContext.onChange,
     handlers: [
       function switchControls() {
+        const serverConfig = editor.current.draft.serverConfig;
+
         if (serverConfig.enabledAuthProviders?.length === 0) {
           if (localProvider && !isAnonymousAccessDisabled) {
-            serverConfig.anonymousAccessEnabled = true;
+            if (!serverConfig.anonymousAccessEnabled) {
+              editor.setServer('anonymousAccessEnabled', true);
+            }
           }
         }
 
         if (serverConfig.enabledAuthProviders?.length) {
-          serverConfig.enabledAuthProviders = serverConfig.enabledAuthProviders.filter(providerId => {
-            const provider = providers.resource.get(providerId);
+          const enabled = serverConfig.enabledAuthProviders.filter(providerId => {
+            const provider = providers.find(provider => provider.id === providerId);
             return !provider?.requiredFeatures.some(feat => !serverConfig.enabledFeatures?.includes(feat));
           });
+
+          if (!isObjectsEqual(enabled, serverConfig.enabledAuthProviders)) {
+            editor.setServer('enabledAuthProviders', enabled);
+          }
         }
       },
     ],
@@ -76,7 +88,7 @@ export const AuthenticationProviders: PlaceholderComponent<IConfigurationPlaceho
           aria-label={translate('authentication_administration_server_configuration_authentication')}
           className={s(classes, { list: true })}
         >
-          {showAnonymousAccess && <AnonymousAccessCard serverConfig={serverConfig} disabled={authenticationDisabled} />}
+          {showAnonymousAccess && <AnonymousAccessCard editor={editor} disabled={authenticationDisabled} />}
           {list.visibleProviders.map(provider => {
             const links = authProviderService.getServiceDescriptionLinks(provider);
 
@@ -84,7 +96,7 @@ export const AuthenticationProviders: PlaceholderComponent<IConfigurationPlaceho
               <AuthenticationProviderCard
                 key={provider.id}
                 provider={provider}
-                serverConfig={serverConfig}
+                editor={editor}
                 actionsSlot={
                   links.length > 0
                     ? links.map(link => {
@@ -98,7 +110,7 @@ export const AuthenticationProviders: PlaceholderComponent<IConfigurationPlaceho
           })}
         </div>
       )}
-      {configurationWizard && localProvider && <ServerConfigurationAdminForm serverConfig={serverConfig} />}
+      {configurationWizard && localProvider && <ServerConfigurationAdminForm editor={editor} />}
     </div>
   );
 });

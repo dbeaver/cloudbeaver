@@ -6,17 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { useService } from '@cloudbeaver/core-di';
-
 import type { IConnectionInfoParams } from '../CONNECTION_INFO_PARAM_SCHEMA.js';
-import { ConnectionTypeService } from './ConnectionTypeService.js';
+import { useConnectionSnapshot } from '../Effect/react/useConnectionSnapshot.js';
+import { useColorForConnectionType } from './useConnectionTypes.js';
 
 export function useConnectionTypeColor(connectionKey: IConnectionInfoParams | undefined): string | undefined {
-  const connectionTypeService = useService(ConnectionTypeService);
+  const connection = useConnectionSnapshot(connectionKey);
 
-  if (!connectionKey) {
-    return;
-  }
-
-  return connectionTypeService.getConnectionTypeColor(connectionKey);
+  return useColorForConnectionType(connection?.connectionType);
 }

@@ -1,12 +1,10 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
-
 import {
   Button,
   s,
@@ -21,7 +19,6 @@ import {
   useTranslate,
 } from '@cloudbeaver/core-blocks';
 import { ENotificationType } from '@cloudbeaver/core-events';
-import { EDeferredState } from '@cloudbeaver/core-utils';
 
 import styles from './ExportNotification.module.css';
 import type { IExportNotification } from './IExportNotification.js';
@@ -31,11 +28,15 @@ interface Props {
   notification: IExportNotification;
 }
 
-export const ExportNotification = observer<Props>(function ExportNotification({ notification }) {
+function ExportNotification({ notification }: Props): React.JSX.Element | null {
   const translate = useTranslate();
   const style = useS(styles);
   const state = useExportNotification(notification);
-  const errorDetails = useErrorDetails(state.task?.process.getRejectionReason() ?? null);
+  const errorDetails = useErrorDetails(state?.error ?? null);
+
+  if (!state) {
+    return null;
+  }
 
   const { title, status, message } = state.status;
   const isReadyToDownload = status === ENotificationType.Info && !!state.downloadUrl;
@@ -49,9 +50,9 @@ export const ExportNotification = observer<Props>(function ExportNotification({ 
           {message && <div className={s(style, { message: true })}>{message}</div>}
           <div className={s(style, { subText: true, sourceName: true })}>
             {state.sourceName}
-            {state.task?.context.query && (
-              <pre className={s(style, { pre: true })} title={state.task.context.query}>
-                {state.task.context.query}
+            {state.query && (
+              <pre className={s(style, { pre: true })} title={state.query}>
+                {state.query}
               </pre>
             )}
           </div>
@@ -73,7 +74,7 @@ export const ExportNotification = observer<Props>(function ExportNotification({ 
             </Button>
           )}
           {status === ENotificationType.Loading && (
-            <Button type="button" variant="secondary" disabled={state.task?.process.getState() === EDeferredState.CANCELLING} onClick={state.cancel}>
+            <Button type="button" variant="secondary" disabled={state.cancelling} onClick={state.cancel}>
               {translate('ui_processing_cancel')}
             </Button>
           )}
@@ -81,4 +82,8 @@ export const ExportNotification = observer<Props>(function ExportNotification({ 
       </SnackbarContent>
     </SnackbarWrapper>
   );
-});
+}
+
+export function exportNotificationComponent(): typeof ExportNotification {
+  return ExportNotification;
+}

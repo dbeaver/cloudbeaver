@@ -12,14 +12,13 @@ import { clsx } from '@dbeaver/ui-kit';
 import { getComputed, s, StaticImage, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { isResultSetDataSource } from '@cloudbeaver/plugin-data-viewer';
 
-import { ColumnDnDContext } from '../ColumnDnDContext.js';
 import { DataGridContext } from '../DataGridContext.js';
 import { DataGridSelectionContext } from '../DataGridSelection/DataGridSelectionContext.js';
 import { TableDataContext } from '../TableDataContext.js';
 import style from './TableColumnHeader.module.css';
 import { useTableColumnDnD } from './useTableColumnDnD.js';
 import type { SqlResultColumn } from '@cloudbeaver/core-sdk';
-import { getDropSide } from '../getDropSide.js';
+import { useColumnDropSide } from '../getDropSide.js';
 
 interface Props {
   colIdx: number;
@@ -29,7 +28,6 @@ export const TableColumnHeader = observer<Props>(function TableColumnHeader({ co
   const dataGridContext = useContext(DataGridContext);
   const tableDataContext = useContext(TableDataContext);
   const gridSelectionContext = useContext(DataGridSelectionContext);
-  const columnDnDContext = useContext(ColumnDnDContext);
   const styles = useS(style);
   const translate = useTranslate();
 
@@ -39,7 +37,7 @@ export const TableColumnHeader = observer<Props>(function TableColumnHeader({ co
   const columnInfo = tableDataContext.getColumn(colIdx)!;
   const dnd = useTableColumnDnD(model, resultIndex, columnInfo.key);
 
-  const dropSide = getComputed(() => getDropSide(columnInfo, columnDnDContext));
+  const dropSide = useColumnDropSide(columnInfo);
   const dropSideClassName = getComputed(() => {
     if (dropSide === 'left') {
       return 'rdg-cell-column-drop-left';

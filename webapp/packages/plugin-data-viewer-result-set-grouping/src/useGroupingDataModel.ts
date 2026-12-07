@@ -5,52 +5,50 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { reaction } from 'mobx';
-import { useEffect, useRef } from 'react';
+import { runInAction } from 'mobx';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
-import { useObjectRef, useResource } from '@cloudbeaver/core-blocks';
-import { ConnectionInfoResource, createConnectionParam } from '@cloudbeaver/core-connections';
-import { IServiceProvider, useService } from '@cloudbeaver/core-di';
-import { AsyncTaskInfoEventHandler, AsyncTaskInfoService } from '@cloudbeaver/core-root';
-import { GraphQLService } from '@cloudbeaver/core-sdk';
+import { useObjectRef } from '@cloudbeaver/core-blocks';
+import { createConnectionParam, useConnectionExactRead } from '@cloudbeaver/core-connections';
 import { isObjectsEqual } from '@cloudbeaver/core-utils';
 import {
   DatabaseDataAccessMode,
   DatabaseDataModel,
-  DataViewerSettingsService,
+  type DataViewerSettingsService,
   type IDatabaseDataModel,
-  ResultSetDataSource,
-  TableViewerStorageService,
+  type ResultSetDataSource,
+  type TableViewerStorageService,
 } from '@cloudbeaver/plugin-data-viewer';
 
-import { GroupingDataSource } from './GroupingDataSource.js';
+import type { GroupingDataSource } from './GroupingDataSource.js';
+import type { CreateGroupingDataSource } from './GroupingDataSourceFactory.js';
 import type { IDVResultSetGroupingPresentationState } from './IDVResultSetGroupingPresentationState.js';
-import type { IGroupingQueryState } from './IGroupingQueryState.js';
-import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 
 export interface IGroupingDataModel {
   model: IDatabaseDataModel<GroupingDataSource>;
 }
 
+export interface IGroupingModelDependencies {
+  readonly createDataSource: CreateGroupingDataSource;
+  readonly tableViewerStorageService: Pick<TableViewerStorageService, 'has' | 'get' | 'add' | 'remove'>;
+  readonly dataViewerSettingsService: Pick<DataViewerSettingsService, 'getDefaultRowsCount'>;
+}
+
 export function useGroupingDataModel(
   sourceModel: IDatabaseDataModel<ResultSetDataSource>,
   sourceResultIndex: number,
-  state: IGroupingQueryState & IDVResultSetGroupingPresentationState,
+  state: IDVResultSetGroupingPresentationState,
+  { createDataSource, tableViewerStorageService, dataViewerSettingsService }: IGroupingModelDependencies,
 ): IGroupingDataModel {
-  const tableViewerStorageService = useService(TableViewerStorageService);
-  const serviceProvider = useService(IServiceProvider);
-  const graphQLService = useService(GraphQLService);
-  const asyncTaskInfoService = useService(AsyncTaskInfoService);
-  const dataViewerSettingsService = useService(DataViewerSettingsService);
-  const commonDialogService = useService(CommonDialogService);
-  const asyncTaskInfoEventHandler = useService(AsyncTaskInfoEventHandler);
-
   const executionContext = sourceModel.source.executionContext;
   const contextInfo = executionContext?.context;
+  const contextId = contextInfo?.id;
   const connectionKey = contextInfo ? createConnectionParam(contextInfo.projectId, contextInfo.connectionId) : null;
 
-  const connectionInfoLoader = useResource(useGroupingDataModel, ConnectionInfoResource, connectionKey);
-  const connectionInfo = connectionInfoLoader.data;
+  const { connection: connectionInfo, ready } = useConnectionExactRead(connectionKey);
+  const projectId = connectionKey?.projectId;
+  const connectionId = connectionKey?.connectionId;
+  const supportedFormats = connectionInfo?.supportedDataFormats;
 
   const model = useObjectRef(
     () => {
@@ -66,11 +64,11 @@ export function useGroupingDataModel(
         };
       }
 
-      const source = new GroupingDataSource(serviceProvider, commonDialogService, asyncTaskInfoEventHandler, graphQLService, asyncTaskInfoService);
+      const source = createDataSource();
 
       source.setKeepExecutionContextOnDispose(true);
       const model = tableViewerStorageService.add(new DatabaseDataModel(source));
-      state.modelId = model.id;
+      Object.assign(state, { modelId: model.id });
 
       model.setAccess(DatabaseDataAccessMode.Readonly).setCountGain(dataViewerSettingsService.getDefaultRowsCount()).setSlice(0);
 
@@ -87,84 +85,153 @@ export function useGroupingDataModel(
     ['dispose'],
   );
 
+  const { model: groupingModel, source: groupingSource, dispose } = model;
+
   const prevStateRef = useRef({
-    columns: state.columns,
-    functions: state.functions,
-    showDuplicatesOnly: state.showDuplicatesOnly,
+    ...state.getQuerySnapshot(),
     sourceResultId: sourceModel.source.getResult(sourceResultIndex)?.id,
   });
 
   useEffect(() => {
-    sourceModel.onDispose.addHandler(model.dispose);
+    sourceModel.onDispose.addHandler(dispose);
     return () => {
-      sourceModel.onDispose.removeHandler(model.dispose);
+      sourceModel.onDispose.removeHandler(dispose);
     };
-  }, [sourceModel]);
+  }, [dispose, sourceModel]);
 
-  useEffect(() => {
-    const sub = reaction(
-      () => {
-        const result = sourceModel.source.getResult(sourceResultIndex);
+  useLayoutEffect(() => {
+    if (connectionId !== undefined && !ready) {
+      return;
+    }
 
-        return {
-          columns: state.columns,
-          functions: state.functions,
-          showDuplicatesOnly: state.showDuplicatesOnly,
-          sourceResultId: result?.id,
-        };
-      },
-      async ({ columns, functions, sourceResultId, showDuplicatesOnly }) => {
-        const prevState = prevStateRef.current;
+    const source = sourceModel.source;
+    let active = true;
+    let queued = false;
+    let lastObserved: typeof prevStateRef.current | undefined;
 
-        if (
-          columns == prevState.columns &&
-          functions == prevState.functions &&
-          sourceResultId == prevState.sourceResultId &&
-          showDuplicatesOnly == prevState.showDuplicatesOnly
-        ) {
-          return;
+    function synchronize() {
+      const context = source.executionContext?.context;
+
+      if (
+        source.executionContext !== executionContext ||
+        context?.id !== contextId ||
+        context?.projectId !== projectId ||
+        context?.connectionId !== connectionId
+      ) {
+        return;
+      }
+
+      const { columns, functions, showDuplicatesOnly } = state.getQuerySnapshot();
+      const sourceResultId = source.getResult(sourceResultIndex)?.id;
+      const next = { columns, functions, sourceResultId, showDuplicatesOnly };
+
+      if (lastObserved && isObjectsEqual(lastObserved, next)) {
+        return;
+      }
+
+      lastObserved = next;
+      const prevState = prevStateRef.current;
+
+      if (
+        columns === prevState.columns &&
+        functions === prevState.functions &&
+        (sourceResultId ?? null) === (prevState.sourceResultId ?? null) &&
+        showDuplicatesOnly === prevState.showDuplicatesOnly
+      ) {
+        if (executionContext && groupingSource.executionContext === executionContext && supportedFormats) {
+          groupingSource.setSupportedDataFormats(supportedFormats);
         }
 
-        prevStateRef.current = { columns, functions, sourceResultId, showDuplicatesOnly };
+        return;
+      }
 
-        if (columns.length !== 0 && functions.length !== 0 && sourceResultId) {
-          const executionContext = sourceModel.source.executionContext;
-          model.source.setExecutionContext(executionContext).setSupportedDataFormats(connectionInfo?.supportedDataFormats ?? []);
-          const context = executionContext?.context;
+      prevStateRef.current = next;
 
-          if (context) {
-            const connectionKey = createConnectionParam(context.projectId, context.connectionId);
+      if (columns.length !== 0 && functions.length !== 0 && sourceResultId) {
+        groupingSource.setExecutionContext(executionContext).setSupportedDataFormats(supportedFormats ?? []);
 
-            model.model
-              .setCountGain(dataViewerSettingsService.getDefaultRowsCount())
-              .setSlice(0)
-              .source.setOptions({
-                query: '',
-                columns,
-                functions,
-                showDuplicatesOnly: state.showDuplicatesOnly,
-                sourceResultId,
-                connectionKey,
-                constraints: [],
-                whereFilter: '',
-              })
-              .resetData();
-          }
-        } else {
-          model.model
+        if (context) {
+          const connectionKey = createConnectionParam(context.projectId, context.connectionId);
+
+          groupingModel
             .setCountGain(dataViewerSettingsService.getDefaultRowsCount())
             .setSlice(0)
-            .source.setExecutionContext(null)
-            .setSupportedDataFormats([])
-            .clearError()
-            .setResults([]);
+            .source.setOptions({
+              query: '',
+              columns: [...columns],
+              functions: [...functions],
+              showDuplicatesOnly,
+              sourceResultId,
+              connectionKey,
+              constraints: [],
+              whereFilter: '',
+            })
+            .resetData();
         }
-      },
-      { fireImmediately: true, equals: isObjectsEqual },
-    );
+      } else {
+        groupingModel
+          .setCountGain(dataViewerSettingsService.getDefaultRowsCount())
+          .setSlice(0)
+          .source.setExecutionContext(null)
+          .setSupportedDataFormats([])
+          .clearError()
+          .setResults([]);
+      }
+    }
 
-    return sub;
-  }, [state, sourceModel, sourceResultIndex]);
+    function scheduleSynchronization() {
+      if (!active || queued) {
+        return;
+      }
+
+      queued = true;
+      // The result executor runs before publication. Read the committed result, and batch edits from one dialog submit.
+      queueMicrotask(() => {
+        queued = false;
+
+        if (active) {
+          try {
+            runInAction(synchronize);
+          } catch (error) {
+            console.error(error);
+          }
+        }
+      });
+    }
+
+    const unsubscribe = state.subscribeQuery(scheduleSynchronization);
+    source.onResultsUpdate.addPostHandler(scheduleSynchronization);
+    sourceModel.onDispose.addHandler(stop);
+    groupingModel.onDispose.addHandler(stop);
+    scheduleSynchronization();
+
+    function stop() {
+      if (!active) {
+        return;
+      }
+
+      active = false;
+      unsubscribe();
+      source.onResultsUpdate.removePostHandler(scheduleSynchronization);
+      sourceModel.onDispose.removeHandler(stop);
+      groupingModel.onDispose.removeHandler(stop);
+    }
+
+    return stop;
+  }, [
+    connectionId,
+    contextId,
+    dataViewerSettingsService,
+    executionContext,
+    groupingModel,
+    groupingSource,
+    projectId,
+    ready,
+    sourceModel,
+    sourceResultIndex,
+    state,
+    supportedFormats,
+  ]);
 
   return model;
 }

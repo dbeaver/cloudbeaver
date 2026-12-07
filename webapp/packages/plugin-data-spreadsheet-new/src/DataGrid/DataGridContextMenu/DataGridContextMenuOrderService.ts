@@ -18,6 +18,7 @@ import {
   type IDatabaseDataOptions,
   IDatabaseDataResultAction,
   type IGridColumnKey,
+  isDatabaseMenuLoading,
   isResultSetDataModel,
   isResultSetDataSource,
   type Order,
@@ -39,6 +40,10 @@ export class DataGridContextMenuOrderService {
 
     if (!isResultSetDataModel<IDatabaseDataOptions>(model)) {
       throw new Error('Unsupported data model');
+    }
+
+    if (model.isLoading()) {
+      return;
     }
 
     const data = model.source.getAction(resultIndex, IDatabaseDataResultAction, GridDataResultAction);
@@ -101,7 +106,7 @@ export class DataGridContextMenuOrderService {
                     await this.changeOrder(model, resultIndex, key.column, order);
                   },
                 },
-                { isChecked: () => constraints.getOrder(resultColumn.position) === order, isDisabled: () => model.isLoading() },
+                { isChecked: () => constraints.getOrder(resultColumn.position) === order, isDisabled: () => isDatabaseMenuLoading(context, model) },
               ),
             );
           }
@@ -128,7 +133,7 @@ export class DataGridContextMenuOrderService {
       },
       isDisabled: context => {
         const model = context.get(DATA_CONTEXT_DV_DDM)!;
-        return model.isLoading();
+        return isDatabaseMenuLoading(context, model);
       },
       handler: async (context, action) => {
         const model = context.get(DATA_CONTEXT_DV_DDM)!;
@@ -136,6 +141,10 @@ export class DataGridContextMenuOrderService {
 
         switch (action) {
           case ACTION_DATA_GRID_ORDERING_DISABLE_ALL: {
+            if (model.isLoading()) {
+              return;
+            }
+
             const constraints = model.source.getAction(resultIndex, IDatabaseDataConstraintAction);
 
             await model.request(() => {

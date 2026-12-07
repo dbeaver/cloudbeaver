@@ -17,43 +17,51 @@ interface Props {
   configurationWizard: boolean;
 }
 
-export const ItemContent = observer<Props>(function ItemContent({ activeScreen, configurationWizard }) {
-  const translate = useTranslate();
-  const administrationItemService = useService(AdministrationItemService);
+export type ItemContentSource = Pick<AdministrationItemService, 'getItem' | 'itemActivating' | 'getItemSub'>;
 
-  if (!activeScreen?.item) {
-    return <TextPlaceholder>{translate('ui_page_not_found')}</TextPlaceholder>;
-  }
+export function createItemContent(useItems: () => ItemContentSource): React.FC<Props> {
+  return observer<Props>(function ItemContent({ activeScreen, configurationWizard }) {
+    const translate = useTranslate();
+    const administrationItemService = useItems();
 
-  const item = administrationItemService.getItem(activeScreen.item, configurationWizard);
-
-  if (!item) {
-    return <TextPlaceholder>{translate('ui_page_not_found')}</TextPlaceholder>;
-  }
-
-  if (administrationItemService.itemActivating) {
-    return <Loader />;
-  }
-
-  if (activeScreen.sub) {
-    const sub = administrationItemService.getItemSub(item, activeScreen.sub);
-
-    if (sub) {
-      const Component = sub.getComponent ? sub.getComponent() : item.getContentComponent();
-
-      return (
-        <TabPanel tabId={activeScreen.item} contents>
-          <Component item={item} sub={sub} param={activeScreen.param} configurationWizard={configurationWizard} />
-        </TabPanel>
-      );
+    if (!activeScreen?.item) {
+      return <TextPlaceholder>{translate('ui_page_not_found')}</TextPlaceholder>;
     }
-  }
 
-  const Component = item.getContentComponent();
+    const item = administrationItemService.getItem(activeScreen.item, configurationWizard);
 
-  return (
-    <TabPanel tabId={activeScreen.item} contents>
-      <Component item={item} configurationWizard={configurationWizard} />
-    </TabPanel>
-  );
+    if (!item) {
+      return <TextPlaceholder>{translate('ui_page_not_found')}</TextPlaceholder>;
+    }
+
+    if (administrationItemService.itemActivating) {
+      return <Loader />;
+    }
+
+    if (activeScreen.sub) {
+      const sub = administrationItemService.getItemSub(item, activeScreen.sub);
+
+      if (sub) {
+        const Component = sub.getComponent ? sub.getComponent() : item.getContentComponent();
+
+        return (
+          <TabPanel tabId={activeScreen.item} contents>
+            <Component item={item} sub={sub} param={activeScreen.param} configurationWizard={configurationWizard} />
+          </TabPanel>
+        );
+      }
+    }
+
+    const Component = item.getContentComponent();
+
+    return (
+      <TabPanel tabId={activeScreen.item} contents>
+        <Component item={item} configurationWizard={configurationWizard} />
+      </TabPanel>
+    );
+  });
+}
+
+export const ItemContent = createItemContent(function useLegacyItemContentSource() {
+  return useService(AdministrationItemService);
 });

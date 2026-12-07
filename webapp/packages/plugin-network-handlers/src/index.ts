@@ -7,7 +7,9 @@
  */
 
 import './module.js';
-export * from './NetworkHandlerResource.js';
+export { NetworkHandlerCatalogAccess } from './Effect/compatibility/NetworkHandlerCatalogAccess.js';
+export { useNetworkHandlerCatalog } from './Effect/react/useNetworkHandlerCatalog.js';
+export { SSH_TUNNEL_ID } from './SSH/SSH_TUNNEL_ID.js';
 export * from './CONNECTION_NETWORK_HANDLER_SCHEMA.js';
 export * from './SSH/getNetworkHandlerDefaultProperties.js';
 export * from './SSH/sshAuthTypes.js';

@@ -9,91 +9,138 @@ import { AuthProviderService, UserInfoResource } from '@cloudbeaver/core-authent
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import {
   type Connection,
-  ConnectionInfoAuthPropertiesResource,
+  ConnectionAuthProperties,
   ConnectionInfoExternalNetworkHandlersService,
-  type ConnectionInfoNetworkHandlers,
-  ConnectionInfoNetworkHandlersResource,
   ConnectionInfoResource,
   ConnectionsManagerService,
   createConnectionParam,
   type IConnectionInfoParams,
   type IRequireConnectionExecutorData,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { CommonDialogService, type DialogResult, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
-import type { NetworkHandlerDescriptor } from '@cloudbeaver/core-sdk';
 import { AuthenticationService } from '@cloudbeaver/plugin-authentication';
-import { NetworkHandlerResource } from '@cloudbeaver/plugin-network-handlers';
+import { NetworkHandlerCatalogAccess } from '@cloudbeaver/plugin-network-handlers';
 
 const DatabaseAuthDialog = importLazyComponent(() => import('./DatabaseAuthDialog/DatabaseAuthDialog.js').then(m => m.DatabaseAuthDialog));
 
 @injectable(() => [
   ConnectionInfoResource,
-  ConnectionInfoNetworkHandlersResource,
-  ConnectionInfoAuthPropertiesResource,
+  ConnectionAuthProperties,
   ConnectionInfoExternalNetworkHandlersService,
   CommonDialogService,
   AuthProviderService,
   UserInfoResource,
   ConnectionsManagerService,
   AuthenticationService,
-  NetworkHandlerResource,
+  NetworkHandlerCatalogAccess,
 ])
-export class ConnectionAuthService {
+export class ConnectionAuthService extends Bootstrap {
+  private detachHandlers?: () => void;
+  private readonly dialogs = new Set<Promise<DialogResult>>();
+
   constructor(
     private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly connectionInfoNetworkHandlersResource: ConnectionInfoNetworkHandlersResource,
-    private readonly connectionInfoAuthPropertiesResource: ConnectionInfoAuthPropertiesResource,
+    private readonly connectionAuthProperties: ConnectionAuthProperties,
     private readonly connectionInfoExternalNetworkHandlersService: ConnectionInfoExternalNetworkHandlersService,
     private readonly commonDialogService: CommonDialogService,
     private readonly authProviderService: AuthProviderService,
-    userInfoResource: UserInfoResource,
+    private readonly userInfoResource: UserInfoResource,
     private readonly connectionsManagerService: ConnectionsManagerService,
     private readonly authenticationService: AuthenticationService,
-    private readonly networkHandlerResource: NetworkHandlerResource,
+    private readonly networkHandlerCatalog: NetworkHandlerCatalogAccess,
   ) {
-    connectionsManagerService.connectionExecutor.addHandler(this.connectionDialog.bind(this));
-    this.authenticationService.onLogin.before(
-      connectionsManagerService.onDisconnect,
-      state => ({
-        connections: connectionInfoResource.values.filter(connection => connection.connected).map(createConnectionParam),
-        state,
-      }),
-      state => state === 'before' && userInfoResource.isAnonymous(),
-    );
-
-    this.authenticationService.onLogout.before(
-      connectionsManagerService.onDisconnect,
-      state => ({
-        connections: connectionInfoResource.values.filter(connection => connection.connected).map(createConnectionParam),
-        state,
-      }),
-      state => state === 'before',
-    );
+    super();
   }
 
-  private async connectionDialog(data: IRequireConnectionExecutorData, context: IExecutionContextProvider<IRequireConnectionExecutorData | null>) {
+  override register(): void {
+    if (this.detachHandlers) {
+      return;
+    }
+
+    const { connectionExecutor, onDisconnect } = this.connectionsManagerService;
+    const { onLogin, onLogout } = this.authenticationService;
+    const isCurrent = () => this.detachHandlers === detach;
+    const handler = (data: IRequireConnectionExecutorData, context: IExecutionContextProvider<IRequireConnectionExecutorData>) =>
+      this.connectionDialog(data, context, isCurrent);
+
+    const disconnect = (state: 'before' | 'after') => ({
+      connections: this.connectionInfoResource.values.filter(connection => connection.connected).map(createConnectionParam),
+      state,
+    });
+
+    const beforeLogin = (state: 'before' | 'after') => isCurrent() && state === 'before' && this.userInfoResource.isAnonymous();
+    const beforeLogout = (state: 'before' | 'after') => isCurrent() && state === 'before';
+    const detach = () => {
+      connectionExecutor.removeHandler(handler);
+
+      for (const [executor, filter] of [
+        [onLogin, beforeLogin],
+        [onLogout, beforeLogout],
+      ] as const) {
+        const index = executor.chain.findIndex(link => link.executor === onDisconnect && link.filter === filter);
+
+        if (index !== -1) {
+          executor.chain.splice(index, 1);
+        }
+      }
+    };
+
+    this.detachHandlers = detach;
+    connectionExecutor.addHandler(handler);
+    onLogin.before(onDisconnect, disconnect, beforeLogin);
+    onLogout.before(onDisconnect, disconnect, beforeLogout);
+  }
+
+  protected override dispose(): void {
+    const detach = this.detachHandlers;
+    this.detachHandlers = undefined;
+    detach?.();
+
+    for (const dialog of this.dialogs) {
+      this.commonDialogService.rejectDialog(dialog);
+    }
+
+    this.dialogs.clear();
+  }
+
+  private async connectionDialog(
+    data: IRequireConnectionExecutorData,
+    context: IExecutionContextProvider<IRequireConnectionExecutorData>,
+    isCurrent: () => boolean,
+  ): Promise<void> {
+    if (!isCurrent()) {
+      return;
+    }
+
     const connection = context.getContext(this.connectionsManagerService.connectionContext);
+    const newConnection = await this.auth(data.key, data.resetCredentials, isCurrent).catch(error => {
+      if (isCurrent()) {
+        throw error;
+      }
 
-    const newConnection = await this.auth(data.key, data.resetCredentials);
+      return null;
+    });
 
-    if (!newConnection?.connected) {
+    if (!isCurrent() || !newConnection?.connected) {
       return;
     }
 
     connection.connection = newConnection;
   }
 
-  private async auth(key: IConnectionInfoParams, resetCredentials?: boolean): Promise<Connection | null> {
+  private async auth(key: IConnectionInfoParams, resetCredentials: boolean | undefined, isCurrent: () => boolean): Promise<Connection | null> {
     if (!this.connectionInfoResource.has(key)) {
       return null;
     }
 
-    let connectionNetworkHandlers: ConnectionInfoNetworkHandlers | null = null;
-    let handlers: NetworkHandlerDescriptor[] = [];
-    let connection = await this.connectionInfoResource.load(key);
+    const connection = await this.connectionInfoResource.load(key);
+
+    if (!isCurrent()) {
+      return null;
+    }
+
     const isConnectedInitially = connection?.connected;
 
     if (connection?.connected) {
@@ -104,25 +151,40 @@ export class ConnectionAuthService {
       }
     }
 
-    const connectionAuthProperties = await this.connectionInfoAuthPropertiesResource.load(key);
+    const connectionAuthProperties = await this.connectionAuthProperties.load(key);
+
+    if (!isCurrent()) {
+      return null;
+    }
 
     if (connectionAuthProperties.requiredAuth) {
       const state = await this.authProviderService.requireProvider(connectionAuthProperties.requiredAuth);
+
+      if (!isCurrent()) {
+        return null;
+      }
 
       if (!state) {
         return connection;
       }
     }
 
-    [connectionNetworkHandlers, connection, handlers] = await Promise.all([
-      this.connectionInfoNetworkHandlersResource.load(key),
-      this.connectionInfoResource.load(key),
-      this.networkHandlerResource.load(CachedMapAllKey),
-    ]);
+    const catalog = this.networkHandlerCatalog.capture();
+    const [connectionNetworkHandlers, handlers] = await Promise.all([this.connectionInfoResource.readNetworkHandlers(key), catalog.load()]);
+
+    if (!isCurrent()) {
+      return null;
+    }
 
     const externalHandlers = new Set(await this.connectionInfoExternalNetworkHandlersService.getProvidedHandlers(key));
+
+    if (!isCurrent()) {
+      return null;
+    }
+
+    catalog.assertCurrent();
     const networkHandlers = connectionNetworkHandlers
-      .networkHandlersConfig!.filter(handler => {
+      .filter(handler => {
         const target = handlers.find(h => h.id === handler.id);
 
         if (target && target.properties.length === 0) {
@@ -134,11 +196,23 @@ export class ConnectionAuthService {
       .map(handler => handler.id);
 
     if (connectionAuthProperties.authNeeded || (connectionAuthProperties.credentialsSaved && resetCredentials) || networkHandlers.length > 0) {
-      const { status } = await this.commonDialogService.open(DatabaseAuthDialog, {
+      const dialog = this.commonDialogService.open(DatabaseAuthDialog, {
         connection: key,
         networkHandlers,
         resetCredentials,
       });
+
+      this.dialogs.add(dialog);
+
+      if (!isCurrent()) {
+        this.commonDialogService.rejectDialog(dialog);
+      }
+
+      const { status } = await dialog.finally(() => this.dialogs.delete(dialog));
+
+      if (!isCurrent()) {
+        return null;
+      }
 
       if (resetCredentials && isConnectedInitially && status === DialogueStateResult.Rejected) {
         await this.connectionInfoResource.init(key);
@@ -147,6 +221,6 @@ export class ConnectionAuthService {
       await this.connectionInfoResource.init({ projectId: key.projectId, connectionId: key.connectionId });
     }
 
-    return this.connectionInfoResource.get(key)!;
+    return isCurrent() ? this.connectionInfoResource.get(key)! : null;
   }
 }

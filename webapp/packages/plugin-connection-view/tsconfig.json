@@ -8,9 +8,6 @@
   },
   "references": [
     {
-      "path": "../../common-typescript/@dbeaver/js-helpers"
-    },
-    {
       "path": "../core-blocks"
     },
     {
@@ -26,9 +23,6 @@
       "path": "../core-di"
     },
     {
-      "path": "../core-events"
-    },
-    {
       "path": "../core-localization"
     },
     {
@@ -38,19 +32,10 @@
       "path": "../core-projects"
     },
     {
-      "path": "../core-resource"
-    },
-    {
       "path": "../core-root"
     },
     {
-      "path": "../core-sdk"
-    },
-    {
       "path": "../core-ui"
-    },
-    {
-      "path": "../core-utils"
     },
     {
       "path": "../core-view"
@@ -59,14 +44,6 @@
       "path": "../plugin-connections"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["**/node_modules", "lib/**/*"]
 }

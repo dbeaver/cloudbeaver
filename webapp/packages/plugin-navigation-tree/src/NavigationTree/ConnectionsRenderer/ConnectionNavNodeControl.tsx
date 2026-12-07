@@ -23,10 +23,11 @@ import {
   useS,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
 import { EventContext, EventStopPropagationFlag } from '@cloudbeaver/core-events';
-import { EObjectFeature, NavNodeInfoResource, NavTreeResource } from '@cloudbeaver/core-navigation-tree';
+import { EObjectFeature } from '@cloudbeaver/core-navigation-tree';
 import { createConnectionParam, useConnectionTypeColor } from '@cloudbeaver/core-connections';
+
+import { useChildren } from '../../NodesManager/useChildren.js';
 
 import type { NavTreeControlComponent, NavTreeControlProps } from '../ElementsTree/NavigationNodeComponent.js';
 import style from '../ElementsTree/NavigationTreeNode/NavigationNode/NavigationNodeControl.module.css';
@@ -39,13 +40,11 @@ export const ConnectionNavNodeControl: NavTreeControlComponent = observer<NavTre
     const translate = useTranslate();
     const contextMenuPosition = useContextMenuPosition();
     const treeNodeContext = useContext(TreeNodeContext);
-    const navNodeInfoResource = useService(NavNodeInfoResource);
-    const navTreeResource = useService(NavTreeResource);
+    const { exception } = useChildren(node.uri);
     const selected = treeNodeContext.selected;
     const hoverHook = useHover();
     const mergedRef = useMergeRefs(hoverHook.ref, ref);
 
-    const error = getComputed(() => !!navNodeInfoResource.getException(node.uri) || !!navTreeResource.getException(node.uri));
     const connected = getComputed(() => node.objectFeatures.includes(EObjectFeature.dataSourceConnected));
 
     let icon = nodeInfo.icon;
@@ -54,7 +53,7 @@ export const ConnectionNavNodeControl: NavTreeControlComponent = observer<NavTre
 
     let tooltip = `${translate('ui_name')}: ${title}`;
 
-    if (error) {
+    if (exception) {
       icon = '/icons/preload/error_icon_sm.svg';
     }
 

@@ -6,49 +6,42 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { action, computed, makeObservable, observable, runInAction } from 'mobx';
-
-import { AppAuthService, UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
-import { Executor, ExecutorInterrupter, type IExecutionContext, type IExecutor } from '@cloudbeaver/core-executor';
-import { ProjectInfoResource } from '@cloudbeaver/core-projects';
+import type { AppAuthService, UserInfoResource } from '@cloudbeaver/core-authentication';
+import { ExecutionContext, Executor, ExecutorInterrupter, type IExecutor, type ISyncContextLoader, SyncExecutor } from '@cloudbeaver/core-executor';
+import { getProjectNodeId, type ProjectInfoResource } from '@cloudbeaver/core-projects';
 import {
   CachedMapAllKey,
-  CachedMapResource,
-  CachedResourceOffsetPageKey,
-  CachedResourceOffsetPageListKey,
-  CachedResourceOffsetPageTargetKey,
-  getOffsetPageKeyInfo,
-  type ICachedResourceMetadata,
-  hasMorePagesForResourceKey,
-  isResourceAlias,
-  isResourceKeyList,
-  ResourceError,
+  CachedResourceParamKey,
   type ResourceKey,
   resourceKeyList,
   type ResourceKeyList,
   type ResourceKeySimple,
   ResourceKeyUtils,
 } from '@cloudbeaver/core-resource';
-import { SessionDataResource } from '@cloudbeaver/core-root';
-import { DetailsError, type NavNodeChildrenQuery as fake, GraphQLService } from '@cloudbeaver/core-sdk';
-import { flat, getPathName, getPathParent, isUndefined, MetadataMap } from '@cloudbeaver/core-utils';
-import { isDefined } from '@dbeaver/js-helpers';
+import type { SessionDataResource } from '@cloudbeaver/core-root';
+import type { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
+import { getPathParent, isUndefined } from '@cloudbeaver/core-utils';
+import { Effect } from 'effect';
 
-import { NavTreeSettingsService } from '../NavTreeSettingsService.js';
+import { type NavigationFilterEditor, NavigationFilterSubmission } from '../Navigation/compatibility/NavigationFilterSubmission.js';
+import type { NavigationListingDirectory } from '../Navigation/compatibility/NavigationListingDirectory.js';
+import type { ScopedNavigationBranch } from '../Navigation/compatibility/ScopedNavigationBranch.js';
+import { toLegacyNavigationEntity } from '../Navigation/compatibility/toLegacyNavigationEntity.js';
+import { navigationParentPaths } from '../Navigation/compatibility/navigationParentPaths.js';
+import type { NavigationEntity } from '../Navigation/state/NavigationSnapshot.js';
+import type { NavigationNodeRef } from '../Navigation/domain/NavigationIdentity.js';
+import { NavigationCommandAcknowledgementUnknown } from '../Navigation/domain/errors/NavigationCommandAcknowledgementUnknown.js';
+import type { NavigationDeleteOutcome } from '../Navigation/domain/NavigationCommands.js';
+import { NavigationStateError } from '../Navigation/state/errors/NavigationStateError.js';
+import { navigationNode } from '../Navigation/state/NavigationKey.js';
+import { navigationBindings, type NavigationBindings } from '../Navigation/state/navigationBindings.js';
+import { navigationWritePending } from '../Navigation/state/navigationWriteActivity.js';
+import { type INavigationCommandExecution, runNavigationCommand } from '../Navigation/state/runNavigationCommand.js';
+import type { NavTreeSettingsService } from '../NavTreeSettingsService.js';
 import type { NavNode } from './EntityTypes.js';
-import { NavNodeInfoResource, ROOT_NODE_PATH } from './NavNodeInfoResource.js';
-
-// TODO: so much dirty
-export interface NodePath {
-  parentPath: string;
-}
-
-type NavNodeChildrenQuery = fake & NodePath;
-
-interface INodeMetadata extends ICachedResourceMetadata {
-  withDetails: boolean;
-}
+import { isProjectNode } from './isProjectNode.js';
+import { ROOT_NODE_PATH } from './navigationNodeLabels.js';
+import { NodeManagerUtils } from './NodeManagerUtils.js';
 
 export interface INavNodeMoveData {
   key: ResourceKey<string>;
@@ -61,230 +54,538 @@ export interface INavNodeRenameData {
   newNodeId: string;
 }
 
-@injectable(() => [
-  GraphQLService,
-  NavNodeInfoResource,
-  NavTreeSettingsService,
-  SessionDataResource,
-  UserInfoResource,
-  ProjectInfoResource,
-  AppAuthService,
-])
-export class NavTreeResource extends CachedMapResource<string, string[], Record<string, unknown>, INodeMetadata> {
+export const verifiedNavigationListingContext: ISyncContextLoader<NavigationNodeRef | undefined, ResourceKey<string>> = () => undefined;
+
+export class NavTreeResource {
+  private readonly detailSelections = new WeakMap<NavigationListingDirectory, Set<string>>();
+  private disposeSubscriptions?: () => void;
+  private disposed = false;
+  readonly beforeLoad = new Executor<ResourceKey<string>>();
+  readonly onDataOutdated = new SyncExecutor<ResourceKey<string>>();
+  readonly onItemUpdate = new SyncExecutor<ResourceKeySimple<string>>();
+  readonly onItemDelete = new SyncExecutor<ResourceKeySimple<string>>();
+  readonly onNodesDeleted = new SyncExecutor<ResourceKeySimple<string>>();
   readonly onNodeRefresh: IExecutor<string>;
   readonly onNodeRename: IExecutor<INavNodeRenameData>;
   readonly onNodeMove: IExecutor<INavNodeMoveData>;
+
+  async admitVerifiedListing(node: NavigationNodeRef): Promise<boolean> {
+    const context = new ExecutionContext<ResourceKey<string>>(node.uri);
+    context.addContextCreators([[verifiedNavigationListingContext, () => node]]);
+
+    await this.beforeLoad.execute(node.uri, context);
+
+    return !ExecutorInterrupter.isInterrupted(context);
+  }
 
   get childrenLimit(): number {
     return this.navTreeSettingsService.childrenLimit;
   }
 
+  captureBranchSession(): () => boolean {
+    const session = this.effects.application.current;
+
+    return () => session?.active === true;
+  }
+
+  get listingDirectory(): NavigationListingDirectory | undefined {
+    const session = this.effects.application.current;
+
+    return session?.active ? session.registry.get(navigationBindings)?.listings : undefined;
+  }
+
+  /** Current accepted metadata for an imperative action, without keeping a query alive. */
+  readonly getNode = (nodePath: string): NavNode | undefined => toLegacyNavigationEntity(this.getEntity(nodePath));
+
+  getNodeParents(nodePath: string): string[] {
+    const session = this.effects.applicationIfInitialized?.current;
+    const state = session?.active ? session.registry.get(navigationBindings)?.state : undefined;
+    const snapshot = state && session?.registry.get(state.entitiesByUri);
+
+    return navigationParentPaths(nodePath, path => snapshot?.get(path));
+  }
+
+  private getEntity(nodePath: string): NavigationEntity | null {
+    const session = this.effects.applicationIfInitialized?.current;
+    const navigation = session?.active ? session.registry.get(navigationBindings) : null;
+
+    return session && navigation ? session.registry.get(navigation.state.entityByUri(nodePath)) : null;
+  }
+
+  async readFullName(nodePath: string): Promise<string> {
+    const session = this.effects.application.current;
+    const navigation = session?.active ? session.registry.get(navigationBindings) : null;
+
+    if (!session || !navigation) {
+      throw new NavigationStateError({ reason: 'Superseded', nodePath });
+    }
+
+    const { state } = navigation;
+    const entity = state.findCurrentEntity(nodePath);
+
+    if (entity?.fullName && !entity.fullName.stale) {
+      return entity.fullName.value ?? '';
+    }
+
+    const selection = { withDetails: false, withFilters: false };
+    const resolve = entity ? Effect.succeed(entity.ref) : state.resolveUri(nodePath, selection);
+    const view = await Effect.runPromise(session.run(Effect.flatMap(resolve, node => state.readSnapshot({ _tag: 'FullName', node }))));
+
+    if (!session.active) {
+      throw new NavigationStateError({ reason: 'Superseded', nodePath });
+    }
+
+    return view.entities[0]?.fullName?.value ?? '';
+  }
+
+  async readNodeAncestry(paths: readonly string[]): Promise<Array<{ node: NavNode; ancestors: NavNode[]; parentPaths: string[] }>> {
+    if (!paths.length) {
+      return [];
+    }
+
+    const session = this.effects.application.current;
+    const navigation = session?.active ? session.registry.get(navigationBindings) : null;
+
+    if (!session || !navigation) {
+      throw new NavigationStateError({ reason: 'Superseded', nodePath: paths[0]! });
+    }
+
+    return await Effect.runPromise(
+      session.run(
+        Effect.forEach(paths, nodePath =>
+          Effect.gen(function* readNodeAncestry() {
+            const root = navigation.root?.uri === nodePath ? navigation.root : navigation.providerRootFor(nodePath);
+            const view = yield* navigation.state.readAncestry(root?.uri === nodePath ? root : nodePath);
+            const node = toLegacyNavigationEntity(view.entities[0]);
+
+            if (!session.active || !navigation.state.canOperate(view.record.key.node)) {
+              return yield* new NavigationStateError({ reason: 'Superseded', nodePath });
+            }
+
+            if (!node || !('ancestors' in view.record)) {
+              return yield* new NavigationStateError({ reason: 'InvalidResponse', nodePath });
+            }
+
+            const ancestors = view.entities.slice(1).flatMap(entity => {
+              const parent = toLegacyNavigationEntity(entity);
+
+              return parent ? [parent] : [];
+            });
+
+            return { node, ancestors, parentPaths: view.record.ancestors.map(ref => ref.uri).reverse() };
+          }),
+        ),
+      ),
+    );
+  }
+
+  async readRevealPath(nodePath: string): Promise<{ readonly path: readonly string[]; readonly isCurrent: () => boolean } | null> {
+    const session = this.effects.application.current;
+    const navigation = session?.active ? session.registry.get(navigationBindings) : null;
+
+    if (!session || !navigation) {
+      return null;
+    }
+
+    const isCurrent = () => session.active;
+
+    try {
+      const path = nodePath === ROOT_NODE_PATH ? [] : await Effect.runPromise(session.run(navigation.state.readRevealPath(nodePath)));
+
+      return isCurrent() ? { path, isCurrent } : null;
+    } catch (error) {
+      if (!isCurrent() || (error instanceof NavigationStateError && error.reason === 'Superseded')) {
+        return null;
+      }
+
+      throw error;
+    }
+  }
+
+  async refreshContainingListing(nodePath: string): Promise<void> {
+    const parent = this.getEntity(nodePath)?.parent?.value;
+    const branch = parent && this.getNavigationBranch(parent.uri);
+
+    // The listing owns this row. Refresh it without opening the row's own branch.
+    if (branch?.active) {
+      await branch.refresh();
+    } else {
+      this.markOutdated(nodePath);
+    }
+  }
+
+  async openNavigationBranch(nodePath: string, isCurrent: () => boolean, retry: boolean, owner: symbol): Promise<boolean> {
+    if (!isCurrent()) {
+      throw new NavigationStateError({ reason: 'Superseded', nodePath });
+    }
+
+    const limit = this.childrenLimit;
+
+    const session = this.effects.application.current;
+    const navigation = session?.active ? session.registry.get(navigationBindings) : null;
+
+    if (!session || !navigation) {
+      throw new NavigationStateError({ reason: 'Superseded', nodePath });
+    }
+
+    const node = toLegacyNavigationEntity(session.registry.get(navigation.state.entityByUri(nodePath)));
+    const projectId = isProjectNode(node) ? node?.projectId : undefined;
+    const project = projectId && nodePath === getProjectNodeId(projectId) ? navigation.projectPartition(projectId) : null;
+    const provider = navigation.providerRootFor(nodePath);
+    let target: NavigationNodeRef | string;
+
+    if (nodePath === navigation.root?.uri) {
+      target = navigation.root;
+    } else if (project) {
+      target = navigationNode(project, nodePath);
+    } else if (provider) {
+      target = nodePath === provider.uri ? provider : nodePath;
+    } else if (NodeManagerUtils.isDatabaseObject(nodePath)) {
+      target = nodePath;
+    } else {
+      return false;
+    }
+
+    const directory = navigation.listings;
+    const withDetails = this.detailSelections.get(directory)?.has(nodePath) ?? false;
+
+    let generation: number | null = null;
+    let offset = 0;
+
+    return await directory.open({
+      session,
+      target,
+      limit,
+      withDetails,
+      owner,
+      retry,
+      isCurrent,
+      beforeAdopt: async () => {},
+      publish: window => {
+        if (!session.active) {
+          return;
+        }
+
+        const view = window?.view;
+
+        if (!window || !view) {
+          this.onItemUpdate.execute(nodePath);
+          return;
+        }
+
+        if (
+          view.generation === null ||
+          view.stale ||
+          view.waiting ||
+          view.failure ||
+          (generation === view.generation && offset === view.contiguousOffset)
+        ) {
+          return;
+        }
+
+        generation = view.generation;
+        offset = view.contiguousOffset;
+
+        if (directory.get(nodePath) === window) {
+          this.onItemUpdate.execute(nodePath);
+        }
+      },
+    });
+  }
+
+  getNavigationBranch(nodePath: string): ScopedNavigationBranch | undefined {
+    return this.listingDirectory?.get(nodePath);
+  }
+
+  releaseNavigationBranch(nodePath?: string, includeDescendants = true, keep?: (path: string) => boolean, owner?: symbol): void {
+    this.listingDirectory?.release(nodePath, includeDescendants, keep, owner);
+  }
+
+  clear(): void {
+    const directory = this.listingDirectory;
+
+    if (directory) {
+      directory.release();
+      this.detailSelections.delete(directory);
+    }
+  }
+
+  markOutdated(key: ResourceKey<string> = CachedResourceParamKey): void {
+    const session = this.effects.application.current;
+    const navigation = session?.active ? session.registry.get(navigationBindings) : null;
+
+    if (navigation) {
+      Effect.runSync(
+        navigation.state.invalidatePaths(
+          path => key === CachedMapAllKey || key === CachedResourceParamKey || ResourceKeyUtils.some(key, value => value === path),
+        ),
+      );
+    }
+
+    this.onDataOutdated.execute(key);
+  }
+
+  get(key: string): string[] | undefined {
+    return this.getNavigationBranch(key)?.view?.display.map(item => item.node.uri);
+  }
+
+  has(key: ResourceKeySimple<string>): boolean {
+    return ResourceKeyUtils.every(key, path => this.getNavigationBranch(path)?.active === true);
+  }
+
+  isLoaded(path: string): boolean {
+    return this.getNavigationBranch(path)?.view?.generation != null;
+  }
+
+  isOutdated(key: ResourceKeySimple<string>): boolean {
+    return ResourceKeyUtils.some(key, path => this.getNavigationBranch(path)?.view?.stale !== false);
+  }
+
+  isWritePending(): boolean {
+    const session = this.effects.applicationIfInitialized?.current;
+
+    return !!session?.active && session.registry.get(navigationWritePending);
+  }
+
   constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
     private readonly navTreeSettingsService: NavTreeSettingsService,
     private readonly sessionDataResource: SessionDataResource,
     private readonly userInfoResource: UserInfoResource,
     private readonly projectInfoResource: ProjectInfoResource,
-    appAuthService: AppAuthService,
+    private readonly appAuthService: AppAuthService,
+    private readonly effects: EffectCompatibilityBootstrap,
   ) {
-    super();
-
     this.onNodeRename = new Executor();
     this.onNodeMove = new Executor();
 
-    makeObservable<this, 'setNavObject'>(this, {
-      childrenLimit: computed,
-      setDetails: action,
-      setNavObject: action,
-      moveToNode: action,
-      deleteInNode: action,
-      unshiftToNode: action,
-      pushToNode: action,
+    this.onNodeRefresh = new Executor<string>(null, (a, b) => a === b);
+  }
+
+  register(): void {
+    if (this.disposed || this.disposeSubscriptions) {
+      return;
+    }
+
+    const markOutdated = () => {
+      if (!this.disposed) {
+        this.markOutdated(CachedMapAllKey);
+      }
+    };
+
+    const userChanged = () => {
+      if (!this.disposed) {
+        this.clear();
+      }
+    };
+
+    const project = this.projectInfoResource.onDataOutdated;
+    const session = this.sessionDataResource.onDataOutdated;
+    const user = this.userInfoResource.onDataOutdated;
+    const userChange = this.userInfoResource.onUserChange;
+
+    this.disposeSubscriptions = () => {
+      project.removeHandler(markOutdated);
+      session.removeHandler(markOutdated);
+      user.removeHandler(markOutdated);
+      userChange.removeHandler(userChanged);
+    };
+
+    try {
+      project.addHandler(markOutdated);
+      session.addHandler(markOutdated);
+      user.addHandler(markOutdated);
+      userChange.addHandler(userChanged);
+    } catch (error) {
+      this.dispose();
+      throw error;
+    }
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    const dispose = this.disposeSubscriptions;
+    this.disposeSubscriptions = undefined;
+    dispose?.();
+  }
+
+  private performCommand<T, E>(
+    key: ResourceKeySimple<string>,
+    update: (context: INavigationCommandExecution) => Effect.Effect<T, E>,
+  ): Promise<T | undefined> {
+    const session = this.effects.application.current;
+    const nodePath = ResourceKeyUtils.toArray(key)[0] ?? ROOT_NODE_PATH;
+
+    const admission = Effect.tryPromise({
+      try: async signal => {
+        await this.userInfoResource.load();
+
+        if (signal.aborted || !session?.active || !this.appAuthService.authenticated) {
+          return false;
+        }
+
+        return !ExecutorInterrupter.isInterrupted(await this.beforeLoad.execute(key));
+      },
+      catch: error => error,
     });
 
-    appAuthService.requireAuthentication(this);
-    // this.preloadResource(connectionInfo, () => CachedMapAllKey);
+    return runNavigationCommand(session, nodePath, admission, () => this.appAuthService.authenticated, update);
+  }
 
-    this.onNodeRefresh = new Executor<string>(null, (a, b) => a === b);
+  async refreshTree(navNodeId: string): Promise<void> {
+    await this.refresh(navNodeId, 'Subtree');
+  }
 
-    // navNodeInfoResource.preloadResource(this);
-    navNodeInfoResource.connect(this);
-    this.outdateResource(navNodeInfoResource);
-    this.updateResource(navNodeInfoResource);
-    this.sync(
-      this.projectInfoResource,
-      () => CachedMapAllKey,
-      () => CachedMapAllKey,
-    );
+  async refreshNode(navNodeId: string): Promise<void> {
+    await this.refresh(navNodeId, 'Node');
+  }
 
-    this.projectInfoResource.onDataOutdated.addHandler(() => this.markTreeOutdated(resourceKeyList(this.keys)));
-    this.sessionDataResource.onDataOutdated.addHandler(() => this.markTreeOutdated(resourceKeyList(this.keys)));
-    this.userInfoResource.onUserChange.addHandler(
-      action(() => {
-        this.clear();
-        this.navNodeInfoResource.clear(); // TODO: need more convenient way
+  private async refresh(navNodeId: string, breadth: 'Node' | 'Subtree'): Promise<void> {
+    await this.performCommand(navNodeId, ({ navigation, checkCurrent }) =>
+      Effect.gen({ self: this }, function* refreshNode() {
+        const node = yield* resolveCommandNode(navigation, navNodeId);
+        yield* checkCurrent;
+        const command = breadth === 'Subtree' ? navigation.commands.refreshSubtree : navigation.commands.refreshNode;
+        const outcome = yield* command(node);
+        yield* checkCurrent;
+        this.onDataOutdated.execute(breadth === 'Subtree' ? resourceKeyList(this.getNestedChildren(navNodeId)) : navNodeId);
+
+        if (outcome._tag === 'Uncertain') {
+          return yield* new NavigationCommandAcknowledgementUnknown({ operation: breadth === 'Subtree' ? 'RefreshSubtree' : 'RefreshNode' });
+        }
+
+        yield* Effect.tryPromise({ try: () => this.onNodeRefresh.execute(navNodeId), catch: error => error });
       }),
     );
   }
 
-  async preloadNodeParents(parents: string[], nextNode?: string): Promise<boolean> {
-    if (parents.length === 0) {
-      return true;
-    }
-
-    parents = [...parents];
-
-    let parent: string | undefined;
-    let isParentHasMoreData = false;
-    let children: string[] = [];
-
-    while (parents.length > 0) {
-      const next = parents.shift()!;
-
-      if (parent !== undefined && !children.includes(next) && !isParentHasMoreData) {
-        return false;
-      }
-
-      await this.scheduler.waitRelease(next);
-
-      if (this.isLoadable(next)) {
-        children = await this.load(next);
-      } else {
-        children = this.get(next) || [];
-      }
-
-      parent = next;
-      isParentHasMoreData = hasMorePagesForResourceKey(this, next);
-    }
-
-    if (nextNode !== undefined && !children.includes(nextNode) && !isParentHasMoreData) {
-      return false;
-    }
-
-    return true;
-  }
-
-  async refreshTree(navNodeId: string, silent = false): Promise<void> {
-    await this.performUpdate(navNodeId, [], async () => {
-      await this.graphQLService.sdk.navRefreshNode({
-        nodePath: navNodeId,
-      });
-
-      if (!silent) {
-        this.markTreeOutdated(navNodeId);
-      }
-
-      await this.onNodeRefresh.execute(navNodeId);
-    });
-  }
-
-  async refreshNode(navNodeId: string, silent = false): Promise<void> {
-    await this.performUpdate(navNodeId, [], async () => {
-      await this.graphQLService.sdk.navRefreshNode({
-        nodePath: navNodeId,
-      });
-
-      if (!silent) {
-        this.markOutdated(navNodeId);
-      }
-
-      await this.onNodeRefresh.execute(navNodeId);
-    });
-  }
-
   markTreeOutdated(navNodeId: ResourceKeySimple<string>): void {
-    this.markOutdated(resourceKeyList(this.getNestedChildren(navNodeId)));
+    const roots = ResourceKeyUtils.toArray(navNodeId);
+    const descendants = new Set(this.getNestedChildren(navNodeId));
+    const matches = (uri: string) => descendants.has(uri) || roots.some(root => root === ROOT_NODE_PATH || uri.startsWith(`${root}/`));
+    const session = this.effects.application.current;
+    const navigation = session?.active ? session.registry.get(navigationBindings) : null;
+
+    if (navigation) {
+      Effect.runSync(navigation.state.invalidatePaths(matches));
+    }
+
+    this.onDataOutdated.execute(resourceKeyList([...new Set([...descendants, ...(navigation?.listings.paths() ?? [])].filter(matches))]));
   }
 
   setDetails(keyObject: ResourceKeySimple<string>, state: boolean): void {
+    const directory = this.listingDirectory;
+
+    if (!directory) {
+      return;
+    }
+
+    const selections = this.detailSelections.get(directory) ?? new Set<string>();
+    this.detailSelections.set(directory, selections);
     const list = resourceKeyList(ResourceKeyUtils.mapArray(keyObject, key => this.getNestedChildren(key)).flat());
-    this.navNodeInfoResource.setDetails(list, state);
 
-    this.metadata.update(list, metadata => {
-      if (!metadata.withDetails && state) {
-        metadata.outdated = true;
-        metadata.outdatedIncludes = observable([...metadata.includes]);
+    for (const path of list) {
+      if (state) {
+        selections.add(path);
+      } else {
+        selections.delete(path);
       }
-
-      metadata.withDetails = state;
-    });
+    }
   }
 
   async deleteNode(key: ResourceKeySimple<string>): Promise<void> {
     const nodePaths = ResourceKeyUtils.toArray(key);
 
-    await this.performUpdate(key, [], async () => {
-      const deletedPaths: string[] = [];
+    await this.performCommand(key, ({ navigation, checkCurrent }) =>
+      Effect.gen({ self: this }, function* deleteNodes() {
+        const subjects = yield* Effect.forEach(nodePaths, navigation.state.resolveSubject);
+        const affectedPaths = new Map(nodePaths.map(path => [path, this.getNestedChildren(path)]));
+        const outcomes: NavigationDeleteOutcome[] = [];
+        const publish = Effect.matchEffect(checkCurrent, {
+          onFailure: () => Effect.void,
+          onSuccess: () =>
+            Effect.sync(() => {
+              this.publishDeletion(
+                outcomes.flatMap(outcome =>
+                  outcome._tag === 'Acknowledged' ? (affectedPaths.get(outcome.subject.node.uri) ?? [outcome.subject.node.uri]) : [],
+                ),
+              );
 
-      try {
-        for (const path of nodePaths) {
-          await this.graphQLService.sdk.navDeleteNodes({ nodePaths: [path] });
-          deletedPaths.push(path);
-        }
-
-        this.onDataOutdated.execute(key);
-      } finally {
-        runInAction(() => {
-          const deletedNodes: string[] = [];
-          const deletionMap = new Map<string, string[]>();
-
-          for (const path of deletedPaths) {
-            const node = this.navNodeInfoResource.get(path);
-
-            if (node) {
-              deletedNodes.push(path);
-
-              if (node.parentId !== undefined) {
-                const deletedIds = deletionMap.get(node.parentId) ?? [];
-                deletionMap.set(node.parentId, deletedIds);
-              }
-            }
-          }
-
-          const keys = resourceKeyList([...deletionMap.keys()]);
-          const nodes = [...deletionMap.values()];
-
-          this.delete(resourceKeyList(deletedNodes));
-          this.deleteInNode(keys, nodes);
+              const parents = outcomes.flatMap(({ subject }) => (subject.parent ? [subject.parent.uri] : []));
+              this.onDataOutdated.execute(resourceKeyList([...new Set([...nodePaths, ...parents])]));
+            }),
         });
-      }
-    });
+
+        const result = yield* navigation.commands
+          .deleteSequentially(subjects, outcome => {
+            outcomes.push(outcome);
+          })
+          .pipe(Effect.ensuring(publish));
+
+        if (result._tag === 'Uncertain') {
+          return yield* new NavigationCommandAcknowledgementUnknown({ operation: 'Delete' });
+        }
+      }),
+    );
   }
 
   async moveTo(key: ResourceKeySimple<string>, target: string): Promise<void> {
-    const parents = Array.from(new Set(ResourceKeyUtils.mapArray(key, key => this.navNodeInfoResource.get(key)?.parentId).filter(isDefined)));
-    const parentsKey = resourceKeyList(parents);
-
-    await this.performUpdate(parentsKey, [], async () => {
-      this.markLoading(target, true);
-
-      try {
-        await this.graphQLService.sdk.navMoveTo({
-          nodePaths: ResourceKeyUtils.toArray(key),
-          folderPath: target,
-        });
-
-        this.moveToNode(key, target);
-        this.markLoaded(target);
-        this.onDataOutdated.execute(parentsKey);
-      } finally {
-        this.markLoading(target, false);
-      }
-    });
-
-    this.markOutdated(resourceKeyList([...parents, target]));
-    await this.onNodeMove.execute({ key, target });
+    await this.performCommand(ResourceKeyUtils.join(key, target), ({ navigation, checkCurrent }) =>
+      Effect.gen({ self: this }, function* moveNodes() {
+        const subjects = yield* Effect.forEach(ResourceKeyUtils.toArray(key), navigation.state.resolveSubject);
+        const destination = yield* resolveCommandNode(navigation, target);
+        const refs = [...subjects.flatMap(({ node, parent }) => (parent ? [node, parent] : [node])), destination];
+        yield* navigation.commands.move({ subjects, target: destination });
+        yield* checkCurrent;
+        const affected = resourceKeyList([...new Set(refs.map(ref => ref.uri))]);
+        this.onDataOutdated.execute(affected);
+        this.onItemUpdate.execute(ResourceKeyUtils.join(target, key));
+        yield* Effect.tryPromise({ try: () => this.onNodeMove.execute({ key, target }), catch: error => error });
+      }),
+    );
   }
 
-  async setFilter(nodePath: string, include?: string[], exclude?: string[]) {
-    await this.graphQLService.sdk.navSetFolderFilter({
-      nodePath,
-      exclude,
-      include,
-    });
+  captureFilter(nodePath: string): NavigationFilterEditor {
+    const session = this.effects.application.current;
+    const navigation = session?.active ? session.registry.get(navigationBindings) : null;
 
-    await this.refreshNode(nodePath);
+    if (!session || !navigation) {
+      throw new NavigationStateError({ reason: 'Superseded', nodePath });
+    }
+
+    const originalNode = session.registry.get(navigation.state.entityByUri(nodePath))?.ref;
+    const isCurrent = () => session.active && (!originalNode || navigation.state.canOperate(originalNode));
+    const assertCurrent = () => {
+      if (!isCurrent()) {
+        throw new NavigationStateError({ reason: 'Superseded', nodePath });
+      }
+    };
+
+    return {
+      read: async signal => {
+        assertCurrent();
+        const filter = await Effect.runPromise(navigation.readFilterFresh(nodePath), { signal });
+        assertCurrent();
+
+        return filter == null ? undefined : { include: filter.include?.slice(), exclude: filter.exclude?.slice() };
+      },
+      prepare: (include, exclude) =>
+        new NavigationFilterSubmission(
+          nodePath,
+          navigation,
+          isCurrent,
+          async () => {
+            this.markOutdated(nodePath);
+            assertCurrent();
+            await this.onNodeRefresh.execute(nodePath);
+          },
+          include?.slice(),
+          exclude?.slice(),
+        ),
+    };
+  }
+
+  async setFilter(nodePath: string, include?: string[], exclude?: string[]): Promise<void> {
+    await this.captureFilter(nodePath).prepare(include, exclude).submit();
   }
 
   async changeName(node: NavNode, name: string): Promise<string> {
@@ -294,76 +595,41 @@ export class NavTreeResource extends CachedMapResource<string, string[], Record<
       throw new Error("Root node can't be renamed");
     }
 
-    const newNodeId = await this.performUpdate(parentId, [], async () => {
-      this.markLoading(node.uri, true);
+    const newNodeId = await this.performCommand(ResourceKeyUtils.join(node.uri, parentId), ({ navigation, checkCurrent }) =>
+      Effect.gen({ self: this }, function* renameNode() {
+        const subject = yield* navigation.state.resolveSubject(node.uri);
 
-      try {
-        const { nodePath } = await this.graphQLService.sdk.navRenameNode({
-          nodePath: node.uri,
-          newName: name,
+        if (subject.parent?.uri !== parentId) {
+          return yield* new NavigationStateError({ reason: 'Superseded', nodePath: node.uri });
+        }
+
+        const outcome = yield* navigation.commands.rename({ subject, newName: name });
+        yield* checkCurrent;
+        this.onDataOutdated.execute(resourceKeyList([parentId, node.uri]));
+
+        if (outcome._tag === 'Uncertain') {
+          return yield* new NavigationCommandAcknowledgementUnknown({ operation: 'Rename' });
+        }
+
+        yield* Effect.tryPromise({
+          try: () => this.onNodeRename.execute({ projectId: node.projectId, nodeId: node.uri, newNodeId: outcome.acknowledgement }),
+          catch: error => error,
         });
 
-        this.markOutdated(parentId);
-        this.markLoaded(node.uri);
-        this.onDataOutdated.execute(parentId);
+        return outcome.acknowledgement;
+      }),
+    );
 
-        return nodePath;
-      } finally {
-        this.markLoading(node.uri, false);
-      }
-    });
-
-    await this.onNodeRename.execute({
-      projectId: node.projectId,
-      nodeId: node.uri,
-      newNodeId,
-    });
-
-    return newNodeId;
+    return newNodeId ?? node.uri;
   }
 
   moveSync(from: string, to: string): void {
     const toParent = getPathParent(to);
     const fromParent = getPathParent(from);
 
-    this.pushToNode(toParent, [to]);
-
-    const node = this.navNodeInfoResource.get(from);
-
-    if (node) {
-      node.uri = to;
-      node.name = getPathName(to);
-      node.parentId = toParent;
-      this.navNodeInfoResource.set(to, node);
-    }
-
     this.deleteInNode(fromParent, [from]);
 
     this.markOutdated(resourceKeyList([toParent, fromParent]));
-  }
-
-  moveToNode(key: string, target: string): void;
-  moveToNode(key: ResourceKeyList<string>, target: string): void;
-  moveToNode(keyObject: ResourceKeySimple<string>, target: string): void;
-  moveToNode(keyObject: ResourceKeySimple<string>, target: string): void {
-    ResourceKeyUtils.forEach(keyObject, key => {
-      const parentId = this.navNodeInfoResource.getParent(key);
-
-      if (parentId !== undefined) {
-        const currentValue = this.data.get(parentId);
-
-        if (currentValue) {
-          const children = currentValue.filter(value => value !== key);
-          this.dataSet(parentId, children);
-        }
-      }
-
-      this.navNodeInfoResource.setParent(key, target);
-    });
-
-    this.pushToNode(target, ResourceKeyUtils.toArray(keyObject));
-    this.markUpdated(ResourceKeyUtils.join(target, keyObject));
-    this.onItemUpdate.execute(keyObject);
   }
 
   deleteInNode(key: string, value: string[]): void;
@@ -372,262 +638,80 @@ export class NavTreeResource extends CachedMapResource<string, string[], Record<
   deleteInNode(keyObject: ResourceKeySimple<string>, valueObject: string[] | string[][]): void {
     const deletedKeys: string[] = [];
 
-    ResourceKeyUtils.forEach(keyObject, (key, i) => {
+    ResourceKeyUtils.forEach(keyObject, (_key, i) => {
       const values = i === -1 ? (valueObject as string[]) : (valueObject as string[][])[i]!;
-      const currentValue = this.data.get(key);
-
-      if (currentValue) {
-        const children = currentValue.filter(value => !values.includes(value));
-        this.dataSet(key, children);
-      }
-
       deletedKeys.push(...values);
     });
 
-    this.delete(resourceKeyList(deletedKeys));
+    this.publishDeletion(this.getNestedChildren(resourceKeyList(deletedKeys)));
     this.markOutdated(keyObject);
     this.onItemUpdate.execute(keyObject);
   }
 
-  unshiftToNode(key: string, value: string[]): void;
-  unshiftToNode(key: ResourceKeyList<string>, value: string[][]): void;
-  unshiftToNode(keyObject: ResourceKeySimple<string>, valueObject: string[] | string[][]): void {
-    ResourceKeyUtils.forEach(keyObject, (key, i) => {
-      const values = i === -1 ? (valueObject as string[]) : (valueObject as string[][])[i]!;
-      const currentValue = this.data.get(key) || [];
-
-      currentValue.unshift(...values);
-      this.dataSet(key, currentValue);
-    });
-
-    this.markUpdated(keyObject);
-    this.onItemUpdate.execute(keyObject);
+  delete(key: ResourceKeySimple<string>): void {
+    const items = resourceKeyList(this.getNestedChildren(key));
+    this.evictBranches(items);
+    this.onDataOutdated.execute(items);
   }
 
-  pushToNode(key: string, value: string[]): void;
-  pushToNode(key: ResourceKeyList<string>, value: string[][]): void;
-  pushToNode(keyObject: ResourceKeySimple<string>, valueObject: string[] | string[][]): void {
-    ResourceKeyUtils.forEach(keyObject, (key, i) => {
-      const values = i === -1 ? (valueObject as string[]) : (valueObject as string[][])[i]!;
-      const currentValue = this.data.get(key) || [];
+  private publishDeletion(paths: readonly string[]): void {
+    const items = resourceKeyList([...new Set(paths)]);
 
-      currentValue.push(...values);
-      this.dataSet(key, currentValue);
-    });
-
-    this.markUpdated(keyObject);
-    this.onItemUpdate.execute(keyObject);
-  }
-
-  insertToNode(nodeId: string, index: number, ...nodes: string[]): void {
-    const currentValue = this.data.get(nodeId) || [];
-
-    currentValue.splice(index, 0, ...nodes);
-    this.dataSet(nodeId, currentValue);
-
-    this.markUpdated(nodeId);
-    this.onItemUpdate.execute(nodeId);
-  }
-
-  override set(key: string, value: string[]): void;
-  override set(key: ResourceKeyList<string>, value: string[][]): void;
-  override set(keyObject: ResourceKeySimple<string>, valueObject: string[] | string[][]): void {
-    const childrenToRemove: string[] = [];
-    const children: string[] = [];
-
-    if (isResourceKeyList(keyObject)) {
-      valueObject = valueObject as string[][];
-      children.push(...flat(valueObject));
-
-      const oldChildren = flat(this.get(keyObject));
-      childrenToRemove.push(
-        ...oldChildren.filter<string>((navNodeId): navNodeId is string => navNodeId !== undefined && !children.includes(navNodeId)),
-      );
-    } else {
-      valueObject = valueObject as string[];
-      children.push(...valueObject);
-
-      const oldChildren = this.get(keyObject) || [];
-      childrenToRemove.push(...oldChildren.filter(navNodeId => !children.includes(navNodeId)));
+    if (!items.length) {
+      return;
     }
 
-    this.delete(resourceKeyList(childrenToRemove));
-    this.cleanError(resourceKeyList(children));
-    super.set(keyObject, valueObject);
+    this.evictBranches(items);
+    this.onNodesDeleted.execute(items);
   }
 
-  override delete(key: string): void;
-  override delete(key: ResourceKeyList<string>): void;
-  override delete(key: ResourceKeySimple<string>): void;
-  override delete(key: ResourceKeySimple<string>): void {
-    const items = resourceKeyList(this.getNestedChildren(key));
-
+  private evictBranches(items: ResourceKeyList<string>): void {
     if (items.length === 0) {
       return;
     }
 
-    super.delete(items);
-    this.navNodeInfoResource.delete(items.exclude(key));
-  }
+    const directory = this.listingDirectory;
+    const selections = directory && this.detailSelections.get(directory);
 
-  async preloadParents(nodeId: string): Promise<boolean> {
-    if (!this.navNodeInfoResource.has(nodeId) && nodeId !== ROOT_NODE_PATH) {
-      await this.navNodeInfoResource.loadNodeParents(nodeId);
+    for (const path of items) {
+      directory?.release(path);
+      selections?.delete(path);
     }
 
-    const parents = this.navNodeInfoResource.getParents(nodeId);
-
-    return await this.preloadNodeParents(parents, nodeId);
-  }
-
-  protected override async preLoadData(key: ResourceKey<string>, contexts: IExecutionContext<ResourceKey<string>>): Promise<void> {
-    await ResourceKeyUtils.forEachAsync(key, async nodeId => {
-      if (isResourceAlias(nodeId)) {
-        return;
-      }
-
-      const preloaded = await this.preloadParents(nodeId);
-      const parents = this.navNodeInfoResource.getParents(nodeId);
-
-      if (!preloaded) {
-        const cause = new DetailsError(`Entity not found:\n"${nodeId}"\nPath:\n${parents.map(parent => `"${parent}"`).join('\n')}`);
-        const error = new ResourceError(this, key, 'Entity not found', { cause });
-        ExecutorInterrupter.interrupt(contexts);
-        throw this.markError(error, key);
-      }
-    });
-  }
-
-  protected async loader(originalKey: ResourceKey<string>): Promise<Map<string, string[]>> {
-    const { isPageListKey, pageTargetKey, offset, limit } = getOffsetPageKeyInfo(this, originalKey, undefined, this.childrenLimit);
-    const allKey = this.aliases.isAlias(originalKey, CachedMapAllKey);
-
-    if (allKey) {
-      throw new Error('Loading all nodes is prohibited');
-    }
-
-    const values: NavNodeChildrenQuery[] = [];
-    const pages: Parameters<typeof this.offsetPagination.setPage>[] = [];
-
-    await ResourceKeyUtils.forEachAsync(originalKey, async key => {
-      const nodeId = pageTargetKey ?? key;
-      const navNodeChildren = await this.loadNodeChildren(nodeId, offset, limit);
-      values.push(navNodeChildren);
-
-      pages.push([
-        isPageListKey
-          ? CachedResourceOffsetPageListKey(offset, navNodeChildren.navNodeChildren.length).setParent(CachedResourceOffsetPageTargetKey(nodeId))
-          : CachedResourceOffsetPageKey(offset, navNodeChildren.navNodeChildren.length).setParent(CachedResourceOffsetPageTargetKey(nodeId)),
-        navNodeChildren.navNodeChildren.map(node => node.uri),
-        navNodeChildren.navNodeChildren.length === limit,
-      ]);
-    });
-
-    runInAction(() => {
-      this.setNavObject(values, offset, limit);
-
-      for (const pageArgs of pages) {
-        this.offsetPagination.setPage(...pageArgs);
-      }
-    });
-
-    return this.data;
+    this.onItemDelete.execute(items);
   }
 
   getNestedChildren(navNode: ResourceKeySimple<string>): string[] {
-    const nestedChildren: string[] = [];
-    let prevChildren: string[];
+    const links = new Map<string, string[]>();
 
-    if (isResourceKeyList(navNode)) {
-      prevChildren = navNode.concat();
-    } else {
-      prevChildren = [navNode, ...(this.get(navNode) || [])];
-    }
+    const session = this.effects.applicationIfInitialized?.current;
+    const state = session?.active ? session.registry.get(navigationBindings)?.state : undefined;
+    const entities = state && session?.registry.get(state.snapshot).entities;
 
-    nestedChildren.push(...prevChildren);
+    for (const entity of Object.values(entities ?? {})) {
+      const parent = entity.parent?.value?.uri;
 
-    while (prevChildren.length) {
-      const nodeKey = prevChildren.shift()!;
-      const children = this.get(nodeKey) || [];
-      prevChildren.push(...children);
-      nestedChildren.push(...children);
-    }
-
-    return nestedChildren;
-  }
-
-  private setNavObject(data: NavNodeChildrenQuery | NavNodeChildrenQuery[], offset: number, limit: number): void {
-    if (Array.isArray(data)) {
-      if (data.length === 0) {
-        return;
+      if (parent !== undefined) {
+        const children = links.get(parent) ?? [];
+        children.push(entity.ref.uri);
+        links.set(parent, children);
       }
+    }
 
-      for (const node of data) {
-        const metadata = this.metadata.get(node.parentPath);
+    const paths = new Set(ResourceKeyUtils.toArray(navNode));
 
-        this.setDetails(resourceKeyList([node.navNodeInfo.uri, ...node.navNodeChildren.map(node => node.uri)]), metadata.withDetails);
+    for (const path of paths) {
+      for (const child of links.get(path) ?? []) {
+        paths.add(child);
       }
-
-      this.navNodeInfoResource.set(
-        resourceKeyList([...data.map(data => data.parentPath), ...data.map(data => data.navNodeChildren.map(node => node.uri)).flat()]),
-        [
-          ...data.map(data => this.navNodeInfoResource.navNodeInfoToNavNode(data.navNodeInfo)).flat(),
-          ...data.map(data => data.navNodeChildren.map(node => this.navNodeInfoResource.navNodeInfoToNavNode(node, data.parentPath))).flat(),
-        ],
-      );
-
-      this.set(
-        resourceKeyList(data.map(data => data.parentPath)),
-        data.map(data => this.insertSlice(data, offset, limit)),
-      );
-    } else {
-      const metadata = this.metadata.get(data.parentPath);
-
-      this.setDetails(resourceKeyList([data.navNodeInfo.uri, ...data.navNodeChildren.map(node => node.uri)]), metadata.withDetails);
-
-      this.navNodeInfoResource.set(resourceKeyList([data.parentPath, ...data.navNodeChildren.map(node => node.uri)]), [
-        this.navNodeInfoResource.navNodeInfoToNavNode(data.navNodeInfo),
-        ...data.navNodeChildren.map(node => this.navNodeInfoResource.navNodeInfoToNavNode(node, data.parentPath)),
-      ]);
-
-      this.set(data.parentPath, this.insertSlice(data, offset, limit));
-    }
-  }
-
-  private insertSlice(data: NavNodeChildrenQuery, offset: number, limit: number): string[] {
-    let children = [...(this.get(data.parentPath) || [])];
-
-    children.splice(offset, limit, ...data.navNodeChildren.map(node => node.uri));
-
-    if (data.navNodeChildren.length < limit) {
-      children.splice(offset + data.navNodeChildren.length, children.length - offset - data.navNodeChildren.length);
     }
 
-    children = children.filter((value, index, self) => self.indexOf(value) === index);
-
-    return children;
+    return [...paths];
   }
+}
 
-  private async loadNodeChildren(parentPath: string, offset: number, limit: number): Promise<NavNodeChildrenQuery> {
-    const metadata = this.metadata.get(parentPath);
-    const { navNodeChildren, navNodeInfo } = await this.graphQLService.sdk.navNodeChildren({
-      parentPath,
-      offset,
-      limit,
-      withDetails: metadata.withDetails,
-      withFilters: false,
-    });
+function resolveCommandNode(navigation: NavigationBindings, uri: string) {
+  const exactRoot = uri === navigation.root?.uri ? navigation.root : navigation.providerRootFor(uri);
 
-    return { navNodeChildren, navNodeInfo, parentPath };
-  }
-
-  protected override getDefaultMetadata(key: string, metadata: MetadataMap<string, INodeMetadata>): INodeMetadata {
-    return Object.assign(super.getDefaultMetadata(key, metadata), {
-      withDetails: false,
-    });
-  }
-
-  protected validateKey(key: string): boolean {
-    return typeof key === 'string';
-  }
+  return exactRoot?.uri === uri ? Effect.succeed(exactRoot) : navigation.state.resolveUri(uri, { withDetails: false, withFilters: false });
 }

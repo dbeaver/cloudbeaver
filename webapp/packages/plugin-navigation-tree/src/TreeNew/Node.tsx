@@ -30,7 +30,7 @@ export const Node: NodeComponent = observer(function Node({ nodeId, offsetHeight
   const dnd = useNodeDnD(nodeId);
 
   const isNodeLeaf = getComputed(() => data.getNode(nodeId).leaf);
-  const isValidDropTarget = getComputed(() => dnd.state.isOverCurrent && dnd.state.canDrop);
+  const isValidDropTarget = dnd.state.isOverCurrent && dnd.state.canDrop;
   const shouldAutoExpand = useStateDelay(isValidDropTarget, 600);
 
   useEffect(() => {

@@ -11,16 +11,14 @@ import {
   ColoredContainer,
   Group,
   GroupTitle,
+  Loader,
   ObjectPropertyInfoForm,
   TextPlaceholder,
   useObjectPropertyCategories,
-  useResource,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { DBObjectResource, NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
-import { resourceKeyList } from '@cloudbeaver/core-resource';
 import type { IObjectPropertyInfo } from '@cloudbeaver/core-sdk';
+import { useDatabaseObjectInfo } from '@cloudbeaver/plugin-navigation-tree';
 
 interface Props {
   objectId: string;
@@ -30,16 +28,12 @@ const emptyArray: IObjectPropertyInfo[] = [];
 
 export const ObjectProperties = observer<Props>(function ObjectProperties({ objectId }) {
   const translate = useTranslate();
-  const navNodeInfoResource = useService(NavNodeInfoResource);
-  const dbObject = useResource(ObjectProperties, DBObjectResource, objectId, {
-    freeze: navNodeInfoResource.isOutdated(resourceKeyList(navNodeInfoResource.getParents(objectId))),
-  });
-
-  const { categories, isUncategorizedExists } = useObjectPropertyCategories(dbObject.data?.object?.properties ?? emptyArray);
-  const properties = dbObject.data?.object?.properties;
+  const { dbObject, loader } = useDatabaseObjectInfo(objectId);
+  const properties = dbObject?.object?.properties;
+  const { categories, isUncategorizedExists } = useObjectPropertyCategories(properties ?? emptyArray);
 
   return (
-    <>
+    <Loader loader={false} state={loader}>
       {!properties || properties.length === 0 ? (
         <TextPlaceholder>{translate('plugin_object_viewer_table_no_items')}</TextPlaceholder>
       ) : (
@@ -57,6 +51,6 @@ export const ObjectProperties = observer<Props>(function ObjectProperties({ obje
           ))}
         </ColoredContainer>
       )}
-    </>
+    </Loader>
   );
 });

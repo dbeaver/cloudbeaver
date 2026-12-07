@@ -66,7 +66,14 @@ export class NavigationTreeFiltersBootstrap extends Bootstrap {
             },
             {
               onSelect: async () => {
-                await this.commonDialogService.open(NavigationTreeFiltersDialog, { node });
+                try {
+                  await this.commonDialogService.open(NavigationTreeFiltersDialog, { node, editor: this.navTreeResource.captureFilter(node.uri) });
+                } catch (exception: unknown) {
+                  this.notificationService.logException(
+                    exception instanceof Error ? exception : new Error(String(exception)),
+                    'plugin_navigation_tree_filters_submit_fail',
+                  );
+                }
               },
             },
           ),

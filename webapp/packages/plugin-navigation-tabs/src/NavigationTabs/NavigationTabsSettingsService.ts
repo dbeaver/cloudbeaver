@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -35,6 +35,17 @@ export class NavigationTabsSettingsService {
     private readonly settingsManagerService: SettingsManagerService,
   ) {
     this.settings = this.settingsProviderService.createSettings(settings);
+  }
+
+  subscribeMultipleRows(listener: () => void): () => void {
+    const { onResolversChange } = this.settingsProviderService.settingsResolver;
+    this.settings.onChange.addHandler(listener);
+    onResolversChange.addHandler(listener);
+
+    return () => {
+      this.settings.onChange.removeHandler(listener);
+      onResolversChange.removeHandler(listener);
+    };
   }
 
   registerSettingsUI() {

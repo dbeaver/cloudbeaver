@@ -7,17 +7,13 @@
  */
 
 import { Select, FieldCheckbox, InputField, Textarea, useTranslate, useFormCustomInputValidation } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import {
-  ESettingsValueType,
-  SettingsProviderService,
-  type ISettingDescription,
-  type IEditableSettingsSource,
-  type ISettingsResolverSource,
-} from '@cloudbeaver/core-settings';
+import { ProductSettingsSource } from '@cloudbeaver/core-root';
+import { ESettingsValueType, type ISettingDescription, type IEditableSettingsSource, type ISettingsResolverSource } from '@cloudbeaver/core-settings';
 import { schemaValidationError } from '@cloudbeaver/core-utils';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 import { observer } from 'mobx-react-lite';
+import { useContext } from 'react';
+import { SettingsSchemaContext } from './SettingsCatalogBinding.js';
 
 interface Props {
   resolver: ISettingsResolverSource;
@@ -26,25 +22,47 @@ interface Props {
 }
 
 export const SettingField = observer<Props>(function SettingField({ resolver, setting, source }) {
-  const settingsProviderService = useService(SettingsProviderService);
+  const schemaSource = useContext(SettingsSchemaContext);
   const translate = useTranslate();
+  const { ref: customValidation } = useFormCustomInputValidation(value => {
+    const shape = schemaSource?.schema.shape;
+
+    if (!shape || !(setting.key in shape)) {
+      return null;
+    }
+
+    const result = shape[setting.key].safeParse(value);
+
+    if (result.success) {
+      return null;
+    }
+
+    return schemaValidationError(result.error, { prefix: null }).toString();
+  });
+
+  if (!schemaSource) {
+    throw new Error('Settings schema is not bound to the panel');
+  }
 
   const name = translate(setting.name);
   const description = translate(setting.description);
-  const disabled = false;
-  // TODO: need to figure out how to ignore user scope settings during configuring admin settings
-  //       probably we can use layers to skip some layers when checking settings
-  // const readOnly = settingsResolverService.isReadOnly(setting.key, source) ?? false;
-  const readOnly = false;
+
+  function isReadOnly() {
+    return source instanceof ProductSettingsSource && source.isReadOnly(setting.key);
+  }
+
+  const readOnly = isReadOnly();
 
   let value = source.getEditedValue(setting.key);
 
-  if (readOnly || !isNotNullDefined(value)) {
+  if (!isNotNullDefined(value)) {
     value = resolver.getEditedValue(setting.key);
   }
 
-  if (setting.key in settingsProviderService.schema.shape) {
-    const schema = settingsProviderService.schema.shape[setting.key];
+  const shape = schemaSource.schema.shape;
+
+  if (setting.key in shape) {
+    const schema = shape[setting.key];
 
     if (!isNotNullDefined(value)) {
       const result = schema.safeParse(undefined);
@@ -57,37 +75,14 @@ export const SettingField = observer<Props>(function SettingField({ resolver, se
 
   value = value ?? '';
 
-  const { ref: customValidation } = useFormCustomInputValidation(value => {
-    if (!(setting.key in settingsProviderService.schema.shape)) {
-      return null;
-    }
-
-    const result = settingsProviderService.schema.shape[setting.key].safeParse(value);
-
-    if (result.success) {
-      return null;
-    }
-
-    return schemaValidationError(result.error, { prefix: null }).toString();
-  });
-
   function handleChange(value: any) {
-    source.setValue(setting.key, value);
+    if (!isReadOnly()) {
+      source.setValue(setting.key, value);
+    }
   }
 
   if (setting.type === ESettingsValueType.Checkbox) {
-    return (
-      <FieldCheckbox
-        checked={value}
-        label={name}
-        title={name}
-        caption={description}
-        disabled={disabled}
-        readOnly={readOnly}
-        groupGap
-        onChange={handleChange}
-      />
-    );
+    return <FieldCheckbox checked={value} label={name} title={name} caption={description} readOnly={readOnly} groupGap onChange={handleChange} />;
   }
 
   if (setting.type === ESettingsValueType.Select) {
@@ -99,7 +94,6 @@ export const SettingField = observer<Props>(function SettingField({ resolver, se
         valueSelector={value => value.name}
         value={value}
         title={name}
-        disabled={disabled}
         readOnly={readOnly}
         description={description}
         small
@@ -112,7 +106,7 @@ export const SettingField = observer<Props>(function SettingField({ resolver, se
 
   if (setting.type === ESettingsValueType.Textarea) {
     return (
-      <Textarea title={value} labelTooltip={description} value={value} disabled={disabled} readOnly={readOnly} onChange={handleChange}>
+      <Textarea title={value} labelTooltip={description} value={value} readOnly={readOnly} onChange={handleChange}>
         {name}
       </Textarea>
     );
@@ -126,7 +120,7 @@ export const SettingField = observer<Props>(function SettingField({ resolver, se
       labelTooltip={description}
       value={value}
       description={description}
-      readOnly={readOnly || disabled}
+      readOnly={readOnly}
       small
       onChange={handleChange}
     >

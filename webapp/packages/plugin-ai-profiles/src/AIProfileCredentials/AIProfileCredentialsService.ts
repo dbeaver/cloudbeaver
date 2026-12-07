@@ -44,7 +44,7 @@ export class AIProfileCredentialsService {
     }
   }
 
-  isSupported(properties: ReadonlyArray<{ id?: string; features: readonly string[] }>): boolean {
+  isSupported(properties: ReadonlyArray<{ id?: string | null; features: readonly string[] }>): boolean {
     return properties.some(property => property.id === 'token' && property.features.includes('password'));
   }
 

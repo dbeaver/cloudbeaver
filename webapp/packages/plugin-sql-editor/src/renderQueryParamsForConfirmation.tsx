@@ -6,13 +6,13 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { IconOrImage, PropertiesTable, useResource, useTranslate } from '@cloudbeaver/core-blocks';
+import { IconOrImage, PropertiesTable, useTranslate } from '@cloudbeaver/core-blocks';
 import { SQLCodeEditor, useSqlDialectExtension } from '@cloudbeaver/plugin-sql-editor-codemirror';
 import { useCodemirrorExtensions } from '@cloudbeaver/plugin-codemirror6';
 import { observer } from 'mobx-react-lite';
 import { useService } from '@cloudbeaver/core-di';
 import { SqlEditorSettingsService } from './SqlEditorSettingsService.js';
-import { ConnectionDialectResource, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
+import { type IConnectionInfoParams, useConnectionDialect } from '@cloudbeaver/core-connections';
 
 const REGEXP_META_CHARS_PATTERN = /[.*+?^${}()|[\]\\]/g;
 
@@ -53,8 +53,8 @@ const RenderParametersForm = observer(function RenderParametersForm({
   orderedParameters: string[];
 }) {
   const sqlEditorSettingsService = useService(SqlEditorSettingsService);
-  const connectionDialectResource = useResource(RenderParametersForm, ConnectionDialectResource, connectionKey);
-  const sqlDialect = useSqlDialectExtension(connectionDialectResource.data);
+  const dialect = useConnectionDialect(connectionKey);
+  const sqlDialect = useSqlDialectExtension(dialect);
   const extensions = useCodemirrorExtensions();
   const translate = useTranslate();
 

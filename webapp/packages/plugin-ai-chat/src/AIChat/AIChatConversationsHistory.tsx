@@ -9,20 +9,15 @@
 import { observer } from 'mobx-react-lite';
 
 import { Menu, MenuProvider, MenuItem, MenuButton, MenuGroup, MenuGroupLabel } from '@dbeaver/ui-kit';
-import { isNotNullDefined } from '@dbeaver/js-helpers';
-import { ActionIconButton, ConfirmationDialogDelete, useResource, useTranslate } from '@cloudbeaver/core-blocks';
+import { ActionIconButton, ConfirmationDialogDelete, useTranslate } from '@cloudbeaver/core-blocks';
 import type { TLocalizationToken } from '@cloudbeaver/core-localization';
 import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import type { IConnectionInfoParams } from '@cloudbeaver/core-connections';
 
 import { AIChatConversationsService } from './AIChatConversation/AIChatConversationsService.js';
-import {
-  AIChatConversationsResource,
-  ChatConversationConnectionKey,
-  compareConversations,
-  type AIChatConversationInfo,
-} from './AIChatConversation/AIChatConversationsResource.js';
+import { compareConversations, type AIChatConversationInfo } from './AIChatConversation/AIChatConversationsResource.js';
+import { useConversationHistory } from './AIChatConversation/useConversationMetadata.js';
 import { AIChatConversationType } from './AIChatConversation/AIChatConversationType.js';
 
 interface Props {
@@ -42,26 +37,21 @@ export const AIChatConversationsHistory = observer<Props>(function AIChatConvers
   const aiChatConversationsService = useService(AIChatConversationsService);
   const commonDialogService = useService(CommonDialogService);
 
-  const aiChatConversationsResource = useResource(
-    AIChatConversationsHistory,
-    AIChatConversationsResource,
-    ChatConversationConnectionKey(currentConnectionKey),
-  );
-
-  const conversations = aiChatConversationsResource.data.filter(isNotNullDefined).sort(compareConversations);
+  const conversations = useConversationHistory(currentConnectionKey).sort(compareConversations);
 
   function selectConversation(conversationId: string): void {
     aiChatConversationsService.selectConversation(conversationId);
   }
 
   async function deleteConversation(conversation: AIChatConversationInfo) {
+    const current = aiChatConversationsService.captureOwner();
     const { status } = await commonDialogService.open(ConfirmationDialogDelete, {
       title: 'ui_data_delete_confirmation',
       message: translate('ui_delete_confirmation_message', undefined, { item: `"${conversation.caption}"` }),
       confirmActionText: 'ui_delete',
     });
 
-    if (status === DialogueStateResult.Rejected) {
+    if (status === DialogueStateResult.Rejected || !current()) {
       return;
     }
 

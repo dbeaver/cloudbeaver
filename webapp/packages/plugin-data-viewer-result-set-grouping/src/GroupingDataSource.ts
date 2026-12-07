@@ -10,7 +10,7 @@ import type { IServiceProvider } from '@cloudbeaver/core-di';
 import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { AsyncTaskInfoEventHandler, AsyncTaskInfoService } from '@cloudbeaver/core-root';
 import { type AsyncTaskInfo, GraphQLService } from '@cloudbeaver/core-sdk';
-import { DatabaseDataFeature } from '@cloudbeaver/plugin-data-viewer';
+import { type CreateDatabaseDataActions, DatabaseDataFeature, type IDatabaseResultSet } from '@cloudbeaver/plugin-data-viewer';
 import { type IDataQueryOptions, QueryDataSource } from '@cloudbeaver/plugin-sql-editor';
 
 export interface IDataGroupingOptions extends IDataQueryOptions {
@@ -28,8 +28,9 @@ export class GroupingDataSource extends QueryDataSource<IDataGroupingOptions> {
     asyncTaskInfoEventHandler: AsyncTaskInfoEventHandler,
     graphQLService: GraphQLService,
     asyncTaskInfoService: AsyncTaskInfoService,
+    createActions?: CreateDatabaseDataActions<IDataGroupingOptions, IDatabaseResultSet>,
   ) {
-    super(serviceProvider, commonDialogService, asyncTaskInfoEventHandler, graphQLService, asyncTaskInfoService);
+    super(serviceProvider, commonDialogService, asyncTaskInfoEventHandler, graphQLService, asyncTaskInfoService, createActions);
     this.setFeature(DatabaseDataFeature.Grouping);
   }
 

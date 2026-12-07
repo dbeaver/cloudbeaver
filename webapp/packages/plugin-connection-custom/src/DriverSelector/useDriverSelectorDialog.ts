@@ -1,19 +1,17 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, computed, observable } from 'mobx';
+import { useCallback, useMemo } from 'react';
 
-import { useObservableRef, usePermission, useResource } from '@cloudbeaver/core-blocks';
-import { ConnectionsManagerService, DBDriverResource } from '@cloudbeaver/core-connections';
-import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
+import { usePermission } from '@cloudbeaver/core-blocks';
+import { compareDrivers, type ConnectionsManagerService, useDriverCatalogList } from '@cloudbeaver/core-connections';
+import type { NotificationService } from '@cloudbeaver/core-events';
 import { EAdminPermission } from '@cloudbeaver/core-root';
-import { PublicConnectionFormService } from '@cloudbeaver/plugin-connections';
+import type { PublicConnectionFormService } from '@cloudbeaver/plugin-connections';
 
 import type { IDriver } from './Driver.js';
 
@@ -22,50 +20,54 @@ interface State {
   select(driverId: string): Promise<void>;
 }
 
+export interface IDriverSelectorDialogDependencies {
+  readonly notificationService: Pick<NotificationService, 'logError'>;
+  readonly connectionsManagerService: Pick<ConnectionsManagerService, 'createConnectionProjects'>;
+  readonly publicConnectionFormService: Pick<PublicConnectionFormService, 'open'>;
+}
+
 interface DriverSelectorDialogArgs {
   onSelect?: () => void;
   projectId: string | undefined;
   folderPath: string | undefined;
+  dependencies: IDriverSelectorDialogDependencies;
 }
 
-export function useDriverSelectorDialog({ onSelect, projectId, folderPath }: DriverSelectorDialogArgs) {
+export function useDriverSelectorDialog({ onSelect, projectId, folderPath, dependencies }: DriverSelectorDialogArgs): State {
   const isAdmin = usePermission(EAdminPermission.admin);
-  const notificationService = useService(NotificationService);
-  const connectionsManagerService = useService(ConnectionsManagerService);
-  const publicConnectionFormService = useService(PublicConnectionFormService);
-  const dbDriverResource = useResource(useDriverSelectorDialog, DBDriverResource, CachedMapAllKey);
-
-  const state: State = useObservableRef(
-    () => ({
-      get drivers() {
-        return this.dbDriverResource.resource.enabledDrivers.filter(driver => {
-          if (this.isAdmin) {
-            return true;
-          }
-
-          return driver.driverInstalled;
-        });
-      },
-      async select(driverId: string) {
-        const projects = this.connectionsManagerService.createConnectionProjects;
-        const drivers = this.drivers.map(driver => driver.id);
-
-        if (projects.length === 0) {
-          this.notificationService.logError({ title: 'core_projects_no_default_project' });
-          return;
-        }
-
-        const selectedProjectId = projects.find(project => project.id === projectId)?.id || projects[0]!.id;
-        const state = await this.publicConnectionFormService.open(selectedProjectId, { driverId, folder: folderPath }, drivers);
-
-        if (state) {
-          onSelect?.();
-        }
-      },
-    }),
-    { select: action.bound, drivers: computed, dbDriverResource: observable.ref },
-    { notificationService, connectionsManagerService, publicConnectionFormService, dbDriverResource, isAdmin },
+  const { notificationService, connectionsManagerService, publicConnectionFormService } = dependencies;
+  const catalog = useDriverCatalogList();
+  const drivers = useMemo(
+    () => catalog.filter(driver => driver.enabled && (isAdmin || driver.driverInstalled)).sort(compareDrivers),
+    [catalog, isAdmin],
   );
 
-  return state;
+  const select = useCallback(
+    async (driverId: string) => {
+      const projects = connectionsManagerService.createConnectionProjects;
+
+      if (projects.length === 0) {
+        notificationService.logError({ title: 'core_projects_no_default_project' });
+        return;
+      }
+
+      if (!drivers.some(driver => driver.id === driverId)) {
+        return;
+      }
+
+      const selectedProjectId = projects.find(project => project.id === projectId)?.id || projects[0]!.id;
+      const state = await publicConnectionFormService.open(
+        selectedProjectId,
+        { driverId, folder: folderPath },
+        drivers.map(driver => driver.id),
+      );
+
+      if (state) {
+        onSelect?.();
+      }
+    },
+    [connectionsManagerService, drivers, folderPath, notificationService, onSelect, projectId, publicConnectionFormService],
+  );
+
+  return { drivers, select };
 }

@@ -8,7 +8,7 @@
 
 import './module.js';
 
-export { DATA_CONTEXT_SQL_EDITOR_TAB } from './DATA_CONTEXT_SQL_EDITOR_TAB.js';
+export { DATA_CONTEXT_SQL_EDITOR_TAB, DATA_CONTEXT_SQL_EDITOR_TAB_DATASOURCE } from './DATA_CONTEXT_SQL_EDITOR_TAB.js';
 export { ACTION_SQL_EDITOR_OPEN } from './ACTION_SQL_EDITOR_OPEN.js';
 
 export * from './isSQLEditorTab.js';

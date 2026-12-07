@@ -6,87 +6,83 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Bootstrap, ModuleRegistry, proxy, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import { SettingsManagerService, SettingsProviderService } from '@cloudbeaver/core-settings';
 import { NavNodeExtensionsService } from './NavTree/NavNodeExtensionsService.js';
-import { DBDriverResource } from './DBDriverResource.js';
-import { DatabaseAuthModelsResource } from './DatabaseAuthModelsResource.js';
-import { ContainerResource } from './ContainerResource.js';
-import { ConnectionToolsResource } from './ConnectionToolsResource.js';
+import { ConnectionContainers } from './Effect/compatibility/ConnectionContainers.js';
+import { ConnectionToolsMenu } from './Effect/compatibility/ConnectionToolsMenu.js';
+import { ConnectionReadDemand } from './Effect/compatibility/ConnectionReadDemand.js';
+import { ConnectionAdmission } from './Effect/compatibility/ConnectionAdmission.js';
+import { ConnectionNavigatorSettings } from './Effect/compatibility/ConnectionNavigatorSettings.js';
 import { ConnectionsSettingsService } from './ConnectionsSettingsService.js';
 import { ConnectionStateEventHandler } from './ConnectionStateEventHandler.js';
 import { ConnectionsManagerService } from './ConnectionsManagerService.js';
 import { ConnectionsLocaleService } from './ConnectionsLocaleService.js';
-import { ConnectionPublicSecretsResource } from './ConnectionPublicSecretsResource.js';
+import { ConnectionInfoCompatibilityBootstrap } from './ConnectionInfoCompatibilityBootstrap.js';
 import { ConnectionInfoResource } from './ConnectionInfoResource.js';
-import { ConnectionInfoProviderPropertiesResource } from './ConnectionInfoProviderPropertiesResource.js';
-import { ConnectionInfoPropertiesResource } from './ConnectionInfoPropertiesResource.js';
-import { ConnectionInfoOriginResource } from './ConnectionInfoOriginResource.js';
-import { ConnectionInfoOriginDetailsResource } from './ConnectionInfoOriginDetailsResource.js';
-import { ConnectionInfoNetworkHandlersResource } from './ConnectionInfoNetworkHandlersResource.js';
 import { ConnectionInfoExternalNetworkHandlersService } from './ConnectionInfoExternalNetworkHandlersService.js';
-import { ConnectionInfoAuthPropertiesResource } from './ConnectionInfoAuthPropertiesResource.js';
+import { ConnectionAuthProperties } from './Effect/compatibility/ConnectionAuthProperties.js';
 import { ConnectionInfoEventHandler } from './ConnectionInfoEventHandler.js';
-import { ConnectionInfoCustomOptionsResource } from './ConnectionInfoCustomOptionsResource.js';
-import { ConnectionFolderResource } from './ConnectionFolderResource.js';
+import { ConnectionFolderOperations } from './Effect/compatibility/ConnectionFolderOperations.js';
 import { ConnectionExecutionContextService } from './ConnectionExecutionContext/ConnectionExecutionContextService.js';
 import { ConnectionFolderEventHandler } from './ConnectionFolderEventHandler.js';
-import { ConnectionExecutionContextResource } from './ConnectionExecutionContext/ConnectionExecutionContextResource.js';
-import { ConnectionDialectResource } from './ConnectionDialectResource.js';
-import { DBDriverExpertSettingsResource } from './DBDriverExpertSettingsResource.js';
-import { ConnectionTypeService } from './ConnectionType/ConnectionTypeService.js';
-import { ConnectionTypeResource } from './ConnectionType/ConnectionTypeResource.js';
+import { ConnectionExecutionContexts } from './ConnectionExecutionContext/ConnectionExecutionContexts.js';
+import { ConnectionOrigins } from './Effect/compatibility/ConnectionOrigins.js';
+import { DriverCatalogBootstrap } from './Effect/compatibility/DriverCatalogBootstrap.js';
+import { DriverCatalogAdmissionBootstrap } from './Effect/compatibility/DriverCatalogAdmissionBootstrap.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/core-connections',
 
-  configure: serviceCollection => {
+  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
+    if (registerBootstrapSlot) {
+      serviceCollection
+        .addSingleton(ConnectionsLocaleService)
+        .addSingleton(DriverCatalogAdmissionBootstrap)
+        .addSingleton(ConnectionInfoCompatibilityBootstrap);
+
+      registerBootstrapSlot(provider => provider.getService(ConnectionsLocaleService));
+      registerBootstrapSlot(provider => provider.getService(DriverCatalogBootstrap));
+      registerBootstrapSlot(provider => provider.getService(DriverCatalogAdmissionBootstrap));
+      registerBootstrapSlot(provider => provider.getService(ConnectionInfoCompatibilityBootstrap));
+    } else {
+      serviceCollection
+        .addSingleton(Bootstrap, ConnectionsLocaleService)
+        .addSingleton(Bootstrap, proxy(DriverCatalogBootstrap))
+        .addSingleton(Bootstrap, DriverCatalogAdmissionBootstrap)
+        .addSingleton(Bootstrap, ConnectionInfoCompatibilityBootstrap);
+    }
+
     serviceCollection
-      .addSingleton(Bootstrap, ConnectionsLocaleService)
-      .addSingleton(Dependency, proxy(ConnectionsSettingsService))
-      .addSingleton(Dependency, proxy(ConnectionDialectResource))
-      .addSingleton(Dependency, proxy(DBDriverResource))
-      .addSingleton(Dependency, proxy(DatabaseAuthModelsResource))
-      .addSingleton(Dependency, proxy(ContainerResource))
-      .addSingleton(Dependency, proxy(ConnectionToolsResource))
-      .addSingleton(Dependency, proxy(ConnectionPublicSecretsResource))
-      .addSingleton(Dependency, proxy(ConnectionInfoResource))
-      .addSingleton(Dependency, proxy(ConnectionInfoProviderPropertiesResource))
-      .addSingleton(Dependency, proxy(ConnectionInfoPropertiesResource))
-      .addSingleton(Dependency, proxy(ConnectionInfoOriginResource))
-      .addSingleton(Dependency, proxy(ConnectionInfoOriginDetailsResource))
-      .addSingleton(Dependency, proxy(ConnectionInfoNetworkHandlersResource))
-      .addSingleton(Dependency, proxy(ConnectionInfoAuthPropertiesResource))
-      .addSingleton(Dependency, proxy(ConnectionInfoCustomOptionsResource))
-      .addSingleton(Dependency, proxy(ConnectionFolderResource))
-      .addSingleton(Dependency, proxy(ConnectionExecutionContextResource))
-      .addSingleton(Dependency, proxy(DBDriverExpertSettingsResource))
-      .addSingleton(Dependency, proxy(ConnectionTypeResource))
-      .addSingleton(ConnectionDialectResource)
+      .addSingleton(DriverCatalogBootstrap)
       .addSingleton(NavNodeExtensionsService)
-      .addSingleton(DBDriverResource)
-      .addSingleton(DBDriverExpertSettingsResource)
-      .addSingleton(DatabaseAuthModelsResource)
-      .addSingleton(ContainerResource)
-      .addSingleton(ConnectionToolsResource)
-      .addSingleton(ConnectionsSettingsService)
+      .addSingleton(ConnectionContainers)
+      .addSingleton(ConnectionToolsMenu)
+      .addSingleton(ConnectionReadDemand)
+      .addSingleton(ConnectionAdmission)
+      .addSingleton(ConnectionNavigatorSettings)
+      .addSingleton(ConnectionsSettingsService, provider => {
+        const service = new ConnectionsSettingsService(provider.getService(SettingsProviderService), provider.getService(SettingsManagerService));
+
+        try {
+          service.register();
+        } catch (error) {
+          service[Symbol.dispose]();
+          throw error;
+        }
+
+        return service;
+      })
       .addSingleton(ConnectionStateEventHandler)
       .addSingleton(ConnectionsManagerService)
-      .addSingleton(ConnectionPublicSecretsResource)
       .addSingleton(ConnectionInfoResource)
-      .addSingleton(ConnectionInfoProviderPropertiesResource)
-      .addSingleton(ConnectionInfoPropertiesResource)
-      .addSingleton(ConnectionInfoOriginResource)
-      .addSingleton(ConnectionInfoOriginDetailsResource)
-      .addSingleton(ConnectionInfoNetworkHandlersResource)
       .addSingleton(ConnectionInfoExternalNetworkHandlersService)
-      .addSingleton(ConnectionInfoAuthPropertiesResource)
+      .addSingleton(ConnectionAuthProperties)
       .addSingleton(ConnectionInfoEventHandler)
-      .addSingleton(ConnectionInfoCustomOptionsResource)
-      .addSingleton(ConnectionFolderResource)
+      .addSingleton(ConnectionFolderOperations)
       .addSingleton(ConnectionExecutionContextService)
       .addSingleton(ConnectionFolderEventHandler)
-      .addSingleton(ConnectionExecutionContextResource)
-      .addSingleton(ConnectionTypeResource)
-      .addSingleton(ConnectionTypeService);
+      .addSingleton(ConnectionOrigins)
+      .addSingleton(ConnectionExecutionContexts);
   },
 });

@@ -8,17 +8,18 @@
 
 import { useEffect } from 'react';
 
-import { useService } from '@cloudbeaver/core-di';
-
 import type { ISqlDataSource } from './SqlDataSource/ISqlDataSource.js';
-import { SqlEditorService } from './SqlEditorService.js';
+import { useSqlDataSourceOwner } from './SqlDataSource/SqlDataSourceContext.js';
+import { useObservedSqlExecutionContext } from './SqlDataSource/useSqlExecutionContext.js';
+import { useScopedSqlEditorService } from './SqlEditor/SqlEditorServiceContext.js';
 
-export function useDataSource(dataSource?: ISqlDataSource) {
-  const sqlEditorService = useService(SqlEditorService);
+export function useDataSource(dataSource?: ISqlDataSource): void {
+  const sqlEditorService = useScopedSqlEditorService();
+  const owner = useSqlDataSourceOwner();
 
   // TODO: getComputed skips update somehow ...
   const outdated = dataSource && (dataSource.isOutdated() || !dataSource.isLoaded()) && !dataSource.isLoading();
-  const executionContext = dataSource?.executionContext;
+  const handle = useObservedSqlExecutionContext(dataSource, owner)?.handle;
 
   useEffect(() => {
     if (!outdated) {
@@ -34,10 +35,10 @@ export function useDataSource(dataSource?: ISqlDataSource) {
 
   useEffect(
     () => () => {
-      if (executionContext?.id !== undefined && dataSource?.executionContext?.id !== executionContext.id) {
-        sqlEditorService.destroyContext({ id: executionContext.id, connectionId: '', projectId: '' });
+      if (handle && owner.getExecutionContext(dataSource)?.handle !== handle) {
+        void sqlEditorService.destroyContext(handle);
       }
     },
-    [executionContext?.id, dataSource],
+    [handle, dataSource, owner, sqlEditorService],
   );
 }

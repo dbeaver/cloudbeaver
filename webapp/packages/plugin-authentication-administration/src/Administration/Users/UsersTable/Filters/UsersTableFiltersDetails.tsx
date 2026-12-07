@@ -7,8 +7,7 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { AuthRolesResource } from '@cloudbeaver/core-authentication';
-import { Select, useResource, useTranslate } from '@cloudbeaver/core-blocks';
+import { Select, useAdminRoleList, useTranslate } from '@cloudbeaver/core-blocks';
 
 import { type IUserFilters, USER_ROLE_ALL, USER_STATUSES } from './useUsersTableFilters.js';
 
@@ -18,7 +17,8 @@ interface Props {
 
 export const UsersTableFiltersDetails = observer<Props>(function UsersTableFiltersDetails({ filters }) {
   const translate = useTranslate();
-  const authRolesResource = useResource(UsersTableFiltersDetails, AuthRolesResource, undefined);
+  const readRoles = useAdminRoleList('auth');
+  const roles = readRoles();
 
   return (
     <div className="tw:flex tw:gap-4">
@@ -32,8 +32,8 @@ export const UsersTableFiltersDetails = observer<Props>(function UsersTableFilte
       >
         {translate('authentication_user_status')}
       </Select>
-      {!!authRolesResource.data.length && (
-        <Select items={[...authRolesResource.data, USER_ROLE_ALL]} value={filters.role} className="tw:min-w-[172px]" onSelect={filters.setRole}>
+      {!!roles.length && (
+        <Select items={[...roles, USER_ROLE_ALL]} value={filters.role} className="tw:min-w-[172px]" onSelect={filters.setRole}>
           {translate('authentication_user_role')}
         </Select>
       )}

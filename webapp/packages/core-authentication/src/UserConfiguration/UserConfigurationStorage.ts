@@ -7,17 +7,17 @@
  */
 import { injectable } from '@cloudbeaver/core-di';
 
+import { UserConfigurationAccess } from '../Effect/compatibility/UserConfigurationAccess.js';
 import type { IUserDataStorage } from '../IUserDataStorage.js';
 import { LocalUserDataStorage } from '../LocalUserDataStorage.js';
 import { UserDataService } from '../UserDataService.js';
 import { UserInfoResource } from '../UserInfoResource.js';
-import { UserConfigurationResource } from './UserConfigurationResource.js';
 import { UserConfigurationStore } from './UserConfigurationStore.js';
 
-@injectable(() => [UserConfigurationResource, UserInfoResource, UserDataService, LocalUserDataStorage])
+@injectable(() => [UserConfigurationAccess, UserInfoResource, UserDataService, LocalUserDataStorage])
 export class UserConfigurationStorage implements IUserDataStorage<UserConfigurationStore> {
   constructor(
-    private readonly userConfigurationResource: UserConfigurationResource,
+    private readonly userConfigurationAccess: UserConfigurationAccess,
     private readonly userInfoResource: UserInfoResource,
     private readonly userDataService: UserDataService,
     private readonly localUserDataStorage: LocalUserDataStorage,
@@ -28,13 +28,6 @@ export class UserConfigurationStorage implements IUserDataStorage<UserConfigurat
   }
 
   createStore(getUserId: () => string): UserConfigurationStore {
-    return new UserConfigurationStore(
-      getUserId,
-      {
-        load: () => this.userConfigurationResource.load(),
-        save: data => this.userConfigurationResource.saveConfiguration(data),
-      },
-      this.userDataService.registerStorage(this.localUserDataStorage),
-    );
+    return new UserConfigurationStore(getUserId, this.userConfigurationAccess, this.userDataService.registerStorage(this.localUserDataStorage));
   }
 }

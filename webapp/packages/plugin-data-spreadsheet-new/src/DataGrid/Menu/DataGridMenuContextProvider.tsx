@@ -8,6 +8,8 @@
 import { observer } from 'mobx-react-lite';
 import { type PropsWithChildren, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 
+import type { IMenuData } from '@cloudbeaver/core-view';
+
 import { DataGridContext } from '../DataGridContext.js';
 import { TableMenuContext } from '../CellRenderer/TableMenuContext.js';
 import { CellMenu } from './CellMenu.js';
@@ -16,6 +18,7 @@ import { throttle } from '@cloudbeaver/core-utils';
 
 interface Props {
   menu: IDataGridMenu;
+  menuData: IMenuData;
 }
 
 interface ScrollPosition {
@@ -25,7 +28,7 @@ interface ScrollPosition {
 
 const ALLOWED_SCROLL_OFFSET_PX = 20;
 
-export const DataGridMenuContextProvider = observer<PropsWithChildren<Props>>(function DataGridMenuContextProvider({ menu, children }) {
+export const DataGridMenuContextProvider = observer<PropsWithChildren<Props>>(function DataGridMenuContextProvider({ menu, menuData, children }) {
   const gridContext = useContext(DataGridContext);
   const container = gridContext.getContainer();
   const containerPrevScrollPosition = useRef<ScrollPosition>({
@@ -70,7 +73,7 @@ export const DataGridMenuContextProvider = observer<PropsWithChildren<Props>>(fu
   return (
     <TableMenuContext.Provider value={menu}>
       {children}
-      <CellMenu menu={menu} />
+      <CellMenu menu={menu} menuData={menuData} />
     </TableMenuContext.Provider>
   );
 });

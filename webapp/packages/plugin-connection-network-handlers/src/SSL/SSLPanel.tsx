@@ -6,31 +6,40 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
+import type { FC } from 'react';
 
-import { useAutoLoad, useResource } from '@cloudbeaver/core-blocks';
-import { DBDriverResource } from '@cloudbeaver/core-connections';
-import { NetworkHandlerResource } from '@cloudbeaver/plugin-network-handlers';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
+import { useAutoLoad } from '@cloudbeaver/core-blocks';
+import { useDriverCatalogEntry } from '@cloudbeaver/core-connections';
+import { useNetworkHandlerCatalog } from '@cloudbeaver/plugin-network-handlers';
 import type { TabContainerTabComponent } from '@cloudbeaver/core-ui';
 
 import { getSSLDriverHandler } from './getSSLDriverHandler.js';
 import { SSL } from './SSL.js';
+import { SSLDescription } from './SSLDescription.js';
 import { getConnectionFormSSLPart } from './getConnectionFormSSLPart.js';
 import { getConnectionFormOptionsPart, type IConnectionFormProps } from '@cloudbeaver/plugin-connections';
 
-export const SSLPanel: TabContainerTabComponent<IConnectionFormProps> = observer(function SSLPanel(props) {
-  const networkHandlerResource = useResource(SSLPanel, NetworkHandlerResource, CachedMapAllKey);
-  const optionsPart = getConnectionFormOptionsPart(props.formState);
-  const dbDriverResource = useResource(SSLPanel, DBDriverResource, optionsPart.state.driverId ?? null);
+export function createSSLPanel(
+  Description: FC,
+  useLoadSSLPart = useAutoLoad,
+  SSLContent: typeof SSL = SSL,
+): TabContainerTabComponent<IConnectionFormProps> {
+  return observer<Parameters<TabContainerTabComponent<IConnectionFormProps>>[0]>(function SSLPanel(props) {
+    const handlers = useNetworkHandlerCatalog(false);
+    const optionsPart = getConnectionFormOptionsPart(props.formState);
+    const { driver } = useDriverCatalogEntry(optionsPart.state.driverId);
 
-  const handler = getSSLDriverHandler(networkHandlerResource.resource.values, dbDriverResource.data?.applicableNetworkHandlers ?? []);
-  const sslPart = getConnectionFormSSLPart(props.formState);
+    const handler = getSSLDriverHandler(handlers, driver?.applicableNetworkHandlers ?? []);
+    const sslPart = getConnectionFormSSLPart(props.formState);
 
-  useAutoLoad(SSLPanel, sslPart);
+    useLoadSSLPart(SSLPanel, sslPart);
 
-  if (!handler || !sslPart.state) {
-    return null;
-  }
+    if (!handler || !sslPart.state) {
+      return null;
+    }
 
-  return <SSL {...props} handler={handler} handlerState={sslPart.state} />;
-});
+    return <SSLContent {...props} handler={handler} handlerState={sslPart.state} descriptionSlot={<Description />} />;
+  });
+}
+
+export const SSLPanel = createSSLPanel(SSLDescription);

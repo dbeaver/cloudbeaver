@@ -1,33 +1,24 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
+import { useBoundShellAuthentication, useBoundShellMenuBinding, useBoundShellTheme } from '@cloudbeaver/core-app';
+import { useCurrentServiceProvider } from '@cloudbeaver/core-di';
 
-import { AppAuthService } from '@cloudbeaver/core-authentication';
-import { s, useS } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { MenuBar } from '@cloudbeaver/core-ui';
-import { useMenu } from '@cloudbeaver/core-view';
-import { TopMenuWrapperStyles } from '@cloudbeaver/plugin-top-app-bar';
+import { AdministrationMenuContent, BoundAdministrationMenuContent } from './AdministrationMenuContent.js';
 
-import { MENU_APP_ADMINISTRATION_ACTIONS } from './MENU_APP_ADMINISTRATION_ACTIONS.js';
+export function AdministrationMenu(): React.JSX.Element {
+  const provider = useCurrentServiceProvider();
+  const theme = useBoundShellTheme();
+  const authentication = useBoundShellAuthentication();
+  const menu = useBoundShellMenuBinding();
 
-export const AdministrationMenu = observer(function AdministrationMenu() {
-  const styles = useS(TopMenuWrapperStyles);
-  const menu = useMenu({ menu: MENU_APP_ADMINISTRATION_ACTIONS });
-  const { authenticated } = useService(AppAuthService);
-
-  if (!authenticated) {
-    return null;
-  }
-
-  return (
-    <div className={s(styles, { menuWrapper: true })}>
-      <MenuBar menu={menu} />
-    </div>
+  return theme && authentication && menu && menu.provider === provider ? (
+    <BoundAdministrationMenuContent theme={theme} authentication={authentication} menuBinding={menu} />
+  ) : (
+    <AdministrationMenuContent />
   );
-});
+}

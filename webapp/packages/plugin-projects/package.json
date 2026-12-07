@@ -26,7 +26,6 @@
     "@cloudbeaver/core-dialogs": "workspace:*",
     "@cloudbeaver/core-localization": "workspace:*",
     "@cloudbeaver/core-projects": "workspace:*",
-    "@cloudbeaver/core-resource": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
     "mobx": "^6",
     "mobx-react-lite": "^4",

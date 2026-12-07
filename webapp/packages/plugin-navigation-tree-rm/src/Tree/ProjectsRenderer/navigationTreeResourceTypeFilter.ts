@@ -5,15 +5,13 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import type { NavNode, NavNodeInfoResource, ProjectsNavNodeService } from '@cloudbeaver/core-navigation-tree';
+import type { NavNode, ProjectsNavNodeService } from '@cloudbeaver/core-navigation-tree';
 import { isResourceOfType, ProjectInfoResource } from '@cloudbeaver/core-projects';
-import { resourceKeyList } from '@cloudbeaver/core-resource';
 import { isRMResourceNode } from '@cloudbeaver/core-resource-manager';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 import type { IElementsTreeFilter } from '@cloudbeaver/plugin-navigation-tree';
 
 export function navigationTreeResourceTypeFilter(
-  navNodeInfoResource: NavNodeInfoResource,
   projectsNavNodeService: ProjectsNavNodeService,
   projectInfoResource: ProjectInfoResource,
   resourceTypeId?: string,
@@ -23,8 +21,8 @@ export function navigationTreeResourceTypeFilter(
       return children;
     }
 
-    const nodes = navNodeInfoResource
-      .get(resourceKeyList(children))
+    const nodes = children
+      .map(id => tree.getNode(id))
       .filter<NavNode>(isNotNullDefined)
       .filter(node => {
         if (isRMResourceNode(node)) {

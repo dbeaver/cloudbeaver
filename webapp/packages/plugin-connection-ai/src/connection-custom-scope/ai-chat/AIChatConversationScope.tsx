@@ -10,9 +10,9 @@ import { observer } from 'mobx-react-lite';
 import { useContext, useMemo } from 'react';
 
 import { MenuItemRadio, MenuGroup, MenuGroupLabel } from '@dbeaver/ui-kit';
-import { RadioIndicator, useResource, useTranslate } from '@cloudbeaver/core-blocks';
+import { RadioIndicator, useAutoLoad, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { ConnectionInfoResource, ConnectionsManagerService, ContainerResource } from '@cloudbeaver/core-connections';
+import { ConnectionInfoResource, ConnectionsManagerService, useConnectionContainers } from '@cloudbeaver/core-connections';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NodeManagerUtils } from '@cloudbeaver/core-navigation-tree';
 import { NotificationService } from '@cloudbeaver/core-events';
@@ -20,9 +20,8 @@ import { AiDatabaseScope } from '@cloudbeaver/core-sdk';
 
 import { AIChatConversationsService, AIChatContext, type IAIChatConversationMenuProps } from '@cloudbeaver/plugin-ai-chat';
 
-import { AIChatConversationScopeResource } from './AIChatConversationScopeResource.js';
+import { ConversationScope } from './ConversationScope.js';
 import { ConnectionInfoAiResource } from '../../ConnectionInfoAiResource.js';
-import { ConnectionInfoAiScopeResource } from '../../ConnectionInfoAiScopeResource.js';
 import { AiScopeDialog } from '../AiScopeDialogLazy.js';
 
 interface IScopeItem {
@@ -38,32 +37,48 @@ export const AIChatConversationScope = observer<IAIChatConversationMenuProps>(fu
   const connectionsManagerService = useService(ConnectionsManagerService);
   const connectionInfoResource = useService(ConnectionInfoResource);
   const connectionInfoAiResource = useService(ConnectionInfoAiResource);
-  const connectionInfoAiScopeResource = useService(ConnectionInfoAiScopeResource);
   const commonDialogService = useService(CommonDialogService);
   const aiChatConversationsService = useService(AIChatConversationsService);
-  const aiChatConversationScopeResource = useService(AIChatConversationScopeResource);
+  const conversationScope = useService(ConversationScope);
 
-  const { data: container } = useResource(AIChatConversationScope, ContainerResource, conversation.dataSourceId ?? null);
-  const { data: currentScope } = useResource(AIChatConversationScope, AIChatConversationScopeResource, conversation.id);
+  const container = useConnectionContainers(conversation.dataSourceId ?? null);
+  const edit = conversationScope.capture(conversation);
+  const currentScope = edit?.query.current;
+  useAutoLoad(AIChatConversationScope, edit ? [edit.loader] : [], true, false, true);
 
   async function selectScope(scope: AiDatabaseScope) {
-    if (!conversation.dataSourceId) {
-      throw new Error('Conversation data source is not defined');
+    const key = conversation.dataSourceId;
+
+    if (!key || !edit || !currentScope) {
+      return;
     }
 
     try {
+      const access = connectionInfoAiResource.require(key);
+      const current = () => access.current() && edit.current() && aiChatConversationsService.currentConversationId === conversation.id;
+      const connectionEvidence = await connectionInfoResource.readConnectionSummary(key);
+      const admitted = () => current() && connectionEvidence.isCurrent() && connectionInfoResource.isConnected(key);
+
+      if (!admitted()) {
+        return;
+      }
+
       if (scope === AiDatabaseScope.Custom) {
-        const key = conversation.dataSourceId;
         const connection = await connectionsManagerService.requireConnection(key);
 
-        if (!connection) {
+        if (!connection || !admitted()) {
           return;
         }
 
-        const settings = await connectionInfoAiResource.refresh(key);
-        const allowedScope = settings.scope === AiDatabaseScope.Custom ? await connectionInfoAiScopeResource.load(key) : null;
+        const settings = await access.loadSettings(true);
+        const allowedScope = settings.value.scope === AiDatabaseScope.Custom ? await access.loadScope(true) : null;
+        const allowSelection = () =>
+          admitted() &&
+          settings.isCurrent() &&
+          access.settings.current === settings &&
+          (!allowedScope || (allowedScope.isCurrent() && access.scope.current === allowedScope));
 
-        if (!connectionInfoResource.isConnected(key)) {
+        if (!allowSelection()) {
           return;
         }
 
@@ -71,19 +86,17 @@ export const AIChatConversationScope = observer<IAIChatConversationMenuProps>(fu
           rootId: connection.nodePath ?? NodeManagerUtils.connectionIdToConnectionNodeId(key.projectId, key.connectionId),
           selectedIds: conversation.settings?.customObjectIds ?? [],
           title: 'plugin_ai_chat_scope_custom_dialog_title',
-          allowedIds: allowedScope ? (allowedScope.customObjectIds ?? []) : null,
+          allowedIds: allowedScope ? (allowedScope.value.customObjectIds?.slice() ?? []) : null,
         });
 
-        if (status !== DialogueStateResult.Resolved) {
+        if (status !== DialogueStateResult.Resolved || !result || !allowSelection()) {
           return;
         }
 
-        await aiChatConversationsService.updateConversation(conversation.id, {
-          settings: { customObjectIds: result },
-        });
+        await edit.save(scope, result, allowSelection);
+      } else {
+        await edit.save(scope, undefined, admitted);
       }
-
-      await aiChatConversationScopeResource.updateScope(conversation.id, scope);
     } catch (exception: any) {
       notificationService.logException(exception, 'plugin_ai_chat_scope_change_fail');
     }
@@ -113,7 +126,7 @@ export const AIChatConversationScope = observer<IAIChatConversationMenuProps>(fu
       <MenuGroupLabel>{translate('plugin_ai_chat_scope_change')}</MenuGroupLabel>
 
       {scopes.map(scope => {
-        const isCurrent = currentScope?.scope === scope.id;
+        const isCurrent = currentScope?.value === scope.id;
         const label = scope.label;
 
         return (
@@ -124,7 +137,7 @@ export const AIChatConversationScope = observer<IAIChatConversationMenuProps>(fu
             aria-label={label}
             title={label}
             checked={isCurrent}
-            disabled={disabled}
+            disabled={disabled || !currentScope}
             className="tw:min-h-7"
             hideOnClick={scope.id === AiDatabaseScope.Custom}
             onClick={() => selectScope(scope.id)}

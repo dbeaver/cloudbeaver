@@ -22,11 +22,11 @@ import {
   useMergeRefs,
   useS,
 } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
 import { EventContext, EventStopPropagationFlag } from '@cloudbeaver/core-events';
-import { EObjectFeature, type NavNode, NavNodeInfoResource, NavTreeResource, ROOT_NODE_PATH } from '@cloudbeaver/core-navigation-tree';
+import { EObjectFeature, type NavNode, ROOT_NODE_PATH } from '@cloudbeaver/core-navigation-tree';
 import { DNDScrollContainer } from '@cloudbeaver/core-ui';
 
+import { useNavigationNodes } from '../../NodesManager/useNavigationNodes.js';
 import { useNavTreeDropBox } from '../useNavTreeDropBox.js';
 import style from './ElementsTree.module.css';
 import { ElementsTreeContentLoader } from './ElementsTreeContentLoader.js';
@@ -78,7 +78,9 @@ export const ElementsTree = observer(
       settingsElements,
       className,
       getChildren,
+      getListing,
       loadChildren,
+      onBranchClosed,
       isGroup,
       beforeSelect,
       customSelect,
@@ -92,35 +94,32 @@ export const ElementsTree = observer(
     ref,
   ) {
     const styles = useS(style);
-    const navTreeResource = useService(NavTreeResource);
-    const navNodeInfoResource = useService(NavNodeInfoResource);
+    const nodes = useNavigationNodes();
     const [treeRootRef, setTreeRootRef] = useState<HTMLDivElement | null>(null);
     const folderExplorer = useElementsTreeFolderExplorer(baseRoot, settings);
     const root = folderExplorer.state.folder;
 
-    const limitFilter = useMemo(() => elementsTreeLimitFilter(navTreeResource), [navTreeResource]);
+    const nameFilter = useMemo(() => elementsTreeNameFilter(navNodeFilterCompare), [navNodeFilterCompare]);
 
-    const nameFilter = useMemo(
-      () => elementsTreeNameFilter(navTreeResource, navNodeInfoResource, navNodeFilterCompare),
-      [navTreeResource, navNodeInfoResource, navNodeFilterCompare],
-    );
-
-    const dndBox = useNavTreeDropBox(navNodeInfoResource.get(root));
+    const dndBox = useNavTreeDropBox(nodes.getNode(root));
     const dropOutside = useDropOutside(dndBox);
 
     const tree = useElementsTree({
       baseRoot,
       folderExplorer,
+      nodes,
       settings,
       root,
       disabled,
       localState,
       nodeInfoTransformers,
-      filters: [nameFilter, ...filters, limitFilter],
+      filters: [nameFilter, ...filters, elementsTreeLimitFilter],
       renderers: [...renderers, elementsTreeLimitRenderer],
       expandStateGetters,
       getChildren,
+      getListing,
       loadChildren,
+      onBranchClosed,
       isGroup,
       onFilter,
       beforeSelect,
@@ -148,18 +147,18 @@ export const ElementsTree = observer(
       [tree, folderExplorer, selectionTree, control, treeRootRef],
     );
 
-    const getName = useCallback((folder: string) => navNodeInfoResource.get(folder)?.name || 'Not found', [navNodeInfoResource]);
+    const getName = useCallback((folder: string) => nodes.getNode(folder)?.name || 'Not found', [nodes]);
 
     const canSkip = useCallback(
       (folder: string) => {
-        const features = navNodeInfoResource.get(folder)?.objectFeatures;
+        const features = nodes.getNode(folder)?.objectFeatures;
         return !(
           features?.includes(EObjectFeature.schema) ||
           features?.includes(EObjectFeature.catalog) ||
           features?.includes(EObjectFeature.dataSource)
         );
       },
-      [navNodeInfoResource],
+      [nodes],
     );
 
     function handleClick(event: React.MouseEvent<HTMLDivElement>) {
@@ -173,7 +172,7 @@ export const ElementsTree = observer(
     return (
       <>
         <ElementsTreeTools tree={tree} settingsElements={settingsElements} />
-        <DNDScrollContainer ref={treeMergedRef} className={s(styles, { treeBox: true })} isDragging={!!dndBox.state.context}>
+        <DNDScrollContainer ref={treeMergedRef} className={s(styles, { treeBox: true })} isDragging={dndBox.state.hasItem}>
           <ElementsTreeContext.Provider value={context}>
             <div className={s(styles, { box: true }, className)}>
               <FolderExplorer state={folderExplorer}>
@@ -186,7 +185,7 @@ export const ElementsTree = observer(
                     className={s(styles, {
                       dropOutside: true,
                       showDropOutside: dropOutside.showDropOutside,
-                      active: !!dropOutside.zoneActive,
+                      active: dropOutside.zoneActive,
                       bottom: dropOutside.bottom,
                     })}
                   >

@@ -23,9 +23,6 @@
       "path": "../core-localization"
     },
     {
-      "path": "../core-support"
-    },
-    {
       "path": "../core-version-update"
     },
     {
@@ -35,14 +32,6 @@
       "path": "../plugin-set-common"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["**/node_modules", "lib/**/*"]
 }

@@ -28,6 +28,8 @@ export interface IResource<
   readonly aliases: ResourceAliases<TKey>;
   readonly useTracker: ResourceUseTracker<TKey, TMetadata>;
   getName(): string;
+  readResourceValue(key: ResourceKey<TKey> | null): unknown;
+  isEqual(key: ResourceKey<TKey>, other: ResourceKey<TKey>): boolean;
 
   getException(param: ResourceKeyFlat<TKey>): Error | null;
   getException(param: ResourceKeyList<TKey>): Error[] | null;

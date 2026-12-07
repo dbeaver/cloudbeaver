@@ -9,7 +9,7 @@ import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { SqlResultSetGeneratorId, type SqlQueryGeneratorOptions, type SqlResultRow } from '@cloudbeaver/core-sdk';
-import { NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
+import { NavTreeResource } from '@cloudbeaver/core-navigation-tree';
 import { ActionService, MenuService, type IAction } from '@cloudbeaver/core-view';
 import {
   DATA_CONTEXT_DV_DDM,
@@ -23,6 +23,7 @@ import {
   IDatabaseDataResult,
   IDatabaseDataSelectAction,
   IDatabaseDataSource,
+  isDatabaseMenuLoading,
   isResultSetDataModel,
   ResultSetDataAction,
   type IDataContainerOptions,
@@ -40,7 +41,13 @@ import { ACTION_DATA_GRID_GENERATE_SQL_SELECT_MANY } from '../Actions/GenerateSQ
 import { ACTION_DATA_GRID_GENERATE_SQL_UPDATE } from '../Actions/GenerateSQL/ACTION_DATA_GRID_GENERATE_SQL_UPDATE.js';
 import { MENU_DATA_GRID_GENERATE_SQL } from './GenerateSQL/MENU_DATA_GRID_GENERATE_SQL.js';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { getDefaultQueryGeneratorOptions, SqlGenerationService, SqlGeneratorsResource, DDL_GENERATOR_ID } from '@cloudbeaver/plugin-sql-generator';
+import {
+  getDefaultQueryGeneratorOptions,
+  SqlGenerationRequests,
+  SqlGenerationService,
+  SqlGeneratorCatalog,
+  DDL_GENERATOR_ID,
+} from '@cloudbeaver/plugin-sql-generator';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 
 @injectable(() => [
@@ -48,9 +55,10 @@ import { isNotNullDefined } from '@dbeaver/js-helpers';
   MenuService,
   SqlGenerationService,
   NotificationService,
-  SqlGeneratorsResource,
+  SqlGeneratorCatalog,
+  SqlGenerationRequests,
   LocalizationService,
-  NavNodeInfoResource,
+  NavTreeResource,
 ])
 export class DataGridContextMenuGenerateSqlService {
   constructor(
@@ -58,9 +66,10 @@ export class DataGridContextMenuGenerateSqlService {
     private readonly menuService: MenuService,
     private readonly sqlGenerationService: SqlGenerationService,
     private readonly notificationService: NotificationService,
-    private readonly sqlGeneratorsResource: SqlGeneratorsResource,
+    private readonly sqlGeneratorCatalog: SqlGeneratorCatalog,
+    private readonly sqlGenerationRequests: SqlGenerationRequests,
     private readonly localizationService: LocalizationService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
+    private readonly navTreeResource: NavTreeResource,
   ) {}
 
   register(): void {
@@ -110,9 +119,15 @@ export class DataGridContextMenuGenerateSqlService {
       isDisabled: context => {
         const model = context.get(DATA_CONTEXT_DV_DDM)!;
 
-        return model.isLoading();
+        return isDatabaseMenuLoading(context, model);
       },
       handler: async (context, action) => {
+        const model = context.get(DATA_CONTEXT_DV_DDM)!;
+
+        if (model.isLoading()) {
+          return;
+        }
+
         if (action === ACTION_DATA_GRID_GENERATE_SQL_CREATE) {
           await this.openEntitySqlDialog(context);
           return;
@@ -220,7 +235,7 @@ export class DataGridContextMenuGenerateSqlService {
     }
 
     try {
-      const generators = await this.sqlGeneratorsResource.load({ nodeIds: [nodePathList] });
+      const generators = await this.sqlGeneratorCatalog.load([nodePathList]);
       const createGenerator = generators.find(g => g.id.toLowerCase().includes(DDL_GENERATOR_ID.toLowerCase()));
 
       if (!createGenerator) {
@@ -232,7 +247,7 @@ export class DataGridContextMenuGenerateSqlService {
         return;
       }
 
-      const query = await this.sqlGeneratorsResource.generateEntityQuery(createGenerator.id, nodePathList, getDefaultQueryGeneratorOptions());
+      const query = await this.sqlGenerationRequests.generateEntityQuery(createGenerator.id, nodePathList, getDefaultQueryGeneratorOptions());
 
       await this.sqlGenerationService.openDialog({
         query,
@@ -241,7 +256,7 @@ export class DataGridContextMenuGenerateSqlService {
         generatorId: createGenerator.id,
         generatorName: createGenerator.label,
         options: getDefaultQueryGeneratorOptions(),
-        regenerateQuery: genOptions => this.sqlGeneratorsResource.generateEntityQuery(createGenerator.id, nodePathList, genOptions),
+        regenerateQuery: genOptions => this.sqlGenerationRequests.generateEntityQuery(createGenerator.id, nodePathList, genOptions),
       });
     } catch (e: any) {
       this.notificationService.logException(e, 'data_grid_table_generate_sql_error_title');
@@ -265,7 +280,7 @@ export class DataGridContextMenuGenerateSqlService {
     rows: SqlResultRow[];
     options: SqlQueryGeneratorOptions;
   }): Promise<string> {
-    const query = await this.sqlGeneratorsResource.generateResultSetSql({
+    const query = await this.sqlGenerationRequests.generateResultSetSql({
       projectId,
       connectionId,
       contextId,
@@ -284,7 +299,7 @@ export class DataGridContextMenuGenerateSqlService {
 
   private getEntityNameFromNodePath(nodePath: string | undefined, fallbackName?: string | null): string | undefined {
     if (nodePath) {
-      const name = this.navNodeInfoResource.get(nodePath)?.name;
+      const name = this.navTreeResource.getNode(nodePath)?.name;
 
       if (name) {
         return name;

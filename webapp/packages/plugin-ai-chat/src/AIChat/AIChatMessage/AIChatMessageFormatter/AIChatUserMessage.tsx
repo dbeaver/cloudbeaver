@@ -39,7 +39,7 @@ export const AIChatUserMessage = observer<PropsWithChildren<Props>>(function AIC
 
     if (status === DialogueStateResult.Resolved) {
       try {
-        await aiChatMessageService.deleteMessage(message.conversationId, message.id);
+        await aiChatMessageService.deleteMessage(message.conversationId, message.id, message);
       } catch (exception: any) {
         notificationService.logException(exception, 'plugin_ai_chat_message_delete_fail');
       }

@@ -17,7 +17,7 @@ import {
   isRMResourceNode,
   NAV_NODE_TYPE_RM_FOLDER,
   NAV_NODE_TYPE_RM_RESOURCE,
-  RESOURCES_NODE_PATH,
+  resourceManagerNavigationUri,
   ResourceManagerResource,
 } from '@cloudbeaver/core-resource-manager';
 import { createPath, getPathParent } from '@cloudbeaver/core-utils';
@@ -193,7 +193,7 @@ export class NavTreeRMContextMenuBootstrap extends Bootstrap {
     const project = node.projectId ? this.projectInfoResource.get(node.projectId) : undefined;
     const root = project?.resourceTypes.some(type => {
       const root = this.resourceManagerService.getRootFolder(project, type.id);
-      return node.folder && root !== undefined && node.uri === createPath(RESOURCES_NODE_PATH, project.id, root);
+      return node.folder && root !== undefined && node.uri === resourceManagerNavigationUri(project.id, root);
     });
 
     return !root && !!node.features?.includes(ENodeFeature.canDelete) && !!getResourceKeyFromNodeId(node.uri);

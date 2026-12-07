@@ -16,7 +16,6 @@ import {
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { FEATURE_AI_ID, ServerConfigResource } from '@cloudbeaver/core-root';
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { getCachedDataResourceLoaderState } from '@cloudbeaver/core-resource';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { ServerConfigurationConfigurationService } from '@cloudbeaver/plugin-administration';
 import { FEATURE_GROUP_AI_ID } from '@cloudbeaver/plugin-ai';
@@ -72,7 +71,7 @@ export class AIAdministrationBootstrap extends Bootstrap {
       defaultSub: EAIAdministrationSub.Settings,
       getContentComponent: () => AIAdministrationPanel,
       getDrawerComponent: () => AIDrawerItem,
-      getLoader: () => getCachedDataResourceLoaderState(this.serverConfigResource, () => undefined),
+      getLoader: () => this.serverConfigResource.loaderState(),
       onActivate: this.aiSettingsService.create.bind(this.aiSettingsService),
       canDeActivate: async () => {
         const edited = this.aiSettingsService.formState?.isChanged;

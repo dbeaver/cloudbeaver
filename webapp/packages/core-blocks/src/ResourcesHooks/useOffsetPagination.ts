@@ -45,12 +45,16 @@ interface IOffsetPagination<TKey> {
 
 interface IOffsetPaginationPrivate<TKey extends ResourceKey<any>> extends IOffsetPagination<TKey> {
   offset: number;
-  resource: CachedMapResource<any, any, any, any>;
+  resource: PageableInventory;
   _key: ResourceKeyAlias<any, Readonly<ICachedResourceOffsetPageOptions>> | ResourceKeyListAlias<any, Readonly<ICachedResourceOffsetPageOptions>>;
   _target: TKey | undefined;
 }
 
-export function useOffsetPagination<TResource extends CachedMapResource<any, any, any, any>, TKey extends ResourceKey<any>>(
+type PageableInventory = Pick<CachedMapResource<any, any, any, any>, 'isOutdated' | 'markOutdated' | 'isIntersect'> & {
+  readonly offsetPagination: Pick<CachedMapResource<any, any, any, any>['offsetPagination'], 'getPageInfo' | 'hasNextPage'>;
+};
+
+export function useOffsetPagination<TResource extends PageableInventory, TKey extends ResourceKey<any>>(
   ctor: IServiceConstructor<TResource>,
   options?: IOptions<TKey>,
 ): IOffsetPagination<TKey> {

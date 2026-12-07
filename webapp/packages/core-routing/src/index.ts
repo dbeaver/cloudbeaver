@@ -7,6 +7,7 @@
  */
 
 import './module.js';
+export { BorrowedBrowserRouter, BrowserRouterOwner } from './BrowserRouterOwner.js';
 export * from './Screen/IScreen.js';
 export * from './Screen/ScreenService.js';
 export * from './RouterService.js';

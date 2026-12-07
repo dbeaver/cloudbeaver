@@ -31,9 +31,8 @@ export class PermissionsService {
   ) {}
 
   requirePublic<T>(resource: CachedResource<any, any, T, any, any>, map?: (param: void) => T): this {
-    resource.preloadResource(this.serverLicenseStatusResource, () => {}).before(ExecutorInterrupter.interrupter(() => this.publicDisabled));
-
-    this.serverLicenseStatusResource.outdateResource<T>(resource, map as any);
+    this.serverLicenseStatusResource.preload(resource).outdateResource(resource, map && (() => map(undefined)));
+    resource.before(ExecutorInterrupter.interrupter(() => this.publicDisabled));
 
     return this;
   }

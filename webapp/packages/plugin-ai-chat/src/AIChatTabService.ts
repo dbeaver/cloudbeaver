@@ -9,21 +9,20 @@
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { injectable } from '@cloudbeaver/core-di';
 import { SideBarPanelService } from '@cloudbeaver/core-ui';
-import { getCachedDataResourceLoaderState } from '@cloudbeaver/core-resource';
 
 import { AIChatService } from './AIChat/AIChatService.js';
-import { AIFunctionsResource } from './AIFunctionsResource.js';
+import { AIFunctionCatalog } from './AIFunctionCatalog.js';
 
 const AI_CHAT_TAB_ID = 'ai-chat-tab';
 
 const AIChatPanel = importLazyComponent(() => import('./AIChatPanel.js').then(m => m.AIChatPanel));
 
-@injectable(() => [SideBarPanelService, AIChatService, AIFunctionsResource])
+@injectable(() => [SideBarPanelService, AIChatService, AIFunctionCatalog])
 export class AIChatTabService {
   constructor(
     private readonly sideBarPanelService: SideBarPanelService,
     private readonly aiChatService: AIChatService,
-    private readonly aiFunctionsResource: AIFunctionsResource,
+    private readonly functions: AIFunctionCatalog,
   ) {}
 
   register(): void {
@@ -33,7 +32,7 @@ export class AIChatTabService {
       name: 'plugin_ai_chat_label',
       isHidden: () => !this.aiChatService.isActive,
       onClose: this.aiChatService.togglePanel,
-      getLoader: () => [getCachedDataResourceLoaderState(this.aiFunctionsResource, () => undefined)],
+      getLoader: () => [this.functions.loaderState()],
       panel: () => AIChatPanel,
     });
   }

@@ -11,7 +11,6 @@ import { type IServiceConstructor, useService } from '@cloudbeaver/core-di';
 import {
   CachedDataResource,
   type CachedDataResourceGetter,
-  CachedMapResource,
   type CachedMapResourceGetter,
   type CachedMapResourceListGetter,
   type CachedMapResourceValue,
@@ -19,9 +18,6 @@ import {
   type CachedResourceData,
   type CachedResourceKey,
   type IResource,
-  isResourceKeyList,
-  isResourceKeyListAlias,
-  Resource,
   type ResourceKey,
   ResourceKeyList,
   ResourceKeyListAlias,
@@ -102,26 +98,26 @@ export function useResource<
 ): TResult<TResource, TKeyArg, TIncludes>;
 
 export function useResource<
-  TResource extends Resource<any, any, any, any>,
+  TResource extends IResource<any, any, any, any>,
   TKeyArg extends ResourceKey<CachedResourceKey<TResource>>,
   TIncludes extends CachedResourceContext<TResource>,
 >(
   component: { name: string },
   ctor: IServiceConstructor<TResource> | TResource,
   keyObj: TResource extends any ? TKeyArg | null | ResourceKeyWithIncludes<TKeyArg, TIncludes> : never,
-  actions?: IActions,
+  options?: IActions,
 ): IMapResourceResult<TResource, TIncludes> | IMapResourceListResult<TResource, TIncludes> | IDataResourceResult<TResource, TIncludes> {
   // eslint-disable-next-line react-hooks/rules-of-hooks
-  const resource = ctor instanceof Resource ? ctor : useService(ctor);
+  const resource = typeof ctor === 'function' ? useService(ctor) : ctor;
   const sessionExpireService = useService(SessionExpireService);
   const unmountedRef = useObjectRef({ unmounted: false });
   const errorContext = useContext(ErrorContext);
   const [loadingException, setLoadingException] = useState<Error | null>(null);
   const [loadFunctionName] = useState(`${component.name}.useResource(${resource.getName()}).load` as const);
 
-  actions = useObjectRef(actions ?? ({} as any));
+  const actions = useObjectRef<IActions>(options ?? {});
 
-  const { key, includes, isChanged } = useResourceStableKey(resource, keyObj);
+  const { key, includes, isChanged } = useResourceStableKey<TResource, TKeyArg, TIncludes>(resource, keyObj);
 
   if (isChanged) {
     setLoadingException(null);
@@ -129,40 +125,19 @@ export function useResource<
 
   useResourceTracker(resource, key);
 
-  function getData(key: ResourceKey<TKeyArg> | null, resource: TResource): any {
-    if (resource instanceof CachedDataResource) {
-      return resource.data;
-    }
-
-    if (resource instanceof CachedMapResource) {
-      if (key === null) {
-        if (isResourceKeyList(key) || isResourceKeyListAlias(key)) {
-          return [];
-        }
-
-        // TODO: this is incorrect return type (key == null)
-        return undefined;
-      }
-
-      return resource.get(key);
-    }
-
-    return resource.data;
-  }
-
   const preloaded = actions?.active !== false;
   const [loadMutex] = useState(() => new mutex.Mutex());
 
   const refObj = useObjectRef(
     () => ({
-      async [loadFunctionName](key: ResourceKey<TKeyArg>, includes: TIncludes, resource: TResource, refresh?: boolean): Promise<void> {
+      async [loadFunctionName](key: TKeyArg, includes: TIncludes, resource: TResource, refresh?: boolean): Promise<void> {
         if (refresh) {
           await resource.refresh(key, includes as any);
         } else {
           await resource.load(key, includes as any);
         }
       },
-      async load(key: ResourceKey<TKeyArg>, includes: TIncludes, resource: TResource, refresh?: boolean): Promise<void> {
+      async load(key: TKeyArg, includes: TIncludes, resource: TResource, refresh?: boolean): Promise<void> {
         await loadMutex.runExclusive(async () => {
           try {
             if (unmountedRef.unmounted) {
@@ -215,7 +190,7 @@ export function useResource<
     () => ({
       resource,
       get tryGetData() {
-        return getData(key, resource);
+        return resource.readResourceValue(key) as any;
       },
       get data() {
         // React Suspense block
@@ -237,7 +212,7 @@ export function useResource<
         // }
         //---------------------
 
-        return getData(key, resource);
+        return resource.readResourceValue(key) as any;
       },
       get exception() {
         if (loadingException) {

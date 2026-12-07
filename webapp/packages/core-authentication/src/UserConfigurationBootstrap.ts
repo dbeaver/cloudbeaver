@@ -26,4 +26,8 @@ export class UserConfigurationBootstrap extends Bootstrap {
   override async load(): Promise<void> {
     await this.userInfoResource.load();
   }
+
+  protected override dispose(): void {
+    this.userConfigurationService.dispose();
+  }
 }

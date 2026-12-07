@@ -8,8 +8,7 @@
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import {
   CONNECTION_FOLDER_NAME_VALIDATION,
-  ConnectionFolderProjectKey,
-  ConnectionFolderResource,
+  ConnectionFolderOperations,
   ConnectionInfoResource,
   createConnectionFolderParam,
   createConnectionParam,
@@ -35,21 +34,14 @@ import {
   isConnectionFolder,
   isProjectNode,
   type NavNode,
-  NavNodeInfoResource,
   NavNodeManagerService,
   navNodeMoveContext,
   NavTreeResource,
   ProjectsNavNodeService,
   ROOT_NODE_PATH,
 } from '@cloudbeaver/core-navigation-tree';
-import { getProjectNodeId, ProjectInfoResource } from '@cloudbeaver/core-projects';
-import {
-  CachedMapAllKey,
-  getCachedMapResourceLoaderState,
-  resourceKeyList,
-  type ResourceKeySimple,
-  ResourceKeyUtils,
-} from '@cloudbeaver/core-resource';
+import { getProjectNodeId, ProjectInfoResource, ProjectsService } from '@cloudbeaver/core-projects';
+import { resourceKeyList } from '@cloudbeaver/core-resource';
 import { createPath } from '@cloudbeaver/core-utils';
 import { ACTION_DELETE, ACTION_NEW_FOLDER, ActionService, type IAction, MenuService } from '@cloudbeaver/core-view';
 import {
@@ -74,15 +66,15 @@ import { ACTION_TREE_CREATE_FOLDER } from '../Actions/ACTION_TREE_CREATE_FOLDER.
   MenuService,
   ConnectionInfoResource,
   NavNodeManagerService,
-  ConnectionFolderResource,
+  ConnectionFolderOperations,
   CommonDialogService,
   NotificationService,
-  NavNodeInfoResource,
   ProjectInfoResource,
   ProjectsNavNodeService,
   NavigationTreeService,
   TreeSelectionService,
   NodeDeletionService,
+  ProjectsService,
 ])
 export class ConnectionFoldersBootstrap extends Bootstrap {
   constructor(
@@ -93,22 +85,20 @@ export class ConnectionFoldersBootstrap extends Bootstrap {
     private readonly menuService: MenuService,
     private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly navNodeManagerService: NavNodeManagerService,
-    private readonly connectionFolderResource: ConnectionFolderResource,
+    private readonly connectionFolderOperations: ConnectionFolderOperations,
     private readonly commonDialogService: CommonDialogService,
     private readonly notificationService: NotificationService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
     private readonly projectInfoResource: ProjectInfoResource,
     private readonly projectsNavNodeService: ProjectsNavNodeService,
     private readonly navigationTreeService: NavigationTreeService,
     private readonly treeSelectionService: TreeSelectionService,
     private readonly nodeDeletionService: NodeDeletionService,
+    private readonly projectsService: ProjectsService,
   ) {
     super();
   }
 
   override register(): void {
-    this.navNodeInfoResource.onItemUpdate.addHandler(this.syncWithNavTree.bind(this));
-    this.navNodeInfoResource.onItemDelete.addHandler(this.syncWithNavTree.bind(this));
     this.navNodeManagerService.onMove.addHandler(this.moveConnectionToFolder.bind(this));
 
     this.actionService.addHandler({
@@ -173,7 +163,7 @@ export class ConnectionFoldersBootstrap extends Bootstrap {
 
         return targetNode !== undefined;
       },
-      getLoader: (context, action) => getCachedMapResourceLoaderState(this.projectInfoResource, () => CachedMapAllKey),
+      getLoader: () => this.projectInfoResource.directoryLoader(),
       handler: this.elementsTreeActionHandler.bind(this),
     });
 
@@ -221,7 +211,7 @@ export class ConnectionFoldersBootstrap extends Bootstrap {
       // menus: [MENU_NAVIGATION_TREE_CREATE],
       contexts: [DATA_CONTEXT_NAV_NODE, DATA_CONTEXT_ELEMENTS_TREE],
       actions: [ACTION_TREE_CREATE_FOLDER],
-      getLoader: (context, action) => getCachedMapResourceLoaderState(this.projectInfoResource, () => CachedMapAllKey),
+      getLoader: () => this.projectInfoResource.directoryLoader(),
       handler: this.elementsTreeActionHandler.bind(this),
     });
   }
@@ -241,13 +231,23 @@ export class ConnectionFoldersBootstrap extends Bootstrap {
       return;
     }
 
-    await this.projectInfoResource.load(CachedMapAllKey);
+    const inventory = this.projectsService.captureInventory();
+
+    const projects = await inventory.run();
+
+    if (!projects || !inventory.isCurrent()) {
+      return;
+    }
 
     const move = contexts.getContext(navNodeMoveContext);
     const nodes = getNodesFromContext(moveContexts);
     const nodeIdList = nodes.map(node => node.uri);
     const children = this.navTreeResource.get(targetNode.uri) ?? [];
     const targetProject = this.projectsNavNodeService.getProject(targetNode.uri);
+
+    if (!targetProject || !projects.some(project => project.id === targetProject.id && project.canEditDataSources)) {
+      return;
+    }
 
     const supported = nodes.every(node => {
       if (
@@ -267,11 +267,9 @@ export class ConnectionFoldersBootstrap extends Bootstrap {
     }
 
     if (type === ENodeMoveType.CanDrop) {
-      if (targetProject?.canEditDataSources) {
-        move.setCanMove(true);
-      }
+      move.setCanMove(true);
     } else {
-      const childrenNode = this.navNodeInfoResource.get(resourceKeyList(children));
+      const childrenNode = children.map(this.navTreeResource.getNode);
       const folderDuplicates = nodes.filter(
         node =>
           isConnectionFolder(node) &&
@@ -292,6 +290,11 @@ export class ConnectionFoldersBootstrap extends Bootstrap {
 
       try {
         await this.navTreeResource.moveTo(resourceKeyList(nodeIdList), targetNode.uri);
+
+        if (!inventory.isCurrent()) {
+          return;
+        }
+
         const connections = nodeIdList
           .map(nodeId => {
             const connection = this.connectionInfoResource.getConnectionForNode(nodeId);
@@ -306,7 +309,9 @@ export class ConnectionFoldersBootstrap extends Bootstrap {
 
         this.connectionInfoResource.markOutdated(resourceKeyList(connections));
       } catch (exception: any) {
-        this.notificationService.logException(exception, 'plugin_connections_connection_folder_move_failed');
+        if (inventory.isCurrent()) {
+          this.notificationService.logException(exception, 'plugin_connections_connection_folder_move_failed');
+        }
       }
     }
   }
@@ -337,10 +342,12 @@ export class ConnectionFoldersBootstrap extends Bootstrap {
         let parentFolderParam: IConnectionFolderParam | undefined;
 
         if (targetNode.folderId) {
-          const node = this.navNodeInfoResource.get(targetNode.folderId);
+          const node = this.navTreeResource.getNode(targetNode.folderId);
           parentFolderParam = node ? getConnectionFolderIdFromNodeId(node) : undefined;
         }
 
+        const isCurrent = this.navTreeResource.captureBranchSession();
+        const isAdmitted = (projectId: string) => isCurrent() && !!this.projectInfoResource.get(projectId)?.canEditDataSources;
         const { status, result } = await this.commonDialogService.open(FolderDialog, {
           value: this.localizationService.translate('ui_folder_new_default_name'),
           projectId: targetNode.projectId,
@@ -358,9 +365,10 @@ export class ConnectionFoldersBootstrap extends Bootstrap {
             }
 
             try {
-              await this.connectionFolderResource.load(ConnectionFolderProjectKey(projectId));
+              const admitted = () => isAdmitted(projectId);
+              const exists = await this.connectionFolderOperations.exists(projectId, createPath(folder, trimmed), admitted);
 
-              return !this.connectionFolderResource.has(createConnectionFolderParam(projectId, createPath(folder, trimmed)));
+              return admitted() && !exists;
             } catch (exception: any) {
               setMessage('connections_connection_folder_validation');
               return false;
@@ -368,17 +376,22 @@ export class ConnectionFoldersBootstrap extends Bootstrap {
           },
         });
 
-        if (status == DialogueStateResult.Resolved && result) {
+        if (status == DialogueStateResult.Resolved && result && isCurrent()) {
           try {
-            await this.connectionFolderResource.create(result.projectId, result.name, result.folder);
+            const admitted = () => isAdmitted(result.projectId);
+            const folder = await this.connectionFolderOperations.create(result.projectId, result.name, result.folder, admitted);
+
+            if (!admitted()) {
+              return;
+            }
+
             this.navTreeResource.markOutdated(
               result.folder
                 ? getConnectionFolderId(createConnectionFolderParam(result.projectId, result.folder))
                 : getProjectNodeId(result.projectId),
             );
 
-            const newFolderId = getConnectionFolderId(createConnectionFolderParam(result.projectId, createPath(result.folder, result.name)));
-            await this.navNodeInfoResource.loadNodeParents(newFolderId);
+            const newFolderId = getConnectionFolderId(createConnectionFolderParam(result.projectId, folder));
             await this.navigationTreeService.showNode(newFolderId);
           } catch (exception: any) {
             this.notificationService.logException(exception, "Can't create folder");
@@ -387,14 +400,6 @@ export class ConnectionFoldersBootstrap extends Bootstrap {
 
         break;
       }
-    }
-  }
-
-  private syncWithNavTree(key: ResourceKeySimple<string>) {
-    const isFolder = ResourceKeyUtils.some(key, nodeId => this.connectionFolderResource.fromNodeId(nodeId) !== undefined);
-
-    if (isFolder) {
-      this.connectionFolderResource.markOutdated();
     }
   }
 }

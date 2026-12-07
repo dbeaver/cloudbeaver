@@ -12,7 +12,7 @@ import { NotificationService } from '@cloudbeaver/core-events';
 import type { NavNode } from '@cloudbeaver/core-navigation-tree';
 import type { SqlQueryGenerator } from '@cloudbeaver/core-sdk';
 
-import { getDefaultQueryGeneratorOptions } from './SqlGeneratorsResource.js';
+import { getDefaultQueryGeneratorOptions } from './sqlGeneratorOptions.js';
 import { isSqlGenerationNode } from './sqlGenerationSelection.js';
 import type { GeneratedSqlPayload } from './GeneratedSqlDialog.js';
 

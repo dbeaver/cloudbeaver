@@ -21,14 +21,7 @@ interface Props {
   onChange: (id: string, key: string) => void;
 }
 
-export const DriverPropertyNameCell = observer<Props>(function DriverPropertyNameCell({
-  property,
-  error,
-  readOnly,
-  inputRef,
-  tabIndex,
-  onChange,
-}) {
+export const DriverPropertyNameCell = observer<Props>(function DriverPropertyNameCell({ property, error, readOnly, inputRef, tabIndex, onChange }) {
   if (!property.custom || readOnly) {
     const name = property.displayName ?? property.key;
     return (
@@ -45,7 +38,7 @@ export const DriverPropertyNameCell = observer<Props>(function DriverPropertyNam
         'tw:w-full tw:[--dbv-kit-input-background:transparent]',
         error ? 'tw:[--dbv-kit-input-border-color:var(--theme-error)]' : 'tw:[--dbv-kit-input-border-color:transparent]',
       )}
-      title={property.description}
+      title={property.description ?? undefined}
       value={property.key}
       type="text"
       name={property.id}

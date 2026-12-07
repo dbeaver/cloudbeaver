@@ -10,35 +10,34 @@ import { useEffect } from 'react';
 import { observable, reaction, toJS } from 'mobx';
 
 import { useObservableRef } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { type ConnectionConfig, type ObjectPropertyInfo } from '@cloudbeaver/core-sdk';
+import type { ConnectionInfoResource } from '@cloudbeaver/core-connections';
+import { type ConnectionConfigInput, type IObjectPropertyInfo } from '@cloudbeaver/core-sdk';
 import { type ILoadableState } from '@cloudbeaver/core-utils';
-import { ConnectionInfoResource } from '@cloudbeaver/core-connections';
 import { type IFormState } from '@cloudbeaver/core-ui';
 
 import type { IConnectionFormState } from '../IConnectionFormState.js';
 
 interface Payload {
   formState: IFormState<IConnectionFormState>;
-  config: ConnectionConfig;
+  config: ConnectionConfigInput;
   selected: boolean;
 }
 
+export type DriverPropertiesReader = Pick<ConnectionInfoResource, 'getConnectionDriverProperties'>;
+
 interface State extends ILoadableState {
-  properties: ObjectPropertyInfo[] | null;
+  properties: IObjectPropertyInfo[] | null;
   loading: boolean;
   loaded: boolean;
   exception: Error | null;
-  promise: Promise<ObjectPropertyInfo[]> | null;
+  promise: Promise<IObjectPropertyInfo[]> | null;
   payload: Payload;
-  connectionInfoResource: ConnectionInfoResource;
+  connectionInfoResource: DriverPropertiesReader;
   load: () => Promise<void>;
   reset: () => void;
 }
 
-export function useDriverProperties(payload: Payload) {
-  const connectionInfoResource = useService(ConnectionInfoResource);
-
+export function useDriverProperties(payload: Payload, connectionInfoResource: DriverPropertiesReader): State {
   const state = useObservableRef<State>(
     () => ({
       properties: null,

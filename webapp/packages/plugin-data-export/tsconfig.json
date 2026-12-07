@@ -38,9 +38,6 @@
       "path": "../core-navigation-tree"
     },
     {
-      "path": "../core-resource"
-    },
-    {
       "path": "../core-root"
     },
     {
@@ -59,20 +56,9 @@
       "path": "../plugin-data-viewer"
     },
     {
-      "path": "../plugin-navigation-tree"
-    },
-    {
       "path": "../plugin-sql-editor"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["**/node_modules", "lib/**/*"]
 }

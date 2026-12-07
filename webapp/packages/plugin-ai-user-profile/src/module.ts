@@ -6,7 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import { SettingsProviderService } from '@cloudbeaver/core-settings';
 
 import { AIUserProfileBootstrap } from './AIUserProfileBootstrap.js';
 import { AIProfileCredentialsFormTabBootstrap } from './AIProfileCredentialsForm/AIProfileCredentialsFormTabBootstrap.js';
@@ -17,13 +18,27 @@ import { LocaleService } from './LocaleService.js';
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-ai-user-profile',
 
-  configure: serviceCollection => {
+  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
     serviceCollection
-      .addSingleton(Dependency, proxy(AIProfilesSettingsService))
-      .addSingleton(AIProfilesSettingsService)
-      .addSingleton(AIProfileCredentialsPanelService)
-      .addSingleton(Bootstrap, AIProfileCredentialsFormTabBootstrap)
-      .addSingleton(Bootstrap, LocaleService)
-      .addSingleton(Bootstrap, AIUserProfileBootstrap);
+      .addSingleton(AIProfilesSettingsService, provider => {
+        const service = new AIProfilesSettingsService(provider.getService(SettingsProviderService));
+
+        service.register();
+
+        return service;
+      })
+      .addSingleton(AIProfileCredentialsPanelService);
+
+    if (registerBootstrapSlot) {
+      serviceCollection.addSingleton(AIProfileCredentialsFormTabBootstrap).addSingleton(LocaleService).addSingleton(AIUserProfileBootstrap);
+      registerBootstrapSlot(provider => provider.getService(AIProfileCredentialsFormTabBootstrap));
+      registerBootstrapSlot(provider => provider.getService(LocaleService));
+      registerBootstrapSlot(provider => provider.getService(AIUserProfileBootstrap));
+    } else {
+      serviceCollection
+        .addSingleton(Bootstrap, AIProfileCredentialsFormTabBootstrap)
+        .addSingleton(Bootstrap, LocaleService)
+        .addSingleton(Bootstrap, AIUserProfileBootstrap);
+    }
   },
 });

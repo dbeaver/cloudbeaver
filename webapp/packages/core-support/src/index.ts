@@ -9,3 +9,5 @@
 import './module.js';
 
 export * from './SupportService.js';
+export * from './SupportInstructionSlot.js';
+export * from './Effect/acquireSupportInstructionSlot.js';

@@ -5,8 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import type { NavNode, NavNodeInfoResource, NavTreeResource } from '@cloudbeaver/core-navigation-tree';
-import { resourceKeyList } from '@cloudbeaver/core-resource';
+import type { NavNode } from '@cloudbeaver/core-navigation-tree';
 import type { MetadataMap } from '@cloudbeaver/core-utils';
 
 import { EEquality, type NavNodeFilterCompareFn } from './NavNodeFilterCompareFn.js';
@@ -16,11 +15,7 @@ function isDefined<T>(val: T | undefined | null): val is T {
   return val !== undefined && val !== null;
 }
 
-export function elementsTreeNameFilter(
-  navTreeResource: NavTreeResource,
-  navNodeInfoResource: NavNodeInfoResource,
-  compare: NavNodeFilterCompareFn = elementsTreeNameFilterNode,
-): IElementsTreeFilter {
+export function elementsTreeNameFilter(compare: NavNodeFilterCompareFn = elementsTreeNameFilterNode): IElementsTreeFilter {
   return (tree, filter, node, children, state) => {
     const nodeState = state.get(node.uri);
 
@@ -28,10 +23,10 @@ export function elementsTreeNameFilter(
       return children;
     }
 
-    const nodes = navNodeInfoResource
-      .get(resourceKeyList(children))
+    const nodes = children
+      .map(id => tree.getNode(id))
       .filter(isDefined)
-      .filter(child => filterNode(tree, navTreeResource, navNodeInfoResource, compare, filter, child, state));
+      .filter(child => filterNode(tree, compare, filter, child, state));
 
     return nodes.map(node => node.uri);
   };
@@ -39,8 +34,6 @@ export function elementsTreeNameFilter(
 
 function filterNode(
   tree: IElementsTree,
-  navTreeResource: NavTreeResource,
-  navNodeInfoResource: NavNodeInfoResource,
   compare: NavNodeFilterCompareFn,
   filter: string,
   node: NavNode,
@@ -53,12 +46,12 @@ function filterNode(
   }
 
   // if (nodeState.expanded) {
-  const children = navTreeResource.get(node.uri) || [];
+  const children = tree.getLoadedChildren(node.uri) ?? [];
 
-  return navNodeInfoResource
-    .get(resourceKeyList(children))
+  return children
+    .map(id => tree.getNode(id))
     .filter(isDefined)
-    .some(child => filterNode(tree, navTreeResource, navNodeInfoResource, compare, filter, child, state));
+    .some(child => filterNode(tree, compare, filter, child, state));
   // }
 
   // return false;

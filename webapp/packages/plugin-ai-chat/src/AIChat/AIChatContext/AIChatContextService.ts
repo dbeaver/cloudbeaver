@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { makeObservable, observable, reaction, type IReactionDisposer } from 'mobx';
+import { makeObservable, observable, reaction } from 'mobx';
 
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { ProjectsService } from '@cloudbeaver/core-projects';
@@ -19,6 +19,8 @@ import {
 } from '@cloudbeaver/core-connections';
 import { SyncExecutor } from '@cloudbeaver/core-executor';
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
+import { SqlDataSourceService } from '@cloudbeaver/plugin-sql-editor';
+import { isSQLEditorTab } from '@cloudbeaver/plugin-sql-editor-navigation-tab';
 
 export interface IAIChatContextInfo {
   connectionKey: IConnectionInfoParams;
@@ -28,7 +30,7 @@ export interface IAIChatContextInfo {
 
 const SYNC_CONTEXT_DELAY = 500;
 
-@injectable(() => [ConnectionSchemaManagerService, UserInfoResource, ProjectsService])
+@injectable(() => [ConnectionSchemaManagerService, UserInfoResource, ProjectsService, SqlDataSourceService])
 export class AIChatContextService extends Bootstrap {
   onContextChange: SyncExecutor<IAIChatContextInfo | null>;
 
@@ -37,17 +39,17 @@ export class AIChatContextService extends Bootstrap {
   }
 
   private context: IAIChatContextInfo | null = null;
-  private reactionDisposer: IReactionDisposer | null;
+  private releaseContextObservation?: () => void;
 
   constructor(
     private readonly connectionSchemaManagerService: ConnectionSchemaManagerService,
     userInfoResource: UserInfoResource,
     projectsService: ProjectsService,
+    private readonly sqlDataSourceService: SqlDataSourceService,
   ) {
     super();
 
     this.onContextChange = new SyncExecutor<IAIChatContextInfo | null>();
-    this.reactionDisposer = null;
 
     userInfoResource.onUserChange.addHandler(() => {
       this.setContext(null);
@@ -84,31 +86,77 @@ export class AIChatContextService extends Bootstrap {
   }
 
   override register(): void | Promise<void> {
-    this.reactionDisposer = reaction(
-      () => this.connectionSchemaManagerService.activeExecutionContext,
-      context => {
-        if (context) {
-          const newContext = this.transformContext(context);
+    this.releaseContextObservation?.();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let previous = this.getContext();
 
-          if (!this.context || !this.isContextsEqual(this.context, newContext)) {
-            this.setContext(newContext);
+    const requestSync = () => {
+      timer ??= setTimeout(() => {
+        timer = undefined;
+        const next = this.getContext();
+        const changed = next && (!previous || !this.isContextsEqual(previous, next));
+        previous = next;
+
+        if (changed && (!this.context || !this.isContextsEqual(this.context, next))) {
+          this.setContext(next);
+        }
+      }, SYNC_CONTEXT_DELAY);
+    };
+
+    const observeDetails = () => this.observeActiveContextDetails(requestSync);
+    let releaseDetails = observeDetails();
+    const releaseTab = this.connectionSchemaManagerService.activeTabObservation.subscribe(() => {
+      releaseDetails();
+      releaseDetails = observeDetails();
+      requestSync();
+    });
+
+    this.releaseContextObservation = () => {
+      releaseTab();
+      releaseDetails();
+      clearTimeout(timer);
+    };
+  }
+
+  private observeActiveContextDetails(requestSync: () => void): () => void {
+    const activeTab = this.connectionSchemaManagerService.activeTabObservation;
+    const active = activeTab.getSnapshot();
+    const tab = active?.tab;
+
+    if (!active?.handler || !tab || !isSQLEditorTab(tab)) {
+      return reaction(() => this.connectionSchemaManagerService.activeExecutionContext, requestSync);
+    }
+
+    let releaseSource: (() => void) | undefined;
+    let releaseContext: (() => void) | undefined;
+    const releaseEditor = reaction(
+      () => tab.handlerState.editorId,
+      (editorId, previousId) => {
+        releaseSource?.();
+        releaseContext?.();
+
+        const observeContext = () => reaction(() => this.sqlDataSourceService.getDataSourceSnapshot(editorId)?.executionContext, requestSync);
+        releaseContext = observeContext();
+        releaseSource = this.sqlDataSourceService.subscribeDataSource(editorId, () => {
+          if (activeTab.getSnapshot() === active && tab.handlerState.editorId === editorId) {
+            releaseContext?.();
+            releaseContext = observeContext();
+            requestSync();
           }
+        });
+
+        if (previousId !== undefined) {
+          requestSync();
         }
       },
-      {
-        delay: SYNC_CONTEXT_DELAY,
-        equals: (a, b) => {
-          if (!a || !b) {
-            return a === b;
-          }
-
-          const aContext = this.transformContext(a);
-          const bContext = this.transformContext(b);
-
-          return this.isContextsEqual(aContext, bContext);
-        },
-      },
+      { fireImmediately: true },
     );
+
+    return () => {
+      releaseEditor();
+      releaseSource?.();
+      releaseContext?.();
+    };
   }
 
   private transformContext(executionContext: IConnectionExecutionContextInfo): IAIChatContextInfo {
@@ -128,8 +176,7 @@ export class AIChatContextService extends Bootstrap {
   }
 
   override dispose(): void {
-    if (this.reactionDisposer) {
-      this.reactionDisposer();
-    }
+    this.releaseContextObservation?.();
+    this.releaseContextObservation = undefined;
   }
 }

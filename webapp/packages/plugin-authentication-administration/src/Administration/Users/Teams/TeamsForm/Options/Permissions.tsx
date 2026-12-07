@@ -1,15 +1,14 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
 
-import { PermissionsResource } from '@cloudbeaver/core-administration';
-import { FieldCheckbox, Group, GroupTitle, useResource, useTranslate } from '@cloudbeaver/core-blocks';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
+import { usePermissionCatalog } from '@cloudbeaver/core-administration';
+import { FieldCheckbox, Group, GroupTitle, useTranslate } from '@cloudbeaver/core-blocks';
 
 import type { ITeamOptionsState } from './ITeamOptionsState.js';
 
@@ -20,12 +19,12 @@ interface Props {
 
 export const Permissions = observer<Props>(function Permissions({ state, disabled }) {
   const translate = useTranslate();
-  const permissionsResource = useResource(Permissions, PermissionsResource, CachedMapAllKey);
+  const permissions = usePermissionCatalog();
 
   return (
     <Group small gap>
       <GroupTitle>{translate('administration_teams_team_permissions')}</GroupTitle>
-      {permissionsResource.resource.values.map(permission => {
+      {permissions.map(permission => {
         const label = permission.label ?? permission.id;
 
         let caption = '';

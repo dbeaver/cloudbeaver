@@ -5,34 +5,55 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
-import { useCallback } from 'react';
-
+import { useAtomValue } from '@effect/atom-react';
 import { Command } from '@dbeaver/ui-kit';
-import { CheckboxIndicator, getComputed, TableState } from '@cloudbeaver/core-blocks';
+import { CheckboxIndicator } from '@cloudbeaver/core-blocks';
 import type { DBObject } from '@cloudbeaver/core-navigation-tree';
+import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
+import { getObjectPropertyDisplayValue } from '@cloudbeaver/core-sdk';
+
+import type { ObjectTableSelection } from '../../useObjectTableSelection.js';
 
 interface Props {
-  tableState: TableState<string>;
+  selection: ObjectTableSelection;
   object: DBObject;
 }
 
-export const SelectorFormatter = observer<Props>(function SelectorFormatter({ tableState, object }) {
+export function SelectorFormatter({ selection, object }: Props): React.JSX.Element {
   const id = object.uri;
-  const selected = getComputed(() => tableState?.selected.get(id) ?? false);
+  const session = useEffectSession();
+  const selected = useAtomValue(selection, paths => paths.has(id));
+  const property = object.object?.properties?.[0];
+  const label = (property && getObjectPropertyDisplayValue(property)) || id;
 
-  const select = useCallback(() => {
-    tableState?.selected.set(id, !selected);
-  }, [tableState, id, selected]);
+  function select() {
+    if (!session?.active) {
+      return;
+    }
+
+    session.registry.update(selection, current => {
+      const next = new Set(current);
+
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+
+      return next;
+    });
+  }
 
   return (
     <Command
       className="tw:flex tw:w-full tw:h-full tw:items-center tw:justify-center tw:outline-0!"
-      disabled={!tableState}
+      aria-label={label}
+      aria-pressed={selected}
+      disabled={!session?.active}
       tabIndex={0}
       onClick={select}
     >
       <CheckboxIndicator checked={selected} />
     </Command>
   );
-});
+}

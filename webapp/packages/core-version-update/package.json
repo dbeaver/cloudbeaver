@@ -12,7 +12,8 @@
   "license": "Apache-2.0",
   "exports": {
     ".": "./lib/index.js",
-    "./module": "./lib/module.js"
+    "./module": "./lib/module.js",
+    "./bind-base-update-instruction": "./lib/bindBaseUpdateInstruction.js"
   },
   "scripts": {
     "build": "tsc -b",

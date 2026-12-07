@@ -16,7 +16,8 @@ import type { IAction } from '../Action/IAction.js';
 import { isMenu } from './createMenu.js';
 import { DATA_CONTEXT_MENU } from './DATA_CONTEXT_MENU.js';
 import { DATA_CONTEXT_MENU_NESTED } from './DATA_CONTEXT_MENU_NESTED.js';
-import type { IMenuHandler, IMenuHandlerOptions } from './IMenuHandler.js';
+import type { IMenuHandler, IMenuHandlerOptions, IMenuObservation } from './IMenuHandler.js';
+import type { IMenu } from './IMenu.js';
 import type { IMenuItemsCreator, IMenuItemsCreatorOptions, MenuCreatorItem } from './IMenuItemsCreator.js';
 import type { IMenuActionItem } from './MenuItem/IMenuActionItem.js';
 import type { IMenuItem } from './MenuItem/IMenuItem.js';
@@ -85,6 +86,18 @@ export class MenuService {
     }
 
     return null;
+  }
+
+  getObservations(menu: IMenu): ReadonlySet<IMenuObservation> {
+    const observations = new Set<IMenuObservation>();
+
+    for (const contribution of [...this.handlers.values(), ...this.creators]) {
+      if (contribution.observation && (contribution.menus.size === 0 || contribution.menus.has(menu))) {
+        observations.add(contribution.observation);
+      }
+    }
+
+    return observations;
   }
 
   getMenuItemLoaders(context: IDataContextProvider, itemCreators: MenuCreatorItem[]): ILoadableState[] {

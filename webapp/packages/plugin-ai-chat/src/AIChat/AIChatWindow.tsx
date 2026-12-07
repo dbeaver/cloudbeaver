@@ -33,7 +33,15 @@ export const AIChatWindow = observer(function AIChatWindow() {
   const conversationId = aiChatConversationsService.currentConversationId;
   const disabled = aiChatConversationsService.processing;
 
-  useEffect(() => () => aiChatConversationsResource.markOutdated(), []);
+  useEffect(() => {
+    const isCurrent = aiChatConversationsResource.captureOwner();
+
+    return () => {
+      if (isCurrent()) {
+        aiChatConversationsResource.markOutdated();
+      }
+    };
+  }, [aiChatConversationsResource]);
 
   return (
     <AIChatContext value={{ connectionKey: context?.connectionKey, catalog: context?.catalog, schema: context?.schema, disabled }}>

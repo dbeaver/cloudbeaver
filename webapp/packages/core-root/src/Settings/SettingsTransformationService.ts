@@ -5,10 +5,15 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { makeObservable, observable } from 'mobx';
-
 import { injectable } from '@cloudbeaver/core-di';
-import { getObjectPropertyOptionName, getObjectPropertyOptionValue, getObjectPropertyType, type IObjectPropertyInfo } from '@cloudbeaver/core-sdk';
+import { SyncExecutor } from '@cloudbeaver/core-executor';
+import {
+  getObjectPropertyOptionName,
+  getObjectPropertyOptionValue,
+  getObjectPropertyType,
+  type IObjectPropertyInfo,
+  type ObjectPropertyControlInfo,
+} from '@cloudbeaver/core-sdk';
 import {
   ESettingsValueType,
   type ISettingDescription,
@@ -19,32 +24,103 @@ import {
 
 @injectable()
 export class SettingsTransformationService {
-  private overrideGroups: Map<string, SettingsGroup>;
+  readonly onChange = new SyncExecutor<void>();
+  private revision = 0;
+  private overrideGroups: Map<string, { readonly value: SettingsGroup; released: boolean }>;
   private settingTransformers: Map<string, SettingDescriptionTransformer>;
 
   constructor() {
     this.overrideGroups = new Map();
     this.settingTransformers = new Map();
-
-    makeObservable<this, 'overrideGroups' | 'settingTransformers'>(this, {
-      overrideGroups: observable.shallow,
-      settingTransformers: observable.shallow,
-    });
   }
 
-  setGroupOverride(group: string, override: SettingsGroup): void {
-    this.overrideGroups.set(group, override);
+  get contributionRevision(): number {
+    return this.revision;
   }
 
-  setSettingTransformer(key: string, transformer: SettingDescriptionTransformer): void {
+  setGroupOverride(group: string, override: SettingsGroup): () => void {
+    const previous = this.overrideGroups.get(group);
+    const entry = { value: override, released: false };
+    this.overrideGroups.set(group, entry);
+
+    if (previous?.value !== override) {
+      this.revision++;
+
+      try {
+        this.onChange.execute();
+      } catch (error) {
+        if (this.overrideGroups.get(group) === entry) {
+          if (previous && !previous.released) {
+            this.overrideGroups.set(group, previous);
+          } else {
+            this.overrideGroups.delete(group);
+          }
+
+          this.revision++;
+        }
+
+        throw error;
+      }
+    }
+
+    return () => {
+      entry.released = true;
+
+      if (this.overrideGroups.get(group) !== entry) {
+        return;
+      }
+
+      this.overrideGroups.delete(group);
+      this.revision++;
+      this.onChange.execute();
+    };
+  }
+
+  setSettingTransformer(key: string, transformer: SettingDescriptionTransformer): () => void {
     if (this.settingTransformers.has(key)) {
       throw new Error('Setting transformer already exists');
     }
 
-    this.settingTransformers.set(key, transformer);
+    const entry = (setting: ISettingDescription<any>) => transformer(setting);
+    this.settingTransformers.set(key, entry);
+    this.revision++;
+
+    const remove = () => {
+      if (this.settingTransformers.get(key) !== entry) {
+        return false;
+      }
+
+      this.settingTransformers.delete(key);
+      this.revision++;
+
+      return true;
+    };
+
+    try {
+      this.onChange.execute();
+    } catch (error) {
+      if (remove()) {
+        try {
+          this.onChange.execute();
+        } catch (rollbackError) {
+          throw new AggregateError([error, rollbackError], 'Setting transformer registration and rollback notification failed', { cause: error });
+        }
+      }
+
+      throw error;
+    }
+
+    return () => {
+      if (remove()) {
+        this.onChange.execute();
+      }
+    };
   }
 
-  mapSetting(groups: Map<string, SettingsGroup>, property: IObjectPropertyInfo): ISettingDescription<any> | null {
+  mapSetting(
+    groups: Map<string, SettingsGroup>,
+    property: Omit<IObjectPropertyInfo, 'scopes'> & { scopes?: string[] | null },
+  ): ISettingDescription<any> | null {
     const key = property.id!;
     const transformer = this.settingTransformers.get(key);
 
@@ -69,12 +145,12 @@ export class SettingsTransformationService {
     return setting;
   }
 
-  private getSettingGroup(groups: Map<string, SettingsGroup>, group?: string): SettingsGroup {
+  private getSettingGroup(groups: Map<string, SettingsGroup>, group?: string | null): SettingsGroup {
     if (!group) {
       return ROOT_SETTINGS_GROUP;
     }
 
-    const overrideGroup = this.overrideGroups.get(group);
+    const overrideGroup = this.overrideGroups.get(group)?.value;
 
     if (overrideGroup) {
       return overrideGroup;
@@ -101,7 +177,7 @@ export class SettingsTransformationService {
   }
 }
 
-function convertObjectPropertyInfoType(property: IObjectPropertyInfo): ESettingsValueType {
+function convertObjectPropertyInfoType(property: ObjectPropertyControlInfo): ESettingsValueType {
   switch (getObjectPropertyType(property)) {
     case 'selector':
       return ESettingsValueType.Select;

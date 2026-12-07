@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -14,13 +14,12 @@ import {
   GroupTitle,
   ObjectPropertyInfoForm,
   TextPlaceholder,
-  useResource,
+  useServerConfig,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
-import { DatabaseAuthModelsResource } from '@cloudbeaver/core-connections';
+import { useDatabaseAuthModel } from '@cloudbeaver/core-connections';
 import { useService } from '@cloudbeaver/core-di';
 import { ProjectInfoResource } from '@cloudbeaver/core-projects';
-import { ServerConfigResource } from '@cloudbeaver/core-root';
 import type { IObjectPropertyInfo } from '@cloudbeaver/core-sdk';
 
 import type { IConnectionAuthenticationConfig } from './IConnectionAuthenticationConfig.js';
@@ -52,17 +51,13 @@ export const ConnectionAuthenticationForm = observer<ConnectionAuthenticationFor
   hideFeatures,
 }) {
   const translate = useTranslate();
-  const authModel = useResource(ConnectionAuthenticationForm, DatabaseAuthModelsResource, authModelId);
-  const serverConfigResource = useResource(ConnectionAuthenticationForm, ServerConfigResource, undefined);
+  const authModel = useDatabaseAuthModel(authProperties ? null : authModelId);
+  const serverConfigResource = useServerConfig();
   const distributed = Boolean(serverConfigResource?.data?.distributed);
   const projectInfoResource = useService(ProjectInfoResource);
   const isSharedProject = projectInfoResource.isProjectShared(projectId);
 
-  let properties = authModel.data?.properties;
-
-  if (authProperties) {
-    properties = authProperties;
-  }
+  let properties = authProperties ?? authModel?.properties;
 
   if (properties && hideFeatures?.length) {
     properties = properties.filter(property => !property.features.some(feature => hideFeatures.includes(feature)));

@@ -7,11 +7,10 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { FieldCheckbox, GroupTitle, InputField, ObjectPropertyInfoForm, useResource, useTranslate } from '@cloudbeaver/core-blocks';
-import { NetworkHandlerResource, SSH_TUNNEL_ID, SSHKeyUploader } from '@cloudbeaver/plugin-network-handlers';
+import { FieldCheckbox, GroupTitle, InputField, ObjectPropertyInfoForm, useServerConfig, useTranslate } from '@cloudbeaver/core-blocks';
+import { SSH_TUNNEL_ID, SSHKeyUploader, useNetworkHandlerCatalog } from '@cloudbeaver/plugin-network-handlers';
 import { useService } from '@cloudbeaver/core-di';
 import { ProjectInfoResource } from '@cloudbeaver/core-projects';
-import { ServerConfigResource } from '@cloudbeaver/core-root';
 import { NetworkHandlerAuthType, type NetworkHandlerConfigInput } from '@cloudbeaver/core-sdk';
 import { PROPERTY_FEATURE_SECURED } from './PROPERTY_FEATURE_SECURED.js';
 
@@ -31,8 +30,8 @@ export const NetworkHandlerAuthForm = observer<Props>(function NetworkHandlerAut
   projectId,
 }) {
   const translate = useTranslate();
-  const handler = useResource(NetworkHandlerAuthForm, NetworkHandlerResource, id);
-  const serverConfigResource = useResource(NetworkHandlerAuthForm, ServerConfigResource, undefined);
+  const handler = useNetworkHandlerCatalog(true).find(row => row.id === id);
+  const serverConfigResource = useServerConfig();
   const distributed = Boolean(serverConfigResource?.data?.distributed);
   const projectInfoResource = useService(ProjectInfoResource);
   const isSharedProject = projectInfoResource.isProjectShared(projectId);
@@ -57,13 +56,11 @@ export const NetworkHandlerAuthForm = observer<Props>(function NetworkHandlerAut
     ? 'Passphrase'
     : translate(`connections_network_handler_${id}_password`, 'connections_network_handler_default_password');
 
-  const properties = handler.data?.properties.filter(p => p.features.includes(PROPERTY_FEATURE_SECURED));
+  const properties = handler?.properties.filter(p => p.features.includes(PROPERTY_FEATURE_SECURED));
 
   return (
     <>
-      <GroupTitle>
-        {handler.data?.label || translate(`connections_network_handler_${id}_title`, 'connections_network_handler_default_title')}
-      </GroupTitle>
+      <GroupTitle>{handler?.label || translate(`connections_network_handler_${id}_title`, 'connections_network_handler_default_title')}</GroupTitle>
       {ssh && (
         <>
           <InputField type="text" name="userName" state={state} readOnly={disabled}>

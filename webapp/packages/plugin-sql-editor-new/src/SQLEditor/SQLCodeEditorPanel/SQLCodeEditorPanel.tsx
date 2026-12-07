@@ -12,7 +12,7 @@ import { Button, useExecutor, useS, useTranslate } from '@cloudbeaver/core-block
 import { useService } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { DATA_CONTEXT_NAV_NODE, getNodesFromContext, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
-import { type TabContainerPanelComponent, useDNDBox } from '@cloudbeaver/core-ui';
+import { type TabContainerPanelComponent, useDNDBoxSnapshot } from '@cloudbeaver/core-ui';
 import { closeCompletion, EditorView, type IEditorRef, Prec, ReactCodemirrorPanel, useCodemirrorExtensions } from '@cloudbeaver/plugin-codemirror6';
 import { SqlEditorSettingsService, type ISqlEditorModeProps } from '@cloudbeaver/plugin-sql-editor';
 
@@ -40,7 +40,7 @@ export const SQLCodeEditorPanel: TabContainerPanelComponent<ISqlEditorModeProps>
   const editor = useSQLCodeEditor(editorRef);
   const sqlEditorSettingsService = useService(SqlEditorSettingsService);
 
-  const panel = useSQLCodeEditorPanel(data, editor);
+  const { cursor, state: panel } = useSQLCodeEditorPanel(data, editor);
   const extensions = useCodemirrorExtensions(undefined, [
     ACTIVE_QUERY_EXTENSION,
     Prec.lowest(QUERY_STATUS_GUTTER_EXTENSION),
@@ -65,36 +65,39 @@ export const SQLCodeEditorPanel: TabContainerPanelComponent<ISqlEditorModeProps>
     });
   }
 
-  const dndBox = useDNDBox({
-    canDrop: context => context.has(DATA_CONTEXT_NAV_NODE),
-    onDrop: async (context, mouse) => {
-      const nodes = getNodesFromContext(context);
-      const view = editorRef?.view;
+  const dndBox = useDNDBoxSnapshot(
+    {
+      canDrop: context => context.has(DATA_CONTEXT_NAV_NODE),
+      onDrop: async (context, mouse) => {
+        const nodes = getNodesFromContext(context);
+        const view = editorRef?.view;
 
-      if (view && mouse) {
-        try {
-          const pos = view.posAtCoords({ x: mouse.x, y: mouse.y }) ?? 1;
+        if (view && mouse) {
+          try {
+            const pos = view.posAtCoords({ x: mouse.x, y: mouse.y }) ?? 1;
 
-          const alias: string[] = [];
+            const alias: string[] = [];
 
-          for (const node of nodes) {
-            alias.push(await navNodeManagerService.getNodeDatabaseAlias(node.uri));
+            for (const node of nodes) {
+              alias.push(await navNodeManagerService.getNodeDatabaseAlias(node.uri));
+            }
+
+            const replacement = alias.join(', ');
+
+            if (replacement) {
+              view.dispatch({
+                changes: { from: pos, to: pos, insert: replacement },
+                selection: { anchor: pos, head: pos + replacement.length },
+              });
+            }
+          } catch (exception: any) {
+            notificationService.logException(exception, 'sql_editor_alias_loading_error');
           }
-
-          const replacement = alias.join(', ');
-
-          if (replacement) {
-            view.dispatch({
-              changes: { from: pos, to: pos, insert: replacement },
-              selection: { anchor: pos, head: pos + replacement.length },
-            });
-          }
-        } catch (exception: any) {
-          notificationService.logException(exception, 'sql_editor_alias_loading_error');
         }
-      }
+      },
     },
-  });
+    () => null,
+  );
 
   useExecutor({
     executor: data.onExecute,
@@ -120,10 +123,7 @@ export const SQLCodeEditorPanel: TabContainerPanelComponent<ISqlEditorModeProps>
       <SQLCodeEditor
         ref={setEditorRef}
         getValue={() => data.value}
-        cursor={{
-          anchor: data.model.cursor.anchor,
-          head: data.model.cursor.head,
-        }}
+        cursor={cursor}
         incomingValue={data.incomingValue}
         extensions={extensions}
         readonly={data.readonly}

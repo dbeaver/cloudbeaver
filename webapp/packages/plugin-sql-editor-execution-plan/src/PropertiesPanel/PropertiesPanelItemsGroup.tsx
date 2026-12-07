@@ -65,7 +65,7 @@ export const PropertiesPanelItemsGroup: React.FC<Props> = function PropertiesPan
               <TableColumnValue className={classes['tableColumnValue']} title={tooltip}>
                 {'\t\t' + name}
               </TableColumnValue>
-              <TableColumnValue className={classes['tableColumnValue']} title={value}>
+              <TableColumnValue className={classes['tableColumnValue']} title={String(value)}>
                 {value}
               </TableColumnValue>
             </CompositeItem>

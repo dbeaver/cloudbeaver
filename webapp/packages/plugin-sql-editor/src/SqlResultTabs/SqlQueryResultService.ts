@@ -157,13 +157,15 @@ export class SqlQueryResultService {
         const model = this.tableViewerStorageService.get(group.modelId);
 
         model?.dispose().then(() => {
-          this.tableViewerStorageService.remove(group.modelId);
+          if (this.tableViewerStorageService.get(model.id) === model) {
+            this.tableViewerStorageService.remove(model.id);
+          }
         });
       }
     }
   }
 
-  selectResult(editorState: ISqlEditorTabState, groupId: string, resultIndex: number) {
+  selectResult(editorState: ISqlEditorTabState, groupId: string, resultIndex: number): void {
     const resultTab = editorState.resultTabs
       .filter(resultTab => resultTab.groupId === groupId)
       .sort((a, b) => {
@@ -174,7 +176,11 @@ export class SqlQueryResultService {
         return a.indexInResultSet - b.indexInResultSet;
       });
 
-    editorState.currentTabId = resultTab[0]!.tabId;
+    const first = resultTab[0];
+
+    if (first && editorState.tabs.some(tab => tab.id === first.tabId)) {
+      editorState.currentTabId = first.tabId;
+    }
   }
 
   selectFirstResult(editorState: ISqlEditorTabState, groupId: string) {
@@ -211,14 +217,20 @@ export class SqlQueryResultService {
     }
   }
 
-  updateResultTab(state: ISqlEditorTabState, id: string, resultTab: Partial<IResultTab>) {
+  updateResultTab(state: ISqlEditorTabState, id: string, resultTab: Partial<IResultTab>, expected?: IResultTab): void {
     const index = state.resultTabs.findIndex(tab => tab.tabId === id);
 
     if (index === -1) {
       return;
     }
 
-    state.resultTabs[index] = { ...state.resultTabs[index]!, ...resultTab };
+    if (expected) {
+      if (state.resultTabs[index] === expected) {
+        Object.assign(expected, resultTab);
+      }
+    } else {
+      state.resultTabs[index] = { ...state.resultTabs[index]!, ...resultTab };
+    }
   }
 
   private createResultTab(state: ISqlEditorTabState, group: IResultGroup, indexInResultSet: number, results: number, resultCount?: number) {

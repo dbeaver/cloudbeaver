@@ -5,30 +5,28 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
-
 import { Container, Group, InputFiles, s, Table, TableBody, TableColumnHeader, TableHeader, useS, useTranslate } from '@cloudbeaver/core-blocks';
 
 import { DataImportFileItem } from './DataImportFileItem.js';
 import classes from './DataImportFileSelector.module.css';
-import type { IDataImportDialogState } from './IDataImportDialogState.js';
 
 interface Props {
-  state: IDataImportDialogState;
-  onDelete: () => void;
+  file: File | null;
+  fileExtension?: string | null;
+  onChange: (file: File | null) => void;
 }
 
-export const DataImportFileSelector = observer<Props>(function DataImportFileSelector({ state, onDelete }) {
+export function DataImportFileSelector({ file, fileExtension, onChange }: Props): React.JSX.Element {
   const translate = useTranslate();
   const style = useS(classes);
 
   function handleFileSelect(value: FileList | null) {
-    if (value) {
-      state.file = value[0]!;
+    if (value?.[0]) {
+      onChange(value[0]);
     }
   }
 
-  const extension = state.selectedProcessor?.fileExtension ? `.${state.selectedProcessor.fileExtension}` : undefined;
+  const extension = fileExtension ? `.${fileExtension}` : undefined;
 
   return (
     <Group box overflow>
@@ -42,10 +40,8 @@ export const DataImportFileSelector = observer<Props>(function DataImportFileSel
             <InputFiles accept={extension} aria-label={translate('ui_upload_file')} hideTags keepSize onChange={handleFileSelect} />
           </TableColumnHeader>
         </TableHeader>
-        <TableBody>
-          {state.file && <DataImportFileItem id={state.file.name} name={state.file.name} tooltip={state.file.name} onDelete={onDelete} />}
-        </TableBody>
+        <TableBody>{file && <DataImportFileItem id={file.name} name={file.name} tooltip={file.name} onDelete={() => onChange(null)} />}</TableBody>
       </Table>
     </Group>
   );
-});
+}

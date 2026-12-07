@@ -1,18 +1,21 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import { UserDataService } from '@cloudbeaver/core-authentication';
 import { injectable } from '@cloudbeaver/core-di';
+import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 
 import type { ISqlEditorTabState } from '../../ISqlEditorTabState.js';
-import { SqlDataSourceService } from '../../SqlDataSource/SqlDataSourceService.js';
+import type { ISqlDataSource } from '../../SqlDataSource/ISqlDataSource.js';
+import { type ISqlDataSourceExecutionContext, SqlDataSourceService } from '../../SqlDataSource/SqlDataSourceService.js';
 import { OUTPUT_LOG_TYPES } from './IOutputLogTypes.js';
 import { OUTPUT_LOGS_TAB_ID } from './OUTPUT_LOGS_TAB_ID.js';
-import { type IOutputLog, OutputLogsResource } from './OutputLogsResource.js';
+import { OutputLogsHistory } from './OutputLogsHistory.js';
+import type { IOutputLog } from './SessionOutputLogs.js';
 
 const OUTPUT_LOGS_KEY = 'output_logs';
 
@@ -20,7 +23,7 @@ interface ISettings {
   wrapMode: boolean;
 }
 
-@injectable(() => [SqlDataSourceService, UserDataService, OutputLogsResource])
+@injectable(() => [SqlDataSourceService, UserDataService, OutputLogsHistory])
 export class OutputLogsService {
   get settings(): ISettings {
     return this.userDataService.getUserData(OUTPUT_LOGS_KEY, getOutputLogsDefaultSettings);
@@ -29,7 +32,7 @@ export class OutputLogsService {
   constructor(
     private readonly sqlDataSourceService: SqlDataSourceService,
     private readonly userDataService: UserDataService,
-    private readonly outputLogsResource: OutputLogsResource,
+    private readonly outputLogsHistory: OutputLogsHistory,
   ) {}
 
   showOutputLogs(editorState: ISqlEditorTabState): void {
@@ -65,21 +68,28 @@ export class OutputLogsService {
     state.tabs.push({ ...tab });
   }
 
-  getOutputLogs(events: IOutputLog[], editorState: ISqlEditorTabState): IOutputLog[] {
-    const dataSource = this.sqlDataSourceService.get(editorState.editorId);
+  getOutputLogs(events: readonly IOutputLog[], editorState: ISqlEditorTabState, session?: EffectSession | null): IOutputLog[] {
+    return this.filterOutputLogs(events, this.sqlDataSourceService.get(editorState.editorId), session);
+  }
 
-    return events.filter(event => event.contextId === dataSource?.executionContext?.id);
+  filterOutputLogs(events: readonly IOutputLog[], dataSource: ISqlDataSource | undefined, session?: EffectSession | null): IOutputLog[] {
+    return this.filterOutputLogsByContext(events, this.sqlDataSourceService.getExecutionContext(dataSource), session);
+  }
+
+  filterOutputLogsByContext(
+    events: readonly IOutputLog[],
+    context: ISqlDataSourceExecutionContext | undefined,
+    session?: EffectSession | null,
+  ): IOutputLog[] {
+    return context && this.outputLogsHistory.isContextCurrent(context, session) ? events.filter(event => event.contextId === context.id) : [];
   }
 
   clearOutputLogs(state: ISqlEditorTabState): void {
-    const dataSource = this.sqlDataSourceService.get(state.editorId);
-    const contextId = dataSource?.executionContext?.id;
+    const context = this.sqlDataSourceService.getExecutionContext(this.sqlDataSourceService.get(state.editorId));
 
-    if (!contextId) {
-      return;
+    if (context) {
+      this.outputLogsHistory.clear(context);
     }
-
-    this.outputLogsResource.deleteLogsByContextId(contextId);
   }
 }
 

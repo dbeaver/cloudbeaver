@@ -22,11 +22,10 @@
     "validate-dependencies": "core-cli-validate-dependencies"
   },
   "dependencies": {
-    "@cloudbeaver/core-blocks": "workspace:*",
     "@cloudbeaver/core-di": "workspace:*",
-    "@cloudbeaver/core-links": "workspace:*",
     "@cloudbeaver/core-localization": "workspace:*",
-    "react": "^19",
+    "@cloudbeaver/core-root": "workspace:*",
+    "effect": "4.1.4",
     "tslib": "^2"
   },
   "devDependencies": {

@@ -6,11 +6,10 @@
  * you may not use this file except in compliance with the License.
  */
 import { useContext } from 'react';
-import { observable } from 'mobx';
 
-import { useMergeRefs, useObservableRef } from '@cloudbeaver/core-blocks';
+import { useMergeRefs } from '@cloudbeaver/core-blocks';
 import { useDataContext } from '@cloudbeaver/core-data-context';
-import { useDNDBox, useDNDData } from '@cloudbeaver/core-ui';
+import { useDNDBoxSnapshot, useDNDDataSnapshot } from '@cloudbeaver/core-ui';
 
 import { TreeDnDContext } from './contexts/TreeDnDContext.js';
 
@@ -27,7 +26,7 @@ export function useNodeDnD(nodeId: string): INodeDnD {
   const treeDnD = useContext(TreeDnDContext);
   const context = useDataContext();
 
-  const dndData = useDNDData(context, {
+  const dndData = useDNDDataSnapshot(context, {
     canDrag: () => (treeDnD ? treeDnD.canDrag(nodeId) : false),
     onDragStart: () => {
       treeDnD?.getContext(nodeId, context);
@@ -37,47 +36,28 @@ export function useNodeDnD(nodeId: string): INodeDnD {
     },
   });
 
-  const dndBox = useDNDBox({
-    canDrop: (moveContext, isOver) => {
-      if (!treeDnD || !isOver) {
-        return false;
-      }
+  const dndBox = useDNDBoxSnapshot(
+    {
+      canDrop: (moveContext, isOver) => {
+        if (!treeDnD || !isOver) {
+          return false;
+        }
 
-      return treeDnD.canDrop(nodeId, moveContext);
+        return treeDnD.canDrop(nodeId, moveContext);
+      },
+      onDrop: moveContext => treeDnD?.onDrop(nodeId, moveContext),
     },
-    onDrop: moveContext => treeDnD?.onDrop(nodeId, moveContext),
-  });
+    monitor => ({ isOverCurrent: monitor.isOver({ shallow: true }), canDrop: monitor.canDrop() }),
+  );
 
   const setRef = useMergeRefs<Element>(dndData.setTargetRef as React.RefCallback<Element>, dndBox.setRef as React.RefCallback<Element>);
 
-  const state = useObservableRef(
-    () => ({
-      treeDnD,
-      get isDragging() {
-        return this.treeDnD ? dndData.state.isDragging : false;
-      },
-      get isOverCurrent() {
-        return this.treeDnD ? dndBox.state.isOverCurrent : false;
-      },
-      get canDrop() {
-        return this.treeDnD ? dndBox.state.canDrop : false;
-      },
-    }),
-    {
-      treeDnD: observable.ref,
+  return {
+    state: {
+      isDragging: treeDnD ? dndData.state.isDragging : false,
+      isOverCurrent: treeDnD ? dndBox.state.isOverCurrent : false,
+      canDrop: treeDnD ? dndBox.state.canDrop : false,
     },
-    { treeDnD },
-  );
-
-  return useObservableRef(
-    () => ({
-      state,
-      setRef,
-    }),
-    {
-      state: observable.ref,
-      setRef: observable.ref,
-    },
-    { state, setRef },
-  );
+    setRef,
+  };
 }

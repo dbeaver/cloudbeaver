@@ -41,9 +41,10 @@ export class LocalizationService extends Bootstrap {
   supportedLanguages: ILocale[];
 
   readonly onChange: IExecutor<string>;
+  private readonly translationListeners = new Set<() => void>();
   private language: string | null;
   private readonly localeMap: Map<string, Map<string, string>>;
-  private readonly localeProviders: ILocaleProvider[];
+  private localeProviders: ILocaleProvider[];
   private reactionDisposer: IReactionDisposer | null;
 
   constructor() {
@@ -98,17 +99,41 @@ export class LocalizationService extends Bootstrap {
     this.localeProviders.push(provider);
   }
 
+  retainProvider(provider: ILocaleProvider): () => void {
+    const registration: ILocaleProvider = locale => provider(locale);
+    this.addProvider(registration);
+
+    return () => {
+      const current = this.localeProviders;
+      const index = current.indexOf(registration);
+
+      if (index !== -1) {
+        this.localeProviders = [...current.slice(0, index), ...current.slice(index + 1)];
+      }
+    };
+  }
+
   setSupportedLanguages(locales: ILocale[]): void {
     this.supportedLanguages = locales;
 
     if (this.supportedLanguages.length === 0) {
       this.supportedLanguages = [DEFAULT_LOCALE];
     }
+
+    this.notifyTranslationListeners();
   }
 
   setLanguage(lang: string): void {
     this.language = lang;
+    this.notifyTranslationListeners();
   }
+
+  readonly subscribeTranslation = (listener: () => void): (() => void) => {
+    const subscription = () => listener();
+    this.translationListeners.add(subscription);
+
+    return () => this.translationListeners.delete(subscription);
+  };
 
   readonly translate = <T extends TLocalizationToken | undefined>(token: T, fallback?: T, args: Record<string | number, any> = {}): T => {
     if (token === undefined) {
@@ -192,6 +217,8 @@ export class LocalizationService extends Bootstrap {
     if (this.reactionDisposer) {
       this.reactionDisposer();
     }
+
+    this.translationListeners.clear();
   }
 
   async changeLocale(key: string): Promise<void> {
@@ -267,5 +294,18 @@ export class LocalizationService extends Bootstrap {
     }
 
     this.localeMap.set(localeKey, locale);
+    this.notifyTranslationListeners();
+  }
+
+  private notifyTranslationListeners(): void {
+    for (const listener of [...this.translationListeners]) {
+      if (this.translationListeners.has(listener)) {
+        try {
+          listener();
+        } catch (error) {
+          console.error(error);
+        }
+      }
+    }
   }
 }

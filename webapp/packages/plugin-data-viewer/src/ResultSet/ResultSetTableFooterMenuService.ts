@@ -12,20 +12,15 @@ import { ActionService, MenuService } from '@cloudbeaver/core-view';
 
 import { DATA_CONTEXT_DV_DDM } from '../DatabaseDataModel/DataContext/DATA_CONTEXT_DV_DDM.js';
 import { DATA_CONTEXT_DV_DDM_RESULT_INDEX } from '../DatabaseDataModel/DataContext/DATA_CONTEXT_DV_DDM_RESULT_INDEX.js';
+import { isDatabaseMenuLoading, readObservedDatabaseMenuLoading } from '../DatabaseDataModel/DataContext/databaseMenuLoading.js';
 import { type IDatabaseDataModel } from '../DatabaseDataModel/IDatabaseDataModel.js';
 import { type IDatabaseDataOptions } from '../DatabaseDataModel/IDatabaseDataOptions.js';
 import { DATA_VIEWER_DATA_MODEL_ACTIONS_MENU } from '../TableViewer/TableFooter/TableFooterMenu/DATA_VIEWER_DATA_MODEL_ACTIONS_MENU.js';
 import { ACTION_COUNT_TOTAL_ELEMENTS } from './ACTION_COUNT_TOTAL_ELEMENTS.js';
 import { isResultSetDataModel } from './isResultSetDataModel.js';
 import { ResultSetDataSource } from './ResultSetDataSource.js';
-import { IDatabaseDataMetadataAction } from '../DatabaseDataModel/Actions/IDatabaseDataMetadataAction.js';
 import { IDatabaseDataConstraintAction } from '../DatabaseDataModel/Actions/IDatabaseDataConstraintAction.js';
-
-interface IResultSetActionsMetadata {
-  totalCount: {
-    loading: boolean;
-  };
-}
+import { ResultPresentationState } from '../DatabaseDataModel/ResultPresentationState.js';
 
 @injectable(() => [ActionService, MenuService, NotificationService])
 export class ResultSetTableFooterMenuService {
@@ -35,7 +30,7 @@ export class ResultSetTableFooterMenuService {
     private readonly notificationService: NotificationService,
   ) {}
 
-  register() {
+  register(): void {
     this.menuService.addCreator({
       menus: [DATA_VIEWER_DATA_MODEL_ACTIONS_MENU],
       contexts: [DATA_CONTEXT_DV_DDM, DATA_CONTEXT_DV_DDM_RESULT_INDEX],
@@ -84,26 +79,26 @@ export class ResultSetTableFooterMenuService {
         const model = context.get(DATA_CONTEXT_DV_DDM)! as unknown as IDatabaseDataModel<ResultSetDataSource>;
         const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
 
-        if (model.isLoading() || model.isDisabled(resultIndex) || !model.source.getResult(resultIndex)) {
+        const result = model.source.getResult(resultIndex);
+
+        if (isDatabaseMenuLoading(context, model) || model.isDisabled(resultIndex) || !result) {
           return true;
         }
 
         switch (action) {
           case ACTION_COUNT_TOTAL_ELEMENTS: {
-            const metadata = this.getState(context);
+            const state = model.source.getAction(result, ResultPresentationState);
 
-            return metadata.totalCount.loading && Boolean(model.source.totalCountRequestTask?.cancelled);
+            return state.isCounting && model.source.isTotalCountTaskCancelled(result);
           }
         }
 
         return false;
       },
       isLoading: (context, action) => {
-        const metadata = this.getState(context);
-
         switch (action) {
           case ACTION_COUNT_TOTAL_ELEMENTS: {
-            return metadata.totalCount.loading;
+            return this.getState(context)?.isCounting ?? false;
           }
         }
 
@@ -112,7 +107,6 @@ export class ResultSetTableFooterMenuService {
       getActionInfo: (context, action) => {
         const model = context.get(DATA_CONTEXT_DV_DDM)! as unknown as IDatabaseDataModel<ResultSetDataSource>;
         const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
-        const metadata = this.getState(context);
 
         switch (action) {
           case ACTION_COUNT_TOTAL_ELEMENTS: {
@@ -125,8 +119,8 @@ export class ResultSetTableFooterMenuService {
             let label = action.info.label;
             let icon = action.info.icon;
 
-            if (metadata.totalCount.loading) {
-              const cancelling = Boolean(model.source.totalCountRequestTask?.cancelled);
+            if (model.source.getAction(result, ResultPresentationState).isCounting) {
+              const cancelling = model.source.isTotalCountTaskCancelled(result);
               label = cancelling ? 'ui_processing_canceling' : 'ui_processing_cancel';
               icon = 'cross';
             } else {
@@ -142,30 +136,47 @@ export class ResultSetTableFooterMenuService {
       },
       handler: async (context, action) => {
         const model = context.get(DATA_CONTEXT_DV_DDM)! as unknown as IDatabaseDataModel<ResultSetDataSource>;
+
+        if (readObservedDatabaseMenuLoading(context, model)) {
+          return;
+        }
+
         const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
-        const metadata = this.getState(context);
+        const result = model.source.getResult(resultIndex);
+
+        if (!result) {
+          return;
+        }
 
         switch (action) {
           case ACTION_COUNT_TOTAL_ELEMENTS: {
-            if (metadata.totalCount.loading) {
-              if (model.source.totalCountRequestTask?.cancelled) {
+            const state = model.source.getAction(result, ResultPresentationState);
+
+            if (state.isCounting) {
+              const task = model.source.getTotalCountTask(result);
+
+              if (task?.cancelled) {
                 // Cancel request
                 return;
               }
 
               try {
-                await model.source.cancelLoadTotalCount();
+                await task?.cancel();
               } catch (e: any) {
-                if (!model.source.totalCountRequestTask?.cancelled) {
+                if (!task?.cancelled) {
                   this.notificationService.logException(e);
                 }
               }
             } else {
+              state.setCounting(true);
+              const previousTask = model.source.getTotalCountTask(result);
+              const pending = model.source.loadTotalCount(resultIndex);
+              const task = model.source.getTotalCountTask(result);
+
               try {
-                metadata.totalCount.loading = true;
-                await model.source.loadTotalCount(resultIndex);
+                await pending;
               } catch (exception: any) {
-                if (model.source.totalCountRequestTask?.cancelled) {
+                if (task !== previousTask && task?.cancelled) {
                   this.notificationService.logInfo({
                     title: 'data_viewer_total_count_canceled_title',
                     message: 'data_viewer_total_count_canceled_message',
@@ -174,7 +185,7 @@ export class ResultSetTableFooterMenuService {
                   this.notificationService.logException(exception, 'data_viewer_total_count_failed');
                 }
               } finally {
-                metadata.totalCount.loading = false;
+                state.setCounting(false);
               }
             }
 
@@ -188,8 +199,8 @@ export class ResultSetTableFooterMenuService {
   private getState(context: IDataContextProvider) {
     const model = context.get(DATA_CONTEXT_DV_DDM)!;
     const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
-    const metadataAction = model.source.getAction(resultIndex, IDatabaseDataMetadataAction);
+    const result = model.source.getResult(resultIndex);
 
-    return metadataAction.get<IResultSetActionsMetadata>('result-set-database-metadata', () => ({ totalCount: { loading: false } }));
+    return result ? model.source.getAction(result, ResultPresentationState) : undefined;
   }
 }

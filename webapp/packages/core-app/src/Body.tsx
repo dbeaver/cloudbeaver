@@ -6,75 +6,90 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import { useLayoutEffect, useRef } from 'react';
+import { type ReactNode, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 
-import { DialogsPortal, Loader, s, useResource, useS } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { Notifications } from '@cloudbeaver/core-notifications';
-import { ProjectInfoResource } from '@cloudbeaver/core-projects';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
-import { SessionPermissionsResource } from '@cloudbeaver/core-root';
-import { ScreenService } from '@cloudbeaver/core-routing';
-import { ThemeService } from '@cloudbeaver/core-theming';
+import { Loader, s, useSessionPermissionPreloadWith, useSWithTheme } from '@cloudbeaver/core-blocks';
+import type { ClientActivityService } from '@cloudbeaver/core-client-activity';
+import { useProjectDirectory } from '@cloudbeaver/core-projects';
+import type { SessionDataResource } from '@cloudbeaver/core-root';
+import type { ScreenService } from '@cloudbeaver/core-routing';
+import type { ThemeService } from '@cloudbeaver/core-theming';
 import { DNDProvider } from '@cloudbeaver/core-ui';
-import { useAppVersion } from '@cloudbeaver/core-version';
+import { type IProductVersion, useAppVersion } from '@cloudbeaver/core-version';
 
 import style from './Body.module.css';
 import { useAppHeight } from './useAppHeight.js';
 import { useClientActivity } from './useClientActivity.js';
 import icons from '@dbeaver/ui-kit/assets/icons/preload/icons.svg?raw';
 
-export const Body = observer(function Body() {
-  // const serverConfigLoader = useResource(Body, ServerConfigResource, undefined);
-  const styles = useS(style);
-  const themeService = useService(ThemeService);
-  const ref = useRef<HTMLDivElement>(null);
-  useResource(Body, SessionPermissionsResource, undefined);
-  const screenService = useService(ScreenService);
-  const Screen = screenService.screen?.component;
-  const { backendVersion } = useAppVersion();
+export interface IBodyBindings {
+  readonly theme: Pick<ThemeService, 'currentTheme' | 'themeId' | 'mapStyles' | 'onChange'>;
+  readonly screens: Pick<ScreenService, 'routerService' | 'getScreenByRoute'>;
+  readonly sessionData: Pick<SessionDataResource, 'load' | 'onDataOutdated'>;
+  readonly clientActivity: Pick<ClientActivityService, 'updateActivity'>;
+}
 
-  // TODO: must be loaded in place where it is used
-  useResource(Body, ProjectInfoResource, CachedMapAllKey, { silent: true });
+interface IBodyProps<T extends IBodyBindings> {
+  readonly bindings: T;
+  readonly dialogsSlot: ReactNode;
+  readonly notificationsSlot: ReactNode;
+}
 
-  // sync classes from theme with body for popup components and etc
-  useLayoutEffect(() => {
-    if (ref.current) {
-      document.body.className = ref.current.className;
-    }
+export function createBody<T extends IBodyBindings>(useVersion: (bindings: T) => IProductVersion): React.FC<IBodyProps<T>> {
+  return observer(function Body({ bindings, dialogsSlot, notificationsSlot }: IBodyProps<T>) {
+    const { theme, screens, sessionData, clientActivity } = bindings;
+    const styles = useSWithTheme(theme, style);
+    const ref = useRef<HTMLDivElement>(null);
+    useSessionPermissionPreloadWith(sessionData);
+    const { routerService } = screens;
+    const route = useSyncExternalStore(routerService.subscribeRoute, routerService.getRouteSnapshot);
+    const Screen = route && screens.getScreenByRoute(route.name)?.component;
+    const { backendVersion } = useVersion(bindings);
 
-    document.documentElement.dataset['backendVersion'] = backendVersion;
+    // TODO: must be loaded in place where it is used
+    useProjectDirectory({ silent: true });
+
+    // sync classes from theme with body for popup components and etc
+    useLayoutEffect(() => {
+      if (ref.current) {
+        document.body.className = ref.current.className;
+      }
+
+      document.documentElement.dataset['backendVersion'] = backendVersion;
+    });
+
+    useAppHeight();
+    useClientActivity(clientActivity);
+
+    return (
+      <DNDProvider>
+        <Loader className={s(styles, { loader: true })} suspense>
+          <div
+            ref={ref}
+            className={s(
+              styles,
+              { bodyContent: true },
+              `theme-${theme.currentTheme?.class || ''}`,
+              'theme-typography--body2',
+              'theme-background-surface',
+              'theme-text-on-surface',
+            )}
+          >
+            <Loader className={s(styles, { loader: true })} suspense>
+              {Screen && <Screen {...route.params} />}
+            </Loader>
+            <Loader suspense overlay>
+              {dialogsSlot}
+            </Loader>
+            <Loader suspense overlay>
+              {notificationsSlot}
+            </Loader>
+            <div style={{ display: 'none' }} dangerouslySetInnerHTML={{ __html: icons }} />
+          </div>
+        </Loader>
+      </DNDProvider>
+    );
   });
+}
 
-  useAppHeight();
-  useClientActivity();
-
-  return (
-    <DNDProvider>
-      <Loader className={s(styles, { loader: true })} suspense>
-        <div
-          ref={ref}
-          className={s(
-            styles,
-            { bodyContent: true },
-            `theme-${themeService.currentTheme?.class || ''}`,
-            'theme-typography--body2',
-            'theme-background-surface',
-            'theme-text-on-surface',
-          )}
-        >
-          <Loader className={s(styles, { loader: true })} suspense>
-            {Screen && <Screen {...screenService.routerService.params} />}
-          </Loader>
-          <Loader suspense overlay>
-            <DialogsPortal />
-          </Loader>
-          <Loader suspense overlay>
-            <Notifications />
-          </Loader>
-          <div style={{ display: 'none' }} dangerouslySetInnerHTML={{ __html: icons }} />
-        </div>
-      </Loader>
-    </DNDProvider>
-  );
-});
+export const Body = createBody(() => useAppVersion());

@@ -1,55 +1,21 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
+import { useBoundShellAuthentication, useBoundShellMenuBinding } from '@cloudbeaver/core-app';
 
-import { AppAuthService } from '@cloudbeaver/core-authentication';
-import { Loader, s, SContext, type StyleRegistry, useS } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { MenuBar, MenuBarItemStyles, MenuBarStyles } from '@cloudbeaver/core-ui';
-import { useMenu } from '@cloudbeaver/core-view';
+import { AppStateMenuContent, BoundAppStateMenuContent, ShellAppStateMenuContent } from './AppStateMenuContent.js';
 
-import style from '../shared/TopMenuWrapper.module.css';
-import AppMenuBarItemStyles from './AppStateMenu.module.css';
-import { MENU_APP_STATE } from './MENU_APP_STATE.js';
+export const AppStateMenu: React.FC<object> = function AppStateMenu() {
+  const authentication = useBoundShellAuthentication();
+  const menu = useBoundShellMenuBinding();
 
-const registry: StyleRegistry = [
-  [
-    MenuBarItemStyles,
-    {
-      mode: 'append',
-      styles: [AppMenuBarItemStyles],
-    },
-  ],
-  [
-    MenuBarStyles,
-    {
-      mode: 'append',
-      styles: [AppMenuBarItemStyles],
-    },
-  ],
-];
-
-export const AppStateMenu = observer(function AppStateMenu() {
-  const styles = useS(AppMenuBarItemStyles, style);
-  const menu = useMenu({ menu: MENU_APP_STATE });
-  const { authenticated } = useService(AppAuthService);
-
-  if (!authenticated) {
-    return null;
+  if (authentication && menu) {
+    return <ShellAppStateMenuContent authentication={authentication} menu={menu} />;
   }
 
-  return (
-    <SContext registry={registry}>
-      <div className={s(styles, { menuWrapper: true, appStateMenu: true })}>
-        <Loader className={s(styles, { loader: true }, 'secondary')} secondary suspense small inline>
-          <MenuBar menu={menu} />
-        </Loader>
-      </div>
-    </SContext>
-  );
-});
+  return authentication ? <BoundAppStateMenuContent authentication={authentication} /> : <AppStateMenuContent />;
+};

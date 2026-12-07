@@ -18,16 +18,18 @@ import { CbEventTopic, type CbActionCancelledEvent, type WsOpenUrlEvent } from '
 
 @injectable(() => [SessionEventSource])
 export class SessionActionsEventHandler extends TopicEventHandler<WsOpenUrlEvent, ISessionEvent, SessionEventId, SessionEventTopic> {
-  constructor(sessionEventSource: SessionEventSource) {
+  constructor(private readonly sessionEventSource: SessionEventSource) {
     super(CbEventTopic.CbSessionAction, sessionEventSource);
   }
 
-  cancelAuth(actionId: string): void {
-    this.emit<CbActionCancelledEvent>({
+  cancelAuth(actionId: string, isCurrent: () => boolean): void {
+    const event: CbActionCancelledEvent = {
       id: ClientEventId.CbClientCancelAction,
       topicId: SessionEventTopic.CbSessionAction,
       actionId,
-    });
+    };
+
+    this.sessionEventSource.emitIfCurrent(event, isCurrent);
   }
 
   map(event: WsOpenUrlEvent): WsOpenUrlEvent {

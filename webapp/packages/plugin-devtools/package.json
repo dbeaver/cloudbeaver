@@ -21,20 +21,14 @@
     "validate-dependencies": "core-cli-validate-dependencies"
   },
   "dependencies": {
-    "@cloudbeaver/core-blocks": "workspace:*",
-    "@cloudbeaver/core-data-context": "workspace:*",
     "@cloudbeaver/core-di": "workspace:*",
     "@cloudbeaver/core-resource": "workspace:*",
     "@cloudbeaver/core-root": "workspace:*",
     "@cloudbeaver/core-storage": "workspace:*",
-    "@cloudbeaver/core-ui": "workspace:*",
     "@cloudbeaver/core-view": "workspace:*",
     "@cloudbeaver/plugin-settings-menu": "workspace:*",
     "@cloudbeaver/plugin-user-profile": "workspace:*",
     "mobx": "^6",
-    "mobx-react-lite": "^4",
-    "react": "^19",
-    "react-dom": "^19",
     "tslib": "^2"
   },
   "devDependencies": {

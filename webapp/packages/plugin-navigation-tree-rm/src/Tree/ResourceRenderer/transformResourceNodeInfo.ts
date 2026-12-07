@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import type { NavNodeInfoResource, ProjectsNavNodeService } from '@cloudbeaver/core-navigation-tree';
+import type { NavNode, ProjectsNavNodeService } from '@cloudbeaver/core-navigation-tree';
 import type { ProjectInfoResource } from '@cloudbeaver/core-projects';
 import { isRMResourceNode } from '@cloudbeaver/core-resource-manager';
 import type { IElementsTreeCustomNodeInfo } from '@cloudbeaver/plugin-navigation-tree';
@@ -13,11 +13,11 @@ import type { IElementsTreeCustomNodeInfo } from '@cloudbeaver/plugin-navigation
 export function transformResourceNodeInfo(
   projectInfoResource: ProjectInfoResource,
   projectsNavNodeService: ProjectsNavNodeService,
-  navNodeInfoResource: NavNodeInfoResource,
+  getNode: (id: string) => NavNode | undefined,
   resourceTypeId: string | undefined,
 ): IElementsTreeCustomNodeInfo {
   return function transformResourceNodeInfo(nodeId, info) {
-    const node = navNodeInfoResource.get(nodeId);
+    const node = getNode(nodeId);
 
     if (node && isRMResourceNode(node) && resourceTypeId) {
       const project = projectsNavNodeService.getProject(node.uri);

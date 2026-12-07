@@ -14,14 +14,18 @@ import { SSH } from './SSH.js';
 import { getConnectionFormSSHPart } from './getConnectionFormSSHPart.js';
 import type { IConnectionFormProps } from '@cloudbeaver/plugin-connections';
 
-export const SSHPanel: TabContainerPanelComponent<IConnectionFormProps> = observer(function SSHPanel(props) {
-  const sshPart = getConnectionFormSSHPart(props.formState);
+export function createSSHPanel(useLoadSSHPart = useAutoLoad, SSHContent: typeof SSH = SSH): TabContainerPanelComponent<IConnectionFormProps> {
+  return observer<Parameters<TabContainerPanelComponent<IConnectionFormProps>>[0]>(function SSHPanel(props) {
+    const sshPart = getConnectionFormSSHPart(props.formState);
 
-  useAutoLoad(SSHPanel, sshPart);
+    useLoadSSHPart(SSHPanel, sshPart);
 
-  if (!sshPart.state) {
-    return null;
-  }
+    if (!sshPart.state) {
+      return null;
+    }
 
-  return <SSH {...props} handlerState={sshPart.state} />;
-});
+    return <SSHContent {...props} handlerState={sshPart.state} />;
+  });
+}
+
+export const SSHPanel = createSSHPanel();

@@ -6,12 +6,11 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { ConnectionInfoOriginResource, isLocalConnection } from '@cloudbeaver/core-connections';
+import { ConnectionOrigins, isLocalConnection } from '@cloudbeaver/core-connections';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 
 import { ConnectionFormService } from '../ConnectionFormService.js';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
 import { getConnectionFormOptionsPart } from '../Options/getConnectionFormOptionsPart.js';
 export const ConnectionFormAuthenticationAction = importLazyComponent(() =>
   import('./ConnectionFormAuthenticationAction.js').then(m => m.ConnectionFormAuthenticationAction),
@@ -20,11 +19,11 @@ export const ConnectionFormAuthenticationAction = importLazyComponent(() =>
 const OriginInfo = importLazyComponent(() => import('./OriginInfo.js').then(m => m.OriginInfo));
 const OriginInfoTab = importLazyComponent(() => import('./OriginInfoTab.js').then(m => m.OriginInfoTab));
 
-@injectable(() => [ConnectionFormService, ConnectionInfoOriginResource])
+@injectable(() => [ConnectionFormService, ConnectionOrigins])
 export class ConnectionOriginInfoTabService extends Bootstrap {
   constructor(
     private readonly connectionFormService: ConnectionFormService,
-    private readonly connectionInfoOriginResource: ConnectionInfoOriginResource,
+    private readonly connectionOrigins: ConnectionOrigins,
   ) {
     super();
   }
@@ -44,18 +43,14 @@ export class ConnectionOriginInfoTabService extends Bootstrap {
           return [];
         }
 
-        return getCachedMapResourceLoaderState(this.connectionInfoOriginResource, () => key);
+        return this.connectionOrigins.loader(key);
       },
       isHidden: (tabId, props) => {
         const optionsPart = props?.formState ? getConnectionFormOptionsPart(props.formState) : null;
         const key = optionsPart?.connectionKey;
-        const originInfo = key ? this.connectionInfoOriginResource.get(key) : null;
+        const origin = key ? this.connectionOrigins.get(key)?.origin : undefined;
 
-        if (!originInfo) {
-          return true;
-        }
-
-        return isLocalConnection(originInfo.origin);
+        return !origin || isLocalConnection(origin);
       },
     });
 

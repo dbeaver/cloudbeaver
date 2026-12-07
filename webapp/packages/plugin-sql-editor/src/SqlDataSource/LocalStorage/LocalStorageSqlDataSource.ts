@@ -24,6 +24,7 @@ export class LocalStorageSqlDataSource extends BaseSqlDataSource {
   }
 
   static override key = 'local-storage';
+  readonly subscribeExecutionContext = this.observeExecutionContextChange;
 
   get name(): string | null {
     return this.state.name ?? null;
@@ -92,13 +93,30 @@ export class LocalStorageSqlDataSource extends BaseSqlDataSource {
 
   override setExecutionContext(executionContext?: IConnectionExecutionContextInfo): void {
     this.state.executionContext = executionContext;
-    super.setExecutionContext(executionContext);
+
+    try {
+      super.setExecutionContext(executionContext);
+    } finally {
+      this.notifyExecutionContextChange();
+    }
   }
 
   bindState(state: ILocalStorageSqlDataSourceState): void {
+    const previousScript = this.state?.script;
+    const restoredScript = state.script;
     this.state = state;
     this.outdated = false;
-    this.history.restore(state.history);
+
+    try {
+      this.history.restore(state.history);
+    } finally {
+      this.notifyExecutionContextChange();
+    }
+
+    if (previousScript !== undefined && previousScript !== restoredScript && this.state === state && this.script === restoredScript) {
+      // Restoring persisted text is not an edit and must not add a history entry.
+      this.onUpdate.execute();
+    }
   }
 
   protected setBaseScript(script: string): void {
@@ -107,5 +125,6 @@ export class LocalStorageSqlDataSource extends BaseSqlDataSource {
 
   protected setBaseExecutionContext(executionContext: IConnectionExecutionContextInfo | undefined): void {
     this.state.executionContext = executionContext;
+    this.notifyExecutionContextChange();
   }
 }

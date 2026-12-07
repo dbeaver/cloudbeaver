@@ -11,17 +11,21 @@ import { useId, type ReactNode } from 'react';
 
 import { AUTH_PROVIDER_LOCAL_ID, type AuthProvider } from '@cloudbeaver/core-authentication';
 import { IconOrImage, Switch, useTranslate } from '@cloudbeaver/core-blocks';
-import type { IServerConfig } from '@cloudbeaver/plugin-administration';
+import { type ConfigurationEditor, useConfigurationEditor } from '@cloudbeaver/plugin-administration';
 
 import { AuthenticationOptionCard } from './AuthenticationOptionCard.js';
 
 interface Props {
   provider: AuthProvider;
-  serverConfig: IServerConfig;
+  editor: ConfigurationEditor;
   actionsSlot?: ReactNode;
 }
 
-export const AuthenticationProviderCard = observer<Props>(function AuthenticationProviderCard({ provider, serverConfig, actionsSlot }) {
+export const AuthenticationProviderCard = observer<Props>(function AuthenticationProviderCard({ provider, editor, actionsSlot }) {
+  const {
+    draft: { serverConfig },
+  } = useConfigurationEditor(editor);
+
   const translate = useTranslate();
   const id = useId();
 
@@ -55,10 +59,10 @@ export const AuthenticationProviderCard = observer<Props>(function Authenticatio
           aria-describedby={provider.description ? descriptionId : undefined}
           value={provider.id}
           name="enabledAuthProviders"
-          state={serverConfig}
+          checked={serverConfig.enabledAuthProviders.includes(provider.id)}
           disabled={disabled}
           small
-          autoHide
+          onChange={value => editor.toggleServerValue('enabledAuthProviders', provider.id, value)}
         />
       }
       actionsSlot={actionsSlot}

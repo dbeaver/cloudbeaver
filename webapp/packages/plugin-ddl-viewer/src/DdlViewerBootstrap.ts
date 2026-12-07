@@ -1,14 +1,14 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { EObjectFeature, NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
-import { NavNodeViewService } from '@cloudbeaver/plugin-navigation-tree';
+import { EObjectFeature } from '@cloudbeaver/core-navigation-tree';
+import { type NavNodeTransformViewComponent, NavNodeViewService } from '@cloudbeaver/plugin-navigation-tree';
 
 import { DDLViewerFooterService } from './DdlViewer/DDLViewerFooterService.js';
 import { NAV_NODE_DDL_ID } from './NAV_NODE_DDL_ID.js';
@@ -20,17 +20,20 @@ const ExtendedDDLViewerTabPanel = importLazyComponent(() =>
   import('./ExtendedDDLViewer/ExtendedDDLViewerTabPanel.js').then(m => m.ExtendedDDLViewerTabPanel),
 );
 
-@injectable(() => [NavNodeViewService, NavNodeInfoResource, DDLViewerFooterService])
+@injectable(() => [NavNodeViewService, DDLViewerFooterService])
 export class DdlViewerBootstrap extends Bootstrap {
   constructor(
     private readonly navNodeViewService: NavNodeViewService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
     private readonly ddlViewerFooterService: DDLViewerFooterService,
   ) {
     super();
   }
 
   override register(): void {
+    this.registerWithPanel(DDLViewerTabPanel);
+  }
+
+  registerWithPanel(panel: NavNodeTransformViewComponent): void {
     this.navNodeViewService.addTransform({
       tab: (nodeId, folderId) => {
         if (folderId.startsWith(NAV_NODE_DDL_ID) || folderId.startsWith(NAV_NODE_EXTENDED_DDL_ID)) {
@@ -41,7 +44,7 @@ export class DdlViewerBootstrap extends Bootstrap {
       },
       panel: (nodeId, folderId) => {
         if (folderId.startsWith(NAV_NODE_DDL_ID)) {
-          return DDLViewerTabPanel;
+          return panel;
         }
 
         if (folderId.startsWith(NAV_NODE_EXTENDED_DDL_ID)) {
@@ -50,8 +53,8 @@ export class DdlViewerBootstrap extends Bootstrap {
 
         return undefined;
       },
-      transformer: (nodeId, children) => {
-        const node = this.navNodeInfoResource.get(nodeId);
+      transformer: (nodeId, children, getNode) => {
+        const node = getNode(nodeId);
         const ids = [];
 
         if (node?.objectFeatures.includes(EObjectFeature.script)) {

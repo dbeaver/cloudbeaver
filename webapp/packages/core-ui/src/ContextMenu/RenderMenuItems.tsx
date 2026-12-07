@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -20,6 +20,7 @@ interface IRenderMenuItemsProps {
   placement?: HovercardStoreState['placement'];
   showSubmenuOnHover?: boolean;
   menuComponent: React.FC<IContextMenuNewProps>;
+  directMenuComponent?: React.FC<IContextMenuNewProps>;
   itemComponent: React.FC<IMenuItemElementProps>;
   groupComponent: React.FC<IMenuItemGroupElementProps>;
   groupArrowComponent: React.FC<IMenuItemGroupArrowElementProps>;
@@ -31,6 +32,7 @@ export const RenderMenuItems = observer<IRenderMenuItemsProps>(function RenderMe
   placement,
   showSubmenuOnHover,
   menuComponent,
+  directMenuComponent,
   itemComponent,
   groupComponent,
   groupArrowComponent,
@@ -46,6 +48,7 @@ export const RenderMenuItems = observer<IRenderMenuItemsProps>(function RenderMe
             placement={placement}
             showSubmenuOnHover={showSubmenuOnHover}
             menuComponent={menuComponent}
+            directMenuComponent={directMenuComponent}
             itemComponent={itemComponent}
             groupComponent={groupComponent}
             groupArrowComponent={groupArrowComponent}

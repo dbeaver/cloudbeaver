@@ -12,7 +12,6 @@ import {
   GridDataKeysUtils,
   GridViewAction,
   IDatabaseDataFormatAction,
-  IDatabaseDataMetadataAction,
   IDatabaseDataResult,
   IDatabaseDataSource,
   IDatabaseDataViewAction,
@@ -33,14 +32,7 @@ import { normalize } from './utils/normalize.js';
 import { resolveStopValue } from './utils/resolveStopValue.js';
 import { clamp } from './utils/clamp.js';
 
-@injectable(() => [
-  IDatabaseDataSource,
-  IDatabaseDataResult,
-  IDatabaseDataViewAction,
-  IDatabaseDataFormatAction,
-  IDatabaseDataMetadataAction,
-  ThemeService,
-])
+@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, IDatabaseDataViewAction, IDatabaseDataFormatAction, ThemeService])
 export class GridConditionalFormattingAction<
   TColumn = unknown,
   TRow = unknown,
@@ -50,9 +42,7 @@ export class GridConditionalFormattingAction<
 > extends DatabaseDataAction<any, TResult> {
   static dataFormat: ResultDataFormat[] | null = null;
 
-  get rules(): IFormatRuleState[] {
-    return this.metadata.get('conditional-formatting-rules', () => observable([]));
-  }
+  readonly rules = observable.array<IFormatRuleState>();
 
   protected readonly view: GridViewAction<TColumn, TRow, TKey, TCell, TResult>;
   protected readonly format: IDatabaseDataFormatAction<TKey, TResult>;
@@ -64,7 +54,6 @@ export class GridConditionalFormattingAction<
     result: TResult,
     view: IDatabaseDataViewAction<TKey, TCell, TResult>,
     format: IDatabaseDataFormatAction<TKey, TResult>,
-    private readonly metadata: IDatabaseDataMetadataAction,
     private readonly themeService: ThemeService,
   ) {
     super(source, result);

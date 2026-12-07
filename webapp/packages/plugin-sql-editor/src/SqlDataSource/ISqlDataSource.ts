@@ -1,11 +1,11 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import type { IConnectionExecutionContextInfo } from '@cloudbeaver/core-connections';
+import type { ConnectionInfoResource, IConnectionExecutionContext, IConnectionExecutionContextInfo } from '@cloudbeaver/core-connections';
 import type { ISyncExecutor } from '@cloudbeaver/core-executor';
 import type { ILoadableState } from '@cloudbeaver/core-utils';
 import type { IDatabaseDataModel } from '@cloudbeaver/plugin-data-viewer';
@@ -47,6 +47,7 @@ export interface ISqlDataSource<TDataSource extends QueryDataSource = QueryDataS
 
   readonly databaseModels: IDatabaseDataModel<TDataSource>[];
   readonly executionContext?: IConnectionExecutionContextInfo;
+  readonly executionContextSelection?: IConnectionExecutionContextInfo;
 
   readonly isAutoSaveEnabled: boolean;
   readonly isIncomingChanges: boolean;
@@ -57,6 +58,12 @@ export interface ISqlDataSource<TDataSource extends QueryDataSource = QueryDataS
   readonly onUpdate: ISyncExecutor;
   readonly onSetScript: ISyncExecutor<ISetScriptData>;
   readonly onDatabaseModelUpdate: ISyncExecutor<IDatabaseDataModel<TDataSource>[]>;
+
+  subscribeExecutionContext?(listener: () => void): () => void;
+  /** For sources whose effective execution context is gated by the selected connection row. */
+  subscribeExecutionContextPresence?: ConnectionInfoResource['subscribeConnectionPresence'];
+  /** Observes supported read-only inputs; other inputs may still change without a notification. */
+  subscribeReadonlyInputs?(listener: () => void): () => void;
 
   isOpened(): boolean;
   isReadonly(): boolean;
@@ -75,6 +82,7 @@ export interface ISqlDataSource<TDataSource extends QueryDataSource = QueryDataS
   setCursor(anchor: number, head?: number): void;
   setEditing(state: boolean): void;
   setExecutionContext(executionContext?: IConnectionExecutionContextInfo): void;
+  setExecutionContextFromHandle?(handle: IConnectionExecutionContext): void;
   setIncomingExecutionContext(executionContext?: IConnectionExecutionContextInfo): void;
   setIncomingScript(script?: string): void;
 

@@ -16,6 +16,7 @@ export * from './DatabaseDataModel/Actions/ResultSet/DataContext/DATA_CONTEXT_DV
 export * from './DatabaseDataModel/DataContext/DATA_CONTEXT_DV_PRESENTATION.js';
 export * from './DatabaseDataModel/DataContext/DATA_CONTEXT_DV_DDM.js';
 export * from './DatabaseDataModel/DataContext/DATA_CONTEXT_DV_DDM_RESULT_INDEX.js';
+export { DATA_CONTEXT_DV_LOADING_STATUS, isDatabaseMenuLoading } from './DatabaseDataModel/DataContext/databaseMenuLoading.js';
 export * from './TableViewer/DATA_CONTEXT_DV_SIMPLE.js';
 export * from './DatabaseDataModel/Actions/ResultSet/DATA_CONTEXT_DV_RESULT_KEY.js';
 export * from './TableViewer/DATA_CONTEXT_DV_ACTIONS.js';
@@ -70,6 +71,8 @@ export * from './DatabaseDataModel/DatabaseDataModel.js';
 export * from './DatabaseDataModel/DatabaseDataSource.js';
 export * from './DatabaseDataModel/IDatabaseDataAction.js';
 export * from './DatabaseDataModel/IDatabaseDataActions.js';
+export { ResultActionFactory, resultActionFactory } from './DatabaseDataModel/ResultActionFactory.js';
+export { composeResultSetActions, ResultSetActionComposition } from './ResultSet/composeResultSetActions.js';
 export * from './DatabaseDataModel/IDatabaseDataEditor.js';
 export * from './DatabaseDataModel/IDatabaseDataModel.js';
 export * from './DatabaseDataModel/IDatabaseDataOptions.js';
@@ -88,6 +91,8 @@ export * from './TableViewer/IDataTableActions.js';
 export * from './TableViewer/IDataPresentationActions.js';
 
 export * from './TableViewer/TableViewerLoader.js';
+export * from './TableViewer/useDatabaseCanCancel.js';
+export { useDatabaseLoading, useDatabaseMenuLoading } from './TableViewer/useDatabaseLoading.js';
 export * from './TableViewer/TableFooter/TableFooterMenu/DATA_VIEWER_DATA_MODEL_ACTIONS_MENU.js';
 export * from './TableViewer/TableFooter/TableFooterMenu/TableFooterMenuService.js';
 export * from './TableViewer/TableHeader/TableHeaderService.js';

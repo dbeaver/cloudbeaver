@@ -17,6 +17,9 @@
 
 # generated
 sdk.ts
+*.gql.ts
+schema.generated.ts
+.effect-schema.graphql
 
 # debug
 npm-debug.log*

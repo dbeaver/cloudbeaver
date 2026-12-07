@@ -11,7 +11,7 @@ import { NotificationService } from '@cloudbeaver/core-events';
 import { MENU_TAB } from '@cloudbeaver/core-ui';
 import { ACTION_OPEN_IN_TAB, ActionService, type IAction, KEY_BINDING_OPEN_IN_TAB, KeyBindingService, MenuService } from '@cloudbeaver/core-view';
 import { DATA_CONTEXT_SQL_EDITOR_STATE, ESqlDataSourceFeatures, SqlDataSourceService } from '@cloudbeaver/plugin-sql-editor';
-import { DATA_CONTEXT_SQL_EDITOR_TAB } from '@cloudbeaver/plugin-sql-editor-navigation-tab';
+import { DATA_CONTEXT_SQL_EDITOR_TAB, DATA_CONTEXT_SQL_EDITOR_TAB_DATASOURCE } from '@cloudbeaver/plugin-sql-editor-navigation-tab';
 
 import { SqlEditorScreenService } from './Screen/SqlEditorScreenService.js';
 import { SqlEditorScreenSettingsService } from './SqlEditorScreenSettingsService.js';
@@ -45,15 +45,21 @@ export class PluginBootstrap extends Bootstrap {
       contexts: [DATA_CONTEXT_SQL_EDITOR_STATE],
       isActionApplicable: context => {
         const state = context.get(DATA_CONTEXT_SQL_EDITOR_STATE)!;
+        context.get(DATA_CONTEXT_SQL_EDITOR_TAB_DATASOURCE);
 
-        const dataSource = this.sqlDataSourceService.get(state.editorId);
+        const dataSource = context.has(DATA_CONTEXT_SQL_EDITOR_TAB_DATASOURCE)
+          ? this.sqlDataSourceService.getDataSourceSnapshot(state.editorId)
+          : this.sqlDataSourceService.get(state.editorId);
 
         return !!dataSource?.hasFeature(ESqlDataSourceFeatures.script) && this.sqlEditorScreenSettingsService.enabled;
       },
       isDisabled: context => {
         const state = context.get(DATA_CONTEXT_SQL_EDITOR_STATE)!;
+        context.get(DATA_CONTEXT_SQL_EDITOR_TAB_DATASOURCE);
 
-        const dataSource = this.sqlDataSourceService.get(state.editorId);
+        const dataSource = context.has(DATA_CONTEXT_SQL_EDITOR_TAB_DATASOURCE)
+          ? this.sqlDataSourceService.getDataSourceSnapshot(state.editorId)
+          : this.sqlDataSourceService.get(state.editorId);
 
         return dataSource?.executionContext === undefined;
       },

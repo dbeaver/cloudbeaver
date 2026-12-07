@@ -7,4 +7,5 @@
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 
-export const BodyLazy = importLazyComponent(() => import('./Body.js').then(m => m.Body));
+export const BoundBodyLazy = importLazyComponent(() => import('./BoundBody.js').then(m => m.BoundBody));
+export const BodyLazy = importLazyComponent(() => import('./LegacyBody.js').then(m => m.LegacyBody));

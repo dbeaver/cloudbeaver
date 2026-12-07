@@ -1,12 +1,11 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import { useCallback, useEffect } from 'react';
 
 import { Pane, ResizerControls, s, Split, TextPlaceholder, useS, useSplitUserState, useTranslate } from '@cloudbeaver/core-blocks';
 
@@ -20,14 +19,6 @@ export const LogViewer = observer(function LogViewer() {
   const translate = useTranslate();
   const logViewerState = useLogViewer();
   const splitState = useSplitUserState('log-viewer');
-
-  const closeInfoPanel = useCallback(() => {
-    logViewerState.selectItem(null);
-  }, [logViewerState]);
-
-  useEffect(() => {
-    logViewerState.update();
-  }, []);
 
   if (!logViewerState.isActive) {
     return <TextPlaceholder>{translate('plugin_log_viewer_placeholder')}</TextPlaceholder>;
@@ -46,7 +37,9 @@ export const LogViewer = observer(function LogViewer() {
         </Pane>
         <ResizerControls />
         <Pane className={s(styles, { pane: true })} basis="40%" main>
-          {logViewerState.selectedItem && <LogViewerInfoPanel selectedItem={logViewerState.selectedItem} onClose={closeInfoPanel} />}
+          {logViewerState.selectedItem && (
+            <LogViewerInfoPanel selectedItem={logViewerState.selectedItem} onClose={() => logViewerState.selectItem(null)} />
+          )}
         </Pane>
       </Split>
     </div>

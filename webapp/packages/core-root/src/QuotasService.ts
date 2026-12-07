@@ -7,9 +7,12 @@
  */
 
 import { injectable } from '@cloudbeaver/core-di';
-import { isNumber } from '@dbeaver/js-helpers';
+import { Effect, Option } from 'effect';
+import { AsyncResult, Atom } from 'effect/reactivity';
+import { createAtom } from 'mobx';
 
-import { ServerResourceQuotasResource } from './ServerResourceQuotasResource.js';
+import { EffectCompatibilityBootstrap } from './Effect/compatibility/EffectCompatibilityBootstrap.js';
+import { serverQuotasQuery } from './Effect/state/serverQuotasState.js';
 
 interface IQuotas {
   sqlMaxRunningQueries: number;
@@ -29,30 +32,57 @@ const DEFAULT_QUOTAS: IQuotas = {
   sqlBinaryPreviewMaxLength: 261120,
 };
 
-@injectable(() => [ServerResourceQuotasResource])
+const retainedQuotas = Atom.make(get => {
+  const query = get(serverQuotasQuery);
+  return query ? get(query) : null;
+});
+
+export interface IQuotaConsumer {
+  getQuota(key: QuotaKey): number;
+  release(): void;
+}
+
+@injectable(() => [EffectCompatibilityBootstrap])
 export class QuotasService {
-  get quotas(): IQuotas {
-    return {
-      sqlMaxRunningQueries: this.getQuota('sqlMaxRunningQueries'),
-      sqlResultSetRowsLimit: this.getQuota('sqlResultSetRowsLimit'),
-      sqlResultSetMemoryLimit: this.getQuota('sqlResultSetMemoryLimit'),
-      sqlTextPreviewMaxLength: this.getQuota('sqlTextPreviewMaxLength'),
-      sqlBinaryPreviewMaxLength: this.getQuota('sqlBinaryPreviewMaxLength'),
-    };
-  }
+  constructor(private readonly runtime: EffectCompatibilityBootstrap) {}
 
-  constructor(private readonly serverResourceQuotasResource: ServerResourceQuotasResource) {}
+  retain(): IQuotaConsumer {
+    const session = this.runtime.applicationIfInitialized?.current;
 
-  /**
-   * Quotas should be manually loaded from ServerResourceQuotasResource before using this method
-   */
-  getQuota(key: QuotaKey) {
-    const serverQuota = this.serverResourceQuotasResource.data?.[key];
-
-    if (isNumber(serverQuota)) {
-      return serverQuota;
+    if (!session?.active) {
+      return { getQuota: key => DEFAULT_QUOTAS[key], release: () => {} };
     }
 
-    return DEFAULT_QUOTAS[key];
+    const controller = new AbortController();
+    const observation = createAtom('Result quotas');
+    let mounted = false;
+    const scoped = Effect.acquireRelease(
+      Effect.sync(() => {
+        const release = session.registry.subscribe(retainedQuotas, () => observation.reportChanged());
+        mounted = true;
+        observation.reportChanged();
+
+        return release;
+      }),
+      release =>
+        Effect.sync(() => {
+          mounted = false;
+          release();
+          observation.reportChanged();
+        }),
+    );
+
+    void Effect.runPromiseExit(session.run(Effect.scoped(Effect.andThen(scoped, Effect.never))), { signal: controller.signal });
+
+    return {
+      getQuota(key) {
+        observation.reportObserved();
+        const result = mounted && !controller.signal.aborted && session.active ? session.registry.get(retainedQuotas) : null;
+        const value = result ? Option.getOrUndefined(AsyncResult.value(result))?.[key] : undefined;
+
+        return value ?? DEFAULT_QUOTAS[key];
+      },
+      release: () => controller.abort(),
+    };
   }
 }

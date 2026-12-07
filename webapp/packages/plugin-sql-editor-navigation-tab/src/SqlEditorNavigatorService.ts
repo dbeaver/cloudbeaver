@@ -21,6 +21,7 @@ import {
   SqlResultTabsService,
 } from '@cloudbeaver/plugin-sql-editor';
 
+import { bindSqlEditorTabMutation } from './bindSqlEditorTabMutation.js';
 import { isSQLEditorTab } from './isSQLEditorTab.js';
 import { SQL_EDITOR_SOURCE_ACTION } from './SQL_EDITOR_SOURCE_ACTION.js';
 import { SqlEditorTabService } from './SqlEditorTabService.js';
@@ -146,7 +147,8 @@ export class SqlEditorNavigatorService {
       throw new Error(`SQL Editor tab with id "${editorId}" not found.`);
     }
 
-    await this.sqlQueryService.executeEditorQuery(currentTab.handlerState, query, isNewTab);
+    const state = currentTab.handlerState;
+    await this.sqlQueryService.executeEditorQuery(state, query, isNewTab, bindSqlEditorTabMutation(this.navigationTabsService, currentTab, state));
   }
 
   async executeQueries(editorId: string, queries: string[]): Promise<void> {
@@ -156,7 +158,11 @@ export class SqlEditorNavigatorService {
       throw new Error(`SQL Editor tab with id "${editorId}" not found.`);
     }
 
-    await this.sqlQueryService.executeQueries(currentTab.handlerState, queries);
+    const state = currentTab.handlerState;
+
+    await this.sqlQueryService.executeQueries(state, queries, {
+      mutateResultTabs: bindSqlEditorTabMutation(this.navigationTabsService, currentTab, state),
+    });
   }
 
   private async navigateHandler(data: ISQLCreateAction | ISQLEditorAction, contexts: IExecutionContextProvider<ISQLCreateAction | ISQLEditorAction>) {
@@ -218,17 +224,29 @@ export class SqlEditorNavigatorService {
         return;
       }
 
-      if (data.type === SQLEditorNavigationAction.select) {
-        this.sqlResultTabsService.selectResultTab(tab.handlerState, data.resultId);
-      } else if (data.type === SQLEditorNavigationAction.close) {
-        const canClose = await this.sqlResultTabsService.canCloseResultTab(tab.handlerState, data.resultId);
+      const state = tab.handlerState;
+      const resultToClose = data.type === SQLEditorNavigationAction.close ? state.tabs.find(resultTab => resultTab.id === data.resultId) : undefined;
+      const canClose = data.type === SQLEditorNavigationAction.close && (await this.sqlResultTabsService.canCloseResultTab(state, data.resultId));
 
-        if (canClose) {
-          this.sqlResultTabsService.removeResultTab(tab.handlerState, data.resultId);
+      this.navigationTabsService.mutateTab(tab, current => {
+        if (current.handlerState !== state) {
+          return;
         }
-      }
 
-      this.navigationTabsService.selectTab(tab.id);
+        if (data.type === SQLEditorNavigationAction.select) {
+          this.sqlResultTabsService.selectResultTab(state, data.resultId);
+        } else if (
+          data.type === SQLEditorNavigationAction.close &&
+          canClose &&
+          state.tabs.find(resultTab => resultTab.id === data.resultId) === resultToClose
+        ) {
+          this.sqlResultTabsService.removeResultTab(state, data.resultId);
+        }
+
+        if (this.navigationTabsService.getTab(current.id) === current && current.handlerState === state) {
+          this.navigationTabsService.selectTab(current.id);
+        }
+      });
     } catch (exception: any) {
       this.notificationService.logException(exception, 'SQL Editor Error', 'Error in SQL Editor while processing action with editor');
     }

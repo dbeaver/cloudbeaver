@@ -6,72 +6,158 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
-import { CachedMapAllKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { AIDefaultProfileService, AIProfilesResource, type AIProfile } from '@cloudbeaver/plugin-ai-profiles';
+import { Disposable } from '@cloudbeaver/core-di';
+import { CachedMapAllKey, resourceKeyList } from '@cloudbeaver/core-resource';
+import type { AIDefaultProfileService, AIProfilesResource, AIProfile } from '@cloudbeaver/plugin-ai-profiles';
 
 import {
-  AIChatConversationsService,
-  AIChatConversationsResource,
+  type AIChatConversationsService,
+  type AIChatConversationsResource,
   conversationConfigContext,
+  conversationIntentIsCurrent,
   type AIChatConversationInfo,
 } from '@cloudbeaver/plugin-ai-chat';
 
-@injectable(() => [AIChatConversationsService, AIChatConversationsResource, AIDefaultProfileService, AIProfilesResource])
-export class AIChatConversationProfileService {
+export class AIChatConversationProfileService extends Disposable {
+  private releaseContributions?: () => void;
+  private retired = false;
+
   constructor(
-    aiChatConversationsService: AIChatConversationsService,
+    private readonly aiChatConversationsService: AIChatConversationsService,
     private readonly aiChatConversationsResource: AIChatConversationsResource,
     private readonly aiDefaultProfileService: AIDefaultProfileService,
     private readonly aiProfilesResource: AIProfilesResource,
   ) {
-    this.aiChatConversationsResource.sync(
-      aiProfilesResource,
-      () => CachedMapAllKey,
-      key => {
-        const profileIds = ResourceKeyUtils.toArray(aiProfilesResource.aliases.transformToKey(key));
-        return resourceKeyList(
-          this.aiChatConversationsResource.values
-            .filter(conversation => conversation.profile && profileIds.includes(conversation.profile))
-            .map(conversation => conversation.id),
-        );
-      },
-    );
-
-    aiChatConversationsService.onCreateConversation.addHandler(async ({ stage }, contexts) => {
-      if (stage !== 'before') {
-        return;
-      }
-
-      const config = contexts.getContext(conversationConfigContext);
-
-      if (config.settings?.profile) {
-        return;
-      }
-
-      const profile = await this.aiDefaultProfileService.restoreDefaultProfile();
-
-      if (profile) {
-        config.settings = { ...config.settings, profile: profile.id };
-      }
-    });
-
-    aiChatConversationsService.onNewConversation.addHandler(async ({ stage, data }) => {
-      if (stage !== 'after') {
-        return;
-      }
-
-      const profile = await this.aiDefaultProfileService.restoreDefaultProfile();
-
-      if (profile && data.profile !== profile.id) {
-        await this.aiChatConversationsResource.updateConversation(data.id, { settings: { profile: profile.id } });
-      }
-    });
+    super();
   }
 
-  async restoreConversationProfile(conversationId: string): Promise<AIProfile | undefined> {
+  register(): void {
+    if (this.retired || this.releaseContributions) {
+      return;
+    }
+
+    const { aiChatConversationsService, aiChatConversationsResource, aiProfilesResource } = this;
+    const preloadProfiles = async () => {
+      if (!this.retired) {
+        await aiProfilesResource.load(CachedMapAllKey);
+      }
+    };
+
+    const invalidateConversations = (key: string | typeof CachedMapAllKey) => {
+      if (this.retired) {
+        return;
+      }
+
+      aiChatConversationsResource.markOutdated(
+        resourceKeyList(
+          aiChatConversationsResource.values
+            .filter(conversation => conversation.profile && (typeof key !== 'string' || conversation.profile === key))
+            .map(conversation => conversation.id),
+        ),
+      );
+    };
+
+    let releaseWorkspace: (() => void) | undefined;
+    const updateDemand = (retained: boolean) => {
+      if (this.retired) {
+        return;
+      }
+
+      if (!retained) {
+        const release = releaseWorkspace;
+        releaseWorkspace = undefined;
+        release?.();
+      } else if (!releaseWorkspace) {
+        const release = aiProfilesResource.retainWorkspace();
+
+        if (this.retired || !aiChatConversationsResource.hasDemand || releaseWorkspace) {
+          release();
+        } else {
+          releaseWorkspace = release;
+        }
+      }
+    };
+
+    const { onCreateConversation, onNewConversation } = aiChatConversationsService;
+    const applyDefaultOnCreate: Parameters<typeof onCreateConversation.addHandler>[0] = async ({ stage }, contexts) => {
+      if (this.retired || stage !== 'before') {
+        return;
+      }
+
+      const current = contexts.getContext(conversationIntentIsCurrent);
+      const config = contexts.getContext(conversationConfigContext);
+
+      if (!current() || config.settings?.profile) {
+        return;
+      }
+
+      const profile = await this.aiDefaultProfileService.restoreDefaultProfile();
+
+      if (!this.retired && current() && profile) {
+        config.settings = { ...config.settings, profile: profile.id };
+      }
+    };
+
+    const applyDefaultOnNew: Parameters<typeof onNewConversation.addHandler>[0] = async ({ stage, data }, contexts) => {
+      if (this.retired || stage !== 'after') {
+        return;
+      }
+
+      const intentIsCurrent = contexts.getContext(conversationIntentIsCurrent);
+
+      if (!intentIsCurrent()) {
+        return;
+      }
+
+      const ownsSession = this.aiChatConversationsResource.captureOwner();
+      const current = () => !this.retired && intentIsCurrent() && ownsSession() && this.aiChatConversationsResource.isCurrentRow(data);
+      const profile = await this.aiDefaultProfileService.restoreDefaultProfile();
+
+      if (current() && profile && data.profile !== profile.id) {
+        await this.aiChatConversationsResource.updateConversation(data.id, { settings: { profile: profile.id } }, current);
+      }
+    };
+
+    this.releaseContributions = () => {
+      onCreateConversation.removeHandler(applyDefaultOnCreate);
+      onNewConversation.removeHandler(applyDefaultOnNew);
+      aiChatConversationsResource.beforeLoad.removeHandler(preloadProfiles);
+      aiProfilesResource.onDataOutdated.removeHandler(invalidateConversations);
+      aiChatConversationsResource.onDemandChanged.removeHandler(updateDemand);
+      releaseWorkspace?.();
+      releaseWorkspace = undefined;
+    };
+
+    aiChatConversationsResource.beforeLoad.addHandler(preloadProfiles);
+    aiProfilesResource.onDataOutdated.addHandler(invalidateConversations);
+    aiChatConversationsResource.onDemandChanged.addHandler(updateDemand);
+    updateDemand(aiChatConversationsResource.hasDemand);
+
+    if (!this.retired) {
+      onCreateConversation.addHandler(applyDefaultOnCreate);
+      onNewConversation.addHandler(applyDefaultOnNew);
+    }
+  }
+
+  async restoreConversationProfile(conversationId: string, current = () => true): Promise<AIProfile | undefined> {
+    if (this.retired || !current()) {
+      return;
+    }
+
+    const ownsSession = this.aiChatConversationsResource.captureOwner();
+    const isCurrent = () => !this.retired && ownsSession() && current();
     const conversation = await this.aiChatConversationsResource.load(conversationId);
+
+    if (!isCurrent()) {
+      return;
+    }
+
     const defaultProfile = await this.aiDefaultProfileService.restoreDefaultProfile();
+
+    if (!isCurrent()) {
+      return;
+    }
+
     const profile = conversation.profile ? this.aiProfilesResource.get(conversation.profile) : undefined;
 
     if (profile) {
@@ -79,16 +165,36 @@ export class AIChatConversationProfileService {
     }
 
     if (defaultProfile) {
-      await this.aiChatConversationsResource.updateConversation(conversationId, { settings: { profile: defaultProfile.id } });
+      await this.aiChatConversationsResource.updateConversation(conversationId, { settings: { profile: defaultProfile.id } }, isCurrent);
     }
 
-    return defaultProfile;
+    return isCurrent() ? defaultProfile : undefined;
   }
 
   async updateConversationProfile(conversationId: string, profileId: string): Promise<AIChatConversationInfo> {
-    const conversation = await this.aiChatConversationsResource.updateConversation(conversationId, { settings: { profile: profileId } });
-    await this.aiDefaultProfileService.setDefaultProfile(profileId);
+    if (this.retired) {
+      throw new Error('The conversation profile service is no longer current');
+    }
+
+    const ownsSession = this.aiChatConversationsResource.captureOwner();
+    const current = () => !this.retired && ownsSession();
+    const conversation = await this.aiChatConversationsResource.updateConversation(conversationId, { settings: { profile: profileId } }, current);
+
+    if (current()) {
+      await this.aiDefaultProfileService.setDefaultProfile(profileId);
+    }
 
     return conversation;
+  }
+
+  protected override dispose(): void {
+    if (this.retired) {
+      return;
+    }
+
+    this.retired = true;
+    const release = this.releaseContributions;
+    this.releaseContributions = undefined;
+    release?.();
   }
 }

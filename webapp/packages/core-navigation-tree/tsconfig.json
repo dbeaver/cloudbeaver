@@ -14,9 +14,6 @@
       "path": "../../common-typescript/@dbeaver/cli"
     },
     {
-      "path": "../../common-typescript/@dbeaver/js-helpers"
-    },
-    {
       "path": "../core-authentication"
     },
     {
@@ -59,15 +56,6 @@
       "path": "../core-utils"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*",
-    "lib/**/*"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["**/node_modules", "lib/**/*", "lib/**/*"]
 }

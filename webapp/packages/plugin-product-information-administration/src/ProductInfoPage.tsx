@@ -16,35 +16,49 @@ import {
 } from '@cloudbeaver/core-administration';
 import { useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
+import type { TranslateFn } from '@cloudbeaver/core-localization';
 import { type ITabData, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
 
 import { ProductInfoNavigationService } from './ProductInfoNavigationService.js';
 import { ProductInfoService } from './ProductInfoService.js';
 
-export const ProductInfoPage: AdministrationItemContentComponent = observer(function ProductInfoPage({ item, configurationWizard, sub }) {
-  const translate = useTranslate();
+export interface IProductInfoPageBinding {
+  tabs: ProductInfoService['tabsContainer'];
+  translate: TranslateFn;
+  navigateToSub: (sub: string) => void;
+}
+
+export function createProductInfoPage(useBinding: () => IProductInfoPageBinding): AdministrationItemContentComponent {
+  return observer<AdministrationItemContentProps>(function ProductInfoPage({ item, configurationWizard, sub }) {
+    const { tabs, translate, navigateToSub } = useBinding();
+
+    function openSub(data: ITabData<AdministrationItemContentProps>) {
+      navigateToSub(data.tabId);
+    }
+
+    return (
+      <AdministrationPageLayout>
+        <TabsState currentTabId={sub?.name} item={item} configurationWizard={configurationWizard} container={tabs} lazy onChange={openSub}>
+          <AdministrationPageNavigation>
+            <AdministrationTabList aria-label={translate('administration_settings_menu_title')} />
+          </AdministrationPageNavigation>
+          <TabPanelList contents />
+        </TabsState>
+      </AdministrationPageLayout>
+    );
+  });
+}
+
+export function useLegacyProductInfoNavigation(): IProductInfoPageBinding['navigateToSub'] {
   const productInfoNavigationService = useService(ProductInfoNavigationService);
-  const productInfoService = useService(ProductInfoService);
 
-  function openSub(data: ITabData<AdministrationItemContentProps>) {
-    productInfoNavigationService.navigateToSub({ sub: data.tabId });
-  }
+  return sub => productInfoNavigationService.navigateToSub({ sub });
+}
 
-  return (
-    <AdministrationPageLayout>
-      <TabsState
-        currentTabId={sub?.name}
-        item={item}
-        configurationWizard={configurationWizard}
-        container={productInfoService.tabsContainer}
-        lazy
-        onChange={openSub}
-      >
-        <AdministrationPageNavigation>
-          <AdministrationTabList aria-label={translate('administration_settings_menu_title')} />
-        </AdministrationPageNavigation>
-        <TabPanelList contents />
-      </TabsState>
-    </AdministrationPageLayout>
-  );
+export const ProductInfoPage = createProductInfoPage(function useLegacyProductInfoPage() {
+  const tabs = useService(ProductInfoService).tabsContainer;
+  const navigateToSub = useLegacyProductInfoNavigation();
+  const translate = useTranslate();
+
+  return { tabs, translate, navigateToSub };
 });

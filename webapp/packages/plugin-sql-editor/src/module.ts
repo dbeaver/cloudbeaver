@@ -6,14 +6,15 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Bootstrap, ModuleRegistry, proxy, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
 import { SqlQueryService } from './SqlResultTabs/SqlQueryService.js';
+import { resolveSqlQueryService } from './SqlResultTabs/sqlQueryServiceRegistration.js';
 import { SqlScriptErrorService } from './SqlResultTabs/SqlScriptErrorService.js';
 import { SqlResultTabsService } from './SqlResultTabs/SqlResultTabsService.js';
 import { SqlQueryResultService } from './SqlResultTabs/SqlQueryResultService.js';
 import { OutputMenuBootstrap } from './SqlResultTabs/OutputLogs/OutputMenuBootstrap.js';
 import { OutputLogsService } from './SqlResultTabs/OutputLogs/OutputLogsService.js';
-import { OutputLogsResource } from './SqlResultTabs/OutputLogs/OutputLogsResource.js';
+import { OutputLogsHistory } from './SqlResultTabs/OutputLogs/OutputLogsHistory.js';
 import { OutputLogsEventHandler } from './SqlResultTabs/OutputLogs/OutputLogsEventHandler.js';
 import { SqlEditorView } from './SqlEditorView.js';
 import { SqlEditorSettingsService } from './SqlEditorSettingsService.js';
@@ -22,33 +23,50 @@ import { SqlEditorModeService } from './SqlEditorModeService.js';
 import { SqlEditorGroupTabsBootstrap } from './SqlEditorGroupTabsBootstrap.js';
 import { SqlDialectInfoService } from './SqlDialectInfoService.js';
 import { SqlDataSourceService } from './SqlDataSource/SqlDataSourceService.js';
+import { resolveSqlDataSourceService } from './SqlDataSource/sqlDataSourceRegistration.js';
 import { LocalStorageSqlDataSourceBootstrap } from './SqlDataSource/LocalStorage/LocalStorageSqlDataSourceBootstrap.js';
 import { MenuBootstrap } from './MenuBootstrap.js';
 import { LocaleService } from './LocaleService.js';
 import { SqlEditorModel } from './SqlEditorModel/SqlEditorModel.js';
 import { SqlEditorModelService } from './SqlEditorModel/SqlEditorModelService.js';
+import { resolveSqlEditorModelService } from './SqlEditorModel/sqlEditorModelRegistration.js';
 import { SqlEditorPermissionService } from './SqlEditorPermissionService.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-sql-editor',
 
-  configure: serviceCollection => {
+  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
+    serviceCollection.addTransient(SqlEditorModel);
+
+    if (registerBootstrapSlot) {
+      serviceCollection.addSingleton(LocaleService);
+      serviceCollection.addSingleton(SqlEditorModelService, resolveSqlEditorModelService);
+
+      registerBootstrapSlot(provider => provider.getService(LocaleService));
+      registerBootstrapSlot(provider => provider.getService(LocalStorageSqlDataSourceBootstrap));
+      registerBootstrapSlot(provider => provider.getService(MenuBootstrap));
+      registerBootstrapSlot(provider => provider.getService(OutputMenuBootstrap));
+      registerBootstrapSlot(provider => provider.getService(OutputLogsHistory));
+      registerBootstrapSlot(provider => provider.getService(SqlEditorGroupTabsBootstrap));
+    } else {
+      serviceCollection
+        .addSingleton(SqlEditorModelService)
+        .addSingleton(Bootstrap, LocaleService)
+        .addSingleton(Bootstrap, proxy(LocalStorageSqlDataSourceBootstrap))
+        .addSingleton(Bootstrap, proxy(MenuBootstrap))
+        .addSingleton(Bootstrap, proxy(OutputMenuBootstrap))
+        .addSingleton(Bootstrap, proxy(OutputLogsHistory))
+        .addSingleton(Bootstrap, proxy(SqlEditorGroupTabsBootstrap));
+    }
+
     serviceCollection
-      .addTransient(SqlEditorModel)
-      .addSingleton(Bootstrap, LocaleService)
-      .addSingleton(Bootstrap, proxy(LocalStorageSqlDataSourceBootstrap))
-      .addSingleton(Bootstrap, proxy(MenuBootstrap))
-      .addSingleton(Bootstrap, proxy(OutputMenuBootstrap))
-      .addSingleton(Bootstrap, proxy(SqlEditorGroupTabsBootstrap))
-      .addSingleton(Dependency, proxy(SqlEditorSettingsService))
-      .addSingleton(Dependency, proxy(OutputLogsResource))
-      .addSingleton(SqlQueryService)
+      .addSingleton(SqlQueryService, resolveSqlQueryService)
       .addSingleton(SqlScriptErrorService)
       .addSingleton(SqlResultTabsService)
       .addSingleton(SqlQueryResultService)
       .addSingleton(OutputMenuBootstrap)
       .addSingleton(OutputLogsService)
-      .addSingleton(OutputLogsResource)
+      .addSingleton(OutputLogsHistory)
       .addSingleton(OutputLogsEventHandler)
       .addSingleton(SqlEditorView)
       .addSingleton(SqlEditorSettingsService)
@@ -56,9 +74,8 @@ export default ModuleRegistry.add({
       .addSingleton(SqlEditorModeService)
       .addSingleton(SqlEditorGroupTabsBootstrap)
       .addSingleton(SqlDialectInfoService)
-      .addSingleton(SqlDataSourceService)
+      .addSingleton(SqlDataSourceService, resolveSqlDataSourceService)
       .addSingleton(LocalStorageSqlDataSourceBootstrap)
-      .addSingleton(SqlEditorModelService)
       .addSingleton(MenuBootstrap)
       .addSingleton(SqlEditorPermissionService);
   },

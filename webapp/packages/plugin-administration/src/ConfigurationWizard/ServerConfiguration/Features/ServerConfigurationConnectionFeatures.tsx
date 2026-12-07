@@ -20,8 +20,8 @@ export const ServerConfigurationConnectionFeatures: PlaceholderComponent<IConfig
   function ServerConfigurationConnectionFeatures(props) {
     return (
       <>
-        <ServerConfigurationConfigurationForm serverConfig={props.state.serverConfig} />
-        <ServerConfigurationNavigatorViewForm configs={props.state} />
+        <ServerConfigurationConfigurationForm editor={props.editor} />
+        <ServerConfigurationNavigatorViewForm editor={props.editor} />
         <ServerConfigurationFeatureList {...props} groupId={FEATURE_GROUP_CONNECTIONS_ID} />
       </>
     );

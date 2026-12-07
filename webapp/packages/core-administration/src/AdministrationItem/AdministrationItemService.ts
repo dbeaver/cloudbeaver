@@ -243,7 +243,7 @@ export class AdministrationItemService {
     while (true) {
       const items = this.getActiveItems(configurationWizard);
 
-      if (lastItem === items.length) {
+      if (lastItem >= items.length) {
         break;
       }
 

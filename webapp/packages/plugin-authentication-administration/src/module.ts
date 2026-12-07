@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Bootstrap, ModuleRegistry, proxy, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
 import { PluginBootstrap } from './PluginBootstrap.js';
 import { AuthenticationLocaleService } from './AuthenticationLocaleService.js';
 import { UsersTableOptionsPanelService } from './Administration/Users/UsersTable/UsersTableOptionsPanelService.js';
@@ -33,19 +33,47 @@ import { TeamsAdministrationService } from './Administration/Users/Teams/TeamsAd
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-authentication-administration',
 
-  configure: serviceCollection => {
+  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
+    if (registerBootstrapSlot) {
+      serviceCollection
+        .addSingleton(PluginBootstrap)
+        .addSingleton(CreateUserBootstrap)
+        .addSingleton(UserFormBaseBootstrap)
+        .addSingleton(UserFormOriginPartBootstrap)
+        .addSingleton(UserFormInfoPartBootstrap)
+        .addSingleton(UserFormConnectionAccessPartBootstrap)
+        .addSingleton(TeamOptionsTabService)
+        .addSingleton(AuthenticationLocaleService)
+        .addSingleton(GrantedUsersTabService)
+        .addSingleton(GrantedConnectionsTabService);
+
+      registerBootstrapSlot(provider => provider.getService(PluginBootstrap));
+      registerBootstrapSlot(provider => provider.getService(CreateUserBootstrap));
+      registerBootstrapSlot(provider => provider.getService(UserFormBaseBootstrap));
+      registerBootstrapSlot(provider => provider.getService(UserFormOriginPartBootstrap));
+      registerBootstrapSlot(provider => provider.getService(UserFormInfoPartBootstrap));
+      registerBootstrapSlot(provider => provider.getService(UserFormConnectionAccessPartBootstrap));
+      registerBootstrapSlot(provider => provider.getService(UsersAdministrationService));
+      registerBootstrapSlot(provider => provider.getService(TeamOptionsTabService));
+      registerBootstrapSlot(provider => provider.getService(AuthenticationLocaleService));
+      registerBootstrapSlot(provider => provider.getService(GrantedUsersTabService));
+      registerBootstrapSlot(provider => provider.getService(GrantedConnectionsTabService));
+    } else {
+      serviceCollection
+        .addSingleton(Bootstrap, PluginBootstrap)
+        .addSingleton(Bootstrap, CreateUserBootstrap)
+        .addSingleton(Bootstrap, UserFormBaseBootstrap)
+        .addSingleton(Bootstrap, UserFormOriginPartBootstrap)
+        .addSingleton(Bootstrap, UserFormInfoPartBootstrap)
+        .addSingleton(Bootstrap, UserFormConnectionAccessPartBootstrap)
+        .addSingleton(Bootstrap, proxy(UsersAdministrationService))
+        .addSingleton(Bootstrap, TeamOptionsTabService)
+        .addSingleton(Bootstrap, AuthenticationLocaleService)
+        .addSingleton(Bootstrap, GrantedUsersTabService)
+        .addSingleton(Bootstrap, GrantedConnectionsTabService);
+    }
+
     serviceCollection
-      .addSingleton(Bootstrap, PluginBootstrap)
-      .addSingleton(Bootstrap, CreateUserBootstrap)
-      .addSingleton(Bootstrap, UserFormBaseBootstrap)
-      .addSingleton(Bootstrap, UserFormOriginPartBootstrap)
-      .addSingleton(Bootstrap, UserFormInfoPartBootstrap)
-      .addSingleton(Bootstrap, UserFormConnectionAccessPartBootstrap)
-      .addSingleton(Bootstrap, proxy(UsersAdministrationService))
-      .addSingleton(Bootstrap, TeamOptionsTabService)
-      .addSingleton(Bootstrap, AuthenticationLocaleService)
-      .addSingleton(Bootstrap, GrantedUsersTabService)
-      .addSingleton(Bootstrap, GrantedConnectionsTabService)
       .addSingleton(TeamsAdministrationService)
       .addSingleton(UsersTableOptionsPanelService)
       .addSingleton(CreateUserService)

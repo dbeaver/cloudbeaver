@@ -8,7 +8,6 @@
 import { AppAuthService } from '@cloudbeaver/core-authentication';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { CachedMapAllKey, getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
 import { FEATURE_AI_ID, ServerConfigResource } from '@cloudbeaver/core-root';
 import { AIProfilesResource } from '@cloudbeaver/plugin-ai-profiles';
 import { UserProfileTabsService } from '@cloudbeaver/plugin-user-profile';
@@ -36,7 +35,7 @@ export class AIUserProfileBootstrap extends Bootstrap {
       name: 'plugin_ai_user_profile_tab_label',
       icon: '/icons/core_blocks_sparkles.svg',
       order: 4,
-      getLoader: () => getCachedMapResourceLoaderState(this.aiProfilesResource, () => CachedMapAllKey),
+      getLoader: () => this.aiProfilesResource.loaderState(),
       isHidden: () => !this.isAvailable(),
       panel: () => AIProfilesPanel,
     });

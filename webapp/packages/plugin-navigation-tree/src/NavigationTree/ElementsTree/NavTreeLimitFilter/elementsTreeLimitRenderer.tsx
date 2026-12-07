@@ -7,11 +7,10 @@
  */
 
 import { observer } from 'mobx-react-lite';
+import { useContext } from 'react';
 
 import { Button, useTranslate } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { NavTreeResource } from '@cloudbeaver/core-navigation-tree';
-import { CachedResourceOffsetPageKey, CachedResourceOffsetPageTargetKey, getNextPageOffset } from '@cloudbeaver/core-resource';
+import { ElementsTreeContext } from '../ElementsTreeContext.js';
 
 import type { NavigationNodeRendererComponent } from '../NavigationNodeComponent.js';
 import type { IElementsTreeCustomRenderer } from '../useElementsTree.js';
@@ -19,25 +18,23 @@ import { NAVIGATION_TREE_LIMIT } from './elementsTreeLimitFilter.js';
 
 const NavTreeLimitMessage: NavigationNodeRendererComponent = observer(function NavTreeLimitMessage({ path }) {
   const translate = useTranslate();
-  const navTreeResource = useService(NavTreeResource);
-  const limit = navTreeResource.childrenLimit;
+  const context = useContext(ElementsTreeContext);
+  const parent = path.at(-1) ?? context?.tree.root;
+  const branch = parent ? context?.tree.getListing(parent) : undefined;
 
-  async function loadMore() {
-    const parentNodeId = path[path.length - 1];
-    const pageInfo = navTreeResource.offsetPagination.getPageInfo(
-      CachedResourceOffsetPageKey(0, 0).setParent(CachedResourceOffsetPageTargetKey(parentNodeId)),
-    );
-
-    if (pageInfo) {
-      await navTreeResource.load(
-        CachedResourceOffsetPageKey(getNextPageOffset(pageInfo), limit).setParent(CachedResourceOffsetPageTargetKey(parentNodeId)),
-      );
-    }
+  if (!branch) {
+    return null;
   }
 
   return (
     <div className="tw:px-6 tw:py-1">
-      <Button title={translate('app_navigationTree_limited', undefined, { limit: limit })} size="small" variant="ghost" loader onClick={loadMore}>
+      <Button
+        title={translate('app_navigationTree_limited', undefined, { limit: branch.limit })}
+        size="small"
+        variant="ghost"
+        loader
+        onClick={() => branch.loadMore().then(() => undefined)}
+      >
         {translate('ui_load_more')}
       </Button>
     </div>

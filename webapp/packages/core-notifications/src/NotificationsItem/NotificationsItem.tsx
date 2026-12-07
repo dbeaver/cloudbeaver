@@ -1,23 +1,24 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
 
-import { Snackbar, useErrorDetails } from '@cloudbeaver/core-blocks';
+import { Snackbar, useErrorDetailsWith } from '@cloudbeaver/core-blocks';
 import { ENotificationType, type INotification } from '@cloudbeaver/core-events';
 
 import { FADE_TIMEOUT } from './FADE_TIMEOUT.js';
 
 interface Props {
   notification: INotification<any>;
+  dialogs: Parameters<typeof useErrorDetailsWith>[1];
 }
 
-export const NotificationsItem = observer<Props>(function Notification({ notification }) {
-  const errorDetails = useErrorDetails(notification.details ?? null);
+export const NotificationsItem = observer<Props>(function NotificationsItem({ notification, dialogs }) {
+  const errorDetails = useErrorDetailsWith(notification.details ?? null, dialogs);
 
   if (notification.customComponent) {
     const Custom = notification.customComponent();

@@ -58,7 +58,7 @@ export const NestedNode: React.FC<Props> = function NestedNode({ columns, node, 
           const value = property ? getPropertyValue(property) : '';
 
           return (
-            <TableColumnValue key={`${property?.id}_${depth}`} title={value || undefined} className={classes['tableColumnValue']}>
+            <TableColumnValue key={`${property?.id}_${depth}`} title={value ? String(value) : undefined} className={classes['tableColumnValue']}>
               <div className={classes['control']}>
                 {idx === 0 && (
                   <>

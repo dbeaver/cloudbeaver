@@ -5,8 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
-import { ESettingsValueType, SettingsManagerService, SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
+import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { ESettingsValueType, SettingsManagerService, type SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema, schemaExtra } from '@cloudbeaver/core-utils';
 import { TOOLS_PANEL_SETTINGS_GROUP } from '@cloudbeaver/plugin-tools-panel';
 
@@ -20,7 +20,7 @@ export type LogViewerSettingsSchema = typeof defaultSettings;
 export type LogViewerSettings = schema.infer<LogViewerSettingsSchema>;
 
 @injectable(() => [SettingsProviderService, SettingsManagerService])
-export class LogViewerSettingsService {
+export class LogViewerSettingsService extends Bootstrap {
   get disabled(): boolean {
     return this.settings.getValue('plugin.log-viewer.disabled');
   }
@@ -35,17 +35,14 @@ export class LogViewerSettingsService {
 
   readonly settings: SettingsProvider<LogViewerSettingsSchema>;
 
-  constructor(
-    private readonly settingsProviderService: SettingsProviderService,
-    private readonly settingsManagerService: SettingsManagerService,
-  ) {
-    this.settings = this.settingsProviderService.createSettings(defaultSettings);
+  private readonly unregisterSettings: () => void;
 
-    this.registerSettings();
-  }
+  constructor(settingsProviderService: SettingsProviderService, settingsManagerService: SettingsManagerService) {
+    super();
 
-  private registerSettings() {
-    this.settingsManagerService.registerSettings<typeof defaultSettings>(() => [
+    // Keep this contribution in first-resolution order until the neighboring settings owners move together.
+    this.settings = settingsProviderService.createSettings(defaultSettings);
+    this.unregisterSettings = settingsManagerService.registerSettings<LogViewerSettingsSchema>(() => [
       // {
       //   group: LOG_VIEWER_SETTINGS_GROUP,
       //   key: 'plugin.log-viewer.maxLogRecords',
@@ -77,5 +74,13 @@ export class LogViewerSettingsService {
         description: 'plugin_log_viewer_settings_disable_description',
       },
     ]);
+  }
+
+  protected override dispose(): void {
+    try {
+      this.unregisterSettings();
+    } finally {
+      this.settings.dispose();
+    }
   }
 }

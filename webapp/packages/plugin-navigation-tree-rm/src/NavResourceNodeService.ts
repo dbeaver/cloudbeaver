@@ -28,7 +28,7 @@ export class NavResourceNodeService {
     await this.resourceManagerResource.writeText(key, value, true);
   }
 
-  async setProperties(key: string, diff: Record<string, any>): Promise<Record<string, any>> {
+  async setProperties(key: string, diff: Record<string, any>): Promise<Record<string, any> | null> {
     return await this.resourceManagerResource.setProperties(key, diff);
   }
 }

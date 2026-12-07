@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { entries, type IReactionDisposer, keys, observable, ObservableMap, reaction, remove, runInAction, set, toJS } from 'mobx';
+import { comparer, entries, type IReactionDisposer, keys, observable, ObservableMap, reaction, remove, runInAction, set, toJS } from 'mobx';
 
 import { injectable } from '@cloudbeaver/core-di';
 import { type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
@@ -20,9 +20,19 @@ interface ILocalStorageElement<T extends Record<any, any> | Map<any, any>> {
   remap?: (savedStore: T) => T;
   onUpdate?: () => void;
   setStorage(storage: Storage | LocalStorageIndexedDB): void;
+  retire(): Promise<void>;
 }
 
 export type LocalStorageType = 'local' | 'session' | 'indexed';
+
+export type StorageChangeSubscription = (listener: () => void) => () => void;
+
+export interface IObservedStorageState<T> {
+  snapshot: () => T;
+  onApplied?: () => void;
+}
+
+const autoSaveDelay = 500;
 
 interface IMessage {
   type: 'init' | 'respond';
@@ -35,6 +45,7 @@ export class LocalStorageSaveService {
   }
 
   readonly onStorageChange: ISyncExecutor<LocalStorageType>;
+  readonly onSettingsHydrated: ISyncExecutor<string>;
 
   private readonly broadcastChannel: BroadcastChannel;
   private readonly storages: Map<string, ILocalStorageElement<any>>;
@@ -46,6 +57,7 @@ export class LocalStorageSaveService {
     this.broadcastChannel = new BroadcastChannel('local-storage');
     this.storages = new Map();
     this.onStorageChange = new SyncExecutor();
+    this.onSettingsHydrated = new SyncExecutor();
     this.indexedDBStore = new LocalStorageIndexedDB();
     this.indexedDBService.register(this.indexedDBStore);
 
@@ -93,12 +105,70 @@ export class LocalStorageSaveService {
     remap?: (savedStore: T) => T,
     onUpdate?: () => void,
     storageType?: LocalStorageType,
-  ): void {
+  ): () => Promise<void> {
+    return this.retainBinding(storeId, store, defaultValue, remap, onUpdate, storageType);
+  }
+
+  withObservedAutoSave<T extends Record<any, any> | Map<any, any>>(
+    storeId: string,
+    store: T,
+    subscribe: StorageChangeSubscription,
+    defaultValue: () => T,
+    remap?: (savedStore: T) => T,
+    state?: IObservedStorageState<T>,
+  ): () => Promise<void> {
+    return this.retainBinding(storeId, store, defaultValue, remap, undefined, undefined, subscribe, state);
+  }
+
+  private retainBinding<T extends Record<any, any> | Map<any, any>>(
+    storeId: string,
+    store: T,
+    defaultValue: () => T,
+    remap?: (savedStore: T) => T,
+    onUpdate?: () => void,
+    storageType?: LocalStorageType,
+    subscribe?: StorageChangeSubscription,
+    state?: IObservedStorageState<T>,
+  ): () => Promise<void> {
     if (this.storages.has(storeId)) {
-      return;
+      return () => Promise.resolve();
     }
 
-    this.storages.set(storeId, new DataStorage(this.getStorage(storageType), storeId, store, defaultValue, remap, onUpdate));
+    const binding = new DataStorage(
+      this.getStorage(storageType),
+      storeId,
+      store,
+      defaultValue,
+      remap,
+      onUpdate,
+      subscribe,
+      () => this.onSettingsHydrated.execute(storeId),
+      state,
+    );
+
+    this.storages.set(storeId, binding);
+    binding.start();
+
+    let closed: Promise<void> | undefined;
+
+    return () => {
+      if (closed) {
+        return closed;
+      }
+
+      const { promise, resolve, reject } = Promise.withResolvers<void>();
+      closed = promise;
+
+      const release = () => {
+        if (this.storages.get(storeId) === binding) {
+          this.storages.delete(storeId);
+        }
+      };
+
+      void binding.retire().finally(release).then(resolve, reject);
+
+      return promise;
+    };
   }
 
   updateStorage(storageType: LocalStorageType): void {
@@ -178,8 +248,11 @@ class LocalStorageIndexedDB extends IndexedDB {
 }
 
 class DataStorage<T extends Record<any, any> | Map<any, any>> implements ILocalStorageElement<T> {
-  private firstRun: boolean;
-  private mobxSub: IReactionDisposer | undefined;
+  private subscription: (() => void) | undefined;
+  private revision = 0;
+  private retired = false;
+  private lastSnapshot: T | undefined;
+  private readonly writes = new Set<Promise<void>>();
 
   constructor(
     private storage: Storage | LocalStorageIndexedDB,
@@ -188,38 +261,84 @@ class DataStorage<T extends Record<any, any> | Map<any, any>> implements ILocalS
     readonly defaultValue: () => T,
     readonly remap?: (savedStore: T) => T,
     readonly onUpdate?: () => void,
-  ) {
-    this.firstRun = true;
-    this.mobxSub = undefined;
+    private readonly observeChanges?: StorageChangeSubscription,
+    private readonly onHydrated?: () => void,
+    private readonly observedState?: IObservedStorageState<T>,
+  ) {}
 
-    this.subscribe();
+  start(): void {
+    this.setStorage(this.storage);
   }
 
   setStorage(storage: Storage | LocalStorageIndexedDB): void {
+    if (this.retired) {
+      return;
+    }
+
     this.storage = storage;
-    this.firstRun = true;
-    this.saveState(toJS(this.store), this.firstRun);
+    this.lastSnapshot = undefined;
+    this.unsubscribe();
+    const revision = ++this.revision;
+
+    void this.readState(storage, revision);
   }
 
-  private async readState(reset: boolean) {
+  async retire(): Promise<void> {
+    this.retired = true;
+
     try {
-      const state = await this.storage.getItem(this.storeId);
-
-      let nextState: T;
-
-      if (state && !reset) {
-        nextState = this.deserializeData(this.store, state, this.remap);
-      } else {
-        nextState = toJS(this.defaultValue());
-      }
-
-      const parsed = observable(nextState, undefined, { deep: true });
-      const oldKeys = keys(this.store);
-      const newKeys = keys(parsed);
-
       this.unsubscribe();
 
-      try {
+      if (this.lastSnapshot !== undefined) {
+        const current = this.snapshot();
+
+        if (!comparer.structural(current, this.lastSnapshot)) {
+          this.writeState(current, this.storage, () => true);
+        }
+      }
+    } finally {
+      await Promise.all(this.writes);
+    }
+  }
+
+  private async readState(storage: Storage | LocalStorageIndexedDB, revision: number) {
+    const current = () => !this.retired && this.revision === revision;
+
+    try {
+      const state = await storage.getItem(this.storeId);
+
+      if (!current()) {
+        return;
+      }
+
+      const nextState = state ? this.deserializeData(this.store, state, this.remap) : toJS(this.defaultValue());
+      const nativeMap = this.observedState && this.store instanceof Map ? this.store : undefined;
+      const parsed = nativeMap ? nextState : observable(nextState, undefined, { deep: true });
+
+      if (!current()) {
+        return;
+      }
+
+      if (nativeMap) {
+        const incoming = parsed instanceof Map ? parsed : new Map(Object.entries(parsed));
+
+        runInAction(() => {
+          for (const key of nativeMap.keys()) {
+            if (!incoming.has(key)) {
+              nativeMap.delete(key);
+            }
+          }
+
+          for (const [key, value] of incoming) {
+            nativeMap.set(key, value);
+          }
+
+          this.observedState?.onApplied?.();
+        });
+      } else {
+        const oldKeys = keys(this.store);
+        const newKeys = keys(parsed);
+
         runInAction(() => {
           for (const oldKey of oldKeys) {
             if (!newKeys.includes(oldKey)) {
@@ -230,55 +349,135 @@ class DataStorage<T extends Record<any, any> | Map<any, any>> implements ILocalS
           for (const [key, value] of entries(parsed)) {
             set<T>(this.store, key, value);
           }
+
+          this.observedState?.onApplied?.();
         });
-      } finally {
-        this.subscribe();
       }
 
-      this.onUpdate?.();
+      if (current()) {
+        this.subscribe(storage, current, true);
+
+        if (current()) {
+          this.onUpdate?.();
+        }
+
+        if (current()) {
+          this.onHydrated?.();
+        }
+      }
     } catch (e: any) {
-      console.error('Error when parsing local storage value', e);
+      if (current()) {
+        if (!this.subscription) {
+          this.subscribe(storage, current, false);
+        }
+
+        console.error('Error when parsing local storage value', e);
+      }
     }
   }
 
-  private async saveState(store: T, firstRun: boolean): Promise<void> {
-    if (firstRun) {
-      await this.readState(false);
-      this.firstRun = false;
-
-      return;
-    }
-
+  private writeState(snapshot: T, storage: Storage | LocalStorageIndexedDB, current: () => boolean): void {
     try {
-      if (this.storage instanceof LocalStorageIndexedDB) {
-        await this.storage.setItem(this.storeId, this.serializeData(store));
+      if (storage instanceof LocalStorageIndexedDB) {
+        this.lastSnapshot = snapshot;
+        const writing = storage.setItem(this.storeId, snapshot).catch(error => console.error('Error when saving local storage value', error));
+        this.writes.add(writing);
+        void writing.then(() => this.writes.delete(writing));
       } else {
-        this.storage.setItem(this.storeId, this.serializeData(store));
+        const data = this.serializeData(snapshot);
+
+        if (current()) {
+          this.lastSnapshot = snapshot;
+          storage.setItem(this.storeId, data);
+        }
       }
     } catch (e: any) {
       console.error('Error when saving local storage value', e);
     }
   }
 
-  private subscribe() {
-    this.unsubscribe();
-    this.mobxSub = reaction(
-      () => [toJS(this.store), this.firstRun] as const,
-      ([store, firstRun]) => this.saveState(store, firstRun),
+  private subscribe(storage: Storage | LocalStorageIndexedDB, current: () => boolean, fireImmediately: boolean) {
+    const unsubscribe = this.observeChanges
+      ? this.subscribeToChanges(this.observeChanges, storage, current, fireImmediately)
+      : this.subscribeToObservable(storage, current, fireImmediately);
+
+    if (current()) {
+      this.subscription = unsubscribe;
+    } else {
+      unsubscribe();
+    }
+  }
+
+  private subscribeToChanges(
+    observeChanges: StorageChangeSubscription,
+    storage: Storage | LocalStorageIndexedDB,
+    current: () => boolean,
+    fireImmediately: boolean,
+  ): () => void {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let queued = false;
+    const save = () => {
+      if (current()) {
+        this.writeState(this.snapshot(), storage, current);
+      }
+    };
+
+    const release = observeChanges(() => {
+      if (queued || timer !== undefined || !current()) {
+        return;
+      }
+
+      queued = true;
+      queueMicrotask(() => {
+        queued = false;
+
+        if (current()) {
+          timer = setTimeout(() => {
+            timer = undefined;
+            save();
+          }, autoSaveDelay);
+        }
+      });
+    });
+
+    if (fireImmediately) {
+      save();
+    }
+
+    return () => {
+      release();
+      clearTimeout(timer);
+    };
+  }
+
+  private subscribeToObservable(storage: Storage | LocalStorageIndexedDB, current: () => boolean, fireImmediately: boolean): IReactionDisposer {
+    return reaction(
+      () => [toJS(this.store)] as const,
+      ([store]) => {
+        if (current()) {
+          this.writeState(store, storage, current);
+        }
+      },
       {
-        fireImmediately: true,
-        delay: 500,
+        fireImmediately,
+        delay: autoSaveDelay,
       },
     );
   }
 
   private unsubscribe() {
-    this.mobxSub?.();
-    this.mobxSub = undefined;
+    this.subscription?.();
+    this.subscription = undefined;
+  }
+
+  private snapshot(): T {
+    return this.observedState ? this.observedState.snapshot() : toJS(this.store);
   }
 
   private deserializeData(store: any, data: any, remap?: (savedStore: any) => any): any {
-    if (store instanceof ObservableMap) {
+    const isMap = store instanceof ObservableMap || (this.observedState && store instanceof Map);
+
+    if (isMap) {
       data = this.parseMap(data);
     } else if (typeof data === 'string') {
       data = JSON.parse(data);
@@ -288,7 +487,7 @@ class DataStorage<T extends Record<any, any> | Map<any, any>> implements ILocalS
       data = remap(data);
     }
 
-    if (store instanceof ObservableMap) {
+    if (isMap) {
       data = Array.from((data as Map<any, any>).entries()).reduce<{
         [key: string]: any;
       }>((obj, [key, value]) => {
@@ -300,11 +499,7 @@ class DataStorage<T extends Record<any, any> | Map<any, any>> implements ILocalS
     return data;
   }
 
-  private serializeData(store: any): any {
-    if (this.storage instanceof LocalStorageIndexedDB) {
-      return store;
-    }
-
+  private serializeData(store: any): string {
     if (store instanceof Map) {
       return this.stringifyMap(store);
     }

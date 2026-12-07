@@ -6,12 +6,14 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import { useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 
 import { UserConfigurationStorage } from '@cloudbeaver/core-authentication';
-import { s, SContext, type StyleRegistry, Translate, useExecutor, useS, useUserData } from '@cloudbeaver/core-blocks';
+import { s, SContext, type StyleRegistry, Translate, useS, useUserData } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { NavNodeInfoResource, NavTreeResource, ProjectsNavNodeService, ROOT_NODE_PATH } from '@cloudbeaver/core-navigation-tree';
+import { ProjectsNavNodeService, ROOT_NODE_PATH } from '@cloudbeaver/core-navigation-tree';
+
+import { useNavigationNodes } from '../NodesManager/useNavigationNodes.js';
 import { ProjectsService } from '@cloudbeaver/core-projects';
 import { CaptureView } from '@cloudbeaver/core-view';
 import { useConnectionTypeLoader } from '@cloudbeaver/core-connections';
@@ -29,7 +31,7 @@ import {
 import { ObjectsDescriptionSettingsPlaceholderElement } from './ElementsTree/ElementsTreeTools/NavigationTreeSettings/ObjectsDescriptionSettingsForm.js';
 import { transformDescriptionNodeInfo } from './ElementsTree/transformDescriptionNodeInfo.js';
 import { transformFilteredNodeInfo } from './ElementsTree/transformFilteredNodeInfo.js';
-import type { IElementsTree, IElementsTreeSettings } from './ElementsTree/useElementsTree.js';
+import type { IElementsTreeSettings } from './ElementsTree/useElementsTree.js';
 import elementsTreeToolsStyles from './ElementsTreeTools.module.css';
 import { getNavigationTreeUserSettingsId } from './getNavigationTreeUserSettingsId.js';
 import style from './NavigationTree.module.css';
@@ -41,6 +43,7 @@ import { navigationTreeProjectsExpandStateGetter } from './ProjectsRenderer/navi
 import { navigationTreeProjectsRendererRenderer } from './ProjectsRenderer/navigationTreeProjectsRendererRenderer.js';
 import { ProjectsSettingsPlaceholderElement } from './ProjectsRenderer/ProjectsSettingsForm.js';
 import { useNavigationTree } from './useNavigationTree.js';
+import { useNavigationTreeBranches } from './useNavigationTreeBranches.js';
 import { TableContentsSettingsPlaceholderElement } from './ElementsTree/ElementsTreeTools/NavigationTreeSettings/TableContentsSettingsForm.js';
 
 const registry: StyleRegistry = [
@@ -54,22 +57,21 @@ const registry: StyleRegistry = [
 ];
 
 export const NavigationTree = observer(function NavigationTree() {
-  const tree = useRef<IElementsTree>(null);
   const styles = useS(style);
   const projectsNavNodeService = useService(ProjectsNavNodeService);
   const projectsService = useService(ProjectsService);
   const navigationTreeService = useService(NavigationTreeService);
-  const navNodeInfoResource = useService(NavNodeInfoResource);
-  const navTreeResource = useService(NavTreeResource);
+  const { getNode } = useNavigationNodes();
   const navNodeViewService = useService(NavNodeViewService);
   const userConfigurationStorage = useService(UserConfigurationStorage);
 
   useConnectionTypeLoader();
 
   const root = ROOT_NODE_PATH;
+  const { tree, loadChildren, getListing, getChildren, releaseBranch } = useNavigationTreeBranches(root);
   const { handleOpen, handleSelect, handleSelectReset } = useNavigationTree();
 
-  const connectionGroupFilter = useMemo(() => navigationTreeConnectionGroupFilter(navNodeInfoResource), [navNodeInfoResource]);
+  const connectionGroupFilter = useMemo(() => navigationTreeConnectionGroupFilter(), []);
 
   const settings = useUserData<IElementsTreeSettings>(
     getNavigationTreeUserSettingsId(root),
@@ -80,35 +82,24 @@ export const NavigationTree = observer(function NavigationTree() {
   );
 
   const duplicateFilter = useMemo(() => navigationTreeDuplicateFilter(navNodeViewService), [navNodeViewService]);
-  const connectionRenderer = useMemo(() => navTreeConnectionRenderer(navNodeInfoResource), [navNodeInfoResource]);
-  const projectsRendererRenderer = useMemo(() => navigationTreeProjectsRendererRenderer(navNodeInfoResource), [navNodeInfoResource]);
+  const connectionRenderer = useMemo(() => navTreeConnectionRenderer(getNode), [getNode]);
+  const projectsRendererRenderer = useMemo(() => navigationTreeProjectsRendererRenderer(getNode), [getNode]);
   const projectsExpandStateGetter = useMemo(
-    () => navigationTreeProjectsExpandStateGetter(navNodeInfoResource, projectsService, projectsNavNodeService),
-    [navNodeInfoResource, projectsService, projectsNavNodeService],
+    () => navigationTreeProjectsExpandStateGetter(projectsService, projectsNavNodeService),
+    [projectsService, projectsNavNodeService],
   );
 
-  const transformFilteredNode = useMemo(() => transformFilteredNodeInfo(navNodeInfoResource), [navNodeInfoResource]);
-  const transformDescriptionNode = useMemo(() => transformDescriptionNodeInfo(navNodeInfoResource), [navNodeInfoResource]);
+  const transformFilteredNode = useMemo(() => transformFilteredNodeInfo(getNode), [getNode]);
+  const transformDescriptionNode = useMemo(() => transformDescriptionNodeInfo(getNode), [getNode]);
   const projectFilter = useMemo(
-    () => navigationTreeProjectFilter(projectsNavNodeService, projectsService, navNodeInfoResource, navTreeResource),
-    [projectsNavNodeService, projectsService, navNodeInfoResource, navTreeResource],
+    () => navigationTreeProjectFilter(projectsNavNodeService, projectsService),
+    [projectsNavNodeService, projectsService],
   );
 
   const settingsElements = useMemo(
     () => [ProjectsSettingsPlaceholderElement, ObjectsDescriptionSettingsPlaceholderElement, TableContentsSettingsPlaceholderElement],
     [],
   );
-
-  useExecutor({
-    executor: navigationTreeService.showNodeExecutor,
-    handlers: [
-      function showNode(data) {
-        if (tree.current) {
-          tree.current.show(data.id, data.path);
-        }
-      },
-    ],
-  });
 
   return (
     <SContext registry={registry}>
@@ -134,8 +125,10 @@ export const NavigationTree = observer(function NavigationTree() {
           customSelect={handleSelect}
           customSelectReset={handleSelectReset}
           settings={settings}
-          getChildren={navigationTreeService.getChildren}
-          loadChildren={navigationTreeService.loadNestedNodes}
+          getChildren={getChildren}
+          getListing={getListing}
+          loadChildren={loadChildren}
+          onBranchClosed={releaseBranch}
           onOpen={handleOpen}
         />
       </CaptureView>

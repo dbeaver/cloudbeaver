@@ -1,40 +1,26 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
+import { useBoundShellMenuBinding } from '@cloudbeaver/core-app';
+import { useCurrentServiceProvider } from '@cloudbeaver/core-di';
 
-import { s, type TableState, useS } from '@cloudbeaver/core-blocks';
-import { useDataContextLink } from '@cloudbeaver/core-data-context';
-import { useService } from '@cloudbeaver/core-di';
-import { DATA_CONTEXT_NAV_NODES, type NavNode, NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
-import { resourceKeyList } from '@cloudbeaver/core-resource';
-import { MenuBar, MenuBarGroupStyles, MenuBarItemStyles, MenuBarStyles } from '@cloudbeaver/core-ui';
-import { useMenu } from '@cloudbeaver/core-view';
+import {
+  BoundObjectPropertyTableFooterContent,
+  ObjectPropertyTableFooterContent,
+  type IObjectPropertyTableFooterProps,
+} from './ObjectPropertyTableFooterContent.js';
 
-import { MENU_OBJECT_VIEWER_FOOTER } from './MENU_OBJECT_VIEWER_FOOTER.js';
+export function ObjectPropertyTableFooter(props: IObjectPropertyTableFooterProps): React.JSX.Element {
+  const provider = useCurrentServiceProvider();
+  const binding = useBoundShellMenuBinding();
 
-interface Props {
-  state: TableState;
-  className?: string;
-  style?: React.CSSProperties;
+  return binding?.loaderExpiry && binding.provider === provider ? (
+    <BoundObjectPropertyTableFooterContent {...props} binding={binding} />
+  ) : (
+    <ObjectPropertyTableFooterContent {...props} />
+  );
 }
-
-export const ObjectPropertyTableFooter = observer<Props>(function ObjectPropertyTableFooter({ state, className, style }) {
-  const styles = useS(MenuBarStyles, MenuBarItemStyles, MenuBarGroupStyles);
-  const navNodeInfoResource = useService(NavNodeInfoResource);
-  const menu = useMenu({ menu: MENU_OBJECT_VIEWER_FOOTER });
-
-  function getSelected() {
-    return navNodeInfoResource.get(resourceKeyList(state.selectedList)).filter(Boolean) as NavNode[];
-  }
-
-  useDataContextLink(menu.context, (context, id) => {
-    context.set(DATA_CONTEXT_NAV_NODES, getSelected, id);
-  });
-
-  return <MenuBar className={s(styles, { floating: true, withLabel: true }, className)} style={style} menu={menu} compact={false} />;
-});

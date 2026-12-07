@@ -5,27 +5,22 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, autorun, computed, observable, runInAction } from 'mobx';
+import { action, autorun, computed, createAtom, observable, runInAction } from 'mobx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import {
-  getComputed,
-  type IFolderExplorerContext,
-  useExecutor,
-  useObjectRef,
-  useObservableRef,
-  useResource,
-  useUserData,
-} from '@cloudbeaver/core-blocks';
+import { getComputed, type IFolderExplorerContext, useExecutor, useObjectRef, useObservableRef, useUserData } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { ExecutorInterrupter, type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
-import { EObjectFeature, type NavNode, NavNodeInfoResource, NavTreeResource } from '@cloudbeaver/core-navigation-tree';
+import { EObjectFeature, type NavNode, NavTreeResource, type ScopedNavigationBranch } from '@cloudbeaver/core-navigation-tree';
+
 import { ProjectsService } from '@cloudbeaver/core-projects';
-import { CachedResourceOffsetPageKey, CachedResourceOffsetPageTargetKey, getNextPageOffset, ResourceKeyUtils } from '@cloudbeaver/core-resource';
+import { ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import type { IDNDData } from '@cloudbeaver/core-ui';
 import { type ILoadableState, MetadataMap, debounce } from '@cloudbeaver/core-utils';
 
+import type { useNavigationNodes } from '../../NodesManager/useNavigationNodes.js';
+import { useNavigationSnapshotReader } from '../../NodesManager/useNavigationSnapshotReader.js';
 import { ElementsTreeService } from './ElementsTreeService.js';
 import type { IElementsTreeAction } from './IElementsTreeAction.js';
 import type { INavTreeNodeInfo } from './INavTreeNodeInfo.js';
@@ -87,7 +82,9 @@ export interface IElementsTreeOptions {
   /** Allows to pass external state. It can be used to manipulate a tree state from the outside or to store it in an external state */
   localState?: MetadataMap<string, ITreeNodeState>;
   getChildren: (id: string) => string[] | undefined;
-  loadChildren: (id: string, manual: boolean) => Promise<boolean>;
+  getListing?: (id: string) => ScopedNavigationBranch | undefined;
+  loadChildren: (id: string, manual: boolean, isCurrent?: () => boolean) => Promise<boolean>;
+  onBranchClosed?: (nodeId?: string) => void;
   onFilter?: (value: string) => Promise<void> | void;
   onSelect?: (node: NavNode, state: boolean) => Promise<void> | void;
   onExpand?: (node: NavNode, state: boolean) => Promise<void> | void;
@@ -103,6 +100,12 @@ interface IOptions extends IElementsTreeOptions {
   baseRoot: string;
   root: string;
   folderExplorer: IFolderExplorerContext;
+  nodes: ReturnType<typeof useNavigationNodes>;
+}
+
+interface IActiveDragObservation {
+  readonly getSnapshot: () => readonly IDNDData[];
+  readonly subscribe: (listener: () => void) => () => void;
 }
 
 export interface IElementsTree extends ILoadableState {
@@ -114,12 +117,14 @@ export interface IElementsTree extends ILoadableState {
   readonly filter: string;
   disabled: boolean;
   activeDnDData: IDNDData[];
+  readonly activeDragObservation?: IActiveDragObservation;
   nodeInfoTransformers: IElementsTreeCustomNodeInfo[];
   renderers: IElementsTreeCustomRenderer[];
   state: MetadataMap<string, ITreeNodeState>;
   userData: IElementsTreeUserState;
 
   getTransformedNodeInfo(node: NavNode): INavTreeNodeInfo;
+  getNode: (nodeId: string) => NavNode | undefined;
   getNodeState: (nodeId: string) => ITreeNodeState;
   isNodeExpanded: (nodeId: string, ignoreFilter?: boolean) => boolean;
   isNodeExpandable: (nodeId: string) => boolean;
@@ -129,6 +134,8 @@ export interface IElementsTree extends ILoadableState {
   isNodeSelected: (nodeId: string) => boolean;
   isNodeIndeterminateSelected: (nodeId: string) => boolean;
   getNodeChildren: (nodeId: string) => string[];
+  getLoadedChildren: (nodeId: string) => string[] | undefined;
+  getListing: (nodeId: string) => ScopedNavigationBranch | undefined;
   isGroup?: (node: NavNode) => boolean;
   setFilter: (value: string) => Promise<void>;
   select: (node: NavNode, multiple: boolean, nested: boolean) => Promise<void>;
@@ -138,17 +145,18 @@ export interface IElementsTree extends ILoadableState {
   click: (node: NavNode, path: string[], leaf: boolean) => Promise<void>;
   expand: (node: NavNode, state: boolean) => Promise<void>;
   focus: (nodeId: string) => void;
-  show: (nodeId: string, parents: string[]) => Promise<void>;
+  show: (nodeId: string, parents: string[], isCurrent?: () => boolean) => Promise<void>;
   refresh: (nodeId: string) => Promise<void>;
   collapse: (nodeId?: string) => void;
-  loadPath: (path: string[], lastNode?: string) => Promise<string | undefined>;
+  loadPath: (path: string[], lastNode?: string, isCurrent?: () => boolean) => Promise<string | undefined>;
 }
 
 export function useElementsTree(options: IOptions): IElementsTree {
   const projectsService = useService(ProjectsService);
   const notificationService = useService(NotificationService);
-  const navNodeInfoResource = useService(NavNodeInfoResource);
   const navTreeResource = useService(NavTreeResource);
+  const actionReader = useObjectRef({ navigation: useNavigationSnapshotReader() });
+  const { nodes } = options;
   const elementsTreeService = useService(ElementsTreeService);
 
   const [localTreeNodesState] = useState(
@@ -167,17 +175,26 @@ export function useElementsTree(options: IOptions): IElementsTree {
   options.expandStateGetters = useMemo(() => options.expandStateGetters || [], [...(options.expandStateGetters || [])]);
   const state = options.localState || localTreeNodesState;
 
-  async function handleLoadChildren(id: string, manual: boolean): Promise<boolean> {
+  async function handleLoadChildren(id: string, manual: boolean, isCurrent = () => true): Promise<boolean> {
+    if (!isCurrent()) {
+      return false;
+    }
+
     try {
       const context = await elementsTreeService.onLoad.execute({ nodeId: id, manual });
 
-      if (ExecutorInterrupter.isInterrupted(context)) {
+      if (!isCurrent() || ExecutorInterrupter.isInterrupted(context)) {
         return false;
       }
 
-      return await options.loadChildren(id, manual);
+      const loaded = await options.loadChildren(id, manual, isCurrent);
+
+      return isCurrent() && loaded;
     } catch (exception: any) {
-      notificationService.logException(exception);
+      if (isCurrent()) {
+        notificationService.logException(exception);
+      }
+
       return false;
     }
   }
@@ -185,9 +202,19 @@ export function useElementsTree(options: IOptions): IElementsTree {
   const [loadingNodes] = useState(() => observable.map(new Map<string, Promise<void>>(), { deep: false }));
 
   const functionsRef = useObjectRef({
-    async loadTree(...nodes: string[]) {
+    async loadTree(nodeId: string, isCurrent: () => boolean = () => true) {
       await Promise.all(loadingNodes.values());
-      const preloadedRoot = await elementsTree.loadPath(options.folderExplorer.state.fullPath);
+
+      if (!isCurrent()) {
+        return;
+      }
+
+      const path = options.folderExplorer.state.fullPath;
+      const preloadedRoot = path.length === 1 && nodeId === path[0] ? nodeId : await elementsTree.loadPath(path, undefined, isCurrent);
+
+      if (!isCurrent()) {
+        return;
+      }
 
       if (preloadedRoot !== options.folderExplorer.state.folder) {
         if (preloadedRoot === undefined) {
@@ -199,14 +226,22 @@ export function useElementsTree(options: IOptions): IElementsTree {
         return;
       }
 
-      await this.loadNodes(...nodes);
+      await this.loadNodes([nodeId], isCurrent);
     },
 
-    async loadNodes(...nodes: string[]) {
+    async loadNodes(nodes: string[], isCurrent: () => boolean) {
       const promises = [];
 
       for (const nodeId of nodes) {
-        const promise = this.loadNode(nodeId).finally(() => loadingNodes.delete(nodeId));
+        if (!isCurrent()) {
+          break;
+        }
+
+        const promise = this.loadNode(nodeId, isCurrent).finally(() => {
+          if (loadingNodes.get(nodeId) === promise) {
+            loadingNodes.delete(nodeId);
+          }
+        });
         loadingNodes.set(nodeId, promise);
 
         promises.push(promise);
@@ -215,22 +250,22 @@ export function useElementsTree(options: IOptions): IElementsTree {
       await Promise.all(promises);
     },
 
-    async loadNode(nodeId: string) {
+    async loadNode(nodeId: string, isCurrent: () => boolean) {
       const expanded = elementsTree.isNodeExpanded(nodeId, true);
 
       if (!expanded && nodeId !== options.root) {
-        if (navNodeInfoResource.isOutdated(nodeId)) {
-          const node = navNodeInfoResource.get(nodeId);
-
-          if (node?.parentId !== undefined && !navTreeResource.isOutdated(node.parentId)) {
-            await navNodeInfoResource.load(nodeId);
-          }
+        if (!elementsTree.isNodeExpandable(nodeId) && options.getListing?.(nodeId)?.active) {
+          options.onBranchClosed?.(nodeId);
         }
 
         return;
       }
 
-      const loaded = await handleLoadChildren(nodeId, false);
+      const loaded = await handleLoadChildren(nodeId, false, isCurrent);
+
+      if (!isCurrent()) {
+        return;
+      }
 
       if (!loaded) {
         if (expanded) {
@@ -240,28 +275,7 @@ export function useElementsTree(options: IOptions): IElementsTree {
         return;
       }
 
-      await navNodeInfoResource.load(nodeId);
-
-      const pageInfo = navTreeResource.offsetPagination.getPageInfo(
-        CachedResourceOffsetPageKey(0, 0).setParent(CachedResourceOffsetPageTargetKey(nodeId)),
-      );
-
-      if (pageInfo) {
-        const lastOffset = getNextPageOffset(pageInfo);
-
-        for (let offset = 0; offset < lastOffset; offset += navTreeResource.childrenLimit) {
-          await navTreeResource.load(
-            CachedResourceOffsetPageKey(offset, navTreeResource.childrenLimit).setParent(CachedResourceOffsetPageTargetKey(nodeId)),
-          );
-        }
-      }
-
-      if (expanded && elementsTree.isNodeExpandable(nodeId) && elementsTree.getNodeChildren(nodeId).length === 0 && !elementsTree.filtering) {
-        elementsTree.collapse(nodeId);
-        return;
-      }
-
-      await this.loadNodes(...(navTreeResource.get(nodeId) || []));
+      await this.loadNodes(options.getChildren(nodeId) ?? [], isCurrent);
     },
 
     exitNodeFolder(nodeId: string) {
@@ -296,12 +310,18 @@ export function useElementsTree(options: IOptions): IElementsTree {
     },
 
     async resetSelection() {
+      const { navigation } = actionReader;
+
       for (const [id, nodeState] of state) {
+        if (!navigation.isCurrent()) {
+          return;
+        }
+
         if (nodeState.selected) {
           nodeState.selected = false;
 
           if (options.onSelect) {
-            const node = navNodeInfoResource.get(id);
+            const node = navigation.getNode(id);
 
             if (node) {
               await options.onSelect(node, false);
@@ -312,16 +332,21 @@ export function useElementsTree(options: IOptions): IElementsTree {
     },
 
     async clearSelection(nodeId: string) {
-      const node = navNodeInfoResource.get(nodeId);
+      const { navigation } = actionReader;
+      const node = navigation.getNode(nodeId);
 
       const ignore = node && options.isGroup?.(node) ? this.getNestedChildren(nodeId) : [];
 
       for (const [id, nodeState] of state) {
+        if (!navigation.isCurrent()) {
+          return;
+        }
+
         if (nodeState.selected && id !== nodeId && !ignore.includes(id)) {
           nodeState.selected = false;
 
           if (options.onSelect) {
-            const node = navNodeInfoResource.get(id);
+            const node = navigation.getNode(id);
 
             if (node) {
               await options.onSelect(node, false);
@@ -331,7 +356,7 @@ export function useElementsTree(options: IOptions): IElementsTree {
       }
     },
     async setSelection(nodeId: string, selected: boolean): Promise<void> {
-      const node = navNodeInfoResource.get(nodeId);
+      const node = actionReader.navigation.getNode(nodeId);
 
       if (!node) {
         return;
@@ -405,10 +430,17 @@ export function useElementsTree(options: IOptions): IElementsTree {
     [state, userData, options.settings],
   );
 
-  const elementsTree = useObservableRef<IElementsTree>(
+  const [activeDrags] = useState(createActiveDragList);
+  const elementsTree = useObservableRef<IElementsTree & { nodes: typeof nodes }>(
     () => ({
       actions: new SyncExecutor(),
-      activeDnDData: [],
+      activeDragObservation: activeDrags.observation,
+      get activeDnDData() {
+        return activeDrags.readCompatibility();
+      },
+      set activeDnDData(data) {
+        activeDrags.replace(data);
+      },
       get filter(): string {
         return this.userData.filter;
       },
@@ -419,13 +451,16 @@ export function useElementsTree(options: IOptions): IElementsTree {
         return loadingNodes.size > 0;
       },
       isLoaded(): boolean {
-        return navNodeInfoResource.isLoaded(this.root);
+        return this.getNode(this.root) !== undefined;
       },
       isOutdated(): boolean {
-        return navNodeInfoResource.isOutdated(this.root);
+        return this.nodes.isOutdated(this.root);
       },
       getNodeState(nodeId: string) {
         return this.state.get(nodeId);
+      },
+      getNode(nodeId: string) {
+        return this.nodes.getNode(nodeId);
       },
       getTransformedNodeInfo(node: NavNode): INavTreeNodeInfo {
         return transformNodeInfo(node, this.nodeInfoTransformers);
@@ -468,15 +503,16 @@ export function useElementsTree(options: IOptions): IElementsTree {
         return true;
       },
       isNodeLeaf(node: NavNode): boolean {
-        const children = navTreeResource.get(node.uri);
-        const outdated = navNodeInfoResource.isOutdated(node.uri) || navTreeResource.isOutdated(node.uri);
+        const children = this.getLoadedChildren(node.uri);
+        const view = this.getListing(node.uri)?.view;
+        const empty = children?.length === 0 && view?.complete && !view.stale && !view.waiting && !view.failure;
 
         return (
           (!this.settings?.showTableContents &&
             node.objectFeatures.includes(EObjectFeature.entity) &&
             !node.objectFeatures.includes(EObjectFeature.keyValue)) ||
           !node.hasChildren ||
-          (children?.length === 0 && !outdated)
+          empty === true
         );
       },
       getExpanded(): string[] {
@@ -490,7 +526,7 @@ export function useElementsTree(options: IOptions): IElementsTree {
           .map(([key]) => key);
       },
       isNodeSelected(nodeId: string): boolean {
-        const node = navNodeInfoResource.get(nodeId);
+        const node = this.getNode(nodeId);
 
         if (node && elementsTree.isGroup?.(node)) {
           const children = this.getNodeChildren(nodeId);
@@ -509,10 +545,10 @@ export function useElementsTree(options: IOptions): IElementsTree {
           return false;
         }
 
-        const node = navNodeInfoResource.get(nodeId);
+        const node = this.getNode(nodeId);
 
         if (node && elementsTree.isGroup?.(node)) {
-          const children = options.getChildren(nodeId) || [];
+          const children = this.getLoadedChildren(nodeId) ?? [];
 
           if (children.length > 0) {
             return children.some(child => this.isNodeSelected(child) || this.isNodeIndeterminateSelected(child));
@@ -524,8 +560,8 @@ export function useElementsTree(options: IOptions): IElementsTree {
         return false;
       },
       getNodeChildren(nodeId: string): string[] {
-        const node = navNodeInfoResource.get(nodeId);
-        const children = options.getChildren(nodeId) || [];
+        const node = this.getNode(nodeId);
+        const children = this.getLoadedChildren(nodeId) ?? [];
 
         if (!node) {
           return []; // Maybe filter should accept nodeId, so we be able to apply filters to empty node
@@ -554,6 +590,7 @@ export function useElementsTree(options: IOptions): IElementsTree {
 
           treeNodeState.expanded = false;
           treeNodeState.showInFilter = false;
+          options.onBranchClosed?.(nodeId);
 
           return;
         }
@@ -562,6 +599,8 @@ export function useElementsTree(options: IOptions): IElementsTree {
           state.expanded = false;
           state.showInFilter = false;
         }
+
+        options.onBranchClosed?.();
       },
       async refresh(nodeId: string): Promise<void> {
         try {
@@ -573,33 +612,44 @@ export function useElementsTree(options: IOptions): IElementsTree {
       focus(nodeId: string): void {
         this.actions.execute({ type: 'focus', nodeId });
       },
-      async show(nodeId: string, path: string[]): Promise<void> {
-        if (!path.includes(this.baseRoot)) {
+      async show(nodeId: string, path: string[], isCurrent = () => true): Promise<void> {
+        const { navigation } = actionReader;
+        const rootIndex = path.indexOf(this.baseRoot);
+
+        if (!navigation.isCurrent() || !isCurrent() || rootIndex < 0) {
           return;
         }
 
-        const preloaded = await this.loadPath(path, nodeId);
+        const branchPath = path.slice(rootIndex);
+        const preloaded = await this.loadPath(branchPath, nodeId, isCurrent);
 
-        if (preloaded !== nodeId) {
+        if (!isCurrent() || !navigation.isCurrent()) {
+          return;
+        }
+
+        const node = preloaded === nodeId ? navigation.getNode(nodeId) : undefined;
+
+        if (!node) {
           notificationService.logError({
             title: 'app_navigationTree_node_not_found',
             message: nodeId,
           });
         } else {
           runInAction(() => {
-            for (const parent of path) {
+            for (const parent of branchPath) {
               const state = this.getNodeState(parent);
               state.expanded = true;
             }
 
-            const node = navNodeInfoResource.get(nodeId)!;
-
             this.select(node, false, false);
-            this.actions.execute({ type: 'show', nodeId });
+
+            if (isCurrent()) {
+              this.actions.execute({ type: 'show', nodeId });
+            }
           });
 
-          if (path.length > 0) {
-            await functionsRef.loadTree(path[0]!);
+          if (isCurrent()) {
+            await functionsRef.loadTree(this.baseRoot, isCurrent);
           }
         }
       },
@@ -634,11 +684,17 @@ export function useElementsTree(options: IOptions): IElementsTree {
             }
           } else {
             await options.onExpand?.(node, state);
-            treeNodeState.expanded = state && this.getNodeChildren(node.uri).length > 0;
+            // The branch can settle before React commits the next metadata snapshot.
+            const children = this.getNode(node.uri) ? this.getNodeChildren(node.uri) : (this.getLoadedChildren(node.uri) ?? []);
+            treeNodeState.expanded = state && children.length > 0;
           }
 
           if (state) {
             await functionsRef.loadTree(node.uri);
+          }
+
+          if (!treeNodeState.expanded && !treeNodeState.showInFilter) {
+            options.onBranchClosed?.(node.uri);
           }
         } catch {
           treeNodeState.expanded = false;
@@ -678,17 +734,28 @@ export function useElementsTree(options: IOptions): IElementsTree {
 
         await functionsRef.resetSelection();
       },
-      async loadPath(path: string[], lastNode?: string): Promise<string | undefined> {
+      async loadPath(path: string[], lastNode?: string, isCurrent = () => true): Promise<string | undefined> {
         let lastLoadedNode: string | undefined;
 
-        for (const nodeId of path) {
-          const loaded = await handleLoadChildren(nodeId, false);
+        for (const [index, nodeId] of path.entries()) {
+          if (!isCurrent()) {
+            return;
+          }
+
+          const loaded = await handleLoadChildren(nodeId, false, isCurrent);
 
           if (!loaded) {
             return lastLoadedNode;
           }
 
           lastLoadedNode = nodeId;
+
+          const next = path[index + 1] ?? lastNode;
+          const branch = next ? options.getListing?.(nodeId) : undefined;
+
+          if (branch && next && !(await branch.findChild(next, isCurrent))) {
+            return lastLoadedNode;
+          }
         }
 
         if (lastNode !== undefined && lastLoadedNode !== undefined && options.getChildren(lastLoadedNode)?.includes(lastNode)) {
@@ -698,13 +765,7 @@ export function useElementsTree(options: IOptions): IElementsTree {
         return lastLoadedNode;
       },
       setDnDData(data: IDNDData, dragging: boolean) {
-        if (dragging) {
-          if (!this.activeDnDData.includes(data)) {
-            this.activeDnDData.push(data);
-          }
-        } else {
-          this.activeDnDData = this.activeDnDData.filter(d => d !== data);
-        }
+        activeDrags.set(data, dragging);
       },
     }),
     {
@@ -712,7 +773,6 @@ export function useElementsTree(options: IOptions): IElementsTree {
       settings: observable.ref,
       isGroup: observable.ref,
       disabled: observable.ref,
-      activeDnDData: observable.shallow,
       root: observable.ref,
       filter: computed,
       filtering: computed,
@@ -721,6 +781,9 @@ export function useElementsTree(options: IOptions): IElementsTree {
       baseRoot: observable.ref,
       collapse: action.bound,
       userData: observable.ref,
+      nodes: observable.ref,
+      getLoadedChildren: observable.ref,
+      getListing: observable.ref,
     },
     {
       state,
@@ -732,6 +795,9 @@ export function useElementsTree(options: IOptions): IElementsTree {
       renderers: options.renderers,
       nodeInfoTransformers: options.nodeInfoTransformers,
       userData,
+      nodes,
+      getLoadedChildren: options.getChildren,
+      getListing: options.getListing ?? noListing,
     },
     ['isLoaded'],
   );
@@ -747,10 +813,8 @@ export function useElementsTree(options: IOptions): IElementsTree {
     [],
   );
 
-  useResource(useElementsTree, navTreeResource, options.baseRoot);
-
   useExecutor({
-    executor: navNodeInfoResource.onDataOutdated,
+    executor: navTreeResource.onDataOutdated,
     postHandlers: [loadTreeThreshold],
   });
 
@@ -768,7 +832,7 @@ export function useElementsTree(options: IOptions): IElementsTree {
   });
 
   useExecutor({
-    executor: navNodeInfoResource.onItemDelete,
+    executor: navTreeResource.onNodesDeleted,
     handlers: [
       function deleteNodeState(key) {
         runInAction(() => {
@@ -787,10 +851,12 @@ export function useElementsTree(options: IOptions): IElementsTree {
     handlers: [
       function exitFolder(key) {
         ResourceKeyUtils.forEach(key, key => {
-          const children = navTreeResource.get(key);
+          const children = options.getChildren(key);
 
           if (!children) {
             functionsRef.exitNodeFolder(key);
+          } else if (options.getListing?.(key)?.active && (key === options.baseRoot || !elementsTree.isNodeExpandable(key))) {
+            loadTreeThreshold();
           }
         });
       },
@@ -800,15 +866,10 @@ export function useElementsTree(options: IOptions): IElementsTree {
   useExecutor({
     executor: navTreeResource.onItemDelete,
     handlers: [
-      async function collapseDeletedTree(key) {
-        await ResourceKeyUtils.forEachAsync(key, async key => {
-          const node = navNodeInfoResource.get(key);
-
-          if (node) {
-            await elementsTree.expand(node, false);
-
-            functionsRef.exitNodeFolder(key);
-          }
+      function collapseDeletedTree(key) {
+        ResourceKeyUtils.forEach(key, path => {
+          elementsTree.collapse(path);
+          functionsRef.exitNodeFolder(path);
         });
       },
     ],
@@ -824,4 +885,53 @@ export function useElementsTree(options: IOptions): IElementsTree {
   });
 
   return elementsTree;
+}
+
+function createActiveDragList() {
+  let entries: IDNDData[] = [];
+  const listeners = new Set<() => void>();
+  const legacyChanges = createAtom('Navigation active drags');
+
+  function replace(next: IDNDData[]) {
+    if (next === entries) {
+      return;
+    }
+
+    entries = next;
+    legacyChanges.reportChanged();
+
+    for (const listener of [...listeners]) {
+      if (listeners.has(listener)) {
+        listener();
+      }
+    }
+  }
+
+  const observation: IActiveDragObservation = {
+    getSnapshot: () => entries,
+    subscribe(listener) {
+      const notify = () => listener();
+      listeners.add(notify);
+
+      return () => listeners.delete(notify);
+    },
+  };
+
+  return {
+    observation,
+    readCompatibility() {
+      legacyChanges.reportObserved();
+      return entries;
+    },
+    replace,
+    set(data: IDNDData, dragging: boolean) {
+      if (entries.includes(data) !== dragging) {
+        replace(dragging ? [...entries, data] : entries.filter(entry => entry !== data));
+      }
+    },
+  };
+}
+
+function noListing(): undefined {
+  return undefined;
 }

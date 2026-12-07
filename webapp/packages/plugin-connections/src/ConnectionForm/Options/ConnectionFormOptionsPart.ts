@@ -10,24 +10,27 @@ import {
   DriverConfigurationType,
   getObjectPropertyDefaultValue,
   getObjectPropertyValue,
-  type ConnectionConfig,
+  type ConnectionConfigInput,
   type IObjectPropertyInfo,
   type TestConnectionMutation,
 } from '@cloudbeaver/core-sdk';
 import { Executor, ExecutorInterrupter, type IExecutionContextProvider, type IExecutor } from '@cloudbeaver/core-executor';
 import {
-  ConnectionInfoAuthPropertiesResource,
-  ConnectionInfoCustomOptionsResource,
+  ConnectionAuthProperties,
   ConnectionInfoProjectKey,
-  ConnectionInfoProviderPropertiesResource,
   ConnectionInfoResource,
   createConnectionParam,
-  DatabaseAuthModelsResource,
-  DBDriverExpertSettingsResource,
-  DBDriverResource,
+  isConnectionInfoParamEqual,
+  DriverCatalogBootstrap,
   type ConnectionInfoAuthProperties,
   type DBDriver,
+  readDatabaseAuthModel,
+  readDriverExpertProperties,
+  toCompatibleDriver,
+  type DriverCatalogListRequest,
 } from '@cloudbeaver/core-connections';
+import type { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
+import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import type { ProjectInfoResource } from '@cloudbeaver/core-projects';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { LocalizationService } from '@cloudbeaver/core-localization';
@@ -63,22 +66,20 @@ const defaultStateGetter = (connectionId?: string) =>
 
 export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsState, IConnectionFormState> {
   private disposeReaction: () => void;
+  private authSelection = 0;
 
   readonly onDriverIdChange: IExecutor<string | undefined>;
 
   constructor(
     formState: IFormState<IConnectionFormState>,
-    private readonly dbDriverResource: DBDriverResource,
+    private readonly driverCatalogBootstrap: DriverCatalogBootstrap,
     private readonly projectInfoResource: ProjectInfoResource,
-    private readonly databaseAuthModelsResource: DatabaseAuthModelsResource,
+    private readonly effects: EffectCompatibilityBootstrap,
     private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly connectionInfoAuthPropertiesResource: ConnectionInfoAuthPropertiesResource,
-    private readonly connectionInfoCustomOptionsResource: ConnectionInfoCustomOptionsResource,
-    private readonly connectionInfoProviderPropertiesResource: ConnectionInfoProviderPropertiesResource,
+    private readonly connectionAuthProperties: ConnectionAuthProperties,
     private readonly localizationService: LocalizationService,
     private readonly commonDialogService: CommonDialogService,
     private readonly notificationService: NotificationService,
-    private readonly dbDriverExpertSettingsResource: DBDriverExpertSettingsResource,
   ) {
     super(formState, defaultStateGetter(formState.state.connectionId));
 
@@ -106,7 +107,7 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
   }
 
   private async askCredentials(state: IConnectionFormOptionsState): Promise<IConnectionFormOptionsState | null> {
-    const driver = this.state.driverId ? this.dbDriverResource.get(this.state.driverId) : undefined;
+    const driver = this.driverSnapshot(this.state.driverId);
     const isCredentialsRequired = !state.saveCredentials || this.formState.state.requiredNetworkHandlersIds.length;
 
     if (!isCredentialsRequired || driver?.anonymousAccess) {
@@ -168,42 +169,67 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
     }
 
     if (this.formState.mode === 'create') {
-      if (this.state.driverId && this.dbDriverResource.isOutdated(this.state.driverId)) {
-        return true;
-      }
+      const driverId = this.state.driverId;
+
+      return super.isOutdated() || (!!driverId && !this.driverCatalogBootstrap.query({ driverId, includeMainProperties: true })?.fresh);
     }
 
-    if (!this.connectionKey) {
+    const key = this.connectionKey;
+
+    return super.isOutdated() || (!!key && (this.connectionInfoResource.isOutdated(key) || this.connectionAuthProperties.isOutdated(key)));
+  }
+
+  override isLoaded(): boolean {
+    if (!super.isLoaded()) {
       return false;
     }
 
-    const isAuthPropertiesOutdated = this.connectionInfoAuthPropertiesResource.isOutdated(this.connectionKey);
-    const isCustomOptionsOutdated = this.connectionInfoCustomOptionsResource.isOutdated(this.connectionKey);
-    const isProviderPropertiesOutdated = this.connectionInfoProviderPropertiesResource.isOutdated(this.connectionKey);
+    if (this.formState.mode === 'create') {
+      const driverId = this.state.driverId;
 
-    return isAuthPropertiesOutdated || isCustomOptionsOutdated || isProviderPropertiesOutdated;
+      return !driverId || this.driverCatalogBootstrap.query({ driverId, includeMainProperties: true })?.complete === true;
+    }
+
+    const key = this.connectionKey;
+
+    return !key || (this.connectionInfoResource.isLoaded(key) && this.connectionAuthProperties.isLoaded(key));
   }
 
   protected override async loader(): Promise<void> {
     if (this.formState.mode === 'create') {
-      this.setInitialState(await this.getDefaults());
+      const capture = this.driverCatalogBootstrap.captureRead();
+      const { driverId, authModelId } = this.state;
+      const config = await this.getDefaults();
+
+      if (capture.isCurrent() && this.formState.mode === 'create' && driverId === this.state.driverId && authModelId === this.state.authModelId) {
+        this.setInitialState(config);
+      }
 
       return;
     }
 
-    if (!this.connectionKey) {
+    const session = this.effects.application.current;
+    const key = this.connectionKey;
+
+    if (!key) {
       console.error('Connection connection key should be defined');
       return;
     }
 
-    const [authPropertiesInfo, customOptionsInfo, providerPropertiesInfo, connection] = await Promise.all([
-      this.connectionInfoAuthPropertiesResource.load(this.connectionKey),
-      this.connectionInfoCustomOptionsResource.load(this.connectionKey),
-      this.connectionInfoProviderPropertiesResource.load(this.connectionKey),
-      this.connectionInfoResource.load(this.connectionKey),
+    const [authPropertiesInfo, customOptionsInfo, providerProperties, connection] = await Promise.all([
+      this.connectionAuthProperties.load(key),
+      this.connectionInfoResource.readCustomOptions(key),
+      this.connectionInfoResource.readProviderProperties(key),
+      this.connectionInfoResource.load(key),
     ]);
 
-    const config: ConnectionConfig = defaultStateGetter();
+    const currentKey = this.connectionKey;
+
+    if (!session?.active || !currentKey || !isConnectionInfoParamEqual(key, currentKey)) {
+      return;
+    }
+
+    const config: ConnectionConfigInput = defaultStateGetter();
 
     config.connectionId = customOptionsInfo.id;
     config.configurationType = customOptionsInfo.configurationType;
@@ -234,8 +260,8 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
       }
     }
 
-    if (providerPropertiesInfo.providerProperties) {
-      config.providerProperties = { ...toJS(providerPropertiesInfo.providerProperties) };
+    if (providerProperties) {
+      config.providerProperties = providerProperties;
     }
 
     if (customOptionsInfo.mainPropertyValues) {
@@ -251,8 +277,18 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
     this.setInitialState(config);
   }
 
+  private driverSnapshot(driverId: string | undefined) {
+    return driverId ? this.driverCatalogBootstrap.query({ driverId })?.drivers[0] : undefined;
+  }
+
+  private async readDriver(driverId: string, selection: Omit<DriverCatalogListRequest, 'driverId'> = {}): Promise<DBDriver> {
+    const driver = await this.driverCatalogBootstrap.captureDriver(driverId, selection).run();
+
+    return toCompatibleDriver(driver);
+  }
+
   private getNameTemplate() {
-    const driver = this.state.driverId ? this.dbDriverResource.get(this.state.driverId) : undefined;
+    const driver = this.driverSnapshot(this.state.driverId);
 
     if (this.state.configurationType === DriverConfigurationType.Url) {
       const parsedJdbcUri = parseJdbcUri(this.state.url ?? '');
@@ -277,21 +313,27 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
       return;
     }
 
+    const session = this.effects.application.current;
+    const lifetime = this.driverCatalogBootstrap.captureRead();
     let driver: DBDriver | undefined;
     let prevDriver: DBDriver | undefined;
     const prevDriverId = this.state.driverId;
     this.state.driverId = driverId;
 
     if (driverId) {
-      driver = await this.dbDriverResource.load(driverId, ['includeProviderProperties']);
+      driver = await this.readDriver(driverId, { includeProviderProperties: true });
     }
 
-    if (!driver) {
+    if (!driver || !lifetime.isCurrent() || this.state.driverId !== driverId) {
       return;
     }
 
     if (prevDriverId) {
-      prevDriver = await this.dbDriverResource.load(prevDriverId, ['includeProviderProperties']);
+      prevDriver = await this.readDriver(prevDriverId, { includeProviderProperties: true });
+    }
+
+    if (!session?.active || !lifetime.isCurrent() || this.state.driverId !== driverId) {
+      return;
     }
 
     applyDriverDefaults(this.state, driver, prevDriver);
@@ -301,16 +343,35 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
       this.state.providerProperties = {};
       this.state.expertSettingsValues = {};
 
-      await this.setAuthModelId(driver?.defaultAuthModel);
-      await this.onDriverIdChange.execute(this.state.driverId);
+      await this.applyAuthModelId(session, driver.defaultAuthModel);
+
+      if (session.active && lifetime.isCurrent() && this.state.driverId === driverId) {
+        await this.onDriverIdChange.execute(driverId);
+      }
     }
   }
 
   async setAuthModelId(modelId: string | undefined): Promise<void> {
+    await this.applyAuthModelId(this.effects.application.current, modelId);
+  }
+
+  private async applyAuthModelId(session: EffectSession | undefined, modelId: string | undefined): Promise<void> {
+    if (!session?.active) {
+      return;
+    }
+
+    const selection = ++this.authSelection;
+    const driverId = this.state.driverId;
+
     if (modelId === this.initialState.authModelId) {
       this.state.credentials = { ...this.initialState.credentials };
     } else if (modelId !== this.state.authModelId) {
-      const properties = modelId ? await this.getConnectionAuthModelProperties(modelId) : [];
+      const properties = modelId ? await this.getConnectionAuthModelProperties(session, modelId) : [];
+
+      if (!session.active || this.state.driverId !== driverId || selection !== this.authSelection) {
+        return;
+      }
+
       this.state.credentials = getObjectPropertyDefaults(properties);
     }
 
@@ -318,13 +379,14 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
   }
 
   private async getDefaults() {
+    const session = this.effects.application.current;
     const config = defaultStateGetter(this.initialState.connectionId ?? this.formState.state.connectionId);
 
     const driverId = this.state.driverId;
     const authModelId = this.state.authModelId;
 
     if (driverId) {
-      const driver = await this.dbDriverResource.load(driverId, ['includeMainProperties']);
+      const driver = await this.readDriver(driverId, { includeMainProperties: true });
       config.driverId = driverId;
 
       applyDriverDefaults(config, driver);
@@ -333,7 +395,7 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
       config.authModelId = authModelId ?? driver.defaultAuthModel;
 
       if (config.mainPropertyValues) {
-        for (const property of driver.mainProperties) {
+        for (const property of driver.mainProperties ?? []) {
           // We don't use getObjectPropertyDefaults because, in this case, the backend returns default values in the value field.
           const value = getObjectPropertyDefaultValue(property) || getObjectPropertyValue(property);
 
@@ -345,7 +407,7 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
     }
 
     if (config.authModelId) {
-      const authProperties = await this.getConnectionAuthModelProperties(config.authModelId);
+      const authProperties = await this.getConnectionAuthModelProperties(session, config.authModelId);
       config.credentials = getObjectPropertyDefaults(authProperties);
     }
 
@@ -360,10 +422,19 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
       return;
     }
 
+    const session = this.effects.application.current;
+    const lifetime = this.driverCatalogBootstrap.captureRead();
+    const driverId = this.state.driverId;
     const [driver, expertSettings] = await Promise.all([
-      this.dbDriverResource.load(this.state.driverId, ['includeProviderProperties', 'includeMainProperties']),
-      this.dbDriverExpertSettingsResource.load(this.state.driverId),
+      this.readDriver(driverId, { includeProviderProperties: true, includeMainProperties: true }),
+      readDriverExpertProperties(session, driverId),
     ]);
+
+    if (!session?.active || !lifetime.isCurrent() || this.state.driverId !== driverId) {
+      ExecutorInterrupter.interrupt(contexts);
+
+      return;
+    }
 
     this.formState.state.requiredNetworkHandlersIds = observable([]);
     this.state.networkHandlersConfig = observable([]);
@@ -394,9 +465,9 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
     if ((this.state.authModelId || driver.defaultAuthModel) && !driver.anonymousAccess) {
       this.state.authModelId = this.state.authModelId || driver.defaultAuthModel;
       this.state.saveCredentials = this.state.saveCredentials || this.state.sharedCredentials;
-      const authPropertiesInfo = this.connectionKey ? await this.connectionInfoAuthPropertiesResource.load(this.connectionKey) : undefined;
+      const authPropertiesInfo = this.connectionKey ? await this.connectionAuthProperties.load(this.connectionKey) : undefined;
 
-      const properties = await this.getConnectionAuthModelProperties(this.state.authModelId, authPropertiesInfo);
+      const properties = await this.getConnectionAuthModelProperties(session, this.state.authModelId, authPropertiesInfo);
       const passwordProperties = properties.filter(property => property.features.includes('password'));
 
       if (isCredentialsChanged(properties, this.state.credentials!)) {
@@ -419,7 +490,7 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
       }
     }
 
-    if (driver.providerProperties.length > 0) {
+    if (driver.providerProperties?.length) {
       this.state.providerProperties = prepareDynamicProperties(
         driver.providerProperties,
         toJS(this.state.providerProperties!),
@@ -427,7 +498,7 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
       );
     }
 
-    if (driver.useCustomPage && driver.mainProperties.length > 0) {
+    if (driver.useCustomPage && driver.mainProperties?.length) {
       this.state.mainPropertyValues = prepareDynamicProperties(driver.mainProperties, this.state.mainPropertyValues!, this.state.configurationType);
     }
 
@@ -463,16 +534,14 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
     }
   }
 
-  private async getConnectionAuthModelProperties(authModelId: string, connectionInfo?: ConnectionInfoAuthProperties): Promise<IObjectPropertyInfo[]> {
-    const authModel = await this.databaseAuthModelsResource.load(authModelId);
+  private async getConnectionAuthModelProperties(
+    session: EffectSession | undefined,
+    authModelId: string,
+    connectionInfo?: ConnectionInfoAuthProperties,
+  ): Promise<IObjectPropertyInfo[]> {
+    const authModel = await readDatabaseAuthModel(session, authModelId);
 
-    let properties = authModel.properties;
-
-    if (connectionInfo?.authProperties && connectionInfo.authProperties.length > 0) {
-      properties = connectionInfo.authProperties;
-    }
-
-    return properties;
+    return connectionInfo?.authProperties.length ? structuredClone(toJS(connectionInfo.authProperties)) : authModel.properties;
   }
 
   private getTestMessageInfo(testContext: TestConnectionMutation['connection']) {
@@ -506,7 +575,7 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
     const validation = contexts.getContext(formValidationContext);
 
     if (this.state.configurationType === DriverConfigurationType.Manual && this.state.host?.length === 0 && this.state.driverId) {
-      const driver = await this.dbDriverResource.load(this.state.driverId);
+      const driver = await this.readDriver(this.state.driverId);
 
       if (!driver.embedded) {
         validation.error('plugin_connections_connection_form_host_invalid');
@@ -518,7 +587,7 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
     }
 
     if (this.state.driverId && this.state.configurationType) {
-      const driver = await this.dbDriverResource.load(this.state.driverId, ['includeProviderProperties']);
+      const driver = await this.readDriver(this.state.driverId, { includeProviderProperties: true });
 
       if (!driver.configurationTypes.includes(this.state.configurationType)) {
         validation.error('plugin_connections_connection_form_host_configuration_invalid');
@@ -583,6 +652,7 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
   }
 
   override dispose(): void {
+    this.authSelection++;
     this.disposeReaction();
   }
 }

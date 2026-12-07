@@ -17,6 +17,8 @@ export {
   CachedResourceOffsetPageListKey,
   CachedResourceOffsetPageTargetKey,
   getNextPageOffset,
+  isOffsetPageInRange,
+  isOffsetPageOutdated,
   type ICachedResourceOffsetPageOptions,
 } from './Resource/CachedResourceOffsetPageKeys.js';
 export * from './Resource/hasMorePagesForResourceKey.js';
@@ -34,3 +36,7 @@ export * from './Resource/ResourceKeyAlias.js';
 export * from './Resource/ResourceKeyList.js';
 export * from './Resource/ResourceKeyListAlias.js';
 export * from './Resource/ResourceKeyUtils.js';
+export { ResourceLogger } from './Resource/ResourceLogger.js';
+export { ResourceMetadata } from './Resource/ResourceMetadata.js';
+export { ResourceOffsetPagination } from './Resource/ResourceOffsetPagination.js';
+export { ResourceUseTracker } from './Resource/ResourceUseTracker.js';

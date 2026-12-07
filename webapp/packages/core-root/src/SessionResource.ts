@@ -6,10 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 import { injectable } from '@cloudbeaver/core-di';
-import { LocalizationService } from '@cloudbeaver/core-localization';
-import { CachedDataResource } from '@cloudbeaver/core-resource';
-import { GraphQLService, type SessionStateFragment } from '@cloudbeaver/core-sdk';
+import { SyncExecutor } from '@cloudbeaver/core-executor';
+import type { SessionStateFragment } from '@cloudbeaver/core-sdk';
+import type { SessionState as NativeSessionState } from '@cloudbeaver/core-sdk/effect/authentication';
 
+import { ServerSessionBootstrap } from './Effect/compatibility/ServerSessionBootstrap.js';
+import { toLegacySessionState } from './Effect/compatibility/toLegacySessionState.js';
 import { ServerConfigResource } from './ServerConfigResource.js';
 import { ServerEventId, SessionEventSource } from './SessionEventSource.js';
 import { type ISessionStateEvent, SessionInfoEventHandler } from './SessionInfoEventHandler.js';
@@ -21,97 +23,109 @@ export interface ISessionAction {
   [key: string]: any;
 }
 
-@injectable(() => [GraphQLService, SessionEventSource, SessionInfoEventHandler, ServerConfigResource, LocalizationService])
-export class SessionResource extends CachedDataResource<SessionState | null> {
-  private action: ISessionAction | null;
+@injectable(() => [ServerSessionBootstrap, SessionInfoEventHandler, ServerConfigResource])
+export class SessionResource {
+  readonly onDataUpdate = new SyncExecutor();
+  readonly onDataOutdated = new SyncExecutor();
+  private readonly rows = new WeakMap<NativeSessionState, SessionState>();
 
   constructor(
-    private readonly graphQLService: GraphQLService,
-    sessionEventSource: SessionEventSource,
+    private readonly session: ServerSessionBootstrap,
     private readonly sessionInfoEventHandler: SessionInfoEventHandler,
-    serverConfigResource: ServerConfigResource,
-    private readonly localizationService: LocalizationService,
-  ) {
-    super(() => null);
+    private readonly serverConfigResource: ServerConfigResource,
+  ) {}
 
-    this.handleSessionStateEvent = this.handleSessionStateEvent.bind(this);
+  attachEvents(sessionEventSource: SessionEventSource): () => void {
+    const activate = () => this.load();
+    const invalidate = () => this.markOutdated();
+    const releaseState = this.sessionInfoEventHandler.onEvent(ServerEventId.CbSessionState, event => this.handleSessionStateEvent(event));
+    sessionEventSource.onActivate.addHandler(activate);
+    this.serverConfigResource.onDataOutdated.addHandler(invalidate);
 
-    sessionEventSource.onActivate.addHandler(() => this.load());
-    sessionInfoEventHandler.onEvent(ServerEventId.CbSessionState, this.handleSessionStateEvent, undefined, this);
+    return () => {
+      this.serverConfigResource.onDataOutdated.removeHandler(invalidate);
+      sessionEventSource.onActivate.removeHandler(activate);
+      releaseState();
+    };
+  }
 
-    this.action = null;
-    this.sync(
-      serverConfigResource,
-      () => {},
-      () => {},
-    );
+  get data(): SessionState | null {
+    const snapshot = this.session.snapshot;
+
+    return snapshot && this.display(snapshot);
+  }
+
+  private display(snapshot: NativeSessionState): SessionState {
+    let row = this.rows.get(snapshot);
+
+    if (!row) {
+      row = toLegacySessionState(snapshot);
+      this.rows.set(snapshot, row);
+    }
+
+    return row;
   }
 
   processAction(): ISessionAction | null {
-    try {
-      return this.action;
-    } finally {
-      this.action = null;
-    }
+    return this.session.processAction();
   }
 
-  private handleSessionStateEvent(event: ISessionStateEvent) {
-    this.performUpdate(undefined, [], async () => {
-      if (!this.data) {
-        return;
+  private handleSessionStateEvent(event: ISessionStateEvent): void {
+    const update = this.session.captureEvent(event);
+    void update.run().catch(error => {
+      if (update.isCurrent()) {
+        console.error(error);
       }
-
-      const sessionState: SessionState = {
-        ...this.data,
-        valid: event?.isValid ?? this.data.valid,
-        remainingTime: event.remainingTime,
-        actionParameters: event.actionParameters,
-        cacheExpired: event?.isCacheExpired ?? this.data.cacheExpired,
-        lastAccessTime: String(event.lastAccessTime),
-        locale: event.locale,
-      };
-
-      this.setData(sessionState);
     });
   }
 
   async changeLanguage(locale: string): Promise<void> {
-    await this.load();
-
-    this.performUpdate(undefined, [], async () => {
-      if (this.data?.locale === locale) {
-        return;
-      }
-
-      await this.graphQLService.sdk.changeSessionLanguage({ locale });
-
-      if (this.data) {
-        this.data.locale = locale;
-      }
-    });
-
-    this.markOutdated();
+    const change = this.session.captureLanguage(locale);
+    await this.serverConfigResource.load();
+    await change.run();
   }
 
-  protected async loader(): Promise<SessionState> {
-    const { session } = await this.graphQLService.sdk.openSession({ defaultLocale: this.localizationService.currentLanguage });
+  async load(): Promise<SessionState> {
+    const read = this.session.captureRead();
 
-    return session;
-  }
-
-  pingSession() {
-    if (!this.data?.valid) {
-      return;
+    if (this.session.isOutdated()) {
+      await this.serverConfigResource.load();
     }
 
-    this.sessionInfoEventHandler.pingSession();
+    return this.display(await read.run());
   }
 
-  protected override setData(data: SessionState | null) {
-    if (!this.action) {
-      this.action = data?.actionParameters;
-    }
+  pingSession(isRetained?: () => boolean): void {
+    this.captureValidityCheck(isRetained).ping();
+  }
 
-    super.setData(data);
+  captureValidityCheck(isRetained: () => boolean = () => true): { isCurrent(): boolean; read(): Promise<{ valid: boolean }>; ping(): void } {
+    const operation = this.session.captureValidityRead();
+
+    return {
+      isCurrent: operation.isCurrent,
+      read: operation.run,
+      ping: () => this.sessionInfoEventHandler.pingSession(() => isRetained() && operation.isCurrent() && this.session.snapshot?.valid === true),
+    };
+  }
+
+  markOutdated(): void {
+    this.session.invalidate();
+  }
+
+  acceptInvalidation(): void {
+    this.notify(this.onDataOutdated);
+  }
+
+  acceptSnapshot(): void {
+    this.notify(this.onDataUpdate);
+  }
+
+  private notify(executor: SyncExecutor): void {
+    try {
+      executor.execute();
+    } catch (error) {
+      console.error(error);
+    }
   }
 }

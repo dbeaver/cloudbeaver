@@ -34,6 +34,11 @@ import {
 import { DatabaseEditChangeType, IDatabaseDataEditAction } from '../../../DatabaseDataModel/Actions/IDatabaseDataEditAction.js';
 import { DATA_CONTEXT_DV_DDM } from '../../../DatabaseDataModel/DataContext/DATA_CONTEXT_DV_DDM.js';
 import { DATA_CONTEXT_DV_DDM_RESULT_INDEX } from '../../../DatabaseDataModel/DataContext/DATA_CONTEXT_DV_DDM_RESULT_INDEX.js';
+import {
+  isDatabaseActionLoading,
+  readObservedDatabaseKeyboardLoading,
+  readObservedDatabaseMenuLoading,
+} from '../../../DatabaseDataModel/DataContext/databaseMenuLoading.js';
 import { DATA_CONTEXT_DV_PRESENTATION, DataViewerPresentationType } from '../../../DatabaseDataModel/DataContext/DATA_CONTEXT_DV_PRESENTATION.js';
 import { DatabaseDataFeature } from '../../../DatabaseDataModel/IDatabaseDataSource.js';
 import type { IDatabaseDataModel } from '../../../DatabaseDataModel/IDatabaseDataModel.js';
@@ -181,7 +186,7 @@ export class TableFooterMenuService {
         const model = context.get(DATA_CONTEXT_DV_DDM)!;
         const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
 
-        if (model.isLoading() || model.isDisabled(resultIndex) || !model.source.getResult(resultIndex)) {
+        if (isDatabaseActionLoading(context, model) || model.isDisabled(resultIndex) || !model.source.getResult(resultIndex)) {
           return true;
         }
 
@@ -237,12 +242,23 @@ export class TableFooterMenuService {
         return false;
       },
       getActionInfo: this.tableFooterMenuGetActionInfo.bind(this),
-      handler: this.tableFooterMenuActionHandler.bind(this),
+      handler: (context, action) => {
+        const model = context.get(DATA_CONTEXT_DV_DDM)!;
+
+        if (!readObservedDatabaseMenuLoading(context, model)) {
+          this.tableFooterMenuActionHandler(context, action);
+        }
+      },
     });
   }
 
   private tableFooterMenuActionHandler(context: IDataContextProvider, action: IAction) {
     const model = context.get(DATA_CONTEXT_DV_DDM)!;
+
+    if (readObservedDatabaseKeyboardLoading(context, model)) {
+      return;
+    }
+
     const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
     const editor = model.source.tryGetAction(resultIndex, IDatabaseDataEditAction);
 

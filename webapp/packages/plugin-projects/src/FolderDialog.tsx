@@ -22,12 +22,11 @@ import {
   s,
   Translate,
   useObservableRef,
-  useResource,
   useS,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
 import type { DialogComponent } from '@cloudbeaver/core-dialogs';
-import { type ProjectInfo, ProjectInfoResource } from '@cloudbeaver/core-projects';
+import { type ProjectInfo, useProjectDirectory } from '@cloudbeaver/core-projects';
 import { createPath, throttleAsync } from '@cloudbeaver/core-utils';
 
 import style from './FolderDialog.module.css';
@@ -143,7 +142,7 @@ export const FolderDialog: DialogComponent<FolderDialogPayload, IFolderDialogRes
     },
   );
 
-  const projectInfoLoader = useResource(FolderDialog, ProjectInfoResource, state.projectId);
+  const projects = useProjectDirectory({ active: !!state.projectId });
 
   async function resolveHandler() {
     try {
@@ -160,7 +159,8 @@ export const FolderDialog: DialogComponent<FolderDialogPayload, IFolderDialogRes
   }, [state.value, state.projectId]);
 
   const errorMessage = state.valid ? ' ' : translate(state.message ?? 'ui_rename_taken_or_invalid');
-  const subTitle = createPath(projectInfoLoader.data?.name ?? state.projectId, state.folder);
+  const project = projects.readDisplayProjects().find(project => project.id === state.projectId);
+  const subTitle = createPath(project?.name ?? state.projectId, state.folder);
 
   return (
     <CommonDialogWrapper initialFocus={inputRef} size="small" className={className} fixedWidth>

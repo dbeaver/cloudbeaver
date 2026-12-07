@@ -8,7 +8,7 @@
 
 import { action, computed, observable } from 'mobx';
 
-import { AUTH_PROVIDER_LOCAL_ID, type AuthProvider, type AuthProvidersResource, sortProvider } from '@cloudbeaver/core-authentication';
+import { AUTH_PROVIDER_LOCAL_ID, type AuthProvider, sortProvider } from '@cloudbeaver/core-authentication';
 import { useObservableRef } from '@cloudbeaver/core-blocks';
 import type { IServerConfig } from '@cloudbeaver/plugin-administration';
 
@@ -27,7 +27,7 @@ export interface IAuthenticationProviderList {
 }
 
 export function useAuthenticationProviderList(
-  providers: AuthProvidersResource,
+  providers: readonly AuthProvider[],
   serverConfig: IServerConfig,
   configurationWizard: boolean,
 ): IAuthenticationProviderList {
@@ -36,7 +36,7 @@ export function useAuthenticationProviderList(
       query: '',
       filter: 'all' as AuthenticationProviderFilter,
       get providerList(): AuthProvider[] {
-        return this.providers.values
+        return this.providers
           .filter(provider => {
             if (provider.private) {
               return false;

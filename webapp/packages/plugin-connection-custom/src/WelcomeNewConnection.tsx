@@ -9,11 +9,12 @@
 import { Cell, IconOrImage, useTranslate } from '@cloudbeaver/core-blocks';
 import { observer } from 'mobx-react-lite';
 import { ACTION_CONNECTION_CUSTOM } from './Actions/ACTION_CONNECTION_CUSTOM.js';
-import { useService } from '@cloudbeaver/core-di';
-import { CustomConnectionPluginBootstrap } from './CustomConnectionPluginBootstrap.js';
 
-export const WelcomeNewConnection = observer(function WelcomeNewConnection() {
-  const customConnectionPluginBootstrap = useService(CustomConnectionPluginBootstrap);
+interface IWelcomeNewConnectionProps {
+  onOpen: () => Promise<void>;
+}
+
+export const WelcomeNewConnection = observer<IWelcomeNewConnectionProps>(function WelcomeNewConnection({ onOpen }) {
   const translate = useTranslate();
 
   return (
@@ -23,7 +24,7 @@ export const WelcomeNewConnection = observer(function WelcomeNewConnection() {
       aria-label={translate(ACTION_CONNECTION_CUSTOM.info.tooltip)}
       className="tw:cursor-pointer tw:rounded-sm tw:overflow-hidden"
       big
-      onClick={() => customConnectionPluginBootstrap.openConnectionsDialog()}
+      onClick={onOpen}
     >
       {translate(ACTION_CONNECTION_CUSTOM.info.label)}
     </Cell>

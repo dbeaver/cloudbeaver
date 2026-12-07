@@ -8,6 +8,7 @@
 /// <reference types="node" />
 import { glob } from 'glob';
 import fs from 'node:fs';
+import { isBuiltin } from 'node:module';
 import path from 'node:path';
 import type { INodePackage } from './INodePackage.js';
 import { PackageLogger } from './PackageLogger.js';
@@ -24,6 +25,7 @@ export function validateDependencies(currentPackageRoot: string) {
 
   const dependencies = new Set<string>();
   const devDependencies = new Set<string>();
+  const testDependencies = new Set<string>();
   const selfImports = new Set<string>();
   let isSuccess = true;
 
@@ -94,7 +96,7 @@ export function validateDependencies(currentPackageRoot: string) {
 
     if (isTSXFileRegex) {
       if (isTestFile) {
-        devDependencies.add('react');
+        testDependencies.add('react');
       } else {
         dependencies.add('react');
       }
@@ -108,7 +110,10 @@ export function validateDependencies(currentPackageRoot: string) {
 
     for (const match of matches) {
       const dep = match[6]!;
-      validateDependency(dep);
+
+      if (!isBuiltin(dep)) {
+        validateDependency(dep);
+      }
     }
 
     const references = fileContent.matchAll(referenceRegex);
@@ -136,10 +141,11 @@ export function validateDependencies(currentPackageRoot: string) {
       const peerDeps = KNOWN_PEER_DEPS_MAP[dep] || [];
 
       if (isStyleFileRegex || isTestFile || forceDev) {
-        devDependencies.add(dep);
+        const target = isTestFile && !forceDev ? testDependencies : devDependencies;
+        target.add(dep);
 
         for (const peerDep of peerDeps) {
-          devDependencies.add(peerDep);
+          target.add(peerDep);
         }
 
         return;
@@ -170,6 +176,20 @@ export function validateDependencies(currentPackageRoot: string) {
 
   if (selfImports.size > 0) {
     packageLogger.log('error', false, 'Self import found in:', Array.from(selfImports));
+  }
+
+  const declaredRuntime = currentPackage.dependencies ?? {};
+  const declaredDev = currentPackage.devDependencies ?? {};
+
+  for (const dependency of testDependencies) {
+    if (Object.hasOwn(declaredRuntime, dependency)) {
+      dependencies.add(dependency);
+    }
+
+    // Keep existing declarations; only add a dev dependency if runtime does not cover it.
+    if (Object.hasOwn(declaredDev, dependency) || !dependencies.has(dependency)) {
+      devDependencies.add(dependency);
+    }
   }
 
   const newDependencies = [...dependencies].sort(sortDependencies);

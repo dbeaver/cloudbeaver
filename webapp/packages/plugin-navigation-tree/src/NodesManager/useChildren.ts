@@ -5,14 +5,15 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { useCallback } from 'react';
+import { useAtomValue } from '@effect/atom-react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
-import { useService } from '@cloudbeaver/core-di';
-import { NavTreeResource, ROOT_NODE_PATH } from '@cloudbeaver/core-navigation-tree';
-
-import { NavigationTreeService } from '../NavigationTree/NavigationTreeService.js';
+import { navigationListings, ROOT_NODE_PATH, type NavigationListingDirectory, type ScopedNavigationBranch } from '@cloudbeaver/core-navigation-tree';
 
 interface Hook {
+  directory: NavigationListingDirectory | undefined;
+  listing: ScopedNavigationBranch | undefined;
+  view: ScopedNavigationBranch['view'];
   children: string[] | undefined;
   exception: Error | null;
   isLoaded: () => boolean;
@@ -21,22 +22,22 @@ interface Hook {
 }
 
 export function useChildren(navNodeId = ROOT_NODE_PATH): Hook {
-  const navigationTreeService = useService(NavigationTreeService);
-  const navTreeResource = useService(NavTreeResource);
-  const children = navigationTreeService.getChildren(navNodeId);
-  const exception = navTreeResource.getException(navNodeId);
-
-  const deps = [navNodeId];
-
-  const isLoading = useCallback(() => navTreeResource.isLoading(navNodeId), deps);
-  const isLoaded = useCallback(() => navTreeResource.isLoaded(navNodeId), deps);
-  const isOutdated = useCallback(() => navTreeResource.isOutdated(navNodeId), deps);
+  const directory = useAtomValue(navigationListings);
+  const subscribe = useCallback((listener: () => void) => directory?.subscribePath(navNodeId, listener) ?? (() => {}), [directory, navNodeId]);
+  const listing = useSyncExternalStore(subscribe, () => directory?.get(navNodeId));
+  const view = useSyncExternalStore(subscribe, () => directory?.get(navNodeId)?.view);
+  const opening = useSyncExternalStore(subscribe, () => directory?.isOpening(navNodeId) ?? false);
+  const exception = useMemo(() => (view?.failure ? (listing?.error ?? null) : null), [listing, view]);
+  const children = useMemo(() => (view?.generation != null ? view.display.map(item => item.node.uri) : undefined), [view]);
 
   return {
+    directory,
+    listing,
+    view,
     children,
     exception,
-    isLoaded,
-    isLoading,
-    isOutdated,
+    isLoaded: () => view?.generation != null,
+    isLoading: () => opening || view?.waiting === true,
+    isOutdated: () => !view || view.stale,
   };
 }

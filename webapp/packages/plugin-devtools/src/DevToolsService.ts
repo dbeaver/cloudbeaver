@@ -85,15 +85,17 @@ export class DevToolsService {
 
   private syncSettingsOverride() {
     if (this.isOverride && this.isEnabled) {
-      if (this.serverConfigResource.data) {
-        if (this.settings.distributed !== null) {
-          this.serverConfigResource.data.distributed = this.isDistributed;
-        }
+      const overrides: Parameters<ServerConfigResource['applyDisplayModeOverrides']>[0] = {};
 
-        if (this.settings.configuration !== null) {
-          this.serverConfigResource.data.configurationMode = this.isConfiguration;
-        }
+      if (this.settings.distributed !== null) {
+        overrides.distributed = this.settings.distributed;
       }
+
+      if (this.settings.configuration !== null) {
+        overrides.configurationMode = this.settings.configuration;
+      }
+
+      this.serverConfigResource.applyDisplayModeOverrides(overrides);
     }
   }
 }

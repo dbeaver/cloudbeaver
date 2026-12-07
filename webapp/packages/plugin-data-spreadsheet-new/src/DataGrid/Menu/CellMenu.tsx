@@ -11,6 +11,7 @@ import { observer } from 'mobx-react-lite';
 
 import { MenuItemElementStyles, s, SContext, useS, type StyleRegistry } from '@cloudbeaver/core-blocks';
 import { ContextMenu } from '@cloudbeaver/core-ui';
+import type { IMenuData } from '@cloudbeaver/core-view';
 
 import type { IDataGridMenu } from './useDataGridMenu.js';
 import { DataGridContext } from '../DataGridContext.js';
@@ -28,9 +29,10 @@ const registry: StyleRegistry = [
 
 interface Props {
   menu: IDataGridMenu;
+  menuData: IMenuData;
 }
 
-export const CellMenu = observer<Props>(function CellMenu({ menu }) {
+export const CellMenu = observer<Props>(function CellMenu({ menu, menuData }) {
   const style = useS(classes);
 
   const gridContext = useContext(DataGridContext);
@@ -56,7 +58,7 @@ export const CellMenu = observer<Props>(function CellMenu({ menu }) {
     <SContext registry={registry}>
       <div className={s(style, { contextMenu: true })} onKeyDownCapture={handleKeyDown}>
         <ContextMenu
-          menu={menu.menu}
+          menu={menuData}
           contextMenuPosition={menu.position}
           visible={!!menu.position.position}
           modal

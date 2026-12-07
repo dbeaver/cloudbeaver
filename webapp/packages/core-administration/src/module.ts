@@ -6,8 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
-import { PermissionsResource } from './PermissionsResource.js';
+import { Bootstrap, ModuleRegistry, proxy, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
 import { ConfigurationWizardService } from './AdministrationScreen/ConfigurationWizard/ConfigurationWizardService.js';
 import { ConfigurationWizardScreenService } from './AdministrationScreen/ConfigurationWizard/ConfigurationWizardScreenService.js';
 import { AdministrationScreenService } from './AdministrationScreen/AdministrationScreenService.js';
@@ -18,14 +17,18 @@ import { ServerConfigurationFeatureGroupsService } from './ServerConfigurationFe
 export default ModuleRegistry.add({
   name: '@cloudbeaver/core-administration',
 
-  configure: serviceCollection => {
+  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
+    if (registerBootstrapSlot) {
+      serviceCollection.addSingleton(AdministrationLocaleService);
+      registerBootstrapSlot(provider => provider.getService(AdministrationLocaleService));
+      registerBootstrapSlot(provider => provider.getService(ConfigurationWizardScreenService));
+    } else {
+      serviceCollection.addSingleton(Bootstrap, AdministrationLocaleService).addSingleton(Bootstrap, proxy(ConfigurationWizardScreenService));
+    }
+
     serviceCollection
-      .addSingleton(Bootstrap, AdministrationLocaleService)
-      .addSingleton(Dependency, proxy(ConfigurationWizardScreenService))
-      .addSingleton(Dependency, proxy(PermissionsResource))
       .addSingleton(AdministrationItemService)
       .addSingleton(ServerConfigurationFeatureGroupsService)
-      .addSingleton(PermissionsResource)
       .addSingleton(ConfigurationWizardService)
       .addSingleton(ConfigurationWizardScreenService)
       .addSingleton(AdministrationScreenService);

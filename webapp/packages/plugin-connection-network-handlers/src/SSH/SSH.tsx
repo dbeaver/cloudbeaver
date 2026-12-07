@@ -21,27 +21,31 @@ interface Props {
   formState: IFormState<IConnectionFormState>;
 }
 
-export const SSH: TabContainerPanelComponent<Props> = observer(function SSH({ formState, handlerState, tabId }) {
-  const { selected } = useTab(tabId);
-  const sshPart = getConnectionFormSSHPart(formState);
-  const optionsPart = getConnectionFormOptionsPart(formState);
-  const style = useS(styles);
+export function createSSH(useLoadParts = useAutoLoad, FormContent: typeof SSHForm = SSHForm): TabContainerPanelComponent<Props> {
+  return observer<Parameters<TabContainerPanelComponent<Props>>[0]>(function SSH({ formState, handlerState, tabId }) {
+    const { selected } = useTab(tabId);
+    const sshPart = getConnectionFormSSHPart(formState);
+    const optionsPart = getConnectionFormOptionsPart(formState);
+    const style = useS(styles);
 
-  useAutoLoad(SSH, [sshPart, optionsPart], selected);
+    useLoadParts(SSH, [sshPart, optionsPart], selected);
 
-  return (
-    <Form className={s(style, { form: true })}>
-      <ConnectionSectionWrapper className="tw:block! tw:space-y-4">
-        <SSHForm
-          state={handlerState}
-          initialState={sshPart.initialState}
-          disabled={formState.isDisabled || formState.isReadOnly}
-          readonly={formState.isReadOnly || sshPart.isReadOnly}
-          sharedCredentials={optionsPart.state.sharedCredentials}
-          projectId={formState.state.projectId}
-          connectionId={formState.state.connectionId}
-        />
-      </ConnectionSectionWrapper>
-    </Form>
-  );
-});
+    return (
+      <Form className={s(style, { form: true })}>
+        <ConnectionSectionWrapper className="tw:block! tw:space-y-4">
+          <FormContent
+            state={handlerState}
+            initialState={sshPart.initialState}
+            disabled={formState.isDisabled || formState.isReadOnly}
+            readonly={formState.isReadOnly || sshPart.isReadOnly}
+            sharedCredentials={optionsPart.state.sharedCredentials}
+            projectId={formState.state.projectId}
+            connectionId={formState.state.connectionId}
+          />
+        </ConnectionSectionWrapper>
+      </Form>
+    );
+  });
+}
+
+export const SSH = createSSH();

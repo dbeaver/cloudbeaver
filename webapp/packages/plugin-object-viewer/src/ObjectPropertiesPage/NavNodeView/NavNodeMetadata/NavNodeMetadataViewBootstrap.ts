@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { ENodeFeature, NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
+import { ENodeFeature } from '@cloudbeaver/core-navigation-tree';
 import { NavNodeViewService } from '@cloudbeaver/plugin-navigation-tree';
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
@@ -16,12 +16,9 @@ const NavNodeMetadataTab = importLazyComponent(() => import('./NavNodeMetadataTa
 
 const navNodeMetadataId = 'object-viewer://metadata';
 
-@injectable(() => [NavNodeViewService, NavNodeInfoResource])
+@injectable(() => [NavNodeViewService])
 export class NavNodeMetadataViewBootstrap extends Bootstrap {
-  constructor(
-    private readonly navNodeViewService: NavNodeViewService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
-  ) {
+  constructor(private readonly navNodeViewService: NavNodeViewService) {
     super();
   }
 
@@ -42,8 +39,8 @@ export class NavNodeMetadataViewBootstrap extends Bootstrap {
 
         return undefined;
       },
-      transformer: (nodeId, children) => {
-        const node = this.navNodeInfoResource.get(nodeId);
+      transformer: (nodeId, children, getNode) => {
+        const node = getNode(nodeId);
         const isDatabaseObject = node?.features?.includes(ENodeFeature.item) || node?.features?.includes(ENodeFeature.container);
 
         if (!isDatabaseObject) {

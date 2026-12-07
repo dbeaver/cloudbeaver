@@ -82,6 +82,7 @@ export abstract class BaseSqlDataSource<TDataSource extends QueryDataSource = Qu
   readonly onUpdate: ISyncExecutor;
   readonly onSetScript: ISyncExecutor<ISetScriptData>;
   readonly onDatabaseModelUpdate: ISyncExecutor<IDatabaseDataModel<TDataSource>[]>;
+  private readonly onExecutionContextChange = new SyncExecutor();
 
   protected get features(): ESqlDataSourceFeatures[] {
     return [ESqlDataSourceFeatures.script, ESqlDataSourceFeatures.query, ESqlDataSourceFeatures.executable];
@@ -128,7 +129,7 @@ export abstract class BaseSqlDataSource<TDataSource extends QueryDataSource = Qu
       }),
     );
 
-    makeObservable<this, 'outdated' | 'editing' | 'innerCursorState'>(this, {
+    makeObservable<this, 'outdated' | 'editing'>(this, {
       isSaved: computed,
       isIncomingChanges: computed,
       isAutoSaveEnabled: computed,
@@ -152,7 +153,6 @@ export abstract class BaseSqlDataSource<TDataSource extends QueryDataSource = Qu
       message: computed,
       loadingMessage: observable.ref,
       editing: observable.ref,
-      innerCursorState: observable.ref,
       incomingScript: observable.ref,
       incomingExecutionContext: observable.ref,
     });
@@ -183,6 +183,16 @@ export abstract class BaseSqlDataSource<TDataSource extends QueryDataSource = Qu
 
   setExecutionContext(executionContext?: IConnectionExecutionContextInfo | undefined): void {
     this.onUpdate.execute();
+  }
+
+  protected readonly observeExecutionContextChange = (listener: () => void): (() => void) => {
+    this.onExecutionContextChange.addHandler(listener);
+
+    return () => this.onExecutionContextChange.removeHandler(listener);
+  };
+
+  protected notifyExecutionContextChange(): void {
+    this.onExecutionContextChange.execute();
   }
 
   setIncomingExecutionContext(executionContext?: IConnectionExecutionContextInfo | undefined): void {
@@ -266,14 +276,27 @@ export abstract class BaseSqlDataSource<TDataSource extends QueryDataSource = Qu
   }
 
   keepCurrent(): void {
+    let updatedScript: string | undefined;
+
     if (this.incomingScript !== undefined) {
+      const previousScript = this.script;
       this.setBaseScript(this.incomingScript);
       this.incomingScript = undefined;
+
+      const script = this.script;
+
+      if (script !== previousScript) {
+        updatedScript = script;
+      }
     }
 
     if (this.incomingExecutionContext !== null) {
       this.setBaseExecutionContext(this.incomingExecutionContext);
       this.incomingExecutionContext = null;
+    }
+
+    if (updatedScript !== undefined && this.script === updatedScript) {
+      this.onUpdate.execute();
     }
   }
 

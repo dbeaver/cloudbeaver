@@ -6,8 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
-import { SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
+import { Disposable } from '@cloudbeaver/core-di';
+import type { SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema, schemaExtra } from '@cloudbeaver/core-utils';
 
 const defaultSettings = schema.object({
@@ -17,15 +17,38 @@ const defaultSettings = schema.object({
 export type AIChatSettingsSchema = typeof defaultSettings;
 export type AIChatSettings = schema.infer<typeof defaultSettings>;
 
-@injectable(() => [SettingsProviderService])
-export class AIChatSettingsService {
+export class AIChatSettingsService extends Disposable {
   get disabled(): boolean {
     return this.settings.getValue('plugin.ai-chat.disabled');
   }
 
-  readonly settings: SettingsProvider<typeof defaultSettings>;
+  get settings(): SettingsProvider<typeof defaultSettings> {
+    if (!this.provider) {
+      if (this.retired) {
+        throw new Error('AI chat settings have been disposed');
+      }
+
+      this.provider = this.settingsProviderService.createSettings(defaultSettings);
+    }
+
+    return this.provider;
+  }
+
+  private provider?: SettingsProvider<typeof defaultSettings>;
+  private retired = false;
 
   constructor(private readonly settingsProviderService: SettingsProviderService) {
-    this.settings = this.settingsProviderService.createSettings(defaultSettings);
+    super();
+  }
+
+  register(): void {
+    if (!this.retired) {
+      void this.settings;
+    }
+  }
+
+  protected override dispose(): void {
+    this.retired = true;
+    this.provider?.dispose();
   }
 }

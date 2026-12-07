@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -9,29 +9,28 @@ import { observer } from 'mobx-react-lite';
 
 import { Loader, s, TextPlaceholder, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { type IDatabaseDataModel, TableViewerStorageService } from '@cloudbeaver/plugin-data-viewer';
+import { type IDatabaseDataModel, TableViewerStorageService, useDatabaseCanCancel } from '@cloudbeaver/plugin-data-viewer';
 
 import type { IStatisticsTab } from '../ISqlEditorTabState.js';
 import type { QueryDataSource } from '../QueryDataSource.js';
-import { SqlQueryService } from './SqlQueryService.js';
 import classes from './SqlScriptStatisticsPanel.module.css';
+import { useSqlStatistics } from './useSqlStatistics.js';
 
 interface IProps {
   tab: IStatisticsTab;
 }
 
 export const SqlScriptStatisticsPanel = observer<IProps>(function SqlScriptStatisticsPanel({ tab }) {
-  const sqlQueryService = useService(SqlQueryService);
   const tableViewerStorageService = useService(TableViewerStorageService);
-  const statistics = sqlQueryService.getStatistics(tab.tabId);
+  const statistics = useSqlStatistics(tab.tabId);
   const translate = useTranslate();
   const styles = useS(classes);
+  const source = statistics?.modelId ? tableViewerStorageService.get<IDatabaseDataModel<QueryDataSource>>(statistics.modelId)?.source : undefined;
+  const canCancel = useDatabaseCanCancel(source);
 
   if (!statistics) {
     return <TextPlaceholder>{translate('sql_editor_sql_statistics_unavailable')}</TextPlaceholder>;
   }
-
-  const source = statistics.modelId ? tableViewerStorageService.get<IDatabaseDataModel<QueryDataSource>>(statistics.modelId)?.source : undefined;
 
   return (
     <div className={s(styles, { statistics: true })}>
@@ -43,7 +42,7 @@ export const SqlScriptStatisticsPanel = observer<IProps>(function SqlScriptStati
       <br />
       {source && (
         <>
-          <Loader message="sql_editor_sql_execution_executing" cancelDisabled={!source.canCancel} inline onCancel={() => source.cancel()} />
+          <Loader message="sql_editor_sql_execution_executing" cancelDisabled={!canCancel} inline onCancel={() => source.cancel()} />
           <pre className={s(styles, { query: true })}>{source.options?.query}</pre>
         </>
       )}

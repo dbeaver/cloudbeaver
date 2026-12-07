@@ -9,7 +9,7 @@ import { observable } from 'mobx';
 import { observer } from 'mobx-react-lite';
 import { Fragment } from 'react';
 
-import { type AdminUserOrigin, AuthProvidersResource, UsersOriginDetailsResource, UsersResource } from '@cloudbeaver/core-authentication';
+import { UsersResource } from '@cloudbeaver/core-authentication';
 import {
   Button,
   Select,
@@ -20,21 +20,22 @@ import {
   ObjectPropertyInfoForm,
   useObservableRef,
   useResource,
+  usePublicAuthProviders,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
+import { SessionExpireService } from '@cloudbeaver/core-root';
+import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import { FormMode, type TabContainerPanelComponent, useTab } from '@cloudbeaver/core-ui';
 
 import type { UserFormProps } from '../AdministrationUserFormService.js';
+import { useAdminUserOriginDetails } from './useAdminUserOriginDetails.js';
 
 interface IState {
   selectedOrigin: string;
 }
-
-const empty: any[] = [];
 
 export const UserFormOriginInfoPanel: TabContainerPanelComponent<UserFormProps> = observer(function UserFormOriginInfoPanel({
   tabId,
@@ -42,6 +43,9 @@ export const UserFormOriginInfoPanel: TabContainerPanelComponent<UserFormProps> 
 }) {
   const translate = useTranslate();
   const editing = mode === FormMode.Edit;
+  const userId = state.userId;
+  const session = useEffectSession();
+  const sessionExpireService = useService(SessionExpireService);
   const localState = useObservableRef<IState>(
     () => ({
       selectedOrigin: '0',
@@ -52,24 +56,21 @@ export const UserFormOriginInfoPanel: TabContainerPanelComponent<UserFormProps> 
     false,
   );
 
-  const userInfoLoader = useResource(UserFormOriginInfoPanel, UsersResource, state.userId, {
+  const userInfoLoader = useResource(UserFormOriginInfoPanel, UsersResource, userId, {
     active: editing,
   });
 
-  const authProvidersLoader = useResource(UserFormOriginInfoPanel, AuthProvidersResource, CachedMapAllKey, { active: editing });
+  const { rows: providers } = usePublicAuthProviders(editing);
 
   const commonDialogService = useService(CommonDialogService);
   const notificationService = useService(NotificationService);
-  const allOrigins = userInfoLoader.data?.origins ?? [];
-  const origins = allOrigins.filter(origin => !authProvidersLoader.resource.get(origin.type)?.authHidden);
-  const origin: AdminUserOrigin | undefined = origins[localState.selectedOrigin as any];
-  const usersOriginDetailsResource = useResource(UserFormOriginInfoPanel, UsersOriginDetailsResource, state.userId, {
-    active: editing,
-  });
-
-  const originDetails = origin ? (usersOriginDetailsResource.data?.origins?.[allOrigins.indexOf(origin)]?.details ?? []) : [];
-
   const { selected } = useTab(tabId);
+  const details = useAdminUserOriginDetails(session, sessionExpireService, userInfoLoader.resource, editing ? userId : null);
+  const user = userInfoLoader.data;
+  const allOrigins = user?.origins ?? [];
+  const origins = allOrigins.filter(origin => !providers.find(provider => provider.id === origin.type)?.authHidden);
+  const origin = origins[Number(localState.selectedOrigin)];
+  const originDetails = origin ? (details.data?.[allOrigins.indexOf(origin)] ?? []) : [];
 
   if (!selected) {
     return null;
@@ -80,20 +81,47 @@ export const UserFormOriginInfoPanel: TabContainerPanelComponent<UserFormProps> 
   }
 
   async function deleteHandler() {
-    const { status } = await commonDialogService.open(ConfirmationDialog, {
-      title: 'ui_data_delete_confirmation',
-      message: translate('authentication_administration_user_delete_credentials_confirmation_message', undefined, {
-        originName: origin?.displayName,
-        userId: state.userId,
-      }),
-      confirmActionText: 'ui_delete',
-    });
+    if (!session?.active || sessionExpireService.expired || !user || !origin || userId === null) {
+      return;
+    }
 
-    if (status !== DialogueStateResult.Rejected) {
-      try {
-        await userInfoLoader.resource.deleteCredentials(state.userId!, origin!.type!);
+    const { type: providerId, subType, displayName: originName } = origin;
+    const users = userInfoLoader.resource;
+    const isCurrentOrigin = () =>
+      session.active &&
+      !sessionExpireService.expired &&
+      users.get(userId) === user &&
+      user.origins.some(origin => origin.type === providerId && origin.subType === subType);
+
+    let deletion: ReturnType<UsersResource['captureCredentialsDeletion']> | undefined;
+
+    try {
+      deletion = users.captureCredentialsDeletion(userId, providerId, () => {
+        if (!isCurrentOrigin()) {
+          throw new Error('The user credentials deletion was superseded');
+        }
+      });
+
+      const { status } = await commonDialogService.open(ConfirmationDialog, {
+        title: 'ui_data_delete_confirmation',
+        message: translate('authentication_administration_user_delete_credentials_confirmation_message', undefined, {
+          originName,
+          userId,
+        }),
+        confirmActionText: 'ui_delete',
+      });
+
+      if (status === DialogueStateResult.Rejected || !deletion.isCurrent() || !isCurrentOrigin()) {
+        return;
+      }
+
+      await deletion.execute();
+
+      if (deletion.isCurrent()) {
         notificationService.logSuccess({ title: 'authentication_administration_user_delete_credentials_success' });
-      } catch (exception: any) {
+      }
+    } catch (exception: any) {
+      if ((deletion?.isCurrent() ?? true) && isCurrentOrigin()) {
         notificationService.logException(exception, 'authentication_administration_user_delete_credentials_error');
       }
     }
@@ -119,7 +147,7 @@ export const UserFormOriginInfoPanel: TabContainerPanelComponent<UserFormProps> 
             <Container gap>
               <Container gap keepSize>
                 <ObjectPropertyInfoForm
-                  properties={originDetails || empty}
+                  properties={originDetails}
                   emptyPlaceholder="authentication_administration_user_auth_method_no_details"
                   readOnly
                   small

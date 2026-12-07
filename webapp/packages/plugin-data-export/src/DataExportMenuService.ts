@@ -21,6 +21,7 @@ import {
   DataViewerPresentationType,
   DataViewerService,
   type IDataContainerOptions,
+  isDatabaseMenuLoading,
   isResultSetDataSource,
 } from '@cloudbeaver/plugin-data-viewer';
 import type { IDataQueryOptions } from '@cloudbeaver/plugin-sql-editor';
@@ -69,7 +70,7 @@ export class DataExportMenuService {
         const model = context.get(DATA_CONTEXT_DV_DDM)!;
         const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
 
-        return model.isLoading() || model.isDisabled(resultIndex) || !model.source.getResult(resultIndex);
+        return isDatabaseMenuLoading(context, model) || model.isDisabled(resultIndex) || !model.source.getResult(resultIndex);
       },
       getActionInfo(context, action) {
         if (action === ACTION_EXPORT) {
@@ -83,6 +84,10 @@ export class DataExportMenuService {
         const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
 
         if (action === ACTION_EXPORT) {
+          if (model.isLoading() || model.isDisabled(resultIndex) || !this.dataViewerService.canExportData) {
+            return;
+          }
+
           const result = model.source.getResult(resultIndex);
           const source = model.source;
 

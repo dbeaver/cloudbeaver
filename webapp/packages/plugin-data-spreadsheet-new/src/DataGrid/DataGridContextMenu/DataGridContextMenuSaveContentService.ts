@@ -20,6 +20,7 @@ import {
   IDatabaseDataEditAction,
   IDatabaseDataFormatAction,
   IDatabaseDataSelectAction,
+  isDatabaseMenuLoading,
   ResultSetDataContentAction,
 } from '@cloudbeaver/plugin-data-viewer';
 
@@ -84,17 +85,27 @@ export class DataGridContextMenuSaveContentService {
         const content = model.source.getAction(resultIndex, ResultSetDataContentAction);
 
         if (action === ACTION_DOWNLOAD || action === ACTION_UPLOAD) {
-          return model.isLoading() || content.isLoading(key);
+          return isDatabaseMenuLoading(context, model) || content.isLoading(key);
         }
 
         return false;
       },
       handler: async (context, action) => {
         const model = context.get(DATA_CONTEXT_DV_DDM)!;
+
+        if (model.isLoading()) {
+          return;
+        }
+
         const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
         const key = context.get(DATA_CONTEXT_DV_RESULT_KEY)!;
 
         const content = model.source.getAction(resultIndex, ResultSetDataContentAction);
+
+        if (content.isLoading(key)) {
+          return;
+        }
+
         const edit = model.source.getAction(resultIndex, IDatabaseDataEditAction);
 
         if (action === ACTION_DOWNLOAD) {

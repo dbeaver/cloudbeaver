@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -12,7 +12,7 @@ import { type UserInfo } from '@cloudbeaver/core-sdk';
 import { uuid } from '@cloudbeaver/core-utils';
 import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
 
-import { type AuthProviderConfiguration } from './AuthProvidersResource.js';
+import { type AuthProviderConfiguration } from './AuthProvider.js';
 import { type IFederatedLoginOptions, type ILoginOptions, UserInfoResource } from './UserInfoResource.js';
 
 export interface IUserAuthConfiguration {
@@ -62,7 +62,7 @@ export class AuthInfoService {
 
     return new AutoRunningTask(
       async () => {
-        await this.asyncTaskInfoService.run(task);
+        await this.asyncTaskInfoService.runAndRelease(task);
         await this.userInfoResource.syncData();
 
         if (redirectWindow) {

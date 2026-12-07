@@ -5,8 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
-import { ESettingsValueType, SettingsManagerService, SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
+import { Disposable } from '@cloudbeaver/core-di';
+import { ESettingsValueType, type SettingsManagerService, type SettingsProvider, type SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema, schemaExtra } from '@cloudbeaver/core-utils';
 import { NAVIGATION_TREE_SETTINGS_GROUP } from './NAVIGATION_TREE_SETTINGS_GROUP.js';
 
@@ -19,8 +19,7 @@ const settingsSchema = schema.object({
 export type NavTreeSettingsSchema = typeof settingsSchema;
 export type NavTreeSettings = schema.infer<NavTreeSettingsSchema>;
 
-@injectable(() => [SettingsProviderService, SettingsManagerService])
-export class NavTreeSettingsService {
+export class NavTreeSettingsService extends Disposable {
   get childrenLimit(): number {
     return this.settings.getValue('core.navigation-tree.childrenLimit');
   }
@@ -32,17 +31,23 @@ export class NavTreeSettingsService {
   }
   readonly settings: SettingsProvider<NavTreeSettingsSchema>;
 
+  private unregisterSettings?: () => void;
+  private retired = false;
+
   constructor(
-    private readonly settingsProviderService: SettingsProviderService,
+    settingsProviderService: SettingsProviderService,
     private readonly settingsManagerService: SettingsManagerService,
   ) {
-    this.settings = this.settingsProviderService.createSettings(settingsSchema);
-
-    this.registerSettings();
+    super();
+    this.settings = settingsProviderService.createSettings(settingsSchema);
   }
 
-  private registerSettings() {
-    this.settingsManagerService.registerSettings<typeof settingsSchema>(() => [
+  register(): void {
+    if (this.retired || this.unregisterSettings) {
+      return;
+    }
+
+    this.unregisterSettings = this.settingsManagerService.registerSettings<NavTreeSettingsSchema>(() => [
       {
         key: 'core.navigation-tree.childrenLimit',
         access: {
@@ -74,5 +79,21 @@ export class NavTreeSettingsService {
         type: ESettingsValueType.Checkbox,
       },
     ]);
+  }
+
+  protected override dispose(): void {
+    if (this.retired) {
+      return;
+    }
+
+    this.retired = true;
+    const unregister = this.unregisterSettings;
+    this.unregisterSettings = undefined;
+
+    try {
+      this.settings.dispose();
+    } finally {
+      unregister?.();
+    }
   }
 }

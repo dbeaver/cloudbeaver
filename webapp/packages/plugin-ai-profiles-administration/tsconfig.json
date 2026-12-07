@@ -8,9 +8,6 @@
   },
   "references": [
     {
-      "path": "../../common-typescript/@dbeaver/js-helpers"
-    },
-    {
       "path": "../core-administration"
     },
     {
@@ -68,14 +65,6 @@
       "path": "../plugin-data-grid"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["**/node_modules", "lib/**/*"]
 }

@@ -9,7 +9,7 @@
 import { observer } from 'mobx-react-lite';
 import { useState } from 'react';
 
-import { AUTH_PROVIDER_LOCAL_ID, AuthProvidersResource, isLocalUser, UsersResource } from '@cloudbeaver/core-authentication';
+import { AUTH_PROVIDER_LOCAL_ID, isLocalUser, UsersResource } from '@cloudbeaver/core-authentication';
 import {
   Container,
   GroupTitle,
@@ -18,6 +18,7 @@ import {
   useFormCustomInputValidation,
   usePasswordValidation,
   useResource,
+  useEnabledAuthProviderIds,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
 import { FormMode } from '@cloudbeaver/core-ui';
@@ -39,12 +40,12 @@ export const UserFormInfoCredentials = observer<Props>(function UserFormInfoCred
   const translate = useTranslate();
   const editing = formState.mode === FormMode.Edit;
   const userInfo = useResource(UserFormInfoCredentials, UsersResource, tabState.initialState.userId, { active: tabSelected && editing });
-  const authProvidersResource = useResource(UserFormInfoCredentials, AuthProvidersResource, null);
+  const enabledIds = useEnabledAuthProviderIds();
   const passwordValidationRef = usePasswordValidation();
 
   const [repeatedPassword, setRepeatedPassword] = useState('');
 
-  let local = authProvidersResource.resource.isEnabled(AUTH_PROVIDER_LOCAL_ID);
+  let local = enabledIds.includes(AUTH_PROVIDER_LOCAL_ID);
 
   if (!local) {
     local = !editing || (!!userInfo.data && isLocalUser(userInfo.data));

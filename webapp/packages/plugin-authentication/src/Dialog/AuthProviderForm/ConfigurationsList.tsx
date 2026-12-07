@@ -8,12 +8,7 @@
 import { observer } from 'mobx-react-lite';
 import { useState } from 'react';
 
-import {
-  type AuthProvider,
-  type AuthProviderConfiguration,
-  AuthProvidersResource,
-  comparePublicAuthConfigurations,
-} from '@cloudbeaver/core-authentication';
+import { type AuthProvider, type AuthProviderConfiguration, comparePublicAuthConfigurations } from '@cloudbeaver/core-authentication';
 import {
   Button,
   Cell,
@@ -27,6 +22,7 @@ import {
   TextPlaceholder,
   Translate,
   usePromiseState,
+  useEnabledAuthProviderIds,
   useS,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
@@ -67,7 +63,7 @@ export const ConfigurationsList = observer<Props>(function ConfigurationsList({
 
   const [search, setSearch] = useState('');
   const authTaskState = usePromiseState(authTask);
-  const authProvidersResource = useService(AuthProvidersResource);
+  const enabledIds = useEnabledAuthProviderIds();
   const configurations = getComputed<IProviderConfiguration[]>(() =>
     providers
       .map(provider =>
@@ -79,7 +75,7 @@ export const ConfigurationsList = observer<Props>(function ConfigurationsList({
   const sortedConfigurations = configurations.slice().sort((a, b) => comparePublicAuthConfigurations(a.configuration, b.configuration));
 
   let filteredConfigurations: IProviderConfiguration[];
-  const providerDisabled = authProvidersResource.isEnabled(activeProvider?.id || '') === false;
+  const providerDisabled = !enabledIds.includes(activeProvider?.id || '');
 
   if (!search) {
     filteredConfigurations = sortedConfigurations;

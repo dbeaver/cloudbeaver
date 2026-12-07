@@ -5,8 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
-import { ESettingsValueType, SettingsManagerService, SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
+import { Disposable } from '@cloudbeaver/core-di';
+import { ESettingsValueType, type SettingsManagerService, type SettingsProvider, type SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema, schemaExtra } from '@cloudbeaver/core-utils';
 import { DATA_EDITOR_SETTINGS_GROUP } from '@cloudbeaver/plugin-data-viewer';
 import { COMMON_LOCALES } from './commonLocales.js';
@@ -35,8 +35,7 @@ const defaultSettings = schema.object({
 export type DataGridSettingsSchema = typeof defaultSettings;
 export type DataGridSettings = schema.infer<DataGridSettingsSchema>;
 
-@injectable(() => [SettingsProviderService, SettingsManagerService])
-export class DataGridSettingsService {
+export class DataGridSettingsService extends Disposable {
   get hidden(): boolean {
     return this.settings.getValue('plugin.data-spreadsheet.hidden');
   }
@@ -53,16 +52,17 @@ export class DataGridSettingsService {
   readonly supportedLocales: string[];
 
   private osLocale: string | null;
+  private unregisterSettings?: () => void;
+  private retired = false;
 
   constructor(
-    private readonly settingsProviderService: SettingsProviderService,
+    settingsProviderService: SettingsProviderService,
     private readonly settingsManagerService: SettingsManagerService,
   ) {
+    super();
     this.supportedLocales = getSupportedLocalesWithRegions();
     this.osLocale = null;
-    this.settings = this.settingsProviderService.createSettings(defaultSettings);
-
-    this.registerSettings();
+    this.settings = settingsProviderService.createSettings(defaultSettings);
   }
 
   getFormatLocale(): string | null {
@@ -87,8 +87,12 @@ export class DataGridSettingsService {
     return this.osLocale;
   }
 
-  private registerSettings() {
-    this.settingsManagerService.registerSettings<typeof defaultSettings>(() => [
+  register(): void {
+    if (this.retired || this.unregisterSettings) {
+      return;
+    }
+
+    this.unregisterSettings = this.settingsManagerService.registerSettings<typeof defaultSettings>(() => [
       {
         group: DATA_EDITOR_SETTINGS_GROUP,
         key: 'plugin.data-spreadsheet.hidden',
@@ -127,5 +131,21 @@ export class DataGridSettingsService {
         description: 'plugin_data_spreadsheet_new_settings_use_locale_formatting_description',
       },
     ]);
+  }
+
+  protected override dispose(): void {
+    if (this.retired) {
+      return;
+    }
+
+    this.retired = true;
+    const unregister = this.unregisterSettings;
+    this.unregisterSettings = undefined;
+
+    try {
+      this.settings.dispose();
+    } finally {
+      unregister?.();
+    }
   }
 }

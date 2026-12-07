@@ -7,15 +7,15 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { compareTeams, TeamsResource, UsersGrantedTeamsResource, type TeamInfo } from '@cloudbeaver/core-authentication';
-import { FieldCheckbox, Group, GroupTitle, useResource, useTranslate } from '@cloudbeaver/core-blocks';
+import { compareTeams, TeamsResource, type TeamInfo } from '@cloudbeaver/core-authentication';
+import { FieldCheckbox, Group, GroupTitle, useResource, useServerConfig, useTranslate } from '@cloudbeaver/core-blocks';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
-import { ServerConfigResource } from '@cloudbeaver/core-root';
 import { isDefined } from '@dbeaver/js-helpers';
 
 import type { UserFormProps } from '../AdministrationUserFormService.js';
-import type { UserFormInfoPart } from './UserFormInfoPart.js';
 import { useTeamGrantLabel, type ITeamGrantSource } from '../../useTeamGrantLabel.js';
+import { useAdminUserGrantedTeams } from './useAdminUserGrantedTeams.js';
+import type { UserFormInfoPart } from './UserFormInfoPart.js';
 
 interface Props extends UserFormProps {
   tabState: UserFormInfoPart;
@@ -26,11 +26,10 @@ interface Props extends UserFormProps {
 export const UserFormInfoTeams = observer<Props>(function UserFormInfoTeams({ formState, tabState, tabSelected, disabled }) {
   const translate = useTranslate();
   const getGrantLabel = useTeamGrantLabel();
-  const serverConfigResource = useResource(UserFormInfoTeams, ServerConfigResource, undefined);
+  const serverConfigResource = useServerConfig();
   const teamsLoader = useResource(UserFormInfoTeams, TeamsResource, CachedMapAllKey, { active: tabSelected });
-  const grantedTeams = useResource(UserFormInfoTeams, UsersGrantedTeamsResource, formState.state.userId, {
-    active: tabSelected && !!formState.state.userId,
-  });
+  const userId = formState.state.userId || null;
+  const grantedTeams = useAdminUserGrantedTeams(userId, tabSelected);
 
   const teams = teamsLoader.data.filter(isDefined).sort(compareTeams);
   const defaultTeam = serverConfigResource.data?.defaultUserTeam;
@@ -74,12 +73,16 @@ export const UserFormInfoTeams = observer<Props>(function UserFormInfoTeams({ fo
           if (isDefault) {
             grant = { grantType: 'DEFAULT' };
           } else if (isGranted) {
-            grant = grantedTeams.data?.find(grant => grant.teamId === team.teamId) ?? { grantType: 'MANUAL' };
+            const grants = grantedTeams.data;
+
+            if (userId === null || grants !== undefined) {
+              grant = grants?.find(grant => grant.teamId === team.teamId) ?? { grantType: 'MANUAL' };
+            }
           }
 
           if (isDefault) {
             caption = translate('plugin_authentication_administration_user_team_default_readonly_tooltip');
-          } else if (isGranted) {
+          } else if (grant) {
             caption = `${translate('authentication_administration_user_connections_access_granted_by')}: ${getGrantLabel(grant)}`;
           }
 

@@ -20,6 +20,7 @@ import {
 import { InlineEditor } from '@cloudbeaver/core-ui';
 import { CompositeProvider, Popover, useCompositeStore } from '@dbeaver/ui-kit';
 
+import { useDatabaseLoading } from '../useDatabaseLoading.js';
 import type { ITableHeaderPlaceholderProps } from './TableHeaderService.js';
 import styles from './TableWhereFilter.module.css';
 import { useTableViewerHeaderData } from './useTableViewerHeaderData.js';
@@ -30,6 +31,7 @@ const AUTOCOMPLETE_WORD_SEPARATOR = /[^\w]/;
 export const TableWhereFilter: PlaceholderComponent<ITableHeaderPlaceholderProps> = observer(function TableWhereFilter({ model, resultIndex }) {
   const translate = useTranslate();
   const state = useWhereFilter(model, resultIndex);
+  const loading = useDatabaseLoading(model);
   const data = useTableViewerHeaderData({ model, resultIndex });
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -63,7 +65,7 @@ export const TableWhereFilter: PlaceholderComponent<ITableHeaderPlaceholderProps
   return (
     <Container className={styles['imbeddedEditor']}>
       <CompositeProvider store={store}>
-        <Popover placement='bottom-start' open={autocompleteState.proposals.length > 0}>
+        <Popover placement="bottom-start" open={autocompleteState.proposals.length > 0}>
           <Popover.Anchor>
             <InlineEditor
               ref={inputRef}
@@ -74,17 +76,13 @@ export const TableWhereFilter: PlaceholderComponent<ITableHeaderPlaceholderProps
               controlsPosition="inside"
               edited={!!state.filter}
               disableSave={!state.applicableFilter}
-              disabled={state.disabled}
+              disabled={!state.constraints?.supported || loading || model.isDisabled(resultIndex)}
               simple
               onSave={onSave}
               onChange={state.set}
             />
           </Popover.Anchor>
-          <InputAutocompletionMenu
-            proposals={autocompleteState.proposals}
-            position={autocompleteState.position}
-            onSelect={handleSelect}
-          />
+          <InputAutocompletionMenu proposals={autocompleteState.proposals} position={autocompleteState.position} onSelect={handleSelect} />
         </Popover>
       </CompositeProvider>
     </Container>

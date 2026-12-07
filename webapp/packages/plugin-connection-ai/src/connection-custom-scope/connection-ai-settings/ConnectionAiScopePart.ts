@@ -10,16 +10,35 @@ import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { AiDatabaseScope } from '@cloudbeaver/core-sdk';
 import { FormPart, formSubmitContext, formValidationContext, type IFormState } from '@cloudbeaver/core-ui';
 import type { ConnectionInfoAiResource } from '../../ConnectionInfoAiResource.js';
-import type { ConnectionInfoAiScopeResource } from '../../ConnectionInfoAiScopeResource.js';
-import type { ConnectionInfoResource } from '@cloudbeaver/core-connections';
+import { ConnectionInfoResource, isConnectionInfoParamEqual, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
 import type { ConnectionFormOptionsPart, IConnectionFormState } from '@cloudbeaver/plugin-connections';
 
 export class ConnectionAiScopePart extends FormPart<{ scope: AiDatabaseScope; customObjectIds: string[] }, IConnectionFormState> {
+  private binding?: { key: IConnectionInfoParams; current: () => boolean };
+  private disposed = false;
+
+  private get isCurrentEdit(): boolean {
+    return this.binding?.current() === true && !this.formState.isReadOnly && !this.isReadOnly;
+  }
+
+  captureScopeDraft(): { selectedIds: string[]; isCurrent: () => boolean } {
+    const { scope, customObjectIds } = this.state;
+    const previous = [...customObjectIds];
+
+    return {
+      selectedIds: scope === AiDatabaseScope.Custom ? previous : [],
+      isCurrent: () =>
+        this.isCurrentEdit &&
+        this.state.scope === scope &&
+        this.state.customObjectIds.length === previous.length &&
+        this.state.customObjectIds.every((id, index) => id === previous[index]),
+    };
+  }
+
   constructor(
     formState: IFormState<IConnectionFormState>,
     private readonly optionsPart: ConnectionFormOptionsPart,
     private readonly connectionInfoAiResource: ConnectionInfoAiResource,
-    private readonly connectionInfoAiScopeResource: ConnectionInfoAiScopeResource,
     private readonly connectionInfoResource: ConnectionInfoResource,
   ) {
     super(formState, { scope: AiDatabaseScope.CurrentDatasource, customObjectIds: [] });
@@ -33,12 +52,14 @@ export class ConnectionAiScopePart extends FormPart<{ scope: AiDatabaseScope; cu
     }
 
     if (key) {
-      if (this.connectionInfoAiResource.isOutdated(key)) {
+      const access = this.connectionInfoAiResource.capture(key);
+
+      if (!this.binding?.current() || !access?.settings.current) {
         return true;
       }
 
       if (this.connectionInfoResource.isConnected(key)) {
-        return this.connectionInfoAiScopeResource.isOutdated(key);
+        return !access.scope.current;
       }
     }
 
@@ -53,12 +74,18 @@ export class ConnectionAiScopePart extends FormPart<{ scope: AiDatabaseScope; cu
     }
 
     if (key) {
-      if (!this.connectionInfoAiResource.isLoaded(key)) {
+      if (this.formState.savingPromise) {
+        return this.binding?.current() === true;
+      }
+
+      const access = this.connectionInfoAiResource.capture(key);
+
+      if (!this.binding?.current() || !access?.settings.current) {
         return false;
       }
 
       if (this.connectionInfoResource.isConnected(key)) {
-        return this.connectionInfoAiScopeResource.isLoaded(key);
+        return !!access.scope.current;
       }
     }
 
@@ -68,28 +95,41 @@ export class ConnectionAiScopePart extends FormPart<{ scope: AiDatabaseScope; cu
   protected override async loader(): Promise<void> {
     const key = this.optionsPart.connectionKey;
     let scope = AiDatabaseScope.CurrentDatasource;
-    let customObjectIds = this.initialState.customObjectIds;
+    const previous = this.binding;
+    let customObjectIds = previous?.current() ? this.initialState.customObjectIds : [];
 
     if (key) {
-      const settings = await this.connectionInfoAiResource.load(key);
-      scope = settings?.scope ?? AiDatabaseScope.CurrentDatasource;
+      const access = this.connectionInfoAiResource.require(key);
+      const current = () => {
+        const target = this.optionsPart.connectionKey;
+        return access.current() && !this.disposed && !this.formState.isCancelled && !!target && isConnectionInfoParamEqual(target, key);
+      };
 
-      if (this.connectionInfoResource.isConnected(key)) {
-        const connectionScope = await this.connectionInfoAiScopeResource.load(key);
+      const settings = await access.loadSettings();
+      scope = settings.value.scope ?? AiDatabaseScope.CurrentDatasource;
+      const selection = this.connectionInfoResource.isConnected(key) ? await access.loadScope() : undefined;
 
-        if (connectionScope && this.connectionInfoResource.isConnected(key)) {
-          customObjectIds = [...(connectionScope.customObjectIds ?? [])].sort();
-        }
+      if (!current() || !settings.isCurrent() || (selection && !selection.isCurrent())) {
+        throw new Error('The connection AI scope edit is no longer current');
       }
+
+      if (selection) {
+        customObjectIds = [...(selection.value.customObjectIds ?? [])].sort();
+      }
+
+      this.binding = { key, current };
+    } else {
+      this.binding = undefined;
+    }
+
+    if (previous && !previous.current()) {
+      this.reset();
     }
 
     this.setInitialState({ scope, customObjectIds });
   }
 
-  protected override validate(
-    data: IFormState<IConnectionFormState>,
-    contexts: IExecutionContextProvider<IFormState<IConnectionFormState>>,
-  ): void {
+  protected override validate(data: IFormState<IConnectionFormState>, contexts: IExecutionContextProvider<IFormState<IConnectionFormState>>): void {
     const key = this.optionsPart.connectionKey;
 
     if (key && this.isChanged && !this.connectionInfoResource.isConnected(key)) {
@@ -101,15 +141,22 @@ export class ConnectionAiScopePart extends FormPart<{ scope: AiDatabaseScope; cu
     data: IFormState<IConnectionFormState>,
     contexts: IExecutionContextProvider<IFormState<IConnectionFormState>>,
   ): Promise<void> {
-    const key = this.optionsPart.connectionKey;
+    const binding = this.binding;
 
-    if (!key || contexts.getContext(formSubmitContext).type === 'test') {
+    if (!binding || !this.isChanged || contexts.getContext(formSubmitContext).type === 'test') {
       return;
     }
 
-    await this.connectionInfoAiResource.save(key, {
-      scope: this.state.scope,
-      customObjectIds: this.connectionInfoResource.isConnected(key) ? this.state.customObjectIds : undefined,
-    });
+    await this.connectionInfoAiResource.require(binding.key).save(
+      {
+        scope: this.state.scope,
+        customObjectIds: this.state.customObjectIds,
+      },
+      () => binding === this.binding && this.isCurrentEdit,
+    );
+  }
+
+  override dispose(): void {
+    this.disposed = true;
   }
 }

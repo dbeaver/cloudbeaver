@@ -10,208 +10,209 @@ import { reaction } from 'mobx';
 import { useEffect } from 'react';
 
 import { isNotNullDefined } from '@dbeaver/js-helpers';
-import { useObjectRef, useResource } from '@cloudbeaver/core-blocks';
-import { ConnectionExecutionContextService, ConnectionInfoResource, createConnectionParam } from '@cloudbeaver/core-connections';
-import { IServiceProvider, useService } from '@cloudbeaver/core-di';
-import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
-import { GraphQLService, type SqlDataFilterConstraint, type SqlReferenceColumnMapping } from '@cloudbeaver/core-sdk';
+import { ConnectionInfoResource, createConnectionParam, useConnectionExactRead } from '@cloudbeaver/core-connections';
+import { useService } from '@cloudbeaver/core-di';
+import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
+import type { SqlDataFilterConstraint, SqlReferenceColumnMapping } from '@cloudbeaver/core-sdk';
 import { isObjectsEqual } from '@cloudbeaver/core-utils';
 import {
-  DatabaseDataModel,
-  DataViewerService,
   DataViewerSettingsService,
   GridViewAction,
   type IDatabaseDataModel,
   IDatabaseDataViewAction,
-  IDatabaseReferencesAction,
   type IGridRowKey,
   ResultSetDataAction,
-  ResultSetDataSource,
-  ResultSetReferencesAction,
+  type ResultSetDataSource,
+  type ResultSetReferencesAction,
   ResultSetSelectAction,
-  TableViewerStorageService,
 } from '@cloudbeaver/plugin-data-viewer';
 
-import { DataViewerReferencesDataSource } from './DataViewerReferencesDataSource.js';
 import type { IDataViewerReferencesPresentationState } from './IDataViewerReferencesState.js';
-
-interface IReferencesDataModel {
-  model: IDatabaseDataModel<DataViewerReferencesDataSource>;
-}
 
 export function useReferencesDataModel(
   sourceModel: IDatabaseDataModel<ResultSetDataSource>,
   sourceResultIndex: number,
-  state: IDataViewerReferencesPresentationState,
-): IReferencesDataModel {
-  const tableViewerStorageService = useService(TableViewerStorageService);
-  const serviceProvider = useService(IServiceProvider);
-  const graphQLService = useService(GraphQLService);
-  const asyncTaskInfoService = useService(AsyncTaskInfoService);
+  referencesAction: ResultSetReferencesAction | undefined,
+  state: IDataViewerReferencesPresentationState | undefined,
+): void {
   const dataViewerSettingsService = useService(DataViewerSettingsService);
-  const connectionExecutionContextService = useService(ConnectionExecutionContextService);
-  const dataViewerService = useService(DataViewerService);
-
-  const referencesAction = sourceModel.source.getAction(sourceResultIndex, IDatabaseReferencesAction, ResultSetReferencesAction);
-  const selection = sourceModel.source.getAction(sourceResultIndex, ResultSetSelectAction);
-  const data = sourceModel.source.getAction(sourceResultIndex, ResultSetDataAction);
-  const view = sourceModel.source.getAction(sourceResultIndex, IDatabaseDataViewAction, GridViewAction);
+  const connectionInfoResource = useService(ConnectionInfoResource);
+  const session = useEffectSession();
 
   const executionContext = sourceModel.source.executionContext;
   const contextInfo = executionContext?.context;
-  const connectionKey = contextInfo ? createConnectionParam(contextInfo.projectId, contextInfo.connectionId) : null;
+  const connectionKey = state && contextInfo ? createConnectionParam(contextInfo.projectId, contextInfo.connectionId) : null;
 
-  const connectionInfoLoader = useResource(useReferencesDataModel, ConnectionInfoResource, connectionKey);
-  const connectionInfo = connectionInfoLoader.data;
+  const { connection, ready } = useConnectionExactRead(connectionKey);
+  const projectId = connectionKey?.projectId;
+  const connectionId = connectionKey?.connectionId;
+  const supportedFormats = connection?.supportedDataFormats;
 
-  const model = useObjectRef(
-    () => {
-      if (tableViewerStorageService.has(state.modelId)) {
-        const model = tableViewerStorageService.get(state.modelId) as IDatabaseDataModel<DataViewerReferencesDataSource>;
-        return {
-          source: model.source,
-          model,
-          dispose() {
-            this.model.dispose();
-            tableViewerStorageService.remove(state.modelId);
-          },
-        };
-      }
+  useEffect(() => {
+    if (!state || !referencesAction) {
+      return;
+    }
 
-      const source = new DataViewerReferencesDataSource(serviceProvider, connectionExecutionContextService, graphQLService, asyncTaskInfoService);
+    const { source } = sourceModel;
+    const result = source.getResult(sourceResultIndex);
 
-      source.setKeepExecutionContextOnDispose(true);
+    if (result?.uniqueResultId !== referencesAction.result.uniqueResultId) {
+      return;
+    }
 
-      const model = tableViewerStorageService.add(new DatabaseDataModel(source));
-      // we are updating observable object that we passed to the hook
-      // eslint-disable-next-line react-hooks/immutability
-      state.modelId = model.id;
+    const selection = source.getAction(result, ResultSetSelectAction);
+    const data = source.getAction(result, ResultSetDataAction);
+    const view = source.getAction(result, IDatabaseDataViewAction, GridViewAction);
+    const model = state.model;
 
-      model.setCountGain(dataViewerSettingsService.getDefaultRowsCount()).setSlice(0);
-      dataViewerService.trackDataAccess(model);
+    if (connectionId !== undefined && (!session?.active || !ready || !supportedFormats)) {
+      return;
+    }
+
+    const key = projectId !== undefined && connectionId !== undefined ? createConnectionParam(projectId, connectionId) : null;
+    const fence = session && connectionInfoResource.captureReadContinuity(session);
+    const readAdmitted = () =>
+      !!key &&
+      fence?.current() === true &&
+      connectionInfoResource.isLoaded(key) &&
+      !connectionInfoResource.getException(key) &&
+      !connectionInfoResource.isOutdated(key);
+
+    const readReference = () => {
+      const result = source.getResult(sourceResultIndex);
+      const executionContext = source.executionContext;
+      const context = executionContext?.context;
+      const activeRows = selection.getActiveRows().map(r => r.row);
+      const fallback = view.rowKeys[0];
+      const associations = referencesAction.associations;
+      const association = associations.find(item => item.id === state.associationId) ?? associations[0];
 
       return {
-        source,
-        model,
-        dispose() {
-          this.model.dispose();
-          tableViewerStorageService.remove(this.model.id);
-        },
+        association: association && referencesAction.isAssociationCurrent(association) ? association : undefined,
+        resultId:
+          result &&
+          context &&
+          result.uniqueResultId === referencesAction.result.uniqueResultId &&
+          result.contextId === context.id &&
+          result.projectId === context.projectId &&
+          result.connectionId === context.connectionId
+            ? result.id
+            : null,
+        executionContext,
+        context,
+        activeRows: !activeRows.length && fallback ? [fallback] : activeRows,
       };
-    },
-    false,
-    ['dispose'],
-  );
-
-  useEffect(() => {
-    sourceModel.onDispose.addHandler(model.dispose);
-    return () => {
-      sourceModel.onDispose.removeHandler(model.dispose);
     };
-  }, [sourceModel]);
 
-  useEffect(() => {
+    const equals = (a: ReturnType<typeof readReference>, b: ReturnType<typeof readReference>) =>
+      a.association === b.association &&
+      a.resultId === b.resultId &&
+      a.executionContext === b.executionContext &&
+      a.context?.id === b.context?.id &&
+      a.context?.projectId === b.context?.projectId &&
+      a.context?.connectionId === b.context?.connectionId &&
+      isObjectsEqual(a.activeRows, b.activeRows);
+
     const sub = reaction(
-      () => {
-        const result = sourceModel.source.getResult(sourceResultIndex);
-        const activeRows = selection.getActiveRows().map(r => r.row);
+      readReference,
+      reference => {
+        const { association, resultId, executionContext, context, activeRows } = reference;
 
-        return {
-          associationId: state.associationId,
-          sourceResultId: result?.id,
-          activeRows,
-        };
-      },
-      ({ associationId, sourceResultId, activeRows }) => {
-        if (associationId && sourceResultId) {
-          const executionContext = sourceModel.source.executionContext;
-          model.source.setExecutionContext(executionContext).setSupportedDataFormats(connectionInfo?.supportedDataFormats ?? []);
-
-          const context = executionContext?.context;
-
-          if (context) {
-            const connectionKey = createConnectionParam(context.projectId, context.connectionId);
-            const associations = referencesAction.associations;
-            const currentAssociation = associations.find(a => a.id === associationId);
-
-            // Restrict the related result to only rows that are linked to the current row via this association.
-            // The target attribute name differs depending on which side of the relationship owns the foreign key.
-            if (currentAssociation?.targetNodePath) {
-              const defaultRow = view.rowKeys[0];
-
-              if (!activeRows.length && defaultRow) {
-                activeRows.push(defaultRow);
-              }
-
-              const constraints: SqlDataFilterConstraint[] = [];
-              const isCompositeKey = currentAssociation.columnMapping.length > 1;
-              const shouldUseDisjunctive = isCompositeKey && activeRows.length > 1;
-              const whereFilter = '';
-
-              if (shouldUseDisjunctive) {
-                const disjunctiveConstraints = getDisjunctiveConstraints(currentAssociation.columnMapping, activeRows, data);
-                constraints.push(...disjunctiveConstraints);
-              } else {
-                for (const mapping of currentAssociation.columnMapping) {
-                  for (const row of activeRows) {
-                    const rowValue = data.getRowValue(row);
-
-                    if (rowValue) {
-                      const targetValue = rowValue[mapping.sourceColumnIndex];
-
-                      if (targetValue !== undefined) {
-                        constraints.push({
-                          attributeName: mapping.targetColumnName,
-                          attributePosition: mapping.targetColumnIndex,
-                          operator: 'EQUALS',
-                          value: targetValue,
-                        });
-                      }
-                    }
-                  }
-                }
-              }
-
-              const prevConstraints = model.model.source.options?.constraints ?? [];
-              const prevWhereFilter = model.model.source.options?.whereFilter ?? '';
-
-              if (isObjectsEqual(prevConstraints, constraints) && prevWhereFilter === whereFilter) {
-                return;
-              }
-
-              model.model
-                .setCountGain(dataViewerSettingsService.getDefaultRowsCount())
-                .setSlice(0)
-                .setName(currentAssociation.associationName)
-                .source.setOptions({
-                  containerNodePath: currentAssociation.targetNodePath,
-                  connectionKey,
-                  constraints,
-                  whereFilter,
-                  anyConstraint: !isCompositeKey,
-                  shouldUseDisjunctive,
-                })
-                .clearError()
-                .setOutdated();
-            }
-          }
-        } else {
-          model.model
-            .setCountGain(dataViewerSettingsService.getDefaultRowsCount())
-            .setSlice(0)
-            .source.setExecutionContext(null)
-            .setSupportedDataFormats([])
-            .clearError()
-            .setResults([]);
+        if (
+          !association?.targetNodePath ||
+          !resultId ||
+          !executionContext ||
+          !context ||
+          !supportedFormats ||
+          context.projectId !== projectId ||
+          context.connectionId !== connectionId
+        ) {
+          model.source.clearReference();
+          return;
         }
+
+        const isCompositeKey = association.columnMapping.length > 1;
+        const shouldUseDisjunctive = isCompositeKey && activeRows.length > 1;
+        const constraints = shouldUseDisjunctive
+          ? getDisjunctiveConstraints(association.columnMapping, activeRows, data)
+          : getEqualityConstraints(association.columnMapping, activeRows, data);
+
+        if (!constraints.length) {
+          model.source.clearReference();
+          return;
+        }
+
+        const options = {
+          containerNodePath: association.targetNodePath,
+          connectionKey: createConnectionParam(context.projectId, context.connectionId),
+          constraints,
+          whereFilter: '',
+          anyConstraint: !isCompositeKey,
+          shouldUseDisjunctive,
+        };
+
+        const wasCurrent = model.source.hasCurrentReference();
+
+        if (!readAdmitted() || !model.source.admitReference(() => equals(reference, readReference()), readAdmitted)) {
+          return;
+        }
+
+        model.source.setSupportedDataFormats(supportedFormats);
+        model.setName(association.associationName);
+
+        if (wasCurrent && model.source.executionContext === executionContext && isObjectsEqual(model.source.options, options)) {
+          return;
+        }
+
+        model
+          .setCountGain(dataViewerSettingsService.getDefaultRowsCount())
+          .setSlice(0)
+          .source.setOptions(options)
+          .setExecutionContext(executionContext)
+          .clearError();
       },
-      { fireImmediately: true, equals: isObjectsEqual, delay: 300 },
+      { fireImmediately: true, equals, delay: 300 },
     );
 
     return sub;
-  }, [state, sourceModel, sourceResultIndex]);
+  }, [
+    connectionId,
+    connectionInfoResource,
+    dataViewerSettingsService,
+    projectId,
+    ready,
+    referencesAction,
+    session,
+    sourceModel,
+    sourceResultIndex,
+    state,
+    supportedFormats,
+  ]);
+}
 
-  return model;
+function getEqualityConstraints(
+  columnMapping: SqlReferenceColumnMapping[],
+  rows: IGridRowKey[],
+  data: ResultSetDataAction,
+): SqlDataFilterConstraint[] {
+  const constraints: SqlDataFilterConstraint[] = [];
+
+  for (const mapping of columnMapping) {
+    for (const row of rows) {
+      const targetValue = data.getRowValue(row)?.[mapping.sourceColumnIndex];
+
+      if (targetValue !== undefined) {
+        constraints.push({
+          attributeName: mapping.targetColumnName,
+          attributePosition: mapping.targetColumnIndex,
+          operator: 'EQUALS',
+          value: targetValue,
+        });
+      }
+    }
+  }
+
+  return constraints;
 }
 
 function getDisjunctiveConstraints(

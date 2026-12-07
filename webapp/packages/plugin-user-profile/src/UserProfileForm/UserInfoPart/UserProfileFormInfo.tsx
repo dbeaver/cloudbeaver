@@ -1,33 +1,33 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { toJS } from 'mobx';
 import { observer } from 'mobx-react-lite';
 
-import { UserInfoMetaParametersResource, UserInfoResource } from '@cloudbeaver/core-authentication';
-import { ColoredContainer, Container, Group, GroupTitle, InputField, Loader, useResource, useTranslate } from '@cloudbeaver/core-blocks';
+import { ColoredContainer, Container, Group, GroupTitle, InputField, Loader, useActiveUser, useTranslate } from '@cloudbeaver/core-blocks';
 import { type TabContainerPanelComponent, useTab } from '@cloudbeaver/core-ui';
 
 import type { IUserProfileFormInfoState } from './IUserProfileFormInfoState.js';
 import { UserActiveAuthMethods } from './UserActiveAuthMethods/UserActiveAuthMethods.js';
 import { UserProfileFormInfoMetaParameters } from './UserProfileFormInfoMetaParameters.js';
+import { useUserMetaParameters } from './useUserMetaParameters.js';
 
 export const UserProfileFormInfo: TabContainerPanelComponent = observer(function UserProfileFormInfo({ tabId }) {
   const translate = useTranslate();
-  const userInfoResource = useResource(UserProfileFormInfo, UserInfoResource, undefined);
-  const userInfoMetaParametersResource = useResource(UserProfileFormInfo, UserInfoMetaParametersResource, undefined);
-  const disabled = userInfoResource.isLoading() || userInfoMetaParametersResource.isLoading();
+  const activeUser = useActiveUser();
+  const metaParameters = useUserMetaParameters();
+  const disabled = activeUser.loading || metaParameters.loading;
+  const user = activeUser.read();
   const tab = useTab(tabId);
 
   const state: IUserProfileFormInfoState = {
-    userId: userInfoResource.data?.userId || '',
-    displayName: userInfoResource.data?.displayName || '',
-    authRole: userInfoResource.data?.authRole || '',
-    metaParameters: toJS(userInfoMetaParametersResource.data || {}),
+    userId: user?.userId || '',
+    displayName: user?.displayName || '',
+    authRole: user?.authRole || '',
+    metaParameters: { ...metaParameters.data },
   };
 
   return (

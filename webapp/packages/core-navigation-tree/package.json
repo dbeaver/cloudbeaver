@@ -35,8 +35,7 @@
     "@cloudbeaver/core-settings": "workspace:*",
     "@cloudbeaver/core-ui": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
-    "@dbeaver/js-helpers": "workspace:*",
-    "mobx": "^6",
+    "effect": "4.1.4",
     "tslib": "^2"
   },
   "devDependencies": {

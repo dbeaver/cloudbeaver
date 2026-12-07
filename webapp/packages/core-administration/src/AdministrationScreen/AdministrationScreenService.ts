@@ -129,6 +129,10 @@ export class AdministrationScreenService {
     // this is need for this.isConfigurationMode
     await this.serverConfigResource.load();
 
+    if (!this.screenService.routerService.active) {
+      return;
+    }
+
     const uniqueItems = this.administrationItemService.getUniqueItems(this.isConfigurationMode);
     const item = uniqueItems.find(i => i.name === this.activeScreen?.item);
 
@@ -147,6 +151,10 @@ export class AdministrationScreenService {
       .flat();
 
     for (const loader of loaders) {
+      if (!this.screenService.routerService.active) {
+        return;
+      }
+
       if (loader.isError()) {
         continue;
       }
@@ -156,6 +164,10 @@ export class AdministrationScreenService {
           await loader.load();
         } catch {}
       }
+    }
+
+    if (!this.screenService.routerService.active) {
+      return;
     }
 
     const loadedItem = this.administrationItemService.getItem(this.activeScreen.item, this.isConfigurationMode);

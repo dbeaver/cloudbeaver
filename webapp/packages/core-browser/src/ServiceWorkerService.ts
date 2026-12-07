@@ -23,10 +23,14 @@ export class ServiceWorkerService extends Disposable {
   readonly onUpdate: IExecutor<IUpdateData>;
 
   private readonly workerURL: string;
+  private readonly lifetime = new AbortController();
+  private startupSignal?: AbortSignal;
   private workbox: Workbox | null;
   private updateIntervalId: ReturnType<typeof setInterval> | null;
   private isUpdating: boolean;
   private registration: ServiceWorkerRegistration | null;
+  private registering?: Promise<void>;
+  private loading?: Promise<void>;
 
   constructor() {
     super();
@@ -40,18 +44,35 @@ export class ServiceWorkerService extends Disposable {
     this.handleControlling = this.handleControlling.bind(this);
   }
 
-  async register(): Promise<void> {
-    if (!('serviceWorker' in navigator)) {
+  register(signal?: AbortSignal): Promise<void> {
+    this.startupSignal ??= signal;
+    return (this.registering ??= this.registerWorker(signal));
+  }
+
+  private async registerWorker(signal?: AbortSignal): Promise<void> {
+    const isRetired = () => this.lifetime.signal.aborted || signal?.aborted;
+
+    if (isRetired() || !('serviceWorker' in navigator)) {
       return;
     }
 
     try {
       if (import.meta.env.DEV) {
-        const registration = await navigator.serviceWorker.getRegistration(this.workerURL);
-        registration?.unregister();
+        const registration = await this.waitForWorkerStep(navigator.serviceWorker.getRegistration(this.workerURL), signal);
+
+        if (!isRetired()) {
+          registration?.unregister();
+        }
       } else {
-        this.workbox = new Workbox(this.workerURL);
-        this.registration = (await this.workbox.register()) || null;
+        const workbox = new Workbox(this.workerURL);
+        const registration = await this.waitForWorkerStep(workbox.register(), signal);
+
+        if (isRetired()) {
+          return;
+        }
+
+        this.workbox = workbox;
+        this.registration = registration ?? null;
         // should be after registration
         this.registerEventListeners();
 
@@ -64,7 +85,19 @@ export class ServiceWorkerService extends Disposable {
     }
   }
 
-  async load(): Promise<void> {
+  load(signal?: AbortSignal): Promise<void> {
+    this.startupSignal ??= signal;
+    return (this.loading ??= this.loadWorker(signal));
+  }
+
+  private async loadWorker(signal?: AbortSignal): Promise<void> {
+    const lifetime = this.lifetime.signal;
+    const isRetired = () => lifetime.aborted || signal?.aborted;
+
+    if (isRetired()) {
+      return;
+    }
+
     try {
       if (this.registration?.installing || this.registration?.waiting) {
         this.onUpdate.execute({
@@ -72,23 +105,82 @@ export class ServiceWorkerService extends Disposable {
         });
       }
 
-      await this.workbox?.update();
+      if (this.workbox) {
+        await this.waitForWorkerStep(this.workbox.update(), signal);
+      }
+
+      if (isRetired()) {
+        return;
+      }
 
       if (this.registration?.active) {
         // wait for update only for active service worker
         if (this.registration.installing || this.registration.waiting) {
           // handled by refresh at 'controlling' event
-          await new Promise(() => {});
+          await new Promise<void>(resolve => {
+            const done = () => {
+              lifetime.removeEventListener('abort', done);
+              signal?.removeEventListener('abort', done);
+              resolve();
+            };
+
+            lifetime.addEventListener('abort', done, { once: true });
+            signal?.addEventListener('abort', done, { once: true });
+          });
+
+          return;
         }
       }
 
-      this.updateIntervalId = setInterval(() => this.workbox?.update(), 1000 * 60 * 60 * 24);
+      this.updateIntervalId = setInterval(
+        () => {
+          if (!this.isAbandoned()) {
+            void this.workbox?.update();
+          }
+        },
+        1000 * 60 * 60 * 24,
+      );
     } catch (exception: any) {
       console.error(exception);
     }
   }
 
+  private waitForWorkerStep<T>(step: Promise<T>, signal?: AbortSignal): Promise<T | undefined> {
+    const lifetime = this.lifetime.signal;
+
+    return new Promise((resolve, reject) => {
+      const removeListeners = () => {
+        lifetime.removeEventListener('abort', onAbort);
+        signal?.removeEventListener('abort', onAbort);
+      };
+
+      const onAbort = () => {
+        removeListeners();
+        resolve(undefined);
+      };
+
+      lifetime.addEventListener('abort', onAbort, { once: true });
+      signal?.addEventListener('abort', onAbort, { once: true });
+      void step.then(
+        value => {
+          removeListeners();
+          resolve(value);
+        },
+        error => {
+          removeListeners();
+          reject(error);
+        },
+      );
+
+      if (lifetime.aborted || signal?.aborted) {
+        onAbort();
+      }
+    });
+  }
+
   override dispose(): void {
+    this.lifetime.abort();
+
     if (this.updateIntervalId) {
       clearInterval(this.updateIntervalId);
     }
@@ -102,7 +194,15 @@ export class ServiceWorkerService extends Disposable {
     this.workbox?.addEventListener('controlling', this.handleControlling);
   }
 
+  private isAbandoned(): boolean {
+    return this.lifetime.signal.aborted || this.startupSignal?.aborted === true;
+  }
+
   private handleMessage({ data }: WorkboxMessageEvent) {
+    if (this.isAbandoned()) {
+      return;
+    }
+
     switch (data.type) {
       case 'mode':
         {
@@ -127,12 +227,16 @@ export class ServiceWorkerService extends Disposable {
   }
 
   private async handleControlling(event: WorkboxLifecycleEvent) {
+    if (this.isAbandoned()) {
+      return;
+    }
+
     this.isUpdating = false;
     await this.onUpdate.execute({
       type: 'finished',
     });
 
-    if (!event.isUpdate) {
+    if (!event.isUpdate || this.isAbandoned()) {
       return;
     }
 

@@ -11,7 +11,8 @@ import {
   type Connection,
   ConnectionInfoResource,
   ConnectionsManagerService,
-  DBDriverResource,
+  DriverCatalogBootstrap,
+  type ExecutionContextSubscription,
   type IConnectionInfoParams,
   type IConnectionProvider,
   type IConnectionRequiredProvider,
@@ -47,9 +48,12 @@ import {
   isProjectSetter,
   isProjectSetterState,
 } from '@cloudbeaver/core-projects';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import type { ILoadableState } from '@cloudbeaver/core-utils';
 import { type ITab, NavigationTabsService } from '@cloudbeaver/plugin-navigation-tabs';
+
+import { observeActiveConnection } from './observeActiveConnection.js';
+import { observeActiveExecutionContext } from './observeActiveExecutionContext.js';
+import { observeCurrentConnection } from './observeCurrentConnection.js';
 
 export interface IConnectionInfo {
   name?: string;
@@ -74,7 +78,7 @@ interface IActiveItem<T> {
   changeSchemaId?: IObjectSchemaSetter<T>;
 }
 
-@injectable(() => [NavigationTabsService, ConnectionInfoResource, ConnectionsManagerService, DBDriverResource, NotificationService])
+@injectable(() => [NavigationTabsService, ConnectionInfoResource, ConnectionsManagerService, DriverCatalogBootstrap, NotificationService])
 export class ConnectionSchemaManagerService {
   get activeNavNode(): IDataContextActiveNode | null | undefined {
     if (!this.activeItem?.getCurrentNavNode) {
@@ -149,11 +153,20 @@ export class ConnectionSchemaManagerService {
   }
 
   get currentObjectLoaders(): ILoadableState[] {
-    if (!this.activeItem?.getCurrentLoader) {
+    const item = this.activeItem;
+
+    if (!item?.getCurrentLoader) {
       return [];
     }
 
-    return this.activeItem.getCurrentLoader(this.activeItem.context);
+    let loaders = this.loaders.get(item);
+
+    if (!loaders) {
+      loaders = computed(() => item.getCurrentLoader!(item.context));
+      this.loaders.set(item, loaders);
+    }
+
+    return loaders.get();
   }
 
   get currentObjectSchemaId(): string | undefined {
@@ -197,7 +210,7 @@ export class ConnectionSchemaManagerService {
       return;
     }
 
-    return this.connectionsManagerService.containerResource.get({
+    return this.connectionsManagerService.connectionContainers.get({
       ...this.currentConnectionKey,
       catalogId: this.currentObjectCatalogId,
     });
@@ -232,26 +245,44 @@ export class ConnectionSchemaManagerService {
   }
 
   get activeItem(): IActiveItem<any> | null {
-    const tab = this.navigationTabsService.currentTab;
+    const active = this.activeTabObservation.getSnapshot();
 
-    if (!tab) {
+    if (!active) {
       return null;
     }
 
+    const cached = this.items.get(active);
+
+    if (cached) {
+      return cached;
+    }
+
+    const { tab, handler } = active;
     const item: IActiveItem<ITab> = {
       id: tab.id,
       context: tab,
     };
 
-    const handler = this.navigationTabsService.getTabHandler(tab.handlerId);
-
     if (handler?.extensions) {
       this.setExtensions(item, handler.extensions);
     }
 
+    this.items.set(active, item);
+
     return item;
   }
 
+  readonly activeTabObservation: {
+    getSnapshot: NavigationTabsService['getActiveTabHandlerSnapshot'];
+    subscribe: NavigationTabsService['subscribeActiveTabHandler'];
+  };
+  readonly activeConnectionObservation: ReturnType<typeof observeActiveConnection>;
+  readonly subscribeActiveExecutionContext: ExecutionContextSubscription;
+  readonly subscribeCurrentConnection: ExecutionContextSubscription;
+
+  private readonly items = new WeakMap<object, IActiveItem<ITab>>();
+  private readonly pendingConnectionListeners = new Set<() => void>();
+  private readonly loaders = new WeakMap<IActiveItem<ITab>, ReturnType<typeof computed<ILoadableState[]>>>();
   private pendingProjectId: string | null;
   private pendingConnectionKey: IConnectionInfoParams | null;
   private pendingCatalogId: string | null | undefined;
@@ -261,12 +292,30 @@ export class ConnectionSchemaManagerService {
   private changingConnectionContainer: boolean;
 
   constructor(
-    private readonly navigationTabsService: NavigationTabsService,
+    navigationTabsService: NavigationTabsService,
     private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly connectionsManagerService: ConnectionsManagerService,
-    private readonly dbDriverResource: DBDriverResource,
+    private readonly driverCatalogBootstrap: DriverCatalogBootstrap,
     private readonly notificationService: NotificationService,
   ) {
+    this.activeTabObservation = {
+      getSnapshot: navigationTabsService.getActiveTabHandlerSnapshot,
+      subscribe: navigationTabsService.subscribeActiveTabHandler,
+    };
+
+    this.activeConnectionObservation = observeActiveConnection(navigationTabsService, () => this.activeItem?.getCurrentConnectionId);
+    this.subscribeActiveExecutionContext = observeActiveExecutionContext(navigationTabsService, () => this.activeItem?.getCurrentExecutionContext);
+    this.subscribeCurrentConnection = observeCurrentConnection(
+      () => this.currentConnectionKey,
+      this.connectionInfoResource,
+      this.activeConnectionObservation.subscribe,
+      this.subscribeActiveExecutionContext,
+      listener => {
+        this.pendingConnectionListeners.add(listener);
+        return () => this.pendingConnectionListeners.delete(listener);
+      },
+    );
+
     this.changingProjectId = false;
     this.changingConnection = false;
     this.changingConnectionContainer = false;
@@ -277,7 +326,6 @@ export class ConnectionSchemaManagerService {
 
     makeObservable<
       ConnectionSchemaManagerService,
-      | 'activeItem'
       | 'changingProjectId'
       | 'changingConnection'
       | 'changingConnectionContainer'
@@ -287,19 +335,6 @@ export class ConnectionSchemaManagerService {
       | 'pendingSchemaId'
       | 'setExtensions'
     >(this, {
-      currentObjectCatalog: computed,
-      currentObjectSchema: computed,
-      objectContainerList: computed,
-      currentConnectionKey: computed,
-      activeConnectionKey: computed,
-      currentObjectCatalogId: computed,
-      activeObjectCatalogId: computed,
-      currentObjectSchemaId: computed,
-      currentObjectLoaders: computed,
-      isConnectionChangeable: computed,
-      isObjectCatalogChangeable: computed,
-      isObjectSchemaChangeable: computed,
-      activeItem: computed,
       changingProjectId: observable,
       changingConnection: observable,
       changingConnectionContainer: observable,
@@ -351,6 +386,7 @@ export class ConnectionSchemaManagerService {
         this.pendingCatalogId = undefined;
       });
 
+      this.notifyPendingConnection();
       await this.activeItem.changeConnectionId(connectionKey, this.activeItem.context);
       await this.updateContainer(connectionKey);
     } finally {
@@ -362,6 +398,18 @@ export class ConnectionSchemaManagerService {
         this.pendingSchemaId = null;
         this.pendingCatalogId = null;
       });
+
+      this.notifyPendingConnection();
+    }
+  }
+
+  private notifyPendingConnection(): void {
+    for (const listener of [...this.pendingConnectionListeners]) {
+      try {
+        listener();
+      } catch (error) {
+        console.error(error);
+      }
     }
   }
 
@@ -449,7 +497,7 @@ export class ConnectionSchemaManagerService {
     }
 
     try {
-      await this.dbDriverResource.load(CachedMapAllKey);
+      await this.driverCatalogBootstrap.captureRead().run();
     } catch (exception: any) {
       this.notificationService.logException(exception, "Can't load database drivers", '', true);
     }

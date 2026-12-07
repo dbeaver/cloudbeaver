@@ -18,17 +18,20 @@ import {
   Observable,
   type Observer,
   of,
+  ReplaySubject,
   repeat,
   retry,
   share,
   shareReplay,
   Subject,
+  type Subscription,
   switchMap,
+  takeUntil,
   throwError,
   timer,
 } from 'rxjs';
 
-import { injectable } from '@cloudbeaver/core-di';
+import { Disposable, injectable } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor, type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 import {
   CbClientEventId as ClientEventId,
@@ -58,26 +61,39 @@ export interface ITopicSubEvent extends ISessionEvent {
   topicId: SessionEventTopic;
 }
 
+interface IOutgoingEvent {
+  readonly event: ISessionEvent;
+  readonly admitted?: () => boolean;
+  readonly onDispatch?: () => void;
+}
+
 const RETRY_INTERVALS = [1000, 5000, 30000, 60000]; // 1s, 5s, 30s, 1m
 const MAX_RETRY_ATTEMPTS = 4;
 
 @injectable(() => [SessionExpireService, EnvironmentService])
-export class SessionEventSource implements IServerEventEmitter<ISessionEvent, ISessionEvent, SessionEventId, SessionEventTopic> {
+export class SessionEventSource extends Disposable implements IServerEventEmitter<ISessionEvent, ISessionEvent, SessionEventId, SessionEventTopic> {
   readonly eventsSubject: Observable<ISessionEvent>;
   readonly onActivate: IExecutor;
   readonly onInit: ISyncExecutor;
+  readonly onTransportContinuity = new SyncExecutor<boolean>();
 
   private readonly errorSubject: Subject<Error>;
   private readonly subject: TransportSubject<ISessionEvent>;
   private readonly oldEventsSubject: Subject<ISessionEvent>;
-  private readonly emitSubject: Subject<ISessionEvent>;
+  private readonly emitSubject: Subject<IOutgoingEvent>;
   private readonly disconnectSubject: Subject<boolean>;
+  private readonly startup = new ReplaySubject<void>(1);
+  private readonly retired = new ReplaySubject<void>(1);
+  private readonly outgoing: Subscription;
+  private started = false;
+  private disposed = false;
   private disconnected: boolean;
 
   constructor(
     private readonly sessionExpireService: SessionExpireService,
     environmentService: EnvironmentService,
   ) {
+    super();
     this.onActivate = new Executor();
     this.onInit = new SyncExecutor();
     this.oldEventsSubject = new Subject();
@@ -87,27 +103,60 @@ export class SessionEventSource implements IServerEventEmitter<ISessionEvent, IS
 
     this.subject = new TransportSubject<ISessionEvent>(environmentService);
 
-    const ready$ = defer(() => from(this.onActivate.execute())).pipe(shareReplay(1));
+    const ready$ = this.startup.pipe(
+      switchMap(() => defer(() => from(this.onActivate.execute()))),
+      takeUntil(this.retired),
+      shareReplay(1),
+    );
 
     this.emitSubject = new Subject();
-    this.emitSubject
+    this.outgoing = this.emitSubject
       .pipe(
         this.handleDisconnected(),
         concatMap(value => ready$.pipe(concatMap(() => from([value])))),
       )
-      .subscribe(this.subject);
+      .subscribe(({ event, admitted, onDispatch }) => this.subject.next(event, admitted, onDispatch));
 
-    this.subject.ready$.subscribe(() => {
+    this.subject.ready$.pipe(takeUntil(this.retired)).subscribe(() => {
       this.onInit.execute();
     });
 
-    this.eventsSubject = merge(this.oldEventsSubject, ready$.pipe(switchMap(() => this.subject))).pipe(this.handleErrors());
+    this.subject.continuity$.pipe(takeUntil(this.retired)).subscribe(continuous => {
+      this.onTransportContinuity.execute(continuous);
+    });
 
-    this.errorSubject.pipe(debounceTime(1000)).subscribe(error => {
+    this.eventsSubject = merge(this.oldEventsSubject, ready$.pipe(switchMap(() => this.subject))).pipe(this.handleErrors(), takeUntil(this.retired));
+
+    this.errorSubject.pipe(debounceTime(1000), takeUntil(this.retired)).subscribe(error => {
       console.error('Transport:', error);
     });
 
     this.errorHandler = this.errorHandler.bind(this);
+  }
+
+  get isTransportInterrupted(): boolean {
+    return this.subject.isInterrupted;
+  }
+
+  start(): void {
+    if (!this.disposed && !this.started) {
+      this.started = true;
+      this.startup.next();
+      this.startup.complete();
+    }
+  }
+
+  protected override dispose(): void {
+    if (this.disposed) {
+      return;
+    }
+
+    this.disposed = true;
+    this.outgoing.unsubscribe();
+    this.retired.next();
+    this.retired.complete();
+    this.startup.complete();
+    this.subject.unsubscribe();
   }
 
   onEvent<T = ISessionEvent>(id: SessionEventId, callback: IServerEventCallback<T>, mapTo: (event: ISessionEvent) => T = e => e as T): Unsubscribe {
@@ -138,7 +187,7 @@ export class SessionEventSource implements IServerEventEmitter<ISessionEvent, IS
   multiplex<T = ISessionEvent>(topicId: SessionEventTopic, mapTo: (event: ISessionEvent) => T = e => e as T): Observable<T> {
     return new Observable((observer: Observer<T>) => {
       try {
-        this.emitSubject.next({ id: ClientEventId.CbClientTopicSubscribe, topicId } as ITopicSubEvent);
+        this.emitSubject.next({ event: { id: ClientEventId.CbClientTopicSubscribe, topicId } });
       } catch (err) {
         observer.error(err);
       }
@@ -159,7 +208,7 @@ export class SessionEventSource implements IServerEventEmitter<ISessionEvent, IS
 
       return () => {
         try {
-          this.emitSubject.next({ id: ClientEventId.CbClientTopicUnsubscribe, topicId } as ITopicSubEvent);
+          this.emitSubject.next({ event: { id: ClientEventId.CbClientTopicUnsubscribe, topicId } });
         } catch (err) {
           observer.error(err);
         }
@@ -170,7 +219,15 @@ export class SessionEventSource implements IServerEventEmitter<ISessionEvent, IS
   }
 
   emit(event: ISessionEvent): this {
-    this.emitSubject.next(event);
+    this.emitSubject.next({ event });
+    return this;
+  }
+
+  emitIfCurrent(event: ISessionEvent, admitted: () => boolean, onDispatch?: () => void): this {
+    if (admitted()) {
+      this.emitSubject.next({ event, admitted, onDispatch });
+    }
+
     return this;
   }
 
@@ -185,7 +242,7 @@ export class SessionEventSource implements IServerEventEmitter<ISessionEvent, IS
   }
 
   private handleDisconnected() {
-    return delayWhen<ISessionEvent>(() => {
+    return delayWhen<IOutgoingEvent>(() => {
       if (this.disconnected) {
         return this.disconnectSubject.pipe(filter(disconnected => !disconnected));
       }

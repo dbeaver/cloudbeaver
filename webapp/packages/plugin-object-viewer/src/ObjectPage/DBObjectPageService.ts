@@ -7,17 +7,16 @@
  */
 import { action, computed, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import type { ITab } from '@cloudbeaver/plugin-navigation-tabs';
 
 import type { IObjectViewerTabState } from '../IObjectViewerTabState.js';
 import { ObjectPage, type ObjectPageCallback, type ObjectPageOptions } from './ObjectPage.js';
+import { mutateStandaloneObjectPageTab, type ObjectPageTabMutation } from './ObjectPageTabMutation.js';
 
-@injectable()
 export class DBObjectPageService {
   pages = new Map<string, ObjectPage<any>>();
 
-  constructor() {
+  constructor(private readonly mutateTab: ObjectPageTabMutation = mutateStandaloneObjectPageTab) {
     makeObservable(this, {
       pages: observable,
       orderedPages: computed,
@@ -31,7 +30,7 @@ export class DBObjectPageService {
   }
 
   register<T>(options: ObjectPageOptions<T>): ObjectPage<T> {
-    const objectPage = new ObjectPage(options);
+    const objectPage = new ObjectPage(options, this.mutateTab);
     this.pages.set(options.key, objectPage);
 
     return objectPage;
@@ -60,36 +59,41 @@ export class DBObjectPageService {
 
     const canSwitch = !currentPage || this.canSwitchPage(currentPage, page);
 
-    if (canSwitch) {
-      this.selectPage(tab, page, state);
-      return true;
-    }
-
-    return false;
+    return canSwitch && this.applyPageSelection(tab, page, state);
   }
 
   selectPage<T>(tab: ITab<IObjectViewerTabState>, page: ObjectPage<T>, state?: T): void {
-    tab.handlerState.pageId = page.key;
-
-    if (state !== undefined) {
-      tab.handlerState.pagesState[page.key] = state;
-    }
-
-    this.callHandlerCallback(tab, page => page.onSelect);
+    this.applyPageSelection(tab, page, state);
   }
 
-  async restorePages(tab: ITab<IObjectViewerTabState>): Promise<boolean> {
+  private applyPageSelection<T>(tab: ITab<IObjectViewerTabState>, page: ObjectPage<T>, state?: T): boolean {
+    return this.mutateTab(tab, current => {
+      current.handlerState.pageId = page.key;
+
+      if (state !== undefined) {
+        current.handlerState.pagesState[page.key] = state;
+      }
+
+      this.callHandlerCallback(current, page => page.onSelect);
+    });
+  }
+
+  async restorePages(tab: ITab<IObjectViewerTabState>, isCurrent = () => true): Promise<boolean> {
     for (const page of this.pages.values()) {
-      if (page.onRestore && !(await page.onRestore(tab, this.getPageState(tab, page)))) {
+      if (!isCurrent() || (page.onRestore && !(await page.onRestore(tab, this.getPageState(tab, page))))) {
         return false;
       }
     }
 
-    return true;
+    return isCurrent();
   }
 
-  async canClosePages(tab: ITab<IObjectViewerTabState>): Promise<boolean> {
+  async canClosePages(tab: ITab<IObjectViewerTabState>, isCurrent = () => true): Promise<boolean> {
     for (const page of this.pages.values()) {
+      if (!isCurrent()) {
+        return false;
+      }
+
       const state = await page.canClose?.(tab, this.getPageState(tab, page));
 
       if (state === false) {
@@ -97,7 +101,7 @@ export class DBObjectPageService {
       }
     }
 
-    return true;
+    return isCurrent();
   }
 
   async closePages(tab: ITab<IObjectViewerTabState>) {

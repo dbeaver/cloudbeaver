@@ -5,27 +5,32 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { computed, makeObservable, observable } from 'mobx';
-
 import { type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 import { type AsyncTaskInfo, ServerInternalError, type WsAsyncTaskInfo } from '@cloudbeaver/core-sdk';
 import { uuid } from '@cloudbeaver/core-utils';
+import { Deferred, Effect, Semaphore } from 'effect';
+
+export interface IAsyncTaskSnapshot {
+  readonly cancelled: boolean;
+  readonly info: AsyncTaskInfo | null;
+  readonly updating: boolean;
+}
 
 export class AsyncTask {
   get cancelled(): boolean {
-    return this._cancelled;
+    return this.snapshot.cancelled;
   }
 
   get info(): AsyncTaskInfo | null {
-    return this.taskInfo;
+    return this.snapshot.info;
   }
 
   get pending(): boolean {
-    return this.taskInfo?.running || this.updatingAsync || false;
+    return this.snapshot.info?.running || this.snapshot.updating;
   }
 
   get promise(): Promise<AsyncTaskInfo> {
-    return this.innerPromise;
+    return (this.innerPromise ??= Effect.runPromise(Deferred.await(this.completion)));
   }
 
   get id(): string {
@@ -34,38 +39,28 @@ export class AsyncTask {
 
   readonly onStatusChange: ISyncExecutor<AsyncTaskInfo>;
 
-  private _id: string;
-  private _cancelled: boolean;
-  private taskInfo: AsyncTaskInfo | null;
-  private resolve!: (value: AsyncTaskInfo) => void;
-  private reject!: (reason?: any) => void;
-  private readonly innerPromise: Promise<AsyncTaskInfo>;
-  private updatingAsync: boolean;
-  private readonly init: () => Promise<AsyncTaskInfo>;
-  private readonly cancel: (id: string) => Promise<void>;
-  private initPromise: Promise<void> | null;
+  readonly getSnapshot = (): IAsyncTaskSnapshot => this.snapshot;
 
-  constructor(init: () => Promise<AsyncTaskInfo>, cancel: (id: string) => Promise<void>) {
-    this._id = uuid();
-    this.init = init;
-    this.cancel = cancel;
-    this._cancelled = false;
-    this.updatingAsync = false;
-    this.taskInfo = null;
-    this.initPromise = null;
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+
+    return () => this.listeners.delete(listener);
+  };
+
+  private readonly _id = uuid();
+  private readonly completion = Deferred.makeUnsafe<AsyncTaskInfo, Error>();
+  private readonly updates = Semaphore.makeUnsafe(1);
+  private readonly listeners = new Set<() => void>();
+  private snapshot: IAsyncTaskSnapshot = { cancelled: false, info: null, updating: false };
+  private innerPromise?: Promise<AsyncTaskInfo>;
+  private initPromise: Promise<void> | null = null;
+
+  constructor(
+    private readonly init: () => Promise<AsyncTaskInfo>,
+    private readonly cancel: (id: string) => Promise<void>,
+    private readonly admitAcknowledgement?: (info: AsyncTaskInfo) => void,
+  ) {
     this.onStatusChange = new SyncExecutor();
-
-    this.innerPromise = new Promise((resolve, reject) => {
-      this.reject = reject;
-      this.resolve = resolve;
-    });
-
-    makeObservable<this, 'pending' | '_cancelled' | 'taskInfo' | 'updatingAsync'>(this, {
-      _cancelled: observable,
-      pending: computed,
-      taskInfo: observable,
-      updatingAsync: observable,
-    });
   }
 
   async run(): Promise<void> {
@@ -73,45 +68,75 @@ export class AsyncTask {
       return this.initPromise;
     }
 
-    this.initPromise = this.updateInfoAsync(this.init);
+    this.initPromise = this.withUpdateLane(() => this.refreshInfo(this.init, true));
 
     await this.initPromise;
   }
 
-  async updateInfoAsync(getter: (task: AsyncTask) => Promise<AsyncTaskInfo>): Promise<void> {
-    const init = this.info === null;
+  updateInfoAsync(getter: (task: AsyncTask) => Promise<AsyncTaskInfo>, admitted: () => boolean): Promise<void> {
+    // An early completion event can be replayed while its submission is still publishing the task ID.
+    return this.withUpdateLane(async () => {
+      const previous = this.info;
 
-    if (this.updatingAsync) {
-      if (!init) {
-        /* With websockets we encounter a situation when we receive status update before the task is initialized.
-        We save the update in pendingEvents, but we can't update the task because updatingAsync is still true,
-        so we need to wait a bit before retrying */
-        setTimeout(() => this.updateInfoAsync.call(this, getter), 100);
+      if (!previous?.running || !admitted()) {
+        return;
       }
 
-      return;
-    }
+      this.publish({ updating: true });
 
-    this.updatingAsync = true;
+      try {
+        const info = await getter(this);
+
+        if (admitted() && !info.running) {
+          this.updateInfo(info);
+        }
+      } catch (cause) {
+        if (admitted()) {
+          const failure = new Error('The task finished but its result could not be read', { cause });
+          const info = { ...previous, running: false };
+          this.publish({ info });
+          Deferred.doneUnsafe(this.completion, Effect.fail(failure));
+          this.onStatusChange.execute(info);
+        }
+      } finally {
+        this.publish({ updating: false });
+      }
+    });
+  }
+
+  private withUpdateLane(update: () => Promise<void>): Promise<void> {
+    return Effect.runPromise(this.updates.withPermit(Effect.tryPromise({ try: update, catch: cause => cause })));
+  }
+
+  private async refreshInfo(getter: (task: AsyncTask) => Promise<AsyncTaskInfo>, init: boolean): Promise<void> {
+    this.publish({ updating: true });
 
     try {
-      if (this._cancelled && init) {
+      if (this.cancelled && init) {
         throw new Error('Task was cancelled');
       }
 
       const info = await getter(this);
+      this.admitAcknowledgement?.(info);
       this.updateInfo(info);
 
-      if (init && this._cancelled) {
+      if (init && this.cancelled) {
         await this.cancelTask();
       }
+    } catch (cause) {
+      if (this.info === null) {
+        const error = cause instanceof Error ? cause : new Error('The task could not be started', { cause });
+        Deferred.doneUnsafe(this.completion, Effect.fail(error));
+      }
+
+      throw cause;
     } finally {
-      this.updatingAsync = false;
+      this.publish({ updating: false });
     }
   }
 
   async cancelAsync(): Promise<void> {
-    if (this._cancelled) {
+    if (this.cancelled) {
       return;
     }
 
@@ -119,35 +144,40 @@ export class AsyncTask {
       throw new Error("Can't cancel finished task");
     }
 
-    this._cancelled = true;
+    this.publish({ cancelled: true });
 
     try {
       await this.cancelTask();
     } catch (exception: any) {
-      this._cancelled = false;
+      this.publish({ cancelled: false });
       throw exception;
     }
   }
 
   public updateStatus(info: WsAsyncTaskInfo): void {
-    if (this.taskInfo) {
-      this.taskInfo.status = info.statusName;
-      this.onStatusChange.execute(this.taskInfo);
+    if (this.info?.running) {
+      const taskInfo = { ...this.info, status: info.statusName };
+      this.publish({ info: taskInfo });
+      this.onStatusChange.execute(taskInfo);
     }
   }
 
   private updateInfo(info: AsyncTaskInfo): void {
-    this.taskInfo = info;
+    this.publish({ info });
 
     if (!info.running) {
-      if (info.error) {
-        this.reject(new ServerInternalError(info.error));
-      } else {
-        this.resolve(info);
-      }
+      Deferred.doneUnsafe(this.completion, info.error ? Effect.fail(new ServerInternalError(info.error)) : Effect.succeed(info));
     }
 
-    this.onStatusChange.execute(this.taskInfo);
+    this.onStatusChange.execute(info);
+  }
+
+  private publish(change: Partial<IAsyncTaskSnapshot>): void {
+    this.snapshot = { ...this.snapshot, ...change };
+
+    for (const listener of [...this.listeners]) {
+      listener();
+    }
   }
 
   private async cancelTask(): Promise<void> {

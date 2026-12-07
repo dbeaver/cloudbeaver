@@ -5,48 +5,56 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, computed, observable } from 'mobx';
+import { useState } from 'react';
 
-import { type IProperty, useObservableRef } from '@cloudbeaver/core-blocks';
-import { getObjectPropertyDefaultValue, type DataTransferImportSettings, type DataTransferProcessorInfo } from '@cloudbeaver/core-sdk';
+import type { IProperty } from '@cloudbeaver/core-blocks';
+import type { DataTransferImportSettings } from '@cloudbeaver/core-sdk';
+import type { DriverConfiguration } from '@cloudbeaver/core-sdk/effect/connections';
+import { getTransferProcessorProperties, type TransferProcessor } from '@cloudbeaver/plugin-data-export';
 
-import type { IDataImportDriverConfiguration } from '../DataImportDriverConfigurationResource.js';
 import { EDataImportDialogStep } from './EDataImportDialogStep.js';
 import { EDataImportDialogTab } from './EDataImportDialogTab.js';
 import type { IDataImportDialogState } from './IDataImportDialogState.js';
 
-interface IDialog {
-  readonly properties: IProperty[];
-  state: IDataImportDialogState;
-  currentTabId: EDataImportDialogTab;
-  selectTab: (tabId: EDataImportDialogTab) => void;
-  stepForward: (configuration: IDataImportDriverConfiguration | null) => void;
-  stepBack: () => void;
-  goToSettings: (configuration: IDataImportDriverConfiguration | null) => void;
-  selectProcessor: (processor: DataTransferProcessorInfo) => void;
-  deleteFile: () => void;
-  reset: () => void;
+type ProcessorProperties = Record<string, string | null>;
+
+interface IImportDraft extends IDataImportDialogState {
+  readonly properties: readonly IProperty[];
+  readonly tab: EDataImportDialogTab;
+  readonly processorProperties: ProcessorProperties;
 }
 
-const DEFAULT_STATE_GETTER: () => IDataImportDialogState = () => ({
-  step: EDataImportDialogStep.Processor,
-  file: null,
-  selectedProcessor: null,
-  settings: {},
-  processorProperties: {},
-});
+interface IImportDialog {
+  readonly draft: IImportDraft;
+  selectTab(tab: EDataImportDialogTab): void;
+  stepForward(configuration: DriverConfiguration | null): void;
+  stepBack(): void;
+  selectProcessor(processor: TransferProcessor): void;
+  selectFile(file: File | null): void;
+  editProperties(values: ProcessorProperties): void;
+  renameProperty(id: string, key: string, values: ProcessorProperties): void;
+  editSettings(settings: DataTransferImportSettings): void;
+}
 
-function getDefaultSettings(configuration: IDataImportDriverConfiguration): DataTransferImportSettings {
-  const settings: DataTransferImportSettings = {
-    openNewConnection: true,
+function createDraft(initial?: IDataImportDialogState): IImportDraft {
+  const settings = { ...initial?.settings };
+
+  return {
+    step: initial?.step ?? EDataImportDialogStep.Processor,
+    tab: EDataImportDialogTab.File,
+    file: initial?.file ?? null,
+    selectedProcessor: initial?.selectedProcessor ?? null,
+    properties: initial?.selectedProcessor ? getTransferProcessorProperties(initial.selectedProcessor) : [],
+    settings: initial?.step === EDataImportDialogStep.Settings ? normalizeSettings(settings) : settings,
+    processorProperties: { ...initial?.processorProperties },
   };
+}
+
+function defaultSettings(configuration: DriverConfiguration): DataTransferImportSettings {
+  const settings: DataTransferImportSettings = { openNewConnection: true };
 
   if (configuration.supportsTransactions) {
     settings.useTransactions = true;
-  }
-
-  if (configuration.supportedInsertReplaceMethods) {
-    settings.onDuplicateKeyMethod = undefined;
   }
 
   if (configuration.supportsBulkLoad) {
@@ -56,90 +64,67 @@ function getDefaultSettings(configuration: IDataImportDriverConfiguration): Data
   return settings;
 }
 
-export function useDataImportDialog(initialState?: IDataImportDialogState): IDialog {
-  return useObservableRef<IDialog>(
-    () => ({
-      state: initialState ? { ...initialState, processorProperties: initialState.processorProperties ?? {} } : DEFAULT_STATE_GETTER(),
-      currentTabId: EDataImportDialogTab.File,
-      get properties(): IProperty[] {
-        return (this.state.selectedProcessor?.properties ?? []).flatMap(property => {
-          if (!property?.id) {
-            return [];
-          }
+function normalizeSettings(settings: DataTransferImportSettings): DataTransferImportSettings {
+  return settings.useBulkLoad && settings.onDuplicateKeyMethod !== undefined ? { ...settings, onDuplicateKeyMethod: undefined } : settings;
+}
 
-          const defaultValue = getObjectPropertyDefaultValue(property);
+export function useDataImportDialog(initialState?: IDataImportDialogState): IImportDialog {
+  const [draft, setDraft] = useState(() => createDraft(initialState));
 
-          return [
-            {
-              id: property.id,
-              key: property.id,
-              displayName: property.displayName,
-              description: property.description,
-              validValues: property.validValues,
-              defaultValue,
-              valuePlaceholder: defaultValue,
-            },
-          ];
-        });
-      },
-      selectTab(tabId: EDataImportDialogTab) {
-        this.currentTabId = tabId;
-      },
-      stepForward(configuration: IDataImportDriverConfiguration | null) {
-        if (this.currentTabId === EDataImportDialogTab.File && this.properties.length > 0) {
-          this.currentTabId = EDataImportDialogTab.Format;
-        } else {
-          this.goToSettings(configuration);
-        }
-      },
-      stepBack() {
-        if (this.state.step === EDataImportDialogStep.Settings) {
-          this.state.step = EDataImportDialogStep.File;
-          this.currentTabId = this.properties.length > 0 ? EDataImportDialogTab.Format : EDataImportDialogTab.File;
-        } else if (this.state.step === EDataImportDialogStep.File) {
-          if (this.currentTabId === EDataImportDialogTab.Format) {
-            this.currentTabId = EDataImportDialogTab.File;
-          } else {
-            this.state.step = EDataImportDialogStep.Processor;
-          }
-        }
-      },
-      goToSettings(configuration: IDataImportDriverConfiguration | null) {
-        if (configuration) {
-          this.state.settings = { ...getDefaultSettings(configuration), ...this.state.settings };
+  return {
+    draft,
+    selectTab: tab => setDraft(current => ({ ...current, tab })),
+    stepForward(configuration) {
+      setDraft(current => {
+        if (current.tab === EDataImportDialogTab.File && current.properties.length > 0) {
+          return { ...current, tab: EDataImportDialogTab.Format };
         }
 
-        this.state.step = EDataImportDialogStep.Settings;
-      },
-      selectProcessor(processor: DataTransferProcessorInfo) {
-        if (this.state.selectedProcessor && this.state.selectedProcessor.id !== processor.id) {
-          this.reset();
-        }
+        const settings = configuration ? normalizeSettings({ ...defaultSettings(configuration), ...current.settings }) : current.settings;
 
-        this.state.selectedProcessor = processor;
-        this.currentTabId = EDataImportDialogTab.File;
-        this.state.step = EDataImportDialogStep.File;
-      },
-      deleteFile() {
-        this.state.file = null;
-      },
-      reset() {
-        this.state = DEFAULT_STATE_GETTER();
-        this.currentTabId = EDataImportDialogTab.File;
-      },
-    }),
-    {
-      state: observable,
-      properties: computed,
-      currentTabId: observable.ref,
-      selectTab: action.bound,
-      stepForward: action.bound,
-      stepBack: action.bound,
-      goToSettings: action.bound,
-      selectProcessor: action.bound,
-      deleteFile: action.bound,
-      reset: action.bound,
+        return { ...current, step: EDataImportDialogStep.Settings, settings };
+      });
     },
-    false,
-  );
+    stepBack() {
+      setDraft(current => {
+        if (current.step === EDataImportDialogStep.Settings) {
+          const tab = current.properties.length > 0 ? EDataImportDialogTab.Format : EDataImportDialogTab.File;
+
+          return { ...current, step: EDataImportDialogStep.File, tab };
+        }
+
+        if (current.step !== EDataImportDialogStep.File) {
+          return current;
+        }
+
+        return current.tab === EDataImportDialogTab.Format
+          ? { ...current, tab: EDataImportDialogTab.File }
+          : { ...current, step: EDataImportDialogStep.Processor };
+      });
+    },
+    selectProcessor(processor) {
+      setDraft(current => {
+        const next = current.selectedProcessor && current.selectedProcessor.id !== processor.id ? createDraft() : current;
+        const properties = next.selectedProcessor === processor ? next.properties : getTransferProcessorProperties(processor);
+
+        return { ...next, step: EDataImportDialogStep.File, tab: EDataImportDialogTab.File, selectedProcessor: processor, properties };
+      });
+    },
+    selectFile: file => setDraft(current => ({ ...current, file })),
+    editProperties(values) {
+      const processorProperties = { ...values };
+      setDraft(current => ({ ...current, processorProperties }));
+    },
+    renameProperty(id, key, values) {
+      const processorProperties = { ...values };
+      setDraft(current => ({
+        ...current,
+        properties: current.properties.map(property => (property.id === id ? { ...property, key } : property)),
+        processorProperties,
+      }));
+    },
+    editSettings(settings) {
+      setDraft(current => ({ ...current, settings: normalizeSettings({ ...current.settings, ...settings }) }));
+    },
+  };
 }

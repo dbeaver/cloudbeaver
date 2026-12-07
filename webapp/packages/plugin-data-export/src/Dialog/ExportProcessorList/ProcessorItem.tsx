@@ -1,33 +1,28 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
-import { useCallback } from 'react';
-
 import { ListItem, ListItemDescription, ListItemIcon, ListItemName, StaticImage } from '@cloudbeaver/core-blocks';
-import type { DataTransferProcessorInfo } from '@cloudbeaver/core-sdk';
+import type { TransferProcessor } from '../../Processors/useTransferProcessors.js';
 
 import style from './ProcessorItem.module.css';
 
 interface Props {
-  processor: DataTransferProcessorInfo;
-  onSelect: (processorId: string) => void;
+  processor: TransferProcessor;
+  onSelect: (processor: TransferProcessor) => void;
 }
 
-export const ProcessorItem = observer<Props>(function ProcessorItem({ processor, onSelect }) {
-  const select = useCallback(() => onSelect(processor.id), [processor]);
-
+export function ProcessorItem({ processor, onSelect }: Props): React.JSX.Element {
   return (
-    <ListItem onClick={select}>
+    <ListItem onClick={() => onSelect(processor)}>
       <ListItemIcon>
-        <StaticImage className={style['staticImage']} icon={processor.icon} />
+        <StaticImage className={style['staticImage']} icon={processor.icon ?? undefined} />
       </ListItemIcon>
       <ListItemName>{processor.name}</ListItemName>
-      <ListItemDescription title={processor.description}>{processor.description}</ListItemDescription>
+      <ListItemDescription title={processor.description ?? undefined}>{processor.description}</ListItemDescription>
     </ListItem>
   );
-});
+}

@@ -14,29 +14,60 @@
       "path": "../core-app"
     },
     {
+      "path": "../core-authentication"
+    },
+    {
       "path": "../core-blocks"
     },
     {
       "path": "../core-cli"
     },
     {
+      "path": "../core-client-activity"
+    },
+    {
+      "path": "../core-connections"
+    },
+    {
       "path": "../core-di"
+    },
+    {
+      "path": "../core-dialogs"
+    },
+    {
+      "path": "../core-events"
     },
     {
       "path": "../core-executor"
     },
     {
       "path": "../core-localization"
+    },
+    {
+      "path": "../core-navigation-tree"
+    },
+    {
+      "path": "../core-projects"
+    },
+    {
+      "path": "../core-resource-manager"
+    },
+    {
+      "path": "../core-root"
+    },
+    {
+      "path": "../core-routing"
+    },
+    {
+      "path": "../core-sdk"
+    },
+    {
+      "path": "../core-theming"
+    },
+    {
+      "path": "../core-utils"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["**/node_modules", "lib/**/*"]
 }

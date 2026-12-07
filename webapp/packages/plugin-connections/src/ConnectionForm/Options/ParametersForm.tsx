@@ -8,13 +8,13 @@
 import { observer } from 'mobx-react-lite';
 
 import { InputField, useTranslate } from '@cloudbeaver/core-blocks';
-import type { ConnectionConfig } from '@cloudbeaver/core-sdk';
+import type { ConnectionConfigInput } from '@cloudbeaver/core-sdk';
 
 interface Props {
-  config: ConnectionConfig;
+  config: ConnectionConfigInput;
   disabled?: boolean;
-  embedded?: boolean;
-  requiresServerName?: boolean;
+  embedded?: boolean | null;
+  requiresServerName?: boolean | null;
   readOnly?: boolean;
   originLocal?: boolean;
 }

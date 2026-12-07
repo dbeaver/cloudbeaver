@@ -9,7 +9,8 @@
 import './module.js';
 export * from './FEATURE_GROUP_CONNECTIONS_ID.js';
 export * from './ConnectionExecutionContext/ConnectionExecutionContext.js';
-export * from './ConnectionExecutionContext/ConnectionExecutionContextResource.js';
+export * from './ConnectionExecutionContext/ExecutionContextInfo.js';
+export { ConnectionExecutionContexts } from './ConnectionExecutionContext/ConnectionExecutionContexts.js';
 export * from './ConnectionExecutionContext/ConnectionExecutionContextService.js';
 export * from './ConnectionExecutionContext/IConnectionExecutionContext.js';
 
@@ -34,39 +35,97 @@ export * from './extensions/IConnectionProvider.js';
 export * from './extensions/IConnectionSetter.js';
 export * from './extensions/IConnectionRequiredProvider.js';
 export * from './ConnectionFolderEventHandler.js';
+export * from './Effect/compatibility/ConnectionReadDemand.js';
+export * from './Effect/react/useSuspenseConnectionExactRead.js';
 export * from './ConnectionsManagerService.js';
-export * from './ConnectionFolderResource.js';
-export * from './ConnectionDialectResource.js';
+export * from './ConnectionFolder.js';
+export { ConnectionFolderOperations } from './Effect/compatibility/ConnectionFolderOperations.js';
+export type { ConnectionDialect, ConnectionDialectReader } from './Effect/state/connectionDialectQuery.js';
+export {
+  useConnectionDialect,
+  useConnectionDialectValue,
+  useConnectionDialectValueWithReader,
+  useConnectionDialectWithReader,
+} from './Effect/react/useConnectionDialect.js';
+export { formatConnectionScript } from './Effect/api/formatConnectionScript.js';
 export * from './ConnectionInfoEventHandler.js';
+export { ConnectionStateEventHandler } from './ConnectionStateEventHandler.js';
 export * from './ConnectionInfoResource.js';
-export * from './ConnectionInfoOriginResource.js';
-export * from './ConnectionInfoOriginDetailsResource.js';
-export * from './ConnectionInfoAuthPropertiesResource.js';
-export * from './ConnectionInfoCustomOptionsResource.js';
-export * from './ConnectionInfoPropertiesResource.js';
-export * from './ConnectionInfoProviderPropertiesResource.js';
-export * from './ConnectionInfoNetworkHandlersResource.js';
+export { ConnectionNavigatorSettings } from './Effect/compatibility/ConnectionNavigatorSettings.js';
+export { useConnectionOriginDetails } from './Effect/react/useConnectionOriginDetails.js';
+export { ConnectionAuthProperties } from './Effect/compatibility/ConnectionAuthProperties.js';
+export { useConnectionAuthProperties, useConnectionAuthPropertiesWith } from './Effect/react/useConnectionAuthProperties.js';
+export type { ConnectionInfoAuthProperties } from './Effect/state/connectionAuthPropertiesQuery.js';
+export type { ConnectionMetadataReader } from './Effect/state/makeConnectionMetadataQuery.js';
+export { useProjectConnectionAddresses, type ConnectionAddress } from './Effect/react/useProjectConnectionAddresses.js';
+export type { ConnectionInfoCustomOptions } from './Effect/compatibility/readConnectionCustomOptions.js';
+export { useConnectionNetworkHandlers } from './Effect/react/useConnectionNetworkHandlers.js';
 export * from './ConnectionInfoExternalNetworkHandlersService.js';
 export * from './CONNECTIONS_SETTINGS_GROUP.js';
 export * from './EConnectionFeature.js';
 export * from './ConnectionsSettingsService.js';
-export * from './ConnectionToolsResource.js';
-export * from './ContainerResource.js';
+export { ConnectionToolsMenu } from './Effect/compatibility/ConnectionToolsMenu.js';
+export { useConnectionTools } from './Effect/react/useConnectionTools.js';
+export type { ConnectionTools } from './Effect/state/connectionToolsQuery.js';
+export * from './ConnectionContainer.js';
+export { ConnectionContainers } from './Effect/compatibility/ConnectionContainers.js';
+export { useConnectionContainers } from './Effect/react/useConnectionContainers.js';
 export * from './ConnectionsLocaleService.js';
 export * from './createConnectionFolderParam.js';
-export * from './DatabaseAuthModelsResource.js';
-export * from './ConnectionPublicSecretsResource.js';
+export { useDatabaseAuthModel, useDatabaseAuthModels } from './Effect/react/useDatabaseAuthModels.js';
+export { readDatabaseAuthModel } from './Effect/state/databaseAuthModelsQuery.js';
+export { useConnectionPublicSecrets } from './Effect/react/useConnectionPublicSecrets.js';
+export type { PublicSecretInfo } from './Effect/state/connectionMetadataQueries.js';
 export * from './DatabaseConnection.js';
-export * from './DBDriverResource.js';
+export type {
+  DBDriverCompatibility as DBDriver,
+  DriverPropertyCompatibility as DriverPropertyInfo,
+} from './Effect/compatibility/types/DriverCompatibility.js';
+export { compareDrivers } from './compareDrivers.js';
 export * from './CONNECTION_INFO_PARAM_SCHEMA.js';
 export * from './isJDBCConnection.js';
 export * from './useConnectionInfo.js';
-export * from './useDBDriver.js';
 export * from './USER_NAME_PROPERTY_ID.js';
-export * from './parseConnectionKey.js';
-export * from './DBDriverExpertSettingsResource.js';
+export { useDriverExpertProperties } from './Effect/react/useDriverExpertProperties.js';
+export { useDriverSnapshot, useDriverSnapshots } from './Effect/react/useDriverSnapshot.js';
+export {
+  useDriverCatalogList,
+  useDriverCatalogListForSession,
+  useDriverCatalogNewFlags,
+  useRequiredDriverCatalogList,
+  useRequiredDriverCatalogListForSession,
+} from './Effect/react/useDriverCatalogList.js';
+export { useDriverCatalogEntry } from './Effect/react/useDriverCatalogEntry.js';
+export { useConnectionReadStatus, useConnectionSnapshot } from './Effect/react/useConnectionSnapshot.js';
+export { useConnectionExactQuery, useConnectionExactRead } from './Effect/react/useConnectionExactRead.js';
+export { useActiveProjectConnections, useProjectConnections } from './Effect/react/useProjectConnections.js';
+export { readSubjectConnectionGrants } from './Effect/compatibility/readSubjectConnectionGrants.js';
+export { readDriverExpertProperties } from './Effect/state/driverExpertPropertiesQuery.js';
 
-export * from './ConnectionType/ConnectionTypeResource.js';
-export * from './ConnectionType/ConnectionTypeService.js';
+export * from './ConnectionType/ConnectionType.js';
+export { connectionTypeCatalogFor } from './ConnectionType/connectionTypeCatalogFor.js';
+export { type ConnectionTypeCatalog } from './ConnectionType/ConnectionTypeCatalog.js';
+export * from './ConnectionType/useConnectionTypes.js';
 export * from './ConnectionType/useConnectionTypeColor.js';
 export * from './ConnectionType/useConnectionTypeLoader.js';
+export * from './Effect/index.js';
+export * from './Effect/api/ConnectionApi.js';
+export * from './Effect/domain/ConnectionDirectory.js';
+export * from './Effect/api/DriverCatalogApi.js';
+export * from './Effect/domain/DriverCatalog.js';
+export * from './Effect/compatibility/DriverCatalogBootstrap.js';
+export { driverCatalogLoader } from './Effect/compatibility/driverCatalogLoader.js';
+export * from './Effect/compatibility/errors/DriverCatalogCompatibilityError.js';
+export * from './Effect/compatibility/errors/DriverLibraryUploadSynchronizationFailed.js';
+export * from './Effect/compatibility/types/DriverCompatibility.js';
+export * from './Effect/compatibility/toCompatibleDriver.js';
+export * from './Effect/composition/initializeDriverCatalog.js';
+export * from './Effect/composition/initializeDriverCatalogUpload.js';
+export * from './Effect/state/createDriverCatalogState.js';
+export * from './Effect/state/driverCatalogState.js';
+export * from './Effect/state/DriverCatalogSnapshot.js';
+export * from './Effect/state/DriverCatalogInputs.js';
+export * from './Effect/state/errors/DriverCatalogStateError.js';
+export { ConnectionOrigins } from './Effect/compatibility/ConnectionOrigins.js';
+export { useConnectionOrigin, useConnectionOriginWith } from './Effect/react/useConnectionOrigin.js';
+export { useProjectConnectionOrigins } from './Effect/react/useProjectConnectionOrigins.js';

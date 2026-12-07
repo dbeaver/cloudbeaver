@@ -7,26 +7,26 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { ObjectPropertyInfoForm, useResource } from '@cloudbeaver/core-blocks';
-import type { ConnectionConfig } from '@cloudbeaver/core-sdk';
-import { DBDriverExpertSettingsResource } from '@cloudbeaver/core-connections';
+import { ObjectPropertyInfoForm } from '@cloudbeaver/core-blocks';
+import type { ConnectionConfigInput } from '@cloudbeaver/core-sdk';
+import { useDriverExpertProperties } from '@cloudbeaver/core-connections';
 
 interface Props {
-  config: ConnectionConfig;
+  config: ConnectionConfigInput;
   disabled?: boolean;
   readonly?: boolean;
 }
 
 export const AdvancedPropertiesForm = observer<Props>(function AdvancedPropertiesForm({ config, disabled, readonly }) {
-  const properties = useResource(AdvancedPropertiesForm, DBDriverExpertSettingsResource, config.driverId ?? null);
+  const properties = useDriverExpertProperties(config.driverId ?? undefined);
 
-  if (!properties.data?.length) {
+  if (!properties.length) {
     return null;
   }
 
   return (
     <div className="tw:flex tw:flex-col tw:gap-4">
-      <ObjectPropertyInfoForm state={config.expertSettingsValues} properties={properties.data} disabled={disabled} readOnly={readonly} />
+      <ObjectPropertyInfoForm state={config.expertSettingsValues} properties={properties} disabled={disabled} readOnly={readonly} />
     </div>
   );
 });

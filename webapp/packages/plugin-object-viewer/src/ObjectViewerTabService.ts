@@ -5,13 +5,11 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, makeObservable, runInAction } from 'mobx';
-
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import {
-  ConnectionExecutionContextResource,
+  type ConnectionExecutionContexts,
   ConnectionInfoActiveProjectKey,
-  ConnectionInfoResource,
+  type ConnectionInfoResource,
   connectionProvider,
   createConnectionParam,
   executionContextProvider,
@@ -20,47 +18,36 @@ import {
   objectCatalogProvider,
   objectSchemaProvider,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
-import type { IExecutionContextProvider, ISyncContextLoader } from '@cloudbeaver/core-executor';
+import type { NotificationService } from '@cloudbeaver/core-events';
+import type { IExecutionContextProvider, IExecutorHandler, IExecutorHandlersCollection, ISyncContextLoader } from '@cloudbeaver/core-executor';
 import {
   type INavNodeRenameData,
   type INodeNavigationData,
   isConnectionFolder,
-  NavNodeInfoResource,
-  NavNodeManagerService,
-  NavTreeResource,
+  type NavNodeManagerService,
+  type NavTreeResource,
   NODE_PATH_PREFIX,
   NodeManagerUtils,
   objectNavNodeProvider,
 } from '@cloudbeaver/core-navigation-tree';
 import { projectProvider } from '@cloudbeaver/core-projects';
 import { type ResourceKey, resourceKeyList, type ResourceKeySimple, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { type ITab, NavigationTabsService, TabHandler } from '@cloudbeaver/plugin-navigation-tabs';
-import { ConnectionNavNodeService } from '@cloudbeaver/plugin-connections';
+import type { ITab, NavigationTabsService, TabHandler } from '@cloudbeaver/plugin-navigation-tabs';
+import type { ConnectionNavNodeService } from '@cloudbeaver/plugin-connections';
 
 import type { IObjectViewerTabContext } from './IObjectViewerTabContext.js';
 import type { IObjectViewerTabState } from './IObjectViewerTabState.js';
-import { DBObjectPageService } from './ObjectPage/DBObjectPageService.js';
+import type { DBObjectPageService } from './ObjectPage/DBObjectPageService.js';
 import type { ObjectPage } from './ObjectPage/ObjectPage.js';
 import { objectViewerTabHandlerKey } from './objectViewerTabHandlerKey.js';
 
 const ObjectViewerPanel = importLazyComponent(() => import('./ObjectViewerPanel/ObjectViewerPanel.js').then(m => m.ObjectViewerPanel));
 const ObjectViewerTab = importLazyComponent(() => import('./ObjectViewerTab.js').then(m => m.ObjectViewerTab));
 
-@injectable(() => [
-  NavNodeManagerService,
-  DBObjectPageService,
-  NotificationService,
-  NavigationTabsService,
-  ConnectionInfoResource,
-  ConnectionNavNodeService,
-  NavTreeResource,
-  ConnectionExecutionContextResource,
-  NavNodeInfoResource,
-])
 export class ObjectViewerTabService {
   readonly tabHandler: TabHandler<IObjectViewerTabState>;
+  private readonly releaseHandlers: Array<() => void> = [];
+  private retired = false;
 
   constructor(
     private readonly navNodeManagerService: NavNodeManagerService,
@@ -70,15 +57,14 @@ export class ObjectViewerTabService {
     private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly connectionNavNodeService: ConnectionNavNodeService,
     private readonly navTreeResource: NavTreeResource,
-    private readonly connectionExecutionContextResource: ConnectionExecutionContextResource,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
+    private readonly connectionExecutionContexts: ConnectionExecutionContexts,
   ) {
     this.tabHandler = this.navigationTabsService.registerTabHandler<IObjectViewerTabState>({
       key: objectViewerTabHandlerKey,
       getTabComponent: () => ObjectViewerTab,
       getPanelComponent: () => ObjectViewerPanel,
       onRestore: this.restoreObjectTab.bind(this),
-      onSelect: this.selectObjectTab.bind(this),
+      onSelect: tab => this.navigationTabsService.batchTabUpdates(() => this.selectObjectTab(tab)),
       onClose: this.closeObjectTab.bind(this),
       canClose: this.canCloseObjectTab.bind(this),
       onUnload: this.unloadObjectTab.bind(this),
@@ -89,39 +75,99 @@ export class ObjectViewerTabService {
         connectionProvider(this.getConnection.bind(this)),
         objectCatalogProvider(this.getDBObjectCatalog.bind(this)),
         objectSchemaProvider(this.getDBObjectSchema.bind(this)),
-        executionContextProvider(this.getExecutionContext.bind(this)),
+        executionContextProvider(
+          this.getExecutionContext.bind(this),
+          () => (session, listener) => this.connectionExecutionContexts.subscribeInventory(session, listener),
+        ),
       ],
-    });
-
-    makeObservable<this, 'updateConnectionTabs' | 'selectObjectTab'>(this, {
-      updateConnectionTabs: action,
-      selectObjectTab: action,
     });
   }
 
   registerTabHandler(): void {
-    this.navNodeManagerService.onCanOpen.addHandler(this.canOpenHandler.bind(this));
-    this.navNodeManagerService.navigator.addHandler(this.navigationHandler.bind(this));
-    this.navNodeManagerService.navigator.addPostHandler(this.navigationPostHandler.bind(this));
-    this.connectionInfoResource.onItemUpdate.addHandler(this.updateConnectionTabs.bind(this));
-    this.connectionInfoResource.onItemDelete.addHandler(this.closeConnectionTabs.bind(this));
-    this.navTreeResource.onItemDelete.addHandler(this.removeTabs.bind(this));
-    this.navTreeResource.onNodeRename.addHandler(this.handleNodeRename.bind(this));
+    if (!this.isCurrent() || this.releaseHandlers.length > 0) {
+      return;
+    }
+
+    this.retainHandler(this.navNodeManagerService.onCanOpen, this.canOpenHandler.bind(this));
+    this.retainHandler(this.navNodeManagerService.navigator, this.navigationHandler.bind(this));
+    this.retainHandler(this.navNodeManagerService.navigator, this.navigationPostHandler.bind(this), true);
+    this.retainHandler(this.connectionInfoResource.onItemUpdate, key =>
+      this.navigationTabsService.batchTabUpdates(() => this.updateConnectionTabs(key)),
+    );
+
+    this.retainHandler(this.connectionInfoResource.onItemDelete, this.closeConnectionTabs.bind(this));
+    this.retainHandler(this.navTreeResource.onItemDelete, this.removeTabs.bind(this));
+    this.retainHandler(this.navTreeResource.onNodeRename, this.handleNodeRename.bind(this));
+  }
+
+  retire(): void {
+    if (this.retired) {
+      return;
+    }
+
+    this.retired = true;
+    const failures: unknown[] = [];
+
+    for (const release of this.releaseHandlers.splice(0).reverse()) {
+      try {
+        release();
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+
+    try {
+      this.navigationTabsService.retireTabHandler(this.tabHandler);
+    } catch (error) {
+      failures.push(error);
+    }
+
+    if (failures.length > 0) {
+      throw new AggregateError(failures, 'Object Viewer tab registration cleanup failed');
+    }
+  }
+
+  private readonly isCurrent = () => !this.retired && this.navigationTabsService.getTabHandler(this.tabHandler.key) === this.tabHandler;
+
+  private isCurrentTab(tab: ITab): boolean {
+    return this.isCurrent() && this.navigationTabsService.getTab(tab.id) === tab;
+  }
+
+  private retainHandler<T>(executor: IExecutorHandlersCollection<T>, handler: IExecutorHandler<T>, post = false): void {
+    if (!this.isCurrent()) {
+      return;
+    }
+
+    const current: IExecutorHandler<T> = (data, contexts) => {
+      if (this.isCurrent()) {
+        return handler(data, contexts);
+      }
+    };
+
+    if (post) {
+      this.releaseHandlers.push(() => executor.removePostHandler(current));
+      executor.addPostHandler(current);
+    } else {
+      this.releaseHandlers.push(() => executor.removeHandler(current));
+      executor.addHandler(current);
+    }
   }
 
   private handleNodeRename(data: INavNodeRenameData, contexts: IExecutionContextProvider<INavNodeRenameData>) {
-    runInAction(() => {
+    this.navigationTabsService.batchTabUpdates(() => {
       const context = contexts.getContext(this.objectViewerTabContext);
 
       if (context.tab) {
-        context.tab.handlerState.objectId = data.newNodeId;
+        this.navigationTabsService.mutateTab(context.tab, tab => {
+          tab.handlerState.objectId = data.newNodeId;
+        });
       }
     });
   }
 
   private async unloadObjectTab(tab: ITab<IObjectViewerTabState>) {
     // TODO: we need to call unloadPages, but it's not implemented in the DBObjectPageService
-    await this.dbObjectPageService.closePages(tab);
+    await this.closeObjectTab(tab);
   }
 
   isPageActive(tab: ITab<IObjectViewerTabState>, page: ObjectPage): boolean {
@@ -129,23 +175,31 @@ export class ObjectViewerTabService {
   }
 
   objectViewerTabContext: ISyncContextLoader<IObjectViewerTabContext, INodeNavigationData> = (contexts, data) => {
+    const { isCurrent } = this;
     const tabInfo = contexts.getContext(this.navigationTabsService.navigationTabContext);
     const nodeInfo = contexts.getContext(this.navNodeManagerService.navigationNavNodeContext);
 
     // check if tab already exist for object
-    const tab = this.navigationTabsService.findTab(isObjectViewerTab(tab => tab.handlerState.objectId === nodeInfo.nodeId));
+    const tab = this.isCurrent()
+      ? this.navigationTabsService.findTab(isObjectViewerTab(tab => tab.handlerState.objectId === nodeInfo.nodeId))
+      : undefined;
 
     if (tab) {
-      runInAction(() => {
-        tab.handlerState.tabIcon = nodeInfo.icon;
-        tab.handlerState.tabTitle = nodeInfo.name;
+      this.navigationTabsService.mutateTab(tab, current => {
+        current.handlerState.tabIcon = nodeInfo.icon;
+        current.handlerState.tabTitle = nodeInfo.name;
       });
 
       tabInfo.registerTab(tab);
     }
 
     const isSupported = (): boolean => {
-      const node = this.navNodeInfoResource.get(data.nodeId);
+      if (!this.isCurrent()) {
+        return false;
+      }
+
+      const node = this.navTreeResource.getNode(data.nodeId);
+
       return NodeManagerUtils.isDatabaseObject(data.nodeId) && !isConnectionFolder(node);
     };
 
@@ -154,8 +208,16 @@ export class ObjectViewerTabService {
     }
 
     const initTab = async (): Promise<ITab<IObjectViewerTabState> | null> => {
+      if (!this.isCurrent()) {
+        return null;
+      }
+
       if (!tabInfo.tab && isSupported()) {
         const connection = await contexts.getContext(this.connectionNavNodeService.navigationNavNodeConnectionContext);
+
+        if (!this.isCurrent()) {
+          return null;
+        }
 
         tabInfo.openNewTab<IObjectViewerTabState>({
           projectId: nodeInfo.projectId ?? null,
@@ -183,7 +245,7 @@ export class ObjectViewerTabService {
     };
 
     const getPage = () => {
-      if (!tabInfo.tab) {
+      if (!this.isCurrent() || !tabInfo.tab) {
         return;
       }
 
@@ -203,10 +265,11 @@ export class ObjectViewerTabService {
       page: getPage(),
     };
 
-    const canSwitchPage = (page: ObjectPage<any>) => !tabToSwitch.page || this.dbObjectPageService.canSwitchPage(tabToSwitch.page, page);
+    const canSwitchPage = (page: ObjectPage<any>) =>
+      this.isCurrent() && (!tabToSwitch.page || this.dbObjectPageService.canSwitchPage(tabToSwitch.page, page));
 
     const trySwitchPage = <T>(page: ObjectPage<T>, state?: T) => {
-      if (!tabToSwitch.page || this.dbObjectPageService.canSwitchPage(tabToSwitch.page, page)) {
+      if (canSwitchPage(page)) {
         tabToSwitch = {
           page,
           state,
@@ -219,7 +282,7 @@ export class ObjectViewerTabService {
     };
 
     const switchPage = <T>(page?: ObjectPage<T>, state?: T) => {
-      if (!tabInfo.tab || (!page && !tabToSwitch.page)) {
+      if (!this.isCurrent() || !tabInfo.tab || (!page && !tabToSwitch.page)) {
         return false;
       }
 
@@ -233,7 +296,7 @@ export class ObjectViewerTabService {
         return isSupported();
       },
       get tab() {
-        return tabInfo.tab;
+        return isCurrent() ? tabInfo.tab : null;
       },
       get page() {
         return getPage();
@@ -349,11 +412,11 @@ export class ObjectViewerTabService {
       return;
     }
 
-    return this.connectionExecutionContextResource.values.find(connection => isConnectionInfoParamEqual(connection, connectionKey));
+    return this.connectionExecutionContexts.values.find(connection => isConnectionInfoParamEqual(connection, connectionKey));
   }
 
   private selectObjectTab(tab: ITab<IObjectViewerTabState>) {
-    if (tab.handlerState.error) {
+    if (!this.isCurrent() || tab.handlerState.error) {
       return;
     }
 
@@ -368,12 +431,19 @@ export class ObjectViewerTabService {
         return;
       }
     } catch (exception: any) {
-      tab.handlerState.error = true;
+      this.navigationTabsService.mutateTab(tab, current => {
+        current.handlerState.error = true;
+      });
+
       this.notificationService.logException(exception, 'Object Viewer Error', 'Error in Object Viewer while tab selecting');
     }
   }
 
   private async restoreObjectTab(tab: ITab<IObjectViewerTabState>) {
+    if (!this.isCurrentTab(tab)) {
+      return false;
+    }
+
     if (
       typeof tab.handlerState.folderId === 'string' &&
       ['string', 'undefined'].includes(typeof tab.handlerState.parentId) &&
@@ -390,6 +460,10 @@ export class ObjectViewerTabService {
       if (tab.handlerState.connectionKey) {
         await this.connectionInfoResource.load(ConnectionInfoActiveProjectKey);
 
+        if (!this.isCurrentTab(tab)) {
+          return false;
+        }
+
         if (!this.connectionInfoResource.has(tab.handlerState.connectionKey)) {
           return false;
         }
@@ -399,23 +473,29 @@ export class ObjectViewerTabService {
         return false;
       }
 
-      runInAction(() => {
-        tab.handlerState.error = false;
-        tab.handlerState.childrenError = false;
-      });
+      if (
+        !this.navigationTabsService.mutateTab(tab, current => {
+          current.handlerState.error = false;
+          current.handlerState.childrenError = false;
+        })
+      ) {
+        return false;
+      }
 
-      return this.dbObjectPageService.restorePages(tab);
+      return this.dbObjectPageService.restorePages(tab, () => this.isCurrentTab(tab));
     }
 
     return false;
   }
 
   private async canCloseObjectTab(tab: ITab<IObjectViewerTabState>): Promise<boolean> {
-    return await this.dbObjectPageService.canClosePages(tab);
+    return this.isCurrentTab(tab) && (await this.dbObjectPageService.canClosePages(tab, () => this.isCurrentTab(tab)));
   }
 
   private async closeObjectTab(tab: ITab<IObjectViewerTabState>) {
-    await this.dbObjectPageService.closePages(tab);
+    if (this.isCurrentTab(tab)) {
+      await this.dbObjectPageService.closePages(tab);
+    }
   }
 
   private canOpenHandler(data: INodeNavigationData, contexts: IExecutionContextProvider<INodeNavigationData>) {
@@ -428,22 +508,24 @@ export class ObjectViewerTabService {
 
       const tab = await initTab();
 
-      if (tab) {
-        runInAction(() => {
+      if (tab && this.isCurrentTab(tab)) {
+        this.navigationTabsService.mutateTab(tab, current => {
           if (
-            !tab.handlerState.folderId ||
-            (data.folderId && tab.handlerState.folderId !== data.folderId) ||
-            tab.handlerState.folderId !== nodeInfo.folderId
+            !current.handlerState.folderId ||
+            (data.folderId && current.handlerState.folderId !== data.folderId) ||
+            current.handlerState.folderId !== nodeInfo.folderId
           ) {
-            tab.handlerState.childrenError = false;
-            tab.handlerState.folderId = data.folderId || nodeInfo.folderId;
+            current.handlerState.childrenError = false;
+            current.handlerState.folderId = data.folderId || nodeInfo.folderId;
           }
 
-          this.navigationTabsService.selectTab(tab.id);
+          this.navigationTabsService.selectTab(current.id);
         });
       }
     } catch (exception: any) {
-      this.notificationService.logException(exception, 'Object Viewer Error', 'Error in Object Viewer while processing action with database node');
+      if (this.isCurrent()) {
+        this.notificationService.logException(exception, 'Object Viewer Error', 'Error in Object Viewer while processing action with database node');
+      }
     }
   }
 

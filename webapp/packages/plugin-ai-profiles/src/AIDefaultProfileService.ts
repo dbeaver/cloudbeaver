@@ -8,39 +8,33 @@
 
 import { computed, makeObservable, observable } from 'mobx';
 
-import { UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
+import type { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
-import { SettingsProviderService, type SettingsProvider } from '@cloudbeaver/core-settings';
+import type { SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema } from '@cloudbeaver/core-utils';
 
-import { AIProfilesResource, type AIProfile } from './AIProfilesResource.js';
+import type { AIProfile, AIProfilesResource } from './AIProfilesResource.js';
 
 const DEFAULT_PROFILE_KEY = 'ai.defaultProfile';
 const settingsSchema = schema.object({
   [DEFAULT_PROFILE_KEY]: schema.string().nullable().default(null),
 });
 
-@injectable(() => [AIProfilesResource, UserInfoResource, SettingsProviderService])
 export class AIDefaultProfileService {
-  private readonly settings: SettingsProvider<typeof settingsSchema>;
+  private provider?: SettingsProvider<typeof settingsSchema>;
+  private retired = false;
   private savingPromise: Promise<void> | null = null;
 
   constructor(
     private readonly aiProfilesResource: AIProfilesResource,
     private readonly userInfoResource: UserInfoResource,
-    settingsProviderService: SettingsProviderService,
+    private readonly settingsProviderService: SettingsProviderService,
   ) {
-    this.settings = settingsProviderService.createSettings(settingsSchema);
     makeObservable<this, 'savingPromise'>(this, {
       savingPromise: observable.ref,
       saving: computed,
       defaultProfileId: computed,
       defaultProfile: computed,
-    });
-
-    this.aiProfilesResource.beforeLoad.addHandler(async () => {
-      await this.userInfoResource.load();
     });
   }
 
@@ -52,10 +46,25 @@ export class AIDefaultProfileService {
     return this.settings.getValue(DEFAULT_PROFILE_KEY);
   }
 
+  register(): void {
+    if (!this.retired) {
+      void this.settings;
+    }
+  }
+
+  [Symbol.dispose](): void {
+    if (!this.retired) {
+      this.retired = true;
+      this.provider?.dispose();
+    }
+  }
+
   async setDefaultProfile(profileId: string | null): Promise<void> {
     if (this.savingPromise) {
       return this.savingPromise;
     }
+
+    this.assertActive();
 
     try {
       this.savingPromise = this.saveProfile(profileId);
@@ -75,23 +84,50 @@ export class AIDefaultProfileService {
   }
 
   async restoreDefaultProfile(): Promise<AIProfile | undefined> {
+    if (this.retired) {
+      return;
+    }
+
     await Promise.all([this.userInfoResource.load(), this.aiProfilesResource.load(CachedMapAllKey)]);
-    return this.defaultProfile;
+
+    return this.retired ? undefined : this.defaultProfile;
+  }
+
+  private get settings(): SettingsProvider<typeof settingsSchema> {
+    if (this.provider) {
+      return this.provider;
+    }
+
+    this.assertActive();
+
+    return (this.provider = this.settingsProviderService.createSettings(settingsSchema));
+  }
+
+  private assertActive(): void {
+    if (this.retired) {
+      throw new Error('Default AI profile settings have been disposed');
+    }
   }
 
   private async saveProfile(profileId: string | null): Promise<void> {
-    const previous = this.defaultProfileId;
+    const settings = this.settings;
+    const previous = settings.getValue(DEFAULT_PROFILE_KEY);
 
     if (profileId === null) {
-      this.settings.resetValue(DEFAULT_PROFILE_KEY);
+      settings.resetValue(DEFAULT_PROFILE_KEY);
     } else {
-      this.settings.setValue(DEFAULT_PROFILE_KEY, profileId);
+      settings.setValue(DEFAULT_PROFILE_KEY, profileId);
     }
 
+    this.assertActive();
+
     try {
-      await this.settings.save();
+      await settings.save();
     } catch (exception) {
-      this.settings.setValue(DEFAULT_PROFILE_KEY, previous);
+      if (!this.retired) {
+        settings.setValue(DEFAULT_PROFILE_KEY, previous);
+      }
+
       throw exception;
     }
   }

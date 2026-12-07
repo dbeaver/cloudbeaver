@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { type IDNDBox, useDNDBox } from '@cloudbeaver/core-ui';
+import { type IDNDBoxSnapshot, useDNDBoxSnapshot } from '@cloudbeaver/core-ui';
 import {
   DATA_CONTEXT_DV_DDM,
   DATA_CONTEXT_DV_DDM_RESULT_INDEX,
@@ -18,17 +18,17 @@ import {
   ResultSetDataSource,
 } from '@cloudbeaver/plugin-data-viewer';
 
-import type { IGroupingQueryState } from './IGroupingQueryState.js';
+import type { IDVResultSetGroupingPresentationState } from './IDVResultSetGroupingPresentationState.js';
 import type { IGroupingDataModel } from './useGroupingDataModel.js';
 import type { SqlResultColumn } from '@cloudbeaver/core-sdk';
 
 interface IGroupingQueryResult {
-  dndBox: IDNDBox;
-  dndThrowBox: IDNDBox;
+  dndBox: IDNDBoxSnapshot;
+  dndThrowBox: IDNDBoxSnapshot;
 }
 
 export function useGroupingDnDColumns(
-  state: IGroupingQueryState,
+  state: IDVResultSetGroupingPresentationState,
   sourceModel: IDatabaseDataModel<any>,
   groupingModel: IGroupingDataModel,
 ): IGroupingQueryResult {
@@ -46,17 +46,17 @@ export function useGroupingDnDColumns(
     }
 
     try {
-      let columnNames = [...new Set([...state.columns, name])];
+      let columnNames = [...new Set([...state.getQuerySnapshot().columns, name])];
 
       if (outside) {
         columnNames = columnNames.filter(n => n !== name);
       }
 
-      state.columns = columnNames;
+      state.updateQuery({ columns: columnNames });
     } catch (e) {}
   }
 
-  const dndBox = useDNDBox({
+  const dndBox = useDNDBoxSnapshot({
     canDrop: context => {
       const model = context.get(DATA_CONTEXT_DV_DDM);
 
@@ -71,7 +71,7 @@ export function useGroupingDnDColumns(
     },
   });
 
-  const dndThrowBox = useDNDBox({
+  const dndThrowBox = useDNDBoxSnapshot({
     canDrop: context => {
       const model = context.get(DATA_CONTEXT_DV_DDM);
 

@@ -6,11 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 import { injectable } from '@cloudbeaver/core-di';
-import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
-import { CachedDataResource } from '@cloudbeaver/core-resource';
-import { SessionResource } from '@cloudbeaver/core-root';
-import { GraphQLService, type UserConnectionAuthPropertiesFragment } from '@cloudbeaver/core-sdk';
+import { LocalizationService } from '@cloudbeaver/core-localization';
+import { SessionExpireService, SessionResource } from '@cloudbeaver/core-root';
+import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
+import type { UserConnectionAuthPropertiesFragment } from '@cloudbeaver/core-sdk';
 
+import { addUserMetaParameter, deleteUserMetaParameterById, userMetaParametersSnapshot } from './Effect/state/userMetaParameters.js';
 import { UserInfoResource } from './UserInfoResource.js';
 
 export type UserMetaParameter = UserConnectionAuthPropertiesFragment;
@@ -22,49 +23,36 @@ export interface IUserMetaParameterOptions {
   required: boolean;
 }
 
-@injectable(() => [GraphQLService, SessionResource, UserInfoResource])
-export class UserMetaParametersResource extends CachedDataResource<UserMetaParameter[]> {
+@injectable(() => [EffectCompatibilityBootstrap, SessionResource, UserInfoResource, SessionExpireService, LocalizationService])
+export class UserMetaParametersResource {
+  private readonly prerequisites;
+
   constructor(
-    private readonly graphQLService: GraphQLService,
+    private readonly effect: EffectCompatibilityBootstrap,
     sessionResource: SessionResource,
     userInfoResource: UserInfoResource,
+    sessionExpireService: SessionExpireService,
+    localizationService: LocalizationService,
   ) {
-    super(() => []);
-
-    this.sync(
+    this.prerequisites = {
       sessionResource,
-      () => {},
-      () => {},
-    );
-
-    this.preloadResource(userInfoResource, () => {}).before(ExecutorInterrupter.interrupter(() => userInfoResource.data === null));
+      userInfoResource,
+      isExpired: () => sessionExpireService.expired,
+      locale: () => localizationService.currentLanguage,
+    };
   }
 
-  async add(options: IUserMetaParameterOptions): Promise<UserMetaParameter> {
-    const { parameter } = await this.graphQLService.sdk.setUserMetaParameter(options);
+  get data(): UserMetaParameter[] {
+    const session = this.effect.applicationIfInitialized?.current;
 
-    this.data.push(parameter);
-
-    this.dataUpdate();
-
-    return parameter;
+    return session?.active && !this.prerequisites.isExpired() ? [...session.registry.get(userMetaParametersSnapshot).parameters] : [];
   }
 
-  async delete(id: string): Promise<void> {
-    await this.graphQLService.sdk.deleteUserMetaParameter({ id });
-
-    const index = this.data.findIndex(property => property.id === id);
-
-    if (index > -1) {
-      this.data.splice(index, 1);
-    }
-
-    this.dataUpdate();
+  add(options: IUserMetaParameterOptions): Promise<UserMetaParameter> {
+    return addUserMetaParameter(this.effect.applicationIfInitialized?.current, this.prerequisites, options);
   }
 
-  protected async loader(): Promise<UserMetaParameter[]> {
-    const { properties } = await this.graphQLService.sdk.getUserProfileProperties();
-
-    return properties;
+  delete(id: string): Promise<void> {
+    return deleteUserMetaParameterById(this.effect.applicationIfInitialized?.current, this.prerequisites, id);
   }
 }

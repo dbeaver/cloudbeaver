@@ -7,8 +7,8 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { getComputed, type PlaceholderComponent, useResource } from '@cloudbeaver/core-blocks';
-import { ConnectionInfoAuthPropertiesResource, DatabaseAuthModelsResource, DBDriverResource } from '@cloudbeaver/core-connections';
+import type { PlaceholderComponent } from '@cloudbeaver/core-blocks';
+import { useConnectionAuthProperties, useDatabaseAuthModel, useDriverCatalogEntry } from '@cloudbeaver/core-connections';
 
 import type { IConnectionFormProps } from '../IConnectionFormState.js';
 import { getConnectionFormOptionsPart } from '../Options/getConnectionFormOptionsPart.js';
@@ -18,16 +18,11 @@ export const ConnectionFormAuthenticationAction: PlaceholderComponent<IConnectio
   formState,
 }) {
   const optionsPart = getConnectionFormOptionsPart(formState);
-  const driverMap = useResource(ConnectionFormAuthenticationAction, DBDriverResource, optionsPart.state.driverId || null);
-  const connectionInfoService = useResource(ConnectionFormAuthenticationAction, ConnectionInfoAuthPropertiesResource, optionsPart.connectionKey);
-  const driver = driverMap.data;
-  const { data: authModel } = useResource(
-    ConnectionFormAuthenticationAction,
-    DatabaseAuthModelsResource,
-    getComputed(() => optionsPart.state.authModelId || connectionInfoService.data?.authModel || driver?.defaultAuthModel || null),
-  );
+  const { driver } = useDriverCatalogEntry(optionsPart.state.driverId);
+  const authProperties = useConnectionAuthProperties(optionsPart.connectionKey);
+  const authModel = useDatabaseAuthModel(optionsPart.state.authModelId || authProperties?.authModel || driver?.defaultAuthModel);
 
-  if (!authModel?.requiredAuth && !connectionInfoService.data?.requiredAuth) {
+  if (!authModel?.requiredAuth && !authProperties?.requiredAuth) {
     return null;
   }
 

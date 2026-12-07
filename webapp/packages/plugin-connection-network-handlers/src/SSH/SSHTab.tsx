@@ -7,22 +7,20 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { Translate, useResource } from '@cloudbeaver/core-blocks';
-import { NetworkHandlerResource, SSH_TUNNEL_ID } from '@cloudbeaver/plugin-network-handlers';
+import { Translate } from '@cloudbeaver/core-blocks';
+import { SSH_TUNNEL_ID, useNetworkHandlerCatalog } from '@cloudbeaver/plugin-network-handlers';
 import { Tab, type TabContainerTabComponent, TabIcon, TabTitle, useTab } from '@cloudbeaver/core-ui';
 import type { IConnectionFormProps } from '@cloudbeaver/plugin-connections';
 
 export const SSHTab: TabContainerTabComponent<IConnectionFormProps> = observer(function SSHTab(props) {
   const { selected } = useTab(props.tabId);
-  const handler = useResource(SSHTab, NetworkHandlerResource, SSH_TUNNEL_ID, {
-    active: selected,
-  });
+  const handler = useNetworkHandlerCatalog(selected).find(row => row.id === SSH_TUNNEL_ID);
 
   return (
-    <Tab {...props} title={handler.data?.description}>
+    <Tab {...props} title={handler?.description}>
       <TabIcon icon="/icons/plugin_connection_shield_terminal.svg" viewBox="0 0 16 16" />
       <TabTitle>
-        <Translate token={handler.data?.label || 'plugin_connection_network_handlers_ssh_tunnel_title'} />
+        <Translate token={handler?.label || 'plugin_connection_network_handlers_ssh_tunnel_title'} />
       </TabTitle>
     </Tab>
   );

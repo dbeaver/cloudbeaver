@@ -24,7 +24,6 @@
     "validate-dependencies": "core-cli-validate-dependencies"
   },
   "dependencies": {
-    "@cloudbeaver/core-di": "workspace:*",
     "tailwindcss": "4.0.7"
   },
   "devDependencies": {

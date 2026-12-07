@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { TeamRolesResource, TeamsResource, UsersResource } from '@cloudbeaver/core-authentication';
+import { TeamRoleAssignments, TeamsResource, UsersResource } from '@cloudbeaver/core-authentication';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { FormPart, formStatusContext, type IFormState } from '@cloudbeaver/core-ui';
 
@@ -23,7 +23,7 @@ export class GrantedUsersFormPart extends FormPart<IGrantedUsersState, ITeamForm
     formState: IFormState<ITeamFormState>,
     private readonly teamsResource: TeamsResource,
     private readonly usersResource: UsersResource,
-    private readonly teamRolesResource: TeamRolesResource,
+    private readonly teamRoleAssignments: TeamRoleAssignments,
   ) {
     super(formState, getInitialState());
 
@@ -53,34 +53,39 @@ export class GrantedUsersFormPart extends FormPart<IGrantedUsersState, ITeamForm
   ): Promise<void> {
     const status = contexts.getContext(formStatusContext);
 
-    if (!this.formState.state.teamId) {
+    const teamId = this.formState.state.teamId;
+
+    if (!teamId) {
       return;
     }
 
+    const assignment = this.teamRoleAssignments.captureAssignment();
     const granted: string[] = [];
     const revoked: string[] = [];
+    const desiredUsers = this.state.grantedUsers.map(({ userId, teamRole }) => ({ userId, teamRole }));
+    const initialUsers = this.initialState.grantedUsers.map(({ userId, teamRole }) => ({ userId, teamRole }));
 
-    const revokedUsers = this.initialState.grantedUsers.filter(
-      user => !this.state.grantedUsers.some(grantedUser => grantedUser.userId === user.userId),
-    );
+    const revokedUsers = initialUsers.filter(user => !desiredUsers.some(grantedUser => grantedUser.userId === user.userId));
 
     for (const user of revokedUsers) {
-      await this.usersResource.revokeTeam(user.userId, this.formState.state.teamId);
+      assignment.assertCurrent();
+      await this.usersResource.revokeTeam(user.userId, teamId);
       revoked.push(user.userId);
     }
 
-    for (const user of this.state.grantedUsers) {
-      const initialUser = this.initialState.grantedUsers.find(grantedUser => grantedUser.userId === user.userId);
+    for (const user of desiredUsers) {
+      const initialUser = initialUsers.find(grantedUser => grantedUser.userId === user.userId);
 
       if (!initialUser) {
-        await this.usersResource.grantTeam(user.userId, this.formState.state.teamId);
+        assignment.assertCurrent();
+        await this.usersResource.grantTeam(user.userId, teamId);
         granted.push(user.userId);
       }
 
       const initialRole = initialUser?.teamRole ?? null;
 
       if (user.teamRole !== initialRole) {
-        await this.teamRolesResource.assignTeamRoleToUser(user.userId, this.formState.state.teamId, user.teamRole);
+        await assignment.assign(user.userId, teamId, user.teamRole);
       }
     }
 

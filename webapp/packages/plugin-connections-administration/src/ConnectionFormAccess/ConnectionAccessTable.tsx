@@ -21,7 +21,7 @@ import {
   type AdminUser,
   type TeamInfo,
 } from '@cloudbeaver/core-authentication';
-import { ConnectionInfoOriginResource, ConnectionInfoResource, createConnectionParam, isCloudConnection } from '@cloudbeaver/core-connections';
+import { createConnectionParam, isCloudConnection, useConnectionOrigin } from '@cloudbeaver/core-connections';
 import { GrantManagementTable, type IGrantManagementTableColumn } from '@cloudbeaver/plugin-data-grid';
 
 import { getConnectionFormAccessPart } from './getConnectionFormAccessPart.js';
@@ -58,24 +58,13 @@ export const ConnectionAccessTable: TabContainerPanelComponent<IConnectionFormPr
   const connectionParam =
     optionsPart.state.connectionId !== undefined ? createConnectionParam(formState.state.projectId, optionsPart.state.connectionId) : null;
 
-  const connectionInfoResource = useResource(ConnectionAccessTable, ConnectionInfoResource, connectionParam, {
-    active: selected,
-  });
+  const origin = useConnectionOrigin(selected ? connectionParam : null)?.origin;
 
-  const originInfoResource = useResource(ConnectionAccessTable, ConnectionInfoOriginResource, connectionParam, {
-    active: selected,
-  });
-
-  if (!selected) {
+  if (!selected || (connectionParam && !origin)) {
     return null;
   }
 
-  const connectionInfo = connectionInfoResource.data;
-  const originInfo = originInfoResource.data;
-
-  const cloud = connectionInfo && originInfo?.origin ? isCloudConnection(originInfo.origin) : false;
-
-  if (cloud) {
+  if (origin && isCloudConnection(origin)) {
     return (
       <div className="tw:flex tw:flex-1 tw:overflow-auto">
         <ConnectionSectionWrapper>

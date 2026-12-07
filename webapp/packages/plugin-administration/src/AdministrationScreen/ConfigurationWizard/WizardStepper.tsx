@@ -13,31 +13,42 @@ import { useService } from '@cloudbeaver/core-di';
 
 import styles from './WizardStepper.module.css';
 
-export const WizardStepper = observer(function WizardStepper() {
-  const configurationWizardService = useService(ConfigurationWizardService);
-  const translate = useTranslate();
-  const style = useS(styles);
+export type WizardStepperSource = Pick<ConfigurationWizardService, 'currentStepIndex' | 'steps' | 'currentStep' | 'back' | 'next'>;
 
-  return (
-    <div className={s(style, { wizardStepper: true })}>
-      <div className={s(style, { actions: true })}>
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={configurationWizardService.currentStepIndex === 0}
-          onClick={() => configurationWizardService.back()}
-        >
-          {translate('ui_stepper_back')}
-        </Button>
-        <Button type="button" onClick={() => configurationWizardService.next()}>
-          {translate(
-            configurationWizardService.currentStepIndex === configurationWizardService.steps.length - 1 ? 'ui_stepper_finish' : 'ui_stepper_next',
-          )}
-        </Button>
+export function createWizardStepper(
+  useWizard: () => WizardStepperSource,
+  useRenderText: () => (token: string) => React.ReactNode = useTranslate,
+): React.FC {
+  return observer(function WizardStepper() {
+    const configurationWizardService = useWizard();
+    const renderText = useRenderText();
+    const style = useS(styles);
+
+    return (
+      <div className={s(style, { wizardStepper: true })}>
+        <div className={s(style, { actions: true })}>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={configurationWizardService.currentStepIndex === 0}
+            onClick={() => configurationWizardService.back()}
+          >
+            {renderText('ui_stepper_back')}
+          </Button>
+          <Button type="button" onClick={() => configurationWizardService.next()}>
+            {renderText(
+              configurationWizardService.currentStepIndex === configurationWizardService.steps.length - 1 ? 'ui_stepper_finish' : 'ui_stepper_next',
+            )}
+          </Button>
+        </div>
+        <div className={s(style, { wizardText: true })}>
+          {renderText(configurationWizardService.currentStep?.configurationWizardOptions?.description || '')}
+        </div>
       </div>
-      <div className={s(style, { wizardText: true })}>
-        {translate(configurationWizardService.currentStep?.configurationWizardOptions?.description || '')}
-      </div>
-    </div>
-  );
+    );
+  });
+}
+
+export const WizardStepper = createWizardStepper(function useLegacyWizard() {
+  return useService(ConfigurationWizardService);
 });

@@ -5,13 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { reaction } from 'mobx';
-import { observer } from 'mobx-react-lite';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
-import { type IScrollState, Link, s, useControlledScroll, useExecutor, useS, useTable, useTranslate } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { type DBObject, NavTreeResource } from '@cloudbeaver/core-navigation-tree';
+import { type IScrollState, Link, s, useControlledScroll, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import type { DBObject } from '@cloudbeaver/core-navigation-tree';
 import { useTabLocalState } from '@cloudbeaver/core-ui';
 import { DataGrid, useCellCopy, useCreateGridReactiveValue } from '@cloudbeaver/plugin-data-grid';
 import { getObjectPropertyDisplayValue, getObjectPropertyType, getObjectPropertyValue } from '@cloudbeaver/core-sdk';
@@ -22,7 +19,8 @@ import { ObjectPropertyTableFooter } from '../ObjectPropertyTableFooter.js';
 import classes from './Table.module.css';
 import { ObjectMenuCell } from './ObjectMenuCell.js';
 import { SelectorFormatter } from './Columns/ColumnSelect/SelectorFormatter.js';
-import { createConnectionParam, useConnectionTypeColor } from '@cloudbeaver/core-connections';
+import { createConnectionParam } from '@cloudbeaver/core-connections';
+import { useObjectTableSelection } from './useObjectTableSelection.js';
 
 export interface ITableProps {
   objects: DBObject[];
@@ -31,51 +29,34 @@ export interface ITableProps {
   loadMore: () => void;
 }
 
-export const Table = observer<ITableProps>(function Table({ objects, hasNextPage, objectId, loadMore }) {
+export function Table({ objects, hasNextPage, objectId, loadMore }: ITableProps): React.JSX.Element | null {
   const styles = useS(classes);
   const cellCopy = useCellCopy();
-  const navTreeResource = useService(NavTreeResource);
 
   const [tableContainer, setTableContainerRef] = useState<HTMLDivElement | null>(null);
   const translate = useTranslate();
 
-  const tableState = useTable();
+  const selection = useObjectTableSelection();
   const tabLocalState = useTabLocalState<IScrollState>(() => ({ scrollTop: 0, scrollLeft: 0 }));
   const { node } = useNode(objectId);
 
   const scrollBox = tableContainer?.querySelector<HTMLDivElement>('[role="grid"]') ?? null;
   useControlledScroll(scrollBox, tabLocalState);
 
-  const baseObject = objects.slice().sort((a, b) => (b.object?.properties?.length || 0) - (a.object?.properties?.length || 0));
+  const columns = useMemo(() => {
+    const baseObject = objects.slice().sort((a, b) => (b.object?.properties?.length || 0) - (a.object?.properties?.length || 0));
 
-  const columns = baseObject[0]?.object?.properties ?? [];
+    return baseObject[0]?.object?.properties ?? [];
+  }, [objects]);
 
-  useExecutor({
-    executor: navTreeResource.onItemDelete,
-    handlers: [
-      function handleNodeDelete(nodeId) {
-        tableState.unselect(nodeId);
-      },
-    ],
-  });
-
-  const columnCount = useCreateGridReactiveValue(
-    () => columns.length + 1,
-    onValueChange => reaction(() => columns.length + 1, onValueChange),
-    [columns],
-  );
-
-  const rowCount = useCreateGridReactiveValue(
-    () => objects.length,
-    onValueChange => reaction(() => objects.length, onValueChange),
-    [objects],
-  );
+  const columnCount = useCreateGridReactiveValue(() => columns.length + 1, null, [columns.length]);
+  const rowCount = useCreateGridReactiveValue(() => objects.length, null, [objects.length]);
 
   function getCell(rowIdx: number, colIdx: number) {
     colIdx--;
 
     if (colIdx === -1) {
-      return <SelectorFormatter object={objects[rowIdx]!} tableState={tableState} />;
+      return <SelectorFormatter object={objects[rowIdx]!} selection={selection} />;
     }
 
     if (colIdx === 0) {
@@ -102,10 +83,7 @@ export const Table = observer<ITableProps>(function Table({ objects, hasNextPage
     return '';
   }
 
-  const cell = useCreateGridReactiveValue(getCell, (onValueChange, rowIdx, colIdx) => reaction(() => getCell(rowIdx, colIdx), onValueChange), [
-    objects,
-    tableState,
-  ]);
+  const cell = useCreateGridReactiveValue(getCell, null, [objects, selection, styles]);
 
   function getCellTooltip(rowIdx: number, colIdx: number) {
     colIdx--;
@@ -114,11 +92,7 @@ export const Table = observer<ITableProps>(function Table({ objects, hasNextPage
     return property ? getObjectPropertyDisplayValue(property) : '';
   }
 
-  const cellTooltip = useCreateGridReactiveValue(
-    getCellTooltip,
-    (onValueChange, rowIdx, colIdx) => reaction(() => getCellTooltip(rowIdx, colIdx), onValueChange),
-    [objects],
-  );
+  const cellTooltip = useCreateGridReactiveValue(getCellTooltip, null, [objects]);
 
   function getHeaderWidth(colIdx: number) {
     if (colIdx === 0) {
@@ -138,16 +112,13 @@ export const Table = observer<ITableProps>(function Table({ objects, hasNextPage
     return columns[colIdx]?.displayName ?? '';
   }
 
-  const headerText = useCreateGridReactiveValue(getHeaderText, (onValueChange, colIdx) => reaction(() => getHeaderText(colIdx), onValueChange), [
-    columns,
-  ]);
+  const headerText = useCreateGridReactiveValue(getHeaderText, null, [columns]);
 
   function getHeaderResizable(colIdx: number) {
     return colIdx !== 0;
   }
 
   const connectionKey = node?.objectId && node.projectId ? createConnectionParam(node.projectId, node.objectId) : undefined;
-  const typeColor = useConnectionTypeColor(connectionKey);
 
   if (objects.length === 0) {
     return null;
@@ -175,7 +146,7 @@ export const Table = observer<ITableProps>(function Table({ objects, hasNextPage
           </Link>
         </div>
       )}
-      <ObjectPropertyTableFooter className={s(styles, { objectPropertyTableFooter: true })} state={tableState} style={{ background: typeColor }} />
+      <ObjectPropertyTableFooter className={s(styles, { objectPropertyTableFooter: true })} selection={selection} connectionKey={connectionKey} />
     </div>
   );
-});
+}

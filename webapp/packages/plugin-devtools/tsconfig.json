@@ -8,13 +8,7 @@
   },
   "references": [
     {
-      "path": "../core-blocks"
-    },
-    {
       "path": "../core-cli"
-    },
-    {
-      "path": "../core-data-context"
     },
     {
       "path": "../core-di"
@@ -29,9 +23,6 @@
       "path": "../core-storage"
     },
     {
-      "path": "../core-ui"
-    },
-    {
       "path": "../core-view"
     },
     {
@@ -41,14 +32,6 @@
       "path": "../plugin-user-profile"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["**/node_modules", "lib/**/*"]
 }

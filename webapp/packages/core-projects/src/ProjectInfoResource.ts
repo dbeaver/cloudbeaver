@@ -5,38 +5,196 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { AppAuthService, UserInfoResource } from '@cloudbeaver/core-authentication';
 import { injectable } from '@cloudbeaver/core-di';
-import { CachedMapAllKey, CachedMapResource, resourceKeyList } from '@cloudbeaver/core-resource';
-import { PermissionsService } from '@cloudbeaver/core-root';
-import { GraphQLService, type RmResourceType, type ProjectInfo as SchemaProjectInfo } from '@cloudbeaver/core-sdk';
+import { SyncExecutor } from '@cloudbeaver/core-executor';
+import { type ResourceKeyList, resourceKeyList } from '@cloudbeaver/core-resource';
+import { type RmResourceType, type ProjectInfo as SchemaProjectInfo } from '@cloudbeaver/core-sdk';
+import type { ProjectInfo as NativeProjectInfo } from '@cloudbeaver/core-sdk/effect/projects';
+import { type ILoadableState, LoadingError } from '@cloudbeaver/core-utils';
+import { Cause } from 'effect';
+import { observable, runInAction } from 'mobx';
 
 import { createResourceOfType } from './createResourceOfType.js';
+import { ProjectDirectoryBootstrap } from './Effect/compatibility/ProjectDirectoryBootstrap.js';
+import { toLegacyProject } from './Effect/compatibility/toLegacyProject.js';
+import { isProjectAccessDenied } from './Effect/state/errors/ProjectSnapshotUnavailable.js';
 
 export type ProjectInfo = SchemaProjectInfo;
 export type ProjectInfoResourceType = RmResourceType;
 
-@injectable(() => [GraphQLService, UserInfoResource, PermissionsService, AppAuthService])
-export class ProjectInfoResource extends CachedMapResource<string, ProjectInfo> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly userInfoResource: UserInfoResource,
-    permissionsService: PermissionsService,
-    appAuthService: AppAuthService,
-  ) {
-    super(() => new Map(), []);
+@injectable(() => [ProjectDirectoryBootstrap])
+export class ProjectInfoResource {
+  readonly onItemDelete = new SyncExecutor<ResourceKeyList<string>>();
+  readonly onDataUpdate = new SyncExecutor();
+  readonly onDataOutdated = new SyncExecutor<readonly string[]>();
 
-    this.sync(
-      this.userInfoResource,
-      () => {},
-      () => CachedMapAllKey,
-    );
+  private projection?: NonNullable<ProjectDirectoryBootstrap['snapshot']>;
+  private rows = new WeakMap<NativeProjectInfo, ProjectInfo>();
+  private readonly directoryVersion = observable.box(0);
 
-    appAuthService.requireAuthentication(this);
-    permissionsService.requirePublic(this);
-    this.userInfoResource.onUserChange.addPostHandler(() => {
-      this.clear();
+  constructor(private readonly directory: ProjectDirectoryBootstrap) {}
+
+  get keys(): string[] {
+    return this.snapshot?.displayProjects.map(project => project.id) ?? [];
+  }
+
+  get values(): ProjectInfo[] {
+    return this.snapshot?.displayProjects.map(project => this.displayRow(project)) ?? [];
+  }
+
+  get(id: string): ProjectInfo | undefined {
+    const project = this.snapshot?.displayProjects.find(project => project.id === id);
+    return project && this.displayRow(project);
+  }
+
+  private get snapshot(): ProjectDirectoryBootstrap['snapshot'] {
+    this.directoryVersion.get();
+    return this.directory.snapshot;
+  }
+
+  private displayRow(project: NativeProjectInfo): ProjectInfo {
+    let row = this.rows.get(project);
+    if (!row) {
+      row = toLegacyProject(project);
+      this.rows.set(project, row);
+    }
+    return row;
+  }
+
+  acceptSessionChange(): void {
+    this.projection = undefined;
+    this.rows = new WeakMap();
+    runInAction(() => {
+      this.notifyDirectoryChange();
+      this.onDataUpdate.execute();
     });
+  }
+
+  acceptSnapshot(): void {
+    const snapshot = this.directory.snapshot;
+
+    if (!snapshot || this.projection === snapshot) {
+      return;
+    }
+
+    const previous = this.projection;
+    this.projection = snapshot;
+
+    if (snapshot.result._tag === 'Initial' && snapshot.acceptedRevision < 0) {
+      this.rows = new WeakMap();
+      runInAction(() => {
+        this.notifyDirectoryChange();
+        this.onDataUpdate.execute();
+      });
+      return;
+    }
+
+    const changed =
+      !previous ||
+      previous.displayProjects.length !== snapshot.displayProjects.length ||
+      previous.displayProjects.some((project, index) => project !== snapshot.displayProjects[index]);
+
+    runInAction(() => {
+      this.notifyDirectoryChange();
+
+      if (changed && previous) {
+        const ids = new Set(snapshot.displayProjects.map(project => project.id));
+        const removed = previous.displayProjects.filter(project => !ids.has(project.id)).map(project => project.id);
+
+        if (removed.length > 0 && this.directory.snapshot === snapshot) {
+          this.onItemDelete.execute(resourceKeyList(removed));
+        }
+      }
+
+      if (this.directory.snapshot === snapshot && ((snapshot.current && snapshot.result !== previous?.result) || changed)) {
+        this.onDataUpdate.execute();
+      }
+    });
+  }
+
+  directoryLoader(active: () => boolean = () => true): ILoadableState {
+    const directory = this.directory;
+    const snapshot = () => (active() ? this.snapshot : null);
+    const failure = (current: ReturnType<typeof snapshot>): unknown => {
+      if (current?.result._tag === 'Failure' && !current.result.waiting && !current.needsRefresh && !Cause.hasInterruptsOnly(current.result.cause)) {
+        return Cause.squash(current.result.cause);
+      }
+
+      return undefined;
+    };
+    const read = async (refresh: boolean) => {
+      if (active()) {
+        await directory.captureInventory(refresh).run();
+      }
+    };
+
+    return {
+      get exception() {
+        const current = snapshot();
+        const cause = failure(current);
+
+        if (cause === undefined || isProjectAccessDenied(cause)) {
+          return null;
+        }
+
+        const retry = directory.captureInventory(true);
+        return new LoadingError(
+          () => {
+            if (retry.isCurrent() && snapshot() === current) {
+              void retry.run().catch(() => {});
+            }
+          },
+          undefined,
+          { cause },
+        );
+      },
+      isError() {
+        const cause = failure(snapshot());
+        return cause !== undefined && !isProjectAccessDenied(cause);
+      },
+      isLoaded() {
+        const current = snapshot();
+        return !active() || (current !== null && (current.acceptedRevision >= 0 || isProjectAccessDenied(failure(current))));
+      },
+      isLoading: () => snapshot()?.result.waiting === true,
+      isOutdated: () => active() && (snapshot()?.needsRefresh ?? true),
+      load: () => read(false),
+      reload: () => read(true),
+    };
+  }
+
+  private notifyDirectoryChange(): void {
+    runInAction(() => this.directoryVersion.set(this.directoryVersion.get() + 1));
+  }
+
+  captureRemoval(projectId: string, holdDisplay: boolean, event: object) {
+    return this.directory.captureRemoval(projectId, holdDisplay, event);
+  }
+
+  captureSelectionRemoval(projectIds: readonly string[]): () => boolean {
+    return this.directory.captureSelectionRemoval(projectIds);
+  }
+
+  recordProjectEvent(projectId: string, kind: 'Added' | 'Updated', event: object): void {
+    this.directory.recordEvent(projectId, kind, event);
+    this.onDataOutdated.execute(kind === 'Added' ? this.keys : [projectId]);
+  }
+
+  clear(): void {
+    this.directory.clearSnapshot();
+  }
+
+  markOutdated(projectIds: readonly string[] = this.keys): void {
+    this.directory.invalidate();
+    this.onDataOutdated.execute(projectIds);
+  }
+
+  isOutdated(): boolean {
+    return this.snapshot?.needsRefresh ?? true;
+  }
+
+  isLoading(): boolean {
+    return this.snapshot?.result.waiting === true;
   }
 
   getNameWithoutExtension(projectId: string, resourceTypeId: string, fileName: string): string {
@@ -93,18 +251,6 @@ export class ProjectInfoResource extends CachedMapResource<string, ProjectInfo> 
     const resourceType = project.resourceTypes.find(type => type.id === resourceTypeId);
 
     return resourceType;
-  }
-
-  protected async loader(): Promise<Map<string, ProjectInfo>> {
-    const { projects } = await this.graphQLService.sdk.getProjectList();
-
-    this.replace(resourceKeyList(projects.map(project => project.id)), projects);
-
-    return this.data;
-  }
-
-  protected validateKey(key: string): boolean {
-    return typeof key === 'string';
   }
 }
 

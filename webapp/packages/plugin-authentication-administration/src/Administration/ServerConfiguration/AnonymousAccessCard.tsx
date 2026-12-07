@@ -10,16 +10,20 @@ import { observer } from 'mobx-react-lite';
 import { useId } from 'react';
 
 import { IconOrImage, Switch, useTranslate } from '@cloudbeaver/core-blocks';
-import type { IServerConfig } from '@cloudbeaver/plugin-administration';
+import { type ConfigurationEditor, useConfigurationEditor } from '@cloudbeaver/plugin-administration';
 
 import { AuthenticationOptionCard } from './AuthenticationOptionCard.js';
 
 interface Props {
-  serverConfig: IServerConfig;
+  editor: ConfigurationEditor;
   disabled?: boolean;
 }
 
-export const AnonymousAccessCard = observer<Props>(function AnonymousAccessCard({ serverConfig, disabled }) {
+export const AnonymousAccessCard = observer<Props>(function AnonymousAccessCard({ editor, disabled }) {
+  const {
+    draft: { serverConfig },
+  } = useConfigurationEditor(editor);
+
   const translate = useTranslate();
   const id = useId();
 
@@ -41,10 +45,10 @@ export const AnonymousAccessCard = observer<Props>(function AnonymousAccessCard(
           aria-labelledby={`${id}-label`}
           aria-describedby={`${id}-description`}
           name="anonymousAccessEnabled"
-          state={serverConfig}
+          checked={serverConfig.anonymousAccessEnabled}
           disabled={disabled}
           small
-          autoHide
+          onChange={value => editor.setServer('anonymousAccessEnabled', value)}
         />
       }
     />

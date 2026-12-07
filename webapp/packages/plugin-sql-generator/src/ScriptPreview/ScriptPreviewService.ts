@@ -10,22 +10,40 @@ import { createConnectionParam, type IConnectionInfoParams } from '@cloudbeaver/
 import { injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { GraphQLService, ResultDataFormat, type UpdateResultsDataBatchScriptMutationVariables } from '@cloudbeaver/core-sdk';
+import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
+import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
+import { ResultDataFormat, type SqlResultRow, type UpdateResultsDataBatchScriptMutationVariables } from '@cloudbeaver/core-sdk';
+import { sessionGraphQLTransport } from '@cloudbeaver/core-sdk/effect';
+import { updateResultsDataBatchScript } from '@cloudbeaver/core-sdk/effect/sql';
 import { DocumentEditAction, type IDatabaseDataModel, ResultSetDataSource, ResultSetEditAction } from '@cloudbeaver/plugin-data-viewer';
+import { Effect } from 'effect';
+import { GraphQLClient, GraphQLGroup } from 'effect/graphql';
+import { Atom } from 'effect/reactivity';
 
 const ScriptPreviewDialog = importLazyComponent(() => import('./ScriptPreviewDialog.js').then(m => m.ScriptPreviewDialog));
+const previewApi = GraphQLClient.make(GraphQLGroup.make(updateResultsDataBatchScript));
 
-@injectable(() => [GraphQLService, CommonDialogService, NotificationService])
+@injectable(() => [EffectCompatibilityBootstrap, CommonDialogService, NotificationService])
 export class ScriptPreviewService {
   constructor(
-    private readonly graphQLService: GraphQLService,
+    private readonly effects: EffectCompatibilityBootstrap,
     private readonly commonDialogService: CommonDialogService,
     private readonly notificationService: NotificationService,
   ) {}
 
   async open(model: IDatabaseDataModel<ResultSetDataSource>, resultIndex: number): Promise<void> {
+    const session = this.effects.application.current;
+
+    if (!session?.active) {
+      return;
+    }
+
     try {
-      const script = await model.source.runOperation(() => this.tryGetScript(model, resultIndex));
+      const script = await model.source.runOperation(() => this.tryGetScript(session, model, resultIndex));
+
+      if (!session.active) {
+        return;
+      }
 
       if (script === null) {
         throw new Error('Script is not provided');
@@ -40,14 +58,20 @@ export class ScriptPreviewService {
       await this.commonDialogService.open(ScriptPreviewDialog, {
         script,
         connectionKey,
-        onApply: () => model.save(),
+        onApply: async () => {
+          if (session.active) {
+            await model.save();
+          }
+        },
       });
     } catch (exception: any) {
-      this.notificationService.logException(exception, 'data_viewer_script_preview_error_title');
+      if (session.active) {
+        this.notificationService.logException(exception, 'data_viewer_script_preview_error_title');
+      }
     }
   }
 
-  private async tryGetScript(model: IDatabaseDataModel<ResultSetDataSource>, resultIndex: number): Promise<string> {
+  private async tryGetScript(session: EffectSession, model: IDatabaseDataModel<ResultSetDataSource>, resultIndex: number): Promise<string> {
     const executionContext = model.source.executionContext?.context;
 
     if (!executionContext) {
@@ -77,8 +101,30 @@ export class ScriptPreviewService {
       editor.fillBatch(updateVariables);
     }
 
-    const response = await this.graphQLService.sdk.updateResultsDataBatchScript(updateVariables);
+    return await Effect.runPromise(
+      session.run(
+        Effect.gen(function* preview() {
+          const transport = yield* Atom.get(sessionGraphQLTransport);
 
-    return response.result;
+          if (!transport) {
+            return yield* Effect.fail(new Error('The SQL preview session has no GraphQL transport'));
+          }
+
+          const api = yield* previewApi.pipe(Effect.provide(transport.protocolLayer));
+          const response = yield* api.updateResultsDataBatchScript({
+            ...updateVariables,
+            updatedRows: asRowList(updateVariables.updatedRows),
+            deletedRows: asRowList(updateVariables.deletedRows),
+            addedRows: asRowList(updateVariables.addedRows),
+          });
+
+          return response.result;
+        }),
+      ),
+    );
   }
+}
+
+function asRowList(rows: SqlResultRow | SqlResultRow[] | null | undefined): SqlResultRow[] | null | undefined {
+  return rows == null || Array.isArray(rows) ? rows : [rows];
 }

@@ -1,11 +1,10 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
 import { useState } from 'react';
 
 import { Button, Form, Group, InputField, s, Table, TableBody, useS, useTranslate } from '@cloudbeaver/core-blocks';
@@ -16,11 +15,12 @@ import { FiltersTableItem } from './FiltersTableItem.js';
 interface Props {
   title: string;
   filters: string[];
+  disabled: boolean;
   onAdd: (filter: string) => void;
   onDelete: (filter: string) => void;
 }
 
-export const FiltersTable = observer<Props>(function FiltersTable({ title, filters, onAdd, onDelete }) {
+export function FiltersTable({ title, filters, disabled, onAdd, onDelete }: Props): React.ReactElement {
   const translate = useTranslate();
   const style = useS(styles);
   const [filter, setFilter] = useState('');
@@ -28,7 +28,7 @@ export const FiltersTable = observer<Props>(function FiltersTable({ title, filte
   function add() {
     const value = filter.trim();
 
-    if (value) {
+    if (value && !disabled) {
       onAdd(value);
       setFilter('');
     }
@@ -42,12 +42,13 @@ export const FiltersTable = observer<Props>(function FiltersTable({ title, filte
           <Form className={s(style, { submittingForm: true })} onSubmit={add}>
             <div className={s(style, { headerActions: true })}>
               <InputField
+                disabled={disabled}
                 className={s(style, { inputField: true })}
                 placeholder={translate('plugin_navigation_tree_filters_info')}
                 value={filter}
                 onChange={v => setFilter(String(v))}
               />
-              <Button className={style['button']} onClick={add}>
+              <Button className={style['button']} disabled={disabled} onClick={add}>
                 +
               </Button>
             </div>
@@ -57,7 +58,7 @@ export const FiltersTable = observer<Props>(function FiltersTable({ title, filte
           <Table className={s(style, { table: true })} keys={filters}>
             <TableBody>
               {filters.map(filter => (
-                <FiltersTableItem key={filter} id={filter} name={filter} onDelete={onDelete} />
+                <FiltersTableItem key={filter} id={filter} name={filter} disabled={disabled} onDelete={onDelete} />
               ))}
             </TableBody>
           </Table>
@@ -65,4 +66,4 @@ export const FiltersTable = observer<Props>(function FiltersTable({ title, filte
       </div>
     </Group>
   );
-});
+}

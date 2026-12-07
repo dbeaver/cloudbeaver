@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -29,6 +29,7 @@ import classes from './DisableUserDialog.module.css';
 interface IPayload {
   userId: string;
   onDelete: () => void;
+  isCurrent: () => boolean;
   disableUser: () => Promise<void>;
 }
 
@@ -38,12 +39,25 @@ export const DisableUserDialog: DialogComponent<IPayload> = observer(function Di
   const notificationService = useService(NotificationService);
 
   async function disableHandler() {
+    if (!props.payload.isCurrent()) {
+      props.rejectDialog();
+      return;
+    }
+
     try {
       await props.payload.disableUser();
-      notificationService.logSuccess({ title: 'authentication_administration_users_disable_user_success', message: props.payload.userId });
+
+      if (props.payload.isCurrent()) {
+        notificationService.logSuccess({ title: 'authentication_administration_users_disable_user_success', message: props.payload.userId });
+      }
+
       props.resolveDialog();
     } catch (exception: any) {
-      notificationService.logException(exception, 'authentication_administration_users_disable_user_fail');
+      if (props.payload.isCurrent()) {
+        notificationService.logException(exception, 'authentication_administration_users_disable_user_fail');
+      } else {
+        props.rejectDialog();
+      }
     }
   }
 

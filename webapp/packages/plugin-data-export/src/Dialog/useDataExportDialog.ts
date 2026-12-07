@@ -1,139 +1,129 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, computed, observable, toJS } from 'mobx';
+import { useRef, useState } from 'react';
 
-import { type IProperty, useObservableRef } from '@cloudbeaver/core-blocks';
+import type { IProperty } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
-import { LocalizationService } from '@cloudbeaver/core-localization';
-import { getObjectPropertyDefaultValue, type DataTransferOutputSettings } from '@cloudbeaver/core-sdk';
+import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
+import type { DataTransferOutputSettings } from '@cloudbeaver/core-sdk';
 
 import { DataExportService } from '../DataExportService.js';
-import { DataTransferProcessorsResource, type IDataTransferProcessorInfo } from '../DataTransferProcessorsResource.js';
 import type { IExportContext } from '../IExportContext.js';
-import { DefaultExportOutputSettingsResource } from './DefaultExportOutputSettingsResource.js';
-import { EDataExportStep } from './EDataExportStep.js';
+import { getTransferProcessorProperties } from '../Processors/getTransferProcessorProperties.js';
+import type { TransferProcessor } from '../Processors/useTransferProcessors.js';
 
-interface State {
-  readonly properties: IProperty[];
-  step: EDataExportStep;
-  processor: IDataTransferProcessorInfo | null;
-  processorProperties: Record<string, any>;
-  outputSettings: Partial<DataTransferOutputSettings>;
-  processing: boolean;
-  exception: Error | null;
-  setStep(step: EDataExportStep): void;
-  selectProcessor(processorId: string): Promise<void>;
+type ProcessorProperties = Record<string, string | null>;
+
+interface IExportDraft {
+  readonly processor: TransferProcessor;
+  readonly properties: readonly IProperty[];
+  readonly processorProperties: ProcessorProperties;
+  readonly outputSettings: Readonly<DataTransferOutputSettings>;
+}
+
+export interface IExportDraftEditor {
+  readonly draft: IExportDraft;
+  readonly processing: boolean;
+  readonly exception: Error | null;
+  back(): void;
+  editProperties(values: ProcessorProperties): void;
+  renameProperty(id: string, newKey: string, values: ProcessorProperties): void;
+  editOutput(change: Partial<DataTransferOutputSettings>): void;
   export(): Promise<void>;
 }
 
-export function useDataExportDialog(context: IExportContext, onExport?: () => void) {
-  const notificationService = useService(NotificationService);
-  const localizationService = useService(LocalizationService);
+interface IExportDialog {
+  readonly editor: IExportDraftEditor | null;
+  selectProcessor(processor: TransferProcessor): void;
+}
+
+export function useDataExportDialog(
+  context: IExportContext,
+  defaultOutputSettings: Readonly<DataTransferOutputSettings>,
+  onExport: () => void,
+): IExportDialog {
+  const session = useEffectSession();
   const dataExportService = useService(DataExportService);
-  const defaultExportOutputSettingsResource = useService(DefaultExportOutputSettingsResource);
-  const dataTransferProcessorsResource = useService(DataTransferProcessorsResource);
+  const [draft, setDraft] = useState<IExportDraft | null>(null);
+  const [processing, setProcessing] = useState(false);
+  const [exception, setException] = useState<Error | null>(null);
+  const submitting = useRef(false);
 
-  const state: State = useObservableRef(
-    () => ({
-      get properties() {
-        if (!this.processor?.properties) {
-          return [];
-        }
+  function selectProcessor(processor: TransferProcessor) {
+    if (session?.active && !submitting.current) {
+      setDraft({
+        processor,
+        properties: getTransferProcessorProperties(processor),
+        processorProperties: {},
+        outputSettings: { ...defaultOutputSettings },
+      });
 
-        return this.processor.properties.map(property => {
-          const defaultValue = getObjectPropertyDefaultValue(property);
+      setException(null);
+    }
+  }
 
-          return {
-            id: property.id!,
-            key: property.id!,
-            displayName: property.displayName,
-            description: property.description,
-            validValues: property.validValues,
-            defaultValue,
-            valuePlaceholder: defaultValue,
-          };
-        });
+  async function submit(draft: IExportDraft) {
+    if (!session?.active || submitting.current) {
+      return;
+    }
+
+    submitting.current = true;
+    setProcessing(true);
+    setException(null);
+
+    try {
+      await dataExportService.exportData(context, {
+        processorId: draft.processor.id,
+        processorProperties: draft.processorProperties,
+        filter: context.filter,
+        outputSettings: { ...draft.outputSettings, fileName: context.fileName },
+      });
+
+      if (session.active) {
+        onExport();
+      }
+    } catch (cause) {
+      if (session.active) {
+        setException(cause instanceof Error ? cause : new Error(String(cause), { cause }));
+      }
+    } finally {
+      submitting.current = false;
+      setProcessing(false);
+    }
+  }
+
+  return {
+    selectProcessor,
+    editor: draft && {
+      draft,
+      processing,
+      exception,
+      back: () => setDraft(null),
+      editProperties(values) {
+        const processorProperties = { ...values };
+        setDraft(current => current && { ...current, processorProperties });
       },
-      step: EDataExportStep.DataTransferProcessor,
-      processing: false,
-      processor: null as IDataTransferProcessorInfo | null,
-      processorProperties: {},
-      outputSettings: {},
-      exception: null,
-      setStep(step: EDataExportStep) {
-        this.step = step;
-      },
-      async selectProcessor(processorId: string) {
-        try {
-          this.processor = await this.dataTransferProcessorsResource.load(processorId);
-          const outputData = await this.defaultExportOutputSettingsResource.load();
-
-          if (outputData) {
-            this.outputSettings = toJS(outputData.outputSettings);
+      renameProperty(id, newKey, values) {
+        const processorProperties = { ...values };
+        setDraft(current => {
+          if (!current) {
+            return current;
           }
 
-          this.processorProperties = {};
-          this.setStep(EDataExportStep.Configure);
-          this.exception = null;
-        } catch (exception: any) {
-          this.notificationService.logException(exception, this.localizationService.translate('data_transfer_dialog_select_processor_fail'));
-        }
+          const properties = current.properties.map(property => (property.id === id ? { ...property, key: newKey } : property));
+
+          return { ...current, properties, processorProperties };
+        });
       },
-      async export() {
-        if (!this.processor || this.processing) {
-          return;
-        }
-
-        this.processing = true;
-        this.exception = null;
-
-        try {
-          await this.dataExportService.exportData(this.context, {
-            processorId: this.processor.id,
-            processorProperties: this.processorProperties,
-            filter: this.context.filter,
-            outputSettings: {
-              ...this.outputSettings,
-              fileName: this.context.fileName,
-            },
-          });
-
-          this.onExport?.();
-        } catch (exception: any) {
-          this.exception = exception;
-        } finally {
-          this.processing = false;
-        }
+      editOutput(change) {
+        setDraft(current => current && { ...current, outputSettings: { ...current.outputSettings, ...change } });
       },
-    }),
-    {
-      processorProperties: observable,
-      outputSettings: observable,
-      processor: observable.ref,
-      step: observable.ref,
-      exception: observable.ref,
-      processing: observable.ref,
-      properties: computed,
-      setStep: action.bound,
-      export: action.bound,
-      selectProcessor: action.bound,
+      export: () => submit(draft),
     },
-    {
-      context,
-      onExport,
-      notificationService,
-      dataExportService,
-      localizationService,
-      defaultExportOutputSettingsResource,
-      dataTransferProcessorsResource,
-    },
-  );
-
-  return state;
+  };
 }

@@ -7,6 +7,7 @@
  */
 import { importLazyComponent, PlaceholderContainer } from '@cloudbeaver/core-blocks';
 import { injectable } from '@cloudbeaver/core-di';
+import { createElement, type ReactElement } from 'react';
 
 import { AppScreenService } from './AppScreenService.js';
 
@@ -21,6 +22,8 @@ export class SkipNavService {
   }
 
   registerLinks(): void {
-    this.appScreenService.placeholder.add(SkipNavLinks, 0);
+    this.appScreenService.placeholder.add(this.renderLinks, 0);
   }
+
+  private readonly renderLinks = (): ReactElement => createElement(SkipNavLinks, { extraLinks: this.extraLinks });
 }

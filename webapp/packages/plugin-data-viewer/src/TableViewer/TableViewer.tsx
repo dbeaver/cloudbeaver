@@ -7,7 +7,7 @@
  */
 import { observable } from 'mobx';
 import { observer } from 'mobx-react-lite';
-import { forwardRef, useEffect } from 'react';
+import { forwardRef, useEffect, useLayoutEffect, useRef } from 'react';
 
 import {
   getComputed,
@@ -44,6 +44,9 @@ import { TablePresentationBar } from './TablePresentationBar/TablePresentationBa
 import { TableToolsPanel } from './TableToolsPanel.js';
 import style from './TableViewer.module.css';
 import { TableViewerStorageService } from './TableViewerStorageService.js';
+import { useDatabaseCanCancel } from './useDatabaseCanCancel.js';
+import { useDatabaseLoadingState } from './useDatabaseLoading.js';
+import { useResultActionAvailability } from './useResultActionAvailability.js';
 import { IDatabaseDataConstraintAction } from '../DatabaseDataModel/Actions/IDatabaseDataConstraintAction.js';
 import { ResultSetDataSource } from '../ResultSet/ResultSetDataSource.js';
 
@@ -70,8 +73,12 @@ export const TableViewer = observer<TableViewerProps, HTMLDivElement>(
     const dataPresentationService = useService(DataPresentationService);
     const tableViewerStorageService = useService(TableViewerStorageService);
     const dataModel = tableViewerStorageService.get(tableId);
-    const result = dataModel?.source.getResult(resultIndex);
-    const loading = useStateDelay(dataModel?.isLoading() ?? true, 100);
+    const source = dataModel?.source;
+    const result = source?.getResult(resultIndex);
+    const actionsAvailable = useResultActionAvailability(source?.resultActionLifetimes, result?.uniqueResultId);
+    const canCancel = useDatabaseCanCancel(source);
+    const { loading: modelLoading, sourceLoading } = useDatabaseLoadingState(dataModel);
+    const loading = useStateDelay(modelLoading, 100);
     const dataFormat = result?.dataFormat || ResultDataFormat.Resultset;
     const splitState = useSplitUserState('table-viewer');
     const navRef = useListKeyboardNavigation(
@@ -164,13 +171,32 @@ export const TableViewer = observer<TableViewerProps, HTMLDivElement>(
       ['setPresentation', 'setValuePresentation', 'switchValuePresentation', 'closeValuePresentation'],
     );
 
-    const needRefresh = getComputed(() => !dataModel?.isDisabled(resultIndex) && dataModel?.source.isOutdated() && dataModel.source.isLoadable());
-
-    useEffect(() => {
-      if (needRefresh) {
-        dataModel?.request();
+    const needRefresh = getComputed(() => {
+      if (!actionsAvailable || !dataModel || !source || dataModel.isDisabled(resultIndex) || !source.isOutdated()) {
+        return false;
       }
-    }, [needRefresh]);
+
+      const loadable = sourceLoading === undefined ? undefined : source.getLoadabilityForLoading?.(sourceLoading);
+
+      return loadable ?? source.isLoadable();
+    });
+
+    useTableAutoRequest(needRefresh, () => {
+      if (!dataModel || !source || tableViewerStorageService.get(tableId) !== dataModel || dataModel.source !== source) {
+        return;
+      }
+
+      const currentResult = source.getResult(resultIndex);
+      const lifetimes = source.resultActionLifetimes;
+
+      if (currentResult && lifetimes && lifetimes.getSnapshot(currentResult.uniqueResultId) === undefined) {
+        return;
+      }
+
+      if (!dataModel.isDisabled(resultIndex) && source.isOutdated() && source.isLoadable()) {
+        void dataModel.request();
+      }
+    });
 
     // TODO: seems this code is not working because of setting dataFormat in presentation change
     // useEffect(() => {
@@ -192,6 +218,10 @@ export const TableViewer = observer<TableViewerProps, HTMLDivElement>(
 
     if (!dataModel) {
       return <TextPlaceholder>{translate('plugin_data_viewer_no_available_presentation')}</TextPlaceholder>;
+    }
+
+    if (!actionsAvailable) {
+      return null;
     }
 
     const presentation = dataPresentationService.getSupported(DataPresentationType.main, dataFormat, presentationId, dataModel, resultIndex);
@@ -257,12 +287,7 @@ export const TableViewer = observer<TableViewerProps, HTMLDivElement>(
                       />
                     </Loader>
                     <TableError model={dataModel} loading={loading} />
-                    <Loader
-                      loading={loading}
-                      cancelDisabled={!dataModel.source.canCancel}
-                      overlay={overlay}
-                      onCancel={() => dataModel.source.cancel()}
-                    />
+                    <Loader loading={loading} cancelDisabled={!canCancel} overlay={overlay} onCancel={() => dataModel.source.cancel()} />
                   </div>
                 </Pane>
                 <ResizerControls />
@@ -313,3 +338,17 @@ export const TableViewer = observer<TableViewerProps, HTMLDivElement>(
     );
   }),
 );
+
+function useTableAutoRequest(ready: boolean, request: () => void): void {
+  const committedRequest = useRef(request);
+
+  useLayoutEffect(() => {
+    committedRequest.current = request;
+  }, [request]);
+
+  useEffect(() => {
+    if (ready) {
+      committedRequest.current();
+    }
+  }, [ready]);
+}

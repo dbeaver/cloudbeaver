@@ -5,11 +5,12 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { lazy } from 'react';
+import { createElement, lazy } from 'react';
 
 import { AdministrationScreenService } from '@cloudbeaver/core-administration';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, injectable, type IServiceProvider } from '@cloudbeaver/core-di';
+import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { EAdminPermission, PermissionsService } from '@cloudbeaver/core-root';
 import { ScreenService } from '@cloudbeaver/core-routing';
 import { MenuBaseItem, menuExtractItems, MenuService } from '@cloudbeaver/core-view';
@@ -17,7 +18,11 @@ import { TOP_NAV_BAR_SETTINGS_MENU } from '@cloudbeaver/plugin-settings-menu';
 
 import { AdministrationTopAppBarService } from './AdministrationScreen/AdministrationTopAppBar/AdministrationTopAppBarService.js';
 import { ServerConfigurationConfigurationService } from './ConfigurationWizard/ServerConfiguration/ServerConfigurationConfigurationService.js';
-import { ServerConfigurationFormService } from './ConfigurationWizard/ServerConfiguration/ServerConfigurationFormService.js';
+import {
+  ServerConfigurationFormService,
+  type ServerConfigurationFormProps,
+} from './ConfigurationWizard/ServerConfiguration/ServerConfigurationFormService.js';
+import { ServerConfigurationService } from './ConfigurationWizard/ServerConfiguration/ServerConfigurationService.js';
 
 const AdministrationMenu = lazy(() => import('./AdministrationMenu/AdministrationMenu.js').then(m => ({ default: m.AdministrationMenu })));
 const AdministrationTopAppBarHeader = lazy(() =>
@@ -25,42 +30,6 @@ const AdministrationTopAppBarHeader = lazy(() =>
 );
 
 const AppStateMenu = lazy(() => import('@cloudbeaver/plugin-top-app-bar').then(m => ({ default: m.AppStateMenu })));
-
-const ServerConfigurationInfoPanel = importLazyComponent(() =>
-  import('./ConfigurationWizard/ServerConfiguration/ServerConfigurationInfoPanel.js').then(m => m.ServerConfigurationInfoPanel),
-);
-
-const ServerConfigurationSecurityPanel = importLazyComponent(() =>
-  import('./ConfigurationWizard/ServerConfiguration/ServerConfigurationSecurityPanel.js').then(m => m.ServerConfigurationSecurityPanel),
-);
-
-const ServerConfigurationDriversPanel = importLazyComponent(() =>
-  import('./ConfigurationWizard/ServerConfiguration/ServerConfigurationDriversPanel.js').then(m => m.ServerConfigurationDriversPanel),
-);
-
-const ServerConfigurationConnectionFeatures = importLazyComponent(() =>
-  import('./ConfigurationWizard/ServerConfiguration/Features/ServerConfigurationConnectionFeatures.js').then(
-    m => m.ServerConfigurationConnectionFeatures,
-  ),
-);
-
-const ServerConfigurationConnectionsSection = importLazyComponent(() =>
-  import('./ConfigurationWizard/ServerConfiguration/Features/ServerConfigurationConnectionsSection.js').then(
-    m => m.ServerConfigurationConnectionsSection,
-  ),
-);
-
-const ServerConfigurationWorkspaceSection = importLazyComponent(() =>
-  import('./ConfigurationWizard/ServerConfiguration/Features/ServerConfigurationWorkspaceSection.js').then(
-    m => m.ServerConfigurationWorkspaceSection,
-  ),
-);
-
-const ServerConfigurationUngroupedFeatures = importLazyComponent(() =>
-  import('./ConfigurationWizard/ServerConfiguration/Features/ServerConfigurationUngroupedFeatures.js').then(
-    m => m.ServerConfigurationUngroupedFeatures,
-  ),
-);
 
 @injectable(() => [
   PermissionsService,
@@ -70,6 +39,8 @@ const ServerConfigurationUngroupedFeatures = importLazyComponent(() =>
   MenuService,
   ServerConfigurationFormService,
   ServerConfigurationConfigurationService,
+  ServerConfigurationService,
+  CommonDialogService,
 ])
 export class PluginBootstrap extends Bootstrap {
   constructor(
@@ -80,11 +51,41 @@ export class PluginBootstrap extends Bootstrap {
     private readonly menuService: MenuService,
     private readonly serverConfigurationFormService: ServerConfigurationFormService,
     private readonly serverConfigurationConfigurationService: ServerConfigurationConfigurationService,
+    private readonly serverConfigurationService: ServerConfigurationService,
+    private readonly commonDialogService: CommonDialogService,
   ) {
     super();
   }
 
   override register(): void {
+    this.registerWithHeaderProvider();
+  }
+
+  registerWithHeaderProvider(provider?: IServiceProvider): void {
+    const ServerConfigurationInfoPanel = importLazyComponent(() =>
+      import('./ConfigurationWizard/ServerConfiguration/ServerConfigurationInfoPanel.js').then(
+        ({ ServerConfigurationInfoPanel }) =>
+          (props: ServerConfigurationFormProps) =>
+            createElement(ServerConfigurationInfoPanel, { ...props, container: this.serverConfigurationService.serverInfoContainer }),
+      ),
+    );
+
+    const ServerConfigurationSecurityPanel = importLazyComponent(() =>
+      import('./ConfigurationWizard/ServerConfiguration/ServerConfigurationSecurityPanel.js').then(
+        ({ ServerConfigurationSecurityPanel }) =>
+          (props: ServerConfigurationFormProps) =>
+            createElement(ServerConfigurationSecurityPanel, { ...props, container: this.serverConfigurationService.securitySettingsContainer }),
+      ),
+    );
+
+    const ServerConfigurationDriversPanel = importLazyComponent(() =>
+      import('./ConfigurationWizard/ServerConfiguration/ServerConfigurationDriversPanel.js').then(
+        ({ ServerConfigurationDriversPanel }) =>
+          (props: ServerConfigurationFormProps) =>
+            createElement(ServerConfigurationDriversPanel, { ...props, dialogs: this.commonDialogService }),
+      ),
+    );
+
     this.serverConfigurationFormService.parts.add({
       key: 'info',
       name: 'administration_configuration_wizard_configuration_server_info',
@@ -108,14 +109,16 @@ export class PluginBootstrap extends Bootstrap {
 
     this.serverConfigurationConfigurationService.register();
 
-    this.serverConfigurationConfigurationService.settingsContainer.add(ServerConfigurationConnectionsSection, 0);
-    this.serverConfigurationConfigurationService.settingsContainer.add(ServerConfigurationWorkspaceSection, 3);
-    this.serverConfigurationConfigurationService.settingsContainer.add(ServerConfigurationUngroupedFeatures, 4);
-
-    this.serverConfigurationConfigurationService.connectionsContainer.add(ServerConfigurationConnectionFeatures, 0);
+    const Header = provider
+      ? importLazyComponent(() =>
+          import('./AdministrationScreen/AdministrationTopAppBar/bindAdministrationTopAppBarHeader.js').then(m =>
+            m.bindAdministrationTopAppBarHeader(provider, this.screenService),
+          ),
+        )
+      : AdministrationTopAppBarHeader;
 
     this.administrationTopAppBarService.placeholder.add(AdministrationMenu, 0);
-    this.administrationTopAppBarService.placeholder.add(AdministrationTopAppBarHeader, 0);
+    this.administrationTopAppBarService.placeholder.add(Header, 0);
     this.administrationTopAppBarService.placeholder.add(AppStateMenu);
 
     const ADMINISTRATION_MENU_OPEN = new MenuBaseItem(

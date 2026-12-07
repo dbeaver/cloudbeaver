@@ -24,6 +24,7 @@ interface ISettingsSourcesLayer {
 
 export class SettingsResolverSource implements ISettingsResolverSource {
   readonly onChange: ISyncExecutor<ISettingChangeData>;
+  readonly onResolversChange: ISyncExecutor = new SyncExecutor();
   protected get sources(): SettingsSourceUnion[] {
     return [...this.layers, ...this.resolvers.map(r => r.layers).flat()]
       .slice()
@@ -53,6 +54,11 @@ export class SettingsResolverSource implements ISettingsResolverSource {
 
     for (const resolver of resolvers) {
       resolver.onChange.next(this.onChange, data => ({ ...data, value: this.getValue(data.key) }));
+      resolver.onResolversChange.next(this.onResolversChange);
+    }
+
+    if (resolvers.length > 0) {
+      this.onResolversChange.execute();
     }
 
     return this;
@@ -70,6 +76,7 @@ export class SettingsResolverSource implements ISettingsResolverSource {
     if (index !== -1) {
       layerSources.sources.splice(index, 1);
       resolver.onChange.removeNext(this.onChange);
+      this.onResolversChange.execute();
     }
   }
 
@@ -89,10 +96,19 @@ export class SettingsResolverSource implements ISettingsResolverSource {
         data => !resolver.has(data.key) || this.sources.find(r => r.has(data.key)) === resolver,
       );
     }
+
+    if (resolvers.length > 0) {
+      this.onResolversChange.execute();
+    }
   }
 
   clearResolvers(): void {
+    const changed = this.layers.length > 0;
     this.layers = [];
+
+    if (changed) {
+      this.onResolversChange.execute();
+    }
   }
 
   isOverrideDefaults(): boolean {

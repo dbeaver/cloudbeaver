@@ -10,7 +10,7 @@ import { reaction } from 'mobx';
 import { observer } from 'mobx-react-lite';
 import type { ReactNode } from 'react';
 
-import { IconOrImage, s, TextPlaceholder, useResource, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { IconOrImage, s, TextPlaceholder, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import {
   ADMINISTRATION_TABLE_DEFAULT_HEADER_HEIGHT,
   ADMINISTRATION_TABLE_DEFAULT_NAME_COLUMN_WIDTH,
@@ -20,7 +20,7 @@ import {
   AdministrationTableStyles,
   type IAdministrationTableColumn,
 } from '@cloudbeaver/core-administration';
-import { AiEnginesResource } from '@cloudbeaver/plugin-ai';
+import { useAIEngines } from '@cloudbeaver/plugin-ai';
 import { DataGrid, TableRowSelect, useCellCopy, useCreateGridReactiveValue } from '@cloudbeaver/plugin-data-grid';
 
 import type { AIProfile } from './AIProfilesResource.js';
@@ -76,7 +76,7 @@ export const AIProfilesTable = observer<IAIProfilesTableProps>(function AIProfil
   const translate = useTranslate();
   const styles = useS(AdministrationTableStyles);
   const cellCopy = useCellCopy();
-  const enginesLoader = useResource(AIProfilesTable, AiEnginesResource, undefined);
+  const engines = useAIEngines().data;
   const selectable = !!isProfileSelectable;
   const columns: TableColumn[] = [
     ...(selectable ? [SELECT_COLUMN] : []),
@@ -121,7 +121,7 @@ export const AIProfilesTable = observer<IAIProfilesTableProps>(function AIProfil
     }
 
     if (column.key === ENGINE_COLUMN.key) {
-      const engine = enginesLoader.data.find(engine => engine.id === profile.engineId);
+      const engine = engines.find(engine => engine.id === profile.engineId);
       const title = engine?.name ?? profile.engineId;
 
       return (
@@ -138,7 +138,7 @@ export const AIProfilesTable = observer<IAIProfilesTableProps>(function AIProfil
   const cell = useCreateGridReactiveValue(getCell, (onValueChange, rowIdx, colIdx) => reaction(() => getCell(rowIdx, colIdx), onValueChange), [
     profiles,
     columns,
-    enginesLoader.data,
+    engines,
     additionalColumns,
     selectionDisabled,
     isProfileSelectable,

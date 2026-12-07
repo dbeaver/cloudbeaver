@@ -7,17 +7,17 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { Translate, useResource } from '@cloudbeaver/core-blocks';
+import { Translate } from '@cloudbeaver/core-blocks';
 import { Tab, type TabContainerTabComponent, TabIcon, TabTitle } from '@cloudbeaver/core-ui';
 
 import type { IConnectionFormProps } from '../IConnectionFormState.js';
-import { ConnectionInfoOriginResource } from '@cloudbeaver/core-connections';
+import { useConnectionOrigin } from '@cloudbeaver/core-connections';
 import { getConnectionFormOptionsPart } from '../Options/getConnectionFormOptionsPart.js';
 export const OriginInfoTab: TabContainerTabComponent<IConnectionFormProps> = observer(function OriginInfoTab({ formState, ...rest }) {
   const optionsPart = getConnectionFormOptionsPart(formState);
-  const connectionInfoOriginResource = useResource(OriginInfoTab, ConnectionInfoOriginResource, optionsPart.connectionKey);
+  const origin = useConnectionOrigin(optionsPart.connectionKey)?.origin;
 
-  const title = connectionInfoOriginResource.data?.origin?.displayName || 'Origin';
+  const title = origin?.displayName || 'Origin';
 
   return (
     <Tab {...rest} title={title}>

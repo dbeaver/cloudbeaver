@@ -6,19 +6,42 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import {
+  Bootstrap,
+  ModuleRegistry,
+  proxy,
+  type IServiceProvider,
+  type RegisterAfterBootstrap,
+  type RegisterBootstrapSlot,
+} from '@cloudbeaver/core-di';
 
-import { AiEnginesResource } from './AiEnginesResource.js';
+import { AIEngineCatalogAccess } from './AIEngineCatalogAccess.js';
 import { AISettingsResource } from './AISettingsResource.js';
+
+class AISettingsBootstrap extends Bootstrap {
+  constructor(private readonly aiSettingsResource: AISettingsResource) {
+    super();
+  }
+
+  override register(): void {
+    this.aiSettingsResource.observe();
+  }
+}
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-ai',
 
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Dependency, proxy(AiEnginesResource))
-      .addSingleton(Dependency, proxy(AISettingsResource))
-      .addSingleton(AiEnginesResource)
-      .addSingleton(AISettingsResource);
+  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
+    const createAISettingsBootstrap = (provider: IServiceProvider) => new AISettingsBootstrap(provider.getService(AISettingsResource));
+
+    if (registerBootstrapSlot) {
+      serviceCollection.addSingleton(AISettingsBootstrap, createAISettingsBootstrap);
+      registerBootstrapSlot(provider => provider.getService(AIEngineCatalogAccess));
+      registerBootstrapSlot(provider => provider.getService(AISettingsBootstrap));
+    } else {
+      serviceCollection.addSingleton(Bootstrap, proxy(AIEngineCatalogAccess)).addSingleton(Bootstrap, createAISettingsBootstrap);
+    }
+
+    serviceCollection.addSingleton(AIEngineCatalogAccess).addSingleton(AISettingsResource);
   },
 });

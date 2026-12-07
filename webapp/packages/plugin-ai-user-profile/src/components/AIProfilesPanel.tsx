@@ -7,21 +7,20 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { ColoredContainer, Container, Group, TextPlaceholder, ToolsAction, ToolsPanel, useResource, useTranslate } from '@cloudbeaver/core-blocks';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
+import { ColoredContainer, Container, Group, TextPlaceholder, ToolsAction, ToolsPanel, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { AiEnginesResource } from '@cloudbeaver/plugin-ai';
-import { type AIProfile, AIProfilesResource } from '@cloudbeaver/plugin-ai-profiles';
+import { useAIEngines } from '@cloudbeaver/plugin-ai';
+import { useAIProfiles } from '@cloudbeaver/plugin-ai-profiles';
 
 import { AIUserProfilesTable } from './AIUserProfilesTable.js';
 
 export const AIProfilesPanel = observer(function AIProfilesPanel() {
   const translate = useTranslate();
   const notificationService = useService(NotificationService);
-  const profilesLoader = useResource(AIProfilesPanel, AIProfilesResource, CachedMapAllKey);
-  const enginesLoader = useResource(AIProfilesPanel, AiEnginesResource, undefined);
-  const profiles = profilesLoader.data.filter((profile): profile is AIProfile => profile !== undefined && !profile.global);
+  const profilesLoader = useAIProfiles();
+  const enginesLoader = useAIEngines();
+  const profiles = profilesLoader.data.filter(profile => !profile.global);
 
   async function refresh(): Promise<void> {
     try {

@@ -13,47 +13,55 @@ import {
   AdministrationPageTitle,
   type AdministrationItemContentProps,
 } from '@cloudbeaver/core-administration';
-import { s, useResource, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { ExceptionMessage, Loader, s, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import type { TabContainerPanelComponent } from '@cloudbeaver/core-ui';
-import { VersionResource, VersionService } from '@cloudbeaver/core-version';
+import { useReleaseCatalog } from '@cloudbeaver/core-version';
 import { VersionUpdateService } from '@cloudbeaver/core-version-update';
 
 import { VersionChecker } from './VersionChecker.js';
 import { VersionSelector } from './VersionSelector.js';
 import styles from './VersionUpdate.module.css';
 
-export const VersionUpdate: TabContainerPanelComponent<AdministrationItemContentProps> = observer(function VersionUpdate() {
-  const translate = useTranslate();
-  const style = useS(styles);
-  const versionService = useService(VersionService);
-  const versionUpdateService = useService(VersionUpdateService);
-  const versionResource = useResource(VersionUpdate, VersionResource, CachedMapAllKey, {
-    silent: true,
+export function createVersionUpdate(
+  useVersionUpdate: () => Pick<VersionUpdateService, 'generalInstructionsGetter' | 'eligibleVersions' | 'instructionLink'>,
+  Checker: typeof VersionChecker = VersionChecker,
+  Selector: typeof VersionSelector = VersionSelector,
+  useTranslation: typeof useTranslate = useTranslate,
+  useStyles: (styleSource: typeof styles) => typeof styles = useS,
+): TabContainerPanelComponent<AdministrationItemContentProps> {
+  return observer(function VersionUpdate() {
+    const translate = useTranslation();
+    const style = useStyles(styles);
+    const versionUpdateService = useVersionUpdate();
+    const { catalog, loading, error, retry } = useReleaseCatalog();
+
+    const GeneralInstructions = versionUpdateService.generalInstructionsGetter?.();
+    const versions = catalog ? versionUpdateService.eligibleVersions(catalog.versions) : [];
+
+    return (
+      <>
+        <AdministrationPageHeader>
+          <AdministrationPageTitle docLink={versionUpdateService.instructionLink ?? undefined}>
+            {translate('plugin_version_update_administration_tab_title')}
+          </AdministrationPageTitle>
+        </AdministrationPageHeader>
+        <AdministrationPageContent>
+          <div className={s(style, { content: true })}>
+            {loading && <Loader inline />}
+            {error && <ExceptionMessage exception={error} inline onRetry={retry} />}
+            {catalog && <Checker latest={catalog.latest} />}
+            {versions.length > 0 && (
+              <>
+                {GeneralInstructions && <GeneralInstructions />}
+                <Selector versions={versions} latest={catalog?.latest?.number} />
+              </>
+            )}
+          </div>
+        </AdministrationPageContent>
+      </>
+    );
   });
+}
 
-  const GeneralInstructions = versionUpdateService.generalInstructionsGetter?.();
-  const versions = versionResource.resource.values.filter(v => versionService.greaterOrEqual(v.number, versionService.current));
-
-  return (
-    <>
-      <AdministrationPageHeader>
-        <AdministrationPageTitle docLink={versionUpdateService.instructionLink ?? undefined}>
-          {translate('plugin_version_update_administration_tab_title')}
-        </AdministrationPageTitle>
-      </AdministrationPageHeader>
-      <AdministrationPageContent>
-        <div className={s(style, { content: true })}>
-          <VersionChecker />
-          {versions.length > 0 && (
-            <>
-              {GeneralInstructions && <GeneralInstructions />}
-              <VersionSelector versions={versions} />
-            </>
-          )}
-        </div>
-      </AdministrationPageContent>
-    </>
-  );
-});
+export const VersionUpdate = createVersionUpdate(() => useService(VersionUpdateService));

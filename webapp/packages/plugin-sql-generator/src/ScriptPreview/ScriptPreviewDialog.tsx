@@ -16,11 +16,10 @@ import {
   Fill,
   s,
   useClipboard,
-  useResource,
   useS,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
-import { ConnectionDialectResource, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
+import { type IConnectionInfoParams, useConnectionDialect } from '@cloudbeaver/core-connections';
 import type { DialogComponentProps } from '@cloudbeaver/core-dialogs';
 import { useCodemirrorExtensions } from '@cloudbeaver/plugin-codemirror6';
 import { SQLCodeEditor, useSqlDialectExtension } from '@cloudbeaver/plugin-sql-editor-codemirror';
@@ -38,8 +37,8 @@ export const ScriptPreviewDialog = observer<DialogComponentProps<Payload>>(funct
   const copy = useClipboard();
   const styles = useS(style);
 
-  const dialect = useResource(ScriptPreviewDialog, ConnectionDialectResource, payload.connectionKey);
-  const sqlDialect = useSqlDialectExtension(dialect.data);
+  const dialect = useConnectionDialect(payload.connectionKey);
+  const sqlDialect = useSqlDialectExtension(dialect);
   const extensions = useCodemirrorExtensions();
 
   if (sqlDialect) {

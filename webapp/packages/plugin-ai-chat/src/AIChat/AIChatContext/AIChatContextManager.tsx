@@ -9,17 +9,16 @@
 import type { ReactElement } from 'react';
 import { observer } from 'mobx-react-lite';
 
-import { isNotNullDefined } from '@dbeaver/js-helpers';
-import { Combobox, useResource, useTranslate } from '@cloudbeaver/core-blocks';
+import { Combobox, useTranslate } from '@cloudbeaver/core-blocks';
 import {
   compareConnectionsInfo,
-  ConnectionInfoActiveProjectKey,
-  ConnectionInfoResource,
   createConnectionParam,
-  DBDriverResource,
+  useActiveProjectConnections,
+  useDriverCatalogListForSession,
+  useRequiredDriverCatalogListForSession,
 } from '@cloudbeaver/core-connections';
 import { useService } from '@cloudbeaver/core-di';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
+import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 
 import { AIChatContextService } from './AIChatContextService.js';
 import { AIChatContextManagerConnectionIcon } from './AIChatContextManagerConnectionIcon.js';
@@ -39,11 +38,13 @@ interface Props {
 export const AIChatContextManager = observer<Props>(function AIChatContextManager({ disabled }) {
   const translate = useTranslate();
   const aiChatContextService = useService(AIChatContextService);
-  const dbDriverResource = useResource(AIChatContextManager, DBDriverResource, CachedMapAllKey);
-  const connectionInfoResource = useResource(AIChatContextManager, ConnectionInfoResource, ConnectionInfoActiveProjectKey);
+  const session = useEffectSession();
+  useDriverCatalogListForSession(session);
+  const { connections: rows, loaded } = useActiveProjectConnections();
+  const drivers = useRequiredDriverCatalogListForSession(rows.length > 0 ? session : null);
 
   const items: IItem[] = [{ id: NO_CONTEXT_ID, label: translate('plugin_ai_chat_no_context'), icon: '/icons/database_sm.svg' }];
-  const connections = connectionInfoResource.data.filter(isNotNullDefined).sort((a, b) => {
+  const connections = rows.slice().sort((a, b) => {
     if (a.connected === b.connected) {
       return compareConnectionsInfo(a, b);
     }
@@ -52,7 +53,7 @@ export const AIChatContextManager = observer<Props>(function AIChatContextManage
   });
 
   for (const connection of connections) {
-    const driver = dbDriverResource.data.find(d => d?.id === connection.driverId);
+    const driver = drivers.find(driver => driver.id === connection.driverId);
 
     items.push({
       id: connection.id,
@@ -67,7 +68,7 @@ export const AIChatContextManager = observer<Props>(function AIChatContextManage
     if (contextId === NO_CONTEXT_ID) {
       aiChatContextService.setContext(null);
     } else {
-      const connection = connectionInfoResource.data.find(c => c?.id === contextId);
+      const connection = rows.find(c => c.id === contextId);
 
       if (connection) {
         aiChatContextService.setContext({ connectionKey: createConnectionParam(connection) });
@@ -80,7 +81,7 @@ export const AIChatContextManager = observer<Props>(function AIChatContextManage
       <Combobox
         value={value}
         items={items}
-        disabled={disabled}
+        disabled={disabled || !loaded}
         keySelector={v => v.id}
         valueSelector={v => v.label}
         titleSelector={v => v.label}

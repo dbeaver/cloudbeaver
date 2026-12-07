@@ -179,7 +179,11 @@ export class DocumentEditAction<
   }
 
   override dispose(): void {
-    this.clear();
+    try {
+      this.clear();
+    } finally {
+      super.dispose();
+    }
   }
 
   fillBatch(batch: AsyncUpdateResultsDataBatchMutationVariables): void {

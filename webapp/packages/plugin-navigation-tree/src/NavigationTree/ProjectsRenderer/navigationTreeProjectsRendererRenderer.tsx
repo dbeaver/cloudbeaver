@@ -8,14 +8,14 @@
 import { observer } from 'mobx-react-lite';
 import { useContext } from 'react';
 
-import { getComputed, s, SContext, type StyleRegistry, Translate, TreeNodeNestedMessage, useS } from '@cloudbeaver/core-blocks';
-import { isProjectNode, type NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
+import { s, SContext, type StyleRegistry, Translate, TreeNodeNestedMessage, useS } from '@cloudbeaver/core-blocks';
+import { isProjectNode, type NavNode } from '@cloudbeaver/core-navigation-tree';
 
 import { NavigationNodeControlRendererStyles, NavigationNodeNestedStyles } from '../../index.js';
 import { useNode } from '../../NodesManager/useNode.js';
 import { ElementsTreeContext } from '../ElementsTree/ElementsTreeContext.js';
 import type { NavigationNodeRendererComponent } from '../ElementsTree/NavigationNodeComponent.js';
-import { isDraggingInsideProject } from '../ElementsTree/NavigationTreeNode/isDraggingInsideProject.js';
+import { useIsDraggingInsideProject } from '../ElementsTree/NavigationTreeNode/isDraggingInsideProject.js';
 import { NavigationNodeRendererLoader } from '../ElementsTree/NavigationTreeNode/NavigationNodeRendererLoader.js';
 import type { IElementsTreeCustomRenderer } from '../ElementsTree/useElementsTree.js';
 import { NavigationNodeProjectControl } from './NavigationNodeProjectControl.js';
@@ -38,9 +38,9 @@ const registry: StyleRegistry = [
   ],
 ];
 
-export function navigationTreeProjectsRendererRenderer(navNodeInfoResource: NavNodeInfoResource): IElementsTreeCustomRenderer {
+export function navigationTreeProjectsRendererRenderer(getNode: (id: string) => NavNode | undefined): IElementsTreeCustomRenderer {
   return {
-    matches: nodeId => isProjectNode(navNodeInfoResource.get(nodeId)),
+    matches: nodeId => isProjectNode(getNode(nodeId)),
     Component: ProjectRenderer,
   };
 }
@@ -58,13 +58,7 @@ const ProjectRenderer: NavigationNodeRendererComponent = observer(function Proje
 
   const { node } = useNode(nodeId);
 
-  const isDragging = getComputed(() => {
-    if (!node?.projectId || !elementsTreeContext?.tree.activeDnDData) {
-      return false;
-    }
-
-    return isDraggingInsideProject(node.projectId, elementsTreeContext.tree.activeDnDData);
-  });
+  const isDragging = useIsDraggingInsideProject(node?.projectId, elementsTreeContext?.tree);
 
   const hideProjects = elementsTreeContext?.tree.settings?.projects === false && !isDragging;
 

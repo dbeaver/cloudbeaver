@@ -97,11 +97,13 @@ export const RenderField = observer<RenderFieldProps>(function RenderField({
   const required = isRequired && !readonly;
   const value = getObjectPropertyValue(property);
   const defaultValue = getObjectPropertyDefaultValue(property);
-  const hint = property.hint === property.displayName ? undefined : property.hint;
+  const description = property.description ?? undefined;
+  const displayName = property.displayName ?? undefined;
+  const hint = property.hint === property.displayName ? undefined : (property.hint ?? undefined);
 
   if (controlType === 'link') {
     return (
-      <FormFieldDescription label={property.displayName} className={className}>
+      <FormFieldDescription label={displayName} className={className}>
         <Link href={state?.[property.id!] ?? value} target="_blank" rel="noopener noreferrer">
           {property.description}
         </Link>
@@ -110,12 +112,12 @@ export const RenderField = observer<RenderFieldProps>(function RenderField({
   }
 
   if (!editable) {
-    if (autoHide && !isControlPresented(property.id, state)) {
+    if (autoHide && !isControlPresented(property.id ?? undefined, state)) {
       return null;
     }
 
     return (
-      <FormFieldDescription title={property.description} label={property.displayName} className={className}>
+      <FormFieldDescription title={description} label={displayName} className={className}>
         {state?.[property.id!] ?? value}
       </FormFieldDescription>
     );
@@ -126,11 +128,11 @@ export const RenderField = observer<RenderFieldProps>(function RenderField({
       return (
         <FieldCheckbox
           required={required}
-          id={property.id}
+          id={property.id ?? undefined}
           name={property.id!}
           state={state}
           defaultChecked={defaultValue}
-          title={property.description}
+          title={description}
           disabled={disabled || readonly}
           className={className}
           groupGap
@@ -142,11 +144,11 @@ export const RenderField = observer<RenderFieldProps>(function RenderField({
 
     return (
       <FieldCheckbox
-        id={property.id}
+        id={property.id ?? undefined}
         name={property.id!}
         checked={value}
         defaultChecked={defaultValue}
-        title={property.description}
+        title={description}
         disabled={disabled || readonly}
         className={className}
         groupGap
@@ -164,7 +166,7 @@ export const RenderField = observer<RenderFieldProps>(function RenderField({
       return SAVED_VALUE_INDICATOR;
     }
 
-    return passwordSavedMessage || property.description;
+    return passwordSavedMessage || description;
   }
 
   const placeholder = getPlaceholder();
@@ -182,10 +184,10 @@ export const RenderField = observer<RenderFieldProps>(function RenderField({
           valueSelector={getObjectPropertyOptionName}
           titleSelector={getObjectPropertyOptionName}
           placeholder={placeholder}
-          title={property.description}
+          title={description}
           disabled={disabled}
           readOnly={readonly}
-          description={property.hint}
+          description={property.hint ?? undefined}
           className={className}
           allowCustomValue
           onChange={value => {
@@ -209,10 +211,10 @@ export const RenderField = observer<RenderFieldProps>(function RenderField({
           titleSelector={getObjectPropertyOptionName}
           defaultValue={defaultValue}
           placeholder={placeholder}
-          title={property.description}
+          title={description}
           disabled={disabled}
           readOnly={readonly}
-          description={property.hint}
+          description={property.hint ?? undefined}
           className={className}
           portal
         >
@@ -231,7 +233,7 @@ export const RenderField = observer<RenderFieldProps>(function RenderField({
         titleSelector={getObjectPropertyOptionName}
         defaultValue={defaultValue}
         placeholder={placeholder}
-        title={property.description}
+        title={description}
         disabled={disabled}
         readOnly={readonly}
         description={hint}
@@ -264,7 +266,7 @@ export const RenderField = observer<RenderFieldProps>(function RenderField({
         <Textarea
           required={required}
           title={state[property.id]}
-          labelTooltip={property.description || property.displayName}
+          labelTooltip={description || displayName}
           placeholder={placeholder}
           name={property.id}
           state={state}
@@ -294,8 +296,8 @@ export const RenderField = observer<RenderFieldProps>(function RenderField({
     return (
       <InputFileTextContent
         required={required}
-        tooltip={property.description}
-        labelTooltip={property.displayName || property.description}
+        tooltip={description}
+        labelTooltip={displayName || description}
         name={property.id!}
         state={state}
         disabled={disabled}
@@ -314,7 +316,7 @@ export const RenderField = observer<RenderFieldProps>(function RenderField({
         <Textarea
           required={required}
           title={state[property.id!]}
-          labelTooltip={property.description || property.displayName}
+          labelTooltip={description || displayName}
           placeholder={placeholder}
           name={property.id!}
           state={state}
@@ -331,7 +333,7 @@ export const RenderField = observer<RenderFieldProps>(function RenderField({
       <Textarea
         required={required}
         title={value}
-        labelTooltip={property.description || property.displayName}
+        labelTooltip={description || displayName}
         placeholder={placeholder}
         name={property.id!}
         value={value}
@@ -348,10 +350,10 @@ export const RenderField = observer<RenderFieldProps>(function RenderField({
       <InputField
         required={required}
         type={type}
-        min={property.constraints?.min}
-        max={property.constraints?.max}
-        title={isPassword ? property.description || property.displayName : undefined}
-        labelTooltip={property.description || property.displayName}
+        min={property.constraints?.min ?? undefined}
+        max={property.constraints?.max ?? undefined}
+        title={isPassword ? description || displayName : undefined}
+        labelTooltip={description || displayName}
         name={property.id!}
         state={state}
         defaultState={defaultState || { [property.id!]: defaultValue }}
@@ -373,10 +375,10 @@ export const RenderField = observer<RenderFieldProps>(function RenderField({
     <InputField
       required={required}
       type={type}
-      min={property.constraints?.min}
-      max={property.constraints?.max}
-      title={isPassword ? property.description || property.displayName : undefined}
-      labelTooltip={property.description || property.displayName}
+      min={property.constraints?.min ?? undefined}
+      max={property.constraints?.max ?? undefined}
+      title={isPassword ? description || displayName : undefined}
+      labelTooltip={description || displayName}
       name={property.id!}
       value={value}
       defaultValue={defaultValue}

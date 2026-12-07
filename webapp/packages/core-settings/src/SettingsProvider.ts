@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -13,6 +13,8 @@ import type { IEditableSettingsSource } from './IEditableSettingsSource.js';
 
 export class SettingsProvider<TSchema extends schema.ZodObject = any> implements IEditableSettingsSource {
   readonly onChange: ISyncExecutor<ISettingChangeData<keyof schema.infer<TSchema>>>;
+  private disposed = false;
+
   constructor(
     protected readonly source: IEditableSettingsSource,
     readonly schema: TSchema,
@@ -21,8 +23,13 @@ export class SettingsProvider<TSchema extends schema.ZodObject = any> implements
     source.onChange.next(
       this.onChange,
       data => data,
-      data => data.key in this.schema.shape,
+      data => !this.disposed && data.key in this.schema.shape,
     );
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.source.onChange.removeNext(this.onChange);
   }
 
   isReadOnly<TKey extends keyof schema.infer<TSchema>>(key: TKey): boolean {

@@ -8,40 +8,26 @@
 import { observer } from 'mobx-react-lite';
 
 import { AdministrationPageContent, AdministrationPageHeader, AdministrationPageTitle } from '@cloudbeaver/core-administration';
-import {
-  Alert,
-  Button,
-  Select,
-  Form,
-  StatusMessage,
-  Text,
-  useAutoLoad,
-  useForm,
-  useResource,
-  useTranslate,
-  Combobox,
-} from '@cloudbeaver/core-blocks';
+import { Alert, Button, Select, Form, StatusMessage, Text, useAutoLoad, useForm, useTranslate, Combobox } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import { ENotificationType, NotificationService } from '@cloudbeaver/core-events';
-import { AIProfilesResource, compareAIProfiles } from '@cloudbeaver/plugin-ai-profiles';
+import { compareAIProfiles, useAIProfiles } from '@cloudbeaver/plugin-ai-profiles';
 
 import { getAdministrationAISettingsFormInfoPart } from './AISettingsForm/getAdministrationAISettingsFormInfoPart.js';
 import { LANGUAGE_OPTIONS } from './AISettingsForm/getLanguageOptions.js';
 import type { AdministrationAISettingsFormState } from './AISettingsForm/AdministrationAISettingsFormState.js';
 import { getFirstException } from '@cloudbeaver/core-utils';
-import { isDefined } from '@dbeaver/js-helpers';
-import { AiEnginesResource } from '@cloudbeaver/plugin-ai';
+import { useAIEngines } from '@cloudbeaver/plugin-ai';
 
 export const AIAdministrationPage = observer<{
   formState: AdministrationAISettingsFormState;
 }>(function AIAdministrationPage({ formState }) {
   const translate = useTranslate();
   const notificationService = useService(NotificationService);
-  const profilesLoader = useResource(AIAdministrationPage, AIProfilesResource, CachedMapAllKey);
-  const aiEnginesResource = useResource(AIAdministrationPage, AiEnginesResource, undefined);
-  const profiles = profilesLoader.data.filter(isDefined).sort(compareAIProfiles);
+  const profilesLoader = useAIProfiles();
+  const enginesLoader = useAIEngines();
+  const profiles = profilesLoader.data.toSorted(compareAIProfiles);
 
   const settingsInfoPart = getAdministrationAISettingsFormInfoPart(formState);
   const exception = getFirstException(formState.exception);
@@ -100,7 +86,7 @@ export const AIAdministrationPage = observer<{
             name="defaultConfiguration"
             description={translate('plugin_ai_administration_default_profile_description')}
             disabled={!profiles.length}
-            iconSelector={value => aiEnginesResource.data.find(e => e.id === value.engineId)?.icon}
+            iconSelector={value => enginesLoader.data.find(e => e.id === value.engineId)?.icon}
           >
             {translate('plugin_ai_administration_default_profile_label')}
           </Select>

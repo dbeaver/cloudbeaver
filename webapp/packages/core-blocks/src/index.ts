@@ -38,6 +38,7 @@ export * from './AppRefreshButton.js';
 export * from './useLazyImport.js';
 export * from './DisplayError.js';
 export * from './ErrorBoundary.js';
+export { ErrorContext } from './ErrorContext.js';
 export * from './Icon.js';
 export * from './useHotkeys.js';
 export * from './useSync.js';
@@ -56,6 +57,7 @@ export * from './Loader/Loader.js';
 export * from './Loader/useAutoLoad.js';
 
 export * from './localization/Translate.js';
+export { type LanguageSelectionSource, TranslationRenderContext } from './localization/TranslationRenderContext.js';
 export * from './localization/useTranslate.js';
 
 export * from './ConnectionImageWithMask/ConnectionImageWithMask.js';
@@ -78,7 +80,7 @@ export * from './Overlay/OverlayHeaderTitle.js';
 export * from './Overlay/OverlayMessage.js';
 
 export * from './Placeholder/Placeholder.js';
-export * from './Placeholder/usePlaceholder.js';
+export { usePlaceholder } from './Placeholder/usePlaceholder.js';
 export * from './Placeholder/PlaceholderContainer.js';
 
 export * from './PropertiesTable/PropertiesTable.js';
@@ -230,6 +232,7 @@ export * from './useFocus.js';
 export * from './useFormValidator.js';
 export * from './ResourcesHooks/useOffsetPagination.js';
 export * from './ResourcesHooks/useResource.js';
+export { useResourceTracker } from './ResourcesHooks/useResourceTracker.js';
 export * from './useMouse.js';
 export * from './useObjectRef.js';
 export * from './useObservableRef.js';
@@ -240,6 +243,7 @@ export * from './useStateDelay.js';
 export * from './useErrorDetails.js';
 export * from './useActivationDelay.js';
 export * from './useAdministrationSettings.js';
+export * from './useServerConfig.js';
 export * from './useInterval.js';
 export * from './useSuspense.js';
 export * from './BlocksLocaleService.js';
@@ -272,3 +276,6 @@ export * from './SAVED_VALUE_INDICATOR.js';
 export * from './FormControls/Field.js';
 export * from './FormControls/FieldLabel.js';
 export * from './FormControls/FieldDescription.js';
+export * from './Authentication/usePublicAuthProviders.js';
+export * from './Authentication/useAdminRoleList.js';
+export * from './Authentication/useActiveUser.js';

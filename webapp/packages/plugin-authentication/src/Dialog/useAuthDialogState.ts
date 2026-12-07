@@ -9,19 +9,12 @@ import { action, computed, observable, untracked } from 'mobx';
 import { useEffect } from 'react';
 
 import { AdministrationScreenService } from '@cloudbeaver/core-administration';
-import {
-  AuthInfoService,
-  type AuthProvider,
-  type AuthProviderConfiguration,
-  AuthProvidersResource,
-  type IAuthCredentials,
-} from '@cloudbeaver/core-authentication';
-import { ConfirmationDialog, useObservableRef, useResource } from '@cloudbeaver/core-blocks';
+import { AuthInfoService, type AuthProvider, type AuthProviderConfiguration, type IAuthCredentials } from '@cloudbeaver/core-authentication';
+import { ConfirmationDialog, useEnabledAuthProviderIds, useObservableRef, usePublicAuthProviders } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService, UIError } from '@cloudbeaver/core-events';
 import type { ITask } from '@cloudbeaver/core-executor';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import { EServerErrorCode, GQLError, type UserInfo } from '@cloudbeaver/core-sdk';
 import { errorOf, isArraysEqual } from '@cloudbeaver/core-utils';
 
@@ -35,6 +28,7 @@ interface IData {
   destroyed: boolean;
   configure: boolean;
   adminPageActive: boolean;
+  enabledIds: readonly string[];
   providers: AuthProvider[];
   federatedProviders: AuthProvider[];
   tabIds: string[];
@@ -57,14 +51,15 @@ interface IState {
 }
 
 export function useAuthDialogState(accessRequest: boolean, providerId: string | null, configurationId?: string): IData {
-  const authProvidersResource = useResource(useAuthDialogState, AuthProvidersResource, CachedMapAllKey);
+  const catalog = usePublicAuthProviders();
+  const enabledIds = useEnabledAuthProviderIds();
   const administrationScreenService = useService(AdministrationScreenService);
   const authInfoService = useService(AuthInfoService);
   const notificationService = useService(NotificationService);
   const commonDialogService = useService(CommonDialogService);
 
   const adminPageActive = administrationScreenService.isAdministrationPageActive;
-  const providers = authProvidersResource.data.filter(notEmptyProvider).sort(compareProviders);
+  const providers = catalog.readRows().slice().sort(compareProviders);
 
   const activeProviders = providers.filter(provider => {
     if (provider.federated || provider.trusted || provider.private || provider.authHidden) {
@@ -79,7 +74,7 @@ export function useAuthDialogState(accessRequest: boolean, providerId: string | 
       return provider.id === providerId;
     }
 
-    const active = authProvidersResource.resource.isAuthEnabled(provider.id);
+    const active = enabledIds.includes(provider.id);
 
     if (active) {
       return true;
@@ -89,11 +84,7 @@ export function useAuthDialogState(accessRequest: boolean, providerId: string | 
   });
 
   const federatedProviders = providers.filter(
-    provider =>
-      provider.federated &&
-      provider.configurable &&
-      (provider.configurations?.length || 0) > 0 &&
-      authProvidersResource.resource.isAuthEnabled(provider.id),
+    provider => provider.federated && provider.configurable && (provider.configurations?.length || 0) > 0 && enabledIds.includes(provider.id),
   );
 
   const tabIds = activeProviders
@@ -127,10 +118,10 @@ export function useAuthDialogState(accessRequest: boolean, providerId: string | 
           return;
         }
 
-        if (tabIds.includes(tabId as any)) {
+        if (tabId !== null && this.tabIds.includes(tabId)) {
           this.tabId = tabId;
         } else {
-          this.tabId = tabIds[0] ?? null;
+          this.tabId = this.tabIds[0] ?? null;
         }
 
         if (resetError) {
@@ -167,6 +158,7 @@ export function useAuthDialogState(accessRequest: boolean, providerId: string | 
     }),
     {
       tabId: observable.ref,
+      tabIds: observable.ref,
       activeProvider: observable.ref,
       activeConfiguration: observable.ref,
       credentials: observable,
@@ -194,7 +186,7 @@ export function useAuthDialogState(accessRequest: boolean, providerId: string | 
 
       get configure(): boolean {
         if (state.activeProvider) {
-          return !authProvidersResource.resource.isAuthEnabled(state.activeProvider.id);
+          return !this.enabledIds.includes(state.activeProvider.id);
         }
 
         return false;
@@ -285,10 +277,12 @@ export function useAuthDialogState(accessRequest: boolean, providerId: string | 
       tabIds: observable.ref,
       configure: computed,
       adminPageActive: observable.ref,
+      enabledIds: observable.ref,
     },
     {
       state,
       adminPageActive,
+      enabledIds,
       tabIds,
       providers: activeProviders,
       federatedProviders,
@@ -306,19 +300,35 @@ export function useAuthDialogState(accessRequest: boolean, providerId: string | 
     [],
   );
 
-  if (tabIds.length > 0 && (state.tabId === null || !tabIds.includes(state.tabId))) {
-    const provider = providers.find(provider => provider.id === providerId) || activeProviders[0] || null;
-    const configuration =
-      provider?.configurations?.find(configuration => configuration.id === configurationId) || provider?.configurations?.[0] || null;
+  if (!data.authenticating) {
+    const selected = state.activeProvider;
+    const selectedConfiguration = state.activeConfiguration;
+    const currentProvider = selected ? providers.find(provider => provider.id === selected.id) : null;
+    const currentConfiguration = selectedConfiguration
+      ? currentProvider?.configurations?.find(configuration => configuration.id === selectedConfiguration.id)
+      : null;
 
-    state.setActiveProvider(provider, configuration);
+    if (tabIds.length === 0) {
+      if (state.tabId !== null || selected) {
+        state.setActiveProvider(null, null);
+      }
+    } else if (
+      state.tabId === null ||
+      !tabIds.includes(state.tabId) ||
+      (selected && !currentProvider) ||
+      (selectedConfiguration && !currentConfiguration)
+    ) {
+      const provider = providers.find(provider => provider.id === providerId) || activeProviders[0] || null;
+      const configuration =
+        provider?.configurations?.find(configuration => configuration.id === configurationId) || provider?.configurations?.[0] || null;
+
+      state.setActiveProvider(provider, configuration);
+    } else if (currentProvider && (selected !== currentProvider || selectedConfiguration !== currentConfiguration)) {
+      state.setActiveProvider(currentProvider, currentConfiguration ?? null);
+    }
   }
 
   return data;
-}
-
-function notEmptyProvider(obj: any): obj is AuthProvider {
-  return !!obj && typeof obj === 'object';
 }
 
 function compareProviders(providerA: AuthProvider, providerB: AuthProvider): number {

@@ -5,8 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action } from 'mobx';
-
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import {
@@ -17,14 +15,12 @@ import {
   type ISyncExecutor,
   SyncExecutor,
 } from '@cloudbeaver/core-executor';
-import { resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { NavigationService } from '@cloudbeaver/core-ui';
-import { MetadataMap } from '@cloudbeaver/core-utils';
 
 import { ENodeFeature } from './ENodeFeature.js';
 import type { NavNode, NavNodeInfo } from './EntityTypes.js';
 import { EObjectFeature } from './EObjectFeature.js';
-import { NavNodeInfoResource, ROOT_NODE_PATH } from './NavNodeInfoResource.js';
+import { ROOT_NODE_PATH } from './navigationNodeLabels.js';
 import { navNodeMoveContext } from './navNodeMoveContext.js';
 import { NavTreeResource } from './NavTreeResource.js';
 import { NodeManagerUtils } from './NodeManagerUtils.js';
@@ -101,26 +97,18 @@ export interface INodeMoveData {
   moveContexts: IDataContextProvider;
 }
 
-export interface INavNodeCache {
-  canOpen: boolean;
-  canMove: boolean;
-}
-
-@injectable(() => [NavTreeResource, NavNodeInfoResource, ProjectsNavNodeService, NavigationService])
+@injectable(() => [NavTreeResource, ProjectsNavNodeService, NavigationService])
 export class NavNodeManagerService extends Bootstrap {
   readonly onCanOpen: ISyncExecutor<INodeNavigationData>;
   readonly navigator: IExecutor<INodeNavigationData>;
   readonly onMove: IExecutor<INodeMoveData>;
-  private readonly syncNodeInfoCache: MetadataMap<string, INavNodeCache>;
 
   constructor(
     readonly navTreeResource: NavTreeResource,
-    readonly navNodeInfoResource: NavNodeInfoResource,
     private readonly projectsNavNodeService: ProjectsNavNodeService,
     navigationService: NavigationService,
   ) {
     super();
-    this.syncNodeInfoCache = new MetadataMap(() => ({ canOpen: false, canMove: false }));
     this.onMove = new Executor<INodeMoveData>(null, (current, next) => current.type === next.type && current.targetNode === next.targetNode);
     this.onCanOpen = new SyncExecutor<INodeNavigationData>({
       nodeId: ROOT_NODE_PATH,
@@ -136,37 +124,26 @@ export class NavNodeManagerService extends Bootstrap {
     )
       .before(navigationService.navigationTask)
       .addHandler(this.navigateHandler.bind(this));
-
-    this.navNodeInfoResource.onItemDelete.addHandler(
-      action(key => {
-        ResourceKeyUtils.forEach(key, key => {
-          this.syncNodeInfoCache.delete(key);
-        });
-      }),
-    );
-  }
-
-  getNavNodeCache(nodeId: string): INavNodeCache {
-    return this.syncNodeInfoCache.get(nodeId);
   }
 
   async canMove(targetNode: NavNode, moveContexts: IDataContextProvider): Promise<boolean> {
+    const isCurrent = this.navTreeResource.captureBranchSession();
+
+    if (!isCurrent()) {
+      return false;
+    }
+
     const contexts = await this.onMove.execute({
       type: ENodeMoveType.CanDrop,
       targetNode,
       moveContexts,
     });
 
-    const move = contexts.getContext(navNodeMoveContext);
-
-    const cache = this.syncNodeInfoCache.get(targetNode.uri);
-    cache.canMove = move.canMove;
-
-    return move.canMove;
+    return isCurrent() && contexts.getContext(navNodeMoveContext).canMove;
   }
 
   canOpen(nodeId: string, parentId?: string, folderId?: string): boolean {
-    if (!this.navNodeInfoResource.has(nodeId)) {
+    if (!this.navTreeResource.getNode(nodeId)) {
       return false;
     }
 
@@ -176,12 +153,7 @@ export class NavNodeManagerService extends Bootstrap {
       folderId,
     });
 
-    const data = contexts.getContext(this.navigationNavNodeContext);
-
-    const cache = this.syncNodeInfoCache.get(nodeId);
-    cache.canOpen = data.canOpen;
-
-    return data.canOpen;
+    return contexts.getContext(this.navigationNavNodeContext).canOpen;
   }
 
   async navToNode(nodeId: string, parentId?: string, folderId?: string): Promise<void> {
@@ -209,18 +181,10 @@ export class NavNodeManagerService extends Bootstrap {
     }
 
     if (Array.isArray(navNodeId)) {
-      return navNodeId.map(node => this.navTreeResource.data.get(node.nodeId));
+      return navNodeId.map(node => this.navTreeResource.get(node.nodeId));
     }
 
     return this.navTreeResource.get(navNodeId.nodeId);
-  }
-
-  loadTree(navNodeId: string): Promise<string[]> {
-    return this.navTreeResource.load(navNodeId);
-  }
-
-  removeTree(path = ROOT_NODE_PATH): void {
-    this.navTreeResource.delete(path);
   }
 
   getNode(navNodeId: string): NavNode | undefined;
@@ -228,34 +192,22 @@ export class NavNodeManagerService extends Bootstrap {
   getNode(navNodeKey: NavNodeKey[]): Array<NavNode | undefined>;
   getNode(navNodeId: string | NavNodeKey | NavNodeKey[]): NavNode | undefined | Array<NavNode | undefined> {
     if (typeof navNodeId === 'string') {
-      return this.navNodeInfoResource.get(navNodeId);
+      return this.navTreeResource.getNode(navNodeId);
     }
 
     if (Array.isArray(navNodeId)) {
-      return navNodeId.map(node => this.navNodeInfoResource.get(node.nodeId));
+      return navNodeId.map(node => this.navTreeResource.getNode(node.nodeId));
     }
 
-    return this.navNodeInfoResource.get(navNodeId.nodeId);
+    return this.navTreeResource.getNode(navNodeId.nodeId);
   }
 
   async loadNode(node: NavNodeKey): Promise<NavNode>;
-  async loadNode(...nodes: NavNodeKey[]): Promise<NavNode>;
+  async loadNode(...nodes: NavNodeKey[]): Promise<NavNode | NavNode[]>;
   async loadNode(...nodes: NavNodeKey[]): Promise<NavNode | NavNode[]> {
-    const items = await this.navNodeInfoResource.load(resourceKeyList(nodes.map(n => n.nodeId)));
+    const items = await this.navTreeResource.readNodeAncestry(nodes.map(node => node.nodeId));
 
-    for (let i = 0; i < items.length; i++) {
-      items[i]!.parentId = nodes[i]!.parentId;
-    }
-
-    if (nodes.length === 1) {
-      return this.getNode(nodes[0]!)!;
-    }
-
-    return this.getNode(nodes) as NavNode[];
-  }
-
-  removeNode(navNodeId = ROOT_NODE_PATH): void {
-    this.navNodeInfoResource.delete(navNodeId);
+    return items.length === 1 ? items[0]!.node : items.map(item => item.node);
   }
 
   getParent(node: NavNode): NavNode | undefined {
@@ -263,7 +215,7 @@ export class NavNodeManagerService extends Bootstrap {
       return undefined;
     }
 
-    return this.navNodeInfoResource.get(node.parentId);
+    return this.navTreeResource.getNode(node.parentId);
   }
 
   isNodeHasData(node?: string | NavNode): boolean {
@@ -279,15 +231,7 @@ export class NavNodeManagerService extends Bootstrap {
   }
 
   async getNodeDatabaseAlias(nodeId: string): Promise<string> {
-    const node = this.getNode(nodeId);
-
-    if (node?.fullName) {
-      return node.fullName;
-    }
-
-    const nodeInfo = await this.navNodeInfoResource.loadNodeFullName(nodeId);
-
-    return nodeInfo.fullName!;
+    return await this.navTreeResource.readFullName(nodeId);
   }
 
   getNodeContainerInfo(nodeId: string): INodeContainerInfo {
@@ -375,17 +319,23 @@ export class NavNodeManagerService extends Bootstrap {
       canOpen = true;
     };
 
-    const getParents = () => this.navNodeInfoResource.getParents(nodeId);
+    const isCurrent = this.navTreeResource.captureBranchSession();
+    let loadedParents: string[] | undefined;
+    const getParents = () => {
+      if (!isCurrent()) {
+        return [];
+      }
+
+      return loadedParents?.slice() ?? this.navTreeResource.getNodeParents(nodeId);
+    };
 
     const loadParents = async (parents: string[]) => {
-      let parentId = ROOT_NODE_PATH;
-
-      const nodes = await this.navNodeInfoResource.load(resourceKeyList(parents));
-
-      for (const node of nodes) {
-        node.parentId = parentId;
-        parentId = node.uri;
+      if (!parents.length || !isCurrent()) {
+        return;
       }
+
+      const [view] = await this.navTreeResource.readNodeAncestry([nodeId]);
+      loadedParents = view!.parentPaths;
     };
 
     return {

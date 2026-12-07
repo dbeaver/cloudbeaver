@@ -7,7 +7,8 @@
  */
 import { useContext } from 'react';
 
-import { type IDNDBox, useDNDBox } from '@cloudbeaver/core-ui';
+import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
+import { type IDNDBoxSnapshot, useDNDBoxSnapshot } from '@cloudbeaver/core-ui';
 import {
   DATA_CONTEXT_DV_DDM,
   DATA_CONTEXT_DV_DDM_RESULT_INDEX,
@@ -22,53 +23,63 @@ import {
 
 import { ColumnDnDContext } from './ColumnDnDContext.js';
 
-export function useDataEditorDnDBox(model: IDatabaseDataModel, resultIndex: number, columnKey: IGridColumnKey | null): IDNDBox {
+export function useDataEditorDnDBox(model: IDatabaseDataModel, resultIndex: number, columnKey: IGridColumnKey | null): IDNDBoxSnapshot<null> {
   const columnDnDContext = useContext(ColumnDnDContext);
-  let resultSetViewAction: GridViewAction | undefined;
 
-  if (isResultSetDataModel(model)) {
-    resultSetViewAction = (model.source as ResultSetDataSource).tryGetAction(resultIndex, IDatabaseDataViewAction, GridViewAction);
+  function getViewAction() {
+    return isResultSetDataModel(model)
+      ? (model.source as ResultSetDataSource).tryGetAction(resultIndex, IDatabaseDataViewAction, GridViewAction)
+      : undefined;
   }
 
-  const dndBox = useDNDBox({
-    canDrop(context) {
-      return (
-        context.hasValue(DATA_CONTEXT_DV_DDM, model) &&
-        context.hasValue(DATA_CONTEXT_DV_DDM_RESULT_INDEX, resultIndex) &&
-        !context.hasValue(DATA_CONTEXT_DV_DDM_RS_COLUMN_KEY, columnKey)
-      );
-    },
-    onHover() {
-      if (columnKey && dndBox.state.isOver && dndBox.state.context) {
-        const dndColumnKey = dndBox.state.context.get(DATA_CONTEXT_DV_DDM_RS_COLUMN_KEY);
-        let side: 'left' | 'right' = 'left';
+  function canDrop(context: IDataContextProvider): boolean {
+    return (
+      context.hasValue(DATA_CONTEXT_DV_DDM, model) &&
+      context.hasValue(DATA_CONTEXT_DV_DDM_RESULT_INDEX, resultIndex) &&
+      !context.hasValue(DATA_CONTEXT_DV_DDM_RS_COLUMN_KEY, columnKey)
+    );
+  }
 
-        if (resultSetViewAction && dndColumnKey && resultSetViewAction.columnIndex(columnKey) > resultSetViewAction.columnIndex(dndColumnKey)) {
-          side = 'right';
+  return useDNDBoxSnapshot(
+    {
+      canDrop,
+      onHover(context, _position, isOver) {
+        if (columnKey && isOver) {
+          const dndColumnKey = context.get(DATA_CONTEXT_DV_DDM_RS_COLUMN_KEY);
+          const resultSetViewAction = getViewAction();
+          let side: 'left' | 'right' = 'left';
+
+          if (resultSetViewAction && dndColumnKey && resultSetViewAction.columnIndex(columnKey) > resultSetViewAction.columnIndex(dndColumnKey)) {
+            side = 'right';
+          }
+
+          columnDnDContext?.setDropTarget(columnKey.index, side);
+        }
+      },
+      onDrop(context) {
+        columnDnDContext?.setDropTarget(null);
+
+        if (!canDrop(context)) {
+          return;
         }
 
-        columnDnDContext?.setDropTarget(columnKey.index, side);
-      }
-    },
-    onDrop(context) {
-      columnDnDContext?.setDropTarget(null);
+        const dndColumnKey = context.get(DATA_CONTEXT_DV_DDM_RS_COLUMN_KEY);
+        const resultSetViewAction = getViewAction();
 
-      const dndColumnKey = context.get(DATA_CONTEXT_DV_DDM_RS_COLUMN_KEY);
+        if (columnKey && dndColumnKey && resultSetViewAction) {
+          resultSetViewAction.setColumnOrder(dndColumnKey, resultSetViewAction.columnIndex(columnKey));
 
-      if (columnKey && dndColumnKey && resultSetViewAction) {
-        resultSetViewAction.setColumnOrder(dndColumnKey, resultSetViewAction.columnIndex(columnKey));
+          const isFromPinned = resultSetViewAction.isColumnPinned(dndColumnKey);
+          const isToPinned = resultSetViewAction.isColumnPinned(columnKey);
 
-        const isFromPinned = resultSetViewAction.isColumnPinned(dndColumnKey);
-        const isToPinned = resultSetViewAction.isColumnPinned(columnKey);
-
-        if (isFromPinned && !isToPinned) {
-          resultSetViewAction.unpinColumns([dndColumnKey]);
-        } else if (!isFromPinned && isToPinned) {
-          resultSetViewAction.pinColumns([dndColumnKey]);
+          if (isFromPinned && !isToPinned) {
+            resultSetViewAction.unpinColumns([dndColumnKey]);
+          } else if (!isFromPinned && isToPinned) {
+            resultSetViewAction.pinColumns([dndColumnKey]);
+          }
         }
-      }
+      },
     },
-  });
-
-  return dndBox;
+    () => null,
+  );
 }

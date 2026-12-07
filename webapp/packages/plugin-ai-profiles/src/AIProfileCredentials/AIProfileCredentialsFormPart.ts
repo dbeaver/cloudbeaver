@@ -8,7 +8,7 @@
 
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { FormPart, formValidationContext, type IFormState } from '@cloudbeaver/core-ui';
-import { AiEnginesResource } from '@cloudbeaver/plugin-ai';
+import type { AIEngineCatalogAccess } from '@cloudbeaver/plugin-ai';
 
 import { AIProfilesResource } from '../AIProfilesResource.js';
 import type { IAIProfileCredentialsFormState } from './IAIProfileCredentialsFormState.js';
@@ -19,32 +19,39 @@ export class AIProfileCredentialsFormPart extends FormPart<ReturnType<typeof get
   constructor(
     formState: IFormState<IAIProfileCredentialsFormState>,
     private readonly aiProfilesResource: AIProfilesResource,
-    private readonly aiEnginesResource: AiEnginesResource,
+    private readonly engineCatalog: AIEngineCatalogAccess,
   ) {
     super(formState, getDefaultState());
   }
 
   override isOutdated(): boolean {
-    if (this.aiProfilesResource.isOutdated(this.formState.state.profileId)) {
-      return true;
-    }
+    const { profileId } = this.formState.state;
+    return (
+      super.isOutdated() ||
+      this.aiProfilesResource.isOutdated(profileId) ||
+      (!!this.aiProfilesResource.get(profileId) && this.engineCatalog.isOutdated())
+    );
+  }
 
-    if (!this.aiProfilesResource.get(this.formState.state.profileId)) {
-      return false;
-    }
-
-    return this.aiEnginesResource.isOutdated();
+  override isLoaded(): boolean {
+    const { profileId } = this.formState.state;
+    return (
+      super.isLoaded() && this.aiProfilesResource.isLoaded(profileId) && (!this.aiProfilesResource.get(profileId) || this.engineCatalog.isLoaded())
+    );
   }
 
   protected override async loader(): Promise<void> {
+    const engines = this.engineCatalog.capture();
     const profile = await this.aiProfilesResource.load(this.formState.state.profileId);
+    engines.assertCurrent();
 
     if (!profile) {
       this.setInitialState(getDefaultState());
       return;
     }
 
-    await this.aiEnginesResource.load();
+    await engines.load();
+    engines.assertCurrent();
     this.setInitialState({ token: '', accountAuthentication: profile.deviceAuthorizationAvailable && profile.accountAuthentication });
   }
 

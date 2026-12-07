@@ -13,6 +13,15 @@ export * from './AppScreen/AppScreenBootstrap.js';
 export * from './AppScreen/SkipNavService.js';
 
 export * from './AppLocaleService.js';
+export {
+  useBoundShellAuthentication,
+  useBoundShellDialogOpener,
+  useBoundShellExceptionReporter,
+  useBoundShellMenu,
+  useBoundShellMenuBinding,
+  useBoundShellSplitPreferences,
+  useBoundShellTheme,
+} from './AppScreen/ShellThemeContext.js';
 
 // components
 export * from './BodyLazy.js';

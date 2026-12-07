@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { action } from 'mobx';
-import { useCallback } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
 import { useExecutor, useObservableRef } from '@cloudbeaver/core-blocks';
 import { throttle } from '@cloudbeaver/core-utils';
@@ -23,7 +23,8 @@ interface State {
 
 export const ON_QUERY_CHANGE_SOURCE = 'QueryChange';
 
-export function useSQLCodeEditorPanel(data: ISQLEditorData, editor: IEditor) {
+export function useSQLCodeEditorPanel(data: ISQLEditorData, editor: IEditor): { cursor: ISQLEditorData['model']['cursor']; state: State } {
+  const cursor = useEditorCursor(data.model);
   const state: State = useObservableRef(
     () => ({
       highlightActiveQuery() {
@@ -51,10 +52,7 @@ export function useSQLCodeEditorPanel(data: ISQLEditorData, editor: IEditor) {
     { editor, data },
   );
 
-  const updateHighlight = useCallback(
-    throttle(() => state.highlightActiveQuery(), 1000),
-    [state],
-  );
+  const updateHighlight = useMemo(() => throttle(() => state.highlightActiveQuery(), 1000), [state]);
 
   useExecutor({
     executor: data.model.onUpdate,
@@ -83,5 +81,28 @@ export function useSQLCodeEditorPanel(data: ISQLEditorData, editor: IEditor) {
     ],
   });
 
-  return state;
+  return { cursor, state };
+}
+
+function useEditorCursor(model: ISQLEditorData['model']) {
+  const dataSource = model.dataSource;
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      model.onUpdate.addHandler(listener);
+      dataSource?.onUpdate.addHandler(listener);
+
+      return () => {
+        dataSource?.onUpdate.removeHandler(listener);
+        model.onUpdate.removeHandler(listener);
+      };
+    },
+    [dataSource, model],
+  );
+
+  const getAnchor = useCallback(() => model.cursor.anchor, [model]);
+  const getHead = useCallback(() => model.cursor.head, [model]);
+  const anchor = useSyncExternalStore(subscribe, getAnchor, getAnchor);
+  const head = useSyncExternalStore(subscribe, getHead, getHead);
+
+  return { anchor, head };
 }

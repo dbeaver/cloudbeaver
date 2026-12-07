@@ -7,57 +7,73 @@
  */
 import { injectable } from '@cloudbeaver/core-di';
 import { TaskScheduler } from '@cloudbeaver/core-executor';
-import { CachedMapAllKey, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
-import { GraphQLService } from '@cloudbeaver/core-sdk';
-import { MetadataMap } from '@cloudbeaver/core-utils';
+import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 
 import type { IConnectionInfoParams } from '../CONNECTION_INFO_PARAM_SCHEMA.js';
 import { ConnectionExecutionContext } from './ConnectionExecutionContext.js';
-import { ConnectionExecutionContextResource } from './ConnectionExecutionContextResource.js';
+import { ConnectionExecutionContexts } from './ConnectionExecutionContexts.js';
 
-@injectable(() => [ConnectionExecutionContextResource, AsyncTaskInfoService, GraphQLService])
+@injectable(() => [ConnectionExecutionContexts, AsyncTaskInfoService])
 export class ConnectionExecutionContextService {
-  private readonly contexts: MetadataMap<string, ConnectionExecutionContext>;
-  protected scheduler: TaskScheduler<string>;
+  private readonly contexts = new WeakMap<object, ConnectionExecutionContext>();
+  private readonly schedulers = new WeakMap<EffectSession, TaskScheduler<object>>();
 
   constructor(
-    readonly connectionExecutionContextResource: ConnectionExecutionContextResource,
+    private readonly connectionExecutionContexts: ConnectionExecutionContexts,
     private readonly asyncTaskInfoService: AsyncTaskInfoService,
-    private readonly graphQLService: GraphQLService,
-  ) {
-    this.contexts = new MetadataMap(
-      contextId =>
-        new ConnectionExecutionContext(
-          contextId,
-          this.scheduler,
-          this.connectionExecutionContextResource,
-          this.asyncTaskInfoService,
-          this.graphQLService,
-        ),
-    );
+  ) {}
 
-    this.scheduler = new TaskScheduler((a, b) => a === b);
-    this.connectionExecutionContextResource.onItemDelete.addHandler(key =>
-      ResourceKeyUtils.forEach(key, contextId => this.contexts.delete(contextId)),
-    );
-  }
-
-  get(contextId: string): ConnectionExecutionContext | undefined {
-    if (!this.connectionExecutionContextResource.has(contextId)) {
+  get(contextId: string, session = this.connectionExecutionContexts.current): ConnectionExecutionContext | undefined {
+    if (!session?.active) {
       return undefined;
     }
 
-    return this.contexts.get(contextId);
+    const identity = this.connectionExecutionContexts.identity(contextId, session);
+
+    if (!identity) {
+      return undefined;
+    }
+
+    let context = this.contexts.get(identity);
+
+    if (!context) {
+      let scheduler = this.schedulers.get(session);
+
+      if (!scheduler) {
+        scheduler = new TaskScheduler((a, b) => a === b);
+        this.schedulers.set(session, scheduler);
+      }
+
+      context = new ConnectionExecutionContext(contextId, identity, session, scheduler, this.connectionExecutionContexts, this.asyncTaskInfoService);
+
+      this.contexts.set(identity, context);
+    }
+
+    return context;
   }
 
   async load(): Promise<void> {
-    await this.connectionExecutionContextResource.load(CachedMapAllKey);
+    await this.connectionExecutionContexts.load();
   }
 
-  async create(connectionKey: IConnectionInfoParams, defaultCatalog?: string, defaultSchema?: string): Promise<ConnectionExecutionContext> {
-    const context = await this.connectionExecutionContextResource.create(connectionKey, defaultCatalog, defaultSchema);
+  async create(
+    connectionKey: IConnectionInfoParams,
+    defaultCatalog?: string,
+    defaultSchema?: string,
+    session = this.connectionExecutionContexts.current,
+  ): Promise<ConnectionExecutionContext> {
+    if (!session?.active) {
+      throw new Error('The execution context session is no longer active');
+    }
 
-    return this.contexts.get(context.id);
+    const receipt = await this.connectionExecutionContexts.create(connectionKey, defaultCatalog, defaultSchema, session);
+    const context = this.get(receipt.id, session);
+
+    if (!context) {
+      throw new Error('The acknowledged execution context is no longer admitted');
+    }
+
+    return context;
   }
 }

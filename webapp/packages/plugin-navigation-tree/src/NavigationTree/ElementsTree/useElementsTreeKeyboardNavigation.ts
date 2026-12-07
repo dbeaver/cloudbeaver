@@ -8,14 +8,13 @@
 import { useRef } from 'react';
 
 import { EventKeyboardNavigationFlag, useHotkeys } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
 import { EventContext, EventStopPropagationFlag } from '@cloudbeaver/core-events';
-import { NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
 
+import { useNavigationSnapshotReader } from '../../NodesManager/useNavigationSnapshotReader.js';
 import type { IElementsTree } from './useElementsTree.js';
 
 export function useElementsTreeKeyboardNavigation(tree: IElementsTree): React.RefObject<HTMLDivElement | null> {
-  const navNodeInfoResource = useService(NavNodeInfoResource);
+  const navigation = useNavigationSnapshotReader();
   const expandingNodes = useRef(new Set<string>()).current;
 
   async function expandNode(nodeId: string, state: boolean): Promise<void> {
@@ -24,7 +23,7 @@ export function useElementsTreeKeyboardNavigation(tree: IElementsTree): React.Re
       return;
     }
 
-    const node = navNodeInfoResource.get(nodeId);
+    const node = navigation.getNode(nodeId);
 
     if (node) {
       expandingNodes.add(nodeId);
@@ -38,11 +37,13 @@ export function useElementsTreeKeyboardNavigation(tree: IElementsTree): React.Re
   }
 
   async function selectAndFocus(nodeId: string): Promise<void> {
-    const node = navNodeInfoResource.get(nodeId);
+    const node = navigation.getNode(nodeId);
 
     if (node) {
       await tree.select(node, false, false);
-      tree.focus(nodeId);
+      if (navigation.isCurrent()) {
+        tree.focus(nodeId);
+      }
     }
   }
 
@@ -52,7 +53,7 @@ export function useElementsTreeKeyboardNavigation(tree: IElementsTree): React.Re
       const target = event.target instanceof HTMLElement ? event.target : null;
       const control = target?.closest<HTMLElement>('[data-tree-node-control]');
       const nodeId = tree.getSelected()[0];
-      const node = nodeId ? navNodeInfoResource.get(nodeId) : undefined;
+      const node = nodeId ? navigation.getNode(nodeId) : undefined;
 
       if (!nodeId || !node) {
         return;
@@ -98,10 +99,9 @@ export function useElementsTreeKeyboardNavigation(tree: IElementsTree): React.Re
           if (expanded) {
             await expandNode(nodeId, false);
           } else {
-            const parentId = navNodeInfoResource.getParent(nodeId);
-            const parent = parentId ? navNodeInfoResource.get(parentId) : undefined;
+            const parentId = node.parentId;
 
-            if (parentId && parent && getVisibleNodes(tree).includes(parentId)) {
+            if (parentId && getVisibleNodes(tree).includes(parentId)) {
               await selectAndFocus(parentId);
             }
           }
@@ -114,7 +114,7 @@ export function useElementsTreeKeyboardNavigation(tree: IElementsTree): React.Re
 
           break;
         case 'Enter':
-          await tree.open(node, navNodeInfoResource.getParents(nodeId), !node.hasChildren);
+          await tree.open(node, navigation.getParents(nodeId), !node.hasChildren);
           break;
       }
     },

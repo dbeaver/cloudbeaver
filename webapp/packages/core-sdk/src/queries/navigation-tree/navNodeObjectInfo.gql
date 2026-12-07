@@ -1,0 +1,12 @@
+query navNodeObjectInfo($nodePath: ID!, $withDetails: Boolean!, $withFilters: Boolean!) {
+  navNodeInfo(nodePath: $nodePath) {
+    ...NavNodeInfo
+    databaseObject: object {
+      type
+      features
+      properties {
+        ...NavNodeProperties
+      }
+    }
+  }
+}

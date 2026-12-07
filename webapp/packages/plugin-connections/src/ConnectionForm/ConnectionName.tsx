@@ -8,8 +8,8 @@
 import { observer } from 'mobx-react-lite';
 import { useContext } from 'react';
 
-import { IconOrImage, useResource } from '@cloudbeaver/core-blocks';
-import { DBDriverResource } from '@cloudbeaver/core-connections';
+import { IconOrImage } from '@cloudbeaver/core-blocks';
+import { useDriverCatalogEntry } from '@cloudbeaver/core-connections';
 import { TabsContext } from '@cloudbeaver/core-ui';
 
 import { CONNECTION_FORM_CONNECTION_DETAILS_TAB_ID } from './ConnectionDetails/CONNECTION_FORM_CONNECTION_DETAILS_TAB_ID.js';
@@ -21,8 +21,7 @@ interface Props {
 
 export const ConnectionName = observer<Props>(function ConnectionName({ driverId, name }) {
   const tabsState = useContext(TabsContext);
-  const driverResource = useResource(ConnectionName, DBDriverResource, driverId || null);
-  const driver = driverResource.data;
+  const { driver } = useDriverCatalogEntry(driverId);
 
   function openConnectionDetails() {
     tabsState?.open(CONNECTION_FORM_CONNECTION_DETAILS_TAB_ID);

@@ -47,9 +47,6 @@
       "path": "../core-executor"
     },
     {
-      "path": "../core-links"
-    },
-    {
       "path": "../core-localization"
     },
     {
@@ -66,9 +63,6 @@
     },
     {
       "path": "../core-sdk"
-    },
-    {
-      "path": "../core-session-actions"
     },
     {
       "path": "../core-settings"

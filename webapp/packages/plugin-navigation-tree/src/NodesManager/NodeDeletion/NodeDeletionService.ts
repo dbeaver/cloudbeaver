@@ -14,7 +14,7 @@ import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dial
 import { NotificationService } from '@cloudbeaver/core-events';
 import { Executor, ExecutorInterrupter } from '@cloudbeaver/core-executor';
 import { LocalizationService } from '@cloudbeaver/core-localization';
-import { DATA_CONTEXT_NAV_NODE, type NavNode, NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
+import { DATA_CONTEXT_NAV_NODE, type NavNode, NavTreeResource } from '@cloudbeaver/core-navigation-tree';
 import { ProjectInfoResource } from '@cloudbeaver/core-projects';
 
 import { DATA_CONTEXT_ELEMENTS_TREE } from '../../NavigationTree/ElementsTree/DATA_CONTEXT_ELEMENTS_TREE.js';
@@ -23,7 +23,7 @@ import { nodeDeletionPlanContext } from './nodeDeletionPlanContext.js';
 
 const NodeDeletionDialog = importLazyComponent(() => import('./NodeDeletionDialog.js').then(m => m.NodeDeletionDialog));
 
-@injectable(() => [CommonDialogService, NotificationService, LocalizationService, NavNodeInfoResource, ProjectInfoResource])
+@injectable(() => [CommonDialogService, NotificationService, LocalizationService, NavTreeResource, ProjectInfoResource])
 export class NodeDeletionService {
   readonly prepareDeletion = new Executor<NavNode[]>();
   private deleting = false;
@@ -36,7 +36,7 @@ export class NodeDeletionService {
     private readonly commonDialogService: CommonDialogService,
     private readonly notificationService: NotificationService,
     private readonly localizationService: LocalizationService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
+    private readonly navTreeResource: NavTreeResource,
     private readonly projectInfoResource: ProjectInfoResource,
   ) {
     makeObservable<this, 'deleting'>(this, {
@@ -57,9 +57,9 @@ export class NodeDeletionService {
     const nodes = tree?.isNodeSelected(node.uri)
       ? tree
           .getSelected()
-          .map(id => this.navNodeInfoResource.get(id))
+          .map(this.navTreeResource.getNode)
           .filter((node): node is NavNode => !!node)
-      : [this.navNodeInfoResource.get(node.uri) ?? node];
+      : [this.navTreeResource.getNode(node.uri) ?? node];
 
     await this.delete(nodes);
   }
@@ -70,25 +70,34 @@ export class NodeDeletionService {
     }
 
     this.deleting = true;
+    const isCurrent = this.navTreeResource.captureBranchSession();
 
     try {
       nodes = [...new Map(nodes.map(node => [node.uri, node])).values()];
       const contexts = await this.prepareDeletion.execute(nodes);
 
-      if (ExecutorInterrupter.isInterrupted(contexts)) {
+      if (ExecutorInterrupter.isInterrupted(contexts) || !isCurrent()) {
         return;
       }
 
       const plan = contexts.getContext(nodeDeletionPlanContext);
-      const { items, rows } = await plan.prepare(this.navNodeInfoResource, this.projectInfoResource);
-      const selected = await this.confirm(items, rows);
+      const { items, rows } = await plan.prepare(this.navTreeResource, this.projectInfoResource);
 
-      if (!selected.length) {
+      if (!isCurrent()) {
         return;
       }
 
-      const results = await this.execute(selected);
-      this.notify(results, rows);
+      const selected = await this.confirm(items, rows);
+
+      if (!selected.length || !isCurrent()) {
+        return;
+      }
+
+      const results = await this.execute(selected, isCurrent);
+
+      if (isCurrent()) {
+        this.notify(results, rows);
+      }
     } catch (exception: any) {
       this.notificationService.logException(exception, 'plugin_navigation_tree_delete_incomplete');
     } finally {
@@ -114,7 +123,7 @@ export class NodeDeletionService {
     return items.filter(item => selected.has(item.node.uri));
   }
 
-  private async execute(items: readonly INodeDeletionItem[]): Promise<INodeDeletionResult[]> {
+  private async execute(items: readonly INodeDeletionItem[], isCurrent: () => boolean): Promise<INodeDeletionResult[]> {
     const results: INodeDeletionResult[] = [];
     let pending = [...items];
 
@@ -135,6 +144,10 @@ export class NodeDeletionService {
       const handled = new Set<INodeDeletionOperation>();
 
       for (const first of ready) {
+        if (!isCurrent()) {
+          return results;
+        }
+
         const operation = first.operation;
 
         if (handled.has(operation)) {

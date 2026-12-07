@@ -6,33 +6,33 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { observer } from 'mobx-react-lite';
-import { useEffect } from 'react';
+import { useCallback, useContext, useMemo, useSyncExternalStore } from 'react';
 
-import { Select, useTranslate } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { LocalizationService } from '@cloudbeaver/core-localization';
+import { BoundSelect, TranslationRenderContext } from '@cloudbeaver/core-blocks';
+import { useCurrentServiceProvider } from '@cloudbeaver/core-di';
 
-export const LanguageSelector = observer(function LanguageSelector() {
-  const localizationService = useService(LocalizationService);
-  const translate = useTranslate();
-  const preferredLanguage = localizationService.preferredLanguage;
+import { LANGUAGE_SELECTOR_TITLE, type LanguageSelectProps, LanguageSelectorView } from './LanguageSelectorView.js';
+import { LegacyLanguageSelector } from './LegacyLanguageSelector.js';
 
-  useEffect(() => {
-    localizationService.setLanguage(preferredLanguage);
-  }, [localizationService, preferredLanguage]);
+const subscribeEmpty = () => () => {};
 
-  return (
-    <Select
-      items={localizationService.supportedLanguages}
-      value={localizationService.currentLanguage}
-      keySelector={language => language.isoCode}
-      valueSelector={language => language.nativeName ?? language.name}
-      title={translate('plugin_localization_administration_language')}
-      tiny
-      noGrow
-      portal
-      onSelect={language => localizationService.setLanguage(language)}
-    />
+export function LanguageSelector(): React.JSX.Element {
+  const binding = useContext(TranslationRenderContext);
+  const provider = useCurrentServiceProvider();
+  const scopedBinding = binding?.provider === provider ? binding : null;
+  const localizationService = scopedBinding?.languageSelection;
+  const source = localizationService ? scopedBinding?.source : undefined;
+  const getSnapshot = useCallback(() => source?.translate(LANGUAGE_SELECTOR_TITLE) ?? '', [source]);
+  const title = useSyncExternalStore(source?.subscribeTranslation ?? subscribeEmpty, getSnapshot, getSnapshot);
+  const readTitle = useCallback(() => title, [title]);
+  const renderSelect = useMemo(
+    () => (source ? (props: LanguageSelectProps) => <BoundSelect {...props} translationSource={source} /> : undefined),
+    [source],
   );
-});
+
+  if (!localizationService || !renderSelect) {
+    return <LegacyLanguageSelector />;
+  }
+
+  return <LanguageSelectorView localizationService={localizationService} readTitle={readTitle} renderSelect={renderSelect} />;
+}

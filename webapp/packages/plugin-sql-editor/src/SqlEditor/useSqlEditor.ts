@@ -5,77 +5,97 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, computed, type IReactionDisposer, observable } from 'mobx';
+import { action, type IReactionDisposer, observable } from 'mobx';
+import { useEffect } from 'react';
 
-import { ConfirmationDialog, getComputed, useExecutor, useObservableRef, useResource } from '@cloudbeaver/core-blocks';
+import { ConfirmationDialog, getComputed, useObservableRef } from '@cloudbeaver/core-blocks';
 import {
-  ConnectionDialectResource,
   ConnectionExecutionContextService,
   ConnectionInfoResource,
   createConnectionParam,
+  useConnectionDialectValueWithReader,
 } from '@cloudbeaver/core-connections';
 import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { SyncExecutor } from '@cloudbeaver/core-executor';
+import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
+import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import type { SqlCompletionProposal, SqlScriptInfoFragment } from '@cloudbeaver/core-sdk';
 import { createLastPromiseGetter, type LastPromiseGetter } from '@cloudbeaver/core-utils';
 
 import type { ISqlEditorTabState } from '../ISqlEditorTabState.js';
 import { ESqlDataSourceFeatures } from '../SqlDataSource/ESqlDataSourceFeatures.js';
-import type { ISqlEditorCursor } from '../SqlDataSource/ISqlDataSource.js';
+import type { ISqlDataSource, ISqlEditorCursor } from '../SqlDataSource/ISqlDataSource.js';
+import { useScopedSqlDataSource } from '../SqlDataSource/useSqlDataSource.js';
 import { SqlDialectInfoService } from '../SqlDialectInfoService.js';
-import { SqlEditorService } from '../SqlEditorService.js';
 import { type ISQLScriptSegment } from '../SQLParser.js';
 import { OUTPUT_LOGS_TAB_ID } from '../SqlResultTabs/OutputLogs/OUTPUT_LOGS_TAB_ID.js';
-import { SqlQueryService } from '../SqlResultTabs/SqlQueryService.js';
+import { type SqlQueryServiceAccess, useScopedSqlQueryService } from '../SqlResultTabs/SqlQueryServiceContext.js';
+import { canMutateSqlResultTabs, mutateSqlResultTabs, type SqlResultTabMutation } from '../SqlResultTabs/SqlResultTabMutation.js';
 import { SqlResultTabsService } from '../SqlResultTabs/SqlResultTabsService.js';
 import type { ISQLEditorData } from './ISQLEditorData.js';
 import { SqlEditorSettingsService } from '../SqlEditorSettingsService.js';
-import { SqlEditorModelService } from '../SqlEditorModel/SqlEditorModelService.js';
+import type { SqlEditorModelAccess } from '../SqlEditorModel/SqlEditorModelService.js';
+import { useSqlEditorModel } from '../SqlEditorModel/useSqlEditorModel.js';
 import { SqlEditorPermissionService } from '../SqlEditorPermissionService.js';
 
+import type { SqlEditorModeDraft } from './SqlEditorModeDraft.js';
+import { type SqlEditorServiceAccess, useScopedSqlEditorService } from './SqlEditorServiceContext.js';
+
 interface ISQLEditorDataPrivate extends ISQLEditorData {
+  readonly observedDataSource: ISqlDataSource | undefined;
+  readonly modeDraft: SqlEditorModeDraft;
+  readonly session: EffectSession | null;
   readonly sqlDialectInfoService: SqlDialectInfoService;
   readonly connectionExecutionContextService: ConnectionExecutionContextService;
-  readonly sqlQueryService: SqlQueryService;
-  readonly sqlEditorService: SqlEditorService;
+  readonly sqlQueryService: SqlQueryServiceAccess;
+  readonly sqlEditorService: SqlEditorServiceAccess;
   readonly notificationService: NotificationService;
   readonly sqlEditorSettingsService: SqlEditorSettingsService;
   readonly commonDialogService: CommonDialogService;
   readonly sqlResultTabsService: SqlResultTabsService;
   readonly connectionInfoResource: ConnectionInfoResource;
   readonly sqlEditorPermissionService: SqlEditorPermissionService;
+  readonly mutateResultTabs: SqlResultTabMutation | undefined;
   readonly getLastAutocomplete: LastPromiseGetter<SqlCompletionProposal[]>;
   readonly parseScript: LastPromiseGetter<SqlScriptInfoFragment>;
 
   readonlyState: boolean;
   executingScript: boolean;
+  readonly readonlyActivityListeners: Set<() => void>;
+  currentDialect: ISQLEditorData['dialect'];
+  readonly scriptDelimiterListeners: Set<() => void>;
+  setReadonlyActivity(activity: 'readonlyState' | 'executingScript', active: boolean): void;
   state: ISqlEditorTabState;
   reactionDisposer: IReactionDisposer | null;
   hintsLimitIsMet: boolean;
-  loadDatabaseDataModels(): void;
 }
 
 const MAX_HINTS_LIMIT = 200;
 
-export function useSqlEditor(state: ISqlEditorTabState): ISQLEditorData {
+export function useSqlEditor(
+  state: ISqlEditorTabState,
+  models: SqlEditorModelAccess,
+  modeDraft: SqlEditorModeDraft,
+  mutateResultTabs?: SqlResultTabMutation,
+): ISQLEditorData {
+  const session = useEffectSession();
   const connectionExecutionContextService = useService(ConnectionExecutionContextService);
-  const sqlQueryService = useService(SqlQueryService);
+  const sqlQueryService = useScopedSqlQueryService();
   const sqlDialectInfoService = useService(SqlDialectInfoService);
-  const sqlEditorService = useService(SqlEditorService);
+  const sqlEditorService = useScopedSqlEditorService();
   const notificationService = useService(NotificationService);
   const sqlResultTabsService = useService(SqlResultTabsService);
   const commonDialogService = useService(CommonDialogService);
   const sqlEditorSettingsService = useService(SqlEditorSettingsService);
-  const sqlEditorModelService = useService(SqlEditorModelService);
+  const model = useSqlEditorModel(state, models);
   const connectionInfoResource = useService(ConnectionInfoResource);
   const sqlEditorPermissionService = useService(SqlEditorPermissionService);
-
-  const model = sqlEditorModelService.getOrCreate(state);
+  const dataSource = useScopedSqlDataSource(state.editorId);
 
   const key = getComputed(() => {
-    const executionContext = model.dataSource?.executionContext;
+    const executionContext = dataSource?.executionContext;
 
     if (executionContext) {
       const context = connectionExecutionContextService.get(executionContext.id)?.context;
@@ -88,16 +108,57 @@ export function useSqlEditor(state: ISqlEditorTabState): ISQLEditorData {
     return null;
   });
 
-  const connectionDialectLoader = useResource(useSqlEditor, ConnectionDialectResource, key);
+  const dialect = useConnectionDialectValueWithReader(key, connectionInfoResource);
 
   const data = useObservableRef<ISQLEditorDataPrivate>(
     () => ({
+      currentDialect: undefined,
+      scriptDelimiterListeners: new Set(),
+
+      get dialect(): ISQLEditorData['dialect'] {
+        return this.currentDialect;
+      },
+
+      set dialect(next: ISQLEditorData['dialect']) {
+        const previousDelimiter = this.currentDialect?.scriptDelimiter;
+        this.currentDialect = next;
+
+        if (previousDelimiter === next?.scriptDelimiter) {
+          return;
+        }
+
+        for (const listener of [...this.scriptDelimiterListeners]) {
+          if (this.scriptDelimiterListeners.has(listener)) {
+            try {
+              listener();
+            } catch (error) {
+              console.error(error);
+            }
+          }
+        }
+      },
+
+      subscribeScriptDelimiter(listener): () => void {
+        const subscription = () => listener();
+        const listeners = this.scriptDelimiterListeners;
+        listeners.add(subscription);
+
+        return () => listeners.delete(subscription);
+      },
+
+      get dataSource(): ISqlDataSource | undefined {
+        const observed = this.observedDataSource;
+        const current = this.model.dataSource;
+
+        return observed === current ? observed : current;
+      },
+
       get readonly(): boolean {
-        return this.executingScript || this.readonlyState || !!this.model.dataSource?.isReadonly() || !this.editing;
+        return this.executingScript || this.readonlyState || !!this.dataSource?.isReadonly() || !this.editing;
       },
 
       get editing(): boolean {
-        return this.model.dataSource?.isEditing() ?? false;
+        return this.dataSource?.isEditing() ?? false;
       },
 
       get isScriptEmpty(): boolean {
@@ -105,25 +166,27 @@ export function useSqlEditor(state: ISqlEditorTabState): ISQLEditorData {
       },
 
       get isDisabled(): boolean {
-        if (!this.model.dataSource?.executionContext || !this.model.dataSource.isLoaded()) {
+        const { dataSource } = this;
+
+        if (!dataSource?.executionContext || !dataSource.isLoaded()) {
           return true;
         }
 
-        const context = this.connectionExecutionContextService.get(this.model.dataSource.executionContext.id);
+        const context = this.connectionExecutionContextService.get(dataSource.executionContext.id);
 
         return this.executingScript || context?.executing || false;
       },
 
       get isIncomingChanges(): boolean {
-        return this.model.dataSource?.isIncomingChanges ?? false;
+        return this.dataSource?.isIncomingChanges ?? false;
       },
 
       get value(): string {
-        return this.model.dataSource?.script ?? '';
+        return this.dataSource?.script ?? '';
       },
 
       get incomingValue(): string | undefined {
-        return this.model.dataSource?.incomingScript;
+        return this.dataSource?.incomingScript;
       },
 
       onExecute: new SyncExecutor(),
@@ -131,8 +194,35 @@ export function useSqlEditor(state: ISqlEditorTabState): ISQLEditorData {
 
       readonlyState: false,
       executingScript: false,
+      readonlyActivityListeners: new Set(),
       reactionDisposer: null,
       hintsLimitIsMet: false,
+
+      subscribeReadonlyActivity(listener): () => void {
+        const subscription = () => listener();
+        const listeners = this.readonlyActivityListeners;
+        listeners.add(subscription);
+
+        return () => listeners.delete(subscription);
+      },
+
+      setReadonlyActivity(activity, active): void {
+        if (this[activity] === active) {
+          return;
+        }
+
+        this[activity] = active;
+
+        for (const listener of [...this.readonlyActivityListeners]) {
+          if (this.readonlyActivityListeners.has(listener)) {
+            try {
+              listener();
+            } catch (error) {
+              console.error(error);
+            }
+          }
+        }
+      },
 
       isExecutionAllowed(): boolean {
         const executionContext = this.model.dataSource?.executionContext;
@@ -183,21 +273,44 @@ export function useSqlEditor(state: ISqlEditorTabState): ISQLEditorData {
       },
 
       async formatScript(): Promise<void> {
-        if (this.isDisabled || this.isScriptEmpty || !this.model.dataSource?.executionContext) {
+        const { session } = this;
+        const source = this.model.dataSource;
+        const execution = source?.executionContext;
+        const value = this.value;
+
+        if (this.isDisabled || this.isScriptEmpty || !session?.active || !execution) {
           return;
         }
 
+        const { id, projectId, connectionId } = execution;
+        const isCurrent = () => {
+          const current = this.model.dataSource?.executionContext;
+
+          return (
+            session.active &&
+            this.model.dataSource === source &&
+            this.value === value &&
+            current?.id === id &&
+            current.projectId === projectId &&
+            current.connectionId === connectionId
+          );
+        };
+
         const script = await this.model.getResolvedSegment();
 
-        if (!script) {
+        if (!script || !isCurrent()) {
           return;
         }
 
         this.onExecute.execute(true);
 
         try {
-          this.readonlyState = true;
-          const formatted = await this.sqlDialectInfoService.formatScript(this.model.dataSource.executionContext, script.query);
+          this.setReadonlyActivity('readonlyState', true);
+          const formatted = await this.sqlDialectInfoService.formatScript(execution, script.query);
+
+          if (!isCurrent()) {
+            return;
+          }
 
           const cursorAnchor = this.model.cursor.anchor;
           this.setScript(this.value.substring(0, script.begin) + formatted + this.value.substring(script.end), 'format', {
@@ -205,27 +318,44 @@ export function useSqlEditor(state: ISqlEditorTabState): ISQLEditorData {
             head: cursorAnchor,
           });
         } finally {
-          this.readonlyState = false;
+          this.setReadonlyActivity('readonlyState', false);
         }
       },
 
       async executeQuery(inNewTab = false): Promise<void> {
-        const isQuery = this.model.dataSource?.hasFeature(ESqlDataSourceFeatures.query);
+        const { state, model, mutateResultTabs } = this;
+        const dataSource = model.dataSource;
+        const executionContext = dataSource?.executionContext;
+        const isQuery = dataSource?.hasFeature(ESqlDataSourceFeatures.query);
 
         if (!isQuery || !this.isExecutionAllowed()) {
           return;
         }
 
-        try {
-          const segment = await this.model.getResolvedSegment();
-          await this.executeQueryAction(segment, query => this.sqlQueryService.executeEditorQuery(this.state, query.query, inNewTab));
-        } catch {}
-      },
+        const isCurrent = () =>
+          this.state === state &&
+          this.model === model &&
+          model.dataSource === dataSource &&
+          dataSource?.executionContext === executionContext &&
+          this.mutateResultTabs === mutateResultTabs;
 
-      loadDatabaseDataModels(): void {
-        if (this.model.dataSource?.databaseModels.length) {
-          this.sqlQueryService.initDatabaseDataModels(this.state);
-        }
+        try {
+          if (!canMutateSqlResultTabs(mutateResultTabs)) {
+            return;
+          }
+
+          const segment = await model.getResolvedSegment();
+
+          if (!isCurrent() || !canMutateSqlResultTabs(mutateResultTabs)) {
+            return;
+          }
+
+          await this.executeQueryAction(segment, async query => {
+            if (isCurrent()) {
+              await this.sqlQueryService.executeEditorQuery(state, query.query, inNewTab, mutateResultTabs);
+            }
+          });
+        } catch {}
       },
 
       async executeScript(): Promise<void> {
@@ -233,7 +363,12 @@ export function useSqlEditor(state: ISqlEditorTabState): ISQLEditorData {
           return;
         }
 
-        const processableTabs = this.state.tabs.filter(tab => tab.id !== OUTPUT_LOGS_TAB_ID);
+        const { state: editorState, model, mutateResultTabs } = this;
+        const dataSource = model.dataSource;
+        const isCurrent = () =>
+          this.state === editorState && this.model === model && model.dataSource === dataSource && this.mutateResultTabs === mutateResultTabs;
+
+        const processableTabs = editorState.tabs.filter(tab => tab.id !== OUTPUT_LOGS_TAB_ID);
 
         if (processableTabs.length > 0) {
           const { status, result } = await this.commonDialogService.open(ConfirmationDialog, {
@@ -243,14 +378,24 @@ export function useSqlEditor(state: ISqlEditorTabState): ISQLEditorData {
             showExtraAction: true,
           });
 
-          if (status === DialogueStateResult.Resolved) {
-            const state = await this.sqlResultTabsService.canCloseResultTabs(this.state);
+          if (!isCurrent()) {
+            return;
+          }
 
-            if (!state) {
+          if (status === DialogueStateResult.Resolved) {
+            const canClose = await this.sqlResultTabsService.canCloseResultTabs(editorState);
+
+            if (!canClose || !isCurrent()) {
               return;
             }
 
-            this.sqlResultTabsService.removeResultTabs(this.state, [OUTPUT_LOGS_TAB_ID]);
+            const removed = mutateSqlResultTabs(editorState, mutateResultTabs, current => {
+              this.sqlResultTabsService.removeResultTabs(current, [OUTPUT_LOGS_TAB_ID]);
+            });
+
+            if (!removed || !isCurrent()) {
+              return;
+            }
           } else if (!result?.isExtraAction) {
             return;
           }
@@ -259,21 +404,25 @@ export function useSqlEditor(state: ISqlEditorTabState): ISQLEditorData {
         this.onExecute.execute(true);
 
         try {
-          this.executingScript = true;
+          this.setReadonlyActivity('executingScript', true);
 
-          await this.model.getResolvedSegment();
+          await model.getResolvedSegment();
 
-          const cursor = this.model.cursor;
+          if (!isCurrent()) {
+            return;
+          }
+
+          const cursor = model.cursor;
           const hasSelection = cursor.anchor !== cursor.head;
 
-          let queries = this.model.parser.scripts;
+          let queries = model.parser.scripts;
 
           // Returns queries that are in range of [from, to]. If query is partially in range, it will be clamped to the range.
           // Selection sele[ct 1; select 2;] will produce [ct 1, select 2] queries.
           if (hasSelection) {
             const from = Math.min(cursor.anchor, cursor.head);
             const to = Math.max(cursor.anchor, cursor.head);
-            const rangeQueries = this.model.parser.getQueriesInRange(from, to);
+            const rangeQueries = model.parser.getQueriesInRange(from, to);
 
             queries = rangeQueries.map(script => {
               const clampedBegin = Math.max(script.begin, from);
@@ -292,9 +441,10 @@ export function useSqlEditor(state: ISqlEditorTabState): ISQLEditorData {
           }
 
           await this.sqlQueryService.executeQueries(
-            this.state,
+            editorState,
             queries.map(query => query.query),
             {
+              mutateResultTabs,
               onQueryExecutionStart: (query, index) => {
                 const segment = queries[index]!;
                 this.onSegmentExecute.execute({ segment, type: 'start' });
@@ -310,7 +460,7 @@ export function useSqlEditor(state: ISqlEditorTabState): ISQLEditorData {
             },
           );
         } finally {
-          this.executingScript = false;
+          this.setReadonlyActivity('executingScript', false);
         }
       },
 
@@ -346,7 +496,7 @@ export function useSqlEditor(state: ISqlEditorTabState): ISQLEditorData {
         }
       },
       setModeId(tabId: string): void {
-        this.state.currentModeId = tabId;
+        this.modeDraft.select(tabId);
       },
     }),
     {
@@ -354,21 +504,24 @@ export function useSqlEditor(state: ISqlEditorTabState): ISQLEditorData {
       formatScript: action.bound,
       executeQuery: action.bound,
       executeScript: action.bound,
-      isDisabled: computed,
-      value: computed,
-      readonly: computed,
+      observedDataSource: observable.ref,
       state: observable.ref,
       model: observable.ref,
-      dialect: observable.ref,
+      currentDialect: observable.ref,
       hintsLimitIsMet: observable.ref,
       readonlyState: observable,
       executingScript: observable,
+      setReadonlyActivity: action,
       sqlEditorSettingsService: observable.ref,
     },
     {
+      session,
       state,
+      modeDraft,
+      mutateResultTabs,
       model,
-      dialect: connectionDialectLoader.tryGetData,
+      observedDataSource: dataSource,
+      dialect,
       connectionExecutionContextService,
       sqlQueryService,
       sqlDialectInfoService,
@@ -382,14 +535,22 @@ export function useSqlEditor(state: ISqlEditorTabState): ISQLEditorData {
     },
   );
 
-  useExecutor({
-    executor: model.dataSource?.onDatabaseModelUpdate,
-    handlers: [
-      function updateDatabaseModels() {
-        data.loadDatabaseDataModels();
-      },
-    ],
-  });
+  useEffect(() => {
+    if (!dataSource) {
+      return;
+    }
+
+    const executor = dataSource.onDatabaseModelUpdate;
+    const updateDatabaseModels = () => {
+      if (data.state === state && data.model === model && data.mutateResultTabs === mutateResultTabs && dataSource.databaseModels.length) {
+        sqlQueryService.initDatabaseDataModels(state, mutateResultTabs, dataSource);
+      }
+    };
+
+    executor.addHandler(updateDatabaseModels);
+
+    return () => executor.removeHandler(updateDatabaseModels);
+  }, [data, dataSource, model, mutateResultTabs, sqlQueryService, state]);
 
   return data;
 }

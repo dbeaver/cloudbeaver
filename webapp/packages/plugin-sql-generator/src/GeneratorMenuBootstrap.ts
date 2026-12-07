@@ -17,6 +17,7 @@ import {
   DataViewerPresentationType,
   IDatabaseDataEditAction,
   type IDatabaseDataModel,
+  isDatabaseMenuLoading,
   isResultSetDataSource,
   ResultSetDataSource,
 } from '@cloudbeaver/plugin-data-viewer';
@@ -70,7 +71,7 @@ export class GeneratorMenuBootstrap extends Bootstrap {
         const model = context.get(DATA_CONTEXT_DV_DDM)!;
         const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
 
-        if (model.isLoading() || model.isDisabled(resultIndex) || !model.source.hasResult(resultIndex)) {
+        if (isDatabaseMenuLoading(context, model) || model.isDisabled(resultIndex) || !model.source.hasResult(resultIndex)) {
           return true;
         }
 
@@ -79,10 +80,13 @@ export class GeneratorMenuBootstrap extends Bootstrap {
         return !editor?.isEdited();
       },
       handler: context => {
-        this.scriptPreviewService.open(
-          context.get(DATA_CONTEXT_DV_DDM)! as unknown as IDatabaseDataModel<ResultSetDataSource>,
-          context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!,
-        );
+        const model = context.get(DATA_CONTEXT_DV_DDM)!;
+
+        if (model.isLoading()) {
+          return;
+        }
+
+        this.scriptPreviewService.open(model as unknown as IDatabaseDataModel<ResultSetDataSource>, context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!);
       },
     });
   }

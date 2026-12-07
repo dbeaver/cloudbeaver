@@ -23,36 +23,38 @@ export const DataViewerPanel: ObjectPagePanelComponent<IDataViewerPageState> = o
 
   const handlePresentationChange = useCallback(
     (presentationId: string) => {
-      const pageState = page.getState(tab);
+      page.updateState(tab, state => {
+        if (state) {
+          state.presentationId = presentationId;
+          return state;
+        }
 
-      if (!pageState) {
-        page.setState(tab, {
+        return {
           presentationId,
           resultIndex: 0,
           valuePresentationId: null,
           persistedState: {},
-        });
-      } else {
-        pageState.presentationId = presentationId;
-      }
+        };
+      });
     },
     [page, tab],
   );
 
   const handleValuePresentationChange = useCallback(
     (valuePresentationId: string | null) => {
-      const pageState = page.getState(tab);
+      page.updateState(tab, state => {
+        if (state) {
+          state.valuePresentationId = valuePresentationId;
+          return state;
+        }
 
-      if (!pageState) {
-        page.setState(tab, {
+        return {
           presentationId: '',
           resultIndex: 0,
           valuePresentationId,
           persistedState: {},
-        });
-      } else {
-        pageState.valuePresentationId = valuePresentationId;
-      }
+        };
+      });
     },
     [page, tab],
   );

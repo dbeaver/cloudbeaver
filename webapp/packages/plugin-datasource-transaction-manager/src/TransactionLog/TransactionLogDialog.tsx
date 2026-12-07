@@ -15,11 +15,9 @@ import {
   CommonDialogWrapper,
   Container,
   Flex,
-  useAutoLoad,
-  useResource,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
-import { type ConnectionExecutionContext, ConnectionInfoResource, createConnectionParam } from '@cloudbeaver/core-connections';
+import { type ConnectionExecutionContext, createConnectionParam, useConnectionSnapshot } from '@cloudbeaver/core-connections';
 import type { DialogComponent } from '@cloudbeaver/core-dialogs';
 
 import { TransactionLogTable } from './TransactionLogTable/TransactionLogTable.js';
@@ -36,15 +34,13 @@ export const TransactionLogDialog: DialogComponent<IPayload> = observer(function
   const context = props.payload.transaction.context;
   const connectionParam = context ? createConnectionParam(context.projectId, context.connectionId) : null;
 
-  const state = useTransactionLog(props.payload);
-  const connectionInfoResource = useResource(useTransactionLog, ConnectionInfoResource, connectionParam);
+  const log = useTransactionLog(props.payload.transaction);
+  const connection = useConnectionSnapshot(connectionParam);
   let title: string = translate('plugin_datasource_transaction_manager_logs');
 
-  if (connectionInfoResource.data?.name) {
-    title = `${title} (${connectionInfoResource.data.name})`;
+  if (connection?.name) {
+    title = `${title} (${connection.name})`;
   }
-
-  useAutoLoad(TransactionLogDialog, state);
 
   function handleRollback() {
     props.payload.onRollback();
@@ -60,7 +56,7 @@ export const TransactionLogDialog: DialogComponent<IPayload> = observer(function
     <CommonDialogWrapper size="large" fixedWidth>
       <CommonDialogHeader title={title} onReject={props.rejectDialog} />
       <CommonDialogBody noOverflow>
-        <TransactionLogTable log={state.log ?? []} />
+        <TransactionLogTable log={log} />
       </CommonDialogBody>
       <CommonDialogFooter>
         <Flex justify="space-between">

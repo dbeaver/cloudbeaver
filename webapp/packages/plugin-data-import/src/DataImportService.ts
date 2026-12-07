@@ -5,19 +5,19 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { computed, makeObservable } from 'mobx';
-
 import { ProcessSnackbar } from '@cloudbeaver/core-blocks';
 import type { IConnectionInfoParams } from '@cloudbeaver/core-connections';
 import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { AsyncTaskInfoService, EAdminPermission, SessionPermissionsResource } from '@cloudbeaver/core-root';
-import { type DataTransferImportSettings, GraphQLService } from '@cloudbeaver/core-sdk';
+import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
+import type { DataTransferImportSettings } from '@cloudbeaver/core-sdk';
 import { getProgressPercent } from '@cloudbeaver/core-utils';
 
 import { DataImportSettingsService } from './DataImportSettingsService.js';
+import { uploadImportResults } from './Tasks/uploadImportResults.js';
 
-@injectable(() => [DataImportSettingsService, NotificationService, GraphQLService, AsyncTaskInfoService, SessionPermissionsResource])
+@injectable(() => [DataImportSettingsService, NotificationService, AsyncTaskInfoService, SessionPermissionsResource, EffectCompatibilityBootstrap])
 export class DataImportService {
   get disabled(): boolean {
     if (this.sessionPermissionsResource.has(EAdminPermission.admin)) {
@@ -30,14 +30,10 @@ export class DataImportService {
   constructor(
     private readonly dataImportSettingsService: DataImportSettingsService,
     private readonly notificationService: NotificationService,
-    private readonly graphQLService: GraphQLService,
     private readonly asyncTaskInfoService: AsyncTaskInfoService,
     private readonly sessionPermissionsResource: SessionPermissionsResource,
-  ) {
-    makeObservable(this, {
-      disabled: computed,
-    });
-  }
+    private readonly effects: EffectCompatibilityBootstrap,
+  ) {}
 
   async importData(
     connectionKey: IConnectionInfoParams,
@@ -48,12 +44,19 @@ export class DataImportService {
     settings?: DataTransferImportSettings,
     processorProperties?: Record<string, string | null>,
   ): Promise<boolean> {
+    const session = this.effects.applicationIfInitialized?.current;
+
+    if (!session?.active) {
+      return false;
+    }
+
     const abortController = new AbortController();
     let cancelImplementation: (() => void | Promise<void>) | null;
     let isCancelled = false;
+    let attachedTask: ReturnType<AsyncTaskInfoService['attach']> | undefined;
 
     function cancel() {
-      if (!cancelImplementation) {
+      if (!cancelImplementation || !session?.active) {
         return;
       }
 
@@ -72,7 +75,8 @@ export class DataImportService {
     try {
       cancelImplementation = () => abortController.abort();
 
-      const { taskInfo } = await this.graphQLService.sdk.dataTransferImportDataIntoResults(
+      const taskId = await uploadImportResults(
+        session,
         {
           contextId,
           connectionId: connectionKey.connectionId,
@@ -80,12 +84,6 @@ export class DataImportService {
           resultsId,
           parameters: { processorId, settings, processorProperties },
         },
-        undefined,
-        abortController.signal,
-      );
-
-      await this.graphQLService.sdk.uploadResultData(
-        taskInfo.id,
         file,
         event => {
           if (isCancelled) {
@@ -103,23 +101,44 @@ export class DataImportService {
         abortController.signal,
       );
 
-      const task = this.asyncTaskInfoService.create(async () => {
-        const { taskInfo: info } = await this.graphQLService.sdk.getAsyncTaskInfo({ taskId: taskInfo.id, removeOnFinish: false });
-        return info;
-      });
+      if (!session.active) {
+        notification.close(false);
+        return false;
+      }
+
+      const task = this.asyncTaskInfoService.attach(session, taskId);
+      attachedTask = task;
 
       cancelImplementation = () => this.asyncTaskInfoService.cancel(task.id);
       controller.setMessage('plugin_data_import_process_file_processing_step_message');
       await this.asyncTaskInfoService.run(task);
 
+      if (!session.active) {
+        notification.close(false);
+        return false;
+      }
+
       controller.resolve('plugin_data_import_process_success');
 
       return true;
     } catch (exception: any) {
-      controller.reject(exception, 'plugin_data_import_process_fail');
+      if (session.active) {
+        controller.reject(exception, 'plugin_data_import_process_fail');
+      } else {
+        notification.close(false);
+      }
+
       return false;
     } finally {
       cancelImplementation = null;
+
+      if (attachedTask && !attachedTask.pending) {
+        try {
+          await this.asyncTaskInfoService.remove(attachedTask.id);
+        } catch (error) {
+          console.warn('Failed to clean up the data import task', error);
+        }
+      }
     }
   }
 }

@@ -10,14 +10,15 @@ import { observer } from 'mobx-react-lite';
 import { runInAction } from 'mobx';
 
 import { Button, useAutoLoad, useTranslate } from '@cloudbeaver/core-blocks';
-import { ConnectionInfoResource, ConnectionsManagerService } from '@cloudbeaver/core-connections';
+import { ConnectionsManagerService, isConnectionInfoParamEqual, useConnectionSnapshot } from '@cloudbeaver/core-connections';
 import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { EObjectFeature, NavNodeInfoResource, NodeManagerUtils } from '@cloudbeaver/core-navigation-tree';
+import { EObjectFeature, NodeManagerUtils } from '@cloudbeaver/core-navigation-tree';
 import { AiDatabaseScope } from '@cloudbeaver/core-sdk';
 import type { ConnectionFormAiContainerProps } from '../../connection-ai-settings/ConnectionFormAiService.js';
 import { getConnectionFormOptionsPart } from '@cloudbeaver/plugin-connections';
+import { useNavigationNodes } from '@cloudbeaver/plugin-navigation-tree';
 import { AiScopeDialog } from '../AiScopeDialogLazy.js';
 import { getScopeSelectionRoots } from '../getScopeSelectionRoots.js';
 
@@ -30,20 +31,19 @@ export const ConnectionAiScope = observer<ConnectionFormAiContainerProps>(functi
   const part = getConnectionAiScopePart(formState);
   const options = getConnectionFormOptionsPart(formState);
   const connectionsManagerService = useService(ConnectionsManagerService);
-  const connectionInfoResource = useService(ConnectionInfoResource);
   const connectionInfoAiResource = useService(ConnectionInfoAiResource);
   const commonDialogService = useService(CommonDialogService);
   const notificationService = useService(NotificationService);
-  const navNodeInfoResource = useService(NavNodeInfoResource);
+  const nodes = useNavigationNodes();
 
   useAutoLoad(ConnectionAiScope, [part]);
 
   const disabled = !options.connectionKey || !part.isLoaded() || formState.isDisabled || formState.isReadOnly || part.isReadOnly || part.isError();
   const custom = part.state.scope === AiDatabaseScope.Custom;
-  const selectedIds = custom ? getScopeSelectionRoots(part.state.customObjectIds, id => navNodeInfoResource.getParents(id)) : [];
+  const selectedIds = custom ? getScopeSelectionRoots(part.state.customObjectIds, nodes.getParents) : [];
   const previewIds = selectedIds.slice(0, 3);
   const remaining = selectedIds.length - previewIds.length;
-  const connected = !!options.connectionKey && !!connectionInfoResource.get(options.connectionKey)?.connected;
+  const connected = useConnectionSnapshot(options.connectionKey)?.connected === true;
   const showSelection = connected && part.isLoaded() && !part.isError();
   const active = showSelection && metaTransferConfirmed && selectedIds.length > 0;
   const title = translate(active ? 'plugin_ai_scope_custom_active' : 'plugin_ai_scope_custom');
@@ -77,13 +77,13 @@ export const ConnectionAiScope = observer<ConnectionFormAiContainerProps>(functi
   }
 
   function getObjectName(id: string): string {
-    const node = navNodeInfoResource.get(id);
+    const node = nodes.getNode(id);
 
     if (node?.name) {
       if (node.objectFeatures.includes(EObjectFeature.entity)) {
-        const schema = navNodeInfoResource
+        const schema = nodes
           .getParents(id)
-          .map(parent => navNodeInfoResource.get(parent))
+          .map(nodes.getNode)
           .find(parent => parent?.objectFeatures.includes(EObjectFeature.schema));
 
         if (schema?.name) {
@@ -118,20 +118,28 @@ export const ConnectionAiScope = observer<ConnectionFormAiContainerProps>(functi
     }
 
     try {
+      const access = connectionInfoAiResource.require(key);
+      const current = () => {
+        const target = options.connectionKey;
+        return access.current() && !!target && isConnectionInfoParamEqual(target, key);
+      };
+
       const connection = await connectionsManagerService.requireConnection(key);
 
-      if (!connection) {
+      if (!connection || !current() || !part.captureScopeDraft().isCurrent()) {
         return;
       }
 
-      connectionInfoAiResource.markOutdated(key);
+      const selection = await access.loadScope(true);
       await part.load();
 
       if (part.exception) {
         throw part.exception;
       }
 
-      if (!connectionInfoResource.isConnected(key)) {
+      const draft = part.captureScopeDraft();
+
+      if (!current() || !selection.isCurrent() || !draft.isCurrent()) {
         return;
       }
 
@@ -139,10 +147,10 @@ export const ConnectionAiScope = observer<ConnectionFormAiContainerProps>(functi
       const { status, result } = await commonDialogService.open(AiScopeDialog, {
         rootId,
         title: 'plugin_ai_scope_configure',
-        selectedIds: part.state.scope === AiDatabaseScope.Custom ? part.state.customObjectIds : [],
+        selectedIds: draft.selectedIds,
       });
 
-      if (status === DialogueStateResult.Resolved && result) {
+      if (status === DialogueStateResult.Resolved && result && current() && selection.isCurrent() && draft.isCurrent()) {
         runInAction(() => {
           part.state.scope = AiDatabaseScope.Custom;
           part.state.customObjectIds = result;

@@ -6,8 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { importLazyComponent, PlaceholderContainer } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { importLazyComponent, type PlaceholderComponent, PlaceholderContainer } from '@cloudbeaver/core-blocks';
+import { Bootstrap, injectable, type IServiceProvider } from '@cloudbeaver/core-di';
 import {
   ActionService,
   DATA_CONTEXT_MENU,
@@ -22,6 +22,11 @@ import {
 import { DATA_VIEWER_CONSTRAINTS_DELETE_ACTION } from '../../DatabaseDataModel/Actions/ResultSet/Actions/DATA_VIEWER_CONSTRAINTS_DELETE_ACTION.js';
 import { DATA_CONTEXT_DV_DDM } from '../../DatabaseDataModel/DataContext/DATA_CONTEXT_DV_DDM.js';
 import { DATA_CONTEXT_DV_DDM_RESULT_INDEX } from '../../DatabaseDataModel/DataContext/DATA_CONTEXT_DV_DDM_RESULT_INDEX.js';
+import {
+  isDatabaseActionLoading,
+  readObservedDatabaseKeyboardLoading,
+  readObservedDatabaseMenuLoading,
+} from '../../DatabaseDataModel/DataContext/databaseMenuLoading.js';
 import { DatabaseDataFeature } from '../../DatabaseDataModel/IDatabaseDataSource.js';
 import type { IDatabaseDataModel } from '../../DatabaseDataModel/IDatabaseDataModel.js';
 import { isResultSetDataSource, ResultSetDataSource } from '../../ResultSet/ResultSetDataSource.js';
@@ -51,13 +56,23 @@ export class TableHeaderService extends Bootstrap {
   }
 
   override register(): void {
+    this.registerWithMenu(TableHeaderMenu);
+  }
+
+  registerWithProvider(provider: IServiceProvider): void {
+    const ScopedTableHeaderMenu = importLazyComponent(() => import('./bindTableHeaderMenu.js').then(m => m.bindTableHeaderMenu(provider)));
+
+    this.registerWithMenu(ScopedTableHeaderMenu);
+  }
+
+  private registerWithMenu(Menu: PlaceholderComponent<ITableHeaderPlaceholderProps>): void {
     this.tableHeaderPlaceholder.add(
       TableWhereFilter,
       1,
       props => !isResultSetDataSource(props.model.source) || props.model.source.hasFeature(DatabaseDataFeature.References),
     );
 
-    this.tableHeaderPlaceholder.add(TableHeaderMenu, 2, props => props.model.source.hasFeature(DatabaseDataFeature.References));
+    this.tableHeaderPlaceholder.add(Menu, 2, props => props.model.source.hasFeature(DatabaseDataFeature.References));
 
     this.actionService.addHandler({
       id: 'table-header-menu-base-handler',
@@ -90,10 +105,16 @@ export class TableHeaderService extends Bootstrap {
         return true;
       },
       handler: async (context, action) => {
+        const model = context.get(DATA_CONTEXT_DV_DDM)! as unknown as IDatabaseDataModel<ResultSetDataSource>;
+
+        if (readObservedDatabaseMenuLoading(context, model)) {
+          return;
+        }
+
+        const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
+
         switch (action) {
           case DATA_VIEWER_CONSTRAINTS_DELETE_ACTION: {
-            const model = context.get(DATA_CONTEXT_DV_DDM)! as unknown as IDatabaseDataModel<ResultSetDataSource>;
-            const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
             const constraints = model.source.tryGetAction(resultIndex, IDatabaseDataConstraintAction);
 
             let updated = false;
@@ -115,15 +136,11 @@ export class TableHeaderService extends Bootstrap {
             break;
           }
           case ACTION_UNDO: {
-            const model = context.get(DATA_CONTEXT_DV_DDM)! as unknown as IDatabaseDataModel<ResultSetDataSource>;
-            const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
             const history = model.source.tryGetAction(resultIndex, GridHistoryAction);
             history?.undo();
             break;
           }
           case ACTION_REDO: {
-            const model = context.get(DATA_CONTEXT_DV_DDM)! as unknown as IDatabaseDataModel<ResultSetDataSource>;
-            const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
             const history = model.source.tryGetAction(resultIndex, GridHistoryAction);
             history?.redo();
             break;
@@ -134,7 +151,7 @@ export class TableHeaderService extends Bootstrap {
         const model = context.get(DATA_CONTEXT_DV_DDM)! as unknown as IDatabaseDataModel<ResultSetDataSource>;
         const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
 
-        if (model.isLoading() || model.isDisabled(resultIndex)) {
+        if (isDatabaseActionLoading(context, model) || model.isDisabled(resultIndex)) {
           return true;
         }
 
@@ -173,6 +190,11 @@ export class TableHeaderService extends Bootstrap {
       },
       handler: context => {
         const model = context.get(DATA_CONTEXT_DV_DDM)! as unknown as IDatabaseDataModel<ResultSetDataSource>;
+
+        if (readObservedDatabaseKeyboardLoading(context, model)) {
+          return;
+        }
+
         const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
         const history = model.source.tryGetAction(resultIndex, GridHistoryAction);
         history?.undo();
@@ -188,6 +210,11 @@ export class TableHeaderService extends Bootstrap {
       },
       handler: context => {
         const model = context.get(DATA_CONTEXT_DV_DDM)! as unknown as IDatabaseDataModel<ResultSetDataSource>;
+
+        if (readObservedDatabaseKeyboardLoading(context, model)) {
+          return;
+        }
+
         const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
         const history = model.source.tryGetAction(resultIndex, GridHistoryAction);
         history?.redo();

@@ -5,16 +5,13 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
-
 import { Translate, TreeNodeNestedMessage } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
 
+import { useNode } from '../../../NodesManager/useNode.js';
 import type { NavigationNodeRendererComponent } from '../NavigationNodeComponent.js';
 import { NavigationNodeRendererLoader } from './NavigationNodeRendererLoader.js';
 
-export const DefaultNavigationNodeRenderer: NavigationNodeRendererComponent = observer(function DefaultNavigationNodeRenderer({
+export const DefaultNavigationNodeRenderer: NavigationNodeRendererComponent = function DefaultNavigationNodeRenderer({
   nodeId,
   path,
   expanded,
@@ -22,8 +19,7 @@ export const DefaultNavigationNodeRenderer: NavigationNodeRendererComponent = ob
   className,
   component,
 }) {
-  const navNodeInfoResource = useService(NavNodeInfoResource);
-  const node = navNodeInfoResource.get(nodeId);
+  const { node } = useNode(nodeId);
 
   if (!node) {
     return (
@@ -34,4 +30,4 @@ export const DefaultNavigationNodeRenderer: NavigationNodeRendererComponent = ob
   }
 
   return <NavigationNodeRendererLoader node={node} path={path} expanded={expanded} dragging={dragging} className={className} component={component} />;
-});
+};

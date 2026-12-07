@@ -60,6 +60,7 @@ export * from './Tabs/TabPanelProps.js';
 export * from './Tabs/TabsContainer/ITabsContainer.js';
 export * from './Tabs/TabsContainer/TabsContainer.js';
 export * from './Tabs/TabsContext.js';
+export { TabMenuBindingScope } from './Tabs/Tab/TabMenuBindingScope.js';
 export * from './Tabs/TabsStateLoader.js';
 export * from './Tabs/useTabState.js';
 export * from './Tabs/useTabLocalState.js';

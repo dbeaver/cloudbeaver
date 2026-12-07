@@ -8,10 +8,9 @@
 
 import { observer } from 'mobx-react-lite';
 
-import { Translate, useResource } from '@cloudbeaver/core-blocks';
-import { DBDriverResource } from '@cloudbeaver/core-connections';
-import { NetworkHandlerResource } from '@cloudbeaver/plugin-network-handlers';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
+import { Translate } from '@cloudbeaver/core-blocks';
+import { useDriverCatalogEntry } from '@cloudbeaver/core-connections';
+import { useNetworkHandlerCatalog } from '@cloudbeaver/plugin-network-handlers';
 import { Tab, type TabContainerTabComponent, TabIcon, TabTitle, useTab } from '@cloudbeaver/core-ui';
 
 import { getSSLDriverHandler } from './getSSLDriverHandler.js';
@@ -19,14 +18,12 @@ import { getConnectionFormOptionsPart, type IConnectionFormProps } from '@cloudb
 
 export const SSLTab: TabContainerTabComponent<IConnectionFormProps> = observer(function SSLTab(props) {
   const { selected } = useTab(props.tabId);
-  const networkHandlerResource = useResource(SSLTab, NetworkHandlerResource, CachedMapAllKey, {
-    active: selected,
-  });
+  const handlers = useNetworkHandlerCatalog(selected);
 
   const optionsPart = getConnectionFormOptionsPart(props.formState);
-  const dbDriverResource = useResource(SSLTab, DBDriverResource, optionsPart.state.driverId ?? null);
+  const { driver } = useDriverCatalogEntry(optionsPart.state.driverId);
 
-  const handler = getSSLDriverHandler(networkHandlerResource.resource.values, dbDriverResource.data?.applicableNetworkHandlers ?? []);
+  const handler = getSSLDriverHandler(handlers, driver?.applicableNetworkHandlers ?? []);
 
   if (!handler) {
     return null;

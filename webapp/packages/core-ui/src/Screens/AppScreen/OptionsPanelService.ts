@@ -5,38 +5,74 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { makeObservable, observable, runInAction } from 'mobx';
+import { AtomRef } from 'effect/reactivity';
+import { createAtom, runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
+import { Disposable, injectable } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type IExecutionContext, type IExecutor, type IExecutorHandler } from '@cloudbeaver/core-executor';
 
 import { NavigationService } from './NavigationService.js';
 
 export type OptionsPanelCloseEventData = 'before' | 'after';
 
+interface IOptionsPanelSnapshot {
+  readonly active: boolean;
+  readonly panelComponent: (() => React.FC) | null;
+}
+
+interface IOptionsPanelState extends IOptionsPanelSnapshot {
+  readonly basePanelComponent: (() => React.FC) | null;
+}
+
+const emptyPanel: IOptionsPanelState = Object.freeze({ active: false, panelComponent: null, basePanelComponent: null });
+
 @injectable(() => [NavigationService])
-export class OptionsPanelService {
-  active: boolean;
+export class OptionsPanelService extends Disposable {
   readonly closeTask: IExecutor<OptionsPanelCloseEventData>;
 
-  panelComponent: (() => React.FC) | null;
-  private basePanelComponent: (() => React.FC) | null;
+  private readonly state = AtomRef.make<IOptionsPanelState>(emptyPanel);
+  private readonly activeObservation = createAtom('Options panel active');
+  private readonly componentObservation = createAtom('Options panel component');
+  private retired = false;
 
   constructor(private readonly navigationService: NavigationService) {
-    this.active = false;
-    this.panelComponent = null;
-    this.basePanelComponent = null;
+    super();
     this.closeTask = new Executor();
     this.navigationService.navigationTask.addHandler(this.navigationHandler);
+  }
 
-    makeObservable(this, {
-      active: observable,
-      panelComponent: observable,
-    });
+  readonly getSnapshot = (): IOptionsPanelSnapshot => this.state.value;
+
+  readonly subscribe = (listener: () => void): (() => void) => this.state.subscribe(listener);
+
+  get active(): boolean {
+    this.activeObservation.reportObserved();
+    return this.state.value.active;
+  }
+
+  set active(active: boolean) {
+    const current = this.state.value;
+
+    if (this.isCurrent() && current.active !== active) {
+      this.publish({ ...current, active });
+    }
+  }
+
+  get panelComponent(): IOptionsPanelSnapshot['panelComponent'] {
+    this.componentObservation.reportObserved();
+    return this.state.value.panelComponent;
+  }
+
+  set panelComponent(panelComponent: IOptionsPanelSnapshot['panelComponent']) {
+    const current = this.state.value;
+
+    if (this.isCurrent() && current.panelComponent !== panelComponent) {
+      this.publish({ ...current, panelComponent });
+    }
   }
 
   isOpen(component: () => React.FC): boolean {
-    return this.basePanelComponent === component;
+    return this.state.value.basePanelComponent === component;
   }
 
   getPanelComponent(): React.FC {
@@ -48,22 +84,29 @@ export class OptionsPanelService {
   }
 
   async open(component: () => React.FC, setContext?: () => void): Promise<boolean> {
-    if (!(await this.close())) {
+    if (!this.isCurrent() || !(await this.close()) || !this.isCurrent()) {
       return false;
     }
 
-    runInAction(() => {
+    return runInAction(() => {
       setContext?.();
-      this.panelComponent = component;
-      this.basePanelComponent = component;
-      this.active = true;
-    });
 
-    return true;
+      if (!this.isCurrent()) {
+        return false;
+      }
+
+      this.publish({ active: true, panelComponent: component, basePanelComponent: component });
+
+      return true;
+    });
   }
 
   async close(context?: IExecutionContext<any>): Promise<boolean> {
-    if (this.panelComponent === null) {
+    if (!this.isCurrent()) {
+      return false;
+    }
+
+    if (this.state.value.panelComponent === null) {
       return true;
     }
 
@@ -71,17 +114,48 @@ export class OptionsPanelService {
 
     const interrupted = contexts.getContext(ExecutorInterrupter.interruptContext);
 
-    if (interrupted.interrupted) {
+    if (interrupted.interrupted || !this.isCurrent()) {
       return false;
     }
 
     await this.closeTask.execute('after', context);
 
-    this.panelComponent = null;
-    this.basePanelComponent = null;
-    this.active = false;
+    if (!this.isCurrent()) {
+      return false;
+    }
+
+    this.publish(emptyPanel);
 
     return true;
+  }
+
+  protected override dispose(): void {
+    if (!this.retired) {
+      this.retired = true;
+      this.navigationService.navigationTask.removeHandler(this.navigationHandler);
+    }
+  }
+
+  private isCurrent(): boolean {
+    return !this.retired && this.navigationService.active;
+  }
+
+  private publish(snapshot: IOptionsPanelState): void {
+    const previous = this.state.value;
+
+    try {
+      this.state.set(Object.freeze(snapshot));
+    } finally {
+      runInAction(() => {
+        if (previous.active !== snapshot.active) {
+          this.activeObservation.reportChanged();
+        }
+
+        if (previous.panelComponent !== snapshot.panelComponent) {
+          this.componentObservation.reportChanged();
+        }
+      });
+    }
   }
 
   private readonly navigationHandler: IExecutorHandler<any> = async (data, contexts) => {

@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@ export class MemorySqlDataSource extends BaseSqlDataSource {
     return this._executionContext;
   }
   static override key = 'memory';
+  readonly subscribeExecutionContext = this.observeExecutionContextChange;
 
   get name(): string | null {
     return this._name;
@@ -77,7 +78,12 @@ export class MemorySqlDataSource extends BaseSqlDataSource {
 
   override setExecutionContext(executionContext?: IConnectionExecutionContextInfo): void {
     this._executionContext = executionContext;
-    super.setExecutionContext(executionContext);
+
+    try {
+      super.setExecutionContext(executionContext);
+    } finally {
+      this.notifyExecutionContextChange();
+    }
   }
 
   override setName(name: string | null): void {
@@ -95,5 +101,6 @@ export class MemorySqlDataSource extends BaseSqlDataSource {
 
   protected setBaseExecutionContext(executionContext: IConnectionExecutionContextInfo | undefined): void {
     this._executionContext = executionContext;
+    this.notifyExecutionContextChange();
   }
 }

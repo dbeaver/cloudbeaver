@@ -10,7 +10,6 @@ import { observer } from 'mobx-react-lite';
 import React, { forwardRef, useContext } from 'react';
 
 import {
-  getComputed,
   Loader,
   s,
   TreeNodeContext,
@@ -25,10 +24,10 @@ import {
   useObservableRef,
   useS,
 } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
 import { EventContext, EventStopPropagationFlag } from '@cloudbeaver/core-events';
-import { getNodePlainName, type INodeActions, NavNodeInfoResource, NavTreeResource } from '@cloudbeaver/core-navigation-tree';
+import { getNodePlainName, type INodeActions } from '@cloudbeaver/core-navigation-tree';
 
+import { useChildren } from '../../../../NodesManager/useChildren.js';
 import { ElementsTreeContext } from '../../ElementsTreeContext.js';
 import type { NavTreeControlComponent } from '../../NavigationNodeComponent.js';
 import { TreeNodeMenuLoader } from '../TreeNodeMenu/TreeNodeMenuLoader.js';
@@ -57,9 +56,8 @@ export const NavigationNodeControl: NavTreeControlComponent = observer(
     const contextMenuPosition = useContextMenuPosition();
     const treeNodeContext = useContext(TreeNodeContext);
     const elementsTreeContext = useContext(ElementsTreeContext);
-    const navNodeInfoResource = useService(NavNodeInfoResource);
-    const navTreeResource = useService(NavTreeResource);
-    const error = getComputed(() => !!navNodeInfoResource.getException(node.uri) || !!navTreeResource.getException(node.uri));
+    const { exception } = useChildren(node.uri);
+    const error = exception !== null;
     const selected = treeNodeContext.selected;
     const hoverHook = useHover();
     const mergedRef = useMergeRefs(hoverHook.ref, ref);

@@ -1,64 +1,44 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action } from 'mobx';
-
-import { useObservableRef } from '@cloudbeaver/core-blocks';
+import { useMemo } from 'react';
 
 import type { IResultSetGroupingData } from './DataContext/DATA_CONTEXT_DV_DDM_RS_GROUPING.js';
-import { DEFAULT_GROUPING_QUERY_OPERATION } from './DEFAULT_GROUPING_QUERY_OPERATION.js';
 import type { IDVResultSetGroupingPresentationState } from './IDVResultSetGroupingPresentationState.js';
 
-export interface IPrivateGroupingData extends IResultSetGroupingData {
-  state: IDVResultSetGroupingPresentationState;
-}
-
-export function useGroupingData(state: IDVResultSetGroupingPresentationState) {
-  return useObservableRef<IPrivateGroupingData>(
+export function useGroupingData(state: IDVResultSetGroupingPresentationState): IResultSetGroupingData {
+  return useMemo<IResultSetGroupingData>(
     () => ({
       getColumns() {
-        return this.state.columns;
+        return state.getQuerySnapshot().columns;
       },
       setColumns(columns) {
-        this.state.columns = columns;
+        state.updateQuery({ columns });
       },
       removeColumn(...columns) {
-        this.state.columns = this.state.columns.filter(column => !columns.includes(column));
+        state.updateQuery({ columns: state.getQuerySnapshot().columns.filter(column => !columns.includes(column)) });
       },
       addColumn(column) {
-        this.state.columns = [...this.state.columns, column];
+        state.updateQuery({ columns: [...state.getQuerySnapshot().columns, column] });
       },
-      clear() {
-        this.state.presentationId = '';
-        this.state.columns = [];
-        this.state.functions = [DEFAULT_GROUPING_QUERY_OPERATION];
-        this.state.showDuplicatesOnly = false;
-      },
+      clear: state.clearQuery,
       getFunctions() {
-        return this.state.functions;
+        return state.getQuerySnapshot().functions;
       },
       setFunctions(functions) {
-        this.state.functions = functions;
+        state.updateQuery({ functions });
       },
       getShowDuplicatesOnly() {
-        return this.state.showDuplicatesOnly;
+        return state.getQuerySnapshot().showDuplicatesOnly;
       },
       setShowDuplicatesOnly(showDuplicatesOnly) {
-        this.state.showDuplicatesOnly = showDuplicatesOnly;
+        state.updateQuery({ showDuplicatesOnly });
       },
     }),
-    {
-      clear: action,
-      setColumns: action,
-      addColumn: action,
-      removeColumn: action,
-      setFunctions: action,
-      setShowDuplicatesOnly: action,
-    },
-    { state },
+    [state],
   );
 }

@@ -7,52 +7,69 @@
  */
 
 import { action, makeObservable, observable } from 'mobx';
+import { createElement } from 'react';
 
-import { UserInfoResource } from '@cloudbeaver/core-authentication';
+import type { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { ConnectionInfoResource, ConnectionsManagerService, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
+import type { ConnectionInfoResource, ConnectionsManagerService, IConnectionInfoParams } from '@cloudbeaver/core-connections';
+import type { IServiceProvider } from '@cloudbeaver/core-di';
+import { type CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import type { NotificationService } from '@cloudbeaver/core-events';
 import { executorHandlerFilter, ExecutorInterrupter, type IExecutorHandler } from '@cloudbeaver/core-executor';
 import type { ResourceKey, ResourceKeySimple } from '@cloudbeaver/core-resource';
 import type { ConnectionConfig } from '@cloudbeaver/core-sdk';
-import { FormMode, OptionsPanelService, type OptionsPanelCloseEventData } from '@cloudbeaver/core-ui';
-import { AuthenticationService } from '@cloudbeaver/plugin-authentication';
+import { FormMode, type OptionsPanelService, type OptionsPanelCloseEventData } from '@cloudbeaver/core-ui';
+import type { AuthenticationService } from '@cloudbeaver/plugin-authentication';
 
 import { ConnectionFormState } from '../ConnectionForm/ConnectionFormState.js';
-import { ConnectionFormService } from '../ConnectionForm/ConnectionFormService.js';
+import type { ConnectionFormService } from '../ConnectionForm/ConnectionFormService.js';
+import type { IConnectionFormState } from '../ConnectionForm/IConnectionFormState.js';
 import { getConnectionFormOptionsPart } from '../ConnectionForm/Options/getConnectionFormOptionsPart.js';
 
 const PublicConnectionForm = importLazyComponent(() => import('./PublicConnectionForm.js').then(m => m.PublicConnectionForm));
 
-const formGetter = () => PublicConnectionForm;
+type CreateConnectionFormState = (config: IConnectionFormState) => ConnectionFormState;
+type FormServices = [
+  connectionInfoResource: ConnectionInfoResource,
+  connectionsManagerService: ConnectionsManagerService,
+  userInfoResource: UserInfoResource,
+  authenticationService: AuthenticationService,
+];
 
-@injectable(() => [
-  CommonDialogService,
-  NotificationService,
-  OptionsPanelService,
-  IServiceProvider,
-  ConnectionFormService,
-  ConnectionInfoResource,
-  ConnectionsManagerService,
-  UserInfoResource,
-  AuthenticationService,
-])
+type PublicFormInputs =
+  | [createFormState: CreateConnectionFormState, ...FormServices]
+  | [serviceProvider: IServiceProvider, connectionFormService: ConnectionFormService, ...FormServices];
+
+function resolveFormInputs(inputs: PublicFormInputs): [CreateConnectionFormState, ...FormServices] {
+  if (inputs.length === 5) {
+    return inputs;
+  }
+
+  const [provider, formService, ...services] = inputs;
+
+  return [config => new ConnectionFormState(provider, formService, config), ...services];
+}
+
 export class PublicConnectionFormService {
   formState: ConnectionFormState | null;
+
+  private readonly panel = () => createElement(PublicConnectionForm, { publicConnectionFormService: this });
+  private readonly formGetter = () => this.panel;
+  private readonly createFormState: CreateConnectionFormState;
+  private readonly connectionInfoResource: ConnectionInfoResource;
+  private readonly connectionsManagerService: ConnectionsManagerService;
+  private readonly userInfoResource: UserInfoResource;
+  private readonly authenticationService: AuthenticationService;
 
   constructor(
     private readonly commonDialogService: CommonDialogService,
     private readonly notificationService: NotificationService,
     private readonly optionsPanelService: OptionsPanelService,
-    private readonly serviceProvider: IServiceProvider,
-    private readonly connectionFormService: ConnectionFormService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly connectionsManagerService: ConnectionsManagerService,
-    private readonly userInfoResource: UserInfoResource,
-    private readonly authenticationService: AuthenticationService,
+    ...formInputs: PublicFormInputs
   ) {
+    [this.createFormState, this.connectionInfoResource, this.connectionsManagerService, this.userInfoResource, this.authenticationService] =
+      resolveFormInputs(formInputs);
+
     this.formState = null;
     this.optionsPanelService.closeTask.addHandler(this.closeHandler);
     this.connectionInfoResource.onDataUpdate.addPostHandler(this.closeRemoved);
@@ -60,7 +77,7 @@ export class PublicConnectionFormService {
 
     this.authenticationService.onLogin.addHandler(
       executorHandlerFilter(
-        () => !!this.formState && this.optionsPanelService.isOpen(formGetter),
+        () => !!this.formState && this.optionsPanelService.isOpen(this.formGetter),
         async (event, context) => {
           if (event === 'before' && this.userInfoResource.isAnonymous()) {
             const confirmed = await this.showUnsavedChangesDialog();
@@ -84,7 +101,7 @@ export class PublicConnectionFormService {
   async change(projectId: string, config: ConnectionConfig, availableDrivers?: string[]): Promise<void> {
     this.formState?.dispose();
 
-    const formState = new ConnectionFormState(this.serviceProvider, this.connectionFormService, {
+    const formState = this.createFormState({
       projectId,
       availableDrivers: availableDrivers ?? [],
       type: 'public',
@@ -107,7 +124,7 @@ export class PublicConnectionFormService {
   }
 
   async open(projectId: string, config: ConnectionConfig, availableDrivers?: string[]): Promise<boolean> {
-    const state = await this.optionsPanelService.open(formGetter);
+    const state = await this.optionsPanelService.open(this.formGetter);
 
     if (state) {
       this.change(projectId, config, availableDrivers);
@@ -176,7 +193,7 @@ export class PublicConnectionFormService {
   private async showUnsavedChangesDialog(): Promise<boolean> {
     if (
       !this.formState ||
-      !this.optionsPanelService.isOpen(formGetter) ||
+      !this.optionsPanelService.isOpen(this.formGetter) ||
       (this.optionsPart?.connectionKey && !this.connectionInfoResource.has(this.optionsPart.connectionKey))
     ) {
       return true;

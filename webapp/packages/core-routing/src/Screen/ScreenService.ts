@@ -99,7 +99,7 @@ export class ScreenService {
   }
 
   private async routeTransition(data: RouterTransitionData, contexts: IExecutionContextProvider<RouterTransitionData>): Promise<void> {
-    if (!data.fromState) {
+    if (!this.routerService.active || !data.fromState) {
       return;
     }
 
@@ -108,19 +108,25 @@ export class ScreenService {
     if (screen?.canDeActivate) {
       const canDeactivate = await screen.canDeActivate(data.fromState, data.toState);
 
-      if (!canDeactivate) {
+      if (!canDeactivate || !this.routerService.active) {
         ExecutorInterrupter.interrupt(contexts);
       }
     }
   }
 
   private async onRouteChange(state: SubscribeState) {
-    await this.routeChange.execute();
+    await this.routerService.executeWhileActive(this.routeChange, undefined);
+
+    if (!this.routerService.active) {
+      return;
+    }
 
     if (state.previousRoute) {
       await this.getScreenByRoute(state.previousRoute.name)?.onDeactivate?.(state.previousRoute, state.route);
     }
 
-    await this.getScreenByRoute(state.route.name)?.onActivate?.(state.route, state.previousRoute);
+    if (this.routerService.active) {
+      await this.getScreenByRoute(state.route.name)?.onActivate?.(state.route, state.previousRoute);
+    }
   }
 }

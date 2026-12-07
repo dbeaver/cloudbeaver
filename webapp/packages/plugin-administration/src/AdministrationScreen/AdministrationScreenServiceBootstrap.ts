@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -9,7 +9,9 @@ import { AdministrationScreenService } from '@cloudbeaver/core-administration';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { ServerConfigResource } from '@cloudbeaver/core-root';
-import { ScreenService } from '@cloudbeaver/core-routing';
+import { type ScreenComponent, ScreenService } from '@cloudbeaver/core-routing';
+
+import type { IAdministrationScreenParams } from './IAdministrationScreenParams.js';
 
 const AdministrationScreen = importLazyComponent(() => import('./AdministrationScreen.js').then(m => m.AdministrationScreen));
 const ConfigurationWizardScreen = importLazyComponent(() =>
@@ -27,6 +29,10 @@ export class AdministrationScreenServiceBootstrap extends Bootstrap {
   }
 
   override register(): void {
+    this.registerWithScreens(AdministrationScreen, ConfigurationWizardScreen);
+  }
+
+  registerWithScreens(administration: ScreenComponent<IAdministrationScreenParams>, setup: ScreenComponent): void {
     const canActivate = () => this.administrationScreenService.handleCanActivate.bind(this.administrationScreenService);
 
     this.screenService.create({
@@ -53,7 +59,7 @@ export class AdministrationScreenServiceBootstrap extends Bootstrap {
           canActivate,
         },
       ],
-      component: AdministrationScreen,
+      component: administration,
       onActivate: this.administrationScreenService.handleActivate.bind(this.administrationScreenService),
       onDeactivate: this.administrationScreenService.handleDeactivate.bind(this.administrationScreenService),
       canDeActivate: this.administrationScreenService.handleCanDeActivate.bind(this.administrationScreenService),
@@ -83,7 +89,7 @@ export class AdministrationScreenServiceBootstrap extends Bootstrap {
           canActivate,
         },
       ],
-      component: ConfigurationWizardScreen,
+      component: setup,
       onActivate: this.administrationScreenService.handleActivate.bind(this.administrationScreenService),
       onDeactivate: this.administrationScreenService.handleDeactivate.bind(this.administrationScreenService),
       canDeActivate: this.administrationScreenService.handleCanDeActivate.bind(this.administrationScreenService),

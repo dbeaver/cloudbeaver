@@ -29,7 +29,7 @@
     "@cloudbeaver/core-localization": "workspace:*",
     "@cloudbeaver/core-settings": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
-    "@dbeaver/ui-kit": "workspace:^",
+    "effect": "4.1.4",
     "mobx": "^6",
     "tslib": "^2"
   },

@@ -7,21 +7,19 @@
  */
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { DBDriverResource } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
+import { type DriverCatalogBootstrap, driverCatalogLoader, toCompatibleDriver } from '@cloudbeaver/core-connections';
+import { Bootstrap } from '@cloudbeaver/core-di';
 
-import { ConnectionFormService } from '../ConnectionFormService.js';
+import type { ConnectionFormService } from '../ConnectionFormService.js';
 import { getConnectionFormOptionsPart } from '../Options/getConnectionFormOptionsPart.js';
 import { isProviderPropertySupported } from './isProviderPropertySupported.js';
 
 const AdvancedSettings = importLazyComponent(() => import('./AdvancedSettings.js').then(m => m.AdvancedSettings));
 
-@injectable(() => [ConnectionFormService, DBDriverResource])
 export class AdvancedSettingsTabService extends Bootstrap {
   constructor(
     private readonly connectionFormService: ConnectionFormService,
-    private readonly dbDriverResource: DBDriverResource,
+    private readonly driverCatalogBootstrap: DriverCatalogBootstrap,
   ) {
     super();
   }
@@ -37,11 +35,7 @@ export class AdvancedSettingsTabService extends Bootstrap {
       getLoader: (_, props) => {
         const optionsPart = props?.formState ? getConnectionFormOptionsPart(props.formState) : null;
 
-        return getCachedMapResourceLoaderState(
-          this.dbDriverResource,
-          () => optionsPart?.state.driverId ?? null,
-          () => ['includeProviderProperties'],
-        );
+        return driverCatalogLoader(this.driverCatalogBootstrap, () => optionsPart?.state.driverId, { includeProviderProperties: true });
       },
       isHidden: (_, props) => {
         if (!props) {
@@ -53,14 +47,15 @@ export class AdvancedSettingsTabService extends Bootstrap {
         }
 
         const optionsPart = getConnectionFormOptionsPart(props.formState);
-        const driver = optionsPart.state.driverId ? this.dbDriverResource.get(optionsPart.state.driverId) : null;
+        const driverId = optionsPart.state.driverId;
+        const driver = driverId ? this.driverCatalogBootstrap.query({ driverId, includeProviderProperties: true })?.drivers[0] : undefined;
         const configurationType = optionsPart.state.configurationType;
 
         if (configurationType === undefined) {
           return true;
         }
 
-        return !driver?.providerProperties?.some(property => isProviderPropertySupported(property, configurationType));
+        return !driver || !toCompatibleDriver(driver).providerProperties?.some(property => isProviderPropertySupported(property, configurationType));
       },
     });
   }

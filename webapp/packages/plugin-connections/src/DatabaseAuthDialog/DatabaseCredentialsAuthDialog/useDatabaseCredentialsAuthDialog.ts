@@ -10,12 +10,13 @@ import { action, computed, observable } from 'mobx';
 import { useObservableRef } from '@cloudbeaver/core-blocks';
 import {
   type ConnectionInfoAuthProperties,
-  ConnectionInfoAuthPropertiesResource,
-  ConnectionInfoNetworkHandlersResource,
+  ConnectionAuthProperties,
   ConnectionInfoResource,
   type ConnectionInitConfig,
   type DBDriver,
-  DBDriverResource,
+  DriverCatalogBootstrap,
+  isConnectionInfoParamEqual,
+  toCompatibleDriver,
   type IConnectionInfoParams,
   USER_NAME_PROPERTY_ID,
 } from '@cloudbeaver/core-connections';
@@ -47,9 +48,8 @@ export function useDatabaseCredentialsAuthDialog(
   onInit?: () => void,
 ) {
   const connectionInfoResource = useService(ConnectionInfoResource);
-  const dbDriverResource = useService(DBDriverResource);
-  const connectionInfoAuthPropertiesResource = useService(ConnectionInfoAuthPropertiesResource);
-  const connectionInfoNetworkHandlersResource = useService(ConnectionInfoNetworkHandlersResource);
+  const driverCatalogBootstrap = useService(DriverCatalogBootstrap);
+  const connectionAuthPropertiesReader = useService(ConnectionAuthProperties);
 
   const state: IState = useObservableRef(
     () => ({
@@ -80,14 +80,25 @@ export function useDatabaseCredentialsAuthDialog(
         try {
           this.exception = null;
           this.loading = true;
+          const key = this.key;
+          const lifetime = this.driverCatalogBootstrap.captureRead();
 
           const [connectionAuthProperties, connection, connectionNetworkHandlersConfig] = await Promise.all([
-            this.connectionInfoAuthPropertiesResource.load(this.key),
-            this.connectionInfoResource.load(this.key),
-            this.connectionInfoNetworkHandlersLoader.load(this.key),
+            this.connectionAuthPropertiesReader.load(key),
+            this.connectionInfoResource.load(key),
+            this.connectionInfoResource.readNetworkHandlers(key),
           ]);
 
-          const driver = await this.dbDriverResource.load(connection.driverId);
+          if (!lifetime.isCurrent() || !isConnectionInfoParamEqual(key, this.key)) {
+            return;
+          }
+
+          const read = this.driverCatalogBootstrap.captureDriver(connection.driverId);
+          const driver = await read.run();
+
+          if (!read.isCurrent() || !isConnectionInfoParamEqual(key, this.key)) {
+            return;
+          }
 
           if (connectionAuthProperties.authNeeded) {
             const property = connectionAuthProperties?.authProperties.find(property => property.id === USER_NAME_PROPERTY_ID);
@@ -98,7 +109,7 @@ export function useDatabaseCredentialsAuthDialog(
           }
 
           for (const id of this.networkHandlers) {
-            const handler = connectionNetworkHandlersConfig.networkHandlersConfig?.find(handler => handler.id === id);
+            const handler = connectionNetworkHandlersConfig.find(handler => handler.id === id);
 
             if (handler && (handler.userName || handler.authType !== NetworkHandlerAuthType.Password)) {
               this.config.networkHandlersConfig.push({
@@ -113,7 +124,7 @@ export function useDatabaseCredentialsAuthDialog(
 
           this.config.saveCredentials = connectionAuthProperties.saveCredentials;
           this.connectionAuthProperties = connectionAuthProperties;
-          this.driver = driver;
+          this.driver = toCompatibleDriver(driver);
 
           this.loaded = true;
         } catch (exception: any) {
@@ -183,12 +194,11 @@ export function useDatabaseCredentialsAuthDialog(
     },
     {
       connectionInfoResource,
-      dbDriverResource,
+      driverCatalogBootstrap,
       key,
       networkHandlers,
       resetCredentials,
-      connectionInfoAuthPropertiesResource,
-      connectionInfoNetworkHandlersLoader: connectionInfoNetworkHandlersResource,
+      connectionAuthPropertiesReader,
       onInit,
     },
   );

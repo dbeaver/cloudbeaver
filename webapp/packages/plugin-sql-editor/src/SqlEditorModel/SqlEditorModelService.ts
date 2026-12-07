@@ -7,30 +7,56 @@
  */
 
 import { Disposable, injectable, IServiceProvider } from '@cloudbeaver/core-di';
+import { SyncExecutor } from '@cloudbeaver/core-executor';
 import type { ISqlEditorModel } from './ISqlEditorModel.js';
-import { makeObservable, observable } from 'mobx';
 import type { ISqlEditorTabState } from '../ISqlEditorTabState.js';
 import { SqlEditorModel } from './SqlEditorModel.js';
 import type { QueryDataSource } from '../QueryDataSource.js';
 
+type CreateSqlEditorModel = () => ISqlEditorModel<any>;
+export type SqlEditorModelAccess = Pick<SqlEditorModelService, 'getModel' | 'getOrCreate' | 'subscribeModelRetirement'>;
+
 @injectable(() => [IServiceProvider])
 export class SqlEditorModelService extends Disposable {
   private readonly models: Map<string, ISqlEditorModel<any>>;
+  private readonly createModel: CreateSqlEditorModel;
+  private readonly onModelRetired = new SyncExecutor<string>();
+  private readonly pendingDisposals = new Set<Promise<void>>();
+  private retirement?: Promise<void>;
 
-  constructor(private readonly serviceProvider: IServiceProvider) {
+  constructor(serviceProvider: IServiceProvider);
+  constructor(createModel: CreateSqlEditorModel);
+  constructor(input: IServiceProvider | CreateSqlEditorModel) {
     super();
+    this.createModel = typeof input === 'function' ? input : () => input.getService(SqlEditorModel);
     this.models = new Map();
+  }
 
-    makeObservable<this, 'models'>(this, {
-      models: observable.shallow,
-    });
+  getModel(editorId: string): ISqlEditorModel | undefined {
+    return this.models.get(editorId);
+  }
+
+  subscribeModelRetirement(editorId: string, listener: () => void): () => void {
+    const handleRetirement = (id: string) => {
+      if (id === editorId) {
+        listener();
+      }
+    };
+
+    this.onModelRetired.addHandler(handleRetirement);
+
+    return () => this.onModelRetired.removeHandler(handleRetirement);
   }
 
   getOrCreate<TDataSource extends QueryDataSource>(state: ISqlEditorTabState): ISqlEditorModel<TDataSource> {
+    if (this.retirement) {
+      throw new Error('SQL editor model service has retired');
+    }
+
     let model = this.models.get(state.editorId);
 
     if (!model) {
-      model = this.serviceProvider.getService(SqlEditorModel);
+      model = this.createModel();
 
       model.setState(state);
       this.models.set(state.editorId, model);
@@ -40,15 +66,30 @@ export class SqlEditorModelService extends Disposable {
   }
 
   async destroy(editorId: string): Promise<void> {
+    if (this.retirement) {
+      return this.retirement;
+    }
+
     const model = this.models.get(editorId);
 
-    if (model) {
-      await model[Symbol.asyncDispose]?.().catch(e => {
-        console.error(e);
-      });
+    if (!model) {
+      return;
     }
 
     this.models.delete(editorId);
+    const { promise, resolve } = Promise.withResolvers<void>();
+    this.pendingDisposals.add(promise);
+
+    try {
+      this.onModelRetired.execute(editorId);
+    } finally {
+      try {
+        await this.disposeModel(model);
+      } finally {
+        this.pendingDisposals.delete(promise);
+        resolve();
+      }
+    }
   }
 
   async destroySilent(editorId: string): Promise<void> {
@@ -59,13 +100,29 @@ export class SqlEditorModelService extends Disposable {
     await this.destroy(editorId);
   }
 
-  protected override async dispose(): Promise<void> {
+  retire(): Promise<void> {
+    return (this.retirement ??= Promise.resolve().then(() => this.releaseOwnedModels()));
+  }
+
+  protected override dispose(): Promise<void> {
+    return this.retire();
+  }
+
+  private async releaseOwnedModels(): Promise<void> {
+    await Promise.all(this.pendingDisposals);
+
     for (const model of this.models.values()) {
-      await model[Symbol.asyncDispose]?.().catch(e => {
-        console.error(e);
-      });
+      await this.disposeModel(model);
     }
 
     this.models.clear();
+  }
+
+  private async disposeModel(model: ISqlEditorModel): Promise<void> {
+    try {
+      await model[Symbol.asyncDispose]?.();
+    } catch (error) {
+      console.error(error);
+    }
   }
 }

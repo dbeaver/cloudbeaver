@@ -10,25 +10,34 @@ import { runInAction } from 'mobx';
 import { injectable } from '@cloudbeaver/core-di';
 import {
   CachedMapAllKey,
-  CachedMapResource,
+  CACHED_RESOURCE_DEFAULT_PAGE_LIMIT,
+  CACHED_RESOURCE_DEFAULT_PAGE_OFFSET,
   CachedResourceOffsetPageKey,
   CachedResourceOffsetPageListKey,
-  getOffsetPageKeyInfo,
+  type ICachedResourceOffsetPageOptions,
   isResourceAlias,
   type ResourceKey,
+  type ResourceAlias,
   resourceKeyList,
   resourceKeyListAlias,
   resourceKeyListAliasFactory,
   type ResourceKeySimple,
   ResourceKeyUtils,
 } from '@cloudbeaver/core-resource';
-import { EAdminPermission, ServerConfigResource, SessionPermissionsResource } from '@cloudbeaver/core-root';
+import {
+  EAdminPermission,
+  ServerConfigResource,
+  serverSessionState,
+  SessionExpireService,
+  SessionPermissionAccess,
+  SessionPermissionsResource,
+} from '@cloudbeaver/core-root';
+import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
 import {
   type AdminConnectionGrantInfo,
   type AdminUserInfo,
   type AdminUserInfoFragment,
   type GetUsersListQueryVariables,
-  GraphQLService,
 } from '@cloudbeaver/core-sdk';
 import { Executor } from '@cloudbeaver/core-executor';
 
@@ -36,10 +45,14 @@ import { AUTH_PROVIDER_LOCAL_ID } from './AUTH_PROVIDER_LOCAL_ID.js';
 import { AuthInfoService } from './AuthInfoService.js';
 import { AuthProviderService } from './AuthProviderService.js';
 import { compareUsersById, isNewUser, NEW_USER_SYMBOL, type AdminUserNew } from './compareUser.js';
+import { SubjectInventorySuperseded } from './Effect/compatibility/captureSubjectInventory.js';
+import { SubjectInventoryView, type SubjectInventoryTarget } from './Effect/compatibility/SubjectInventoryView.js';
+import { toInventoryUser } from './Effect/compatibility/toInventoryRows.js';
 import type { IAuthCredentials } from './IAuthCredentials.js';
 
 export type AdminUser = AdminUserInfoFragment;
 export type AdminUserOrigin = AdminUserInfoFragment['origins'][number];
+type UserInventoryRow = AdminUser & Partial<Pick<AdminUserNew, typeof NEW_USER_SYMBOL | 'createdAt'>>;
 
 export type UserResourceIncludes = Omit<GetUsersListQueryVariables, 'userId' | 'page' | 'filter'>;
 
@@ -62,26 +75,67 @@ interface UserCreateOptions {
   enabled?: boolean;
 }
 
-@injectable(() => [GraphQLService, ServerConfigResource, AuthProviderService, AuthInfoService, SessionPermissionsResource])
-export class UsersResource extends CachedMapResource<string, AdminUser, UserResourceIncludes> {
-  readonly onUserCreate: Executor<AdminUser>;
+@injectable(() => [
+  EffectCompatibilityBootstrap,
+  SessionExpireService,
+  ServerConfigResource,
+  AuthProviderService,
+  AuthInfoService,
+  SessionPermissionsResource,
+  SessionPermissionAccess,
+])
+export class UsersResource {
+  readonly onUserCreate = new Executor<AdminUser>();
+  private readonly inventory = new SubjectInventoryView<UserInventoryRow>('UsersResource', this.effects, () => this.sessionExpireService.expired, {
+    id: user => user.userId,
+    admitUpdate: () => this.sessionPermissionsResource.hasAsync(EAdminPermission.admin),
+    admitRead: target => this.admitRead(target),
+    read: (key, target) => this.readRows(key, target),
+  });
+
+  readonly aliases = this.inventory.aliases;
+  readonly useTracker = this.inventory.useTracker;
+  readonly offsetPagination = this.inventory.offsetPagination;
+  readonly onItemUpdate = this.inventory.onItemUpdate;
+  readonly onItemDelete = this.inventory.onItemDelete;
+  readonly onDataUpdate = this.inventory.onDataUpdate;
+  readonly onDataOutdated = this.inventory.onDataOutdated;
+  readonly onDataError = this.inventory.onDataError;
+  readonly getName = this.inventory.getName;
+  readonly get = this.inventory.get.bind(this.inventory);
+  readonly load = this.inventory.load.bind(this.inventory);
+  readonly refresh = this.inventory.refresh.bind(this.inventory);
+  readonly getException = this.inventory.getException.bind(this.inventory);
+  readonly readResourceValue = this.inventory.readResourceValue;
+  readonly isEqual = this.inventory.isEqual;
+  readonly isIntersect = this.inventory.isIntersect;
+  readonly isLoaded = this.inventory.isLoaded;
+  readonly isLoading = this.inventory.isLoading;
+  readonly isOutdated = this.inventory.isOutdated;
+  readonly isLoadable = this.inventory.isLoadable;
+  readonly markOutdated = this.inventory.markOutdated;
+  readonly clear = this.inventory.clear;
+
+  get data(): Map<string, AdminUser> {
+    return this.inventory.data;
+  }
+
+  get values(): AdminUser[] {
+    return this.inventory.values;
+  }
 
   constructor(
-    private readonly graphQLService: GraphQLService,
+    private readonly effects: EffectCompatibilityBootstrap,
+    private readonly sessionExpireService: SessionExpireService,
     private readonly serverConfigResource: ServerConfigResource,
     private readonly authProviderService: AuthProviderService,
     private readonly authInfoService: AuthInfoService,
-    sessionPermissionsResource: SessionPermissionsResource,
+    private readonly sessionPermissionsResource: SessionPermissionsResource,
+    private readonly sessionPermissionAccess: SessionPermissionAccess,
   ) {
-    super();
-
-    this.onUserCreate = new Executor();
-
-    sessionPermissionsResource.require(this, EAdminPermission.admin);
-    sessionPermissionsResource.onDataOutdated.addHandler(() => this.markOutdated());
     this.aliases.add(UsersResourceFilterKey, key =>
       resourceKeyList(
-        this.entries
+        Array.from(this.inventory.data)
           .filter(
             ([userId, user]) =>
               userId.toLowerCase().includes((key.options.userId ?? '').toLowerCase()) &&
@@ -92,13 +146,17 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
     );
 
     this.aliases.add(UsersResourceNewUsers, () => {
-      const orderedKeys = this.entries
+      const orderedKeys = Array.from(this.inventory.data)
         .filter(k => isNewUser(k[1]))
         .sort((a, b) => compareUsersById(a[1], b[1]))
         .map(([key]) => key);
 
       return resourceKeyList(orderedKeys);
     });
+  }
+
+  observeInventory(): () => void {
+    return this.inventory.observe();
   }
 
   getEmptyUser(): AdminUserInfo {
@@ -122,136 +180,226 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
   }
 
   async loadConnections(userId: string): Promise<AdminConnectionGrantInfo[]> {
-    const { grantedConnections } = await this.graphQLService.sdk.getUserGrantedConnections({ userId });
+    const { grantedConnections } = await this.inventory.capture().run(api => api.getUserGrantedConnections({ userId }));
 
-    return grantedConnections;
+    return grantedConnections.map(grant => ({ ...grant })) as AdminConnectionGrantInfo[];
   }
 
   async addConnectionsAccess(projectId: string, userId: string, connectionIds: string[]): Promise<void> {
-    await this.graphQLService.sdk.addConnectionsAccess({
-      projectId,
-      connectionIds,
-      subjects: [userId],
-    });
+    await this.inventory.capture().run(api =>
+      api.addConnectionsAccess({
+        projectId,
+        connectionIds,
+        subjects: [userId],
+      }),
+    );
   }
 
   async deleteConnectionsAccess(projectId: string, userId: string, connectionIds: string[]): Promise<void> {
-    await this.graphQLService.sdk.deleteConnectionsAccess({
-      projectId,
-      connectionIds,
-      subjects: [userId],
-    });
+    await this.inventory.capture().run(api =>
+      api.deleteConnectionsAccess({
+        projectId,
+        connectionIds,
+        subjects: [userId],
+      }),
+    );
   }
 
-  async create({ userId, authRole, enabled }: UserCreateOptions): Promise<AdminUser> {
-    const { user } = await this.graphQLService.sdk.createUser({
-      userId,
-      authRole,
-      enabled: enabled ?? false,
-      ...this.getIncludesMap(userId),
-    });
+  async create({ userId, authRole, enabled }: UserCreateOptions, onAcknowledged?: (user: AdminUser) => void): Promise<AdminUser> {
+    const target = this.inventory.capture();
+    const { user } = await target.run(api =>
+      api.createUser({
+        userId,
+        authRole,
+        enabled: enabled ?? false,
+      }),
+    );
 
-    const newUser = user as unknown as AdminUserNew;
+    this.inventory.acknowledgeMutation(target);
+    const newUser = toInventoryUser(user) as AdminUserNew;
     newUser[NEW_USER_SYMBOL] = true;
     newUser.createdAt = Date.now();
-    this.set(user.userId, newUser);
+    this.inventory.set(target, [newUser], true);
+    target.assertCurrent();
 
     const userData = this.get(user.userId)!;
 
-    await this.onUserCreate.execute(userData);
+    try {
+      onAcknowledged?.(userData);
+    } finally {
+      await this.onUserCreate.execute(userData);
+    }
 
     return userData;
   }
 
   cleanNewFlags(): void {
-    for (const user of this.data.values()) {
-      if (!isNewUser(user)) {
-        continue;
-      }
-
-      user[NEW_USER_SYMBOL] = false;
-      user.createdAt = 0;
-    }
+    this.inventory.patchAll(user => (isNewUser(user) ? { [NEW_USER_SYMBOL]: false, createdAt: 0 } : undefined));
   }
 
   async grantTeam(userId: string, teamId: string, skipUpdate?: boolean): Promise<void> {
-    await this.graphQLService.sdk.grantUserTeam({ userId, teamId });
+    const target = this.inventory.capture();
+    await target.run(api => api.grantUserTeam({ userId, teamId }));
+    this.inventory.acknowledgeMutation(target);
 
     if (!skipUpdate) {
-      await this.refresh(userId);
+      await this.inventory.readTarget(target, userId);
     }
   }
 
   async revokeTeam(userId: string, teamId: string, skipUpdate?: boolean): Promise<void> {
-    await this.graphQLService.sdk.revokeUserTeam({ userId, teamId });
+    const target = this.inventory.capture();
+    await target.run(api => api.revokeUserTeam({ userId, teamId }));
+    this.inventory.acknowledgeMutation(target);
 
     if (!skipUpdate) {
-      await this.refresh(userId);
+      await this.inventory.readTarget(target, userId);
     }
   }
 
-  async enableUser(userId: string, enabled: boolean, skipUpdate?: boolean): Promise<void> {
-    await this.graphQLService.sdk.enableUser({ userId, enabled });
-    const user = this.get(userId);
-
-    if (user) {
-      user.enabled = enabled;
-    }
+  async enableUser(userId: string, enabled: boolean, skipUpdate?: boolean, assertDispatch?: () => void): Promise<void> {
+    const target = this.inventory.capture();
+    await target.run(api => api.enableUser({ userId, enabled }), assertDispatch);
+    this.inventory.acknowledgeMutation(target);
+    this.inventory.patch(target, userId, { enabled });
 
     if (!skipUpdate) {
       this.markOutdated(userId);
     }
   }
 
-  async setAuthRole(userId: string, authRole?: string, skipUpdate?: boolean): Promise<void> {
-    await this.performUpdate(userId, undefined, async () => {
-      await this.graphQLService.sdk.setUserAuthRole({ userId, authRole });
+  async setAuthRole(userId: string, authRole?: string, skipUpdate?: boolean, assertCurrent?: () => void): Promise<void> {
+    const target = this.inventory.capture();
+    await this.inventory.update(target, userId, async () => {
+      assertCurrent?.();
+      await target.run(
+        api => api.setUserAuthRole({ userId, authRole }),
+        () => {
+          this.assertAdmin();
+          assertCurrent?.();
+        },
+      );
 
-      const user = this.get(userId);
-
-      if (user) {
-        user.authRole = authRole;
-      }
-
+      this.inventory.acknowledgeMutation(target);
+      this.inventory.patch(target, userId, { authRole });
       this.onDataOutdated.execute(userId);
     });
 
     if (!skipUpdate) {
+      target.assertCurrent();
       this.markOutdated(userId);
     }
   }
 
-  async updateCredentials(userId: string, credentials: IAuthCredentials): Promise<void> {
+  async updateCredentials(userId: string, credentials: IAuthCredentials, assertCurrent?: () => void): Promise<void> {
+    const target = this.inventory.capture();
     const processedCredentials = await this.authProviderService.processCredentials(AUTH_PROVIDER_LOCAL_ID, credentials);
 
-    await this.graphQLService.sdk.setUserCredentials({
-      providerId: AUTH_PROVIDER_LOCAL_ID,
-      userId,
-      credentials: processedCredentials.credentials,
-    });
+    assertCurrent?.();
+    await target.run(
+      api =>
+        api.setUserCredentials({
+          providerId: AUTH_PROVIDER_LOCAL_ID,
+          userId,
+          credentials: processedCredentials.credentials,
+        }),
+      assertCurrent,
+    );
   }
 
   async deleteCredentials(userId: string, providerId: string): Promise<void> {
-    await this.graphQLService.sdk.deleteUserCredentials({ userId, providerId });
-    await this.refresh(userId);
+    await this.captureCredentialsDeletion(userId, providerId).execute();
+  }
+
+  captureCredentialsDeletion(userId: string, providerId: string, assertDispatch?: () => void): { isCurrent(): boolean; execute(): Promise<void> } {
+    const target = this.inventory.capture();
+
+    return {
+      isCurrent: target.isCurrent,
+      execute: async () => {
+        await target.run(api => api.deleteUserCredentials({ userId, providerId }), assertDispatch);
+        this.inventory.acknowledgeMutation(target);
+        await this.inventory.readTarget(target, userId);
+      },
+    };
   }
 
   async deleteUsers(key: ResourceKeySimple<string>): Promise<void> {
-    await ResourceKeyUtils.forEachAsync(key, async key => {
-      if (this.isActiveUser(key)) {
-        throw new Error("You can't delete current logged user");
-      }
+    await this.captureUserDeletion(key).execute();
+  }
 
-      await this.graphQLService.sdk.deleteUser({ userId: key });
-      this.delete(key);
-    });
+  captureUserDeletion(key: ResourceKeySimple<string>): { isCurrent(): boolean; execute(): Promise<void> } {
+    const target = this.inventory.capture();
+    const userIds = [...ResourceKeyUtils.toArray(key)];
+
+    return {
+      isCurrent: target.isCurrent,
+      execute: async () => {
+        target.assertCurrent();
+
+        for (const userId of userIds) {
+          target.assertCurrent();
+
+          const assertNotActiveUser = () => {
+            if (this.isActiveUser(userId)) {
+              throw new Error("You can't delete current logged user");
+            }
+          };
+
+          assertNotActiveUser();
+          await target.run(api => api.deleteUser({ userId }), assertNotActiveUser);
+          this.inventory.acknowledgeMutation(target);
+          this.inventory.delete(target, userId);
+        }
+      },
+    };
   }
 
   isActiveUser(userId: string): boolean {
     return this.authInfoService.userInfo?.userId === userId;
   }
 
-  protected async loader(originalKey: ResourceKey<string>, includes?: string[]): Promise<Map<string, AdminUser>> {
+  private assertAdmin(): void {
+    if (!this.sessionPermissionsResource.has(EAdminPermission.admin)) {
+      throw new SubjectInventorySuperseded('The user inventory read is no longer admitted');
+    }
+  }
+
+  private async admitRead(target: SubjectInventoryTarget): Promise<(() => void) | null> {
+    const { registry } = target.session;
+    const server = registry.get(serverSessionState);
+    const { permissions } = server ?? {};
+
+    if (!permissions || registry.get(permissions.snapshot).synchronizationRequired) {
+      return null;
+    }
+
+    const permissionRead = this.sessionPermissionAccess.capture();
+    const grants = await permissionRead.read();
+    target.assertCurrent();
+    const revision = registry.get(permissions.revision);
+    const isAdmitted = () => {
+      if (!permissionRead.isCurrent() || registry.get(serverSessionState) !== server || registry.get(permissions.revision) !== revision) {
+        return false;
+      }
+
+      const snapshot = registry.get(permissions.snapshot);
+
+      return !snapshot.outdated && snapshot.grants === grants && grants.includes(EAdminPermission.admin);
+    };
+
+    if (!isAdmitted()) {
+      return null;
+    }
+
+    return () => {
+      if (!isAdmitted()) {
+        throw new SubjectInventorySuperseded('The user inventory read is no longer admitted');
+      }
+    };
+  }
+
+  private async readRows(originalKey: ResourceKey<string>, target: SubjectInventoryTarget): Promise<void> {
     const all = this.aliases.isAlias(originalKey, CachedMapAllKey);
 
     if (all) {
@@ -259,7 +407,7 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
     }
 
     const usersList: AdminUser[] = [];
-    const pages: Parameters<typeof this.offsetPagination.setPage>[] = [];
+    const pages: [ResourceAlias<string, Readonly<ICachedResourceOffsetPageOptions>>, string[], boolean][] = [];
 
     await ResourceKeyUtils.forEachAsync(originalKey, async key => {
       let userId: string | undefined;
@@ -269,14 +417,14 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
       }
 
       if (userId !== undefined) {
-        const { user } = await this.graphQLService.sdk.getAdminUserInfo({
-          userId,
-          ...this.getIncludesMap(userId, includes),
-        });
+        const { user } = await target.run(api => api.getAdminUserInfo({ userId }));
 
-        usersList.push(user);
+        usersList.push(toInventoryUser(user));
       } else {
-        const { isPageListKey, offset, limit } = getOffsetPageKeyInfo(this, originalKey);
+        const pageList = this.aliases.isAlias(originalKey, CachedResourceOffsetPageListKey);
+        const page = pageList || this.aliases.isAlias(originalKey, CachedResourceOffsetPageKey);
+        const offset = page?.options.offset ?? CACHED_RESOURCE_DEFAULT_PAGE_OFFSET;
+        const limit = page?.options.limit ?? CACHED_RESOURCE_DEFAULT_PAGE_LIMIT;
         const filterKey = this.aliases.isAlias(originalKey, UsersResourceFilterKey);
         let userIdMask: string | undefined;
         let enabledState: boolean | undefined;
@@ -286,22 +434,23 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
           enabledState = filterKey.options.enabledState;
         }
 
-        const { users } = await this.graphQLService.sdk.getUsersList({
-          page: {
-            offset,
-            limit,
-          },
-          filter: {
-            userIdMask,
-            enabledState,
-          },
-          ...this.getIncludesMap(userId, includes),
-        });
+        const { users } = await target.run(api =>
+          api.getUsersList({
+            page: {
+              offset,
+              limit,
+            },
+            filter: {
+              userIdMask,
+              enabledState,
+            },
+          }),
+        );
 
-        usersList.push(...users);
+        usersList.push(...users.map(toInventoryUser));
 
         pages.push([
-          isPageListKey
+          pageList
             ? CachedResourceOffsetPageListKey(offset, users.length).setParent(filterKey)
             : CachedResourceOffsetPageKey(offset, users.length).setParent(filterKey),
           users.map(user => user.userId),
@@ -310,24 +459,13 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
       }
     });
 
-    const key = resourceKeyList(usersList.map(user => user.userId));
+    target.assertCurrent();
     runInAction(() => {
-      this.set(key, usersList);
+      this.inventory.set(target, usersList);
 
       for (const pageArgs of pages) {
-        this.offsetPagination.setPage(...pageArgs);
+        this.inventory.setPage(target, ...pageArgs);
       }
     });
-
-    return this.data;
-  }
-
-  protected override dataSet(key: string, value: AdminUserInfoFragment): void {
-    const oldValue = this.data.get(key);
-    super.dataSet(key, { ...oldValue, ...value });
-  }
-
-  protected validateKey(key: string): boolean {
-    return typeof key === 'string';
   }
 }

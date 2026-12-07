@@ -9,5 +9,8 @@
 import './module.js';
 
 export * from './FEATURE_GROUP_AI_ID.js';
-export * from './AiEnginesResource.js';
+export { AIEngineCatalogAccess } from './AIEngineCatalogAccess.js';
+export type { EngineInfo } from './aiEngineCatalog.js';
 export * from './AISettingsResource.js';
+export { useAIEngineDescriptors, useAIEngines } from './useAIEngines.js';
+export type { AiEngineConfig as EngineConfig } from '@cloudbeaver/core-sdk';

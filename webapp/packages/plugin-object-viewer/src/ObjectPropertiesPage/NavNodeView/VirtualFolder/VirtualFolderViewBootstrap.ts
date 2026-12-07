@@ -7,7 +7,6 @@
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
 import { NavNodeViewService } from '@cloudbeaver/plugin-navigation-tree';
 
 import { VirtualFolderUtils } from './VirtualFolderUtils.js';
@@ -15,12 +14,9 @@ import { VirtualFolderUtils } from './VirtualFolderUtils.js';
 const VirtualFolderTab = importLazyComponent(() => import('./VirtualFolderTab.js').then(m => m.VirtualFolderTab));
 const VirtualFolderPanel = importLazyComponent(() => import('./VirtualFolderPanel.js').then(m => m.VirtualFolderPanel));
 
-@injectable(() => [NavNodeViewService, NavNodeInfoResource])
+@injectable(() => [NavNodeViewService])
 export class VirtualFolderViewBootstrap extends Bootstrap {
-  constructor(
-    private readonly navNodeViewService: NavNodeViewService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
-  ) {
+  constructor(private readonly navNodeViewService: NavNodeViewService) {
     super();
   }
 
@@ -41,7 +37,7 @@ export class VirtualFolderViewBootstrap extends Bootstrap {
 
         return undefined;
       },
-      transformer: (nodeId, children) => {
+      transformer: (nodeId, children, getNode) => {
         if (!children) {
           return children;
         }
@@ -50,7 +46,7 @@ export class VirtualFolderViewBootstrap extends Bootstrap {
         const nextChildren: string[] = [];
 
         for (const child of children) {
-          const node = this.navNodeInfoResource.get(child);
+          const node = getNode(child);
 
           if (!node || node.folder) {
             nextChildren.push(child);

@@ -9,11 +9,11 @@ import { FormPart, formValidationContext, type IFormState } from '@cloudbeaver/c
 
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { DriverConfigurationType, type NetworkHandlerConfigInput, type NetworkHandlerDescriptor } from '@cloudbeaver/core-sdk';
-import { ConnectionInfoNetworkHandlersResource } from '@cloudbeaver/core-connections';
+import { ConnectionInfoResource, isConnectionInfoParamEqual } from '@cloudbeaver/core-connections';
 import {
   getNetworkHandlerDefaultProperties,
   getSSHHandlerConfig,
-  NetworkHandlerResource,
+  type NetworkHandlerCatalogAccess,
   prepareSSHHandlerConfig,
   SSH_DEFAULT_HANDLER_CONFIG,
   SSH_TUNNEL_ID,
@@ -29,8 +29,8 @@ const getDefaultState = (): INetworkHandlerConfig => SSH_DEFAULT_HANDLER_CONFIG(
 export class ConnectionFormSSHPart extends FormPart<INetworkHandlerConfig, IConnectionFormState> {
   constructor(
     formState: IFormState<IConnectionFormState>,
-    private readonly networkHandlerResource: NetworkHandlerResource,
-    private readonly connectionInfoNetworkHandlersResource: ConnectionInfoNetworkHandlersResource,
+    private readonly networkHandlerCatalog: NetworkHandlerCatalogAccess,
+    private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly optionsPart: ConnectionFormOptionsPart,
   ) {
     super(formState, getDefaultState());
@@ -49,21 +49,31 @@ export class ConnectionFormSSHPart extends FormPart<INetworkHandlerConfig, IConn
   }
 
   override isOutdated(): boolean {
-    if (this.networkHandlerResource.isOutdated(SSH_TUNNEL_ID)) {
-      return true;
-    }
+    const key = this.optionsPart.connectionKey;
 
-    if (!this.optionsPart.connectionKey) {
-      return false;
-    }
+    return super.isOutdated() || this.networkHandlerCatalog.loader.isOutdated() || (!!key && this.connectionInfoResource.isOutdated(key));
+  }
 
-    return this.connectionInfoNetworkHandlersResource.isOutdated(this.optionsPart.connectionKey);
+  override isLoaded(): boolean {
+    const key = this.optionsPart.connectionKey;
+
+    return super.isLoaded() && this.networkHandlerCatalog.loader.isLoaded() && (!key || this.connectionInfoResource.isLoaded(key));
   }
 
   protected override async loader(): Promise<void> {
-    const handler = await this.networkHandlerResource.load(SSH_TUNNEL_ID);
+    const key = this.optionsPart.connectionKey;
+    const read = this.networkHandlerCatalog.capture();
+    const [catalog, handlers] = await Promise.all([read.load(), key ? this.connectionInfoResource.readNetworkHandlers(key) : []]);
+    read.assertCurrent();
+    const currentKey = this.optionsPart.connectionKey;
 
-    if (!this.optionsPart.connectionKey) {
+    if (key !== currentKey && (!key || !currentKey || !isConnectionInfoParamEqual(key, currentKey))) {
+      throw new Error('The original SSH connection form is no longer current');
+    }
+
+    const handler = catalog.find(row => row.id === SSH_TUNNEL_ID);
+
+    if (!key) {
       const state = getDefaultState();
       this.copyInitialHandlerProperties(handler, state);
       this.setInitialState(state);
@@ -71,17 +81,16 @@ export class ConnectionFormSSHPart extends FormPart<INetworkHandlerConfig, IConn
       return;
     }
 
-    const connection = await this.connectionInfoNetworkHandlersResource.load(this.optionsPart.connectionKey);
-    const sshHandler = connection?.networkHandlersConfig?.find(h => h.id === SSH_TUNNEL_ID);
+    const sshHandler = handlers.find(h => h.id === SSH_TUNNEL_ID);
 
     const state = toJS(sshHandler ?? getDefaultState());
     this.copyInitialHandlerProperties(handler, state);
     this.setInitialState(state);
   }
 
-  private copyInitialHandlerProperties(handlerDescriptor: NetworkHandlerDescriptor, state: INetworkHandlerConfig): void {
+  private copyInitialHandlerProperties(handlerDescriptor: NetworkHandlerDescriptor | undefined, state: INetworkHandlerConfig): void {
     state.properties = {
-      ...getNetworkHandlerDefaultProperties(handlerDescriptor),
+      ...(handlerDescriptor && getNetworkHandlerDefaultProperties(handlerDescriptor)),
       ...state.properties,
     };
   }

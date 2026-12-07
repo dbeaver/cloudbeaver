@@ -11,7 +11,18 @@ import { FormState } from '@cloudbeaver/core-ui';
 import type { ITeamFormState, TeamsAdministrationFormService } from './TeamsAdministrationFormService.js';
 
 export class TeamsAdministrationFormState extends FormState<ITeamFormState> {
+  private retiring = false;
+
+  get isDisposed(): boolean {
+    return this.retiring;
+  }
+
   constructor(serviceProvider: IServiceProvider, teamsAdministrationFormService: TeamsAdministrationFormService, config: ITeamFormState) {
     super(serviceProvider, teamsAdministrationFormService, config);
+  }
+
+  override dispose(): Promise<void> {
+    this.retiring = true;
+    return super.dispose();
   }
 }

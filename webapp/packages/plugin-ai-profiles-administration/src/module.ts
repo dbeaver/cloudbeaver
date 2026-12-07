@@ -6,9 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Bootstrap, ModuleRegistry, proxy, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
 
-import { AIEnginePropertiesResource } from './AIProfiles/AIEnginePropertiesResource.js';
+import { AIEngineDescriptorAccess } from './AIProfiles/AIEngineDescriptorAccess.js';
 import { AIProfileFormService } from './AIProfiles/AIProfileForm/AIProfileFormService.js';
 import { AIProfileFormTabBootstrap } from './AIProfiles/AIProfileForm/AIProfileFormTabBootstrap.js';
 import { AIProfilesAdministrationBootstrap } from './AIProfilesAdministrationBootstrap.js';
@@ -17,14 +17,21 @@ import { LocaleService } from './LocaleService.js';
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-ai-profiles-administration',
 
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, proxy(AIProfilesAdministrationBootstrap))
-      .addSingleton(Bootstrap, AIProfileFormTabBootstrap)
-      .addSingleton(Bootstrap, LocaleService)
-      .addSingleton(Dependency, proxy(AIEnginePropertiesResource))
-      .addSingleton(AIProfilesAdministrationBootstrap)
-      .addSingleton(AIEnginePropertiesResource)
-      .addSingleton(AIProfileFormService);
+  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
+    if (registerBootstrapSlot) {
+      serviceCollection.addSingleton(AIProfileFormTabBootstrap).addSingleton(LocaleService);
+      registerBootstrapSlot(provider => provider.getService(AIProfilesAdministrationBootstrap));
+      registerBootstrapSlot(provider => provider.getService(AIProfileFormTabBootstrap));
+      registerBootstrapSlot(provider => provider.getService(LocaleService));
+      registerBootstrapSlot(provider => provider.getService(AIEngineDescriptorAccess));
+    } else {
+      serviceCollection
+        .addSingleton(Bootstrap, proxy(AIProfilesAdministrationBootstrap))
+        .addSingleton(Bootstrap, AIProfileFormTabBootstrap)
+        .addSingleton(Bootstrap, LocaleService)
+        .addSingleton(Bootstrap, proxy(AIEngineDescriptorAccess));
+    }
+
+    serviceCollection.addSingleton(AIProfilesAdministrationBootstrap).addSingleton(AIEngineDescriptorAccess).addSingleton(AIProfileFormService);
   },
 });

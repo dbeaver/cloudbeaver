@@ -6,20 +6,19 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { useResource } from '@cloudbeaver/core-blocks';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
-import { UserInfoResource } from '@cloudbeaver/core-authentication';
+import { useActiveUser } from '@cloudbeaver/core-blocks';
 
-import { ConnectionTypeResource } from './ConnectionTypeResource.js';
-import { ConnectionInfoActiveProjectKey, ConnectionInfoResource } from '../ConnectionInfoResource.js';
+import { useActiveProjectConnections } from '../Effect/react/useProjectConnections.js';
+import { usePreloadConnectionTypes } from './useConnectionTypes.js';
 
 /**
  * Preloads connection types once at a higher level — avoids per-node or per-connection useResource
- * subscriptions, which cause perfomance issues with 500+ entities. Used alongside useConnectionTypeColor.
+ * subscriptions, which cause performance issues with 500+ entities. Used alongside useConnectionTypeColor.
  */
 export function useConnectionTypeLoader(): void {
-  const userInfoResource = useResource(useConnectionTypeLoader, UserInfoResource, undefined);
+  const { user } = useActiveUser();
 
-  useResource(useConnectionTypeLoader, ConnectionInfoResource, ConnectionInfoActiveProjectKey, { active: userInfoResource.resource.hasAccess() });
-  useResource(useConnectionTypeLoader, ConnectionTypeResource, CachedMapAllKey);
+  useActiveProjectConnections(user !== null);
+
+  usePreloadConnectionTypes();
 }

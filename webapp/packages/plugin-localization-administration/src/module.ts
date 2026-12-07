@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
+import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
 
 import { LocaleService } from './LocaleService.js';
 import { LocalizationAdministrationPluginBootstrap } from './PluginBootstrap.js';
@@ -14,7 +14,13 @@ import { LocalizationAdministrationPluginBootstrap } from './PluginBootstrap.js'
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-localization-administration',
 
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(Bootstrap, LocaleService).addSingleton(Bootstrap, LocalizationAdministrationPluginBootstrap);
+  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
+    if (registerBootstrapSlot) {
+      serviceCollection.addSingleton(LocaleService).addSingleton(LocalizationAdministrationPluginBootstrap);
+      registerBootstrapSlot(provider => provider.getService(LocaleService));
+      registerBootstrapSlot(provider => provider.getService(LocalizationAdministrationPluginBootstrap));
+    } else {
+      serviceCollection.addSingleton(Bootstrap, LocaleService).addSingleton(Bootstrap, LocalizationAdministrationPluginBootstrap);
+    }
   },
 });

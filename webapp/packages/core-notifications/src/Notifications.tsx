@@ -6,27 +6,25 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { observer } from 'mobx-react-lite';
-
-import { s, useS } from '@cloudbeaver/core-blocks';
+import type { ReactElement } from 'react';
+import { useStyleTheme } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { Portal } from '@dbeaver/ui-kit';
 
-import styles from './Notifications.module.css';
-import { NotificationsItem } from './NotificationsItem/NotificationsItem.js';
+import { LegacyNotificationsItem } from './NotificationsItem/LegacyNotificationsItem.js';
+import { NotificationsPortal } from './NotificationsPortal.js';
 
-export const Notifications = observer(function Notifications() {
+export { BoundNotifications, type IBoundNotificationsProps } from './BoundNotifications.js';
+
+export function Notifications(): ReactElement {
   const notificationService = useService(NotificationService);
-  const style = useS(styles);
+  const theme = useStyleTheme();
 
   return (
-    <Portal>
-      <div className={s(style, { notifications: true })} data-dialog-persistent-element data-dialog-persistent-notification>
-        {notificationService.visibleNotifications.map(notification => (
-          <NotificationsItem key={notification.id} notification={notification} />
-        ))}
-      </div>
-    </Portal>
+    <NotificationsPortal
+      notifications={notificationService}
+      theme={theme}
+      renderItem={notification => <LegacyNotificationsItem key={notification.id} notification={notification} />}
+    />
   );
-});
+}

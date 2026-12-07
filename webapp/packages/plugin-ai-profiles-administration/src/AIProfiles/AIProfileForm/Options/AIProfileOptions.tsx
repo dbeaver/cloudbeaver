@@ -7,7 +7,7 @@
  */
 
 import { observer } from 'mobx-react-lite';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 
 import {
   ActionIconButton,
@@ -24,37 +24,41 @@ import {
   useAutoLoad,
   useExecutor,
   useFormCustomInputValidation,
-  useResource,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
-import type { AiModelInfo } from '@cloudbeaver/core-sdk';
 import { FormMode, type TabContainerPanelComponent } from '@cloudbeaver/core-ui';
-import { AiEnginesResource } from '@cloudbeaver/plugin-ai';
+import { useAIEngines } from '@cloudbeaver/plugin-ai';
 import { AIProfileCredentialsService } from '@cloudbeaver/plugin-ai-profiles';
 
 import {
-  AIEnginePropertiesResource,
+  AIEngineDescriptorAccess,
   CONTEXT_WINDOW_SIZE_PROPERTY_ID,
   MODEL_PROPERTY_ID,
   TEMPERATURE_PROPERTY_ID,
-} from '../../AIEnginePropertiesResource.js';
+} from '../../AIEngineDescriptorAccess.js';
+import type { AIEngineModel } from '../../aiEngineDescriptors.js';
 import type { IAIProfileFormProps } from '../IAIProfileFormProps.js';
 import { AIProfilePropertiesForm } from './AIProfilePropertiesForm.js';
 import { AI_PROFILE_NAME_MAX_LENGTH, AI_PROFILE_NAME_MIN_LENGTH } from './AIProfileSchema.js';
 import { getAIProfileFormPart } from './getAIProfileFormPart.js';
+
+interface IModelResult {
+  rows: readonly AIEngineModel[];
+  engineId: string;
+  ownerCurrent: () => boolean;
+}
 
 export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> = observer(function AIProfileOptions({ formState }) {
   const translate = useTranslate();
   const scopeDescriptionId = useId();
   const notificationService = useService(NotificationService);
   const aiProfileCredentialsService = useService(AIProfileCredentialsService);
-  const aiEnginePropertiesResource = useService(AIEnginePropertiesResource);
-  const enginesLoader = useResource(AIProfileOptions, AiEnginesResource, undefined);
+  const aiEngineDescriptorAccess = useService(AIEngineDescriptorAccess);
+  const enginesLoader = useAIEngines();
   const part = getAIProfileFormPart(formState);
-  const propertiesLoader = useResource(AIProfileOptions, AIEnginePropertiesResource, part.state.engineId || null);
-  const propertiesInfo = propertiesLoader.data ?? [];
+  const propertiesInfo = [...(aiEngineDescriptorAccess.properties(part.state.engineId) ?? [])];
   const usesUserCredentials = !part.state.global;
   const configurableProperties = propertiesInfo
     .filter(({ id }) => {
@@ -72,7 +76,9 @@ export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> =
 
   const isEditMode = formState.mode === FormMode.Edit;
   const [isLoading, setIsLoading] = useState(false);
-  const [models, setModels] = useState<AiModelInfo[] | null>(null);
+  const [modelResult, setModelResult] = useState<IModelResult | null>(null);
+  const modelRequest = useRef<object | null>(null);
+  const models = modelResult?.engineId === part.state.engineId && modelResult.ownerCurrent() ? modelResult.rows : null;
 
   useAutoLoad(AIProfileOptions, part);
 
@@ -132,46 +138,63 @@ export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> =
     part.state.properties[TEMPERATURE_PROPERTY_ID] = model.defaultTemperature;
   }
 
-  async function loadModels(notifyOnError: boolean): Promise<AiModelInfo[] | null> {
+  async function loadModels(notifyOnError: boolean): Promise<(IModelResult & { current: () => boolean }) | null> {
     const engineId = part.state.engineId;
 
     if (!engineId) {
       return null;
     }
 
+    const intent = (modelRequest.current = {});
+    const profileId = formState.mode === FormMode.Edit ? formState.state.profileId : undefined;
+    const sameSelection = () =>
+      part.state.engineId === engineId && (formState.mode === FormMode.Edit ? formState.state.profileId : undefined) === profileId;
+
+    const selected = () => modelRequest.current === intent && sameSelection();
+
+    let current = selected;
+
     try {
       setIsLoading(true);
-      const profileId = formState.mode === FormMode.Edit ? formState.state.profileId : undefined;
-      const loadedModels = (await aiEnginePropertiesResource.loadModels(engineId, profileId, part.getCurrentEngineSettings())).toSorted((a, b) =>
+      const request = aiEngineDescriptorAccess.capture();
+      current = () => selected() && request.current() && !!aiEngineDescriptorAccess.properties(engineId);
+      const loadedModels = (await request.loadModels(engineId, profileId, part.getCurrentEngineSettings())).toSorted((a, b) =>
         a.id.localeCompare(b.id),
       );
 
-      setModels(loadedModels);
+      if (!current()) {
+        return null;
+      }
 
-      return loadedModels;
+      const result = { rows: loadedModels, engineId, ownerCurrent: () => request.current() && sameSelection() };
+      setModelResult(result);
+
+      return { ...result, current };
     } catch (error: any) {
-      if (notifyOnError) {
+      if (notifyOnError && current()) {
         notificationService.logException(error, 'ai_administration_models_refresh_fail');
       }
 
       return null;
     } finally {
-      setIsLoading(false);
+      if (modelRequest.current === intent) {
+        setIsLoading(false);
+      }
     }
   }
 
   async function refreshModels(): Promise<void> {
-    const loadedModels = await loadModels(true);
+    const result = await loadModels(true);
 
-    if (loadedModels === null) {
+    if (!result?.current()) {
       return;
     }
 
     const currentModelId = part.state.properties[MODEL_PROPERTY_ID];
-    const firstChatModel = loadedModels.find(model => model.features.some(feature => feature.toLowerCase() === 'chat'));
+    const firstChatModel = result.rows.find(model => model.features.some(feature => feature.toLowerCase() === 'chat'));
 
     if (firstChatModel && !currentModelId) {
-      applyModelToProfile(firstChatModel.id, loadedModels);
+      applyModelToProfile(firstChatModel.id, result.rows);
     }
   }
 
@@ -191,8 +214,11 @@ export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> =
   }
 
   async function handleEngineChange(engineId: string): Promise<void> {
-    await part.changeEngine(engineId);
-    setModels(null);
+    if (await part.changeEngine(engineId)) {
+      modelRequest.current = null;
+      setModelResult(null);
+      setIsLoading(false);
+    }
   }
 
   function handleScopeChange(value: string): void {
@@ -214,7 +240,7 @@ export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> =
               {translate('plugin_ai_administration_profile_form_field_name')}
             </InputField>
             <Select
-              items={enginesLoader.data}
+              items={[...enginesLoader.data]}
               valueSelector={value => value.name}
               keySelector={value => value.id}
               value={part.state.engineId}

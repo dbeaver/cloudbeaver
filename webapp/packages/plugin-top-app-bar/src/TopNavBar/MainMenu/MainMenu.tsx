@@ -1,35 +1,26 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
+import { useBoundShellAuthentication, useBoundShellMenuBinding, useBoundShellTheme } from '@cloudbeaver/core-app';
 
-import { AppAuthService } from '@cloudbeaver/core-authentication';
-import { Loader, s, useS } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { MenuBar } from '@cloudbeaver/core-ui';
-import { useMenu } from '@cloudbeaver/core-view';
+import { BoundAuthenticatedMainMenuContent, BoundMainMenuContent, MainMenuContent, ShellMainMenuContent } from './MainMenuContent.js';
 
-import style from '../shared/TopMenuWrapper.module.css';
-import { MENU_APP_ACTIONS } from './MENU_APP_ACTIONS.js';
+export const MainMenu: React.FC = function MainMenu() {
+  const theme = useBoundShellTheme();
+  const authentication = useBoundShellAuthentication();
+  const menu = useBoundShellMenuBinding();
 
-export const MainMenu = observer(function MainMenu() {
-  const styles = useS(style);
-  const menu = useMenu({ menu: MENU_APP_ACTIONS });
-  const { authenticated } = useService(AppAuthService);
-
-  if (!authenticated) {
-    return null;
+  if (theme && authentication) {
+    return menu ? (
+      <ShellMainMenuContent theme={theme} authentication={authentication} menu={menu} />
+    ) : (
+      <BoundAuthenticatedMainMenuContent theme={theme} authentication={authentication} />
+    );
   }
 
-  return (
-    <div className={s(styles, { menuWrapper: true })}>
-      <Loader className={s(styles, { loader: true }, 'secondary')} secondary suspense small inline>
-        <MenuBar menu={menu} compact={false} />
-      </Loader>
-    </div>
-  );
-});
+  return theme ? <BoundMainMenuContent theme={theme} /> : <MainMenuContent />;
+};

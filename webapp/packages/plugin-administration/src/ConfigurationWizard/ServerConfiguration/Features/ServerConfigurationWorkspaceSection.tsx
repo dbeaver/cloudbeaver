@@ -8,22 +8,20 @@
 
 import { observer } from 'mobx-react-lite';
 
-import { Placeholder, type PlaceholderComponent, useTranslate } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
+import { Placeholder, type PlaceholderContainer, useTranslate } from '@cloudbeaver/core-blocks';
 
-import { ServerConfigurationConfigurationService } from '../ServerConfigurationConfigurationService.js';
 import type { IConfigurationPlaceholderProps } from '../ServerConfigurationService.js';
 import { ServerConfigurationFeatureGroup } from './ServerConfigurationFeatureGroup.js';
 
-export const ServerConfigurationWorkspaceSection: PlaceholderComponent<IConfigurationPlaceholderProps> = observer(
-  function ServerConfigurationWorkspaceSection(props) {
-    const translate = useTranslate();
-    const serverConfigurationConfigurationService = useService(ServerConfigurationConfigurationService);
+export const ServerConfigurationWorkspaceSection = observer(function ServerConfigurationWorkspaceSection({
+  container,
+  ...props
+}: IConfigurationPlaceholderProps & { container: PlaceholderContainer<IConfigurationPlaceholderProps> }) {
+  const translate = useTranslate();
 
-    return (
-      <ServerConfigurationFeatureGroup title={translate('administration_server_configuration_settings_workspace')}>
-        <Placeholder container={serverConfigurationConfigurationService.workspaceContainer} {...props} />
-      </ServerConfigurationFeatureGroup>
-    );
-  },
-);
+  return (
+    <ServerConfigurationFeatureGroup title={translate('administration_server_configuration_settings_workspace')}>
+      <Placeholder container={container} {...props} />
+    </ServerConfigurationFeatureGroup>
+  );
+});

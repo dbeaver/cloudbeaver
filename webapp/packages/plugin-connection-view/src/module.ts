@@ -6,21 +6,24 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
+import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
 
 import { ConnectionViewPluginBootstrap } from './ConnectionViewPluginBootstrap.js';
 import { LocaleService } from './LocaleService.js';
 import { ConnectionViewService } from './ConnectionViewService.js';
-import { ConnectionViewResource } from './ConnectionViewResource.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-connection-view',
 
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, ConnectionViewPluginBootstrap)
-      .addSingleton(Bootstrap, LocaleService)
-      .addSingleton(ConnectionViewService)
-      .addSingleton(ConnectionViewResource);
+  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
+    if (registerBootstrapSlot) {
+      serviceCollection.addSingleton(ConnectionViewPluginBootstrap).addSingleton(LocaleService);
+      registerBootstrapSlot(provider => provider.getService(ConnectionViewPluginBootstrap));
+      registerBootstrapSlot(provider => provider.getService(LocaleService));
+    } else {
+      serviceCollection.addSingleton(Bootstrap, ConnectionViewPluginBootstrap).addSingleton(Bootstrap, LocaleService);
+    }
+
+    serviceCollection.addSingleton(ConnectionViewService);
   },
 });

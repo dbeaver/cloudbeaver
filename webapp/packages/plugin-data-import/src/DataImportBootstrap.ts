@@ -16,6 +16,8 @@ import {
   DATA_VIEWER_DATA_MODEL_ACTIONS_MENU,
   DatabaseDataFeature,
   DataViewerPresentationType,
+  type IDataViewerPresentation,
+  isDatabaseMenuLoading,
   isResultSetDataModel,
   ResultSetDataSource,
   type IDatabaseDataModel,
@@ -46,7 +48,7 @@ export class DataImportBootstrap extends Bootstrap {
         const model = context.get(DATA_CONTEXT_DV_DDM)!;
         const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
 
-        return model.isLoading() || model.isDisabled(resultIndex) || !model.source.getResult(resultIndex);
+        return isDatabaseMenuLoading(context, model) || model.isDisabled(resultIndex) || !model.source.getResult(resultIndex);
       },
       getActionInfo(_, action) {
         if (action === ACTION_IMPORT) {
@@ -64,6 +66,10 @@ export class DataImportBootstrap extends Bootstrap {
         }
 
         if (action === ACTION_IMPORT) {
+          if (model.isLoading() || model.isDisabled(resultIndex) || !this.canImport(model, resultIndex, context.get(DATA_CONTEXT_DV_PRESENTATION))) {
+            return;
+          }
+
           const result = model.source.getResult(resultIndex);
 
           if (!result?.id) {
@@ -109,26 +115,7 @@ export class DataImportBootstrap extends Bootstrap {
         const presentation = context.get(DATA_CONTEXT_DV_PRESENTATION);
         const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
 
-        const executionContext = model.source.executionContext?.context;
-
-        if (executionContext) {
-          const connectionKey = createConnectionParam(executionContext.projectId, executionContext.connectionId);
-          const connection = this.connectionInfoResource.get(connectionKey);
-
-          if (connection?.features.includes(EConnectionFeature.restrictDataImport)) {
-            return false;
-          }
-        }
-
-        const allowedFeatures = [DatabaseDataFeature.DataEditor];
-
-        return (
-          allowedFeatures.some(feature => model.source.hasFeature(feature)) &&
-          !model.isReadonly(resultIndex) &&
-          !this.dataImportService.disabled &&
-          !presentation?.readonly &&
-          (!presentation || presentation.type === DataViewerPresentationType.Data)
-        );
+        return this.canImport(model, resultIndex, presentation);
       },
       getItems(_, items) {
         return [...items, ACTION_IMPORT];
@@ -138,5 +125,26 @@ export class DataImportBootstrap extends Bootstrap {
         return [...items, ...extracted];
       },
     });
+  }
+
+  private canImport(model: IDatabaseDataModel<ResultSetDataSource>, resultIndex: number, presentation: IDataViewerPresentation | undefined): boolean {
+    const executionContext = model.source.executionContext?.context;
+
+    if (executionContext) {
+      const connectionKey = createConnectionParam(executionContext.projectId, executionContext.connectionId);
+      const connection = this.connectionInfoResource.get(connectionKey);
+
+      if (connection?.features.includes(EConnectionFeature.restrictDataImport)) {
+        return false;
+      }
+    }
+
+    return (
+      model.source.hasFeature(DatabaseDataFeature.DataEditor) &&
+      !model.isReadonly(resultIndex) &&
+      !this.dataImportService.disabled &&
+      !presentation?.readonly &&
+      (!presentation || presentation.type === DataViewerPresentationType.Data)
+    );
   }
 }

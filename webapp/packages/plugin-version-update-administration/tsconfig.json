@@ -11,6 +11,9 @@
       "path": "../core-administration"
     },
     {
+      "path": "../core-app"
+    },
+    {
       "path": "../core-blocks"
     },
     {
@@ -21,9 +24,6 @@
     },
     {
       "path": "../core-localization"
-    },
-    {
-      "path": "../core-resource"
     },
     {
       "path": "../core-root"
@@ -41,14 +41,6 @@
       "path": "../plugin-product-information-administration"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["**/node_modules", "lib/**/*"]
 }

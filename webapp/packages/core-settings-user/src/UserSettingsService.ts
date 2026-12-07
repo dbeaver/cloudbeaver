@@ -16,7 +16,7 @@ import { isNull } from '@cloudbeaver/core-utils';
 @injectable(() => [UserInfoResource, StorageService])
 export class UserSettingsService extends EditableSettingsSource {
   private readonly settings: Map<string, any>;
-  private lastConfig: any;
+  private lastConfigurationReceipt: object | null = null;
   private localSettings: Map<string, any>;
 
   constructor(
@@ -24,7 +24,6 @@ export class UserSettingsService extends EditableSettingsSource {
     private readonly storageService: StorageService,
   ) {
     super();
-    this.lastConfig = null;
     this.settings = new Map();
     this.localSettings = new Map();
 
@@ -102,18 +101,21 @@ export class UserSettingsService extends EditableSettingsSource {
     this.update(() => {
       if (!this.userInfoResource.hasAccess()) {
         this.clear();
-        this.lastConfig = null;
+        this.lastConfigurationReceipt = null;
 
         return;
       }
 
-      if (this.userInfoResource.data.configurationParameters !== this.lastConfig) {
+      const receipt = this.userInfoResource.configurationReceipt;
+
+      if (receipt !== this.lastConfigurationReceipt) {
         this.clear();
         this.localSettings.clear();
-        this.lastConfig = this.userInfoResource.data.configurationParameters;
+        this.lastConfigurationReceipt = receipt;
+        const configuration = this.userInfoResource.data.configurationParameters;
 
-        if (this.lastConfig && typeof this.lastConfig === 'object') {
-          for (const [key, value] of Object.entries(this.lastConfig)) {
+        if (configuration && typeof configuration === 'object') {
+          for (const [key, value] of Object.entries(configuration)) {
             if (isNull(value)) {
               console.warn(`User settings value is null for key: ${key}. Setting will be ignored.`);
               continue;

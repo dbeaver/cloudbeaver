@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -10,30 +10,32 @@ import { action, computed, observable } from 'mobx';
 import { useObservableRef } from '@cloudbeaver/core-blocks';
 import type { WsOutputLogInfo } from '@cloudbeaver/core-sdk';
 
-import type { ISqlEditorTabState } from '../../ISqlEditorTabState.js';
-import type { IOutputLog } from './OutputLogsResource.js';
+import type { IOutputLogsTab, ISqlEditorTabState } from '../../ISqlEditorTabState.js';
+import type { IOutputLog } from './SessionOutputLogs.js';
 
 export interface SqlOutputLogsPanelState {
   searchValue: string;
-  outputLogs: IOutputLog[];
+  outputLogs: readonly IOutputLog[];
   sqlEditorTabState: ISqlEditorTabState;
+  selectedLogTypes: IOutputLogsTab['selectedLogTypes'] | undefined;
   setSearchValue: (value: string) => void;
   logMessages: WsOutputLogInfo['message'][];
   readonly resultValue: string;
   readonly filteredLogs: WsOutputLogInfo[];
 }
 
-export const useOutputLogsPanelState = (outputLogs: IOutputLog[], sqlEditorTabState: ISqlEditorTabState): SqlOutputLogsPanelState =>
+export const useOutputLogsPanelState = (outputLogs: readonly IOutputLog[], sqlEditorTabState: ISqlEditorTabState): SqlOutputLogsPanelState =>
   useObservableRef<SqlOutputLogsPanelState>(
     () => ({
       outputLogs,
       sqlEditorTabState,
+      selectedLogTypes: sqlEditorTabState.outputLogsTab?.selectedLogTypes,
       searchValue: '',
       setSearchValue(value: string) {
         this.searchValue = value;
       },
       get filteredLogs() {
-        const selectedLogTypes = this.sqlEditorTabState.outputLogsTab?.selectedLogTypes;
+        const selectedLogTypes = this.selectedLogTypes;
 
         if (!selectedLogTypes?.length) {
           return [];
@@ -72,6 +74,7 @@ export const useOutputLogsPanelState = (outputLogs: IOutputLog[], sqlEditorTabSt
     {
       outputLogs: observable.ref,
       sqlEditorTabState: observable.ref,
+      selectedLogTypes: observable.ref,
       searchValue: observable.ref,
       setSearchValue: action.bound,
       filteredLogs: computed,
@@ -80,5 +83,6 @@ export const useOutputLogsPanelState = (outputLogs: IOutputLog[], sqlEditorTabSt
     {
       outputLogs,
       sqlEditorTabState,
+      selectedLogTypes: sqlEditorTabState.outputLogsTab?.selectedLogTypes,
     },
   );

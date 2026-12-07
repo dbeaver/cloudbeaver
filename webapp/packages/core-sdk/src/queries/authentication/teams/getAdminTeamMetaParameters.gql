@@ -1,0 +1,6 @@
+query getAdminTeamMetaParameters($teamId: ID!) {
+  teams: listTeams(teamId: $teamId) {
+    teamId
+    metaParameters
+  }
+}

@@ -11,29 +11,18 @@
       "path": "../../common-typescript/@dbeaver/cli"
     },
     {
-      "path": "../core-blocks"
-    },
-    {
       "path": "../core-cli"
     },
     {
       "path": "../core-di"
     },
     {
-      "path": "../core-links"
+      "path": "../core-localization"
     },
     {
-      "path": "../core-localization"
+      "path": "../core-root"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["**/node_modules", "lib/**/*"]
 }

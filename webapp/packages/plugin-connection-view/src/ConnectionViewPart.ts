@@ -6,12 +6,13 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { type NavigatorViewSettings, DEFAULT_NAVIGATOR_VIEW_SETTINGS, DefaultNavigatorSettingsResource } from '@cloudbeaver/core-root';
+import { type NavigatorViewSettings, DEFAULT_NAVIGATOR_VIEW_SETTINGS } from '@cloudbeaver/core-root';
+import { type ConnectionNavigatorSettings, isConnectionInfoParamEqual } from '@cloudbeaver/core-connections';
+import type { NavigatorDefaultsBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/NavigatorDefaultsBootstrap.js';
 import { FormPart, type IFormState } from '@cloudbeaver/core-ui';
 import type { ConnectionFormOptionsPart, IConnectionFormState } from '@cloudbeaver/plugin-connections';
 
 import type { ConnectionViewService } from './ConnectionViewService.js';
-import type { ConnectionViewResource } from './ConnectionViewResource.js';
 
 export type ConnectionViewPartState = Required<Omit<NavigatorViewSettings, 'userSettings'>>;
 
@@ -24,33 +25,48 @@ export class ConnectionViewPart extends FormPart<ConnectionViewPartState, IConne
     formState: IFormState<IConnectionFormState>,
     private readonly optionsPart: ConnectionFormOptionsPart,
     private readonly connectionViewService: ConnectionViewService,
-    private readonly connectionViewResource: ConnectionViewResource,
-    private readonly defaultNavigatorSettingsResource: DefaultNavigatorSettingsResource
+    private readonly connectionNavigatorSettings: ConnectionNavigatorSettings,
+    private readonly navigatorDefaults: NavigatorDefaultsBootstrap,
   ) {
     super(formState, defaultStateGetter());
   }
 
   override isOutdated(): boolean {
     if (!this.optionsPart.connectionKey) {
-      return this.defaultNavigatorSettingsResource.isOutdated();
+      return super.isOutdated() || this.navigatorDefaults.isOutdated();
     }
 
-    return this.connectionViewResource.isOutdated(this.optionsPart.connectionKey);
+    return super.isOutdated() || this.connectionNavigatorSettings.isOutdated(this.optionsPart.connectionKey);
+  }
+
+  override isLoaded(): boolean {
+    const key = this.optionsPart.connectionKey;
+
+    return super.isLoaded() && (key ? this.connectionNavigatorSettings.isLoaded(key) : this.navigatorDefaults.isLoaded());
   }
 
   protected override async loader(): Promise<void> {
-    if (!this.optionsPart.connectionKey) {
-      const defaults = await this.defaultNavigatorSettingsResource.load();
-      this.setInitialState(defaults ? { ...defaults } : defaultStateGetter());
+    const key = this.optionsPart.connectionKey;
+
+    if (!key) {
+      const defaults = await this.navigatorDefaults.readDefaults();
+
+      if (!this.optionsPart.connectionKey) {
+        this.setInitialState(defaults ? { ...defaults } : defaultStateGetter());
+      }
 
       return;
     }
 
-    const settings = await this.connectionViewResource.load(this.optionsPart.connectionKey);
-    this.setInitialState({ ...settings.defaultNavigatorSettings });
+    const settings = await this.connectionNavigatorSettings.load(key);
+    const current = this.optionsPart.connectionKey;
+
+    if (current && isConnectionInfoParamEqual(key, current)) {
+      this.setInitialState({ ...settings.defaultNavigatorSettings });
+    }
   }
 
-  protected override async saveChanges(data: IFormState<IConnectionFormState>): Promise<void> {
+  protected override async saveChanges(): Promise<void> {
     if (!this.optionsPart.connectionKey) {
       return;
     }

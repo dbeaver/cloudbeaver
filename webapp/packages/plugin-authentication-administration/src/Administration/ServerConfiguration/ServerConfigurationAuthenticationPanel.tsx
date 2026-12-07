@@ -18,5 +18,5 @@ export const ServerConfigurationAuthenticationPanel = observer<ServerConfigurati
 }) {
   const part = getServerConfigurationFormPart(formState);
 
-  return <AuthenticationProviders configurationWizard={configurationWizard} state={part.state} />;
+  return <AuthenticationProviders configurationWizard={configurationWizard} state={part.state} editor={part.editor} />;
 });

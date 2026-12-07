@@ -11,7 +11,7 @@ import { useId } from 'react';
 
 import { Container, InputField, Radio, RadioGroup, useAutoLoad, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { AiEnginesResource } from '@cloudbeaver/plugin-ai';
+import { useAIEngineDescriptors } from '@cloudbeaver/plugin-ai';
 import type { IFormProps } from '@cloudbeaver/core-ui';
 
 import { getAIProfileCredentialsFormPart } from './getAIProfileCredentialsFormPart.js';
@@ -33,7 +33,7 @@ export const AIProfileCredentialsFields = observer<IAIProfileCredentialsFieldsPr
   const name = useId();
   const part = getAIProfileCredentialsFormPart(formState);
   const aiProfilesResource = useService(AIProfilesResource);
-  const aiEnginesResource = useService(AiEnginesResource);
+  const engines = useAIEngineDescriptors();
   const profile = aiProfilesResource.get(formState.state.profileId);
 
   useAutoLoad(AIProfileCredentialsFields, part);
@@ -42,7 +42,7 @@ export const AIProfileCredentialsFields = observer<IAIProfileCredentialsFieldsPr
     return null;
   }
 
-  const engine = aiEnginesResource.data.find(engine => engine.id === profile.engineId);
+  const engine = engines.find(engine => engine.id === profile.engineId);
   const accountAuthentication = profile.deviceAuthorizationAvailable && part.state.accountAuthentication;
 
   return (

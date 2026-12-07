@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -16,6 +16,7 @@ import type { IDataPresentationOptions } from '../DataPresentationService.js';
 import styles from './DataPresentation.module.css';
 import type { IDataTableActions } from './IDataTableActions.js';
 import { TableStatistics } from './TableStatistics.js';
+import { useDatabaseLoading } from './useDatabaseLoading.js';
 
 interface Props extends HTMLAttributes<HTMLDivElement> {
   model: IDatabaseDataModel;
@@ -37,8 +38,10 @@ export const DataPresentation = observer<Props>(function DataPresentation({
   isStatistics,
   ...rest
 }) {
+  const loading = useDatabaseLoading(model);
+
   if ((presentation.dataFormat !== undefined && dataFormat !== presentation.dataFormat) || !model.source.hasResult(resultIndex)) {
-    if (model.isLoading()) {
+    if (loading) {
       return null;
     }
 

@@ -11,10 +11,10 @@ import type { IDatabasePersistedStateStore } from './IDatabasePersistedStateStor
 
 export class DatabasePersistedStateStore implements IDatabasePersistedStateStore {
   private readonly store = observable.map<string, unknown>();
-  private external: Record<string, unknown> | null = null;
+  private writeExternal?: (update: (store: Record<string, unknown>) => void) => void;
 
-  setStore(external: Record<string, unknown>): void {
-    this.external = external;
+  setStore(external: Record<string, unknown>, mutate: (write: () => void) => void = write => write()): void {
+    this.writeExternal = update => mutate(() => update(external));
     this.store.replace(Object.entries(external));
   }
 
@@ -30,16 +30,16 @@ export class DatabasePersistedStateStore implements IDatabasePersistedStateStore
     this.store.set(key, value);
 
     // Mirror into the external tab-state object so it persists on serialization.
-    if (this.external) {
-      this.external[key] = value;
-    }
+    this.writeExternal?.(external => {
+      external[key] = value;
+    });
   }
 
   delete(key: string): void {
     this.store.delete(key);
 
-    if (this.external) {
-      delete this.external[key];
-    }
+    this.writeExternal?.(external => {
+      delete external[key];
+    });
   }
 }

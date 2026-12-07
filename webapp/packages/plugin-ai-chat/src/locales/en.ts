@@ -10,6 +10,7 @@ export default [
   ['plugin_ai_chat_generate_response_error', 'Failed to generate response'],
   ['plugin_ai_chat_send_message', 'Send message'],
   ['plugin_ai_chat_send_message_error', 'Failed to send message'],
+  ['plugin_ai_chat_unconfirmed_send', 'The last send could not be confirmed. Start a new conversation to send another message.'],
   ['plugin_ai_chat_attachment_load_error', 'Failed to attach file'],
   ['plugin_ai_chat_attachment_add', 'Add files'],
   ['plugin_ai_chat_attachment_remove', 'Remove {arg:name}'],

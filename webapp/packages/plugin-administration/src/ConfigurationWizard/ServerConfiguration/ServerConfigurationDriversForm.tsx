@@ -19,80 +19,40 @@ import {
   s,
   Tag,
   Tags,
-  useResource,
   useS,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
-import { DBDriverResource } from '@cloudbeaver/core-connections';
-import { CachedMapAllKey, resourceKeyList } from '@cloudbeaver/core-resource';
-import { isDefined } from '@dbeaver/js-helpers';
+import { compareDrivers, driverCatalogState, useRequiredDriverCatalogListForSession } from '@cloudbeaver/core-connections';
+import { type CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 
 import style from './ServerConfigurationDriversForm.module.css';
-import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import type { IServerConfig } from './IServerConfigurationFormPartState.js';
+import type { ServerConfigurationFormPart } from './ServerConfigurationFormPart.js';
 
 interface Props {
-  serverConfig: IServerConfig;
-  initialServerConfig: IServerConfig;
+  part: ServerConfigurationFormPart;
+  dialogs: Pick<CommonDialogService, 'open'>;
 }
 
-export const ServerConfigurationDriversForm = observer<Props>(function ServerConfigurationDriversForm({ serverConfig, initialServerConfig }) {
+export const ServerConfigurationDriversForm = observer<Props>(function ServerConfigurationDriversForm({ part, dialogs }) {
   const styles = useS(style);
   const translate = useTranslate();
   const titleId = useId();
-  const driversResource = useResource(ServerConfigurationDriversForm, DBDriverResource, CachedMapAllKey);
-
-  const drivers = driversResource.data.filter(isDefined).sort(driversResource.resource.compare);
-  const commonDialogService = useService(CommonDialogService);
-
-  const tags: ITag[] = driversResource.resource
-    .get(resourceKeyList(serverConfig.disabledDrivers || []))
-    .filter(Boolean)
-    .map(driver => ({
-      id: driver!.id,
-      label: driver!.name || driver!.id,
-      icon: driver!.icon,
-    }));
-
-  const handleSelect = useCallback(
-    (value: string) => {
-      if (serverConfig.disabledDrivers && !serverConfig.disabledDrivers.includes(value)) {
-        serverConfig.disabledDrivers.push(value);
-      }
-    },
-    [serverConfig.disabledDrivers],
+  const { serverConfig } = part.state;
+  const { configurationSession, editor } = part;
+  const { effectSession } = configurationSession;
+  const isCurrent = useCallback(
+    () => configurationSession.active && editor.isActive && editor.registry === effectSession.registry,
+    [configurationSession, editor, effectSession],
   );
 
-  async function handleRemove(id: string) {
-    if (!serverConfig.disabledDrivers) {
-      return;
-    }
+  const drivers = useRequiredDriverCatalogListForSession(effectSession, isCurrent).slice().sort(compareDrivers);
+  const { selectDriver, removeDriver } = useDisabledDriverActions(part, dialogs);
 
-    const driver = driversResource.resource.get(id);
-    const isInitiallyDisabledDriver = initialServerConfig.disabledDrivers?.includes(id);
+  const tags: ITag[] = (serverConfig.disabledDrivers ?? []).flatMap(id => {
+    const driver = drivers.find(candidate => candidate.id === id);
 
-    if (driver?.embedded && !driver?.safeEmbeddedDriver && isInitiallyDisabledDriver) {
-      const { status } = await commonDialogService.open(ConfirmationDialog, {
-        title: 'ui_security_warning',
-        message: translate('administration_disabled_drivers_enable_unsafe_driver_message', undefined, { driverName: driver?.name || id }),
-        confirmActionText: 'ui_enable',
-        icon: '/icons/preload/warning_icon.svg',
-        bigIcon: true,
-        size: 'medium',
-      });
-
-      if (status === DialogueStateResult.Rejected) {
-        return;
-      }
-    }
-
-    const index = serverConfig.disabledDrivers.indexOf(id);
-
-    if (index !== -1) {
-      serverConfig.disabledDrivers.splice(index, 1);
-    }
-  }
+    return driver ? [{ id, label: driver.name || id, icon: driver.icon ?? undefined }] : [];
+  });
 
   return (
     <Card aria-labelledby={titleId}>
@@ -103,18 +63,82 @@ export const ServerConfigurationDriversForm = observer<Props>(function ServerCon
         <Combobox
           keySelector={item => item.id}
           valueSelector={value => value.name || value.id}
-          iconSelector={value => value.icon}
+          iconSelector={value => value.icon ?? undefined}
           isDisabled={item => serverConfig.disabledDrivers?.includes(item.id) ?? false}
           items={drivers}
           placeholder={translate('administration_disabled_drivers_search_placeholder')}
-          onSelect={handleSelect}
+          onSelect={selectDriver}
         />
         <Tags className={s(styles, { wrapper: true })}>
           {tags.map(tag => (
-            <Tag key={tag.id} id={tag.id} label={tag.label} icon={tag.icon} onRemove={handleRemove} />
+            <Tag key={tag.id} id={tag.id} label={tag.label} icon={tag.icon} onRemove={removeDriver} />
           ))}
         </Tags>
       </Container>
     </Card>
   );
 });
+
+function useDisabledDriverActions(part: ServerConfigurationFormPart, dialogs: Pick<CommonDialogService, 'open'>) {
+  const translate = useTranslate();
+  const { configurationSession, editor } = part;
+  const { registry } = configurationSession.effectSession;
+
+  function canEdit() {
+    return configurationSession.active && editor.isActive && !editor.current.saving;
+  }
+
+  function selectDriver(id: string) {
+    if (canEdit() && !editor.current.draft.serverConfig.disabledDrivers?.includes(id)) {
+      editor.toggleServerValue('disabledDrivers', id, true);
+    }
+  }
+
+  async function removeDriver(id: string) {
+    if (!canEdit()) {
+      return;
+    }
+
+    const { baseline, draft } = editor.current;
+
+    if (!draft.serverConfig.disabledDrivers?.includes(id)) {
+      return;
+    }
+
+    const catalog = registry.get(driverCatalogState);
+    const driver = catalog && registry.get(catalog.driver(id))?.payload;
+
+    if (!catalog || !driver) {
+      return;
+    }
+
+    const revision = editor.fieldRevision('disabledDrivers');
+    const epoch = registry.get(catalog.clearRevision);
+
+    if (driver.embedded && !driver.safeEmbeddedDriver && baseline.serverConfig.disabledDrivers?.includes(id)) {
+      const { status } = await dialogs.open(ConfirmationDialog, {
+        title: 'ui_security_warning',
+        message: translate('administration_disabled_drivers_enable_unsafe_driver_message', undefined, { driverName: driver.name || id }),
+        confirmActionText: 'ui_enable',
+        icon: '/icons/preload/warning_icon.svg',
+        bigIcon: true,
+        size: 'medium',
+      });
+
+      if (status !== DialogueStateResult.Resolved) {
+        return;
+      }
+    }
+
+    if (
+      canEdit() &&
+      registry.get(driverCatalogState) === catalog &&
+      registry.get(catalog.clearRevision) === epoch &&
+      registry.get(catalog.driver(id))?.payload === driver
+    ) {
+      editor.toggleServerValue('disabledDrivers', id, false, revision);
+    }
+  }
+
+  return { selectDriver, removeDriver };
+}

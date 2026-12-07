@@ -16,14 +16,8 @@ import {
 } from '@cloudbeaver/core-connections';
 import { injectable } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor, type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
-import { EObjectFeature, NavNodeInfoResource, NavNodeManagerService, NavTreeResource, ROOT_NODE_PATH } from '@cloudbeaver/core-navigation-tree';
-import {
-  CACHED_RESOURCE_DEFAULT_PAGE_OFFSET,
-  CachedResourceOffsetPageKey,
-  CachedResourceOffsetPageTargetKey,
-  type ResourceKey,
-  resourceKeyList,
-} from '@cloudbeaver/core-resource';
+import { EObjectFeature, NavigationStateError, NavNodeManagerService, NavTreeResource } from '@cloudbeaver/core-navigation-tree';
+import { type ResourceKey, resourceKeyList } from '@cloudbeaver/core-resource';
 import { MetadataMap } from '@cloudbeaver/core-utils';
 import { ACTION_COLLAPSE_ALL, ACTION_FILTER, type IActiveView, View } from '@cloudbeaver/core-view';
 
@@ -37,16 +31,11 @@ export interface INavigationNodeSelectionData {
 interface INavigationNodeShowData {
   id: string;
   path: string[];
+  isCurrent?: () => boolean;
+  track?: (work: Promise<void>) => void;
 }
 
-@injectable(() => [
-  NavNodeManagerService,
-  ConnectionsManagerService,
-  ConnectionInfoResource,
-  NavNodeExtensionsService,
-  NavNodeInfoResource,
-  NavTreeResource,
-])
+@injectable(() => [NavNodeManagerService, ConnectionsManagerService, ConnectionInfoResource, NavNodeExtensionsService, NavTreeResource])
 export class NavigationTreeService extends View<string> {
   readonly treeState: MetadataMap<string, ITreeNodeState>;
   readonly nodeSelectionTask: ISyncExecutor<INavigationNodeSelectionData>;
@@ -57,7 +46,6 @@ export class NavigationTreeService extends View<string> {
     private readonly connectionsManagerService: ConnectionsManagerService,
     private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly navNodeExtensionsService: NavNodeExtensionsService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
     private readonly navTreeResource: NavTreeResource,
   ) {
     super();
@@ -72,7 +60,7 @@ export class NavigationTreeService extends View<string> {
     this.showNodeExecutor = new Executor();
     this.getView = this.getView.bind(this);
     this.getChildren = this.getChildren.bind(this);
-    this.loadNestedNodes = this.loadNestedNodes.bind(this);
+    this.loadTreeBranch = this.loadTreeBranch.bind(this);
     this.registerAction(ACTION_FILTER, ACTION_COLLAPSE_ALL);
 
     makeObservable<NavigationTreeService, 'unselectAll'>(this, {
@@ -90,13 +78,54 @@ export class NavigationTreeService extends View<string> {
   }
 
   async showNode(id: string): Promise<void> {
-    const path = await this.navNodeInfoResource.resolveParents(id);
-    await this.showNodeExecutor.execute({ id, path });
+    await this.revealNode(id);
   }
 
-  async loadNestedNodes(id = ROOT_NODE_PATH, tryConnect?: boolean): Promise<boolean> {
+  async showCreatedNode(id: string, receipt?: Pick<INavigationNodeShowData, 'track'> & { current: () => boolean }): Promise<void> {
+    await this.revealNode(id, path => this.navTreeResource.markOutdated(resourceKeyList([...path])), receipt?.current, receipt?.track);
+  }
+
+  private async revealNode(
+    id: string,
+    beforeReveal?: (path: readonly string[]) => void,
+    isCurrent = () => true,
+    track?: (work: Promise<void>) => void,
+  ): Promise<void> {
+    if (!isCurrent()) {
+      return;
+    }
+
+    const reveal = await this.navTreeResource.readRevealPath(id);
+
+    if (!reveal) {
+      return;
+    }
+
+    const current = () => isCurrent() && reveal.isCurrent();
+
+    if (current()) {
+      beforeReveal?.(reveal.path);
+
+      if (current()) {
+        await this.showNodeExecutor.execute({ id, path: [...reveal.path], isCurrent: current, track });
+      }
+    }
+  }
+
+  async loadTreeBranch(id: string, tryConnect: boolean, owner: symbol, isCurrent: () => boolean): Promise<boolean> {
+    const sessionCurrent = this.navTreeResource.captureBranchSession();
+    const current = () => sessionCurrent() && isCurrent();
+
+    return await this.loadBranch(id, tryConnect, current, () => this.navTreeResource.openNavigationBranch(id, current, tryConnect, owner));
+  }
+
+  private async loadBranch(id: string, tryConnect: boolean, isCurrent: () => boolean, openWindow: () => Promise<boolean>): Promise<boolean> {
+    if (!isCurrent()) {
+      return false;
+    }
+
     if (this.isConnectionNode(id)) {
-      const node = this.navNodeInfoResource.get(id);
+      const node = this.navNodeManagerService.getNode(id);
 
       if (!node?.projectId) {
         return false;
@@ -112,7 +141,7 @@ export class NavigationTreeService extends View<string> {
       }
 
       if (!connection.connected) {
-        if (!tryConnect) {
+        if (!isCurrent() || !tryConnect) {
           return false;
         }
 
@@ -124,23 +153,19 @@ export class NavigationTreeService extends View<string> {
       }
     }
 
-    if (tryConnect && this.navTreeResource.getException(id)) {
-      this.navTreeResource.markOutdated(id);
-    }
-
-    const preloaded = await this.navTreeResource.preloadParents(id);
-
-    if (!preloaded) {
+    if (!isCurrent()) {
       return false;
     }
 
-    await this.navTreeResource.load(
-      CachedResourceOffsetPageKey(CACHED_RESOURCE_DEFAULT_PAGE_OFFSET, this.navTreeResource.childrenLimit).setParent(
-        CachedResourceOffsetPageTargetKey(id),
-      ),
-    );
+    try {
+      return (await openWindow()) && isCurrent();
+    } catch (error) {
+      if (error instanceof NavigationStateError && error.reason === 'Superseded') {
+        return false;
+      }
 
-    return true;
+      throw error;
+    }
   }
 
   selectNode(id: string, multiple?: boolean): void {

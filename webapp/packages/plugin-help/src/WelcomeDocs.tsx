@@ -7,24 +7,21 @@
  */
 
 import { Cell, IconOrImage, useTranslate } from '@cloudbeaver/core-blocks';
-import { observer } from 'mobx-react-lite';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
 import { GlobalConstants } from '@cloudbeaver/core-utils';
-import { ServerConfigResource } from '@cloudbeaver/core-root';
-import { useService } from '@cloudbeaver/core-di';
+import { useServerConfigurationState } from '@cloudbeaver/core-root/ServerConfiguration/react/useServerConfigurationState.js';
+import { useAtomValue } from '@effect/atom-react';
 
-export const WelcomeDocs = observer(function WelcomeDocs() {
+export function WelcomeDocs(): React.JSX.Element {
   const translate = useTranslate();
-  const serverConfigResource = useService(ServerConfigResource);
+  const distributed = useAtomValue(useServerConfigurationState().distributed);
 
   return (
     <Cell
-      render={
-        <a href={WEBSITE_LINKS.getDocumentationPage(serverConfigResource.distributed, GlobalConstants.version)} target="_blank" rel="noreferrer" />
-      }
+      render={<a href={WEBSITE_LINKS.getDocumentationPage(distributed, GlobalConstants.version)} target="_blank" rel="noreferrer" />}
       before={<IconOrImage icon="/icons/documentation_link.svg" />}
       description={translate('plugin_help_welcome_docs_description', undefined, {
-        product: serverConfigResource.distributed ? translate('product_full_name') : 'CloudBeaver',
+        product: distributed ? translate('product_full_name') : 'CloudBeaver',
       })}
       className="tw:text-inherit! tw:no-underline! tw:cursor-pointer tw:rounded-sm tw:overflow-hidden"
       big
@@ -32,4 +29,4 @@ export const WelcomeDocs = observer(function WelcomeDocs() {
       {translate('plugin_help_welcome_docs_label')}
     </Cell>
   );
-});
+}

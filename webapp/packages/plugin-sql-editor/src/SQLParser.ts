@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 import { isArraysEqual } from '@cloudbeaver/core-utils';
-import { action, computed, makeObservable, observable } from 'mobx';
 
 export interface IQueryInfo {
   start: number;
@@ -46,17 +45,6 @@ export class SQLParser {
     this._scripts = [];
     this.script = '';
     this.lastParsingArgs = [];
-
-    makeObservable<this, '_scripts' | 'script' | 'getQueryAtPos'>(this, {
-      actualScript: computed,
-      _scripts: observable.ref,
-      script: observable.ref,
-      getScriptSegment: action,
-      getSegment: action,
-      getQueryAtPos: action,
-      setScript: action,
-      setQueries: action,
-    });
   }
 
   parse<Args extends any[], TResult extends Promise<IQueryInfo[]> | IQueryInfo[]>(

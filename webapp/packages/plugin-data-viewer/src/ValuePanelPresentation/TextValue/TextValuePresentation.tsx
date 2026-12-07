@@ -5,8 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observable } from 'mobx';
 import { observer } from 'mobx-react-lite';
+import { useSyncExternalStore } from 'react';
 
 import { ActionIconButton, Container, Group, Loader, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
@@ -14,8 +14,10 @@ import { NotificationService } from '@cloudbeaver/core-events';
 import { type TabContainerPanelComponent, useTabLocalState } from '@cloudbeaver/core-ui';
 
 import { ResultSetDataContentAction } from '../../DatabaseDataModel/Actions/ResultSet/ResultSetDataContentAction.js';
+import { PresentationValue } from '../../DatabaseDataModel/PresentationValue.js';
 import { DataViewerService } from '../../DataViewerService.js';
 import { isResultSetDataModel } from '../../ResultSet/isResultSetDataModel.js';
+import { useDatabaseLoading } from '../../TableViewer/useDatabaseLoading.js';
 import type { IDataValuePanelProps } from '../../TableViewer/ValuePanel/DataValuePanelService.js';
 import { getDefaultLineWrapping } from './getDefaultLineWrapping.js';
 import { isTextValueReadonly } from './isTextValueReadonly.js';
@@ -43,6 +45,7 @@ export const TextValuePresentation: TabContainerPanelComponent<IDataValuePanelPr
   }
 
   const translate = useTranslate();
+  const loading = useDatabaseLoading(model);
   const notificationService = useService(NotificationService);
   const dataViewerService = useService(DataViewerService);
   const selectAction = model.source.getAction(resultIndex, IDatabaseDataSelectAction, GridSelectAction);
@@ -52,18 +55,11 @@ export const TextValuePresentation: TabContainerPanelComponent<IDataValuePanelPr
   const contentAction = model.source.getAction(resultIndex, ResultSetDataContentAction);
   const editAction = model.source.getAction(resultIndex, IDatabaseDataEditAction);
 
-  const state = useTabLocalState(() =>
-    observable({
-      lineWrapping: null as boolean | null,
-      setLineWrapping(lineWrapping: boolean | null) {
-        this.lineWrapping = lineWrapping;
-      },
-    }),
-  );
+  const wrapping = useTabLocalState(() => new PresentationValue<boolean | null>(null));
+  const wrappingOverride = useSyncExternalStore(wrapping.subscribe, wrapping.getSnapshot, wrapping.getSnapshot);
 
   const cellHolder = (firstSelectedCell ? formatAction.get(firstSelectedCell) : undefined) as
-    | IDatabaseValueHolder<IGridDataKey, IResultSetValue>
-    | undefined;
+    IDatabaseValueHolder<IGridDataKey, IResultSetValue> | undefined;
 
   const textValueGetter = useTextValueGetter({
     cellHolder,
@@ -75,7 +71,7 @@ export const TextValuePresentation: TabContainerPanelComponent<IDataValuePanelPr
   });
 
   const autoLineWrapping = getDefaultLineWrapping(tabId);
-  const lineWrapping = state.lineWrapping ?? autoLineWrapping;
+  const lineWrapping = wrappingOverride ?? autoLineWrapping;
   const isReadonly = isTextValueReadonly({ model, resultIndex, contentAction, cellHolder, formatAction, editAction });
   const canSave =
     firstSelectedCell &&
@@ -101,7 +97,7 @@ export const TextValuePresentation: TabContainerPanelComponent<IDataValuePanelPr
   }
 
   function toggleLineWrappingHandler() {
-    state.setLineWrapping(!lineWrapping);
+    wrapping.set(!lineWrapping);
   }
 
   return (
@@ -120,9 +116,7 @@ export const TextValuePresentation: TabContainerPanelComponent<IDataValuePanelPr
       {firstSelectedCell && <TextValueTruncatedMessage model={model} resultIndex={resultIndex} elementKey={firstSelectedCell} />}
       <Container keepSize overflow>
         <Container keepSize noWrap>
-          {canSave && (
-            <ActionIconButton title={translate('ui_download')} name="/icons/export.svg" disabled={model.isLoading()} img onClick={saveHandler} />
-          )}
+          {canSave && <ActionIconButton title={translate('ui_download')} name="/icons/export.svg" disabled={loading} img onClick={saveHandler} />}
           <ActionIconButton
             title={translate(
               lineWrapping ? 'data_viewer_presentation_value_text_line_wrapping_no_wrap' : 'data_viewer_presentation_value_text_line_wrapping_wrap',

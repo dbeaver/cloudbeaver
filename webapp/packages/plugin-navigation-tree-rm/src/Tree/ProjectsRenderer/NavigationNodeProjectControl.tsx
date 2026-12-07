@@ -8,19 +8,19 @@
 import { observer } from 'mobx-react-lite';
 import React, { forwardRef, useContext } from 'react';
 
-import { getComputed, s, TreeNodeContext, TreeNodeControl, TreeNodeName, useContextMenuPosition, useS } from '@cloudbeaver/core-blocks';
+import { s, TreeNodeContext, TreeNodeControl, TreeNodeName, useContextMenuPosition, useS } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { EventContext, EventStopPropagationFlag } from '@cloudbeaver/core-events';
-import { NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
 import { ProjectInfoResource } from '@cloudbeaver/core-projects';
 import { isRMProjectNode } from '@cloudbeaver/core-resource-manager';
 import { CaptureViewContext } from '@cloudbeaver/core-view';
 import {
   ElementsTreeContext,
-  isDraggingInsideProject,
   type NavTreeControlComponent,
   type NavTreeControlProps,
   TreeNodeMenuLoader,
+  useIsDraggingInsideProject,
+  useNode,
 } from '@cloudbeaver/plugin-navigation-tree';
 import { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
 
@@ -37,20 +37,15 @@ export const NavigationNodeProjectControl: NavTreeControlComponent = observer<Na
     const treeNodeContext = useContext(TreeNodeContext);
 
     const projectInfoResource = useService(ProjectInfoResource);
-    const navNodeInfoResource = useService(NavNodeInfoResource);
     const resourceManagerService = useService(ResourceManagerService);
 
-    const outdated = getComputed(() => navNodeInfoResource.isOutdated(node.uri) && !treeNodeContext.loading);
+    const { isOutdated } = useNode(node.uri);
+    const { node: rmProject } = useNode(node.projectId ? getRmProjectNodeId(node.projectId) : '');
+    const outdated = isOutdated() && !treeNodeContext.loading;
     const selected = treeNodeContext.selected;
     const resourceType = viewContext?.get(DATA_CONTEXT_RESOURCE_MANAGER_TREE_RESOURCE_TYPE_ID);
 
-    const isDragging = getComputed(() => {
-      if (!node.projectId || !elementsTreeContext?.tree.activeDnDData) {
-        return false;
-      }
-
-      return isDraggingInsideProject(node.projectId, elementsTreeContext.tree.activeDnDData);
-    });
+    const isDragging = useIsDraggingInsideProject(node.projectId, elementsTreeContext?.tree);
 
     let name = node.name;
 
@@ -86,8 +81,7 @@ export const NavigationNodeProjectControl: NavTreeControlComponent = observer<Na
           }
         }
       } else {
-        const project = getRmProjectNodeId(node.projectId);
-        const projectName = navNodeInfoResource.get(project)?.name;
+        const projectName = rmProject?.name;
 
         if (projectName) {
           name = projectName;

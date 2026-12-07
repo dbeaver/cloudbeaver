@@ -26,3 +26,4 @@ export * from './ServiceError.js';
 export * from './SessionError.js';
 export * from './getObjectPropertyValue.js';
 export * from './IObjectPropertyInfo.js';
+export type { ConnectionConfigInput } from './inputs/ConnectionConfigInput.js';

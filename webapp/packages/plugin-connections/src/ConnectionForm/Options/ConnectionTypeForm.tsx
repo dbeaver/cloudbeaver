@@ -8,38 +8,41 @@
 
 import { observer } from 'mobx-react-lite';
 
-import { Select, useResource, useTranslate } from '@cloudbeaver/core-blocks';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
-import { useService } from '@cloudbeaver/core-di';
-import { isNotNullDefined } from '@dbeaver/js-helpers';
+import { BoundSelect, Select, useTranslate } from '@cloudbeaver/core-blocks';
 import { ColorIndicator } from '@dbeaver/ui-kit';
-import { ConnectionTypeResource, ConnectionTypeService, DEFAULT_TYPE_ID, MAPPED_PREDEFINED_UNSET_COLOR } from '@cloudbeaver/core-connections';
-import type { ConnectionConfig } from '@cloudbeaver/core-sdk';
+import {
+  connectionTypeColor,
+  DEFAULT_TYPE_ID,
+  MAPPED_PREDEFINED_UNSET_COLOR,
+  useConnectionTypes,
+  useConnectionTypeTheme,
+} from '@cloudbeaver/core-connections';
+import type { ConnectionConfigInput } from '@cloudbeaver/core-sdk';
+
+import type { ConnectionSelectTranslationSource } from '../../PublicConnectionForm/DATA_CONTEXT_PUBLIC_CONNECTION_FORM_RENDER_BINDING.js';
 
 interface Props {
-  config: ConnectionConfig;
+  config: ConnectionConfigInput;
+  translationSource?: ConnectionSelectTranslationSource;
 }
 
-export const ConnectionTypeForm = observer<Props>(function ConnectionTypeForm({ config }) {
+export const ConnectionTypeForm = observer<Props>(function ConnectionTypeForm({ config, translationSource }) {
   const translate = useTranslate();
-  const connectionTypeService = useService(ConnectionTypeService);
+  const types = Array.from(useConnectionTypes().values());
+  const theme = useConnectionTypeTheme();
 
-  const connectionTypeResource = useResource(ConnectionTypeForm, ConnectionTypeResource, CachedMapAllKey);
-  const types = connectionTypeResource.data.filter(isNotNullDefined);
+  const props: React.ComponentProps<typeof Select<(typeof types)[number], 'connectionType', ConnectionConfigInput>> = {
+    items: types,
+    name: 'connectionType',
+    state: config,
+    keySelector: t => t.id,
+    valueSelector: t => (t.id === DEFAULT_TYPE_ID ? `${t.name} (${translate('ui_default')})` : t.name),
+    iconSelector: t => {
+      const color = connectionTypeColor(t, theme);
+      return <ColorIndicator className="tw:w-3.5! tw:h-3.5!" color={color ?? MAPPED_PREDEFINED_UNSET_COLOR} />;
+    },
+    children: translate('plugin_connections_connection_type_label'),
+  };
 
-  return (
-    <Select
-      items={types}
-      name="connectionType"
-      state={config}
-      keySelector={t => t.id}
-      valueSelector={t => (t.id === DEFAULT_TYPE_ID ? `${t.name} (${translate('ui_default')})` : t.name)}
-      iconSelector={t => {
-        const color = connectionTypeService.getTypeColor(t.id);
-        return <ColorIndicator className="tw:w-3.5! tw:h-3.5!" color={color ?? MAPPED_PREDEFINED_UNSET_COLOR} />;
-      }}
-    >
-      {translate('plugin_connections_connection_type_label')}
-    </Select>
-  );
+  return translationSource ? <BoundSelect {...props} translationSource={translationSource} /> : <Select {...props} />;
 });

@@ -13,6 +13,7 @@ import { KEY_BINDING_SQL_EDITOR_SHOW_OUTPUT } from '../../actions/bindings/KEY_B
 import { DATA_CONTEXT_SQL_EDITOR_STATE } from '../../DATA_CONTEXT_SQL_EDITOR_STATE.js';
 import { ESqlDataSourceFeatures } from '../../SqlDataSource/ESqlDataSourceFeatures.js';
 import { SqlDataSourceService } from '../../SqlDataSource/SqlDataSourceService.js';
+import { captureSqlResultTabMutation, DATA_CONTEXT_SQL_RESULT_RECORDS_REVISION } from '../DATA_CONTEXT_SQL_RESULT_TAB_BINDING.js';
 import { OUTPUT_LOG_TYPES } from './IOutputLogTypes.js';
 import { OUTPUT_LOGS_FILTER_MENU } from './OUTPUT_LOGS_FILTER_MENU.js';
 import { OUTPUT_LOGS_MENU } from './OUTPUT_LOGS_MENU.js';
@@ -37,6 +38,7 @@ export class OutputMenuBootstrap extends Bootstrap {
   override register(): void {
     this.menuService.addCreator({
       menus: [OUTPUT_LOGS_MENU],
+      observation: this.sqlDataSourceService.dataSourceObservation,
       getItems(context, items) {
         return [...items, ACTION_SQL_EDITOR_CLEAR_OUTPUT_LOGS, OUTPUT_LOGS_FILTER_MENU, OUTPUT_LOGS_SETTINGS_MENU];
       },
@@ -51,7 +53,8 @@ export class OutputMenuBootstrap extends Bootstrap {
           return [];
         }
 
-        const outputLogsTabState = state?.outputLogsTab;
+        const outputLogsTabState = state.outputLogsTab;
+        const mutate = captureSqlResultTabMutation(context, state);
         const result = [];
 
         for (const logType of OUTPUT_LOG_TYPES) {
@@ -64,18 +67,24 @@ export class OutputMenuBootstrap extends Bootstrap {
               },
               {
                 onSelect: () => {
-                  if (outputLogsTabState?.selectedLogTypes) {
-                    if (outputLogsTabState.selectedLogTypes.includes(logType)) {
-                      outputLogsTabState.selectedLogTypes = outputLogsTabState.selectedLogTypes.filter(type => type !== logType);
+                  mutate(current => {
+                    const outputTab = current.outputLogsTab;
+
+                    if (!outputTab?.selectedLogTypes || outputTab !== outputLogsTabState) {
                       return;
                     }
 
-                    outputLogsTabState.selectedLogTypes = [...outputLogsTabState.selectedLogTypes, logType];
-                  }
+                    const types = outputTab.selectedLogTypes;
+                    outputTab.selectedLogTypes = types.includes(logType) ? types.filter(type => type !== logType) : [...types, logType];
+                  });
                 },
               },
               {
-                isChecked: () => !!outputLogsTabState?.selectedLogTypes.includes(logType),
+                isChecked: () => {
+                  context.get(DATA_CONTEXT_SQL_RESULT_RECORDS_REVISION);
+
+                  return !!outputLogsTabState?.selectedLogTypes.includes(logType);
+                },
               },
             ),
           );
@@ -126,7 +135,7 @@ export class OutputMenuBootstrap extends Bootstrap {
         const state = context.get(DATA_CONTEXT_SQL_EDITOR_STATE)!;
         const sqlEditorData = context.get(DATA_CONTEXT_SQL_EDITOR_DATA);
 
-        const sqlDataSource = this.sqlDataSourceService.get(state.editorId);
+        const sqlDataSource = this.sqlDataSourceService.getDataSourceSnapshot(state.editorId);
         const isQuery = sqlDataSource?.hasFeature(ESqlDataSourceFeatures.query);
         const isExecutable = sqlEditorData?.isExecutionAllowed();
 
@@ -137,7 +146,7 @@ export class OutputMenuBootstrap extends Bootstrap {
         const state = context.get(DATA_CONTEXT_SQL_EDITOR_STATE)!;
 
         if (action === ACTION_SQL_EDITOR_SHOW_OUTPUT) {
-          this.outputLogsService.showOutputLogs(state);
+          captureSqlResultTabMutation(context, state)(current => this.outputLogsService.showOutputLogs(current));
         }
 
         if (action === ACTION_SQL_EDITOR_CLEAR_OUTPUT_LOGS) {
@@ -160,7 +169,7 @@ export class OutputMenuBootstrap extends Bootstrap {
         const state = context.get(DATA_CONTEXT_SQL_EDITOR_STATE)!;
 
         if (action === ACTION_SQL_EDITOR_SHOW_OUTPUT) {
-          this.outputLogsService.showOutputLogs(state);
+          captureSqlResultTabMutation(context, state)(current => this.outputLogsService.showOutputLogs(current));
         }
       },
     });

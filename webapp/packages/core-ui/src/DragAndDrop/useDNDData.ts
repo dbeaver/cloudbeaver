@@ -6,6 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { observable } from 'mobx';
+import { useCallback } from 'react';
 import { useDrag } from 'react-dnd';
 
 import { useObjectRef, useObservableRef } from '@cloudbeaver/core-blocks';
@@ -22,6 +23,10 @@ export interface IDNDData {
   state: IState;
   setTargetRef: (element: React.ReactElement | Element | null) => void;
   setPreviewRef: (element: React.ReactElement | Element | null) => void;
+}
+
+export interface IDNDDataSnapshot extends Omit<IDNDData, 'state'> {
+  readonly state: Readonly<IState>;
 }
 
 interface IDNDDataPrivate extends IDNDData {
@@ -46,32 +51,9 @@ export function useDNDData(context: IDataContextProvider, options: IOptions = {}
     false,
   );
 
-  options = useObjectRef(options);
-
-  const [, setTarget, setPreview] = useDrag<IDataContextProvider, void, void>(() => ({
-    type: DND_ELEMENT_TYPE,
-    item: context,
-    canDrag() {
-      if (options.canDrag) {
-        return options.canDrag();
-      }
-
-      return true;
-    },
-    collect: monitor => {
-      const dragging = monitor.isDragging();
-
-      if (dragging !== state.isDragging) {
-        if (dragging) {
-          options.onDragStart?.();
-        } else {
-          options.onDragEnd?.();
-        }
-      }
-
-      state.isDragging = dragging;
-    },
-  }));
+  const [, setTarget, setPreview] = useDNDSource(context, options, (dragging, sourceOptions) => {
+    updateDragState(state, dragging, sourceOptions);
+  });
 
   return useObservableRef<IDNDDataPrivate>(
     () => ({
@@ -88,4 +70,58 @@ export function useDNDData(context: IDataContextProvider, options: IOptions = {}
     { context, setTarget, setPreview },
     ['setTargetRef', 'setPreviewRef'],
   );
+}
+
+export function useDNDDataSnapshot(context: IDataContextProvider, options: IOptions = {}): IDNDDataSnapshot {
+  const transition = useObjectRef(() => ({ isDragging: false }), false);
+  const [state, setTarget, setPreview] = useDNDSource(context, options, (dragging, sourceOptions) => {
+    updateDragState(transition, dragging, sourceOptions);
+
+    return { isDragging: dragging };
+  });
+
+  const setTargetRef = useCallback<IDNDData['setTargetRef']>(
+    element => {
+      setTarget(element);
+    },
+    [setTarget],
+  );
+
+  const setPreviewRef = useCallback<IDNDData['setPreviewRef']>(
+    element => {
+      setPreview(element);
+    },
+    [setPreview],
+  );
+
+  return { context, state, setTargetRef, setPreviewRef };
+}
+
+function useDNDSource<T>(context: IDataContextProvider, options: IOptions, collect: (dragging: boolean, sourceOptions: IOptions) => T) {
+  const sourceOptions = useObjectRef(options);
+
+  return useDrag<IDataContextProvider, void, T>(() => ({
+    type: DND_ELEMENT_TYPE,
+    item: context,
+    canDrag() {
+      if (sourceOptions.canDrag) {
+        return sourceOptions.canDrag();
+      }
+
+      return true;
+    },
+    collect: monitor => collect(monitor.isDragging(), sourceOptions),
+  }));
+}
+
+function updateDragState(state: IState, dragging: boolean, options: IOptions): void {
+  if (dragging !== state.isDragging) {
+    if (dragging) {
+      options.onDragStart?.();
+    } else {
+      options.onDragEnd?.();
+    }
+  }
+
+  state.isDragging = dragging;
 }

@@ -7,28 +7,22 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { Placeholder, type PlaceholderComponent, s, useS } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
+import { Placeholder, type PlaceholderContainer, s, useS } from '@cloudbeaver/core-blocks';
 
 import styles from '../Features/ServerConfigurationFeatures.module.css';
-import { ServerConfigurationConfigurationService } from '../ServerConfigurationConfigurationService.js';
 import type { IConfigurationPlaceholderProps } from '../ServerConfigurationService.js';
 
-export const ServerConfigurationSettingsForm: PlaceholderComponent<IConfigurationPlaceholderProps> = observer(
-  function ServerConfigurationSettingsForm({ state, configurationWizard }) {
-    const serverConfigurationConfigurationService = useService(ServerConfigurationConfigurationService);
-    const classes = useS(styles);
+export const ServerConfigurationSettingsForm = observer(function ServerConfigurationSettingsForm({
+  container,
+  ...props
+}: IConfigurationPlaceholderProps & { container: PlaceholderContainer<IConfigurationPlaceholderProps> }) {
+  const classes = useS(styles);
 
-    return (
-      <div className={s(classes, { layout: true })}>
-        <div className={s(classes, { grid: true })}>
-          <Placeholder
-            container={serverConfigurationConfigurationService.settingsContainer}
-            state={state}
-            configurationWizard={configurationWizard}
-          />
-        </div>
+  return (
+    <div className={s(classes, { layout: true })}>
+      <div className={s(classes, { grid: true })}>
+        <Placeholder container={container} {...props} />
       </div>
-    );
-  },
-);
+    </div>
+  );
+});

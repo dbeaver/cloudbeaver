@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -8,13 +8,13 @@
 import { observer } from 'mobx-react-lite';
 import { useDeferredValue, useEffect } from 'react';
 
-import { getComputed, s, TreeNode, useMergeRefs, useS } from '@cloudbeaver/core-blocks';
+import { s, TreeNode, useMergeRefs, useObjectRef, useS } from '@cloudbeaver/core-blocks';
 import { useDataContext, useDataContextLink } from '@cloudbeaver/core-data-context';
 import { useService } from '@cloudbeaver/core-di';
 import { DATA_CONTEXT_NAV_NODE, DATA_CONTEXT_NAV_NODES, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
-import { useDNDData } from '@cloudbeaver/core-ui';
+import { useDNDDataSnapshot } from '@cloudbeaver/core-ui';
 
-import { useNavTreeDropBox } from '../../useNavTreeDropBox.js';
+import { useNavTreeNodeDropBox } from '../../useNavTreeDropBox.js';
 import type { NavigationNodeComponent } from '../NavigationNodeComponent.js';
 import componentStyle from './NavigationNode.module.css';
 import { DATA_ATTRIBUTE_NODE_EDITING } from './NavigationNode/DATA_ATTRIBUTE_NODE_EDITING.js';
@@ -36,7 +36,7 @@ export const NavigationNode: NavigationNodeComponent = observer(function Navigat
   const navNode = useNavigationNode(node, path);
   const context = useDataContext();
 
-  const dndData = useDNDData(context, {
+  const dndData = useDNDDataSnapshot(context, {
     canDrag: () => {
       const el = navNode.ref.current;
       const editing = el?.getAttribute(DATA_ATTRIBUTE_NODE_EDITING) === 'true';
@@ -48,19 +48,20 @@ export const NavigationNode: NavigationNodeComponent = observer(function Navigat
         navNode.select(false);
       }
 
-      navNode.setDnDState(dndData, true);
+      navNode.setDnDState(dragRegistration, true);
 
       // strange way to preload alias while dragging
       await navNodeManagerService.getNodeDatabaseAlias(node.uri);
     },
     onDragEnd: () => {
-      navNode.setDnDState(dndData, false);
+      navNode.setDnDState(dragRegistration, false);
     },
   });
 
+  const dragRegistration = useObjectRef(() => ({ ...dndData }), dndData);
   const controlRef = useMergeRefs(navNode.ref, dndData.setTargetRef);
 
-  const dndBox = useNavTreeDropBox(node, {
+  const dndBox = useNavTreeNodeDropBox(node, {
     expanded: navNode.expanded,
     expand: navNode.expand,
   });
@@ -74,14 +75,13 @@ export const NavigationNode: NavigationNodeComponent = observer(function Navigat
     externalExpanded = false;
   }
 
-  const hasNodes = getComputed(() => !!dndBox.state.context && dndBox.state.canDrop && dndBox.state.isOverCurrent);
   const expanded = useDeferredValue((navNode.expanded || externalExpanded) && navNode.loaded);
 
   useEffect(
     () => () => {
-      navNode.setDnDState(dndData, false);
+      navNode.setDnDState(dragRegistration, false);
     },
-    [],
+    [dragRegistration, navNode],
   );
 
   return (
@@ -96,7 +96,7 @@ export const NavigationNode: NavigationNodeComponent = observer(function Navigat
       showInFilter={navNode.showInFilter}
       externalExpanded={externalExpanded}
       leaf={navNode.leaf}
-      className={s(styles, { treeNode: true, hovered: hasNodes, expanded: externalExpanded ?? navNode.expanded }, className)}
+      className={s(styles, { treeNode: true, hovered: dndBox.state.showIndicator, expanded: externalExpanded ?? navNode.expanded }, className)}
       style={style}
       onExpand={navNode.expand}
       onClick={navNode.click}

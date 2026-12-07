@@ -30,7 +30,7 @@ import {
 import { type HovercardStoreState, MenuItem, MenuItemCheckbox, MenuItemRadio, MenuSeparator } from '@dbeaver/ui-kit';
 import { MenuActionElement } from './MenuActionElement.js';
 import type { IContextMenuNewProps } from './ContextMenu.js';
-import { SubMenuElement } from './SubMenuElement.js';
+import { ShellSubMenuElement } from './ShellSubMenuElement.js';
 
 export interface IRenderMenuItemProps extends React.ButtonHTMLAttributes<any> {
   item: IMenuItem;
@@ -39,6 +39,7 @@ export interface IRenderMenuItemProps extends React.ButtonHTMLAttributes<any> {
   onlyIcons?: boolean;
   placement?: HovercardStoreState['placement'];
   menuComponent: React.FC<IContextMenuNewProps>;
+  directMenuComponent?: React.FC<IContextMenuNewProps>;
   itemComponent: React.FC<IMenuItemElementProps>;
   groupComponent: React.FC<IMenuItemGroupElementProps>;
   groupArrowComponent: React.FC<IMenuItemGroupArrowElementProps>;
@@ -51,6 +52,7 @@ export const RenderMenuItem = observer<IRenderMenuItemProps>(function RenderMenu
   onlyIcons,
   placement,
   menuComponent,
+  directMenuComponent,
   itemComponent: MenuItemElement,
   groupComponent: MenuItemGroupElement,
   groupArrowComponent: MenuItemGroupArrowElement,
@@ -72,13 +74,14 @@ export const RenderMenuItem = observer<IRenderMenuItemProps>(function RenderMenu
 
   if (item instanceof MenuSubMenuItem) {
     return (
-      <SubMenuElement
+      <ShellSubMenuElement
         subMenu={item}
         menuData={menuData}
         onlyIcons={onlyIcons}
         placement={placement}
         showSubmenuOnHover={showSubmenuOnHover}
         menuComponent={menuComponent}
+        directMenuComponent={directMenuComponent}
         itemComponent={MenuItemElement}
         groupComponent={MenuItemGroupElement}
         groupArrowComponent={MenuItemGroupArrowElement}
@@ -105,7 +108,12 @@ export const RenderMenuItem = observer<IRenderMenuItemProps>(function RenderMenu
         value={item.label}
         checked={item.checked}
         render={
-          <MenuItemElement label={item.label} icon={<CheckboxIndicator checked={item.checked} size="small" />} onlyIcons={onlyIcons} tooltip={item.tooltip} />
+          <MenuItemElement
+            label={item.label}
+            icon={<CheckboxIndicator checked={item.checked} size="small" />}
+            onlyIcons={onlyIcons}
+            tooltip={item.tooltip}
+          />
         }
         onClick={onClick}
       />
@@ -123,7 +131,12 @@ export const RenderMenuItem = observer<IRenderMenuItemProps>(function RenderMenu
         value={item.label}
         checked={item.checked}
         render={
-          <MenuItemElement label={item.label} icon={<RadioIndicator size="small" checked={item.checked} />} onlyIcons={onlyIcons} tooltip={item.tooltip} />
+          <MenuItemElement
+            label={item.label}
+            icon={<RadioIndicator size="small" checked={item.checked} />}
+            onlyIcons={onlyIcons}
+            tooltip={item.tooltip}
+          />
         }
         onClick={onClick}
       />

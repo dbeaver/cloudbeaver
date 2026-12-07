@@ -7,83 +7,69 @@
  */
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { CommonDialogService, type DialogResult } from '@cloudbeaver/core-dialogs';
-import { ServerConfigResource, SESSION_EXPIRE_MIN_TIME, SessionExpireService, SessionResource } from '@cloudbeaver/core-root';
-import { GraphQLService } from '@cloudbeaver/core-sdk';
+import { Bootstrap, injectable, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import { CommonDialogService } from '@cloudbeaver/core-dialogs';
+import { ServerConfigResource, SessionExpireService, SessionResource } from '@cloudbeaver/core-root';
+import { ApplicationRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationRegistration.js';
+
+import { activateSessionExpireWarning } from './activateSessionExpireWarning.js';
+import { SessionExpireWarningRegistration } from './SessionExpireWarningRegistration.js';
 
 const SessionExpireWarningDialog = importLazyComponent(() => import('./SessionExpireWarningDialog.js').then(m => m.SessionExpireWarningDialog));
-@injectable(() => [CommonDialogService, SessionExpireService, ServerConfigResource, SessionResource, UserInfoResource, GraphQLService])
+
+function bindWarningDialog(
+  dialogs: Pick<CommonDialogService, 'open' | 'rejectDialog'>,
+): ConstructorParameters<typeof SessionExpireWarningRegistration>[0] {
+  return { open: () => dialogs.open(SessionExpireWarningDialog, undefined), reject: dialog => dialogs.rejectDialog(dialog) };
+}
+
+export function registerSessionExpireWarningDialogSlot(registerBootstrapSlot: RegisterBootstrapSlot): void {
+  registerBootstrapSlot(provider => {
+    const [application] = provider.getServices(ApplicationRegistration);
+
+    if (!application) {
+      return provider.getService(SessionExpireWarningDialogBootstrap);
+    }
+
+    const registration = new SessionExpireWarningRegistration(
+      bindWarningDialog(provider.getService(CommonDialogService)),
+      provider.getService(SessionExpireService),
+      provider.getService(ServerConfigResource),
+      provider.getService(SessionResource),
+      provider.getService(UserInfoResource),
+    );
+
+    return { register: () => activateSessionExpireWarning(application, registration), load: () => {} };
+  });
+}
+
+@injectable(() => [CommonDialogService, SessionExpireService, ServerConfigResource, SessionResource, UserInfoResource])
 export class SessionExpireWarningDialogBootstrap extends Bootstrap {
-  private dialogInternalPromise: Promise<DialogResult> | null;
+  private readonly registration: SessionExpireWarningRegistration;
+
   constructor(
-    private readonly commonDialogService: CommonDialogService,
-    private readonly sessionExpireService: SessionExpireService,
-    private readonly serverConfigResource: ServerConfigResource,
-    private readonly sessionResource: SessionResource,
-    private readonly userInfoResource: UserInfoResource,
-    private readonly graphQLService: GraphQLService,
+    commonDialogService: CommonDialogService,
+    sessionExpireService: SessionExpireService,
+    serverConfigResource: ServerConfigResource,
+    sessionResource: SessionResource,
+    userInfoResource: UserInfoResource,
   ) {
     super();
-    this.dialogInternalPromise = null;
+
+    this.registration = new SessionExpireWarningRegistration(
+      bindWarningDialog(commonDialogService),
+      sessionExpireService,
+      serverConfigResource,
+      sessionResource,
+      userInfoResource,
+    );
   }
 
   override register(): void {
-    this.sessionExpireService.onSessionExpire.addHandler(this.close.bind(this));
-    this.sessionResource.onDataUpdate.addHandler(() => {
-      const { valid, remainingTime } = this.sessionResource.data || {};
-
-      this.handleSessionResourceDataUpdate(valid, remainingTime);
-    });
+    this.registration.register();
   }
 
-  private handleSessionResourceDataUpdate(isValid?: boolean, remainingTime?: number) {
-    if (!this.serverConfigResource.configurationMode && !this.userInfoResource.hasAccess()) {
-      return;
-    }
-
-    if (!isValid) {
-      this.close();
-      this.sessionExpireService.sessionExpired();
-
-      return;
-    }
-
-    const sessionDuration = this.serverConfigResource.data?.sessionExpireTime;
-
-    if (this.sessionExpireService.expired || !sessionDuration || sessionDuration < SESSION_EXPIRE_MIN_TIME) {
-      this.close();
-      return;
-    }
-
-    if (remainingTime !== undefined && remainingTime <= SESSION_EXPIRE_MIN_TIME) {
-      this.open();
-    } else {
-      this.close();
-    }
-  }
-
-  private async open(): Promise<void> {
-    if (!this.dialogInternalPromise) {
-      this.dialogInternalPromise = this.commonDialogService.open(SessionExpireWarningDialog, undefined);
-      await this.dialogInternalPromise;
-      this.dialogInternalPromise = null;
-
-      if (!this.sessionExpireService.expired) {
-        const { sessionState } = await this.graphQLService.sdk.sessionState();
-
-        if (sessionState.valid) {
-          this.sessionResource.pingSession();
-        } else {
-          this.sessionExpireService.sessionExpired();
-        }
-      }
-    }
-  }
-
-  private close(): void {
-    if (this.dialogInternalPromise) {
-      this.commonDialogService.rejectDialog(this.dialogInternalPromise);
-    }
+  protected override dispose(): void {
+    this.registration.dispose();
   }
 }

@@ -10,7 +10,8 @@ import coreAdministration from '@cloudbeaver/core-administration/module';
 import coreApp from '@cloudbeaver/core-app/module';
 import coreAuthentication from '@cloudbeaver/core-authentication/module';
 import coreBlocks from '@cloudbeaver/core-blocks/module';
-import coreBrowser from '@cloudbeaver/core-browser/module';
+import coreBrowser, { ServiceWorkerBootstrap } from '@cloudbeaver/core-browser/module';
+import { ServiceWorkerService } from '@cloudbeaver/core-browser';
 import coreBrowserCookies from '@cloudbeaver/core-browser-cookies/module';
 import coreBrowserSettings from '@cloudbeaver/core-browser-settings/module';
 import coreClientActivity from '@cloudbeaver/core-client-activity/module';
@@ -48,7 +49,7 @@ import pluginAppLogo from '@cloudbeaver/plugin-app-logo/module';
 import pluginAppLogoAdministration from '@cloudbeaver/plugin-app-logo-administration/module';
 import pluginAuthentication from '@cloudbeaver/plugin-authentication/module';
 import pluginAuthenticationAdministration from '@cloudbeaver/plugin-authentication-administration/module';
-import pluginBrowser from '@cloudbeaver/plugin-browser/module';
+import pluginBrowser, { PluginBrowserPreloadingBootstrap } from '@cloudbeaver/plugin-browser/module';
 import pluginConnectionAdministration from '@cloudbeaver/plugin-connection-administration/module';
 import pluginConnectionCustom from '@cloudbeaver/plugin-connection-custom/module';
 import pluginConnectionSearch from '@cloudbeaver/plugin-connection-search/module';
@@ -164,6 +165,22 @@ const core = [
   coreServerNotifications,
   coreSessionActions,
 ];
+
+export function createCommonBrowserPreload(): {
+  phases: readonly [ServiceWorkerBootstrap, PluginBrowserPreloadingBootstrap];
+  close(): void;
+} {
+  const worker = new ServiceWorkerService();
+  const updates = new PluginBrowserPreloadingBootstrap(worker);
+
+  return {
+    phases: [new ServiceWorkerBootstrap(worker), updates],
+    close() {
+      updates.dispose();
+      worker.dispose();
+    },
+  };
+}
 
 export const commonSet = [
   ...core,

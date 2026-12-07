@@ -74,8 +74,6 @@ export abstract class CachedResource<
 
     this.offsetPagination = new ResourceOffsetPagination(this.metadata, this.getKeyRef.bind(this));
 
-    this.loadingTask = this.loadingTask.bind(this);
-
     this.outdateWaitList = [];
     this.scheduler = new TaskScheduler(this.isIntersect);
     this.beforeLoad = new Executor(null, this.isIntersect);
@@ -699,6 +697,16 @@ export abstract class CachedResource<
     update: (key: ResourceKey<TKey>, context?: ReadonlyArray<string>) => Promise<T>,
     exitCheck?: (key: ResourceKey<TKey>, context?: ReadonlyArray<string>) => boolean,
   ): Promise<T | undefined> {
+    return await this.performCapturedUpdate(key, include, update, () => true, exitCheck);
+  }
+
+  protected async performCapturedUpdate<T>(
+    key: ResourceKey<TKey>,
+    include: TInclude | undefined,
+    update: (key: ResourceKey<TKey>, context?: ReadonlyArray<string>) => Promise<T>,
+    canComplete: () => boolean,
+    exitCheck?: (key: ResourceKey<TKey>, context?: ReadonlyArray<string>) => boolean,
+  ): Promise<T | undefined> {
     if (isResourceAlias(key)) {
       key = this.aliases.transformToAlias(key);
     }
@@ -730,8 +738,13 @@ export abstract class CachedResource<
         this.markLoading(key, true, include);
 
         try {
-          const result = await this.taskWrapper(key, include, true, update);
-          loaded = true;
+          this.logger.log('loading');
+          const result = await update(key, include);
+
+          if (canComplete()) {
+            this.markUpdated(key);
+            loaded = true;
+          }
 
           return result;
         } finally {
@@ -740,7 +753,7 @@ export abstract class CachedResource<
       },
       {
         success: () => {
-          if (loaded) {
+          if (loaded && canComplete()) {
             this.dataUpdate(key);
           }
         },
@@ -759,12 +772,22 @@ export abstract class CachedResource<
     );
   }
 
-  protected async loadData(key: ResourceKey<TKey>, refresh: boolean, include?: TInclude): Promise<void> {
+  protected async loadData(
+    key: ResourceKey<TKey>,
+    refresh: boolean,
+    include?: TInclude,
+    prepared?: { readonly canComplete: () => boolean; readonly run: () => Promise<void> },
+  ): Promise<void> {
     if (isResourceAlias(key)) {
       key = this.aliases.transformToAlias(key);
     }
 
     const contexts = new ExecutionContext(key);
+    const canEnter = () => !prepared || prepared.canComplete();
+
+    if (!canEnter()) {
+      return;
+    }
 
     if (!refresh) {
       const exception = this.getException(key);
@@ -779,51 +802,70 @@ export abstract class CachedResource<
 
       await this.scheduler.waitRelease(key);
 
-      if (!this.isLoadable(key, include)) {
+      if (!canEnter() || !this.isLoadable(key, include)) {
         return;
       }
     }
 
     await this.preLoadData(key, contexts, refresh, include);
+
+    if (!canEnter()) {
+      return;
+    }
+
     await this.beforeLoad.execute(key, contexts);
 
-    if (ExecutorInterrupter.isInterrupted(contexts)) {
+    if (!canEnter() || ExecutorInterrupter.isInterrupted(contexts)) {
       return;
     }
 
     let loaded = false;
+    let attempt: { readonly canComplete: () => boolean; readonly run: () => Promise<void> } | undefined;
     await this.scheduler.schedule(
       key,
       async () => {
         // repeated because previous task maybe has been load requested data
-        if (!refresh && !this.isLoadable(key, include)) {
+        if (!canEnter() || (!refresh && !this.isLoadable(key, include))) {
           return;
         }
 
         this.markLoading(key, true, include);
 
         try {
-          const result = await this.taskWrapper(key, include, refresh, this.loadingTask);
-          loaded = true;
-          this.markLoaded(key, include);
+          attempt = prepared ?? this.captureLoadingTask(key, include, refresh);
+          this.logger.log('loading');
+          await attempt.run();
 
-          return result;
+          if (attempt.canComplete()) {
+            this.markUpdated(key);
+
+            if (attempt.canComplete()) {
+              this.markLoaded(key, include);
+              loaded = true;
+            }
+          }
         } finally {
-          this.markLoading(key, false, include);
+          if (canEnter()) {
+            this.markLoading(key, false, include);
+          }
         }
       },
       {
         before: () => {
-          if (refresh) {
+          if (refresh && canEnter()) {
             this.markOutdatedSync(key);
           }
         },
         success: () => {
-          if (loaded) {
+          if (loaded && attempt?.canComplete()) {
             this.dataUpdate(key);
           }
         },
-        error: exception => this.markError(exception, key, include),
+        error: exception => {
+          if (canEnter() && (!attempt || attempt.canComplete())) {
+            this.markError(exception, key, include);
+          }
+        },
         after: () => {
           this.flushOutdatedWaitList();
         },
@@ -831,22 +873,18 @@ export abstract class CachedResource<
     );
   }
 
-  private async loadingTask(param: ResourceKey<TKey>, context: ReadonlyArray<string> | undefined, refresh: boolean) {
-    this.setData(await this.loader(param, context, refresh));
-  }
-
-  private async taskWrapper<T>(
+  protected captureLoadingTask(
     param: ResourceKey<TKey>,
     context: ReadonlyArray<string> | undefined,
     refresh: boolean,
-    promise: (param: ResourceKey<TKey>, context: ReadonlyArray<string> | undefined, refresh: boolean) => Promise<T>,
-  ) {
-    this.logger.log('loading');
-
-    const value = await promise(param, context, refresh);
-    this.markUpdated(param);
-
-    return value;
+  ): {
+    readonly canComplete: () => boolean;
+    readonly run: () => Promise<void>;
+  } {
+    return {
+      canComplete: () => true,
+      run: async () => this.setData(await this.loader(param, context, refresh)),
+    };
   }
 
   private flushOutdatedWaitList(): void {

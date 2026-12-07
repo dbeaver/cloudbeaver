@@ -6,7 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Bootstrap, ModuleRegistry, proxy, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import { SettingsManagerService, SettingsProviderService } from '@cloudbeaver/core-settings';
 import { NavNodeViewService } from './NodesManager/NavNodeView/NavNodeViewService.js';
 import { NavigationTreeSettingsService } from './NavigationTreeSettingsService.js';
 import { NavNodeContextMenuService } from './NodesManager/NavNodeContextMenuService.js';
@@ -25,14 +26,33 @@ import { NodeDeletionService } from './NodesManager/NodeDeletion/NodeDeletionSer
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-navigation-tree',
 
-  configure: serviceCollection => {
+  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
+    if (registerBootstrapSlot) {
+      serviceCollection.addSingleton(LocaleService);
+      registerBootstrapSlot(provider => provider.getService(LocaleService));
+      registerBootstrapSlot(provider => provider.getService(NavigationTreeBootstrap));
+      registerBootstrapSlot(provider => provider.getService(NavNodeContextMenuService));
+    } else {
+      serviceCollection
+        .addSingleton(Bootstrap, LocaleService)
+        .addSingleton(Bootstrap, proxy(NavigationTreeBootstrap))
+        .addSingleton(Bootstrap, proxy(NavNodeContextMenuService));
+    }
+
     serviceCollection
-      .addSingleton(Bootstrap, LocaleService)
-      .addSingleton(Bootstrap, proxy(NavigationTreeBootstrap))
-      .addSingleton(Bootstrap, proxy(NavNodeContextMenuService))
-      .addSingleton(Dependency, proxy(NavigationTreeSettingsService))
       .addSingleton(NavNodeViewService)
-      .addSingleton(NavigationTreeSettingsService)
+      .addSingleton(NavigationTreeSettingsService, provider => {
+        const service = new NavigationTreeSettingsService(provider.getService(SettingsProviderService), provider.getService(SettingsManagerService));
+
+        try {
+          service.register();
+        } catch (error) {
+          service[Symbol.dispose]();
+          throw error;
+        }
+
+        return service;
+      })
       .addSingleton(NavNodeContextMenuService)
       .addSingleton(NodeDeletionService)
       .addSingleton(TreeSelectionService)

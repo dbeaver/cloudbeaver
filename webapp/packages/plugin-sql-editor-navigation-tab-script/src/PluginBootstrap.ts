@@ -10,10 +10,10 @@ import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
-import { type INodeNavigationData, NavNodeInfoResource, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
+import { type INodeNavigationData, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
 import { isResourceOfType, ProjectInfoResource, ProjectsService } from '@cloudbeaver/core-projects';
-import { CachedMapAllKey, CachedTreeChildrenKey } from '@cloudbeaver/core-resource';
-import { getRmResourcePath, NAV_NODE_TYPE_RM_RESOURCE, ResourceManagerResource, RESOURCES_NODE_PATH } from '@cloudbeaver/core-resource-manager';
+import { CachedTreeChildrenKey } from '@cloudbeaver/core-resource';
+import { getRmResourcePath, NAV_NODE_TYPE_RM_RESOURCE, ResourceManagerResource } from '@cloudbeaver/core-resource-manager';
 import { createPath, getPathName } from '@cloudbeaver/core-utils';
 import { ActionService, KeyBindingService, MenuService } from '@cloudbeaver/core-view';
 import { NavigationTabsService } from '@cloudbeaver/plugin-navigation-tabs';
@@ -32,7 +32,12 @@ import {
   SqlEditorSettingsService,
   SqlEditorView,
 } from '@cloudbeaver/plugin-sql-editor';
-import { isSQLEditorTab, SqlEditorNavigatorService } from '@cloudbeaver/plugin-sql-editor-navigation-tab';
+import {
+  DATA_CONTEXT_SQL_EDITOR_TAB,
+  isSQLEditorTab,
+  SqlEditorNavigatorService,
+  SqlEditorTabService,
+} from '@cloudbeaver/plugin-sql-editor-navigation-tab';
 
 import { ACTION_SAVE_AS_SCRIPT } from './ACTION_SAVE_AS_SCRIPT.js';
 import { KEY_BINDING_SQL_EDITOR_SAVE_AS_SCRIPT } from './KEY_BINDING_SQL_EDITOR_SAVE_AS_SCRIPT.js';
@@ -41,7 +46,6 @@ import { SqlEditorTabResourceService } from './SqlEditorTabResourceService.js';
 
 @injectable(() => [
   NavNodeManagerService,
-  NavNodeInfoResource,
   NavigationTabsService,
   NotificationService,
   SqlEditorNavigatorService,
@@ -58,11 +62,11 @@ import { SqlEditorTabResourceService } from './SqlEditorTabResourceService.js';
   ResourceManagerScriptsService,
   KeyBindingService,
   SqlEditorView,
+  SqlEditorTabService,
 ])
 export class PluginBootstrap extends Bootstrap {
   constructor(
     private readonly navNodeManagerService: NavNodeManagerService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
     private readonly navigationTabsService: NavigationTabsService,
     private readonly notificationService: NotificationService,
     private readonly sqlEditorNavigatorService: SqlEditorNavigatorService,
@@ -79,6 +83,7 @@ export class PluginBootstrap extends Bootstrap {
     private readonly resourceManagerScriptsService: ResourceManagerScriptsService,
     private readonly keyBindingService: KeyBindingService,
     private readonly sqlEditorView: SqlEditorView,
+    private readonly sqlEditorTabService: SqlEditorTabService,
   ) {
     super();
     this.saveAsScriptHandler = this.saveAsScriptHandler.bind(this);
@@ -99,7 +104,7 @@ export class PluginBootstrap extends Bootstrap {
           return false;
         }
 
-        const dataSource = this.sqlDataSourceService.get(state.editorId);
+        const dataSource = this.sqlDataSourceService.getDataSourceSnapshot(state.editorId);
 
         return dataSource instanceof MemorySqlDataSource || dataSource instanceof LocalStorageSqlDataSource;
       },
@@ -128,7 +133,7 @@ export class PluginBootstrap extends Bootstrap {
       isApplicable: context => {
         const state = context.get(DATA_CONTEXT_SQL_EDITOR_STATE)!;
 
-        const dataSource = this.sqlDataSourceService.get(state.editorId);
+        const dataSource = this.sqlDataSourceService.getDataSourceSnapshot(state.editorId);
 
         return this.resourceManagerService.enabled && !!dataSource?.hasFeature(ESqlDataSourceFeatures.script);
       },
@@ -147,6 +152,11 @@ export class PluginBootstrap extends Bootstrap {
 
   private async saveAsScriptHandler(context: IDataContextProvider) {
     const state = context.get(DATA_CONTEXT_SQL_EDITOR_STATE)!;
+    const tab = this.navigationTabsService.getTab(state.editorId);
+
+    if (tab ? !isSQLEditorTab(tab) || tab.handlerState !== state : context.get(DATA_CONTEXT_SQL_EDITOR_TAB)) {
+      return;
+    }
 
     let dataSource: ISqlDataSource | ResourceSqlDataSource | undefined = this.sqlDataSourceService.get(state.editorId);
 
@@ -155,11 +165,22 @@ export class PluginBootstrap extends Bootstrap {
     }
 
     let projectId = dataSource.executionContext?.projectId ?? null;
-    await this.projectInfoResource.load(CachedMapAllKey);
+    const inventory = this.projectsService.captureInventory();
+    const current = () =>
+      inventory.isCurrent() &&
+      this.sqlDataSourceService.get(state.editorId) === dataSource &&
+      (!tab || (this.navigationTabsService.getTab(tab.id) === tab && tab.handlerState === state));
+
+    const projects = await inventory.run();
+
+    if (!current()) {
+      return;
+    }
+
     const name = getSqlEditorName(state, dataSource);
 
     if (projectId) {
-      const project = this.projectInfoResource.get(projectId);
+      const project = projects?.find(project => project.id === projectId);
 
       if (!project?.canEditResources) {
         projectId = null;
@@ -172,7 +193,7 @@ export class PluginBootstrap extends Bootstrap {
       validation: async ({ name, projectId }, setMessage) => {
         const trimmedName = name.trim();
 
-        if (!projectId || !trimmedName.length) {
+        if (!current() || !projectId || !trimmedName.length) {
           return false;
         }
 
@@ -181,21 +202,25 @@ export class PluginBootstrap extends Bootstrap {
           return false;
         }
 
-        const project = this.projectInfoResource.get(projectId);
-        const nameWithExtension = this.projectInfoResource.getNameWithExtension(projectId, SCRIPTS_TYPE_ID, trimmedName);
-        const rootFolder = project ? this.resourceManagerScriptsService.getRootFolder(project) : undefined;
-        const key = getRmResourcePath(projectId, rootFolder);
-
         try {
+          const projects = await inventory.run();
+          const project = this.projectInfoResource.get(projectId);
+
+          if (!current() || !project || !projects?.some(row => row.id === projectId && row.canEditResources)) {
+            return false;
+          }
+
+          const nameWithExtension = this.projectInfoResource.getNameWithExtension(projectId, SCRIPTS_TYPE_ID, trimmedName);
+          const key = getRmResourcePath(projectId, this.resourceManagerScriptsService.getRootFolder(project));
           await this.resourceManagerResource.load(CachedTreeChildrenKey(key));
-          return !this.resourceManagerResource.has(createPath(key, nameWithExtension));
+          return current() && !this.resourceManagerResource.has(createPath(key, nameWithExtension));
         } catch (exception: any) {
           return false;
         }
       },
     });
 
-    if (status === DialogueStateResult.Resolved && result !== undefined) {
+    if (status === DialogueStateResult.Resolved && result !== undefined && current()) {
       try {
         projectId = result.projectId;
 
@@ -203,16 +228,22 @@ export class PluginBootstrap extends Bootstrap {
           throw new Error('Project not selected');
         }
 
+        const projects = await inventory.run();
+
+        if (!current()) {
+          return;
+        }
+
         const project = this.projectInfoResource.get(projectId);
 
-        if (!project) {
+        if (!project || !projects?.some(row => row.id === projectId && row.canEditResources)) {
           throw new Error('Project not found');
         }
 
         const nameWithoutExtension = result.name.trim();
         const scriptName = this.projectInfoResource.getNameWithExtension(projectId, SCRIPTS_TYPE_ID, nameWithoutExtension);
         const scriptsRootFolder = this.resourceManagerScriptsService.getRootFolder(project);
-        const folderResourceKey = getResourceKeyFromNodeId(createPath(RESOURCES_NODE_PATH, projectId, scriptsRootFolder));
+        const folderResourceKey = getRmResourcePath(projectId, scriptsRootFolder);
 
         if (!folderResourceKey) {
           this.notificationService.logError({ title: 'ui_error', message: 'plugin_sql_editor_navigation_tab_resource_save_script_error' });
@@ -223,10 +254,22 @@ export class PluginBootstrap extends Bootstrap {
 
         await this.resourceManagerScriptsService.createScript(resourceKey, dataSource.executionContext, dataSource.script);
 
-        dataSource = this.sqlDataSourceService.create(state, ResourceSqlDataSource.key, {
+        if (!current()) {
+          return;
+        }
+
+        const options = {
           script: dataSource.script,
           executionContext: dataSource.executionContext,
-        });
+        };
+
+        dataSource = tab
+          ? this.sqlEditorTabService.createTabDataSource(tab, ResourceSqlDataSource.key, options)
+          : this.sqlDataSourceService.create(state, ResourceSqlDataSource.key, options);
+
+        if (!dataSource || !current()) {
+          return;
+        }
 
         (dataSource as ResourceSqlDataSource).setResourceKey(resourceKey);
 
@@ -241,7 +284,9 @@ export class PluginBootstrap extends Bootstrap {
           this.resourceManagerScriptsService.selectTab();
         }
       } catch (exception) {
-        this.notificationService.logException(exception as any, 'plugin_sql_editor_navigation_tab_resource_save_script_error');
+        if (current()) {
+          this.notificationService.logException(exception as any, 'plugin_sql_editor_navigation_tab_resource_save_script_error');
+        }
       }
     }
   }
@@ -294,9 +339,10 @@ export class PluginBootstrap extends Bootstrap {
         const context = contextProvider.getContext(this.navigationTabsService.navigationTabContext);
 
         if (context.tab && isSQLEditorTab(context.tab)) {
-          const dataSource = this.sqlDataSourceService.create(context.tab.handlerState, ResourceSqlDataSource.key) as ResourceSqlDataSource;
+          const dataSource = this.sqlEditorTabService.createTabDataSource(context.tab, ResourceSqlDataSource.key) as
+            ResourceSqlDataSource | undefined;
 
-          dataSource.setResourceKey(resourceKey);
+          dataSource?.setResourceKey(resourceKey);
         }
       }
     } catch (exception) {
@@ -315,7 +361,7 @@ export class PluginBootstrap extends Bootstrap {
       return false;
     }
 
-    const node = this.navNodeInfoResource.get(data.nodeId);
+    const node = this.navNodeManagerService.getNode(data.nodeId);
 
     const project = this.projectInfoResource.get(nodeInfo.projectId);
 

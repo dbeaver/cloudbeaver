@@ -6,19 +6,33 @@
  * you may not use this file except in compliance with the License.
  */
 import { s } from '../s.js';
-import { useS } from '../useS.js';
+import { useS, useSWithTheme } from '../useS.js';
 import styles from './TopAppBar.module.css';
 
 interface Props extends React.PropsWithChildren {
   className?: string;
 }
 
-export const TopAppBar: React.FC<Props> = function TopAppBar({ children, className }) {
-  const style = useS(styles);
+interface BoundProps extends Props {
+  theme: NonNullable<Parameters<typeof useSWithTheme>[0]>;
+}
 
-  return (
-    <header className={s(style, { header: true }, className)} data-dialog-persistent-element>
-      {children}
-    </header>
-  );
-};
+function useTopAppBarStyles() {
+  return useS(styles);
+}
+
+function createTopAppBar<T extends Props>(useStyles: (props: T) => ReturnType<typeof useTopAppBarStyles>): React.FC<T> {
+  return function TopAppBar(props) {
+    const { children, className } = props;
+    const style = useStyles(props);
+
+    return (
+      <header className={s(style, { header: true }, className)} data-dialog-persistent-element>
+        {children}
+      </header>
+    );
+  };
+}
+
+export const TopAppBar = createTopAppBar<Props>(useTopAppBarStyles);
+export const BoundTopAppBar = createTopAppBar<BoundProps>(({ theme }) => useSWithTheme(theme, styles));

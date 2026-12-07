@@ -67,6 +67,12 @@ export class AIChatService {
     });
   }
 
+  openPanelForCurrentContext(): void {
+    runInAction(() => {
+      this.settings.active = true;
+    });
+  }
+
   toggleMetrics(): void {
     this.settings.metrics = !this.settings.metrics;
   }

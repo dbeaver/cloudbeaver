@@ -1,57 +1,49 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import { injectable } from '@cloudbeaver/core-di';
 
-import { CustomGraphQLClient } from './CustomGraphQLClient.js';
 import { EnvironmentService } from './EnvironmentService.js';
-import { uploadBlobResultSetExtension } from './Extensions/uploadBlobResultSetExtension.js';
-import { uploadDriverLibraryExtension } from './Extensions/uploadDriverLibraryExtension.js';
-import { uploadResultDataExtension } from './Extensions/uploadResultDataExtension.js';
 import type { IResponseInterceptor } from './IResponseInterceptor.js';
-import { getSdk, type Sdk } from './sdk.js';
-
-function extendedSDK(
-  client: CustomGraphQLClient,
-): Sdk &
-  ReturnType<typeof uploadDriverLibraryExtension> &
-  ReturnType<typeof uploadBlobResultSetExtension> &
-  ReturnType<typeof uploadResultDataExtension> {
-  const sdk = getSdk(client);
-
-  return {
-    ...sdk,
-    ...uploadDriverLibraryExtension(client),
-    ...uploadBlobResultSetExtension(client),
-    ...uploadResultDataExtension(client),
-  };
-}
+import { createGraphQLTransport, type GraphQLTransport } from './effect/transport/GraphQLTransport.js';
 
 @injectable(() => [EnvironmentService])
 export class GraphQLService {
-  sdk: ReturnType<typeof extendedSDK>;
+  readonly transport: GraphQLTransport['Service'];
 
-  readonly client: CustomGraphQLClient;
+  get sdk(): GraphQLTransport['Service']['sdk'] {
+    return this.transport.sdk;
+  }
 
-  constructor(private readonly environmentService: EnvironmentService) {
-    const gqlEndpoint = this.environmentService.gqlEndpoint;
-    this.client = new CustomGraphQLClient(gqlEndpoint);
-    this.sdk = extendedSDK(this.client);
+  set sdk(sdk: GraphQLTransport['Service']['sdk']) {
+    this.transport.sdk = sdk;
+  }
+
+  get client(): GraphQLTransport['Service']['client'] {
+    return this.transport.client;
+  }
+
+  get effectProtocol(): GraphQLTransport['Service']['protocolLayer'] {
+    return this.transport.protocolLayer;
+  }
+
+  constructor(environmentService: EnvironmentService, transport?: GraphQLTransport['Service']) {
+    this.transport = transport ?? createGraphQLTransport(environmentService.gqlEndpoint);
   }
 
   registerInterceptor(interceptor: IResponseInterceptor): void {
-    this.client.registerInterceptor(interceptor);
+    this.transport.registerInterceptor(interceptor);
   }
 
   enableRequests(): void {
-    this.client.enableRequests();
+    this.transport.enableRequests();
   }
 
   blockRequests(reason: Error | string): void {
-    this.client.blockRequests(reason);
+    this.transport.blockRequests(reason);
   }
 }

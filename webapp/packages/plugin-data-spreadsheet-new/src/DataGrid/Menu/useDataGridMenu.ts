@@ -9,11 +9,11 @@ import { action } from 'mobx';
 import { useId } from 'react';
 
 import { useContextMenuPosition, useObservableRef, type IContextMenuPosition } from '@cloudbeaver/core-blocks';
-import type { IMenuData } from '@cloudbeaver/core-view';
+import type { IDataContext } from '@cloudbeaver/core-data-context';
 import { DATA_CONTEXT_DV_RESULT_KEY, type IGridDataKey } from '@cloudbeaver/plugin-data-viewer';
 
 export interface IDataGridMenu {
-  menu: IMenuData;
+  context: IDataContext;
   position: IContextMenuPosition;
   id: string;
   openMenu(activeCell: IGridDataKey, event: React.MouseEvent | React.KeyboardEvent): void;
@@ -21,7 +21,7 @@ export interface IDataGridMenu {
 }
 
 interface IDataGridMenuOptions {
-  menu: IMenuData;
+  context: IDataContext;
 }
 
 export function useDataGridMenu(options: IDataGridMenuOptions): Readonly<IDataGridMenu> {
@@ -31,13 +31,13 @@ export function useDataGridMenu(options: IDataGridMenuOptions): Readonly<IDataGr
   const state = useObservableRef<IDataGridMenu>(
     () => ({
       openMenu(activeCell: IGridDataKey, event: React.MouseEvent | React.KeyboardEvent) {
-        this.menu.context.deleteForId(this.id);
-        this.menu.context.set(DATA_CONTEXT_DV_RESULT_KEY, activeCell, this.id);
+        this.context.deleteForId(this.id);
+        this.context.set(DATA_CONTEXT_DV_RESULT_KEY, activeCell, this.id);
 
         this.position.open(event);
       },
       closeMenu() {
-        this.menu.context.deleteForId(this.id);
+        this.context.deleteForId(this.id);
         this.position.close();
       },
     }),
@@ -45,7 +45,7 @@ export function useDataGridMenu(options: IDataGridMenuOptions): Readonly<IDataGr
       openMenu: action.bound,
       closeMenu: action.bound,
     },
-    { menu: options.menu, id, position },
+    { context: options.context, id, position },
   );
 
   return state;

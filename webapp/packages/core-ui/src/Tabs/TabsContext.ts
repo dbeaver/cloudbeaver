@@ -9,14 +9,14 @@ import { createContext } from 'react';
 
 import type { IDataContext } from '@cloudbeaver/core-data-context';
 import type { IExecutor } from '@cloudbeaver/core-executor';
-import type { MetadataMap, MetadataValueGetter, schema } from '@cloudbeaver/core-utils';
+import type { IMetadataStore, MetadataValueGetter, schema } from '@cloudbeaver/core-utils';
 
 import type { ITabData, ITabInfo, ITabsContainer } from './TabsContainer/ITabsContainer.js';
 
 export type TabDirection = 'left' | 'right';
 
 export interface ITabsContext<T = Record<string, any>> {
-  tabsState: MetadataMap<string, any>;
+  tabsState: IMetadataStore<string, any>;
   props: T;
   container?: ITabsContainer<T>;
   openExecutor: IExecutor<ITabData<T>>;

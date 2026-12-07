@@ -7,7 +7,7 @@
  */
 import { FormPart, type IFormState } from '@cloudbeaver/core-ui';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
-import { ConnectionInfoPropertiesResource, ConnectionInfoResource } from '@cloudbeaver/core-connections';
+import { ConnectionInfoResource, isConnectionInfoParamEqual } from '@cloudbeaver/core-connections';
 import type { IConnectionFormState } from '../IConnectionFormState.js';
 import { runInAction, toJS } from 'mobx';
 import type { ConnectionFormOptionsPart } from '../Options/ConnectionFormOptionsPart.js';
@@ -24,7 +24,6 @@ function getDefaultState(): ConnectionProperties {
 export class ConnectionFormDriverPropertiesPart extends FormPart<ConnectionProperties, IConnectionFormState> {
   constructor(
     formState: IFormState<IConnectionFormState>,
-    private readonly connectionInfoPropertiesResource: ConnectionInfoPropertiesResource,
     private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly optionsPart: ConnectionFormOptionsPart,
   ) {
@@ -39,11 +38,15 @@ export class ConnectionFormDriverPropertiesPart extends FormPart<ConnectionPrope
   }
 
   override isOutdated(): boolean {
-    if (!this.optionsPart.connectionKey) {
-      return false;
-    }
+    const key = this.optionsPart.connectionKey;
 
-    return this.connectionInfoPropertiesResource.isOutdated(this.optionsPart.connectionKey);
+    return super.isOutdated() || (!!key && this.connectionInfoResource.isOutdated(key));
+  }
+
+  override isLoaded(): boolean {
+    const key = this.optionsPart.connectionKey;
+
+    return super.isLoaded() && (!key || this.connectionInfoResource.isLoaded(key));
   }
 
   protected override setState(state: Record<string, any>): void {
@@ -57,17 +60,21 @@ export class ConnectionFormDriverPropertiesPart extends FormPart<ConnectionPrope
   }
 
   protected override async loader(): Promise<void> {
-    if (!this.optionsPart.connectionKey) {
+    const key = this.optionsPart.connectionKey;
+
+    if (!key) {
       const defaults = await this.getDefaultConfig();
       this.setInitialState(defaults);
 
       return;
     }
 
-    const connection = await this.connectionInfoPropertiesResource.load(this.optionsPart.connectionKey);
-    const properties = toJS(connection.properties);
+    const properties = await this.connectionInfoResource.readDriverProperties(key);
+    const currentKey = this.optionsPart.connectionKey;
 
-    this.setInitialState(properties);
+    if (currentKey && isConnectionInfoParamEqual(key, currentKey)) {
+      this.setInitialState(properties ?? {});
+    }
   }
 
   protected override async saveChanges(

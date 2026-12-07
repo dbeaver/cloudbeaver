@@ -8,19 +8,20 @@
 
 import { useEffect } from 'react';
 import { observer } from 'mobx-react-lite';
-import { Button, getComputed, useResource, IconOrImage, useTranslate } from '@cloudbeaver/core-blocks';
+import { Button, getComputed, useAutoLoad, IconOrImage, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import {
-  ConnectionExecutionContextResource,
-  ConnectionInfoResource,
-  DBDriverResource,
+  ConnectionExecutionContexts,
   createConnectionParam,
   getRealExecutionContextId,
+  useDriverCatalogEntry,
+  useSuspenseConnectionExactRead,
 } from '@cloudbeaver/core-connections';
 
-import { SqlDataSourceService } from './SqlDataSource/SqlDataSourceService.js';
-import { SqlEditorService } from './SqlEditorService.js';
+import { useScopedSqlDataSource } from './SqlDataSource/useSqlDataSource.js';
+import { useScopedSqlExecutionContext } from './SqlDataSource/useSqlExecutionContext.js';
+import { useScopedSqlEditorService } from './SqlEditor/SqlEditorServiceContext.js';
 
 import type { ISqlEditorTabState } from './ISqlEditorTabState.js';
 
@@ -31,29 +32,34 @@ interface Props {
 export const SqlEditorConnectionBar = observer<Props>(function SqlEditorConnectionBar({ state }) {
   const translate = useTranslate();
 
-  const sqlDataSourceService = useService(SqlDataSourceService);
-  const dataSource = sqlDataSourceService.get(state.editorId);
+  const dataSource = useScopedSqlDataSource(state.editorId);
+  const bound = useScopedSqlExecutionContext(dataSource)?.handle;
 
-  const sqlEditorService = useService(SqlEditorService);
+  const sqlEditorService = useScopedSqlEditorService();
   const notificationService = useService(NotificationService);
   const executionContext = dataSource?.executionContext;
 
-  const connection = useResource(
-    SqlEditorConnectionBar,
-    ConnectionInfoResource,
+  const { connection: row, loading } = useSuspenseConnectionExactRead(
     executionContext ? createConnectionParam(executionContext.projectId, executionContext.connectionId) : null,
   );
 
-  const connected = getComputed(() => connection.tryGetData?.connected ?? false);
+  const connected = row?.connected ?? false;
 
-  const driver = useResource(SqlEditorConnectionBar, DBDriverResource, connection.tryGetData?.driverId ?? null);
-  const context = useResource(SqlEditorConnectionBar, ConnectionExecutionContextResource, getRealExecutionContextId(executionContext?.id), {
-    active: connected,
-  });
+  const contexts = useService(ConnectionExecutionContexts);
+  const contextId = getRealExecutionContextId(executionContext?.id);
+  const context = contexts.loader(() =>
+    connected && contextId && executionContext
+      ? { contextId, projectId: executionContext.projectId, connectionId: executionContext.connectionId }
+      : null,
+  );
 
-  const initializingContext = getComputed(() => connection.isLoading() || context.isLoading());
+  useAutoLoad(SqlEditorConnectionBar, context, connected, false, true);
+
+  const contextLoading = getComputed(() => context.isLoading());
+  const initializingContext = loading || contextLoading;
   const initExecutionContext = getComputed(
-    () => context.data === undefined && connection.tryGetData !== undefined && dataSource?.isLoading() === false && !initializingContext,
+    () =>
+      !!executionContext && !bound?.context && context.isLoaded() && row !== undefined && dataSource?.isLoading() === false && !initializingContext,
   );
 
   async function init() {
@@ -70,15 +76,17 @@ export const SqlEditorConnectionBar = observer<Props>(function SqlEditorConnecti
     }
   }, [connected, initExecutionContext]);
 
-  if (!connection.data || connection.data.connected) {
+  const { driver } = useDriverCatalogEntry(row?.connected ? null : row?.driverId);
+
+  if (!row || row.connected) {
     return null;
   }
 
   return (
     <div className="tw:px-2 tw:py-1 tw:border-b theme-border-color-background tw:flex tw:justify-between tw:items-center">
       <div className="tw:flex tw:gap-2 tw:items-center ">
-        {driver.data?.icon && <IconOrImage className="tw:size-4" icon={driver.data.icon} />}
-        <div>{connection.data.name}</div>
+        {driver?.icon && <IconOrImage className="tw:size-4" icon={driver.icon} />}
+        <div>{row.name}</div>
       </div>
       <Button loading={initializingContext} size="small" variant="secondary" onClick={init}>
         {translate('ui_reconnect')}

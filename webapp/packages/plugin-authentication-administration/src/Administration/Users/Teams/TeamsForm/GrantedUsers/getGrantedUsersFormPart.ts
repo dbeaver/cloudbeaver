@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { TeamRolesResource, TeamsResource, UsersResource } from '@cloudbeaver/core-authentication';
+import { TeamRoleAssignments, TeamsResource, UsersResource } from '@cloudbeaver/core-authentication';
 import { createDataContext, DATA_CONTEXT_DI_PROVIDER } from '@cloudbeaver/core-data-context';
 import type { IFormState } from '@cloudbeaver/core-ui';
 
@@ -19,8 +19,8 @@ export function getGrantedUsersFormPart(formState: IFormState<ITeamFormState>): 
     const di = context.get(DATA_CONTEXT_DI_PROVIDER)!;
     const teamsResource = di.getService(TeamsResource);
     const usersResource = di.getService(UsersResource);
-    const teamRolesResource = di.getService(TeamRolesResource);
+    const teamRoleAssignments = di.getService(TeamRoleAssignments);
 
-    return new GrantedUsersFormPart(formState, teamsResource, usersResource, teamRolesResource);
+    return new GrantedUsersFormPart(formState, teamsResource, usersResource, teamRoleAssignments);
   });
 }

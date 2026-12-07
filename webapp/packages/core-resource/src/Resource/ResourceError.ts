@@ -13,7 +13,7 @@ import type { CachedResource } from './CachedResource.js';
 
 export class ResourceError extends LoadingError {
   constructor(
-    private readonly cachedResource: CachedResource<any, any, any, any, any>,
+    private readonly cachedResource: Pick<CachedResource<any, any, any, any, any>, 'cleanError' | 'markOutdated'>,
     private readonly key: any,
     message?: string,
     options?: ErrorOptions,

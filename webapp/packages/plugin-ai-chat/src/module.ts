@@ -6,7 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { UserInfoResource } from '@cloudbeaver/core-authentication';
+import { Bootstrap, ModuleRegistry, proxy, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import { LocalizationService } from '@cloudbeaver/core-localization';
+import { SessionEventSource } from '@cloudbeaver/core-root';
+import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
+import { SettingsProviderService } from '@cloudbeaver/core-settings';
 import { LocaleService } from './LocaleService.js';
 import { AIChatTabService } from './AIChatTabService.js';
 import { AIChatSettingsService } from './AIChatSettingsService.js';
@@ -19,10 +24,9 @@ import { AIChatMessageService } from './AIChat/AIChatMessage/AIChatMessageServic
 import { AIChatConversationsService } from './AIChat/AIChatConversation/AIChatConversationsService.js';
 import { AIChatConversationsResource } from './AIChat/AIChatConversation/AIChatConversationsResource.js';
 import { AIChatContextService } from './AIChat/AIChatContext/AIChatContextService.js';
-import { AIChatConversationMetricsResource } from './AIChat/AIChatConversation/AIChatConversationMetricsResource.js';
 import { AIChatFunctionsService } from './AIChatFunctionsService.js';
 import { AIChatFunctionRegistryService } from './AIChatFunctionRegistryService.js';
-import { AIFunctionsResource } from './AIFunctionsResource.js';
+import { AIFunctionCatalog } from './AIFunctionCatalog.js';
 import { AIChatAttachmentsService } from './AIChatAttachments/AIChatAttachmentsService.js';
 import { AIChatAttachmentsPasteService } from './AIChatAttachments/AIChatAttachmentsPasteService.js';
 import { AIChatAttachmentsImageHandlerService } from './AIChatAttachmentsHandlers/AIChatAttachmentsImageHandler/AIChatAttachmentsImageHandlerService.js';
@@ -31,31 +35,72 @@ import { AIChatInputService } from './AIChat/AIChatInput/AIChatInputService.js';
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-ai-chat',
 
-  configure: serviceCollection => {
+  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
+    if (registerBootstrapSlot) {
+      serviceCollection.addSingleton(LocaleService).addSingleton(AIChatServiceBootstrap);
+      registerBootstrapSlot(provider => provider.getService(LocaleService));
+      registerBootstrapSlot(provider => provider.getService(AIChatServiceBootstrap));
+      registerBootstrapSlot(provider => provider.getService(AIChatContextService));
+    } else {
+      serviceCollection
+        .addSingleton(Bootstrap, LocaleService)
+        .addSingleton(Bootstrap, AIChatServiceBootstrap)
+        .addSingleton(Bootstrap, proxy(AIChatContextService));
+    }
+
     serviceCollection
-      .addSingleton(Bootstrap, LocaleService)
-      .addSingleton(Bootstrap, AIChatServiceBootstrap)
-      .addSingleton(Bootstrap, proxy(AIChatContextService))
-      .addSingleton(Dependency, proxy(AIChatSettingsService))
-      .addSingleton(Dependency, proxy(AIChatMessagesResource))
-      .addSingleton(Dependency, proxy(AIChatConversationsResource))
       .addSingleton(AIChatContextService)
       .addSingleton(AIChatTabService)
-      .addSingleton(AIChatSettingsService)
+      .addSingleton(AIChatSettingsService, provider => {
+        const service = new AIChatSettingsService(provider.getService(SettingsProviderService));
+
+        service.register();
+
+        return service;
+      })
       .addSingleton(AIChatService)
       .addSingleton(AIChatMessageActionsService)
       .addSingleton(AIChatMessageEventHandler)
-      .addSingleton(AIChatMessagesResource)
+      .addSingleton(AIChatMessagesResource, provider => {
+        const service = new AIChatMessagesResource(
+          provider.getService(LocalizationService),
+          provider.getService(AIChatMessageEventHandler),
+          provider.getService(AIChatFunctionRegistryService),
+          provider.getService(AIChatConversationsResource),
+          provider.getService(UserInfoResource),
+          provider.getService(EffectCompatibilityBootstrap),
+          provider.getService(SessionEventSource),
+        );
+
+        try {
+          service.register();
+        } catch (error) {
+          service[Symbol.dispose]();
+          throw error;
+        }
+
+        return service;
+      })
       .addSingleton(AIChatMessageService)
       .addSingleton(AIChatConversationsService)
-      .addSingleton(AIChatConversationsResource)
-      .addSingleton(AIChatConversationMetricsResource)
+      .addSingleton(AIChatConversationsResource, provider => {
+        const service = new AIChatConversationsResource(provider.getService(EffectCompatibilityBootstrap), provider.getService(UserInfoResource));
+
+        try {
+          service.register();
+        } catch (error) {
+          service[Symbol.dispose]();
+          throw error;
+        }
+
+        return service;
+      })
       .addSingleton(AIChatFunctionsService)
       .addSingleton(AIChatFunctionRegistryService)
       .addSingleton(AIChatAttachmentsService)
       .addSingleton(AIChatAttachmentsPasteService)
       .addSingleton(AIChatInputService)
       .addSingleton(AIChatAttachmentsImageHandlerService)
-      .addSingleton(AIFunctionsResource);
+      .addSingleton(AIFunctionCatalog);
   },
 });

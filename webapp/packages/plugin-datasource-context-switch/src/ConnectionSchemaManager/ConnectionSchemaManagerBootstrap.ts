@@ -13,7 +13,7 @@ import {
   ConnectionInfoResource,
   ConnectionsManagerService,
   ConnectionsSettingsService,
-  ContainerResource,
+  ConnectionContainers,
   createConnectionParam,
   serializeConnectionParam,
 } from '@cloudbeaver/core-connections';
@@ -42,7 +42,7 @@ const ConnectionIconSmall = importLazyComponent(() =>
   ConnectionsManagerService,
   OptionsPanelService,
   AppAuthService,
-  ContainerResource,
+  ConnectionContainers,
   MenuService,
   ConnectionsSettingsService,
   LocalizationService,
@@ -50,7 +50,12 @@ const ConnectionIconSmall = importLazyComponent(() =>
 ])
 export class ConnectionSchemaManagerBootstrap extends Bootstrap {
   get connectionSelectorLoading(): boolean {
-    return this.connectionSchemaManagerService.isChangingConnection || this.connectionsManagerService.containerResource.isLoading();
+    const key = this.connectionSchemaManagerService.activeConnectionKey;
+
+    return (
+      this.connectionSchemaManagerService.isChangingConnection ||
+      this.connectionContainers.isLoading(key ? { ...key, catalogId: this.connectionSchemaManagerService.activeObjectCatalogId } : null)
+    );
   }
 
   constructor(
@@ -59,7 +64,7 @@ export class ConnectionSchemaManagerBootstrap extends Bootstrap {
     private readonly connectionsManagerService: ConnectionsManagerService,
     private readonly optionsPanelService: OptionsPanelService,
     private readonly appAuthService: AppAuthService,
-    private readonly containerResource: ContainerResource,
+    private readonly connectionContainers: ConnectionContainers,
     private readonly menuService: MenuService,
     private readonly connectionsSettingsService: ConnectionsSettingsService,
     private readonly localizationService: LocalizationService,
@@ -78,6 +83,7 @@ export class ConnectionSchemaManagerBootstrap extends Bootstrap {
     this.menuService.setHandler<IConnectionSelectorExtraProps>({
       id: 'connection-selector-base',
       menus: [MENU_CONNECTION_SELECTOR],
+      observation: this.connectionSchemaManagerService.activeConnectionObservation,
       isLoading: () => this.connectionSelectorLoading,
       isHidden: () => this.isHidden() || !this.appAuthService.authenticated,
       isDisabled: () =>
@@ -113,7 +119,7 @@ export class ConnectionSchemaManagerBootstrap extends Bootstrap {
           ...this.appAuthService.loaders,
           ...this.connectionSchemaManagerService.currentObjectLoaders,
           getCachedMapResourceLoaderState(this.connectionInfoResource, () => ConnectionInfoActiveProjectKey),
-          getCachedMapResourceLoaderState(this.containerResource, () => ({
+          this.connectionContainers.loader(() => ({
             ...activeConnectionKey,
             catalogId: this.connectionSchemaManagerService.activeObjectCatalogId,
           })),
@@ -212,6 +218,7 @@ export class ConnectionSchemaManagerBootstrap extends Bootstrap {
     this.menuService.setHandler({
       id: 'connection-data-container-selector-base',
       menus: [MENU_CONNECTION_DATA_CONTAINER_SELECTOR],
+      observation: this.connectionSchemaManagerService.activeConnectionObservation,
       isDisabled: () =>
         !this.connectionSchemaManagerService.currentConnection?.connected ||
         this.connectionSelectorLoading ||

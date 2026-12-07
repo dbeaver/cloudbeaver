@@ -11,23 +11,25 @@ import { useCallback } from 'react';
 import { useTranslate } from '@cloudbeaver/core-blocks';
 import { CONNECTION_NAVIGATOR_VIEW_SETTINGS, isNavigatorViewSettingsEqual } from '@cloudbeaver/core-root';
 
-import type { IServerConfigurationPageState } from '../IServerConfigurationPageState.js';
+import type { ConfigurationEditor } from '../ConfigurationEditor.js';
+import { useConfigurationEditor } from '../useConfigurationEditor.js';
 import { ServerConfigurationFeature } from '../Features/ServerConfigurationFeature.js';
 
 interface Props {
-  configs: IServerConfigurationPageState;
+  editor: ConfigurationEditor;
 }
 
-export const ServerConfigurationNavigatorViewForm = observer<Props>(function ServerConfigurationNavigatorViewForm({ configs }) {
+export const ServerConfigurationNavigatorViewForm = observer<Props>(function ServerConfigurationNavigatorViewForm({ editor }) {
+  const { draft: configs } = useConfigurationEditor(editor);
   const translate = useTranslate();
 
   const isSimpleView = isNavigatorViewSettingsEqual(configs.navigatorConfig, CONNECTION_NAVIGATOR_VIEW_SETTINGS.simple);
 
   const onNavigatorViewChangeHandler = useCallback(
     (value: boolean) => {
-      Object.assign(configs.navigatorConfig, value ? CONNECTION_NAVIGATOR_VIEW_SETTINGS.simple : CONNECTION_NAVIGATOR_VIEW_SETTINGS.advanced);
+      editor.setNavigator(value ? CONNECTION_NAVIGATOR_VIEW_SETTINGS.simple : CONNECTION_NAVIGATOR_VIEW_SETTINGS.advanced);
     },
-    [configs],
+    [editor],
   );
 
   return (

@@ -8,16 +8,10 @@
   },
   "references": [
     {
-      "path": "../core-blocks"
-    },
-    {
       "path": "../core-cli"
     },
     {
       "path": "../core-di"
-    },
-    {
-      "path": "../core-ui"
     },
     {
       "path": "../core-view"
@@ -26,14 +20,6 @@
       "path": "../plugin-top-app-bar"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["**/node_modules", "lib/**/*"]
 }

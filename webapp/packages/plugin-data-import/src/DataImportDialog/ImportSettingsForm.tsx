@@ -5,28 +5,20 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
-import { useEffect } from 'react';
-
 import { Combobox, Container, FieldCheckbox, Link, useTranslate } from '@cloudbeaver/core-blocks';
 import type { DataTransferImportSettings } from '@cloudbeaver/core-sdk';
 
-import type { IDataImportDriverConfiguration } from '../DataImportDriverConfigurationResource.js';
+import type { DriverConfiguration } from '@cloudbeaver/core-sdk/effect/connections';
 
 interface Props {
-  settings: DataTransferImportSettings;
-  driverConfiguration: IDataImportDriverConfiguration;
+  settings: Readonly<DataTransferImportSettings>;
+  driverConfiguration: DriverConfiguration;
+  onChange: (settings: DataTransferImportSettings) => void;
 }
 
-export const ImportSettingsForm = observer<Props>(function ImportSettingsForm({ settings, driverConfiguration }) {
+export function ImportSettingsForm({ settings, driverConfiguration, onChange }: Props): React.JSX.Element {
   const translate = useTranslate();
   const { supportedInsertReplaceMethods, supportsBulkLoad, supportsTransactions } = driverConfiguration;
-
-  useEffect(() => {
-    if (settings.useBulkLoad) {
-      settings.onDuplicateKeyMethod = undefined;
-    }
-  }, [settings.useBulkLoad]);
 
   return (
     <Container gap parent>
@@ -34,8 +26,8 @@ export const ImportSettingsForm = observer<Props>(function ImportSettingsForm({ 
         <div>
           <Combobox
             name="onDuplicateKeyMethod"
-            state={settings}
-            items={supportedInsertReplaceMethods}
+            value={settings.onDuplicateKeyMethod}
+            items={[...supportedInsertReplaceMethods]}
             keySelector={method => method.id}
             valueSelector={method => method.name}
             titleSelector={method => method.description ?? undefined}
@@ -43,6 +35,7 @@ export const ImportSettingsForm = observer<Props>(function ImportSettingsForm({ 
             title={translate('plugin_data_import_settings_on_duplicate_key_title')}
             placeholder={translate('plugin_data_import_settings_on_duplicate_key_placeholder')}
             allowClear
+            onSelect={onDuplicateKeyMethod => onChange({ onDuplicateKeyMethod })}
           >
             {translate('plugin_data_import_settings_on_duplicate_key')}
           </Combobox>
@@ -54,19 +47,34 @@ export const ImportSettingsForm = observer<Props>(function ImportSettingsForm({ 
 
       <Container vertical>
         {supportsBulkLoad && (
-          <FieldCheckbox title={translate('plugin_data_import_settings_use_bulk_load_title')} name="useBulkLoad" state={settings}>
+          <FieldCheckbox
+            title={translate('plugin_data_import_settings_use_bulk_load_title')}
+            name="useBulkLoad"
+            checked={!!settings.useBulkLoad}
+            onChange={useBulkLoad => onChange({ useBulkLoad })}
+          >
             {translate('plugin_data_import_settings_use_bulk_load')}
           </FieldCheckbox>
         )}
         {supportsTransactions && (
-          <FieldCheckbox title={translate('plugin_data_import_settings_use_transactions_title')} name="useTransactions" state={settings}>
+          <FieldCheckbox
+            title={translate('plugin_data_import_settings_use_transactions_title')}
+            name="useTransactions"
+            checked={!!settings.useTransactions}
+            onChange={useTransactions => onChange({ useTransactions })}
+          >
             {translate('plugin_data_import_settings_use_transactions')}
           </FieldCheckbox>
         )}
-        <FieldCheckbox title={translate('plugin_data_import_settings_open_new_connection_title')} name="openNewConnection" state={settings}>
+        <FieldCheckbox
+          title={translate('plugin_data_import_settings_open_new_connection_title')}
+          name="openNewConnection"
+          checked={!!settings.openNewConnection}
+          onChange={openNewConnection => onChange({ openNewConnection })}
+        >
           {translate('plugin_data_import_settings_open_new_connection')}
         </FieldCheckbox>
       </Container>
     </Container>
   );
-});
+}

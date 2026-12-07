@@ -22,26 +22,30 @@ import type { DialogComponent } from '@cloudbeaver/core-dialogs';
 import { RouterService } from '@cloudbeaver/core-routing';
 import { ServerNodeChangedDialogStyles } from '@cloudbeaver/plugin-root';
 
-export const SessionExpiredDialog: DialogComponent<null, null> = observer(function SessionExpiredDialog({ rejectDialog }) {
-  const styles = useS(ServerNodeChangedDialogStyles);
+export function createSessionExpiredDialog(useReload: () => () => void): DialogComponent<null, null> {
+  return observer<Parameters<DialogComponent<null, null>>[0]>(function SessionExpiredDialog({ rejectDialog }) {
+    const styles = useS(ServerNodeChangedDialogStyles);
+    const reload = useReload();
+    const translate = useTranslate();
+
+    return (
+      <CommonDialogWrapper size="small" fixedSize>
+        <CommonDialogHeader title="app_root_session_expired_title" onReject={rejectDialog} />
+        <CommonDialogBody noOverflow>
+          <p className={s(styles, { text: true })}>{translate('app_root_session_expired_message')}</p>
+        </CommonDialogBody>
+        <CommonDialogFooter className={s(styles, { footer: true })}>
+          <Button type="button" onClick={reload}>
+            {translate('ui_processing_reload')}
+          </Button>
+        </CommonDialogFooter>
+      </CommonDialogWrapper>
+    );
+  });
+}
+
+export const SessionExpiredDialog = createSessionExpiredDialog(function useLegacyReload() {
   const routerService = useService(RouterService);
-  const translate = useTranslate();
 
-  function reload() {
-    routerService.reload();
-  }
-
-  return (
-    <CommonDialogWrapper size="small" fixedSize>
-      <CommonDialogHeader title="app_root_session_expired_title" onReject={rejectDialog} />
-      <CommonDialogBody noOverflow>
-        <p className={s(styles, { text: true })}>{translate('app_root_session_expired_message')}</p>
-      </CommonDialogBody>
-      <CommonDialogFooter className={s(styles, { footer: true })}>
-        <Button type="button" onClick={reload}>
-          {translate('ui_processing_reload')}
-        </Button>
-      </CommonDialogFooter>
-    </CommonDialogWrapper>
-  );
+  return () => routerService.reload();
 });

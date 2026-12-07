@@ -23,11 +23,13 @@
   "dependencies": {
     "@cloudbeaver/core-di": "workspace:*",
     "@cloudbeaver/core-localization": "workspace:*",
-    "@cloudbeaver/core-resource": "workspace:*",
     "@cloudbeaver/core-root": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
+    "@effect/atom-react": "4.1.4",
+    "effect": "4.1.4",
     "mobx": "^6",
     "react": "^19",
+    "scheduler": "^0.28",
     "semver": "^7",
     "tslib": "^2"
   },
@@ -35,6 +37,7 @@
     "@cloudbeaver/core-cli": "workspace:*",
     "@cloudbeaver/tsconfig": "workspace:*",
     "@types/react": "^19",
+    "@types/scheduler": "^0",
     "@types/semver": "^7",
     "rimraf": "^6",
     "typescript": "^5"

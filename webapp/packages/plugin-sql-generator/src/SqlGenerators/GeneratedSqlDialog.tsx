@@ -18,10 +18,9 @@ import {
   ConfirmationDialog,
   Loader,
   useClipboard,
-  useResource,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
-import { ConnectionDialectResource, ConnectionInfoResource, createConnectionParam } from '@cloudbeaver/core-connections';
+import { ConnectionInfoResource, createConnectionParam, useConnectionDialect } from '@cloudbeaver/core-connections';
 import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult, type DialogComponentProps } from '@cloudbeaver/core-dialogs';
 import { NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
@@ -33,7 +32,7 @@ import { SQLCodeEditor, useSqlDialectExtension } from '@cloudbeaver/plugin-sql-e
 import { NotificationService } from '@cloudbeaver/core-events';
 import type { SqlQueryGeneratorOptions } from '@cloudbeaver/core-sdk';
 
-import { SqlGeneratorsResource } from './SqlGeneratorsResource.js';
+import { SqlGenerationRequests } from './SqlGenerationRequests.js';
 
 import { useGeneratedSql, type IGeneratedSqlSource } from './useGeneratedSql.js';
 import { getGeneratedSqlContext } from './generatedSqlContext.js';
@@ -65,7 +64,10 @@ export function isGeneratedSqlQueryPayload(payload: GeneratedSqlPayload): payloa
   return 'regenerateQuery' in payload;
 }
 
-export function getGeneratedSqlSource(payload: GeneratedSqlPayload, resource: SqlGeneratorsResource): IGeneratedSqlDialogSource {
+export function getGeneratedSqlSource(
+  payload: GeneratedSqlPayload,
+  requests: Pick<SqlGenerationRequests, 'generateEntityQuery'>,
+): IGeneratedSqlDialogSource {
   if (isGeneratedSqlQueryPayload(payload)) {
     return {
       nodeIds: [payload.nodeId],
@@ -78,7 +80,7 @@ export function getGeneratedSqlSource(payload: GeneratedSqlPayload, resource: Sq
   return {
     nodeIds: payload.nodeIds,
     options: payload.options,
-    generate: options => resource.generateEntityQuery(payload.generatorId, [...payload.nodeIds], options),
+    generate: options => requests.generateEntityQuery(payload.generatorId, [...payload.nodeIds], options),
   };
 }
 
@@ -88,8 +90,8 @@ export const GeneratedSqlDialog = observer<DialogComponentProps<GeneratedSqlPayl
   const notificationService = useService(NotificationService);
   const commonDialogService = useService(CommonDialogService);
   const [closing, setClosing] = useState(false);
-  const sqlGeneratorsResource = useService(SqlGeneratorsResource);
-  const source = getGeneratedSqlSource(payload, sqlGeneratorsResource);
+  const sqlGenerationRequests = useService(SqlGenerationRequests);
+  const source = getGeneratedSqlSource(payload, sqlGenerationRequests);
   const state = useGeneratedSql(source);
 
   const { loading } = state;
@@ -108,8 +110,8 @@ export const GeneratedSqlDialog = observer<DialogComponentProps<GeneratedSqlPayl
   );
 
   const connectionKey = connection ? createConnectionParam(connection) : null;
-  const connectionDialectResource = useResource(GeneratedSqlDialog, ConnectionDialectResource, connectionKey);
-  const sqlDialect = useSqlDialectExtension(connectionDialectResource.data);
+  const dialect = useConnectionDialect(connectionKey);
+  const sqlDialect = useSqlDialectExtension(dialect);
 
   const extensions = useCodemirrorExtensions();
 

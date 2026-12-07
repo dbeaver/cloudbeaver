@@ -6,22 +6,21 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { observer } from 'mobx-react-lite';
+import { useTranslate } from '@cloudbeaver/core-blocks';
+import type { JSX } from 'react';
 
-import { useResource, useTranslate } from '@cloudbeaver/core-blocks';
-
-import { AIChatConversationMetricsResource } from './AIChatConversationMetricsResource.js';
+import { useConversationMetrics } from './useConversationMetrics.js';
 
 interface Props {
   conversationId: string;
 }
 
-export const AIChatConversationMetrics = observer<Props>(function AIChatConversationMetrics({ conversationId }) {
+export function AIChatConversationMetrics({ conversationId }: Props): JSX.Element {
   const translate = useTranslate();
-  const aiChatConversationMetricsResource = useResource(AIChatConversationMetrics, AIChatConversationMetricsResource, conversationId);
+  const metrics = useConversationMetrics(conversationId);
 
-  const input = aiChatConversationMetricsResource.data?.metrics?.totalInputTokens ?? 0;
-  const output = aiChatConversationMetricsResource.data?.metrics?.totalOutputTokens ?? 0;
+  const input = metrics?.totalInputTokens ?? 0;
+  const output = metrics?.totalOutputTokens ?? 0;
 
   return (
     <div className="tw:px-4 tw:py-0.5 theme-border-color-background tw:border-b">
@@ -35,4 +34,4 @@ export const AIChatConversationMetrics = observer<Props>(function AIChatConversa
       </div>
     </div>
   );
-});
+}

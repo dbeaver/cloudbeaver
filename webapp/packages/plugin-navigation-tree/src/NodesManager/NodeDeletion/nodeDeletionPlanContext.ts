@@ -30,7 +30,7 @@ export function nodeDeletionPlanContext(contexts: IExecutionContextProvider<NavN
       exclusions.push(target);
     },
 
-    async prepare(navNodeInfoResource, projectInfoResource) {
+    async prepare(navTreeResource, projectInfoResource) {
       this.validateOwnership();
 
       const targets = new Map(operations.flatMap(operation => operation.targets.map(target => [target.node.uri, { target, operation }] as const)));
@@ -39,10 +39,12 @@ export function nodeDeletionPlanContext(contexts: IExecutionContextProvider<NavN
       const unavailable: INodeDeletionExclusion[] = [];
       const rows = new Map<string, INodeDeletionDialogItem>();
 
-      for (const node of nodes) {
+      const views = await navTreeResource.readNodeAncestry(nodes.map(node => node.uri));
+
+      for (const [index, node] of nodes.entries()) {
         const contribution = targets.get(node.uri);
         const target = contribution?.target ?? excluded.get(node.uri);
-        const parents = await navNodeInfoResource.resolveParents(node.uri);
+        const { parentPaths: parents, ancestors } = views[index]!;
 
         if (target?.reason || !contribution) {
           unavailable.push({ node, parents, reason: target?.reason ?? 'plugin_navigation_tree_delete_unavailable' });
@@ -58,9 +60,11 @@ export function nodeDeletionPlanContext(contexts: IExecutionContextProvider<NavN
           readOnly: target?.readOnly,
           warning: target?.warning,
           project: (node.projectId && projectInfoResource.get(node.projectId)?.name) || node.projectId || '',
-          location: parents
-            .filter(id => id !== ROOT_NODE_PATH && id !== target?.locationRoot)
-            .map(id => navNodeInfoResource.get(id)?.name)
+          location: ancestors
+            .slice()
+            .reverse()
+            .filter(parent => parent.uri !== ROOT_NODE_PATH && parent.uri !== target?.locationRoot)
+            .map(parent => parent.name)
             .filter(Boolean)
             .join('/'),
         });

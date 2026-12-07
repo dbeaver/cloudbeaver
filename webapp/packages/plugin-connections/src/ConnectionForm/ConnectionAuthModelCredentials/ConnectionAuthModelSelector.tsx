@@ -7,11 +7,11 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { Select, usePermission, useResource, useTranslate } from '@cloudbeaver/core-blocks';
-import { DatabaseAuthModelsResource } from '@cloudbeaver/core-connections';
-import { CachedResourceListEmptyKey, resourceKeyList } from '@cloudbeaver/core-resource';
+import { BoundSelect, Select, usePermission, useTranslate } from '@cloudbeaver/core-blocks';
+import { useDatabaseAuthModels } from '@cloudbeaver/core-connections';
 import { EAdminPermission } from '@cloudbeaver/core-root';
-import { isNotNullDefined } from '@dbeaver/js-helpers';
+
+import type { ConnectionSelectTranslationSource } from '../../PublicConnectionForm/DATA_CONTEXT_PUBLIC_CONNECTION_FORM_RENDER_BINDING.js';
 
 interface Props {
   authModelCredentialsState: { authModelId?: string };
@@ -20,6 +20,7 @@ interface Props {
   readonly?: boolean;
   disabled?: boolean;
   onAuthModelChange?: (authModelId: string | undefined) => void;
+  translationSource?: ConnectionSelectTranslationSource;
 }
 
 export const ConnectionAuthModelSelector = observer<Props>(function ConnectionAuthModelSelector({
@@ -29,37 +30,31 @@ export const ConnectionAuthModelSelector = observer<Props>(function ConnectionAu
   readonlyAuthModelId,
   readonly,
   disabled,
+  translationSource,
 }) {
   const adminPermission = usePermission(EAdminPermission.admin);
   const t = useTranslate();
 
-  const authModelsLoader = useResource(
-    ConnectionAuthModelSelector,
-    DatabaseAuthModelsResource,
-    applicableAuthModels.length ? resourceKeyList(applicableAuthModels) : CachedResourceListEmptyKey,
-  );
-
-  const availableAuthModels = authModelsLoader.data.filter(isNotNullDefined).filter(model => adminPermission || !model.requiresLocalConfiguration);
+  const availableAuthModels = useDatabaseAuthModels(applicableAuthModels).filter(model => adminPermission || !model.requiresLocalConfiguration);
 
   if (availableAuthModels.length <= 1) {
     return null;
   }
 
-  return (
-    <Select
-      value={authModelCredentialsState.authModelId}
-      items={availableAuthModels}
-      keySelector={model => model.id}
-      valueSelector={model => model.displayName}
-      titleSelector={model => model.description}
-      readOnly={readonly || readonlyAuthModelId}
-      disabled={disabled}
-      aria-label={t('plugin_connections_connection_form_part_main_auth_model')}
-      tiny
-      fill
-      onSelect={onAuthModelChange}
-    >
-      {t('plugin_connections_connection_form_part_main_auth_model')}
-    </Select>
-  );
+  const props: React.ComponentProps<typeof Select<string, (typeof availableAuthModels)[number]>> = {
+    value: authModelCredentialsState.authModelId,
+    items: availableAuthModels,
+    keySelector: model => model.id,
+    valueSelector: model => model.displayName,
+    titleSelector: model => model.description,
+    readOnly: readonly || readonlyAuthModelId,
+    disabled,
+    'aria-label': t('plugin_connections_connection_form_part_main_auth_model'),
+    tiny: true,
+    fill: true,
+    onSelect: onAuthModelChange,
+    children: t('plugin_connections_connection_form_part_main_auth_model'),
+  };
+
+  return translationSource ? <BoundSelect {...props} translationSource={translationSource} /> : <Select {...props} />;
 });

@@ -26,7 +26,7 @@ const ServerConfigurationFormPartStateConfigSchema = schema.looseObject({
   sessionExpireTime: schema.number().optional(),
   forceHttps: schema.boolean().optional(),
   supportedHosts: schema.string(),
-  bindSessionToIp: schema.string().optional(),
+  bindSessionToIp: schema.string().nullable().optional(),
 });
 
 const ServerConfigurationFormPartStateNavigatorSchema = schema.object({

@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { computed, makeObservable, observable } from 'mobx';
+import { computed, makeObservable, observable, untracked } from 'mobx';
 
 import type { ITask } from './ITask.js';
 import { Task } from './Task.js';
@@ -37,6 +37,8 @@ export class TaskScheduler<TIdentifier = void> {
   }
 
   private readonly queue: Array<ITaskContainer<TIdentifier, any>>;
+  private readonly executionListeners = new Set<() => void>();
+  private executionNotificationQueued = false;
 
   private readonly isBlocked: BlockedExecution<TIdentifier> | null;
 
@@ -57,6 +59,23 @@ export class TaskScheduler<TIdentifier = void> {
     }
 
     return this.queue.some(active => this.isBlocked!(active.id, id));
+  }
+
+  subscribeExecuting(id: TIdentifier, listener: () => void): () => void {
+    const read = () => untracked(() => this.isExecuting(id));
+    let previous = read();
+    const subscription = () => {
+      const next = read();
+
+      if (next !== previous) {
+        previous = next;
+        listener();
+      }
+    };
+
+    this.executionListeners.add(subscription);
+
+    return () => this.executionListeners.delete(subscription);
   }
 
   async waitRelease(id: TIdentifier): Promise<void> {
@@ -80,6 +99,7 @@ export class TaskScheduler<TIdentifier = void> {
     const task = new Task<T>(promise, options?.cancel);
     const container: ITaskContainer<TIdentifier, T> = { id, task };
     this.queue.push(container);
+    this.notifyExecutionListeners();
     options?.before?.();
 
     this.execute(container);
@@ -94,7 +114,10 @@ export class TaskScheduler<TIdentifier = void> {
         throw exception;
       })
       .finally(() => options?.after?.())
-      .finally(() => this.queue.splice(this.queue.indexOf(container), 1));
+      .finally(() => {
+        this.queue.splice(this.queue.indexOf(container), 1);
+        this.notifyExecutionListeners();
+      });
   }
 
   async cancel(id: TIdentifier): Promise<void> {
@@ -113,6 +136,27 @@ export class TaskScheduler<TIdentifier = void> {
         await container.task;
       } catch {}
     }
+  }
+
+  private notifyExecutionListeners(): void {
+    if (this.executionNotificationQueued || this.executionListeners.size === 0) {
+      return;
+    }
+
+    this.executionNotificationQueued = true;
+    queueMicrotask(() => {
+      this.executionNotificationQueued = false;
+
+      for (const listener of [...this.executionListeners]) {
+        if (this.executionListeners.has(listener)) {
+          try {
+            listener();
+          } catch (error) {
+            console.error(error);
+          }
+        }
+      }
+    });
   }
 
   private async execute<T>(container: ITaskContainer<TIdentifier, T>) {

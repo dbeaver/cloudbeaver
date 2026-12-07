@@ -6,8 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
-import { SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
+import { Disposable } from '@cloudbeaver/core-di';
+import type { SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema, schemaExtra } from '@cloudbeaver/core-utils';
 
 const defaultSettings = schema.object({
@@ -17,15 +17,19 @@ const defaultSettings = schema.object({
 export type DataViewerReferencesSettingsSchema = typeof defaultSettings;
 export type DataViewerReferencesSettings = schema.infer<typeof defaultSettings>;
 
-@injectable(() => [SettingsProviderService])
-export class DataViewerReferencesSettingsService {
+export class DataViewerReferencesSettingsService extends Disposable {
   get disabled(): boolean {
     return this.settings.getValue('plugin.data-viewer-references.disabled');
   }
 
   readonly settings: SettingsProvider<typeof defaultSettings>;
 
-  constructor(private readonly settingsProviderService: SettingsProviderService) {
-    this.settings = this.settingsProviderService.createSettings(defaultSettings);
+  constructor(settingsProviderService: SettingsProviderService) {
+    super();
+    this.settings = settingsProviderService.createSettings(defaultSettings);
+  }
+
+  protected override dispose(): void {
+    this.settings.dispose();
   }
 }

@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -9,7 +9,8 @@ import { injectable } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
 import { md5, uuid } from '@cloudbeaver/core-utils';
 
-import { type AuthProvider, AuthProvidersResource } from './AuthProvidersResource.js';
+import type { AuthProvider } from './AuthProvider.js';
+import { PublicAuthProviderAccess } from './Effect/compatibility/PublicAuthProviderAccess.js';
 import type { IAuthCredentials } from './IAuthCredentials.js';
 
 interface IServiceDescriptionProps {
@@ -32,13 +33,13 @@ export interface RequestedProvider {
   configurationId?: string;
 }
 
-@injectable(() => [AuthProvidersResource])
+@injectable(() => [PublicAuthProviderAccess])
 export class AuthProviderService {
   readonly requestAuthProvider: IExecutor<RequestedProvider>;
 
   private readonly serviceDescriptionLinker: IServiceDescriptionLink[]; // TODO: probably should be replaced by PlaceholderContainer
 
-  constructor(private readonly authProvidersResource: AuthProvidersResource) {
+  constructor(private readonly providers: PublicAuthProviderAccess) {
     this.requestAuthProvider = new Executor();
     this.serviceDescriptionLinker = [];
   }
@@ -66,7 +67,7 @@ export class AuthProviderService {
   }
 
   async processCredentials(providerId: string, credentials: IAuthCredentials): Promise<IAuthCredentials> {
-    const provider = await this.authProvidersResource.load(providerId);
+    const provider = (await this.providers.read()).find(provider => provider.id === providerId);
 
     if (!provider) {
       return credentials;

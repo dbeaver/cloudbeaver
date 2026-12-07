@@ -11,7 +11,7 @@
       "path": "../../common-react/@dbeaver/ui-kit"
     },
     {
-      "path": "../../common-typescript/@dbeaver/js-helpers"
+      "path": "../core-app"
     },
     {
       "path": "../core-blocks"
@@ -47,6 +47,9 @@
       "path": "../core-resource"
     },
     {
+      "path": "../core-root"
+    },
+    {
       "path": "../core-sdk"
     },
     {
@@ -71,14 +74,6 @@
       "path": "../plugin-navigation-tree"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["**/node_modules", "lib/**/*"]
 }

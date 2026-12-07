@@ -1,26 +1,24 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 
-import { Loader, Placeholder } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
+import { Loader, Placeholder, type PlaceholderContainer } from '@cloudbeaver/core-blocks';
 
-import { AppScreenService } from './AppScreenService.js';
-import { Main } from './Main.js';
+interface Props {
+  placeholder: PlaceholderContainer;
+  mainSlot: ReactNode;
+}
 
-export const AppScreen = memo(function AppScreen() {
-  const appScreenService = useService(AppScreenService);
+export const AppScreen = memo(function AppScreen({ placeholder, mainSlot }: Props) {
   return (
     <Loader suspense>
-      <Placeholder container={appScreenService.placeholder} />
-      <Loader suspense>
-        <Main />
-      </Loader>
+      <Placeholder container={placeholder} />
+      <Loader suspense>{mainSlot}</Loader>
     </Loader>
   );
 });

@@ -59,7 +59,7 @@ export class PluginBootstrap extends Bootstrap {
 
   private addMultiTabSupportNotification() {
     const displayErrorMessage = () => {
-      if (this.errorNotification) {
+      if (!this.screenService.routerService.active || this.errorNotification) {
         return;
       }
 

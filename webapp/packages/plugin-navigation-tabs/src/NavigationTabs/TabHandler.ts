@@ -32,6 +32,7 @@ export type TabRestoreEvent<T = any> = (tab: ITab<T>) => Promise<boolean> | bool
 
 export interface TabHandlerOptions<TState = any> {
   key: string;
+  draftObservation?: 'explicit';
   getTabComponent: () => TabHandlerTabComponent<TState>;
   getPanelComponent: () => TabHandlerPanelComponent<TState>;
   onSelect?: TabHandlerEvent<TState>;
@@ -45,6 +46,7 @@ export interface TabHandlerOptions<TState = any> {
 
 export class TabHandler<TState = any> {
   key: string;
+  readonly draftObservation?: TabHandlerOptions<TState>['draftObservation'];
   getTabComponent: () => TabHandlerTabComponent<TState>;
   getPanelComponent: () => TabHandlerPanelComponent<TState>;
   onSelect?: TabHandlerEvent<TState>;
@@ -57,6 +59,7 @@ export class TabHandler<TState = any> {
 
   constructor(options: TabHandlerOptions<TState>) {
     this.key = options.key;
+    this.draftObservation = options.draftObservation;
     this.getTabComponent = options.getTabComponent;
     this.getPanelComponent = options.getPanelComponent;
     this.onSelect = options.onSelect;

@@ -59,6 +59,9 @@
       "path": "../core-resource"
     },
     {
+      "path": "../core-root"
+    },
+    {
       "path": "../core-settings"
     },
     {
@@ -74,14 +77,6 @@
       "path": "../plugin-data-grid"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["**/node_modules", "lib/**/*"]
 }

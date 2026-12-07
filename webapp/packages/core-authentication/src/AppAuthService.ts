@@ -5,44 +5,92 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type IExecutor } from '@cloudbeaver/core-executor';
-import { type CachedDataResourceKey, CachedResource, getCachedDataResourceLoaderState } from '@cloudbeaver/core-resource';
-import { ServerConfigResource } from '@cloudbeaver/core-root';
+import type { CachedResource, ResourceKey } from '@cloudbeaver/core-resource';
+import type { ServerConfigResource } from '@cloudbeaver/core-root';
 import type { ILoadableState } from '@cloudbeaver/core-utils';
 
-import { UserInfoResource } from './UserInfoResource.js';
+import type { UserInfoResource } from './UserInfoResource.js';
 
-@injectable(() => [ServerConfigResource, UserInfoResource])
 export class AppAuthService {
   get authenticated(): boolean {
     return this.serverConfigResource.configurationMode || this.userInfoResource.hasAccess();
   }
 
   get loaders(): ILoadableState[] {
-    return [
-      getCachedDataResourceLoaderState(this.userInfoResource, () => undefined),
-      getCachedDataResourceLoaderState(this.serverConfigResource, () => undefined),
-    ];
+    return [this.userInfoResource.loader(), this.serverConfigResource.loaderState()];
   }
 
   readonly auth: IExecutor<boolean>;
+
+  private registered = false;
+  private readonly lifetime: { current: AppAuthService | undefined } = { current: this };
+  private readonly releaseRequirements: Array<() => void> = [];
+
+  private readonly onUserDataUpdate = (): void => {
+    const sessionCurrent = this.userInfoResource.captureSessionAdmission();
+    const current = () => this.lifetime.current === this && sessionCurrent();
+
+    if (current()) {
+      void this.readAndPublishAuth(current).catch(error => {
+        if (current()) {
+          console.error(error);
+        }
+      });
+    }
+  };
 
   constructor(
     private readonly serverConfigResource: ServerConfigResource,
     private readonly userInfoResource: UserInfoResource,
   ) {
     this.auth = new Executor();
-    this.userInfoResource.onDataUpdate.addHandler(this.authUser.bind(this));
   }
 
-  requireAuthentication<T = CachedDataResourceKey<UserInfoResource>>(
-    resource: CachedResource<any, any, T, any, any>,
-    map?: (param: T | undefined) => T,
-  ): this {
-    resource.preloadResource(this.userInfoResource, () => {}).before(ExecutorInterrupter.interrupter(() => !this.authenticated));
+  register(): void {
+    if (this.registered || !this.lifetime.current) {
+      return;
+    }
 
-    this.userInfoResource.outdateResource<T>(resource, map as any);
+    this.registered = true;
+    this.userInfoResource.onDataUpdate.addHandler(this.onUserDataUpdate);
+  }
+
+  [Symbol.dispose](): void {
+    if (!this.lifetime.current) {
+      return;
+    }
+
+    this.lifetime.current = undefined;
+
+    if (this.registered) {
+      this.userInfoResource.onDataUpdate.removeHandler(this.onUserDataUpdate);
+    }
+
+    for (const release of this.releaseRequirements.splice(0)) {
+      release();
+    }
+  }
+
+  requireAuthentication<T = void>(resource: CachedResource<any, any, T, any, any>, map?: (param: T | undefined) => T): this {
+    const lifetime = this.lifetime;
+    resource
+      .before(async () => {
+        await lifetime.current?.userInfoResource.load();
+      })
+      .before(ExecutorInterrupter.interrupter<ResourceKey<T>>(() => !lifetime.current?.authenticated));
+
+    if (lifetime.current) {
+      const updates = this.userInfoResource.onDataOutdated;
+      const invalidate = () => {
+        if (lifetime.current) {
+          resource.markOutdated(map?.(undefined));
+        }
+      };
+
+      this.releaseRequirements.push(() => updates.removeHandler(invalidate));
+      updates.addHandler(invalidate);
+    }
 
     return this;
   }
@@ -59,11 +107,18 @@ export class AppAuthService {
     return !this.serverConfigResource.configurationMode && !this.userInfoResource.hasAccess();
   }
 
-  async authUser(): Promise<boolean> {
+  authUser(): Promise<boolean> {
+    return this.readAndPublishAuth();
+  }
+
+  private async readAndPublishAuth(isCurrent: () => boolean = () => true): Promise<boolean> {
     const userInfo = await this.userInfoResource.load();
 
     const state = userInfo !== null;
-    await this.auth.execute(state);
+
+    if (isCurrent()) {
+      await this.auth.execute(state);
+    }
 
     return state;
   }

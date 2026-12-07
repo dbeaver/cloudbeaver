@@ -39,7 +39,7 @@ import { MENU_APP_ACTIONS } from '@cloudbeaver/plugin-top-app-bar';
 
 import { ACTION_SQL_EDITOR_NEW } from './ACTION_SQL_EDITOR_NEW.js';
 import { ACTION_SQL_EDITOR_OPEN } from './ACTION_SQL_EDITOR_OPEN.js';
-import { DATA_CONTEXT_SQL_EDITOR_TAB } from './DATA_CONTEXT_SQL_EDITOR_TAB.js';
+import { DATA_CONTEXT_SQL_EDITOR_TAB, DATA_CONTEXT_SQL_EDITOR_TAB_DATASOURCE } from './DATA_CONTEXT_SQL_EDITOR_TAB.js';
 import { isSessionActionOpenSQLEditor } from './sessionActionOpenSQLEditor.js';
 import { SQL_EDITOR_SOURCE_ACTION } from './SQL_EDITOR_SOURCE_ACTION.js';
 import { SqlEditorNavigatorService } from './SqlEditorNavigatorService.js';
@@ -131,7 +131,11 @@ export class SqlEditorBootstrap extends Bootstrap {
               return false;
             }
 
-            const dataSource = this.sqlDataSourceService.get(editorState.editorId);
+            context.get(DATA_CONTEXT_SQL_EDITOR_TAB_DATASOURCE);
+
+            const dataSource = context.has(DATA_CONTEXT_SQL_EDITOR_TAB_DATASOURCE)
+              ? this.sqlDataSourceService.getDataSourceSnapshot(editorState.editorId)
+              : this.sqlDataSourceService.get(editorState.editorId);
 
             return dataSource?.hasFeature(ESqlDataSourceFeatures.setName) ?? false;
           }

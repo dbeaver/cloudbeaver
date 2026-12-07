@@ -8,9 +8,9 @@
 import { observer } from 'mobx-react-lite';
 import { useEffect } from 'react';
 
-import { SContext, type StyleRegistry, TextPlaceholder, useResource, useTranslate } from '@cloudbeaver/core-blocks';
+import { Button, Loader, SContext, type StyleRegistry, TextPlaceholder, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { NavNodeManagerService, NavTreeResource } from '@cloudbeaver/core-navigation-tree';
+import { NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
 import {
   type ITabData,
   TabList,
@@ -24,7 +24,7 @@ import {
 } from '@cloudbeaver/core-ui';
 import { MetadataMap } from '@cloudbeaver/core-utils';
 import type { ITab } from '@cloudbeaver/plugin-navigation-tabs';
-import { NavNodeViewService } from '@cloudbeaver/plugin-navigation-tree';
+import { NavNodeViewService, useNavigationNodes, useScopedChildren } from '@cloudbeaver/plugin-navigation-tree';
 
 import type { IObjectViewerTabState } from '../IObjectViewerTabState.js';
 import { FolderPanelRenderer } from './FolderPanelRenderer.js';
@@ -87,15 +87,17 @@ export const ObjectFolders = observer<IProps>(function ObjectFolders({ tab }) {
   const nodeId = tab.handlerState.objectId;
   const parentId = tab.handlerState.parentId;
   const parents = tab.handlerState.parents;
-  let folderId = tab.handlerState.folderId;
+  const selectedFolder = tab.handlerState.folderId;
+  const { children, listing, view, loader } = useScopedChildren(nodeId);
+  const { getNode } = useNavigationNodes();
+  const folders = navNodeViewService.getFolders(nodeId, children, getNode) ?? [];
+  const membershipKnown = view?.complete && view.generation !== null && !view.stale && !view.waiting && !view.failure;
+  const replacement = membershipKnown && !folders.includes(selectedFolder) ? folders[0] : undefined;
+  const folderId = replacement ?? selectedFolder;
+  const hasMore = view?.complete === false;
 
-  const children = useResource(ObjectFolders, NavTreeResource, nodeId);
-
-  const folders = navNodeViewService.getFolders(nodeId, children.data) || [];
-  const wrongFolder = !folders.includes(folderId) && folders.length > 0 && children.isLoaded() && !children.isLoading() && !children.isOutdated();
-
-  if (wrongFolder) {
-    folderId = folders[0]!;
+  function loadMore() {
+    void listing?.loadMore().catch(() => {});
   }
 
   function openFolder(tabData: ITabData) {
@@ -107,29 +109,40 @@ export const ObjectFolders = observer<IProps>(function ObjectFolders({ tab }) {
   }
 
   useEffect(() => {
-    if (wrongFolder) {
-      navNodeManagerService.navToNode(nodeId, parentId, folderId);
+    if (replacement && listing?.view === view && tab.handlerState.folderId === selectedFolder && tab.handlerState.objectId === nodeId) {
+      void navNodeManagerService.navToNode(nodeId, parentId, replacement);
     }
-  });
+  }, [listing, navNodeManagerService, nodeId, parentId, replacement, selectedFolder, tab, view]);
 
-  return folders.length > 0 ? (
-    <TabsState currentTabId={folderId} orientation="vertical" localState={innerTabState} lazy onChange={openFolder}>
-      <SContext registry={objectFoldersRegistry}>
-        <div className="theme-border-color-background tw:border-r tw:border-t">
-          <TabList aria-label="Object folders" className="tw:border-none!" vertical>
+  const more = hasMore && (
+    <Button disabled={view.waiting || view.stale || !!view.failure} onClick={loadMore}>
+      {translate('ui_load_more')}
+    </Button>
+  );
+
+  return (
+    <Loader loader={false} state={loader}>
+      {folders.length > 0 ? (
+        <TabsState currentTabId={folderId} orientation="vertical" localState={innerTabState} lazy onChange={openFolder}>
+          <SContext registry={objectFoldersRegistry}>
+            <div className="theme-border-color-background tw:border-r tw:border-t">
+              <TabList aria-label="Object folders" className="tw:border-none!" vertical>
+                {folders.map(folderId => (
+                  <FolderTabRenderer key={folderId} nodeId={nodeId} folderId={folderId} parents={parents} />
+                ))}
+              </TabList>
+              {more}
+            </div>
             {folders.map(folderId => (
-              <FolderTabRenderer key={folderId} nodeId={nodeId} folderId={folderId} parents={parents} />
+              <TabPanel key={folderId} className="theme-background-surface" tabId={folderId}>
+                <FolderPanelRenderer key={folderId} nodeId={nodeId} folderId={folderId} parents={parents} />
+              </TabPanel>
             ))}
-          </TabList>
-        </div>
-        {folders.map(folderId => (
-          <TabPanel key={folderId} className="theme-background-surface" tabId={folderId}>
-            <FolderPanelRenderer key={folderId} nodeId={nodeId} folderId={folderId} parents={parents} />
-          </TabPanel>
-        ))}
-      </SContext>
-    </TabsState>
-  ) : (
-    <TextPlaceholder>{translate('plugin_object_viewer_table_no_items')}</TextPlaceholder>
+          </SContext>
+        </TabsState>
+      ) : (
+        more || <TextPlaceholder>{translate('plugin_object_viewer_table_no_items')}</TextPlaceholder>
+      )}
+    </Loader>
   );
 });

@@ -14,7 +14,13 @@ import type { ITask } from '@cloudbeaver/core-executor';
 import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
 import { GraphQLService, type SqlExecutionPlan } from '@cloudbeaver/core-sdk';
 import { MetadataMap, uuid } from '@cloudbeaver/core-utils';
-import { type ISqlEditorTabState, SqlDataSourceService } from '@cloudbeaver/plugin-sql-editor';
+import {
+  type ISqlEditorResultTab,
+  type ISqlEditorTabState,
+  mutateSqlResultTabs,
+  SqlDataSourceService,
+  type SqlResultTabMutation,
+} from '@cloudbeaver/plugin-sql-editor';
 
 import type { IExecutionPlanTab } from './IExecutionPlanTab.js';
 
@@ -50,7 +56,80 @@ export class SqlExecutionPlanService {
     return this.data.has(tabId);
   }
 
-  async executeExecutionPlan(editorState: ISqlEditorTabState, query: string): Promise<void> {
+  async executeExecutionPlan(editorState: ISqlEditorTabState, query: string, mutate?: SqlResultTabMutation): Promise<void> {
+    let execution: ReturnType<SqlExecutionPlanService['startExecutionPlan']>;
+
+    mutateSqlResultTabs(editorState, mutate, current => {
+      execution = this.startExecutionPlan(current, query);
+    });
+
+    if (!execution) {
+      return;
+    }
+
+    const { row, task } = execution;
+    const tabId = row.id;
+
+    try {
+      const executionPlan = await task;
+      let published = false;
+
+      mutateSqlResultTabs(editorState, mutate, current => {
+        const data = this.data.get(tabId);
+
+        if (data?.task === task && current.tabs.includes(row)) {
+          this.data.set(tabId, { ...data, executionPlan });
+          published = true;
+        }
+      });
+
+      if (!published && this.data.get(tabId)?.task === task) {
+        this.data.delete(tabId);
+      }
+    } catch (exception: any) {
+      const cancelled = task.cancelled;
+      const message = cancelled ? 'Execution plan process has been canceled' : undefined;
+      this.notificationService.logException(exception, 'Execution plan Error', message);
+
+      try {
+        mutateSqlResultTabs(editorState, mutate, current => {
+          const index = current.tabs.indexOf(row);
+
+          if (index !== -1 && this.data.get(tabId)?.task === task) {
+            current.tabs.splice(index, 1);
+            this.removeTask(tabId, task);
+            current.currentTabId = current.tabs[0]?.id ?? '';
+          }
+        });
+      } finally {
+        this.removeTask(tabId, task);
+      }
+
+      if (!cancelled) {
+        throw exception;
+      }
+    }
+  }
+
+  removeExecutionPlanTab(state: ISqlEditorTabState, tabId: string): void {
+    const data = this.data.get(tabId);
+
+    if (data) {
+      this.removeTask(tabId, data.task);
+    }
+  }
+
+  private removeTask(tabId: string, task: ITask<SqlExecutionPlan>): void {
+    if (this.data.get(tabId)?.task === task) {
+      task.cancel();
+
+      if (this.data.get(tabId)?.task === task) {
+        this.data.delete(tabId);
+      }
+    }
+  }
+
+  private startExecutionPlan(editorState: ISqlEditorTabState, query: string) {
     const dataSource = this.sqlDataSourceService.get(editorState.editorId);
     const contextInfo = dataSource?.executionContext;
 
@@ -73,80 +152,31 @@ export class SqlExecutionPlanService {
       return taskInfo;
     });
 
-    const task = executionContext.run(
-      async () => {
-        const info = await this.asyncTaskInfoService.run(asyncTask);
-        const { result } = await this.graphQLService.sdk.getSqlExecutionPlanResult({ taskId: info.id });
-
-        return result;
-      },
-      () => this.asyncTaskInfoService.cancel(asyncTask.id),
-      () => this.asyncTaskInfoService.remove(asyncTask.id),
-    );
-
-    const tabId = this.createExecutionPlanTab(editorState, query, task);
-    editorState.currentTabId = tabId;
+    let task: ITask<SqlExecutionPlan>;
 
     try {
-      const executionPlan = await task;
+      task = executionContext.run(
+        async () => {
+          const info = await this.asyncTaskInfoService.run(asyncTask);
+          const { result } = await this.graphQLService.sdk.getSqlExecutionPlanResult({ taskId: info.id });
 
-      const tab = editorState.tabs.find(tab => tab.id === tabId);
-
-      if (!tab) {
-        // tab can be closed before we get result
-        return;
-      }
-
-      const data = this.data.get(tabId);
-
-      if (data) {
-        this.data.set(tabId, { ...data, executionPlan });
-      }
-    } catch (exception: any) {
-      const cancelled = task.cancelled;
-      const message = cancelled ? 'Execution plan process has been canceled' : undefined;
-      this.notificationService.logException(exception, 'Execution plan Error', message);
-      this.removeTab(editorState, tabId);
-
-      if (!cancelled) {
-        throw exception;
-      }
+          return result;
+        },
+        () => this.asyncTaskInfoService.cancel(asyncTask.id),
+        () => this.asyncTaskInfoService.remove(asyncTask.id),
+      );
+    } catch (error) {
+      this.asyncTaskInfoService.releaseSettled(asyncTask);
+      throw error;
     }
+
+    const row = this.createExecutionPlanTab(editorState, query, task);
+    editorState.currentTabId = row.id;
+
+    return { row, task };
   }
 
-  removeExecutionPlanTab(state: ISqlEditorTabState, tabId: string): void {
-    const data = this.data.get(tabId);
-
-    if (data) {
-      data.task.cancel();
-    }
-
-    this.data.delete(tabId);
-  }
-
-  private removeTab(state: ISqlEditorTabState, tabId: string) {
-    const tab = state.tabs.find(tab => tab.id === tabId);
-
-    if (tab) {
-      state.tabs.splice(state.tabs.indexOf(tab), 1);
-    }
-
-    this.removeExecutionPlanTab(state, tabId);
-
-    if (state.tabs.length > 0) {
-      state.currentTabId = state.tabs[0]!.id;
-    } else {
-      state.currentTabId = '';
-    }
-  }
-
-  private createExecutionPlanTab(state: ISqlEditorTabState, query: string, task: ITask<SqlExecutionPlan>): string {
-    const dataSource = this.sqlDataSourceService.get(state.editorId);
-
-    if (!dataSource) {
-      throw new Error('SQL Data Source is not provided');
-    }
-
+  private createExecutionPlanTab(state: ISqlEditorTabState, query: string, task: ITask<SqlExecutionPlan>): ISqlEditorResultTab {
     const id = uuid();
     const order = Math.max(0, ...state.tabs.map(tab => tab.order + 1));
     const editorTabs = [...this.data.values()].filter(data => data.editorId === state.editorId);
@@ -175,6 +205,6 @@ export class SqlExecutionPlanService {
       order,
     });
 
-    return id;
+    return state.tabs.find(row => row.id === id)!;
   }
 }

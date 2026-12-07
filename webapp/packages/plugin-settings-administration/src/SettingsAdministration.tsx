@@ -15,36 +15,71 @@ import {
   AdministrationPageTitle,
   type AdministrationItemContentProps,
 } from '@cloudbeaver/core-administration';
-import { Button, Form, useForm, useTranslate, getComputed, TextPlaceholder } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { Button, Form, Loader, useForm, useTranslate, getComputed, TextPlaceholder } from '@cloudbeaver/core-blocks';
+import type { NotificationService } from '@cloudbeaver/core-events';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
-import { Settings } from '@cloudbeaver/plugin-settings-panel';
+import { ProductSettingsSource } from '@cloudbeaver/core-root';
+import { BoundSettings, type ISettingsCatalogBinding } from '@cloudbeaver/plugin-settings-panel';
 import { TabList, TabsState, type ITabData } from '@cloudbeaver/core-ui';
-import { SettingsAdministrationService } from './SettingsAdministrationService.js';
-import { useState } from 'react';
-import { SettingsResolverService } from '@cloudbeaver/core-settings';
+import type { SettingsAdministrationService } from './SettingsAdministrationService.js';
+import { useState, useSyncExternalStore } from 'react';
+import type { ISettingsResolverSource } from '@cloudbeaver/core-settings';
+import { LoadingError } from '@cloudbeaver/core-utils';
 
-export const SettingsAdministration = observer<AdministrationItemContentProps>(function SettingsAdministration({ configurationWizard }) {
-  const settingsResolverService = useService(SettingsResolverService);
-  const settingsAdministrationService = useService(SettingsAdministrationService);
-  const notificationService = useService(NotificationService);
+interface SettingsAdministrationProps extends AdministrationItemContentProps {
+  settingsResolver: ISettingsResolverSource;
+  settingsCatalog: ISettingsCatalogBinding;
+  settingsAdministrationService: Pick<SettingsAdministrationService, 'subscribe' | 'getSnapshot' | 'tabsContainer' | 'captureRetry'>;
+  notificationService: Pick<NotificationService, 'logSuccess' | 'logException'>;
+}
+
+export const SettingsAdministration = observer<SettingsAdministrationProps>(function SettingsAdministration({
+  configurationWizard,
+  settingsResolver,
+  settingsCatalog,
+  settingsAdministrationService,
+  notificationService,
+}) {
   const [tabId, setTabId] = useState<string | null>(null);
   const translate = useTranslate();
   const tabInfo = getComputed(() => (tabId ? settingsAdministrationService.tabsContainer.getTabInfo(tabId) : null));
-  const settingsSource = tabInfo?.options?.source;
+  const { page, failure } = useSyncExternalStore(
+    settingsAdministrationService.subscribe,
+    settingsAdministrationService.getSnapshot,
+    settingsAdministrationService.getSnapshot,
+  );
+
+  const selected = tabInfo ? page?.sources.get(tabInfo.key) : undefined;
+  const settingsSource = selected?.source;
   const accessor = tabInfo?.options?.accessor;
   const changed = settingsSource?.isEdited() || false;
 
+  function canWriteSettings(): boolean {
+    return !(settingsSource instanceof ProductSettingsSource) || !settingsSource.isReadOnly();
+  }
+
+  function canSaveSettings(): boolean {
+    return !(settingsSource instanceof ProductSettingsSource) || settingsSource.canSave;
+  }
+
   async function handleSave() {
-    if (configurationWizard || !changed) {
+    if (configurationWizard || !changed || !page?.current || page.saving || !canSaveSettings()) {
       return;
     }
 
     try {
       await settingsSource?.save();
+
+      if (!page.current || selected?.source.isEdited()) {
+        return;
+      }
+
       notificationService.logSuccess({ title: translate('plugin_settings_administration_settings_save_success') });
     } catch (error: any) {
+      if (!page.current) {
+        return;
+      }
+
       notificationService.logException(error, 'plugin_settings_administration_settings_save_fail');
     }
   }
@@ -56,11 +91,27 @@ export const SettingsAdministration = observer<AdministrationItemContentProps>(f
   });
 
   function handleReset() {
-    settingsSource?.clear();
+    if (page?.current && !page.saving) {
+      if (selected?.discard) {
+        selected.discard();
+      } else {
+        settingsSource?.clear();
+      }
+    }
+  }
+
+  function canRestoreDefaults(): boolean {
+    return page?.current === true && !page.saving && canWriteSettings() && settingsSource?.isOverrideDefaults?.() !== false;
   }
 
   function handleRestoreDefaults() {
-    settingsSource?.restoreDefaults?.();
+    if (canRestoreDefaults()) {
+      if (selected?.restoreDefaults) {
+        selected.restoreDefaults();
+      } else {
+        settingsSource?.restoreDefaults?.();
+      }
+    }
   }
 
   function handleTabChange(tab: ITabData<void>) {
@@ -68,6 +119,18 @@ export const SettingsAdministration = observer<AdministrationItemContentProps>(f
   }
 
   const hideSingleTab = settingsAdministrationService.tabsContainer.getDisplayed().length === 1;
+
+  if (failure) {
+    throw failure;
+  }
+
+  if (page && !page.current) {
+    throw new LoadingError(settingsAdministrationService.captureRetry(configurationWizard, page), 'Application is unable to load resource');
+  }
+
+  if (!page) {
+    return <Loader />;
+  }
 
   return (
     <AdministrationPageLayout>
@@ -77,20 +140,20 @@ export const SettingsAdministration = observer<AdministrationItemContentProps>(f
             actionsSlot={
               <>
                 {settingsSource?.restoreDefaults && (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={settingsSource.isOverrideDefaults?.() === false}
-                    onClick={handleRestoreDefaults}
-                  >
+                  <Button type="button" variant="secondary" disabled={!canRestoreDefaults()} onClick={handleRestoreDefaults}>
                     {translate('plugin_user_profile_settings_restore_defaults')}
                   </Button>
                 )}
-                <Button type="button" variant="secondary" disabled={!changed} onClick={handleReset}>
+                <Button type="button" variant="secondary" disabled={!changed || !page?.current || page.saving} onClick={handleReset}>
                   {translate('ui_processing_cancel')}
                 </Button>
                 {!configurationWizard && (
-                  <Button type="button" variant="primary" disabled={!changed} onClick={() => form.submit()}>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    disabled={!changed || !page?.current || page.saving || !canSaveSettings()}
+                    onClick={() => form.submit()}
+                  >
                     {translate('ui_processing_save')}
                   </Button>
                 )}
@@ -106,7 +169,11 @@ export const SettingsAdministration = observer<AdministrationItemContentProps>(f
           </AdministrationPageNavigation>
           <AdministrationPageContent>
             {settingsSource ? (
-              <Settings resolver={settingsResolverService} source={settingsSource} accessor={accessor} />
+              <BoundSettings
+                resolver={selected?.resolver ?? settingsResolver}
+                source={settingsSource}
+                catalog={{ binding: settingsCatalog, accessor }}
+              />
             ) : (
               <TextPlaceholder>{translate('plugin_settings_administration_no_settings')}</TextPlaceholder>
             )}

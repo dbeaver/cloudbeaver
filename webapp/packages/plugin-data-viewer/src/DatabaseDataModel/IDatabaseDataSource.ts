@@ -6,12 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 import { createService, type IServiceProvider, type SingleServiceType } from '@cloudbeaver/core-di';
-import type { IExecutor, ISyncExecutor } from '@cloudbeaver/core-executor';
+import type { IExecutor, ISyncExecutor, ITask } from '@cloudbeaver/core-executor';
 import { type TLocalizationToken } from '@cloudbeaver/core-localization';
 import type { ResultDataFormat } from '@cloudbeaver/core-sdk';
 
 import type { IDatabasePersistedStateStore } from './IDatabasePersistedStateStore.js';
-import type { IDatabaseDataActions } from './IDatabaseDataActions.js';
+import type { IDatabaseDataActions, IResultActionLifetimes } from './IDatabaseDataActions.js';
 import type { IDatabaseDataResult } from './IDatabaseDataResult.js';
 
 export enum DatabaseDataSourceOperation {
@@ -71,6 +71,18 @@ export type GetDatabaseDataSourceOptions<TSource extends IDatabaseDataSource<any
 export type GetDatabaseDataSourceResult<TSource extends IDatabaseDataSource<any, any>> =
   TSource extends IDatabaseDataSource<any, infer TResult> ? TResult : never;
 
+export interface IDatabaseTaskStatus {
+  readonly task: ITask<unknown> | null;
+  readonly canCancel: boolean;
+  readonly cancelled: boolean;
+}
+
+export interface IDatabaseTaskStatusObservation {
+  readonly getSnapshot: () => IDatabaseTaskStatus;
+  readonly getLoading?: () => boolean | undefined;
+  readonly subscribe: (listener: () => void) => () => void;
+}
+
 export interface IDatabaseDataSource<TOptions = unknown, TResult extends IDatabaseDataResult = IDatabaseDataResult> {
   readonly access: DatabaseDataAccessMode;
   readonly dataFormat: ResultDataFormat;
@@ -78,6 +90,7 @@ export interface IDatabaseDataSource<TOptions = unknown, TResult extends IDataba
   /** Indicates whether database supports filtering and sorting via constraints */
   readonly constraintsAvailable: boolean;
   readonly actions: IDatabaseDataActions<TOptions, TResult>;
+  readonly resultActionLifetimes?: IResultActionLifetimes;
   readonly results: TResult[];
   readonly offset: number;
   readonly count: number;
@@ -89,6 +102,7 @@ export interface IDatabaseDataSource<TOptions = unknown, TResult extends IDataba
   readonly error: Error | null;
   readonly canCancel: boolean;
   readonly cancelled: boolean;
+  readonly taskStatusObservation?: IDatabaseTaskStatusObservation;
   readonly serviceProvider: IServiceProvider;
   readonly onOperation: IExecutor<IDatabaseDataSourceOperationEvent>;
   readonly onResultsUpdate: ISyncExecutor<TResult[]>;
@@ -96,6 +110,7 @@ export interface IDatabaseDataSource<TOptions = unknown, TResult extends IDataba
   isError: () => boolean;
   isOutdated: () => boolean;
   isLoadable: () => boolean;
+  getLoadabilityForLoading?: (loading: boolean) => boolean | undefined;
   isReadonly: (resultIndex: number) => boolean;
   isDataAvailable: (offset: number, count: number) => boolean;
   isLoading: () => boolean;

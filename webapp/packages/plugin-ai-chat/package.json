@@ -49,6 +49,8 @@
     "@cloudbeaver/plugin-top-app-bar": "workspace:*",
     "@dbeaver/js-helpers": "workspace:*",
     "@dbeaver/ui-kit": "workspace:*",
+    "@effect/atom-react": "4.1.4",
+    "effect": "4.1.4",
     "marked": "^18",
     "mobx": "^6",
     "mobx-react-lite": "^4",
@@ -56,6 +58,7 @@
     "react-dom": "^19",
     "react-markdown": "^10",
     "remark-gfm": "^4",
+    "scheduler": "^0.28",
     "tslib": "^2"
   },
   "devDependencies": {
@@ -63,6 +66,7 @@
     "@cloudbeaver/tsconfig": "workspace:*",
     "@dbeaver/cli": "workspace:*",
     "@types/react": "^19",
+    "@types/scheduler": "^0",
     "rimraf": "^6",
     "typescript": "^5",
     "typescript-plugin-css-modules": "^5"

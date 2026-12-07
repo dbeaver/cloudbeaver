@@ -10,6 +10,7 @@ import { makeObservable, observable } from 'mobx';
 import type { ITab } from '@cloudbeaver/plugin-navigation-tabs';
 
 import type { IObjectViewerTabState } from '../IObjectViewerTabState.js';
+import { mutateStandaloneObjectPageTab, type ObjectPageTabMutation } from './ObjectPageTabMutation.js';
 
 export interface ObjectPageTabProps<T = unknown> {
   tab: ITab<IObjectViewerTabState>;
@@ -55,7 +56,10 @@ export class ObjectPage<T = unknown> {
   onUnload?: ObjectPageCallback<T>;
   onRestore?: ObjectPageRestoreCallback<T>;
 
-  constructor(options: ObjectPageOptions<T>) {
+  constructor(
+    options: ObjectPageOptions<T>,
+    private readonly mutateTab: ObjectPageTabMutation = mutateStandaloneObjectPageTab,
+  ) {
     this.key = options.key;
     this.priority = options.priority;
     this.order = options.order;
@@ -77,6 +81,19 @@ export class ObjectPage<T = unknown> {
   }
 
   setState(tab: ITab<IObjectViewerTabState>, state: T): void {
-    tab.handlerState.pagesState[this.key] = state;
+    this.mutateTab(tab, current => {
+      current.handlerState.pagesState[this.key] = state;
+    });
+  }
+
+  updateState(tab: ITab<IObjectViewerTabState>, update: (state: T | undefined) => T): boolean {
+    return this.mutateTab(tab, current => {
+      const state = this.getState(current);
+      const nextState = update(state);
+
+      if (nextState !== state) {
+        current.handlerState.pagesState[this.key] = nextState;
+      }
+    });
   }
 }

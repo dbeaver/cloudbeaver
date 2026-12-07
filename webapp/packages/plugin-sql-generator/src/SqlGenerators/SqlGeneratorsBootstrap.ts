@@ -7,24 +7,23 @@
  */
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { DATA_CONTEXT_NAV_NODE, NavNodeInfoResource, type NavNode } from '@cloudbeaver/core-navigation-tree';
-import { getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
+import { DATA_CONTEXT_NAV_NODE, NavTreeResource, type NavNode } from '@cloudbeaver/core-navigation-tree';
 import { MenuBaseItem, MenuService } from '@cloudbeaver/core-view';
 import { DATA_CONTEXT_ELEMENTS_TREE } from '@cloudbeaver/plugin-navigation-tree';
 
-import { SqlGeneratorsResource } from './SqlGeneratorsResource.js';
+import { SqlGeneratorCatalog } from './SqlGeneratorCatalog.js';
 import { getSqlGenerationActions } from './getSqlGenerationActions.js';
 import { MENU_SQL_GENERATORS } from './MENU_SQL_GENERATORS.js';
 import { getSqlGenerationNodes, isSqlGenerationNode } from './sqlGenerationSelection.js';
 import { SqlGenerationService } from './SqlGenerationService.js';
 
-@injectable(() => [SqlGeneratorsResource, SqlGenerationService, MenuService, NavNodeInfoResource])
+@injectable(() => [SqlGeneratorCatalog, SqlGenerationService, MenuService, NavTreeResource])
 export class SqlGeneratorsBootstrap extends Bootstrap {
   constructor(
-    private readonly sqlGeneratorsResource: SqlGeneratorsResource,
+    private readonly sqlGeneratorCatalog: SqlGeneratorCatalog,
     private readonly sqlGenerationService: SqlGenerationService,
     private readonly menuService: MenuService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
+    private readonly navTreeResource: NavTreeResource,
   ) {
     super();
   }
@@ -34,11 +33,7 @@ export class SqlGeneratorsBootstrap extends Bootstrap {
       id: 'node-sql-generators',
       menus: [MENU_SQL_GENERATORS],
       contexts: [DATA_CONTEXT_NAV_NODE],
-      getLoader: context =>
-        getCachedMapResourceLoaderState(this.sqlGeneratorsResource, () => {
-          const nodes = this.getNodes(context);
-          return nodes.length > 0 ? { nodeIds: nodes.map(node => node.uri) } : null;
-        }),
+      getLoader: context => this.sqlGeneratorCatalog.menuLoader(this.getNodes(context).map(node => node.uri)),
     });
 
     this.menuService.addCreator({
@@ -53,7 +48,7 @@ export class SqlGeneratorsBootstrap extends Bootstrap {
       contexts: [DATA_CONTEXT_NAV_NODE],
       getItems: (context, items) => {
         const nodes = this.getNodes(context);
-        const generators = this.sqlGeneratorsResource.get({ nodeIds: nodes.map(node => node.uri) }) ?? [];
+        const generators = this.sqlGeneratorCatalog.get(nodes.map(node => node.uri));
         const actions = getSqlGenerationActions(nodes, generators);
 
         return [
@@ -81,6 +76,6 @@ export class SqlGeneratorsBootstrap extends Bootstrap {
     // Node menus do not always expose DATA_CONTEXT_NAV_NODES.
     const tree = context.get(DATA_CONTEXT_ELEMENTS_TREE);
 
-    return getSqlGenerationNodes(node, tree?.getSelected().map(id => this.navNodeInfoResource.get(id)) ?? []).filter(isSqlGenerationNode);
+    return getSqlGenerationNodes(node, tree?.getSelected().map(this.navTreeResource.getNode) ?? []).filter(isSqlGenerationNode);
   }
 }

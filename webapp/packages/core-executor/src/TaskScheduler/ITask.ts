@@ -1,13 +1,26 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 
+export interface ITaskCancellationObservation {
+  readonly getSnapshot: () => boolean;
+  readonly subscribe: (listener: () => void) => () => void;
+}
+
+export interface ITaskStatusObservation {
+  readonly getCancellable: () => boolean;
+  readonly getCancelled: () => boolean;
+  readonly subscribe: (listener: () => void) => () => void;
+}
+
 export interface ITask<TValue> extends Promise<TValue> {
   readonly cancelled: boolean;
+  readonly cancellationObservation?: ITaskCancellationObservation;
+  readonly statusObservation?: ITaskStatusObservation;
   readonly executing: boolean;
   readonly cancellable: boolean;
   readonly run: () => this;

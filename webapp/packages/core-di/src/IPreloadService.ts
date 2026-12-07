@@ -9,8 +9,9 @@
 import { createService } from '@wroud/di';
 
 export interface IPreloadService {
-  register?(): void | Promise<void>;
-  load?(): void | Promise<void>;
+  readonly preloadId?: string;
+  register?(signal?: AbortSignal): void | Promise<void>;
+  load?(signal?: AbortSignal): void | Promise<void>;
 }
 
 export const IPreloadService = createService<IPreloadService>('IPreloadService');

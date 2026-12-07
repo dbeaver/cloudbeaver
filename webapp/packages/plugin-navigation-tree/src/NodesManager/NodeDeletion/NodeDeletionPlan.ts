@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import type { NavNode, NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
+import type { NavNode, NavTreeResource } from '@cloudbeaver/core-navigation-tree';
 import type { ProjectInfoResource } from '@cloudbeaver/core-projects';
 
 export interface INodeDeletionTarget {
@@ -42,7 +42,7 @@ export interface INodeDeletionPlanBuilder {
   addOperation(operation: INodeDeletionOperation): void;
   exclude(target: INodeDeletionExcludedTarget): void;
   validateOwnership(): void;
-  prepare(navNodeInfoResource: NavNodeInfoResource, projectInfoResource: ProjectInfoResource): Promise<INodeDeletionPlan>;
+  prepare(navTreeResource: Pick<NavTreeResource, 'readNodeAncestry'>, projectInfoResource: ProjectInfoResource): Promise<INodeDeletionPlan>;
 }
 
 export interface INodeDeletionPlan {

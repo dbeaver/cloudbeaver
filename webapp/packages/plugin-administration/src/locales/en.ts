@@ -1,4 +1,14 @@
 export default [
+  ['administration_configuration_loading', 'Loading server configuration…'],
+  ['administration_configuration_refreshing', 'Refreshing server configuration…'],
+  ['administration_configuration_saving', 'Saving server configuration…'],
+  ['administration_configuration_write_uncertain', 'The result of the previous write is unknown. It will not be repeated automatically.'],
+  [
+    'administration_configuration_partial_refresh_failed',
+    'Some changes were saved, but synchronization failed. Retry to continue without repeating saved changes.',
+  ],
+  ['administration_configuration_load_failed', 'Could not load server configuration. Any previously loaded values are still displayed.'],
+  ['administration_configuration_saved_refresh_failed', 'Configuration was saved, but refreshing it failed. Retry refreshing, not saving.'],
   ['administration_server_configuration_settings_connections', 'Connections'],
   ['administration_server_configuration_settings_ai', 'AI'],
   ['administration_server_configuration_settings_cloud', 'Cloud'],

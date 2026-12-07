@@ -5,8 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
-
 import { ActionIconButton, Container, s, TableColumnValue, TableItem, useS, useTranslate } from '@cloudbeaver/core-blocks';
 
 import classes from './DataImportFileItem.module.css';
@@ -20,7 +18,7 @@ interface Props {
   onDelete: (id: string) => void;
 }
 
-export const DataImportFileItem = observer<Props>(function DataImportFileItem({ id, name, tooltip, disabled, className, onDelete }) {
+export function DataImportFileItem({ id, name, tooltip, disabled, className, onDelete }: Props): React.JSX.Element {
   const styles = useS(classes);
   const translate = useTranslate();
 
@@ -33,4 +31,4 @@ export const DataImportFileItem = observer<Props>(function DataImportFileItem({ 
       </TableColumnValue>
     </TableItem>
   );
-});
+}

@@ -12,7 +12,7 @@ import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import type { AiConfigurationProfileInput, AiEngineConfig } from '@cloudbeaver/core-sdk';
 import { getUniqueName } from '@cloudbeaver/core-utils';
 
-import { AIEnginePropertiesResource } from '../../AIEnginePropertiesResource.js';
+import type { AIEngineDescriptorAccess } from '../../AIEngineDescriptorAccess.js';
 import { getObjectPropertiesValues } from '../../utils/getObjectPropertiesValues.js';
 import { prepareProperties } from '../../utils/prepareProperties.js';
 import type { IAIProfileFormState } from '../IAIProfileFormState.js';
@@ -29,11 +29,13 @@ const getDefaultState = (): IAIProfileOptionsState => ({
 });
 
 export class AIProfileFormPart extends FormPart<IAIProfileOptionsState, IAIProfileFormState> {
+  private engineChange?: object;
+
   constructor(
     formState: IFormState<IAIProfileFormState>,
     private readonly aiProfilesResource: AIProfilesResource,
     private readonly aiProfileCredentialsService: AIProfileCredentialsService,
-    private readonly aiEnginePropertiesResource: AIEnginePropertiesResource,
+    private readonly aiEngineDescriptorAccess: AIEngineDescriptorAccess,
   ) {
     super(formState, getDefaultState());
   }
@@ -53,7 +55,7 @@ export class AIProfileFormPart extends FormPart<IAIProfileOptionsState, IAIProfi
       return false;
     }
 
-    return this.aiEnginePropertiesResource.isOutdated(profile.engineId);
+    return !this.aiEngineDescriptorAccess.properties(profile.engineId);
   }
 
   override isLoaded(): boolean {
@@ -71,26 +73,39 @@ export class AIProfileFormPart extends FormPart<IAIProfileOptionsState, IAIProfi
       return true;
     }
 
-    return this.aiEnginePropertiesResource.isLoaded(profile.engineId);
+    return !!this.aiEngineDescriptorAccess.properties(profile.engineId);
   }
 
-  async changeEngine(engineId: string): Promise<void> {
+  async changeEngine(engineId: string): Promise<boolean> {
     if (this.formState.mode !== FormMode.Create) {
-      return;
+      return false;
     }
 
-    const propertiesInfo = await this.aiEnginePropertiesResource.load(engineId);
+    const change = (this.engineChange = {});
+    const request = this.aiEngineDescriptorAccess.capture();
+    const propertiesInfo = await request.load(engineId);
+
+    if (
+      this.engineChange !== change ||
+      !request.current() ||
+      !this.aiEngineDescriptorAccess.properties(engineId) ||
+      this.formState.mode !== FormMode.Create
+    ) {
+      return false;
+    }
 
     runInAction(() => {
       this.state.engineId = engineId;
-      this.state.properties = getObjectPropertiesValues(propertiesInfo ?? []);
+      this.state.properties = getObjectPropertiesValues([...propertiesInfo]);
       this.state.global = this.state.properties[GLOBAL_PROPERTY_ID] !== false;
       this.state.properties[GLOBAL_PROPERTY_ID] = this.state.global;
 
-      if (!this.aiProfileCredentialsService.isSupported(propertiesInfo ?? [])) {
+      if (!this.aiProfileCredentialsService.isSupported([...propertiesInfo])) {
         this.state.global = true;
       }
     });
+
+    return true;
   }
 
   protected override format(): void {
@@ -111,7 +126,7 @@ export class AIProfileFormPart extends FormPart<IAIProfileOptionsState, IAIProfi
   }
 
   protected override validate(_: IFormState<IAIProfileFormState>, contexts: IExecutionContextProvider<IFormState<IAIProfileFormState>>): void {
-    const properties = this.aiEnginePropertiesResource.get(this.state.engineId) ?? [];
+    const properties = [...(this.aiEngineDescriptorAccess.properties(this.state.engineId) ?? [])];
 
     if (!this.state.global && !this.aiProfileCredentialsService.isSupported(properties)) {
       contexts.getContext(formValidationContext).error('plugin_ai_administration_profile_user_credentials_unsupported');
@@ -152,21 +167,33 @@ export class AIProfileFormPart extends FormPart<IAIProfileOptionsState, IAIProfi
       return;
     }
 
-    const profile = await this.aiProfilesResource.load(this.formState.state.profileId);
+    const profileId = this.formState.state.profileId;
+    const request = this.aiEngineDescriptorAccess.capture();
+    const profile = await this.aiProfilesResource.load(profileId);
+
+    const current = () => request.current() && this.formState.mode === FormMode.Edit && this.formState.state.profileId === profileId;
+
+    if (!current()) {
+      return;
+    }
 
     if (!profile) {
       this.setInitialState(getDefaultState());
       return;
     }
 
-    await this.aiEnginePropertiesResource.load(profile.engineId);
-    const propertiesInfo = await this.aiEnginePropertiesResource.loadProperties(profile.engineId, this.formState.state.profileId);
+    await request.load(profile.engineId);
+    const propertiesInfo = await request.loadProperties(profile.engineId, profileId);
+
+    if (!current() || !this.aiEngineDescriptorAccess.properties(profile.engineId)) {
+      return;
+    }
 
     this.setInitialState({
       name: profile.name,
       engineId: profile.engineId,
       global: profile.global,
-      properties: { ...getObjectPropertiesValues(propertiesInfo), [GLOBAL_PROPERTY_ID]: profile.global },
+      properties: { ...getObjectPropertiesValues([...propertiesInfo]), [GLOBAL_PROPERTY_ID]: profile.global },
     });
   }
 
@@ -176,7 +203,7 @@ export class AIProfileFormPart extends FormPart<IAIProfileOptionsState, IAIProfi
       properties: prepareProperties({
         engineProperties: this.state.properties,
         initialEngineProperties: this.initialState.properties,
-        infoProperties: this.aiEnginePropertiesResource.get(this.state.engineId) ?? [],
+        infoProperties: [...(this.aiEngineDescriptorAccess.properties(this.state.engineId) ?? [])],
       }),
     };
   }

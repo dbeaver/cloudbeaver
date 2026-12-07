@@ -8,21 +8,23 @@
 
 import { observer } from 'mobx-react-lite';
 
-import { Container } from '@cloudbeaver/core-blocks';
+import { Container, type PlaceholderContainer } from '@cloudbeaver/core-blocks';
 
-import { ServerConfigurationSecurityForm } from './Form/ServerConfigurationSecurityForm.js';
+import { BoundServerConfigurationSecurityForm } from './Form/BoundServerConfigurationSecurityForm.js';
 import { getServerConfigurationFormPart } from './getServerConfigurationFormPart.js';
 import type { ServerConfigurationFormProps } from './ServerConfigurationFormService.js';
+import type { IConfigurationPlaceholderProps } from './ServerConfigurationService.js';
 
-export const ServerConfigurationSecurityPanel = observer<ServerConfigurationFormProps>(function ServerConfigurationSecurityPanel({
+export const ServerConfigurationSecurityPanel = observer(function ServerConfigurationSecurityPanel({
   formState,
   configurationWizard,
-}) {
+  container,
+}: ServerConfigurationFormProps & { container: PlaceholderContainer<IConfigurationPlaceholderProps> }) {
   const part = getServerConfigurationFormPart(formState);
 
   return (
     <Container wrap gap grid medium keepSize>
-      <ServerConfigurationSecurityForm state={part.state} configurationWizard={configurationWizard} />
+      <BoundServerConfigurationSecurityForm state={part.state} editor={part.editor} configurationWizard={configurationWizard} container={container} />
     </Container>
   );
 });

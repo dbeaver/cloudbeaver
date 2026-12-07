@@ -10,8 +10,10 @@ import { FormPart, formStateContext, type IFormState } from '@cloudbeaver/core-u
 
 import type { IConnectionFormState } from '../IConnectionFormState.js';
 import type { IConnectionFormOriginInfoState } from './IConnectionFormOriginInfoState.js';
-import { ConnectionInfoAuthPropertiesResource, DatabaseAuthModelsResource, DBDriverResource } from '@cloudbeaver/core-connections';
-import { AUTH_PROVIDER_LOCAL_ID, AuthProvidersResource, type UserInfoResource } from '@cloudbeaver/core-authentication';
+import { ConnectionAuthProperties, DriverCatalogBootstrap, isConnectionInfoParamEqual, readDatabaseAuthModel } from '@cloudbeaver/core-connections';
+import type { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
+import { AUTH_PROVIDER_LOCAL_ID, type UserInfoResource } from '@cloudbeaver/core-authentication';
+import { loadPublicAuthProviders } from '@cloudbeaver/core-authentication/Effect/state/publicAuthProviders.js';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import type { LocalizationService } from '@cloudbeaver/core-localization';
 import type { ConnectionFormOptionsPart } from '../Options/ConnectionFormOptionsPart.js';
@@ -22,10 +24,9 @@ export class ConnectionFormOriginInfoFormPart extends FormPart<IConnectionFormOr
   constructor(
     formState: IFormState<IConnectionFormState>,
     private readonly userInfoResource: UserInfoResource,
-    private readonly databaseAuthModelsResource: DatabaseAuthModelsResource,
-    private readonly connectionInfoAuthPropertiesResource: ConnectionInfoAuthPropertiesResource,
-    private readonly dbDriverResource: DBDriverResource,
-    private readonly authProvidersResource: AuthProvidersResource,
+    private readonly effects: EffectCompatibilityBootstrap,
+    private readonly connectionAuthProperties: ConnectionAuthProperties,
+    private readonly driverCatalogBootstrap: DriverCatalogBootstrap,
     private readonly localizationService: LocalizationService,
     private readonly optionsPart: ConnectionFormOptionsPart,
   ) {
@@ -35,16 +36,51 @@ export class ConnectionFormOriginInfoFormPart extends FormPart<IConnectionFormOr
 
   private async formAuthState(data: IConnectionFormState, contexts: IExecutionContextProvider<IConnectionFormState>) {
     const stateContext = contexts.getContext(formStateContext);
+    const session = this.effects.application.current;
+    const selectedModelId = this.optionsPart.state.authModelId;
+    const driverId = this.optionsPart.state.driverId;
+    const key = this.optionsPart.connectionKey;
 
-    const info = this.optionsPart.connectionKey ? await this.connectionInfoAuthPropertiesResource.load(this.optionsPart.connectionKey) : null;
-    const driver = await this.dbDriverResource.load(this.optionsPart.state.driverId!, ['includeProviderProperties', 'includeMainProperties']);
-    const [authModel] = await Promise.all([this.databaseAuthModelsResource.load(driver.defaultAuthModel), this.userInfoResource.load()]);
-    const providerId = authModel.requiredAuth ?? info?.requiredAuth ?? AUTH_PROVIDER_LOCAL_ID;
+    if (!session?.active) {
+      return;
+    }
+
+    const read = driverId ? this.driverCatalogBootstrap.captureDriver(driverId) : null;
+    const isCurrent = () => {
+      const current = this.optionsPart.connectionKey;
+
+      return (
+        session.active &&
+        (!read || read.isCurrent()) &&
+        driverId === this.optionsPart.state.driverId &&
+        selectedModelId === this.optionsPart.state.authModelId &&
+        (key === current || (!!key && !!current && isConnectionInfoParamEqual(key, current)))
+      );
+    };
+
+    const [info, driver] = await Promise.all([key ? this.connectionAuthProperties.load(key) : null, read?.run()]);
+
+    if (!isCurrent()) {
+      return;
+    }
+
+    const authModelId = selectedModelId ?? info?.authModel ?? driver?.defaultAuthModel;
+    const [authModel] = await Promise.all([authModelId ? readDatabaseAuthModel(session, authModelId) : undefined, this.userInfoResource.load()]);
+    const providerId = authModel?.requiredAuth ?? info?.requiredAuth ?? AUTH_PROVIDER_LOCAL_ID;
+
+    if (!isCurrent()) {
+      return;
+    }
 
     if (!this.userInfoResource.hasToken(providerId)) {
-      const provider = await this.authProvidersResource.load(providerId);
+      const provider = (await loadPublicAuthProviders(session)).find(provider => provider.id === providerId);
+
+      if (!isCurrent()) {
+        return;
+      }
+
       const message = this.localizationService.translate('plugin_connections_connection_cloud_auth_required', undefined, {
-        providerLabel: provider.label,
+        providerLabel: provider?.label,
       });
 
       stateContext.setInfo(message);

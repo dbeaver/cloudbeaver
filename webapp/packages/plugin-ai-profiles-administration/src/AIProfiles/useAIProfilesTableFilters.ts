@@ -18,7 +18,7 @@ export interface IAIProfileFilters {
   setSearch: (value: string) => void;
 }
 
-export function useAIProfilesTableFilters(profiles: AIProfile[]): IAIProfileFilters {
+export function useAIProfilesTableFilters(profiles: readonly AIProfile[]): IAIProfileFilters {
   return useObservableRef(
     () => ({
       search: '',

@@ -7,23 +7,32 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { useAutoLoad, usePlaceholder } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
+import { useCurrentServiceProvider } from '@cloudbeaver/core-di';
 import type { TabContainerPanelComponent } from '@cloudbeaver/core-ui';
 
+import { DATA_CONTEXT_PUBLIC_CONNECTION_FORM_RENDER_BINDING } from '../../PublicConnectionForm/DATA_CONTEXT_PUBLIC_CONNECTION_FORM_RENDER_BINDING.js';
 import type { IConnectionFormProps } from '../IConnectionFormState.js';
-import { ConnectionFormService } from '../ConnectionFormService.js';
-import { getConnectionFormOptionsPart } from './getConnectionFormOptionsPart.js';
-import { Options } from './Options.js';
+import { BoundOptionsPanelView } from './BoundOptionsPanelView.js';
+import { OptionsPanelCompatibility } from './OptionsPanelCompatibility.js';
+import { OptionsPanelView } from './OptionsPanelView.js';
 
 export const OptionsPanel: TabContainerPanelComponent<IConnectionFormProps> = observer(function OptionsPanel(props) {
-  const connectionFormService = useService(ConnectionFormService);
-  const optionsPart = getConnectionFormOptionsPart(props.formState);
+  const provider = useCurrentServiceProvider();
+  const binding = props.formState.dataContext.get(DATA_CONTEXT_PUBLIC_CONNECTION_FORM_RENDER_BINDING);
 
-  useAutoLoad(OptionsPanel, optionsPart);
+  if (binding && binding.provider === provider) {
+    if (binding.optionsAutoLoadExpiry) {
+      return (
+        <BoundOptionsPanelView
+          panelProps={props}
+          optionsPresentationContainer={binding.optionsPresentationContainer}
+          expiry={binding.optionsAutoLoadExpiry}
+        />
+      );
+    }
 
-  const [presentation] = usePlaceholder({ container: connectionFormService.optionsPresentationContainer, props });
-  const Presentation = presentation?.component ?? Options;
+    return <OptionsPanelView panelProps={props} optionsPresentationContainer={binding.optionsPresentationContainer} />;
+  }
 
-  return <Presentation {...props} />;
+  return <OptionsPanelCompatibility panelProps={props} />;
 });

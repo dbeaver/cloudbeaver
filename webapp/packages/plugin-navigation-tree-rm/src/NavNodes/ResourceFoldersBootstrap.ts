@@ -23,13 +23,7 @@ import {
   ProjectsNavNodeService,
 } from '@cloudbeaver/core-navigation-tree';
 import { ProjectInfoResource } from '@cloudbeaver/core-projects';
-import {
-  CachedMapAllKey,
-  CachedTreeChildrenKey,
-  getCachedMapResourceLoaderState,
-  resourceKeyList,
-  ResourceKeyUtils,
-} from '@cloudbeaver/core-resource';
+import { CachedTreeChildrenKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import {
   getRmResourceKey,
   getRmResourcePath,
@@ -109,7 +103,7 @@ export class ResourceFoldersBootstrap extends Bootstrap {
 
         return true;
       },
-      getLoader: () => getCachedMapResourceLoaderState(this.projectInfoResource, () => CachedMapAllKey),
+      getLoader: () => this.projectInfoResource.directoryLoader(),
       isDisabled: context => {
         const tree = context.get(DATA_CONTEXT_ELEMENTS_TREE)!;
 
@@ -292,7 +286,11 @@ export class ResourceFoldersBootstrap extends Bootstrap {
     this.navNodeManagerService.onMove.addHandler(this.moveResourceToFolder.bind(this));
 
     this.resourceManagerResource.onItemUpdate.addHandler(key => {
-      const updated = resourceKeyList([...new Set(ResourceKeyUtils.mapArray(key, getResourceNodeId).map(getPathParent))]);
+      const updated = resourceKeyList(
+        [...new Set(ResourceKeyUtils.mapArray(key, getResourceNodeId).map(getPathParent))].filter(
+          path => !this.navTreeResource.getNavigationBranch(path)?.active,
+        ),
+      );
 
       if (!this.navTreeResource.isOutdated(updated)) {
         this.navTreeResource.markTreeOutdated(updated);
@@ -300,11 +298,14 @@ export class ResourceFoldersBootstrap extends Bootstrap {
     });
 
     this.resourceManagerResource.onItemDelete.addHandler(key => {
-      const updated = resourceKeyList([...new Set(ResourceKeyUtils.mapArray(key, getResourceNodeId).map(getPathParent))]);
-      this.navTreeResource.deleteInNode(
-        updated,
-        ResourceKeyUtils.toArray(key).map(value => [value]),
-      );
+      ResourceKeyUtils.forEach(key, value => {
+        const node = getResourceNodeId(value);
+        const parent = getPathParent(node);
+
+        if (!this.navTreeResource.getNavigationBranch(parent)?.active) {
+          this.navTreeResource.deleteInNode(parent, [node]);
+        }
+      });
     });
   }
 }

@@ -45,6 +45,7 @@ export class ObjectViewerNavTreeLinkMenuService extends Bootstrap {
 
     this.menuService.addCreator({
       menus: [MENU_ELEMENTS_TREE_TOOLS],
+      observation: this.connectionSchemaManagerService.activeConnectionObservation,
       getItems: (context, items) => [ACTION_LINK_OBJECT, ...items],
     });
 

@@ -5,16 +5,17 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, observable } from 'mobx';
 import { observer } from 'mobx-react-lite';
-import { useMemo } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 
 import { ActionIconButton, Button, Container, Fill, Loader, s, useS, useSuspense, useTranslate } from '@cloudbeaver/core-blocks';
 import { type TabContainerPanelComponent, useTabLocalState } from '@cloudbeaver/core-ui';
 import { blobToBase64, bytesToSize, throttle } from '@cloudbeaver/core-utils';
 import { isResultSetContentValue } from '@dbeaver/result-set-api';
 
+import { PresentationValue } from '../../DatabaseDataModel/PresentationValue.js';
 import { isResultSetDataModel } from '../../ResultSet/isResultSetDataModel.js';
+import { useDatabaseLoading } from '../../TableViewer/useDatabaseLoading.js';
 import type { IDataValuePanelProps } from '../../TableViewer/ValuePanel/DataValuePanelService.js';
 import { QuotaPlaceholder } from '../QuotaPlaceholder.js';
 import styles from './ImageValuePresentation.module.css';
@@ -37,23 +38,11 @@ export const ImageValuePresentation: TabContainerPanelComponent<IDataValuePanelP
   const translate = useTranslate();
   const suspense = useSuspense();
   const style = useS(styles);
-  const state = useTabLocalState(() =>
-    observable(
-      {
-        stretch: false,
-        toggleStretch() {
-          this.stretch = !this.stretch;
-        },
-      },
-      {
-        stretch: observable.ref,
-        toggleStretch: action.bound,
-      },
-    ),
-  );
+  const stretchPreference = useTabLocalState(() => new PresentationValue<boolean>(false));
+  const stretch = useSyncExternalStore(stretchPreference.subscribe, stretchPreference.getSnapshot, stretchPreference.getSnapshot);
 
   const data = useValuePanelImageValue({ model, resultIndex });
-  const loading = model.isLoading();
+  const loading = useDatabaseLoading(model);
   const valueSize = bytesToSize(isResultSetContentValue(data.cellValue) ? (data.cellValue.contentLength ?? 0) : 0);
   const isTruncatedMessageDisplay = !!data.truncated && !data.src;
   const isDownloadable =
@@ -85,13 +74,7 @@ export const ImageValuePresentation: TabContainerPanelComponent<IDataValuePanelP
     <Container vertical>
       <Container fill overflow center>
         <Loader suspense>
-          {data.src && (
-            <ImageRenderer
-              srcGetter={srcGetter}
-              className={s(style, { img: true, stretch: state.stretch })}
-              onContextMenu={imageContextMenuHandler}
-            />
-          )}
+          {data.src && <ImageRenderer srcGetter={srcGetter} className={s(style, { img: true, stretch })} onContextMenu={imageContextMenuHandler} />}
           {isTruncatedMessageDisplay && (
             <QuotaPlaceholder model={data.model} resultIndex={data.resultIndex} holder={data.cellHolder}>
               {isDownloadable && (
@@ -115,9 +98,9 @@ export const ImageValuePresentation: TabContainerPanelComponent<IDataValuePanelP
         <Fill />
         <Container keepSize flexEnd>
           <ActionIconButton
-            title={translate(state.stretch ? 'data_viewer_presentation_value_image_original_size' : 'data_viewer_presentation_value_image_fit')}
-            name={state.stretch ? 'img-original-size' : 'img-fit-size'}
-            onClick={state.toggleStretch}
+            title={translate(stretch ? 'data_viewer_presentation_value_image_original_size' : 'data_viewer_presentation_value_image_fit')}
+            name={stretch ? 'img-original-size' : 'img-fit-size'}
+            onClick={() => stretchPreference.set(!stretchPreference.getSnapshot())}
           />
         </Container>
       </Container>

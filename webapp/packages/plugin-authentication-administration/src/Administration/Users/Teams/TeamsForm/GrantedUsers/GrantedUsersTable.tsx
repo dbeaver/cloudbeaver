@@ -11,15 +11,14 @@ import { computed } from 'mobx';
 import { observer } from 'mobx-react-lite';
 
 import { useTab, useTabState, type TabContainerPanelComponent } from '@cloudbeaver/core-ui';
-import { Alert, Checkbox, StaticImage, useAutoLoad, useResource, useTranslate } from '@cloudbeaver/core-blocks';
+import { Alert, Checkbox, StaticImage, useAdminRoleList, useAutoLoad, useResource, useServerConfig, useTranslate } from '@cloudbeaver/core-blocks';
 import { CachedMapAllKey, CachedResourceOffsetPageListKey } from '@cloudbeaver/core-resource';
 import { GrantManagementTable, type IGrantManagementTableColumn } from '@cloudbeaver/plugin-data-grid';
-import { EAdminPermission, ServerConfigResource } from '@cloudbeaver/core-root';
+import { EAdminPermission } from '@cloudbeaver/core-root';
 import {
   compareUsersById,
   compareUsersByLastLogin,
   TeamsResource,
-  TeamRolesResource,
   USER_TEAM_ROLE_SUPERVISOR,
   UsersResource,
   UsersResourceFilterKey,
@@ -56,11 +55,11 @@ export const GrantedUsersTable: TabContainerPanelComponent<TeamFormProps> = obse
 
   const { selected } = useTab(tabId);
 
-  const serverConfigResource = useResource(GrantedUsersTable, ServerConfigResource, undefined, { active: selected });
+  const serverConfigResource = useServerConfig(selected);
   const isDefaultTeam = formState.state.teamId === serverConfigResource.data?.defaultUserTeam;
 
   const active = selected && !isDefaultTeam;
-  const teamRolesResource = useResource(GrantedUsersTable, TeamRolesResource, undefined, { active });
+  const teamRoles = useAdminRoleList('team', active);
   const teamsResource = useResource(GrantedUsersTable, TeamsResource, CachedMapAllKey, { active });
   const usersLoader = useResource(GrantedUsersTable, UsersResource, CachedResourceOffsetPageListKey(0, 1000).setParent(UsersResourceFilterKey()), {
     active,
@@ -126,7 +125,7 @@ export const GrantedUsersTable: TabContainerPanelComponent<TeamFormProps> = obse
 
   const columns = [...COLUMNS];
 
-  if (teamRolesResource.data.length > 0) {
+  if (teamRoles().length > 0) {
     columns.push({
       key: TEAM_ROLE_COLUMN_KEY,
       label: 'plugin_authentication_administration_team_user_team_role_supervisor',

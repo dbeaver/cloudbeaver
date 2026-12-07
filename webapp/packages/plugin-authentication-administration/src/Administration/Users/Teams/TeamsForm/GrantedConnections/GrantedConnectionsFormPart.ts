@@ -5,14 +5,15 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { TeamsResource } from '@cloudbeaver/core-authentication';
-import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
+import { type ConnectionInfoResource, readSubjectConnectionGrants } from '@cloudbeaver/core-connections';
 import { isGlobalProject, ProjectInfoResource } from '@cloudbeaver/core-projects';
-import { GraphQLService } from '@cloudbeaver/core-sdk';
+import type { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
 import { FormPart, type IFormState } from '@cloudbeaver/core-ui';
+import { runInAction } from 'mobx';
 
 import type { ITeamFormState } from '../TeamsAdministrationFormService.js';
 import type { IGrantedConnectionsState } from './IGrantedConnectionsState.js';
+import { saveSubjectConnectionGrants } from '../../../saveSubjectConnectionGrants.js';
 
 function getInitialState(): IGrantedConnectionsState {
   return {
@@ -24,8 +25,8 @@ export class GrantedConnectionsFormPart extends FormPart<IGrantedConnectionsStat
   constructor(
     formState: IFormState<ITeamFormState>,
     private readonly projectInfoResource: ProjectInfoResource,
-    private readonly teamsResource: TeamsResource,
-    private readonly graphQLService: GraphQLService,
+    private readonly effects: EffectCompatibilityBootstrap,
+    private readonly connectionInfoResource: ConnectionInfoResource,
   ) {
     super(formState, getInitialState());
 
@@ -35,12 +36,28 @@ export class GrantedConnectionsFormPart extends FormPart<IGrantedConnectionsStat
 
   protected override async loader(): Promise<void> {
     if (this.formState.mode === 'edit' && this.formState.state.teamId) {
-      const grantInfo = await this.teamsResource.getSubjectConnectionAccess(this.formState.state.teamId);
+      const session = this.effects.application.current;
+      const teamId = this.formState.state.teamId;
+      const { connectionsToRevoke, connectionsToGrant } = this.getConnectionsUpdates(this.initialState.grantedSubjects, this.state.grantedSubjects);
+      const isCurrent = () => session?.active === true && this.formState.mode === 'edit' && this.formState.state.teamId === teamId;
+      const grantInfo = await readSubjectConnectionGrants(session, teamId, isCurrent);
 
-      this.setInitialState({
-        ...getInitialState(),
-        grantedSubjects: grantInfo.map(info => info.connectionId),
-      });
+      if (!isCurrent()) {
+        throw new Error('The original connection grant subject is no longer current');
+      }
+
+      const grantedSubjects = grantInfo.map(info => info.connectionId);
+
+      if (connectionsToRevoke.length || connectionsToGrant.length) {
+        const revoked = new Set(connectionsToRevoke);
+
+        runInAction(() => {
+          this.initialState = { grantedSubjects };
+          this.state = { grantedSubjects: [...new Set([...grantedSubjects.filter(id => !revoked.has(id)), ...connectionsToGrant])] };
+        });
+      } else {
+        this.setInitialState({ grantedSubjects });
+      }
 
       return;
     }
@@ -48,34 +65,43 @@ export class GrantedConnectionsFormPart extends FormPart<IGrantedConnectionsStat
     this.setInitialState(getInitialState());
   }
 
-  protected override async saveChanges(
-    data: IFormState<ITeamFormState>,
-    contexts: IExecutionContextProvider<IFormState<ITeamFormState>>,
-  ): Promise<void> {
-    const teamId = this.formState.state.teamId!;
+  protected override async saveChanges(): Promise<void> {
+    const teamId = this.formState.state.teamId;
+    const session = this.effects.application.current;
+    const draft = this.state;
     const globalProject = this.projectInfoResource.values.find(isGlobalProject);
 
     if (!globalProject) {
       throw new Error('The global project does not exist');
     }
 
-    const { connectionsToRevoke, connectionsToGrant } = this.getConnectionsUpdates(this.initialState.grantedSubjects, this.state.grantedSubjects);
-
-    if (connectionsToRevoke.length > 0) {
-      await this.graphQLService.sdk.deleteConnectionsAccess({
-        projectId: globalProject.id,
-        subjects: [teamId],
-        connectionIds: connectionsToRevoke,
-      });
+    if (!teamId) {
+      throw new Error('The team connection grant subject is missing');
     }
 
-    if (connectionsToGrant.length > 0) {
-      await this.graphQLService.sdk.addConnectionsAccess({
-        projectId: globalProject.id,
-        subjects: [teamId],
-        connectionIds: connectionsToGrant,
-      });
-    }
+    const { connectionsToRevoke, connectionsToGrant } = this.getConnectionsUpdates(this.initialState.grantedSubjects, draft.grantedSubjects);
+    const isCurrent = () =>
+      session?.active === true &&
+      this.state === draft &&
+      this.formState.state.teamId === teamId &&
+      this.projectInfoResource.values.find(isGlobalProject)?.id === globalProject.id;
+
+    await saveSubjectConnectionGrants({
+      connections: this.connectionInfoResource,
+      projectId: globalProject.id,
+      subjectId: teamId,
+      revoke: connectionsToRevoke,
+      grant: connectionsToGrant,
+      isCurrent,
+      readConfirmed: async current => new Set((await readSubjectConnectionGrants(session, teamId, current)).map(row => row.connectionId)),
+      acknowledge: (change, ids) =>
+        runInAction(() => {
+          const grantedSubjects = this.initialState.grantedSubjects;
+          this.initialState = {
+            grantedSubjects: change === 'revoke' ? grantedSubjects.filter(id => !ids.includes(id)) : [...new Set([...grantedSubjects, ...ids])],
+          };
+        }),
+    });
   }
 
   grant(subjectIds: string[]) {

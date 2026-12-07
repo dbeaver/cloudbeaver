@@ -8,8 +8,9 @@
 import { observer } from 'mobx-react-lite';
 
 import { AUTH_PROVIDER_LOCAL_ID } from '@cloudbeaver/core-authentication';
-import { Button, getComputed, type PlaceholderComponent, useResource, useTranslate, useAuthenticationAction } from '@cloudbeaver/core-blocks';
-import { ConnectionInfoAuthPropertiesResource, DatabaseAuthModelsResource, DBDriverResource } from '@cloudbeaver/core-connections';
+import { Button, type PlaceholderComponent, useTranslate, useAuthenticationAction } from '@cloudbeaver/core-blocks';
+import { ConnectionAuthProperties, useConnectionAuthProperties, useDatabaseAuthModel, useDriverCatalogEntry } from '@cloudbeaver/core-connections';
+import { useService } from '@cloudbeaver/core-di';
 
 import type { IConnectionFormProps } from '../IConnectionFormState.js';
 import { getConnectionFormOptionsPart } from '../Options/getConnectionFormOptionsPart.js';
@@ -19,20 +20,11 @@ export const ConnectionFormAuthenticationButton: PlaceholderComponent<IConnectio
 }) {
   const translate = useTranslate();
   const optionsPart = getConnectionFormOptionsPart(formState);
-  const driverMap = useResource(ConnectionFormAuthenticationButton, DBDriverResource, optionsPart.state.driverId || null);
-  const connectionInfoAuthPropertiesService = useResource(
-    ConnectionFormAuthenticationButton,
-    ConnectionInfoAuthPropertiesResource,
-    optionsPart.connectionKey,
-  );
+  const { driver } = useDriverCatalogEntry(optionsPart.state.driverId);
+  const connectionAuthProperties = useService(ConnectionAuthProperties);
 
-  const info = connectionInfoAuthPropertiesService.data;
-  const driver = driverMap.data;
-  const { data: authModel } = useResource(
-    ConnectionFormAuthenticationButton,
-    DatabaseAuthModelsResource,
-    getComputed(() => optionsPart.state.authModelId || info?.authModel || driver?.defaultAuthModel || null),
-  );
+  const info = useConnectionAuthProperties(optionsPart.connectionKey);
+  const authModel = useDatabaseAuthModel(optionsPart.state.authModelId || info?.authModel || driver?.defaultAuthModel);
 
   const authentication = useAuthenticationAction({
     providerId: authModel?.requiredAuth ?? info?.requiredAuth ?? AUTH_PROVIDER_LOCAL_ID,
@@ -41,7 +33,7 @@ export const ConnectionFormAuthenticationButton: PlaceholderComponent<IConnectio
         return;
       }
 
-      connectionInfoAuthPropertiesService.resource.markOutdated(optionsPart.connectionKey);
+      connectionAuthProperties.invalidate(optionsPart.connectionKey);
     },
   });
 

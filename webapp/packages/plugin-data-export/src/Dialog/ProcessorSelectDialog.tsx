@@ -1,34 +1,25 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
-
-import { CommonDialogBody, CommonDialogHeader, CommonDialogWrapper, s, useResource, useS } from '@cloudbeaver/core-blocks';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
-import type { DataTransferProcessorInfo } from '@cloudbeaver/core-sdk';
-
-import { DataTransferProcessorsResource } from '../DataTransferProcessorsResource.js';
+import { CommonDialogBody, CommonDialogHeader, CommonDialogWrapper, s, useS } from '@cloudbeaver/core-blocks';
 import type { IExportContext } from '../IExportContext.js';
+import { type TransferProcessor, useTransferProcessors } from '../Processors/useTransferProcessors.js';
 import { ExportProcessorList } from './ExportProcessorList/ExportProcessorList.js';
 import style from './ProcessorSelectDialog.module.css';
 
 interface Props {
   context: IExportContext;
-  onSelect: (processorId: string) => void;
+  onSelect: (processor: TransferProcessor) => void;
   onClose: () => void;
 }
 
-export const ProcessorSelectDialog = observer<Props>(function ProcessorSelectDialog({ context, onSelect, onClose }) {
+export function ProcessorSelectDialog({ context, onSelect, onClose }: Props): React.JSX.Element {
   const styles = useS(style);
-  const dataTransferProcessorsResource = useResource(ProcessorSelectDialog, DataTransferProcessorsResource, CachedMapAllKey, {
-    forceSuspense: true,
-  });
-
-  const processors = dataTransferProcessorsResource.resource.values.slice().sort(sortProcessors);
+  const processors = useTransferProcessors('export').slice().sort(sortProcessors);
 
   return (
     <CommonDialogWrapper size="large" fixedSize>
@@ -45,9 +36,9 @@ export const ProcessorSelectDialog = observer<Props>(function ProcessorSelectDia
       </CommonDialogBody>
     </CommonDialogWrapper>
   );
-});
+}
 
-function sortProcessors(processorA: DataTransferProcessorInfo, processorB: DataTransferProcessorInfo): number {
+function sortProcessors(processorA: TransferProcessor, processorB: TransferProcessor): number {
   if (processorA.order === processorB.order) {
     return (processorA.name || '').localeCompare(processorB.name || '');
   }

@@ -6,71 +6,156 @@
  * you may not use this file except in compliance with the License.
  */
 import { injectable } from '@cloudbeaver/core-di';
-import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
-import { CachedDataResource, CachedResource } from '@cloudbeaver/core-resource';
-import { GraphQLService } from '@cloudbeaver/core-sdk';
+import { ExecutorInterrupter, SyncExecutor } from '@cloudbeaver/core-executor';
+import { CachedResourceParamKey, type CachedResource, type ResourceKey } from '@cloudbeaver/core-resource';
 
 import { DataSynchronizationService } from './DataSynchronization/DataSynchronizationService.js';
+import { ServerSessionBootstrap } from './Effect/compatibility/ServerSessionBootstrap.js';
+import { SessionPermissionAccess } from './Effect/compatibility/SessionPermissionAccess.js';
+import { SessionProjectionSuperseded } from './Effect/compatibility/errors/SessionProjectionSuperseded.js';
 import { SessionDataResource } from './SessionDataResource.js';
 import { ServerEventId } from './SessionEventSource.js';
-import { type ISessionPermissionEvent, SessionPermissionEventHandler } from './SessionPermissionEventHandler.js';
-import { SessionResource } from './SessionResource.js';
+import { SessionPermissionEventHandler } from './SessionPermissionEventHandler.js';
 
-@injectable(() => [GraphQLService, DataSynchronizationService, SessionDataResource, SessionResource, SessionPermissionEventHandler])
-export class SessionPermissionsResource extends CachedDataResource<Set<string>> {
+/** Compatibility gates and notifications for consumers still on the legacy executor. */
+@injectable(() => [SessionPermissionAccess, ServerSessionBootstrap, DataSynchronizationService, SessionDataResource, SessionPermissionEventHandler])
+export class SessionPermissionsResource {
+  readonly onDataUpdate = new SyncExecutor<ResourceKey<void>>();
+  readonly onDataOutdated = new SyncExecutor<ResourceKey<void>>();
+  readonly onSessionChange = new SyncExecutor();
+
   constructor(
-    private readonly graphQLService: GraphQLService,
+    private readonly access: SessionPermissionAccess,
+    private readonly session: ServerSessionBootstrap,
     private readonly dataSynchronizationService: DataSynchronizationService,
-    sessionDataResource: SessionDataResource,
-    sessionResource: SessionResource,
-    sessionPermissionEventHandler: SessionPermissionEventHandler,
-  ) {
-    super(() => new Set());
+    private readonly sessionDataResource: SessionDataResource,
+    private readonly permissionEvents: SessionPermissionEventHandler,
+  ) {}
 
-    this.sync(
-      sessionDataResource,
-      () => {},
-      () => {},
-    );
-
-    sessionPermissionEventHandler.onEvent<ISessionPermissionEvent>(
-      ServerEventId.CbSubjectPermissionsUpdated,
-      () => {
-        this.dataSynchronizationService.requestSynchronization('permissions', 'app_root_event_permissions_changed_message').then(state => {
-          if (state) {
-            sessionResource.markOutdated();
-          }
-        });
-      },
-      undefined,
-      sessionResource,
-    );
+  get data(): Set<string> {
+    return new Set(this.access.snapshot?.grants);
   }
 
-  require(resource: CachedResource<any, any, any, any, any>, ...permissions: string[]): this {
-    resource.preloadResource(this, () => undefined).before(ExecutorInterrupter.interrupter(() => !this.has(...permissions)));
+  has(...permissions: string[]): boolean {
+    const snapshot = this.access.snapshot;
+
+    return permissions.every(permission => snapshot?.grants.includes(permission));
+  }
+
+  hasSettled(...permissions: string[]): boolean {
+    const snapshot = this.access.snapshot;
+
+    return snapshot?.outdated === false && permissions.every(permission => snapshot.grants.includes(permission));
+  }
+
+  async hasAsync(permission: string): Promise<boolean> {
+    const read = this.access.capture();
+    await read.read();
+    this.assertCurrent(read);
+
+    return this.has(permission);
+  }
+
+  async load(_key?: void): Promise<Set<string>> {
+    const read = this.access.capture();
+    await read.read();
+    this.assertCurrent(read);
+
+    return this.data;
+  }
+
+  async refresh(_key?: void): Promise<Set<string>> {
+    const read = this.access.capture(true);
+    await read.read();
+    this.assertCurrent(read);
+
+    return this.data;
+  }
+
+  clear(): void {
+    this.session.clearPermissions();
+  }
+
+  markOutdated(): void {
+    this.session.invalidatePermissions();
+  }
+
+  require<TKey>(resource: CachedResource<any, any, TKey, any, any>, ...permissions: string[]): this {
+    resource.before(async (_key, contexts) => {
+      const read = this.access.capture();
+      await read.read();
+      this.assertCurrent(read);
+
+      if (!this.has(...permissions)) {
+        ExecutorInterrupter.interrupt(contexts);
+      }
+    });
 
     return this;
   }
 
-  has(...permissions: string[]): boolean {
-    return !permissions.some(permission => !this.data.has(permission));
+  outdateResource<TKey>(resource: CachedResource<any, any, TKey, any, any>, map?: (key: ResourceKey<void>) => ResourceKey<TKey>): this {
+    this.onDataOutdated.addHandler(key => resource.markOutdated(map ? map(key) : undefined));
+
+    return this;
   }
 
-  async hasAsync(id: string): Promise<boolean> {
-    await this.load();
-    return this.has(id);
+  attachRefreshInvalidation(isCurrent: () => boolean): () => void {
+    const invalidate = () => {
+      if (isCurrent()) {
+        this.markOutdated();
+      }
+    };
+    this.sessionDataResource.onRefresh.addHandler(invalidate);
+
+    return () => this.sessionDataResource.onRefresh.removeHandler(invalidate);
   }
 
-  protected async loader(): Promise<Set<string>> {
-    const { permissions } = await this.graphQLService.sdk.sessionPermissions();
+  attachConsent(isCurrent: () => boolean): () => void {
+    let attached = true;
+    const active = () => attached && isCurrent();
 
-    this.data.clear();
+    const stop = this.permissionEvents.onEvent(ServerEventId.CbSubjectPermissionsUpdated, () => {
+      if (!active()) {
+        return;
+      }
 
-    for (const permission of permissions) {
-      this.data.add(permission);
+      const synchronization = this.session.requestPermissionsSynchronization();
+      this.dataSynchronizationService.requestSynchronization('permissions', 'app_root_event_permissions_changed_message').then(accepted => {
+        if (!active()) {
+          return;
+        }
+
+        if (accepted) {
+          synchronization.approve();
+        } else {
+          synchronization.decline();
+        }
+      });
+    });
+
+    return () => {
+      attached = false;
+      stop();
+    };
+  }
+
+  acceptSnapshot(): void {
+    this.onDataUpdate.execute(CachedResourceParamKey);
+  }
+
+  acceptInvalidation(): void {
+    this.onDataOutdated.execute(CachedResourceParamKey);
+  }
+
+  acceptSessionChange(): void {
+    this.onSessionChange.execute();
+    this.acceptInvalidation();
+  }
+
+  private assertCurrent(read: { isCurrent(): boolean }): void {
+    if (!read.isCurrent()) {
+      throw new SessionProjectionSuperseded({ incarnation: null });
     }
-
-    return this.data;
   }
 }

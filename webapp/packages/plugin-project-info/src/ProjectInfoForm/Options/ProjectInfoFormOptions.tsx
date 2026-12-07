@@ -8,35 +8,31 @@
 
 import { observer } from 'mobx-react-lite';
 
-import { ColoredContainer, Container, Group, GroupTitle, InputField, Textarea, useAutoLoad, useTranslate } from '@cloudbeaver/core-blocks';
+import { ColoredContainer, Container, Group, GroupTitle, InputField, Textarea, useTranslate } from '@cloudbeaver/core-blocks';
+import { useProjectDirectory } from '@cloudbeaver/core-projects';
 import type { TabContainerPanelComponent } from '@cloudbeaver/core-ui';
 
 import type { IProjectInfoFormProps } from '../IProjectInfoFormProps.js';
-import { getProjectInfoFormOptionsPart } from './getProjectInfoFormOptionsPart.js';
 
 export const ProjectInfoFormOptions: TabContainerPanelComponent<IProjectInfoFormProps> = observer(function ProjectInfoFormOptions({ formState }) {
   const translate = useTranslate();
-  const part = getProjectInfoFormOptionsPart(formState);
-
-  useAutoLoad(ProjectInfoFormOptions, part);
-
-  if (!part.state) {
-    return null;
-  }
+  const { projectId } = formState.state;
+  const { displayProjects } = useProjectDirectory({ active: !!projectId, silent: true });
+  const project = displayProjects.find(project => project.id === projectId);
 
   return (
     <ColoredContainer wrap overflow parent gap>
       <Container medium gap>
         <Group form gap>
           <GroupTitle>{translate('plugin_project_info_form_options_info')}</GroupTitle>
-          <InputField name="name" state={part.state} readOnly>
+          <InputField name="name" value={project?.name ?? ''} readOnly>
             {translate('plugin_project_info_form_options_field_name')}
           </InputField>
-          <InputField name="id" state={part.state} readOnly>
+          <InputField name="id" value={project?.id ?? ''} readOnly>
             {translate('plugin_project_info_form_options_field_id')}
           </InputField>
-          {part.state.description && (
-            <Textarea name="description" state={part.state} readOnly>
+          {project?.description && (
+            <Textarea name="description" value={project.description} readOnly>
               {translate('plugin_project_info_form_options_field_description')}
             </Textarea>
           )}

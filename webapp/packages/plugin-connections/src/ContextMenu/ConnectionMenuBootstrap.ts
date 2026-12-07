@@ -6,14 +6,15 @@
  * you may not use this file except in compliance with the License.
  */
 import {
-  ConnectionInfoAuthPropertiesResource,
+  ConnectionAuthProperties,
   ConnectionInfoProjectKey,
   ConnectionInfoResource,
   ConnectionsManagerService,
   ConnectionsSettingsService,
   createConnectionParam,
   DATA_CONTEXT_CONNECTION,
-  DBDriverResource,
+  DriverCatalogBootstrap,
+  driverCatalogLoader,
   EConnectionFeature,
   isConnectionNode,
 } from '@cloudbeaver/core-connections';
@@ -43,16 +44,20 @@ import { ACTION_CONNECTION_CLONE } from './Actions/ACTION_CONNECTION_CLONE.js';
 import { ACTION_CONNECTION_DISCONNECT } from './Actions/ACTION_CONNECTION_DISCONNECT.js';
 import { ACTION_CONNECTION_DISCONNECT_ALL } from './Actions/ACTION_CONNECTION_DISCONNECT_ALL.js';
 import { ACTION_CONNECTION_EDIT } from './Actions/ACTION_CONNECTION_EDIT.js';
-import { ChangeDatabasePasswordDialog } from './ChangeDatabasePasswordDialog/ChangeDatabasePasswordDialog.js';
+import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { MENU_CONNECTIONS } from './MENU_CONNECTIONS.js';
 import { MENU_CONNECTION_SECURITY } from './MENU_CONNECTION_SECURITY.js';
 import { MENU_NAVIGATION_TREE_MANAGE, nodeDeletionPlanContext, NodeDeletionService } from '@cloudbeaver/plugin-navigation-tree';
 
+const ChangeDatabasePasswordDialog = importLazyComponent(() =>
+  import('./ChangeDatabasePasswordDialog/ChangeDatabasePasswordDialog.js').then(module => module.ChangeDatabasePasswordDialog),
+);
+
 @injectable(() => [
   NotificationService,
   ConnectionInfoResource,
-  DBDriverResource,
-  ConnectionInfoAuthPropertiesResource,
+  DriverCatalogBootstrap,
+  ConnectionAuthProperties,
   ConnectionsManagerService,
   ActionService,
   MenuService,
@@ -68,8 +73,8 @@ export class ConnectionMenuBootstrap extends Bootstrap {
   constructor(
     private readonly notificationService: NotificationService,
     private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly dbDriverResource: DBDriverResource,
-    private readonly connectionInfoAuthPropertiesResource: ConnectionInfoAuthPropertiesResource,
+    private readonly driverCatalogBootstrap: DriverCatalogBootstrap,
+    private readonly connectionAuthProperties: ConnectionAuthProperties,
     private readonly connectionsManagerService: ConnectionsManagerService,
     private readonly actionService: ActionService,
     private readonly menuService: MenuService,
@@ -192,7 +197,7 @@ export class ConnectionMenuBootstrap extends Bootstrap {
 
         return [
           getCachedMapResourceLoaderState(this.connectionInfoResource, () => connectionKey),
-          getCachedMapResourceLoaderState(this.dbDriverResource, () => this.connectionInfoResource.get(connectionKey)?.driverId ?? null),
+          driverCatalogLoader(this.driverCatalogBootstrap, () => this.connectionInfoResource.get(connectionKey)?.driverId),
         ];
       },
       isHidden: context => {
@@ -203,7 +208,7 @@ export class ConnectionMenuBootstrap extends Bootstrap {
           return true;
         }
 
-        const driver = this.dbDriverResource.get(connection.driverId);
+        const driver = this.driverCatalogBootstrap.query({ driverId: connection.driverId })?.drivers[0];
 
         return !!driver?.anonymousAccess || !this.serverConfigResource.dbUserPasswordChangeEnabled || !connection.canEdit || !connection.connected;
       },
@@ -328,8 +333,8 @@ export class ConnectionMenuBootstrap extends Bootstrap {
         }
 
         if (action === ACTION_CONNECTION_CHANGE_CREDENTIALS) {
-          const auth = this.connectionInfoAuthPropertiesResource.get(connectionKey);
-          const driver = this.dbDriverResource.get(connection.driverId);
+          const auth = this.connectionAuthProperties.get(connectionKey);
+          const driver = this.driverCatalogBootstrap.query({ driverId: connection.driverId })?.drivers[0];
 
           return !!driver?.anonymousAccess || !this.serverConfigResource.distributed || !!auth?.sharedCredentials;
         }
@@ -341,13 +346,11 @@ export class ConnectionMenuBootstrap extends Bootstrap {
         const loaders = [getCachedMapResourceLoaderState(this.connectionInfoResource, () => connectionKey, undefined, true)];
 
         if (action === ACTION_CONNECTION_CHANGE_CREDENTIALS) {
-          loaders.push(
-            getCachedMapResourceLoaderState(this.dbDriverResource, () => this.connectionInfoResource.get(connectionKey)?.driverId ?? null),
-          );
+          loaders.push(driverCatalogLoader(this.driverCatalogBootstrap, () => this.connectionInfoResource.get(connectionKey)?.driverId));
         }
 
         if (action === ACTION_CONNECTION_CHANGE_CREDENTIALS) {
-          loaders.push(getCachedMapResourceLoaderState(this.connectionInfoAuthPropertiesResource, () => connectionKey, undefined, true));
+          loaders.push(this.connectionAuthProperties.loader(connectionKey));
         }
 
         return loaders;

@@ -5,95 +5,86 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, makeObservable, observable } from 'mobx';
+import { makeObservable, observable, toJS } from 'mobx';
+import { Effect } from 'effect';
 
 import { injectable } from '@cloudbeaver/core-di';
 import { PRODUCT_SETTINGS_LAYER } from '@cloudbeaver/core-product';
-import { createSettingsLayer, EditableSettingsSource } from '@cloudbeaver/core-settings';
+import { createSettingsLayer, SettingsSource, type IEditableSettingsSource } from '@cloudbeaver/core-settings';
 
 import { EAdminPermission } from '../EAdminPermission.js';
 import { ServerConfigResource } from '../ServerConfigResource.js';
 import { SessionPermissionsResource } from '../SessionPermissionsResource.js';
+import type { ConfigurationSession } from '../ServerConfiguration/compatibility/ConfigurationSession.js';
+import { ProductSettingsDraft } from './ProductSettingsDraft.js';
+import { ProductSettingsSource } from './ProductSettingsSource.js';
 
 export const SERVER_SETTINGS_LAYER = createSettingsLayer(PRODUCT_SETTINGS_LAYER, 'server');
 
 @injectable(() => [ServerConfigResource, SessionPermissionsResource])
-export class ServerSettingsService extends EditableSettingsSource {
-  private readonly settings: Map<string, any>;
-  private lastConfig: any;
+export class ServerSettingsService extends SettingsSource implements IEditableSettingsSource {
+  private settings: Readonly<Record<string, unknown>> = {};
 
   constructor(
     readonly serverConfigResource: ServerConfigResource,
     private readonly sessionPermissionsResource: SessionPermissionsResource,
   ) {
     super();
-    this.lastConfig = null;
-    this.settings = new Map();
-    this.serverConfigResource.onDataUpdate.addHandler(this.refreshConfig.bind(this));
-
-    makeObservable<this, 'settings' | 'refreshConfig'>(this, {
-      refreshConfig: action,
-      settings: observable.shallow,
-    });
+    makeObservable<this, 'settings'>(this, { settings: observable.ref });
+    this.serverConfigResource.onDataUpdate.addHandler(() =>
+      this.update(() => {
+        const configuration = this.serverConfigResource.data?.productConfiguration;
+        this.settings = configuration && typeof configuration === 'object' ? toJS(configuration) : {};
+      }),
+    );
+    this.serverConfigResource.onDataReset.addHandler(() =>
+      this.update(() => {
+        this.settings = {};
+      }),
+    );
   }
 
-  override has(key: any): boolean {
-    return this.settings.has(key) || super.has(key);
+  createDraft(session: ConfigurationSession) {
+    return Effect.flatMap(ProductSettingsDraft.make(session), draft => ProductSettingsSource.make(draft, this));
   }
 
-  isOverrideDefaults(): boolean {
-    return this.settings.size > 0;
+  createStandaloneDraft(session: ConfigurationSession): ReturnType<ServerSettingsService['createDraft']> {
+    return Effect.flatMap(ProductSettingsDraft.make(session, true), draft => ProductSettingsSource.make(draft, this));
   }
 
-  isReadOnly(key: any): boolean {
+  has(key: string): boolean {
+    return Object.hasOwn(this.settings, key);
+  }
+  getValue(key: string): unknown {
+    return Object.hasOwn(this.settings, key) ? this.settings[key] : undefined;
+  }
+  getEditedValue(key: string): unknown {
+    return this.getValue(key);
+  }
+  isEdited(): boolean {
+    return false;
+  }
+  isReadOnly(_key: string): boolean {
+    void _key;
     return !this.serverConfigResource.configurationMode && !this.sessionPermissionsResource.has(EAdminPermission.admin);
   }
-
-  getValue(key: any): any {
-    return this.settings.get(key);
+  isOverrideDefaults(): boolean {
+    return Object.keys(this.settings).length > 0;
   }
-
-  async save() {
-    await this.serverConfigResource.updateProductConfiguration(this.getChanges());
+  clear(): void {}
+  setValue(_key: string, _value: unknown): never {
+    void _key;
+    void _value;
+    throw new Error('Product settings edits require a local source');
   }
-
-  getChanges(): Record<string, unknown> {
-    return Object.fromEntries(this.changes);
+  resetValue(_key: string): never {
+    void _key;
+    throw new Error('Product settings edits require a local source');
   }
-
-  protected getSnapshot() {
-    return Object.fromEntries(this.settings);
+  save(): Promise<void> {
+    return Promise.reject(new Error('Product settings edits require a local source'));
   }
-
-  restoreDefaults() {
-    this.update(() => {
-      this.clear();
-
-      for (const key of this.settings.keys()) {
-        this.resetValue(key);
-      }
-    });
-  }
-
-  private refreshConfig() {
-    this.update(() => {
-      this.clear();
-      this.settings.clear();
-
-      if (!this.serverConfigResource.data) {
-        this.lastConfig = null;
-        return;
-      }
-
-      if (this.serverConfigResource.data.productConfiguration !== this.lastConfig) {
-        this.lastConfig = this.serverConfigResource.data.productConfiguration;
-
-        if (this.lastConfig && typeof this.lastConfig === 'object') {
-          for (const [key, value] of Object.entries(this.lastConfig)) {
-            this.settings.set(key, value);
-          }
-        }
-      }
-    });
+  protected getSnapshot(): Record<string, unknown> {
+    return { ...this.settings };
   }
 }

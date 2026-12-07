@@ -1,9 +1,6 @@
 {
   "extends": "@cloudbeaver/tsconfig/tsconfig.json",
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ],
+  "exclude": ["**/node_modules", "lib/**/*"],
   "compilerOptions": {
     "rootDir": "src",
     "outDir": "lib",
@@ -16,9 +13,6 @@
     },
     {
       "path": "../../common-typescript/@dbeaver/cli"
-    },
-    {
-      "path": "../../common-typescript/@dbeaver/js-helpers"
     },
     {
       "path": "../core-cli"
@@ -60,10 +54,5 @@
       "path": "../tests-runner"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"]
 }

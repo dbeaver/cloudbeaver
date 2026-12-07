@@ -1,50 +1,131 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { action, runInAction } from 'mobx';
+
 import {
+  type AdministrationItemContentComponent,
   type AdministrationItemContentProps,
-  AdministrationItemService,
+  type AdministrationItemService,
   AdministrationItemType,
+  type AdministrationItemDrawerComponent,
   type IAdministrationItem,
 } from '@cloudbeaver/core-administration';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
-import { ServerLicenseStatusResource } from '@cloudbeaver/core-root';
+import type { ServerLicenseStatusResource } from '@cloudbeaver/core-root';
 import { type ITabInfoOptions, TabsContainer } from '@cloudbeaver/core-ui';
+
+import { PRODUCT_INFO_ITEM } from './ProductInfoRegistration.js';
 
 const ProductInfoDrawerItem = importLazyComponent(() => import('./ProductInfoDrawerItem.js').then(m => m.ProductInfoDrawerItem));
 const ProductInfoPage = importLazyComponent(() => import('./ProductInfoPage.js').then(m => m.ProductInfoPage));
 
-@injectable(() => [AdministrationItemService, ServerLicenseStatusResource])
 export class ProductInfoService {
-  static PAGE_NAME = 'product-info';
+  static PAGE_NAME = PRODUCT_INFO_ITEM;
   readonly tabsContainer: TabsContainer<AdministrationItemContentProps>;
-  private readonly administrationItem: IAdministrationItem;
+  private administrationItem?: IAdministrationItem;
+  private registering = false;
+  private retired = false;
+  private removeLegacyItem?: () => void;
+  private readonly activate = action(async () => {
+    if (!this.retired) {
+      await this.serverLicenseStatusResource.load();
+    }
+  });
 
   constructor(
     private readonly administrationItemService: AdministrationItemService,
     private readonly serverLicenseStatusResource: ServerLicenseStatusResource,
   ) {
     this.tabsContainer = new TabsContainer('Product information administration settings');
+  }
 
-    this.administrationItem = this.administrationItemService.create({
-      name: ProductInfoService.PAGE_NAME,
-      type: AdministrationItemType.Administration,
-      getContentComponent: () => ProductInfoPage,
-      getDrawerComponent: () => ProductInfoDrawerItem,
-      onActivate: async () => {
-        await this.serverLicenseStatusResource.load();
-      },
-      order: 13,
+  register(Page: AdministrationItemContentComponent = ProductInfoPage, Drawer: AdministrationItemDrawerComponent = ProductInfoDrawerItem): void {
+    if (this.retired || this.registering || this.administrationItem) {
+      return;
+    }
+
+    this.registering = true;
+
+    try {
+      runInAction(() => {
+        this.removeLegacyItem = () => {
+          const index = this.administrationItemService.items.findIndex(item => item.onActivate === this.activate);
+
+          if (index !== -1) {
+            this.administrationItemService.items.splice(index, 1);
+          }
+        };
+
+        const item = this.administrationItemService.create({
+          name: ProductInfoService.PAGE_NAME,
+          type: AdministrationItemType.Administration,
+          getContentComponent: () => Page,
+          getDrawerComponent: () => Drawer,
+          onActivate: this.activate,
+          order: 13,
+        });
+
+        this.attachProjection(item);
+      });
+    } catch (error) {
+      try {
+        this[Symbol.dispose]();
+      } catch (cleanupError) {
+        throw new AggregateError([error, cleanupError], 'Product Information registration failed');
+      }
+
+      throw error;
+    } finally {
+      this.registering = false;
+    }
+  }
+
+  /** The selected application Layer owns this row; the legacy tab writers only borrow it. */
+  attachProjection(item: IAdministrationItem): void {
+    if (this.retired || this.administrationItem || !this.administrationItemService.items.includes(item)) {
+      throw new Error('Cannot attach the Product Information item');
+    }
+
+    this.administrationItem = item;
+  }
+
+  addSubItem(subItem: ITabInfoOptions<AdministrationItemContentProps>): void {
+    if (this.retired) {
+      return;
+    }
+
+    const item = this.administrationItem;
+
+    if (!item) {
+      throw new Error('Product Information is not registered');
+    }
+
+    runInAction(() => {
+      this.tabsContainer.add(subItem);
+      item.sub = [...item.sub, { name: subItem.key }];
     });
   }
 
-  addSubItem(subItem: ITabInfoOptions<AdministrationItemContentProps>) {
-    this.tabsContainer.add(subItem);
-    this.administrationItem.sub = [...this.administrationItem.sub, { name: subItem.key }];
+  [Symbol.dispose](): void {
+    if (this.retired) {
+      return;
+    }
+
+    this.retired = true;
+    this.administrationItem = undefined;
+
+    runInAction(() => {
+      try {
+        this.removeLegacyItem?.();
+      } finally {
+        this.removeLegacyItem = undefined;
+        this.tabsContainer.tabInfoMap.clear();
+      }
+    });
   }
 }

@@ -9,7 +9,7 @@ import { useCallback, useContext } from 'react';
 
 import { useCombinedRef } from '@cloudbeaver/core-blocks';
 import { useDataContext, useDataContextLink } from '@cloudbeaver/core-data-context';
-import { type IDNDBox, type IDNDData, useDNDData } from '@cloudbeaver/core-ui';
+import { type IDNDBoxSnapshot, type IDNDDataSnapshot, useDNDDataSnapshot } from '@cloudbeaver/core-ui';
 import {
   DATA_CONTEXT_DV_DDM,
   DATA_CONTEXT_DV_DDM_RESULT_INDEX,
@@ -23,8 +23,8 @@ import { useDataEditorDnDBox } from '../useDataEditorDnDBox.js';
 
 interface TableColumnDnD {
   setRef: React.RefCallback<HTMLDivElement>;
-  data: IDNDData;
-  box: IDNDBox;
+  data: IDNDDataSnapshot;
+  box: IDNDBoxSnapshot<null>;
 }
 
 export function getColumnHeaderDropTarget(element: Element | null): Element | null {
@@ -41,7 +41,7 @@ export function useTableColumnDnD(model: IDatabaseDataModel, resultIndex: number
     context.set(DATA_CONTEXT_DV_DDM_RS_COLUMN_KEY, columnKey, id);
   });
 
-  const dndData = useDNDData(context, {
+  const dndData = useDNDDataSnapshot(context, {
     canDrag: () => !model.isDisabled(resultIndex),
     onDragStart() {
       columnDnDContext?.setDragging(true);
@@ -53,8 +53,9 @@ export function useTableColumnDnD(model: IDatabaseDataModel, resultIndex: number
   });
 
   const dndBox = useDataEditorDnDBox(model, resultIndex, columnKey);
+  const { setRef: attachDropTarget } = dndBox;
 
-  const setDropTargetRef = useCallback((element: HTMLDivElement | null) => dndBox.setRef(getColumnHeaderDropTarget(element)), [dndBox]);
+  const setDropTargetRef = useCallback((element: HTMLDivElement | null) => attachDropTarget(getColumnHeaderDropTarget(element)), [attachDropTarget]);
   const setRef = useCombinedRef(dndData.setTargetRef, setDropTargetRef);
 
   return { setRef, data: dndData, box: dndBox };

@@ -8,13 +8,18 @@
 
 import { observer } from 'mobx-react-lite';
 
-import { ServerConfigurationFeatureGroupsService } from '@cloudbeaver/core-administration';
-import { useResource } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { FeaturesResource, sortFeature } from '@cloudbeaver/core-root';
+import type { ServerConfigurationFeatureGroupsService } from '@cloudbeaver/core-administration';
+import type { BaseFeatures } from '@cloudbeaver/core-root';
+import { type IServerFeatureCatalogBinding, useBoundServerFeatureCatalog } from '@cloudbeaver/core-root/Effect/react/useServerFeatureCatalog.js';
 
 import type { IConfigurationPlaceholderProps } from '../ServerConfigurationService.js';
-import { ServerConfigurationFeature } from './ServerConfigurationFeature.js';
+import { LegacyServerConfigurationFeatureList } from './LegacyServerConfigurationFeatureList.js';
+import { ServerConfigurationFeatureListRenderer } from './ServerConfigurationFeatureListRenderer.js';
+
+export interface IServerConfigurationFeatureBinding extends IServerFeatureCatalogBinding {
+  readonly baseFeatures: BaseFeatures;
+  readonly groups: ServerConfigurationFeatureGroupsService;
+}
 
 export interface IServerConfigurationFeatureListProps extends IConfigurationPlaceholderProps {
   groupId?: string;
@@ -22,33 +27,27 @@ export interface IServerConfigurationFeatureListProps extends IConfigurationPlac
 
 export const ServerConfigurationFeatureList = observer<IServerConfigurationFeatureListProps>(function ServerConfigurationFeatureList({
   groupId,
-  state,
+  editor,
   configurationWizard,
+  features,
 }) {
-  const featuresResource = useResource(ServerConfigurationFeatureList, FeaturesResource, configurationWizard ? null : undefined);
-  const serverConfigurationFeatureGroupsService = useService(ServerConfigurationFeatureGroupsService);
-  const features = featuresResource.data.slice().sort(sortFeature);
+  const readFeatures = useBoundServerFeatureCatalog(configurationWizard ? undefined : features, editor);
 
-  if (configurationWizard || features.length === 0) {
+  if (configurationWizard) {
     return null;
   }
 
+  if (!features) {
+    return <LegacyServerConfigurationFeatureList editor={editor} groupId={groupId} />;
+  }
+
   return (
-    <>
-      {features
-        .filter(feature => serverConfigurationFeatureGroupsService.featureGroups.get(feature.id) === groupId)
-        .map(feature => (
-          <ServerConfigurationFeature
-            key={feature.id}
-            state={state.serverConfig}
-            name="enabledFeatures"
-            value={feature.id}
-            disabled={featuresResource.resource.isBase(feature.id)}
-            description={feature.description}
-          >
-            {feature.label}
-          </ServerConfigurationFeature>
-        ))}
-    </>
+    <ServerConfigurationFeatureListRenderer
+      editor={editor}
+      groupId={groupId}
+      baseFeatures={features.baseFeatures}
+      groups={features.groups}
+      features={readFeatures()}
+    />
   );
 });

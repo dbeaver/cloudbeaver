@@ -1,12 +1,13 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 
 import { action, makeObservable, observable } from 'mobx';
+import { createElement } from 'react';
 
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
 import { ConnectionInfoResource, ConnectionsManagerService, createConnectionParam } from '@cloudbeaver/core-connections';
@@ -19,8 +20,6 @@ import { OptionsPanelService, type OptionsPanelCloseEventData } from '@cloudbeav
 import { ConnectionFormService, ConnectionFormState, getConnectionFormOptionsPart } from '@cloudbeaver/plugin-connections';
 
 const SearchDatabase = importLazyComponent(() => import('./SearchDatabase.js').then(module => module.SearchDatabase));
-
-const formGetter = () => SearchDatabase;
 
 @injectable(() => [
   NotificationService,
@@ -38,6 +37,9 @@ export class ConnectionSearchService {
   disabled = false;
 
   formState: ConnectionFormState | null = null;
+
+  private readonly searchPanel = () => createElement(SearchDatabase, { connectionSearchService: this });
+  private readonly formGetter = () => this.searchPanel;
 
   constructor(
     private readonly notificationService: NotificationService,
@@ -65,7 +67,7 @@ export class ConnectionSearchService {
   }
 
   open(): void {
-    this.optionsPanelService.open(formGetter);
+    this.optionsPanelService.open(this.formGetter);
   }
 
   close(): void {
@@ -121,7 +123,7 @@ export class ConnectionSearchService {
   private async showUnsavedChangesDialog(): Promise<boolean> {
     if (
       !this.formState ||
-      !this.optionsPanelService.isOpen(formGetter) ||
+      !this.optionsPanelService.isOpen(this.formGetter) ||
       (this.optionsPart?.state.connectionId &&
         this.formState.state.projectId !== null &&
         !this.connectionInfoResource.has(createConnectionParam(this.formState.state.projectId, this.optionsPart.state.connectionId)))

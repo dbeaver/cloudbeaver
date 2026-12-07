@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Bootstrap, ModuleRegistry, proxy, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
 import { LocaleService } from './LocaleService.js';
 import { AISettingsService } from './AISettingsService.js';
 import { AdministrationAISettingsFormService } from './AISettingsForm/AdministrationAISettingsFormService.js';
@@ -17,12 +17,21 @@ import { AIAdministrationNavigationService } from './AIAdministrationNavigationS
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-ai-administration',
 
-  configure: serviceCollection => {
+  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
+    if (registerBootstrapSlot) {
+      serviceCollection.addSingleton(LocaleService);
+      registerBootstrapSlot(provider => provider.getService(AIAdministrationBootstrap));
+      registerBootstrapSlot(provider => provider.getService(LocaleService));
+      registerBootstrapSlot(provider => provider.getService(AIAdministrationTabsService));
+    } else {
+      serviceCollection
+        .addSingleton(Bootstrap, proxy(AIAdministrationBootstrap))
+        .addSingleton(Bootstrap, LocaleService)
+        .addSingleton(Bootstrap, proxy(AIAdministrationTabsService));
+    }
+
     serviceCollection
-      .addSingleton(Bootstrap, proxy(AIAdministrationBootstrap))
       .addSingleton(AIAdministrationBootstrap)
-      .addSingleton(Bootstrap, LocaleService)
-      .addSingleton(Bootstrap, proxy(AIAdministrationTabsService))
       .addSingleton(AISettingsService)
       .addSingleton(AIAdministrationTabsService)
       .addSingleton(AdministrationAISettingsFormService)

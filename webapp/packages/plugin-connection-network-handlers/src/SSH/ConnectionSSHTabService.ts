@@ -7,12 +7,12 @@
  */
 
 import { ServerConfigurationFeatureGroupsService } from '@cloudbeaver/core-administration';
-import { DBDriverResource, FEATURE_GROUP_CONNECTIONS_ID } from '@cloudbeaver/core-connections';
+import { DriverCatalogBootstrap, driverCatalogLoader, FEATURE_GROUP_CONNECTIONS_ID } from '@cloudbeaver/core-connections';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { DriverConfigurationType } from '@cloudbeaver/core-sdk';
+import type { TabContainerPanelComponent } from '@cloudbeaver/core-ui';
 
-import { ConnectionFormService, getConnectionFormOptionsPart } from '@cloudbeaver/plugin-connections';
-import { getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
+import { ConnectionFormService, getConnectionFormOptionsPart, type IConnectionFormProps } from '@cloudbeaver/plugin-connections';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { SSH_TUNNEL_ID } from '@cloudbeaver/plugin-network-handlers';
 
@@ -21,10 +21,10 @@ import { FEATURE_SSH_ID } from '../FEATURE_SSH_ID.js';
 const SSHTab = importLazyComponent(() => import('./SSHTab.js').then(m => m.SSHTab));
 const SSHPanel = importLazyComponent(() => import('./SSHPanel.js').then(m => m.SSHPanel));
 
-@injectable(() => [DBDriverResource, ConnectionFormService, ServerConfigurationFeatureGroupsService])
+@injectable(() => [DriverCatalogBootstrap, ConnectionFormService, ServerConfigurationFeatureGroupsService])
 export class ConnectionSSHTabService extends Bootstrap {
   constructor(
-    private readonly dbDriverResource: DBDriverResource,
+    private readonly driverCatalogBootstrap: DriverCatalogBootstrap,
     private readonly connectionFormService: ConnectionFormService,
     private readonly serverConfigurationFeatureGroupsService: ServerConfigurationFeatureGroupsService,
   ) {
@@ -32,6 +32,10 @@ export class ConnectionSSHTabService extends Bootstrap {
   }
 
   override register(): void {
+    this.registerWithPanel(SSHPanel);
+  }
+
+  registerWithPanel(panel: TabContainerPanelComponent<IConnectionFormProps>): void {
     this.serverConfigurationFeatureGroupsService.assignFeaturesToGroup(FEATURE_GROUP_CONNECTIONS_ID, [FEATURE_SSH_ID]);
 
     this.connectionFormService.parts.add({
@@ -40,16 +44,16 @@ export class ConnectionSSHTabService extends Bootstrap {
       title: 'plugin_connections_connection_form_part_main',
       order: 3,
       tab: () => SSHTab,
-      panel: () => SSHPanel,
+      panel: () => panel,
       getLoader: (_, props) => {
         const optionsPart = props?.formState ? getConnectionFormOptionsPart(props.formState) : null;
-        return [getCachedMapResourceLoaderState(this.dbDriverResource, () => optionsPart?.state.driverId ?? null)];
+        return [driverCatalogLoader(this.driverCatalogBootstrap, () => optionsPart?.state.driverId)];
       },
-      isHidden: (tabId, props) => {
+      isHidden: (_, props) => {
         const optionsPart = props?.formState ? getConnectionFormOptionsPart(props.formState) : null;
 
         if (optionsPart?.state.driverId) {
-          const driver = this.dbDriverResource.get(optionsPart.state.driverId);
+          const driver = this.driverCatalogBootstrap.query({ driverId: optionsPart.state.driverId })?.drivers[0];
           const urlType = optionsPart.state.configurationType === DriverConfigurationType.Url;
 
           return urlType || !driver?.applicableNetworkHandlers.includes(SSH_TUNNEL_ID);

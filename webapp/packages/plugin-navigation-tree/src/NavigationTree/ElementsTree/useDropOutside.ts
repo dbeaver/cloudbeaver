@@ -7,10 +7,11 @@
  */
 import { useRef } from 'react';
 
-import { getComputed, useMouse, useStateDelay } from '@cloudbeaver/core-blocks';
-import type { IDNDBox } from '@cloudbeaver/core-ui';
+import { useMouse, useStateDelay } from '@cloudbeaver/core-blocks';
 
-export function useDropOutside(dndBox: IDNDBox) {
+import type { useNavTreeDropBox } from '../useNavTreeDropBox.js';
+
+export function useDropOutside(dndBox: ReturnType<typeof useNavTreeDropBox>) {
   const nestedRef = useRef<HTMLDivElement>(null);
   const mouse = useMouse();
 
@@ -19,7 +20,7 @@ export function useDropOutside(dndBox: IDNDBox) {
     bottom: false,
   });
 
-  let showDropOutside = getComputed(() => !!dndBox.state.context && dndBox.state.canDrop);
+  let showDropOutside = dndBox.state.hasItem && dndBox.state.canDrop;
   let bottom = false;
 
   const box = nestedRef.current?.getBoundingClientRect();
@@ -43,7 +44,7 @@ export function useDropOutside(dndBox: IDNDBox) {
   showDropOutsidePrev.current.bottom = bottom;
   showDropOutsidePrev.current.state = showDropOutside;
   bottom = useStateDelay(bottom, 100);
-  const zoneActive = dndBox.state.context && showDropOutside && dndBox.state.isOverCurrent;
+  const zoneActive = dndBox.state.hasItem && showDropOutside && dndBox.state.isOverCurrent;
 
   return {
     mouse,

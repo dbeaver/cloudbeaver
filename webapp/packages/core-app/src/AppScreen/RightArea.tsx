@@ -7,49 +7,13 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { Loader, Pane, Placeholder, ResizerControls, s, SlideDialog, Split, useS, useSplitUserState } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { OptionsPanelService } from '@cloudbeaver/core-ui';
+import { useSplitUserState } from '@cloudbeaver/core-blocks';
 
-import { AppScreenService, PANEL_ID_MAIN_CONTENT } from './AppScreenService.js';
-import style from './RightArea.module.css';
+import { type IRightAreaProps, useRightAreaBindings, useRightAreaLayout } from './useRightAreaLayout.js';
 
-interface Props {
-  className?: string;
-}
-
-export const RightArea = observer<Props>(function RightArea({ className }) {
-  const styles = useS(style);
-  const appScreenService = useService(AppScreenService);
-  const optionsPanelService = useService(OptionsPanelService);
+export const RightArea = observer<IRightAreaProps>(function RightArea(props) {
+  const bindings = useRightAreaBindings(props);
   const splitState = useSplitUserState('right-area');
 
-  const OptionsPanel = optionsPanelService.getPanelComponent();
-
-  const toolsDisabled = appScreenService.rightAreaBottom.getDisplayed({}).length === 0;
-
-  function close() {
-    optionsPanelService.close();
-  }
-
-  return (
-    <div data-panel-id={PANEL_ID_MAIN_CONTENT} tabIndex={-1} className={s(styles, { container: true }, className)}>
-      <Split {...splitState} sticky={30} split="horizontal" mode={toolsDisabled ? 'minimize' : splitState.mode} disable={toolsDisabled} keepRatio>
-        <Pane className={s(styles, { pane: true })}>
-          <Loader className={s(styles, { loader: true })} suspense>
-            <Placeholder container={appScreenService.rightAreaTop} />
-          </Loader>
-        </Pane>
-        <ResizerControls />
-        <Pane className={s(styles, { pane: true })} basis="30%" main>
-          <Loader className={s(styles, { loader: true })} suspense>
-            <Placeholder container={appScreenService.rightAreaBottom} />
-          </Loader>
-        </Pane>
-      </Split>
-      <SlideDialog open={optionsPanelService.active} onClose={close}>
-        <OptionsPanel />
-      </SlideDialog>
-    </div>
-  );
+  return useRightAreaLayout(bindings, splitState, props);
 });

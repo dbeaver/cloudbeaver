@@ -9,8 +9,8 @@
 import { observer } from 'mobx-react-lite';
 import { useRef } from 'react';
 
-import { Form, useFormValidator, useResource } from '@cloudbeaver/core-blocks';
-import { ConnectionInfoAuthPropertiesResource, DBDriverExpertSettingsResource } from '@cloudbeaver/core-connections';
+import { Form, useFormValidator } from '@cloudbeaver/core-blocks';
+import { useConnectionAuthProperties } from '@cloudbeaver/core-connections';
 import type { TabContainerPanelComponent } from '@cloudbeaver/core-ui';
 
 import { ConnectionSectionWrapper } from '../ConnectionSectionWrapper.js';
@@ -22,14 +22,13 @@ import { getConnectionFormOptionsPart } from '../Options/getConnectionFormOption
 export const InitializationSettings: TabContainerPanelComponent<IConnectionFormProps> = observer(function InitializationSettings({ formState }) {
   const formRef = useRef<HTMLFormElement>(null);
   const optionsPart = getConnectionFormOptionsPart(formState);
-  const connectionInfoAuthResource = useResource(InitializationSettings, ConnectionInfoAuthPropertiesResource, optionsPart.connectionKey);
-  const propertiesResource = useResource(InitializationSettings, DBDriverExpertSettingsResource, optionsPart.state.driverId ?? null);
-  const readonly = isConnectionFormReadOnly(formState, connectionInfoAuthResource.data?.authModel);
+  const authProperties = useConnectionAuthProperties(optionsPart.connectionKey);
+  const readonly = isConnectionFormReadOnly(formState, authProperties?.authModel);
 
   useFormValidator(formState.validationTask, formRef.current);
 
   return (
-    <Form ref={formRef} className="tw:flex tw:flex-1 tw:overflow-auto" disabled={propertiesResource.isLoading()}>
+    <Form ref={formRef} className="tw:flex tw:flex-1 tw:overflow-auto">
       <ConnectionSectionWrapper>
         <AdvancedPropertiesForm config={optionsPart.state} disabled={formState.isDisabled} readonly={readonly} />
       </ConnectionSectionWrapper>

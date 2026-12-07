@@ -9,13 +9,14 @@
 import { observer } from 'mobx-react-lite';
 import { Suspense, useContext } from 'react';
 
-import { ActionIconButton, Fill, Loader, RenameDialog, s, useResource, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { ActionIconButton, Fill, Loader, RenameDialog, s, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { Command } from '@dbeaver/ui-kit';
 import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 
 import { AIChatContextManager } from './AIChatContext/AIChatContextManager.js';
-import { AIChatConversationsResource, type AIChatConversationInfo } from './AIChatConversation/AIChatConversationsResource.js';
+import type { AIChatConversationInfo } from './AIChatConversation/AIChatConversationsResource.js';
+import { useConversation } from './AIChatConversation/useConversationMetadata.js';
 import { AIChatConversationsService } from './AIChatConversation/AIChatConversationsService.js';
 import { AIChatConversationsHistory } from './AIChatConversationsHistory.js';
 import { AIChatContext } from './AIChatContext.js';
@@ -35,17 +36,17 @@ export const AIChatHeader = observer<Props>(function AIChatHeader({ currentConve
   const aiChatConversationsService = useService(AIChatConversationsService);
   const commonDialogService = useService(CommonDialogService);
 
-  const aiChatConversationResource = useResource(AIChatHeader, AIChatConversationsResource, currentConversationId);
-  const currentConversation = aiChatConversationResource.data;
+  const currentConversation = useConversation(currentConversationId);
 
   async function newConversation() {
     await aiChatConversationsService.newConversation(context.connectionKey ?? null);
   }
 
   async function updateCaption(conversation: AIChatConversationInfo) {
+    const current = aiChatConversationsService.captureOwner();
     const { status, result: caption } = await commonDialogService.open(RenameDialog, { name: conversation.caption });
 
-    if (status === DialogueStateResult.Resolved && caption !== undefined) {
+    if (status === DialogueStateResult.Resolved && caption !== undefined && current()) {
       await aiChatConversationsService.updateConversation(conversation.id, { caption });
     }
   }

@@ -18,11 +18,26 @@ type Event = IAiChatMessageChunkEvent | IAiChatMessageErrorEvent | IAiChatMessag
 
 @injectable(() => [SessionEventSource])
 export class AIChatMessageEventHandler extends TopicEventHandler<Event, ISessionEvent<CbEventTopic>, SessionEventId, string> {
-  constructor(sessionEventSource: SessionEventSource) {
+  private retired = false;
+
+  constructor(private readonly sessionEventSource: SessionEventSource) {
     super(CbEventTopic.CbAi, sessionEventSource);
   }
 
-  map(event: any): Event {
-    return event;
+  [Symbol.dispose](): void {
+    if (!this.retired) {
+      this.retired = true;
+      this.sessionEventSource.onInit.removeNext(this.onInit);
+    }
+  }
+
+  emitConfirmation(event: ISessionEvent<CbEventTopic>, current: () => boolean, onDispatch?: () => void): void {
+    if (!this.retired) {
+      this.sessionEventSource.emitIfCurrent({ ...event, topicId: CbEventTopic.CbAi }, () => !this.retired && current(), onDispatch);
+    }
+  }
+
+  map(event: ISessionEvent<CbEventTopic>): Event {
+    return event as Event;
   }
 }

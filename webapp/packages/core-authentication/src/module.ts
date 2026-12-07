@@ -6,85 +6,85 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, proxy, Dependency } from '@cloudbeaver/core-di';
+import { Bootstrap, ModuleRegistry, proxy, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import { ServerConfigResource } from '@cloudbeaver/core-root';
 import { UsersResource } from './UsersResource.js';
-import { UsersGrantedTeamsResource } from './UsersGrantedTeamsResource.js';
-import { UsersOriginDetailsResource } from './UsersOriginDetailsResource.js';
 import { UsersMetaParametersResource } from './UsersMetaParametersResource.js';
+import { AdminUserMetadataAccess } from './Effect/compatibility/AdminUserMetadataAccess.js';
 import { UserInfoResource } from './UserInfoResource.js';
+import { ActiveUserCompatibilityBootstrap } from './Effect/compatibility/ActiveUserCompatibilityBootstrap.js';
+import { SubjectInventoryBootstrap } from './Effect/compatibility/SubjectInventoryBootstrap.js';
 import { UserMetaParametersResource } from './UserMetaParametersResource.js';
-import { UserInfoMetaParametersResource } from './UserInfoMetaParametersResource.js';
 import { UserDataService } from './UserDataService.js';
 import { UserConfigurationService } from './UserConfiguration/UserConfigurationService.js';
 import { LocalUserDataStorage } from './LocalUserDataStorage.js';
 import { UserConfigurationStorage } from './UserConfiguration/UserConfigurationStorage.js';
-import { UserConfigurationResource } from './UserConfiguration/UserConfigurationResource.js';
+import { UserConfigurationAccess } from './Effect/compatibility/UserConfigurationAccess.js';
 import { UserConfigurationBootstrap } from './UserConfigurationBootstrap.js';
 import { TeamsResource } from './TeamsResource.js';
 import { TeamsManagerService } from './TeamsManagerService.js';
-import { TeamRolesResource } from './TeamRolesResource.js';
-import { TeamInfoMetaParametersResource } from './TeamInfoMetaParametersResource.js';
-import { TeamMetaParametersResource } from './TeamMetaParametersResource.js';
+import { TeamRoleAssignments } from './TeamRoleAssignments.js';
+import { AdminTeamMetaParametersAccess } from './Effect/compatibility/AdminTeamMetaParametersAccess.js';
 import { LocaleService } from './LocaleService.js';
 import { PasswordPolicyService } from './PasswordPolicyService.js';
 import { AuthRolesResource } from './AuthRolesResource.js';
 import { AuthSettingsService } from './AuthSettingsService.js';
-import { AuthProvidersResource } from './AuthProvidersResource.js';
+import { PublicAuthProviderAccess } from './Effect/compatibility/PublicAuthProviderAccess.js';
 import { AuthProviderService } from './AuthProviderService.js';
 import { AuthInfoService } from './AuthInfoService.js';
-import { AuthConfigurationsResource } from './AuthConfigurationsResource.js';
-import { AuthConfigurationParametersResource } from './AuthConfigurationParametersResource.js';
 import { AppAuthService } from './AppAuthService.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/core-authentication',
 
-  configure: serviceCollection => {
+  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
+    if (registerBootstrapSlot) {
+      serviceCollection
+        .addSingleton(LocaleService)
+        .addSingleton(ActiveUserCompatibilityBootstrap)
+        .addSingleton(SubjectInventoryBootstrap)
+        .addSingleton(UserConfigurationBootstrap);
+
+      registerBootstrapSlot(provider => provider.getService(LocaleService));
+      registerBootstrapSlot(provider => provider.getService(ActiveUserCompatibilityBootstrap));
+      registerBootstrapSlot(provider => provider.getService(SubjectInventoryBootstrap));
+      registerBootstrapSlot(provider => provider.getService(UserConfigurationBootstrap));
+      registerBootstrapSlot(provider => provider.getService(PublicAuthProviderAccess));
+    } else {
+      serviceCollection
+        .addSingleton(Bootstrap, LocaleService)
+        .addSingleton(Bootstrap, ActiveUserCompatibilityBootstrap)
+        .addSingleton(Bootstrap, SubjectInventoryBootstrap)
+        .addSingleton(Bootstrap, UserConfigurationBootstrap)
+        .addSingleton(Bootstrap, proxy(PublicAuthProviderAccess));
+    }
+
     serviceCollection
-      .addSingleton(Bootstrap, LocaleService)
-      .addSingleton(Bootstrap, UserConfigurationBootstrap)
-      .addSingleton(Dependency, proxy(AppAuthService))
-      .addSingleton(Dependency, proxy(UsersResource))
-      .addSingleton(Dependency, proxy(UsersGrantedTeamsResource))
-      .addSingleton(Dependency, proxy(UsersOriginDetailsResource))
-      .addSingleton(Dependency, proxy(UsersMetaParametersResource))
-      .addSingleton(Dependency, proxy(UserInfoResource))
-      .addSingleton(Dependency, proxy(UserConfigurationResource))
-      .addSingleton(Dependency, proxy(UserMetaParametersResource))
-      .addSingleton(Dependency, proxy(UserInfoMetaParametersResource))
-      .addSingleton(Dependency, proxy(TeamsResource))
-      .addSingleton(Dependency, proxy(TeamRolesResource))
-      .addSingleton(Dependency, proxy(TeamInfoMetaParametersResource))
-      .addSingleton(Dependency, proxy(TeamMetaParametersResource))
-      .addSingleton(Dependency, proxy(AuthRolesResource))
-      .addSingleton(Dependency, proxy(AuthProvidersResource))
-      .addSingleton(Dependency, proxy(AuthConfigurationsResource))
-      .addSingleton(Dependency, proxy(AuthConfigurationParametersResource))
-      .addSingleton(AppAuthService)
+      .addSingleton(AppAuthService, provider => {
+        const service = new AppAuthService(provider.getService(ServerConfigResource), provider.getService(UserInfoResource));
+        service.register();
+
+        return service;
+      })
       .addSingleton(UsersResource)
-      .addSingleton(UsersGrantedTeamsResource)
-      .addSingleton(UsersOriginDetailsResource)
       .addSingleton(UsersMetaParametersResource)
+      .addSingleton(AdminUserMetadataAccess)
       .addSingleton(UserInfoResource)
-      .addSingleton(UserConfigurationResource)
+      .addSingleton(UserConfigurationAccess)
       .addSingleton(UserMetaParametersResource)
-      .addSingleton(UserInfoMetaParametersResource)
       .addSingleton(UserDataService)
       .addSingleton(UserConfigurationService)
       .addSingleton(LocalUserDataStorage)
       .addSingleton(UserConfigurationStorage)
       .addSingleton(TeamsResource)
       .addSingleton(TeamsManagerService)
-      .addSingleton(TeamRolesResource)
-      .addSingleton(TeamInfoMetaParametersResource)
-      .addSingleton(TeamMetaParametersResource)
+      .addSingleton(TeamRoleAssignments)
+      .addSingleton(AdminTeamMetaParametersAccess)
       .addSingleton(PasswordPolicyService)
       .addSingleton(AuthRolesResource)
       .addSingleton(AuthSettingsService)
-      .addSingleton(AuthProvidersResource)
+      .addSingleton(PublicAuthProviderAccess)
       .addSingleton(AuthProviderService)
-      .addSingleton(AuthInfoService)
-      .addSingleton(AuthConfigurationsResource)
-      .addSingleton(AuthConfigurationParametersResource);
+      .addSingleton(AuthInfoService);
   },
 });

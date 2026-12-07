@@ -6,25 +6,29 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
+import { useCallback, useSyncExternalStore } from 'react';
 
-import { getComputed, s, SContext, type StyleRegistry, TextPlaceholder, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { s, SContext, type StyleRegistry, TextPlaceholder, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { type ITabData, TabIconStyles, TabList, TabListStyles, TabPanel, TabsState, TabStyles } from '@cloudbeaver/core-ui';
 import { reorderArrayWithOrder } from '@dbeaver/js-helpers';
 
 import type { ISqlEditorTabState } from '../ISqlEditorTabState.js';
 import { ESqlDataSourceFeatures } from '../SqlDataSource/ESqlDataSourceFeatures.js';
-import { SqlDataSourceService } from '../SqlDataSource/SqlDataSourceService.js';
+import { useScopedSqlDataSource } from '../SqlDataSource/useSqlDataSource.js';
 import styles from './shared/SqlResultTabs.module.css';
 import SqlResultTabsTab from './shared/SqlResultTabsTab.module.css';
 import TabIconModuleStyles from './shared/SqlResultTabsTabIcon.module.css';
 import SqlResultTabsTabList from './shared/SqlResultTabsTabList.module.css';
 import { SqlResultPanel } from './SqlResultPanel.js';
+import { SqlResultRecordsContext } from './SqlResultRecordsContext.js';
 import { SqlResultTab } from './SqlResultTab.js';
+import { mutateSqlResultTabs, type SqlResultTabMutation } from './SqlResultTabMutation.js';
 import { SqlResultTabsService } from './SqlResultTabsService.js';
 
 interface Props {
   state: ISqlEditorTabState;
+  mutateResultTabs?: SqlResultTabMutation;
   onTabSelect?: (tabId: string) => void;
   onTabClose?: (tabId: string) => void;
 }
@@ -36,12 +40,19 @@ const registry: StyleRegistry = [
   [TabListStyles, { mode: 'append', styles: [SqlResultTabsTabList] }],
 ];
 
-export const SqlResultTabs = observer<Props>(function SqlDataResult({ state, onTabSelect, onTabClose }) {
+const subscribeLocalRecords = () => () => {};
+const getLocalRevision = () => undefined;
+
+export const SqlResultTabs = observer<Props>(function SqlResultTabs({ state, mutateResultTabs, onTabSelect, onTabClose }) {
   const style = useS(styles);
   const translate = useTranslate();
   const sqlResultTabsService = useService(SqlResultTabsService);
-  const sqlDataSourceService = useService(SqlDataSourceService);
-  const dataSource = getComputed(() => sqlDataSourceService.get(state.editorId));
+  const dataSource = useScopedSqlDataSource(state.editorId);
+  const { subscribe = subscribeLocalRecords, getSnapshot = getLocalRevision } = mutateResultTabs?.observeRecords ?? {};
+  const revision = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const subscribeSelection = mutateResultTabs?.observeRecords ? undefined : mutateResultTabs?.subscribeSelection;
+  const getSelection = useCallback(() => (subscribeSelection ? state.currentTabId : undefined), [state, subscribeSelection]);
+  const selection = useSyncExternalStore(subscribeSelection ?? subscribeLocalRecords, getSelection, getSelection);
 
   const orderedTabs = state.tabs.slice().sort((tabA, tabB) => {
     const resultTabA = state.resultTabs.find(tab => tab.tabId === tabA.id);
@@ -55,15 +66,15 @@ export const SqlResultTabs = observer<Props>(function SqlDataResult({ state, onT
   });
 
   function handleSelect(tab: ITabData) {
-    sqlResultTabsService.selectResultTab(state, tab.tabId);
-    onTabSelect?.(tab.tabId);
+    if (mutateSqlResultTabs(state, mutateResultTabs, current => sqlResultTabsService.selectResultTab(current, tab.tabId))) {
+      onTabSelect?.(tab.tabId);
+    }
   }
 
   function handleClose(tab: ITabData) {
     const canClose = handleCanClose(tab);
 
-    if (canClose) {
-      sqlResultTabsService.removeResultTab(state, tab.tabId);
+    if (canClose && mutateSqlResultTabs(state, mutateResultTabs, current => sqlResultTabsService.removeResultTab(current, tab.tabId))) {
       onTabClose?.(tab.tabId);
     }
   }
@@ -81,7 +92,9 @@ export const SqlResultTabs = observer<Props>(function SqlDataResult({ state, onT
   }
 
   function handleReorder(draggedTabId: string, targetTabId: string, position: 'before' | 'after') {
-    reorderArrayWithOrder(state.tabs, draggedTabId, targetTabId, position);
+    mutateSqlResultTabs(state, mutateResultTabs, current => {
+      reorderArrayWithOrder(current.tabs, draggedTabId, targetTabId, position);
+    });
   }
 
   if (!state.tabs.length) {
@@ -97,30 +110,32 @@ export const SqlResultTabs = observer<Props>(function SqlDataResult({ state, onT
 
   return (
     <div className={s(style, { wrapper: true })}>
-      <TabsState
-        currentTabId={state.currentTabId}
-        tabList={tabList}
-        canClose={handleCanClose}
-        reorderStateKey="sql-result-tabs"
-        enabledBaseActions
-        enabledContextMenu
-        onChange={handleSelect}
-        onClose={handleClose}
-        onReorder={handleReorder}
-      >
-        <SContext registry={registry}>
-          <TabList className={s(style, { tabListNotExecutable: !executable })} aria-label="SQL Results">
-            {orderedTabs.map(result => (
-              <SqlResultTab key={result.id} result={result} />
-            ))}
-          </TabList>
-        </SContext>
-        {orderedTabs.map(result => (
-          <TabPanel key={result.id} tabId={result.id} lazy>
-            <SqlResultPanel state={state} id={result.id} />
-          </TabPanel>
-        ))}
-      </TabsState>
+      <SqlResultRecordsContext.Provider value={revision}>
+        <TabsState
+          currentTabId={subscribeSelection ? selection : state.currentTabId}
+          tabList={tabList}
+          canClose={handleCanClose}
+          reorderStateKey="sql-result-tabs"
+          enabledBaseActions
+          enabledContextMenu
+          onChange={handleSelect}
+          onClose={handleClose}
+          onReorder={handleReorder}
+        >
+          <SContext registry={registry}>
+            <TabList className={s(style, { tabListNotExecutable: !executable })} aria-label="SQL Results">
+              {orderedTabs.map(result => (
+                <SqlResultTab key={result.id} result={result} />
+              ))}
+            </TabList>
+          </SContext>
+          {orderedTabs.map(result => (
+            <TabPanel key={result.id} tabId={result.id} lazy>
+              <SqlResultPanel state={state} id={result.id} mutateResultTabs={mutateResultTabs} />
+            </TabPanel>
+          ))}
+        </TabsState>
+      </SqlResultRecordsContext.Provider>
     </div>
   );
 });

@@ -8,14 +8,14 @@
 import { observer } from 'mobx-react-lite';
 import React, { forwardRef, useContext } from 'react';
 
-import { getComputed, s, TreeNodeContext, TreeNodeControl, TreeNodeName, useContextMenuPosition, useS } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
+import { s, TreeNodeContext, TreeNodeControl, TreeNodeName, useContextMenuPosition, useS } from '@cloudbeaver/core-blocks';
 import { EventContext, EventStopPropagationFlag } from '@cloudbeaver/core-events';
-import { NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
 
 import { ElementsTreeContext } from '../ElementsTree/ElementsTreeContext.js';
+import { useNode } from '../../NodesManager/useNode.js';
+import { useNavigationSnapshotReader } from '../../NodesManager/useNavigationSnapshotReader.js';
 import type { NavTreeControlComponent, NavTreeControlProps } from '../ElementsTree/NavigationNodeComponent.js';
-import { isDraggingInsideProject } from '../ElementsTree/NavigationTreeNode/isDraggingInsideProject.js';
+import { useIsDraggingInsideProject } from '../ElementsTree/NavigationTreeNode/isDraggingInsideProject.js';
 import { TreeNodeMenuLoader } from '../ElementsTree/NavigationTreeNode/TreeNodeMenu/TreeNodeMenuLoader.js';
 import style from './NavigationNodeProjectControl.module.css';
 
@@ -25,17 +25,12 @@ export const NavigationNodeProjectControl: NavTreeControlComponent = observer<Na
     const contextMenuPosition = useContextMenuPosition();
     const treeNodeContext = useContext(TreeNodeContext);
     const elementsTreeContext = useContext(ElementsTreeContext);
-    const navNodeInfoResource = useService(NavNodeInfoResource);
-    const outdated = getComputed(() => navNodeInfoResource.isOutdated(node.uri) && !treeNodeContext.loading);
+    const navigation = useNavigationSnapshotReader();
+    const { isOutdated } = useNode(node.uri);
+    const outdated = isOutdated() && !treeNodeContext.loading;
     const selected = treeNodeContext.selected;
 
-    const isDragging = getComputed(() => {
-      if (!node.projectId || !elementsTreeContext?.tree.activeDnDData) {
-        return false;
-      }
-
-      return isDraggingInsideProject(node.projectId, elementsTreeContext.tree.activeDnDData);
-    });
+    const isDragging = useIsDraggingInsideProject(node.projectId, elementsTreeContext?.tree);
 
     function handlePortalClick(event: React.MouseEvent<HTMLDivElement>) {
       EventContext.set(event, EventStopPropagationFlag);
@@ -57,8 +52,12 @@ export const NavigationNodeProjectControl: NavTreeControlComponent = observer<Na
       treeNodeContext.select(event.ctrlKey || event.metaKey);
     }
 
-    function handleDbClick(event: React.MouseEvent<HTMLDivElement>) {
-      elementsTreeContext?.tree.open(node, navNodeInfoResource.getParents(node.uri), false);
+    function handleDbClick() {
+      const current = navigation.getNode(node.uri);
+
+      if (current) {
+        void elementsTreeContext?.tree.open(current, navigation.getParents(current.uri), false);
+      }
     }
 
     if (elementsTreeContext?.tree.settings?.projects === false && !isDragging) {

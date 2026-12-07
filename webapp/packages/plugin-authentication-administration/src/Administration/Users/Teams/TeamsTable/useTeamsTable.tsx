@@ -54,7 +54,8 @@ export function useTeamsTable(selection: ITableSelection): Readonly<State> {
           return;
         }
 
-        const deletionList = this.selection.list;
+        const selection = this.selection;
+        const deletionList = [...selection.list];
 
         if (deletionList.length === 0) {
           return;
@@ -65,25 +66,35 @@ export function useTeamsTable(selection: ITableSelection): Readonly<State> {
           'administration_teams_delete_confirmation_users_note',
         )}.\n\n${translate('ui_are_you_sure')}`;
 
-        const { status } = await commonDialogService.open(ConfirmationDialogDelete, {
-          title: 'ui_data_delete_confirmation',
-          message,
-          confirmActionText: 'ui_delete',
-        });
-
-        if (status === DialogueStateResult.Rejected) {
-          return;
-        }
-
         try {
-          this.processing = true;
-          await this.teamsResource.deleteTeam(resourceKeyList(deletionList), { force: true });
+          const deletion = this.teamsResource.captureTeamDeletion(resourceKeyList(deletionList), { force: true });
+          const { status } = await commonDialogService.open(ConfirmationDialogDelete, {
+            title: 'ui_data_delete_confirmation',
+            message,
+            confirmActionText: 'ui_delete',
+          });
 
-          this.selection.clear();
+          if (status === DialogueStateResult.Rejected || !deletion.isCurrent()) {
+            return;
+          }
+
+          this.processing = true;
+
+          try {
+            await deletion.execute();
+
+            if (deletion.isCurrent() && selection === this.selection) {
+              selection.clear();
+            }
+          } catch (exception: any) {
+            if (deletion.isCurrent()) {
+              notificationService.logException(exception, 'Teams delete Error');
+            }
+          } finally {
+            this.processing = false;
+          }
         } catch (exception: any) {
           notificationService.logException(exception, 'Teams delete Error');
-        } finally {
-          this.processing = false;
         }
       },
     }),

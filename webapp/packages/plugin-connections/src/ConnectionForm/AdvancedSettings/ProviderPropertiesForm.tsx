@@ -8,13 +8,12 @@
 import { observer } from 'mobx-react-lite';
 
 import { Container, GroupTitle, ObjectPropertyInfoForm, useObjectPropertyCategories, useTranslate } from '@cloudbeaver/core-blocks';
-import { type DriverPropertyInfoFragment, getObjectPropertyType } from '@cloudbeaver/core-sdk';
+import { getObjectPropertyType } from '@cloudbeaver/core-sdk';
+import type { DriverPropertyInfo } from '@cloudbeaver/core-connections';
 import type { IFormState } from '@cloudbeaver/core-ui';
 import type { IConnectionFormState } from '../IConnectionFormState.js';
 import { getConnectionFormOptionsPart } from '../Options/getConnectionFormOptionsPart.js';
 import { isProviderPropertySupported } from './isProviderPropertySupported.js';
-
-type DriverPropertyInfo = DriverPropertyInfoFragment;
 
 interface Props {
   formState: IFormState<IConnectionFormState>;

@@ -17,9 +17,10 @@ import { ExecutionContext, ExecutorInterrupter, SyncExecutor } from '@cloudbeave
 import type { AiSendChatMessageInfoFragment } from '@cloudbeaver/core-sdk';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 
-import { AIChatConversationsService } from '../AIChatConversation/AIChatConversationsService.js';
+import { AIChatConversationsService, conversationIntentIsCurrent } from '../AIChatConversation/AIChatConversationsService.js';
 import { AIChatMessageService } from '../AIChatMessage/AIChatMessageService.js';
 import { AIChatConversationsResource } from '../AIChatConversation/AIChatConversationsResource.js';
+import { ConversationPublicationError } from '../AIChatConversation/conversationTransport.js';
 import { AIChatInputState } from './AIChatInputState.js';
 
 export interface IAIChatInputContext {
@@ -66,7 +67,7 @@ export class AIChatInputService {
     private readonly aiChatConversationsService: AIChatConversationsService,
     private readonly aiChatMessageService: AIChatMessageService,
     userInfoResource: UserInfoResource,
-    aiChatConversationsResource: AIChatConversationsResource,
+    private readonly aiChatConversationsResource: AIChatConversationsResource,
   ) {
     makeObservable<this, 'states'>(this, {
       states: observable.shallow,
@@ -86,8 +87,8 @@ export class AIChatInputService {
       });
     });
 
-    this.aiChatConversationsService.onCreateConversation.addHandler(({ stage, data }) => {
-      if (stage !== 'after') {
+    this.aiChatConversationsService.onCreateConversation.addHandler(({ stage, data }, contexts) => {
+      if (stage !== 'after' || !contexts.getContext(conversationIntentIsCurrent)()) {
         return;
       }
 
@@ -123,10 +124,13 @@ export class AIChatInputService {
     const data: IAIChatInputValidation = { input, prompt, hasContent: prompt.trim().length > 0, valid: true };
     this.onValidate.execute(data);
 
-    return data.hasContent && data.valid;
+    return data.hasContent && data.valid && (input.conversationId === null || !this.aiChatMessageService.isSendBlocked(input.conversationId));
   }
 
   async submit(input: IAIChatInputContext, prompt: string): Promise<AiSendChatMessageInfoFragment | undefined> {
+    const current = this.aiChatConversationsResource.captureOwner();
+    const intent = input.conversationId === null ? this.aiChatConversationsService.captureSelectionIntent() : undefined;
+
     if (!this.canSubmit(input, prompt) || this.aiChatConversationsService.processing) {
       return;
     }
@@ -135,18 +139,41 @@ export class AIChatInputService {
     const context = new ExecutionContext(data);
     this.onPrepareSubmit.execute(data, context);
 
-    if (ExecutorInterrupter.isInterrupted(context)) {
+    if (ExecutorInterrupter.isInterrupted(context) || !current() || (intent && !intent.isCurrent())) {
       return;
     }
 
     let conversationId = input.conversationId;
 
     if (!isNotNullDefined(conversationId)) {
-      const conversation = await this.aiChatConversationsService.createConversation(input.connectionKey ?? null);
+      const conversation = await this.aiChatConversationsService.createConversation(input.connectionKey ?? null, undefined, undefined, intent);
       conversationId = conversation.id;
     }
 
-    return await this.aiChatMessageService.sendMessage(conversationId, data.prompt, context);
+    if (!current() || (intent && !intent.isCurrent())) {
+      return;
+    }
+
+    const draft = this.states.get(this.getStateKey(input, conversationId));
+    const originalPrompt = draft?.prompt;
+
+    try {
+      const message = await this.aiChatMessageService.sendMessage(conversationId, data.prompt, context, intent?.isCurrent);
+
+      return current() ? message : undefined;
+    } catch (error) {
+      if (
+        error instanceof ConversationPublicationError &&
+        current() &&
+        draft &&
+        draft.prompt === originalPrompt &&
+        this.states.get(this.getStateKey(input, conversationId)) === draft
+      ) {
+        draft.setPrompt('');
+      }
+
+      throw error;
+    }
   }
 
   private getStateKey(input: Pick<IAIChatInputContext, 'conversationId' | 'connectionKey'>, conversationId = input.conversationId): string {

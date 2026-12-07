@@ -10,9 +10,8 @@ import { observer } from 'mobx-react-lite';
 import { useContext } from 'react';
 
 import { AUTH_PROVIDER_LOCAL_ID } from '@cloudbeaver/core-authentication';
-import { Button, getComputed, type PlaceholderComponent, useResource, useTranslate, useAuthenticationAction } from '@cloudbeaver/core-blocks';
-import { ConnectionInfoAuthPropertiesResource, DatabaseAuthModelsResource, DBDriverResource } from '@cloudbeaver/core-connections';
-import { ServerConfigResource } from '@cloudbeaver/core-root';
+import { Button, type PlaceholderComponent, useServerConfig, useTranslate, useAuthenticationAction } from '@cloudbeaver/core-blocks';
+import { useConnectionAuthProperties, useDatabaseAuthModel, useDriverCatalogEntry } from '@cloudbeaver/core-connections';
 
 import { ConnectionFormActionsContext } from './ConnectFormActionsContext.js';
 import type { IConnectionFormProps } from './IConnectionFormState.js';
@@ -26,19 +25,14 @@ export const ConnectionFormBaseActions: PlaceholderComponent<IConnectionFormProp
 
   const translate = useTranslate();
   const optionsPart = getConnectionFormOptionsPart(formState);
-  const driverMap = useResource(ConnectionFormBaseActions, DBDriverResource, optionsPart.state.driverId || null);
-  const driver = driverMap.data;
-  const connectionInfoResource = useResource(ConnectionFormBaseActions, ConnectionInfoAuthPropertiesResource, optionsPart.connectionKey);
+  const { driver } = useDriverCatalogEntry(optionsPart.state.driverId);
+  const authProperties = useConnectionAuthProperties(optionsPart.connectionKey);
 
-  const serverConfigResource = useResource(ConnectionFormBaseActions, ServerConfigResource, undefined);
-  const { data: authModel } = useResource(
-    ConnectionFormBaseActions,
-    DatabaseAuthModelsResource,
-    getComputed(() => optionsPart.state.authModelId || connectionInfoResource.data?.authModel || driver?.defaultAuthModel || null),
-  );
+  const serverConfigResource = useServerConfig();
+  const authModel = useDatabaseAuthModel(optionsPart.state.authModelId || authProperties?.authModel || driver?.defaultAuthModel);
 
   const authentication = useAuthenticationAction({
-    providerId: authModel?.requiredAuth ?? connectionInfoResource.data?.requiredAuth ?? AUTH_PROVIDER_LOCAL_ID,
+    providerId: authModel?.requiredAuth ?? authProperties?.requiredAuth ?? AUTH_PROVIDER_LOCAL_ID,
   });
 
   const authorized = authentication.providerId === AUTH_PROVIDER_LOCAL_ID || authentication.authorized;

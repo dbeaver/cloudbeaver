@@ -5,8 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { createElement } from 'react';
+
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { ResultDataFormat, type SqlResultColumn } from '@cloudbeaver/core-sdk';
 import { ActionService, MenuService } from '@cloudbeaver/core-view';
@@ -22,6 +24,7 @@ import {
   type IDatabaseDataModel,
   IDatabaseDataResultAction,
   IDatabaseDataSelectAction,
+  type IDataPresentationProps,
   isResultSetDataSource,
   ResultSetDataSource,
 } from '@cloudbeaver/plugin-data-viewer';
@@ -31,22 +34,19 @@ import { ACTION_DATA_VIEWER_GROUPING_CONFIGURE } from './Actions/ACTION_DATA_VIE
 import { ACTION_DATA_VIEWER_GROUPING_REMOVE_COLUMN } from './Actions/ACTION_DATA_VIEWER_GROUPING_REMOVE_COLUMN.js';
 import { ACTION_DATA_VIEWER_GROUPING_SHOW_DUPLICATES } from './Actions/ACTION_DATA_VIEWER_GROUPING_SHOW_DUPLICATES.js';
 import { DATA_CONTEXT_DV_DDM_RS_GROUPING } from './DataContext/DATA_CONTEXT_DV_DDM_RS_GROUPING.js';
+import type { IGroupingModelDependencies } from './useGroupingDataModel.js';
 
 const DVGroupingColumnEditorDialog = importLazyComponent(() =>
   import('./DVGroupingColumnEditorDialog/DVGroupingColumnEditorDialog.js').then(module => module.DVGroupingColumnEditorDialog),
 );
 
-const DVResultSetGroupingPresentation = importLazyComponent(() =>
-  import('./DVResultSetGroupingPresentation.js').then(module => module.DVResultSetGroupingPresentation),
-);
-
-@injectable(() => [DataPresentationService, MenuService, ActionService, CommonDialogService])
 export class DVResultSetGroupingPluginBootstrap extends Bootstrap {
   constructor(
     private readonly dataPresentationService: DataPresentationService,
     private readonly menuService: MenuService,
     private readonly actionService: ActionService,
     private readonly commonDialogService: CommonDialogService,
+    private readonly resolveModelDependencies: () => IGroupingModelDependencies,
   ) {
     super();
   }
@@ -88,7 +88,7 @@ export class DVResultSetGroupingPluginBootstrap extends Bootstrap {
       },
       getActionInfo(context, action) {
         const grouping = context.get(DATA_CONTEXT_DV_DDM_RS_GROUPING)!;
-        const isShowDuplicatesOnly = grouping.getShowDuplicatesOnly();
+        const isShowDuplicatesOnly = grouping.query.showDuplicatesOnly;
 
         if (action === ACTION_DATA_VIEWER_GROUPING_SHOW_DUPLICATES && isShowDuplicatesOnly) {
           return {
@@ -106,7 +106,7 @@ export class DVResultSetGroupingPluginBootstrap extends Bootstrap {
 
         switch (action) {
           case ACTION_DATA_VIEWER_GROUPING_CLEAR:
-            return grouping.getColumns().length === 0;
+            return grouping.query.columns.length === 0;
           case ACTION_DATA_VIEWER_GROUPING_REMOVE_COLUMN: {
             const model = context.get(DATA_CONTEXT_DV_DDM)! as unknown as IDatabaseDataModel<ResultSetDataSource>;
             const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
@@ -121,7 +121,7 @@ export class DVResultSetGroupingPluginBootstrap extends Bootstrap {
               const selectionAction = model.source.getAction(resultIndex, IDatabaseDataSelectAction);
               const dataAction = model.source.getAction(resultIndex, IDatabaseDataResultAction, GridDataResultAction);
 
-              return !grouping.getColumns().some(name => {
+              return !grouping.query.columns.some(name => {
                 // TODO: fix column abstraction
                 const key = dataAction.findColumnKey(column => (column as SqlResultColumn).name === name);
 
@@ -140,7 +140,7 @@ export class DVResultSetGroupingPluginBootstrap extends Bootstrap {
         return false;
       },
       handler: async (context, action) => {
-        const grouping = context.get(DATA_CONTEXT_DV_DDM_RS_GROUPING)!;
+        const grouping = context.get(DATA_CONTEXT_DV_DDM_RS_GROUPING)!.commands;
 
         switch (action) {
           case ACTION_DATA_VIEWER_GROUPING_CLEAR:
@@ -192,6 +192,14 @@ export class DVResultSetGroupingPluginBootstrap extends Bootstrap {
   }
 
   private registerPresentation(): void {
+    const resolveModelDependencies = this.resolveModelDependencies;
+    const presentation = importLazyComponent(async () => {
+      const { DVResultSetGroupingPresentation } = await import('./DVResultSetGroupingPresentation.js');
+      const modelDependencies = resolveModelDependencies();
+
+      return (props: IDataPresentationProps) => createElement(DVResultSetGroupingPresentation, { ...props, modelDependencies });
+    });
+
     this.dataPresentationService.add({
       id: 'grouping-presentation',
       type: DataPresentationType.toolsPanel,
@@ -209,7 +217,7 @@ export class DVResultSetGroupingPluginBootstrap extends Bootstrap {
 
         return data?.empty ?? true;
       },
-      getPresentationComponent: () => DVResultSetGroupingPresentation,
+      getPresentationComponent: () => presentation,
     });
   }
 }

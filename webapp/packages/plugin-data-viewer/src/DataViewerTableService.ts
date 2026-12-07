@@ -5,37 +5,21 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { type Connection, ConnectionExecutionContextService, createConnectionParam } from '@cloudbeaver/core-connections';
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
-import { EObjectFeature, type NavNode, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
-import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
-import { GraphQLService } from '@cloudbeaver/core-sdk';
+import { type Connection, createConnectionParam } from '@cloudbeaver/core-connections';
+import { EObjectFeature, type NavNode, type NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
 
-import { ContainerDataSource } from './ContainerDataSource.js';
+import type { ContainerDataSource } from './ContainerDataSource.js';
 import { DatabaseDataModel } from './DatabaseDataModel/DatabaseDataModel.js';
 import type { IDatabaseDataModel } from './DatabaseDataModel/IDatabaseDataModel.js';
-import { DataViewerService } from './DataViewerService.js';
-import { DataViewerSettingsService } from './DataViewerSettingsService.js';
-import { TableViewerStorageService } from './TableViewer/TableViewerStorageService.js';
+import type { DataViewerService } from './DataViewerService.js';
+import type { DataViewerSettingsService } from './DataViewerSettingsService.js';
+import type { TableViewerStorageService } from './TableViewer/TableViewerStorageService.js';
 
-@injectable(() => [
-  IServiceProvider,
-  NavNodeManagerService,
-  TableViewerStorageService,
-  GraphQLService,
-  AsyncTaskInfoService,
-  ConnectionExecutionContextService,
-  DataViewerService,
-  DataViewerSettingsService,
-])
 export class DataViewerTableService {
   constructor(
-    private readonly serviceProvider: IServiceProvider,
+    private readonly createDataSource: () => ContainerDataSource,
     private readonly navNodeManagerService: NavNodeManagerService,
     private readonly tableViewerStorageService: TableViewerStorageService,
-    private readonly graphQLService: GraphQLService,
-    private readonly asyncTaskInfoService: AsyncTaskInfoService,
-    private readonly connectionExecutionContextService: ConnectionExecutionContextService,
     private readonly dataViewerService: DataViewerService,
     private readonly dataViewerSettingsService: DataViewerSettingsService,
   ) {}
@@ -43,12 +27,7 @@ export class DataViewerTableService {
   create(connection: Connection, node: NavNode | undefined): IDatabaseDataModel<ContainerDataSource> {
     const nodeInfo = this.navNodeManagerService.getNodeContainerInfo(node?.uri ?? '');
 
-    const source = new ContainerDataSource(
-      this.serviceProvider,
-      this.graphQLService,
-      this.asyncTaskInfoService,
-      this.connectionExecutionContextService,
-    );
+    const source = this.createDataSource();
 
     source
       .setOptions({

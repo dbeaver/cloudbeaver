@@ -11,13 +11,11 @@ import { comparer, computed, makeObservable, observable, reaction, toJS, type IR
 import { Disposable, injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
-import { isDefined } from '@dbeaver/js-helpers';
 import { type IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { ExecutionContext, Executor, ExecutorInterrupter } from '@cloudbeaver/core-executor';
+import { ExecutionContext, Executor, ExecutorInterrupter, type ISyncContextLoader } from '@cloudbeaver/core-executor';
 
 import {
   AIChatConversationsResource,
-  ChatConversationConnectionKey,
   compareConversations,
   type AIChatConversationConfig,
   type AIChatConversationInfo,
@@ -27,6 +25,8 @@ import { EAIConversationPromptGeneratorId } from '../../EAIConversationPromptGen
 import { AIChatMessagesResource } from '../AIChatMessage/AIChatMessagesResource.js';
 import { conversationConfigContext } from './conversationConfigContext.js';
 import { AIChatService } from '../AIChatService.js';
+import { ConversationPublicationError } from './conversationTransport.js';
+import { ConversationReadSuperseded } from './conversationMetadata.js';
 
 type NewConversationExecutorData = { stage: 'before'; data: IConnectionInfoParams | null } | { stage: 'after'; data: AIChatConversationInfo };
 
@@ -35,6 +35,13 @@ type CancelConversationExecutorData = { stage: 'before' | 'after'; data: { conve
 type CreateConversationExecutorData =
   | { stage: 'before'; data: { key: IConnectionInfoParams | null; generatorId?: EAIConversationPromptGeneratorId; config: AIChatConversationConfig } }
   | { stage: 'after'; data: AIChatConversationInfo };
+
+export const conversationIntentIsCurrent: ISyncContextLoader<() => boolean> = () => () => true;
+
+interface ConversationSelectionIntent {
+  readonly isCurrent: () => boolean;
+  readonly select: (id: string) => void;
+}
 
 export interface IAIChatConversationMenuProps {
   conversation: AIChatConversationInfo;
@@ -49,8 +56,7 @@ export class AIChatConversationsService extends Disposable {
 
   get defaultConversation(): AIChatConversationInfo | null {
     const context = this.aiChatContextService.currentContext;
-    const conversations = this.aiChatConversationsResource.get(ChatConversationConnectionKey(context?.connectionKey));
-    const sorted = conversations.filter(isDefined).sort(compareConversations);
+    const sorted = this.aiChatConversationsResource.getHistory(context?.connectionKey).sort(compareConversations);
 
     return sorted[0] ?? null;
   }
@@ -71,6 +77,7 @@ export class AIChatConversationsService extends Disposable {
   }
 
   private conversationId: string | null;
+  private selectionRevision = 0;
   private reactionDisposer: IReactionDisposer | null = null;
 
   constructor(
@@ -103,11 +110,21 @@ export class AIChatConversationsService extends Disposable {
     });
 
     this.reactionDisposer = reaction(
-      () => [this.aiChatService.isActive, this.aiChatContextService.currentContext] as const,
-      ([active]) => {
-        if (active) {
+      () => [this.aiChatService.isActive, this.aiChatContextService.currentContext, this.aiChatConversationsResource.metadata] as const,
+      ([active, , owner], previous) => {
+        if (previous && owner !== previous[2]) {
+          this.resetConversation();
+        }
+
+        if (previous?.[0] && !active) {
+          this.selectionRevision++;
+        }
+
+        if (active && owner) {
           this.ensureConversation().catch((exception: Error) => {
-            this.notificationService.logException(exception, 'plugin_ai_chat_conversation_initialization_failed');
+            if (!(exception instanceof ConversationReadSuperseded)) {
+              this.notificationService.logException(exception, 'plugin_ai_chat_conversation_initialization_failed');
+            }
           });
         }
       },
@@ -120,6 +137,8 @@ export class AIChatConversationsService extends Disposable {
   }
 
   selectConversation(conversationId: string | null): void {
+    this.selectionRevision++;
+
     if (this.conversationId !== conversationId) {
       this.conversationId = conversationId;
     }
@@ -130,15 +149,22 @@ export class AIChatConversationsService extends Disposable {
   }
 
   async cancelConversation(conversationId: string): Promise<void> {
+    const isCurrent = this.aiChatConversationsResource.captureOwner();
     const contexts = await this.onCancelConversation.execute({ stage: 'before', data: { conversationId } });
 
-    if (ExecutorInterrupter.isInterrupted(contexts)) {
+    if (ExecutorInterrupter.isInterrupted(contexts) || !isCurrent()) {
       return;
     }
 
-    await this.aiChatConversationsResource.cancelConversation(conversationId);
+    const cancelled = await this.aiChatConversationsResource.cancelConversation(conversationId);
 
-    await this.onCancelConversation.execute({ stage: 'after', data: { conversationId } });
+    if (cancelled && isCurrent()) {
+      try {
+        await this.onCancelConversation.execute({ stage: 'after', data: { conversationId } });
+      } catch (cause) {
+        throw new ConversationPublicationError(cancelled, cause);
+      }
+    }
   }
 
   async updateConversation(conversationId: string, config: AIChatConversationConfig): Promise<AIChatConversationInfo> {
@@ -150,46 +176,114 @@ export class AIChatConversationsService extends Disposable {
     key: IConnectionInfoParams | null,
     generatorId?: EAIConversationPromptGeneratorId,
     config: AIChatConversationConfig = {},
+    intent = this.captureSelectionIntent(),
+  ): Promise<AIChatConversationInfo> {
+    return await this.createCapturedConversation(intent, key, generatorId, config);
+  }
+
+  captureOwner(): () => boolean {
+    return this.aiChatConversationsResource.captureOwner();
+  }
+
+  captureSelectionIntent(): ConversationSelectionIntent {
+    const ownsSession = this.captureOwner();
+    let revision = this.selectionRevision;
+    const isCurrent = () => ownsSession() && revision === this.selectionRevision;
+
+    return {
+      isCurrent,
+      select: id => {
+        if (isCurrent()) {
+          revision = ++this.selectionRevision;
+          this.conversationId = id;
+        }
+      },
+    };
+  }
+
+  private async createCapturedConversation(
+    intent: ConversationSelectionIntent,
+    key: IConnectionInfoParams | null,
+    generatorId?: EAIConversationPromptGeneratorId,
+    config: AIChatConversationConfig = {},
+    canDispatch = intent.isCurrent,
   ): Promise<AIChatConversationInfo> {
     const data: CreateConversationExecutorData = { stage: 'before', data: { key, generatorId, config } };
     const executionContext = new ExecutionContext<CreateConversationExecutorData>(data);
     executionContext.contexts.set(conversationConfigContext, toJS(config));
+    executionContext.contexts.set(conversationIntentIsCurrent, intent.isCurrent);
 
     await this.onCreateConversation.execute(data, executionContext);
+
+    if (!canDispatch()) {
+      throw new Error('The conversation creation is no longer current');
+    }
 
     const conversation = await this.aiChatConversationsResource.createConversation(
       key,
       generatorId,
       executionContext.getContext(conversationConfigContext),
+      canDispatch,
     );
 
-    this.selectConversation(conversation.id);
-    await this.onCreateConversation.execute({ stage: 'after', data: conversation }, executionContext);
+    if (intent.isCurrent()) {
+      try {
+        intent.select(conversation.id);
+        await this.onCreateConversation.execute({ stage: 'after', data: conversation }, executionContext);
+      } catch (cause) {
+        throw new ConversationPublicationError(conversation, cause);
+      }
+    }
 
     return conversation;
   }
 
   async newConversation(key: IConnectionInfoParams | null): Promise<AIChatConversationInfo | null> {
-    const contexts = await this.onNewConversation.execute({ stage: 'before', data: key });
+    const intent = this.captureSelectionIntent();
+    const { isCurrent } = intent;
+    const data: NewConversationExecutorData = { stage: 'before', data: key };
+    const executionContext = new ExecutionContext<NewConversationExecutorData>(data);
+    executionContext.contexts.set(conversationIntentIsCurrent, isCurrent);
+    const contexts = await this.onNewConversation.execute(data, executionContext);
 
-    if (ExecutorInterrupter.isInterrupted(contexts)) {
+    if (ExecutorInterrupter.isInterrupted(contexts) || !isCurrent()) {
       return null;
     }
 
-    const emptyConversation = await this.getEmptyConversation(this.currentConversationId);
-    const conversation = emptyConversation ?? (await this.createConversation(key));
+    const emptyConversation = await this.getEmptyConversation(this.currentConversationId, isCurrent);
 
-    await this.onNewConversation.execute({ stage: 'after', data: conversation });
+    if (!isCurrent()) {
+      return null;
+    }
+
+    const conversation = emptyConversation ?? (await this.createCapturedConversation(intent, key));
+
+    if (isCurrent()) {
+      const after: NewConversationExecutorData = { stage: 'after', data: conversation };
+      const afterContext = new ExecutionContext<NewConversationExecutorData>(after);
+      afterContext.contexts.set(conversationIntentIsCurrent, isCurrent);
+      await this.onNewConversation.execute(after, afterContext);
+    }
 
     return conversation;
   }
 
   private async ensureConversation(): Promise<void> {
     const context = this.aiChatContextService.currentContext;
-    await this.aiChatConversationsResource.load(ChatConversationConnectionKey(context?.connectionKey));
+    const intent = this.captureSelectionIntent();
+    const isCurrent = () => intent.isCurrent() && this.aiChatService.isActive && this.aiChatContextService.currentContext === context;
 
-    if (!this.currentConversationId) {
-      await this.createConversation(context?.connectionKey ?? null);
+    if (!isCurrent()) {
+      return;
+    }
+
+    await this.aiChatConversationsResource.loadHistory(context?.connectionKey);
+
+    if (isCurrent() && !this.currentConversationId && this.aiChatConversationsResource.canAutomaticallyCreate(context?.connectionKey)) {
+      const canDispatch = () =>
+        isCurrent() && !this.currentConversationId && this.aiChatConversationsResource.hasSuccessfulEmptyHistory(context?.connectionKey);
+
+      await this.createCapturedConversation(intent, context?.connectionKey ?? null, undefined, undefined, canDispatch);
     }
   }
 
@@ -197,17 +291,27 @@ export class AIChatConversationsService extends Disposable {
     this.selectConversation(null);
   }
 
-  private async getEmptyConversation(conversationId: string | null): Promise<AIChatConversationInfo | null> {
+  private async getEmptyConversation(conversationId: string | null, isCurrent: () => boolean): Promise<AIChatConversationInfo | null> {
     if (!conversationId) {
       return null;
     }
 
-    const messages = await this.aiChatMessagesResource.load(conversationId);
+    try {
+      await this.aiChatMessagesResource.load(conversationId, isCurrent);
+    } catch (cause) {
+      if (cause instanceof ConversationReadSuperseded) {
+        return null;
+      }
 
-    if (messages.length > 0) {
+      throw cause;
+    }
+
+    if (!isCurrent() || !this.aiChatMessagesResource.hasSuccessfulEmptyHistory(conversationId)) {
       return null;
     }
 
-    return await this.aiChatConversationsResource.load(conversationId);
+    const conversation = await this.aiChatConversationsResource.load(conversationId);
+
+    return isCurrent() && this.aiChatMessagesResource.hasSuccessfulEmptyHistory(conversationId) ? conversation : null;
   }
 }

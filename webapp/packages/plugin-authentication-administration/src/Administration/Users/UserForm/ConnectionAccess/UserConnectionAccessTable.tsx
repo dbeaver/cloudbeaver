@@ -8,27 +8,24 @@
 
 import { observer } from 'mobx-react-lite';
 
-import { Alert, StaticImage, useAutoLoad, useResource, useTranslate } from '@cloudbeaver/core-blocks';
+import { Alert, useAutoLoad, useTranslate } from '@cloudbeaver/core-blocks';
 import {
   compareConnectionsInfo,
-  ConnectionInfoOriginResource,
-  ConnectionInfoProjectKey,
-  ConnectionInfoResource,
-  DBDriverResource,
   isCloudConnection,
+  useProjectConnectionOrigins,
+  useProjectConnections,
   type DatabaseConnection,
 } from '@cloudbeaver/core-connections';
-import { isGlobalProject, ProjectInfoResource } from '@cloudbeaver/core-projects';
-import { CachedMapAllKey, resourceKeyList } from '@cloudbeaver/core-resource';
+import { useProjectDirectory } from '@cloudbeaver/core-projects';
 import { type TabContainerPanelComponent, useTab, useTabState } from '@cloudbeaver/core-ui';
 import { AdminSubjectType } from '@cloudbeaver/core-sdk';
 import { GrantManagementTable, type IGrantManagementTableColumn } from '@cloudbeaver/plugin-data-grid';
-import { isDefined } from '@dbeaver/js-helpers';
 
 import type { UserFormProps } from '../AdministrationUserFormService.js';
 import type { UserFormConnectionAccessPart } from './UserFormConnectionAccessPart.js';
 import { getUserFormInfoPart } from '../Info/getUserFormInfoPart.js';
 import { EAdminPermission } from '@cloudbeaver/core-root';
+import { ConnectionAccessDriverIcon } from '../../ConnectionAccessDriverIcon.js';
 
 const NAME_COLUMN: IGrantManagementTableColumn = { key: 'name', label: 'connections_connection_name' };
 const GRANTED_BY_COLUMN: IGrantManagementTableColumn = {
@@ -45,35 +42,25 @@ export const UserConnectionAccessTable: TabContainerPanelComponent<UserFormProps
   const translate = useTranslate();
   const tab = useTab(tabId);
   const tabState = useTabState<UserFormConnectionAccessPart>();
-  const projectLoader = useResource(UserConnectionAccessTable, ProjectInfoResource, CachedMapAllKey, { active: tab.selected });
+  const projects = useProjectDirectory({ active: tab.selected });
 
   const userFormInfoPart = getUserFormInfoPart(formState);
-  const key = ConnectionInfoProjectKey(...projectLoader.data.filter(isGlobalProject).map(project => project.id));
-  const connectionsLoader = useResource(UserConnectionAccessTable, ConnectionInfoResource, key, { active: tab.selected });
-  const connectionsOriginsLoader = useResource(UserConnectionAccessTable, ConnectionInfoOriginResource, key, { active: tab.selected });
-
-  const connectionsOrigins = connectionsOriginsLoader.data.filter(isDefined);
-  const isCloud = connectionsOrigins.some(connectionOrigin => isCloudConnection(connectionOrigin.origin));
+  const projectIds = projects
+    .readProjects()
+    .filter(project => project.global)
+    .map(project => project.id);
+  const { connections, loaded } = useProjectConnections(projectIds, tab.selected);
+  const origins = useProjectConnectionOrigins(tab.selected ? projectIds : []);
+  const isCloud = origins.some(connection => isCloudConnection(connection.origin));
   const isAdmin = userFormInfoPart.state.teams.includes(EAdminPermission.admin);
 
-  const items = connectionsLoader.data
-    .filter(isDefined)
+  const items = connections
     .filter(connection => {
-      if (isCloud) {
-        const originDetails = connectionsOrigins.find(c => c.id === connection.id);
+      const origin = origins.find(item => item.id === connection.id && item.projectId === connection.projectId);
 
-        if (originDetails) {
-          return !isCloudConnection(originDetails.origin);
-        }
-      }
-
-      return true;
+      return origin && !isCloudConnection(origin.origin);
     })
     .sort(compareConnectionsInfo);
-
-  const driversLoader = useResource(UserConnectionAccessTable, DBDriverResource, resourceKeyList(items.map(connection => connection.driverId)), {
-    active: tab.selected,
-  });
 
   useAutoLoad(UserConnectionAccessTable, tabState, tab.selected);
   useAutoLoad(UserConnectionAccessTable, userFormInfoPart, tab.selected);
@@ -99,11 +86,9 @@ export const UserConnectionAccessTable: TabContainerPanelComponent<UserFormProps
 
   function getCell(connection: DatabaseConnection, colKey: string) {
     if (colKey === NAME_COLUMN.key) {
-      const driver = driversLoader.data.find(d => d?.id === connection.driverId);
-
       return (
         <div className="tw:flex tw:items-center tw:gap-2">
-          {driver?.icon && <StaticImage className="tw:w-4" icon={driver.icon} />}
+          <ConnectionAccessDriverIcon driverId={connection.driverId} />
           <span className="tw:truncate" title={connection.name}>
             {connection.name}
           </span>
@@ -160,7 +145,7 @@ export const UserConnectionAccessTable: TabContainerPanelComponent<UserFormProps
         isManageable={isManageable}
         isVisible={(item, filter) => item.name.toLowerCase().includes(filter.toLowerCase())}
         getCell={getCell}
-        disabled={formState.isDisabled}
+        disabled={formState.isDisabled || !loaded}
         onGrant={grant}
         onRevoke={revoke}
       />

@@ -7,7 +7,6 @@
  */
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { WindowEventsService } from '@cloudbeaver/core-root';
 import { getTextFileReadingProcess, throttle } from '@cloudbeaver/core-utils';
 import { withTimestamp } from '@dbeaver/js-helpers';
 import {
@@ -65,7 +64,6 @@ const LocalExportPanel = importLazyComponent(() => import('./LocalExport/LocalEx
   ActionService,
   KeyBindingService,
   SqlDataSourceService,
-  WindowEventsService,
   ConnectionInfoResource,
   SqlEditorSettingsService,
   NotificationService,
@@ -73,12 +71,13 @@ const LocalExportPanel = importLazyComponent(() => import('./LocalExport/LocalEx
   ScriptExportService,
 ])
 export class MenuBootstrap extends Bootstrap {
+  private focusListeners?: AbortController;
+
   constructor(
     private readonly menuService: MenuService,
     private readonly actionService: ActionService,
     private readonly keyBindingService: KeyBindingService,
     private readonly sqlDataSourceService: SqlDataSourceService,
-    private readonly windowEventsService: WindowEventsService,
     private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly sqlEditorSettingsService: SqlEditorSettingsService,
     private readonly notificationService: NotificationService,
@@ -89,7 +88,14 @@ export class MenuBootstrap extends Bootstrap {
   }
 
   override register(): void {
-    this.windowEventsService.onFocusChange.addHandler(throttle(this.focusChangeHandler.bind(this), SYNC_DELAY, false));
+    if (!this.focusListeners) {
+      this.focusListeners = new AbortController();
+      const { signal } = this.focusListeners;
+      const onFocusChange = throttle((focused: boolean) => this.focusChangeHandler(focused), SYNC_DELAY, false);
+      window.addEventListener('focus', () => onFocusChange(true), { signal });
+      window.addEventListener('blur', () => onFocusChange(false), { signal });
+    }
+
     this.actionService.addHandler({
       id: 'sql-editor-base-handler',
       contexts: [DATA_CONTEXT_SQL_EDITOR_STATE],
@@ -97,7 +103,7 @@ export class MenuBootstrap extends Bootstrap {
       isActionApplicable: (context, action): boolean => {
         const state = context.get(DATA_CONTEXT_SQL_EDITOR_STATE)!;
 
-        const dataSource = this.sqlDataSourceService.get(state.editorId);
+        const dataSource = this.sqlDataSourceService.getDataSourceSnapshot(state.editorId);
 
         if (action === ACTION_SAVE) {
           return dataSource?.isAutoSaveEnabled === false;
@@ -120,7 +126,7 @@ export class MenuBootstrap extends Bootstrap {
       isDisabled: (context, action) => {
         if (action === ACTION_SAVE) {
           const state = context.get(DATA_CONTEXT_SQL_EDITOR_STATE)!;
-          const source = this.sqlDataSourceService.get(state.editorId);
+          const source = this.sqlDataSourceService.getDataSourceSnapshot(state.editorId);
 
           if (!source) {
             return true;
@@ -145,6 +151,7 @@ export class MenuBootstrap extends Bootstrap {
 
     this.menuService.addCreator({
       menus: [SQL_EDITOR_TOOLS_MENU],
+      observation: this.sqlDataSourceService.dataSourceObservation,
       contexts: [DATA_CONTEXT_SQL_EDITOR_STATE],
       getItems: (context, items) => [...items, ACTION_SQL_EDITOR_FORMAT, SQL_EDITOR_TOOLS_MORE_MENU],
       orderItems(context, items) {
@@ -166,7 +173,7 @@ export class MenuBootstrap extends Bootstrap {
       isDisabled: (context, action) => {
         const state = context.get(DATA_CONTEXT_SQL_EDITOR_STATE)!;
 
-        const dataSource = this.sqlDataSourceService.get(state.editorId);
+        const dataSource = this.sqlDataSourceService.getDataSourceSnapshot(state.editorId);
 
         switch (action) {
           case ACTION_DOWNLOAD:
@@ -207,7 +214,7 @@ export class MenuBootstrap extends Bootstrap {
       isApplicable: context => {
         const state = context.get(DATA_CONTEXT_SQL_EDITOR_STATE)!;
 
-        const dataSource = this.sqlDataSourceService.get(state.editorId);
+        const dataSource = this.sqlDataSourceService.getDataSourceSnapshot(state.editorId);
 
         return !!dataSource?.hasFeature(ESqlDataSourceFeatures.script);
       },
@@ -216,6 +223,7 @@ export class MenuBootstrap extends Bootstrap {
 
     this.menuService.addCreator({
       menus: [SQL_EDITOR_ACTIONS_MENU],
+      observation: this.sqlDataSourceService.dataSourceObservation,
       contexts: [DATA_CONTEXT_SQL_EDITOR_DATA, DATA_CONTEXT_SQL_EDITOR_STATE],
       getItems: (context, items) => [...items, ...EXECUTIONS_ACTIONS],
     });
@@ -404,6 +412,11 @@ export class MenuBootstrap extends Bootstrap {
         data.model.dataSource?.history.redo();
         break;
     }
+  }
+
+  protected override dispose(): void {
+    this.focusListeners?.abort();
+    this.focusListeners = undefined;
   }
 
   private focusChangeHandler(focused: boolean) {

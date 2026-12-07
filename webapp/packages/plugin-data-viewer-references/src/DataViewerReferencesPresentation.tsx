@@ -6,8 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { observable } from 'mobx';
+import { runInAction } from 'mobx';
 import { observer } from 'mobx-react-lite';
+import { useEffect } from 'react';
 
 import { Button, clsx } from '@dbeaver/ui-kit';
 import { CaptureViewScope } from '@cloudbeaver/core-view';
@@ -17,7 +18,6 @@ import { NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
 import { NotificationService } from '@cloudbeaver/core-events';
 import {
   type DataPresentationComponent,
-  IDatabaseDataMetadataAction,
   IDatabaseReferencesAction,
   type ISqlResultAssociation,
   isResultSetDataModel,
@@ -25,54 +25,60 @@ import {
   TableViewerLoader,
 } from '@cloudbeaver/plugin-data-viewer';
 
-import type { IDataViewerReferencesPresentationState } from './IDataViewerReferencesState.js';
+import { ReferencesPresentationAction } from './ReferencesPresentationAction.js';
 import { useReferencesDataModel } from './useReferencesDataModel.js';
 
 export const DataViewerReferencesPresentation: DataPresentationComponent = observer(function DataViewerReferencesPresentation({
-  model: unknownModel,
+  model,
   resultIndex,
 }) {
-  const originalModel = unknownModel;
-
   const translate = useTranslate();
   const navNodeManagerService = useService(NavNodeManagerService);
   const notificationService = useService(NotificationService);
 
-  if (!isResultSetDataModel(originalModel)) {
+  if (!isResultSetDataModel(model)) {
     throw new Error('DataViewerReferencesPresentation can only be used with ResultSetDataSource');
   }
 
-  const metadataAction = originalModel.source.getAction(resultIndex, IDatabaseDataMetadataAction);
-  const referencesAction = originalModel.source.getAction(resultIndex, IDatabaseReferencesAction, ResultSetReferencesAction);
+  const action = model.source.hasResult(resultIndex) ? model.source.getAction(resultIndex, ReferencesPresentationAction) : undefined;
 
-  const state = metadataAction.get<IDataViewerReferencesPresentationState>(`references-panel-${originalModel.id}`, () =>
-    observable({
-      presentationId: '',
-      valuePresentationId: null,
-      modelId: '',
-      associationId: '',
-    }),
-  );
+  useEffect(() => {
+    action?.open(model);
+  }, [action, model]);
 
-  const model = useReferencesDataModel(originalModel, resultIndex, state);
-  const associations = referencesAction.associations;
-  const defaultAssociation = associations[0];
+  const state = action?.getState(model.id);
+  const references = state ? model.source.getAction(resultIndex, IDatabaseReferencesAction, ResultSetReferencesAction) : undefined;
+  const associations = references?.associations;
+  const currentAssociation = associations?.find(association => association.id === state?.associationId) ?? associations?.[0];
+  const associationId = currentAssociation?.id ?? '';
 
-  if (!associations.some(a => a.id === state.associationId)) {
-    state.associationId = defaultAssociation?.id ?? '';
+  useEffect(() => {
+    if (state) {
+      runInAction(() => {
+        state.associationId = associationId;
+      });
+    }
+  }, [state, associationId]);
+
+  useReferencesDataModel(model, resultIndex, references, state);
+
+  if (!state || !associations) {
+    return null;
   }
 
   if (!associations.length) {
     return <TextPlaceholder>{translate('plugin_data_viewer_references_no_references')}</TextPlaceholder>;
   }
 
-  const currentAssociation = associations.find(a => a.id === state.associationId);
-
   if (!currentAssociation) {
     return <TextPlaceholder>{translate('plugin_data_viewer_references_no_reference')}</TextPlaceholder>;
   }
 
   function openAssociation() {
+    if (!currentAssociation || !references?.isAssociationCurrent(currentAssociation)) {
+      return;
+    }
+
     if (!currentAssociation?.targetNodePath) {
       notificationService.logError({ title: 'plugin_data_viewer_references_no_target_node' });
       return;
@@ -107,10 +113,10 @@ export const DataViewerReferencesPresentation: DataPresentationComponent = obser
             </Button>
           )}
         </div>
-        {model.model.source.options ? (
+        {state.model.source.hasCurrentReference() ? (
           <TableViewerLoader
-            tableId={model.model.id}
-            resultIndex={resultIndex}
+            tableId={state.model.id}
+            resultIndex={0}
             presentationId={state.presentationId}
             valuePresentationId={state.valuePresentationId}
             simple
@@ -122,7 +128,6 @@ export const DataViewerReferencesPresentation: DataPresentationComponent = obser
             }}
           />
         ) : (
-          //@TODO Find a better way to check whether model is ready to be used
           <TextPlaceholder>{translate('data_viewer_nodata_message')}</TextPlaceholder>
         )}
       </div>

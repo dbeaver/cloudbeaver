@@ -5,27 +5,44 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observable, toJS } from 'mobx';
+import { makeObservable, observable, runInAction, toJS } from 'mobx';
 
-import type { AdminUser, AuthRolesResource, UserMetaParameter, UsersMetaParametersResource, UsersResource } from '@cloudbeaver/core-authentication';
-import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
+import type { AdminUserMetadataAccess, AuthRolesResource, UsersResource } from '@cloudbeaver/core-authentication';
+import { ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import type { ServerConfigResource } from '@cloudbeaver/core-root';
-import { FormMode, FormPart, formValidationContext, type IFormState } from '@cloudbeaver/core-ui';
+import { FormMode, FormPart, formSubmitContext, formValidationContext, type IFormState } from '@cloudbeaver/core-ui';
 import { isArraysEqual, isObjectsEqual, isValuesEqual } from '@cloudbeaver/core-utils';
 import { isDefined } from '@dbeaver/js-helpers';
 
 import type { IUserFormState } from '../AdministrationUserFormService.js';
+import type { AdministrationUserFormState } from '../AdministrationUserFormState.js';
 import { USER_FORM_INFO_PART_SCHEMA, type IUserFormInfoState } from './IUserFormInfoState.js';
 
 const DEFAULT_ENABLED = true;
 
+type MetadataSession = ReturnType<AdminUserMetadataAccess['capture']>;
+
+interface FormBinding {
+  readonly mode: FormMode;
+  readonly address: IUserFormState;
+  readonly userId: string | null;
+  readonly parts: IFormState<IUserFormState>['parts'];
+  readonly metadata: MetadataSession;
+  readonly target?: ReturnType<MetadataSession['user']>;
+}
+
 export class UserFormInfoPart extends FormPart<IUserFormInfoState, IUserFormState> {
+  private binding?: FormBinding;
+  private disposed = false;
+  private createAttempted = false;
+  private pendingCreate = false;
+
   constructor(
     private readonly authRolesResource: AuthRolesResource,
     private readonly serverConfigResource: ServerConfigResource,
     formState: IFormState<IUserFormState>,
     private readonly usersResource: UsersResource,
-    private readonly usersMetaParametersResource: UsersMetaParametersResource,
+    private readonly adminUserMetadata: AdminUserMetadataAccess,
   ) {
     super(
       formState,
@@ -41,40 +58,92 @@ export class UserFormInfoPart extends FormPart<IUserFormInfoState, IUserFormStat
     );
 
     this.disableUser = this.disableUser.bind(this);
+    makeObservable<this, 'pendingCreate'>(this, { pendingCreate: observable });
   }
 
   override isOutdated(): boolean {
-    if (this.formState.mode === FormMode.Edit && this.initialState.userId) {
-      return this.usersResource.isOutdated(this.initialState.userId) || this.usersMetaParametersResource.isOutdated(this.initialState.userId);
-    }
+    const userId = this.editUserId();
 
-    return this.serverConfigResource.isOutdated() || this.authRolesResource.isOutdated();
+    return (
+      super.isOutdated() ||
+      this.serverConfigResource.isOutdated() ||
+      this.authRolesResource.isOutdated() ||
+      (userId !== undefined && (this.usersResource.isOutdated(userId) || this.adminUserMetadata.isOutdated(userId)))
+    );
   }
 
   override isLoaded(): boolean {
-    if (
-      this.formState.mode === FormMode.Edit &&
-      this.initialState.userId &&
-      !this.usersResource.isLoaded(this.initialState.userId) &&
-      !this.usersMetaParametersResource.isLoaded(this.initialState.userId)
-    ) {
-      return false;
-    }
+    const userId = this.editUserId();
 
-    return this.loaded;
+    return (
+      super.isLoaded() &&
+      (this.isChanged ||
+        (this.serverConfigResource.isLoaded() &&
+          (userId === undefined || (this.usersResource.isLoaded(userId) && this.adminUserMetadata.isLoaded(userId)))))
+    );
   }
 
-  async disableUser() {
-    await this.usersResource.enableUser(this.state.userId, false, true);
-    this.state.enabled = false;
-    this.initialState.enabled = false;
+  async disableUser(userId?: string, assertDispatch?: () => void): Promise<void> {
+    const binding = this.requireBinding();
+    const target = binding.target;
+    const draft = this.state;
+
+    if (!target || (userId !== undefined && target.userId !== userId)) {
+      throw new Error('The user is not available for a status change');
+    }
+
+    await this.usersResource.enableUser(target.userId, false, true, () => {
+      assertDispatch?.();
+
+      if (!this.ownsBinding(binding) || this.state !== draft) {
+        throw new Error('The user form is no longer associated with this status change');
+      }
+    });
+
+    if (this.ownsBinding(binding) && this.state === draft) {
+      runInAction(() => {
+        this.state.enabled = false;
+        this.initialState.enabled = false;
+      });
+    }
   }
 
   override get isChanged(): boolean {
-    if (!this.loaded) {
-      return false;
-    }
+    return this.loaded && (this.pendingCreate || this.hasDraftChanges());
+  }
 
+  override async save(data: IFormState<IUserFormState>, contexts: IExecutionContextProvider<IFormState<IUserFormState>>): Promise<void> {
+    try {
+      if (data !== this.formState || this.isDisposed() || this.loading || this.isSaving) {
+        throw new Error('The user form is unavailable for saving');
+      }
+
+      if (!this.isChanged && !contexts.getContext(formSubmitContext).submitOnNoChanges) {
+        return;
+      }
+
+      this.isSaving = true;
+
+      try {
+        await this.saveChanges(data, contexts);
+      } finally {
+        this.isSaving = false;
+      }
+    } catch (exception: any) {
+      if (!this.isDisposed()) {
+        this.exception = exception;
+      }
+
+      throw exception;
+    }
+  }
+
+  override dispose(): void {
+    this.disposed = true;
+    this.binding = undefined;
+  }
+
+  private hasDraftChanges(): boolean {
     return (
       !isValuesEqual(this.state.userId, this.initialState.userId, null) ||
       !isValuesEqual(this.state.enabled, this.initialState.enabled, null) ||
@@ -85,37 +154,130 @@ export class UserFormInfoPart extends FormPart<IUserFormInfoState, IUserFormStat
     );
   }
 
-  protected override async saveChanges(): Promise<void> {
-    if (this.formState.mode === FormMode.Create) {
-      const user = await this.usersResource.create({
-        userId: this.state.userId,
-        authRole: getTransformedAuthRole(this.state.authRole),
-        enabled: this.state.enabled,
+  protected override async saveChanges(
+    _data: IFormState<IUserFormState>,
+    contexts: IExecutionContextProvider<IFormState<IUserFormState>>,
+  ): Promise<void> {
+    let binding = this.requireBinding();
+    const draft = this.state;
+    const values = structuredClone(toJS(draft));
+    let expectedId = values.userId;
+    let creationDetached = false;
+    const ownsDraft = () =>
+      !creationDetached && this.ownsBinding(binding) && this.state === draft && isObjectsEqual(draft, { ...values, userId: expectedId });
+
+    const assertDraft = () => {
+      if (!ownsDraft()) {
+        throw new Error('The user form draft was superseded');
+      }
+    };
+
+    const [roles] = await Promise.all([this.authRolesResource.load(), this.serverConfigResource.load()]);
+    assertDraft();
+
+    const authRole = getTransformedAuthRole(values.authRole);
+    const updateRole = roles.length > 0;
+
+    if (updateRole && !roles.includes(authRole)) {
+      throw new Error('The selected user role is no longer available');
+    }
+
+    if (binding.mode === FormMode.Create) {
+      if (this.createAttempted) {
+        throw new Error('The previous user creation was not confirmed. Check the users list before opening a new form.');
+      }
+
+      this.createAttempted = true;
+      await this.usersResource.create({ userId: values.userId, authRole, enabled: values.enabled }, user => {
+        if (!this.ownsBinding(binding)) {
+          return;
+        }
+
+        creationDetached = !ownsDraft();
+        const userId = user.userId;
+        const target = binding.metadata.user(userId);
+
+        runInAction(() => {
+          this.formState.setState({ userId });
+          this.state.userId = userId;
+          this.initialState.userId = userId;
+          this.formState.setMode(FormMode.Edit);
+          binding = this.newBinding(binding.metadata, target);
+          this.binding = binding;
+          this.pendingCreate = true;
+          expectedId = userId;
+        });
       });
-
-      // userId is modified by backend and may not match value we sent, so we need to update the state
-      this.state.userId = user.userId;
-      this.initialState.userId = user.userId;
-      this.formState.setMode(FormMode.Edit);
     }
 
-    // load actual data of user to prevent conflicts
-    await this.usersResource.refresh(this.state.userId);
+    assertDraft();
+    const target = binding.target;
 
-    await this.updateCredentials();
-    await this.updateTeams();
-    await this.updateAuthRole(); // we must update role before enabling user to prevent situation when user current role will reach the limit
-
-    if (this.formState.mode === FormMode.Edit) {
-      await this.updateStatus();
+    if (!target || expectedId !== target.userId) {
+      throw new Error('The user is not available for saving');
     }
 
-    await this.updateMetaParameters();
+    const userId = target.userId;
+    const user = await this.usersResource.refresh(userId);
+    assertDraft();
 
-    this.usersResource.markOutdated(this.state.userId);
+    if (user?.userId !== userId) {
+      throw new Error('The user is not available for saving');
+    }
+
+    if (values.password) {
+      try {
+        await this.usersResource.updateCredentials(userId, { profile: '0', credentials: { password: values.password } }, assertDraft);
+      } finally {
+        target.invalidate();
+      }
+
+      assertDraft();
+    }
+
+    const grantedTeams = this.usersResource.get(userId)?.grantedTeams ?? [];
+    const revokeTeams = grantedTeams.filter(teamId => !values.teams.includes(teamId));
+    const grantTeams = values.teams.filter(teamId => !grantedTeams.includes(teamId));
+
+    for (const teamId of revokeTeams) {
+      await this.usersResource.revokeTeam(userId, teamId, true);
+      assertDraft();
+    }
+
+    for (const teamId of grantTeams) {
+      await this.usersResource.grantTeam(userId, teamId, true);
+      assertDraft();
+    }
+
+    if (updateRole && !isValuesEqual(authRole, this.usersResource.get(userId)?.authRole, '')) {
+      await this.usersResource.setAuthRole(userId, authRole, true, assertDraft);
+      assertDraft();
+    }
+
+    if (values.enabled !== (this.usersResource.get(userId)?.enabled ?? false)) {
+      await this.usersResource.enableUser(userId, values.enabled, true);
+      assertDraft();
+    }
+
+    await target.save(values.metaParameters, ownsDraft);
+    assertDraft();
+
+    this.usersResource.markOutdated(userId);
+
+    if (!ExecutorInterrupter.isInterrupted(contexts)) {
+      assertDraft();
+      runInAction(() => {
+        const initialState = { ...values, userId, password: '' };
+        this.pendingCreate = false;
+        this.initialState = initialState;
+        this.setState(structuredClone(initialState));
+        this.loaded = false;
+        this.exception = null;
+      });
+    }
   }
 
-  protected override validate(data: IFormState<IUserFormState>, contexts: IExecutionContextProvider<IFormState<IUserFormState>>) {
+  protected override validate(data: IFormState<IUserFormState>, contexts: IExecutionContextProvider<IFormState<IUserFormState>>): void {
     if (!this.loaded) {
       return;
     }
@@ -141,98 +303,93 @@ export class UserFormInfoPart extends FormPart<IUserFormInfoState, IUserFormStat
     }
   }
 
-  private async updateCredentials() {
-    const password = this.state.password;
-
-    if (password) {
-      await this.usersResource.updateCredentials(this.state.userId, {
-        profile: '0',
-        credentials: { password },
-      });
-    }
+  private isDisposed(): boolean {
+    return this.disposed || (this.formState as IFormState<IUserFormState> & Pick<AdministrationUserFormState, 'disposed'>).disposed === true;
   }
 
-  private async updateAuthRole() {
-    if (this.state.userId && this.authRolesResource.data.length > 0) {
-      const authRole = getTransformedAuthRole(this.state.authRole);
-      const user = this.usersResource.get(this.state.userId);
+  private newBinding(metadata: MetadataSession, target?: FormBinding['target']): FormBinding {
+    return {
+      metadata,
+      target,
+      mode: this.formState.mode,
+      address: this.formState.state,
+      userId: this.formState.state.userId,
+      parts: this.formState.parts,
+    };
+  }
 
-      if (!isValuesEqual(authRole, user?.authRole, '')) {
-        await this.usersResource.setAuthRole(this.state.userId, authRole, true);
+  private ownsAddress(binding: FormBinding): boolean {
+    return (
+      !this.isDisposed() &&
+      binding.address === this.formState.state &&
+      binding.userId === this.formState.state.userId &&
+      binding.mode === this.formState.mode &&
+      binding.parts === this.formState.parts &&
+      binding.metadata.isCurrent() &&
+      (binding.target?.isCurrent() ?? true)
+    );
+  }
+
+  private ownsBinding(binding: FormBinding): boolean {
+    return this.binding === binding && this.ownsAddress(binding);
+  }
+
+  private requireBinding(): FormBinding {
+    if (!this.binding || !this.ownsBinding(this.binding)) {
+      throw new Error('The user form draft is no longer associated with this user or session');
+    }
+
+    return this.binding;
+  }
+
+  private editUserId(): string | undefined {
+    return this.formState.mode === FormMode.Edit ? this.formState.state.userId || undefined : undefined;
+  }
+
+  protected override async loader(): Promise<void> {
+    const preserveDraft = this.pendingCreate || this.hasDraftChanges();
+    const draft = this.state;
+    const userId = this.editUserId();
+    const binding = preserveDraft ? this.requireBinding() : this.captureBinding(userId);
+    const ownsLoad = () => this.state === draft && this.ownsAddress(binding) && (preserveDraft || !this.hasDraftChanges());
+    const assertLoad = () => {
+      if (!ownsLoad()) {
+        throw new Error('The user metadata form was superseded');
       }
+    };
+
+    assertLoad();
+    const [serverConfig] = await Promise.all([this.serverConfigResource.load(), this.authRolesResource.load()]);
+    assertLoad();
+    const metaParameters = await binding.target?.load(false, ownsLoad);
+    assertLoad();
+
+    const user = userId === undefined ? undefined : this.usersResource.get(userId);
+
+    if (userId !== undefined && user?.userId !== userId) {
+      throw new Error('The user is not available for the metadata form');
     }
-  }
 
-  private async updateTeams() {
-    let grantedTeams: string[] = [];
-
-    if (this.state.userId) {
-      grantedTeams = toJS(this.usersResource.get(this.state.userId)?.grantedTeams ?? []);
-    }
-
-    if (isArraysEqual(this.state.teams, grantedTeams)) {
+    if (preserveDraft) {
       return;
     }
 
-    const revokeTeams = grantedTeams.filter(teamId => !this.state.teams.includes(teamId)) ?? [];
-    const grantTeams = this.state.teams.filter(teamId => !grantedTeams.includes(teamId));
-
-    for (const teamId of revokeTeams) {
-      await this.usersResource.revokeTeam(this.state.userId, teamId, true);
-    }
-
-    for (const teamId of grantTeams) {
-      await this.usersResource.grantTeam(this.state.userId, teamId, true);
-    }
-  }
-
-  private async updateStatus() {
-    let enabled = false;
-
-    if (this.state.userId) {
-      enabled = this.usersResource.get(this.state.userId)?.enabled ?? false;
-    }
-
-    if (this.state.enabled !== enabled) {
-      await this.usersResource.enableUser(this.state.userId, this.state.enabled, true);
-    }
-  }
-
-  private async updateMetaParameters() {
-    const metaParameters = toJS(this.state.metaParameters);
-
-    if (this.state.userId) {
-      const userMetaParameters = this.usersMetaParametersResource.get(this.state.userId);
-
-      if (userMetaParameters && isObjectsEqual(userMetaParameters, metaParameters)) {
-        return;
-      }
-    }
-
-    await this.usersMetaParametersResource.setMetaParameters(this.state.userId, metaParameters);
-  }
-
-  protected override async loader() {
-    let user: AdminUser | null = null;
-    let metaParameters: UserMetaParameter | object = {};
-    const [serverConfig] = await Promise.all([this.serverConfigResource.load(), this.authRolesResource.load()]);
-
-    if (this.formState.mode === FormMode.Edit && this.initialState.userId) {
-      [user, metaParameters] = await Promise.all([
-        this.usersResource.load(this.initialState.userId),
-        this.usersMetaParametersResource.load(this.initialState.userId),
-      ]);
-    }
-
+    this.binding = binding;
     this.setInitialState({
       userId: user?.userId || this.formState.state.userId || '',
       enabled: user?.enabled ?? DEFAULT_ENABLED,
-      metaParameters: observable(metaParameters),
+      metaParameters: observable(metaParameters ?? {}),
       teams: observable(user?.grantedTeams || [serverConfig?.defaultUserTeam].filter(isDefined)),
       password: '',
 
       authRole: user?.authRole ?? serverConfig?.defaultAuthRole ?? '',
     });
+  }
+
+  private captureBinding(userId: string | undefined): FormBinding {
+    const metadata = this.adminUserMetadata.capture();
+
+    return this.newBinding(metadata, userId === undefined ? undefined : metadata.user(userId));
   }
 }
 

@@ -27,14 +27,16 @@
     "@cloudbeaver/core-events": "workspace:*",
     "@cloudbeaver/core-localization": "workspace:*",
     "@cloudbeaver/core-projects": "workspace:*",
-    "@cloudbeaver/core-resource": "workspace:*",
     "@cloudbeaver/core-root": "workspace:*",
     "@cloudbeaver/core-sdk": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
+    "@effect/atom-react": "4.1.4",
+    "effect": "4.1.4",
     "mobx": "^6",
     "mobx-react-lite": "^4",
     "react": "^19",
-    "react-dom": "^19"
+    "react-dom": "^19",
+    "scheduler": "^0.28"
   },
   "devDependencies": {
     "@cloudbeaver/core-cli": "workspace:*",
@@ -42,6 +44,7 @@
     "@dbeaver/cli": "workspace:*",
     "@dbeaver/react-tests": "workspace:^",
     "@types/react": "^19",
+    "@types/scheduler": "^0",
     "rimraf": "^6",
     "tslib": "^2",
     "typescript": "^5",

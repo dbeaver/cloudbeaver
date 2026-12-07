@@ -8,8 +8,8 @@
 interface IConnectionNameOptions {
   driverName: string;
   host?: string;
-  port?: string;
-  defaultPort?: string;
+  port?: string | null;
+  defaultPort?: string | null;
 }
 
 export function getConnectionName({ driverName, host, port, defaultPort }: IConnectionNameOptions): string {

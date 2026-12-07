@@ -8,7 +8,7 @@
 import { EObjectFeature, type INodeContainerInfo, type NavNode } from '@cloudbeaver/core-navigation-tree';
 import type { Connection } from '@cloudbeaver/core-connections';
 
-import { DDL_GENERATOR_ID } from './SqlGeneratorsResource.js';
+import { DDL_GENERATOR_ID } from './sqlGeneratorOptions.js';
 import { haveSameSqlGenerationConnection } from './sqlGenerationSelection.js';
 
 interface IGeneratedSqlNode {

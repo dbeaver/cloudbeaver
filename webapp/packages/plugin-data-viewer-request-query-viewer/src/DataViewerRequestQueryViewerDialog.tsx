@@ -8,21 +8,13 @@
 
 import { observer } from 'mobx-react-lite';
 
-import {
-  Button,
-  CommonDialogBody,
-  CommonDialogFooter,
-  CommonDialogHeader,
-  CommonDialogWrapper,
-  useResource,
-  useTranslate,
-} from '@cloudbeaver/core-blocks';
+import { Button, CommonDialogBody, CommonDialogFooter, CommonDialogHeader, CommonDialogWrapper, useTranslate } from '@cloudbeaver/core-blocks';
 import type { DialogComponent } from '@cloudbeaver/core-dialogs';
 import { useService } from '@cloudbeaver/core-di';
 import { useCodemirrorExtensions } from '@cloudbeaver/plugin-codemirror6';
 import { LocalStorageSqlDataSource } from '@cloudbeaver/plugin-sql-editor';
 import { SQLCodeEditor, useSqlDialectExtension } from '@cloudbeaver/plugin-sql-editor-codemirror';
-import { ConnectionDialectResource, ConnectionInfoResource, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
+import { ConnectionInfoResource, type IConnectionInfoParams, useConnectionDialect } from '@cloudbeaver/core-connections';
 import { NavNodeManagerService, NodeManagerUtils } from '@cloudbeaver/core-navigation-tree';
 import { SqlEditorNavigatorService } from '@cloudbeaver/plugin-sql-editor-navigation-tab';
 
@@ -37,8 +29,8 @@ export const DataViewerRequestQueryViewerDialog: DialogComponent<IPayload> = obs
   const connectionInfoResource = useService(ConnectionInfoResource);
 
   const translate = useTranslate();
-  const connectionDialectResource = useResource(DataViewerRequestQueryViewerDialog, ConnectionDialectResource, props.payload.connectionKey);
-  const sqlDialect = useSqlDialectExtension(connectionDialectResource.data);
+  const dialect = useConnectionDialect(props.payload.connectionKey);
+  const sqlDialect = useSqlDialectExtension(dialect);
   const extensions = useCodemirrorExtensions();
 
   if (sqlDialect) {

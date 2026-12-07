@@ -6,9 +6,10 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
 import { SqlGeneratorsBootstrap } from './SqlGenerators/SqlGeneratorsBootstrap.js';
-import { SqlGeneratorsResource } from './SqlGenerators/SqlGeneratorsResource.js';
+import { SqlGeneratorCatalog } from './SqlGenerators/SqlGeneratorCatalog.js';
+import { SqlGenerationRequests } from './SqlGenerators/SqlGenerationRequests.js';
 import { SqlGenerationService } from './SqlGenerators/SqlGenerationService.js';
 import { ScriptPreviewService } from './ScriptPreview/ScriptPreviewService.js';
 import { LocaleService } from './LocaleService.js';
@@ -17,13 +18,22 @@ import { GeneratorMenuBootstrap } from './GeneratorMenuBootstrap.js';
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-sql-generator',
 
-  configure: serviceCollection => {
+  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
+    if (registerBootstrapSlot) {
+      serviceCollection.addSingleton(GeneratorMenuBootstrap).addSingleton(SqlGeneratorsBootstrap).addSingleton(LocaleService);
+      registerBootstrapSlot(provider => provider.getService(GeneratorMenuBootstrap));
+      registerBootstrapSlot(provider => provider.getService(SqlGeneratorsBootstrap));
+      registerBootstrapSlot(provider => provider.getService(LocaleService));
+    } else {
+      serviceCollection
+        .addSingleton(Bootstrap, GeneratorMenuBootstrap)
+        .addSingleton(Bootstrap, SqlGeneratorsBootstrap)
+        .addSingleton(Bootstrap, LocaleService);
+    }
+
     serviceCollection
-      .addSingleton(Dependency, proxy(SqlGeneratorsResource))
-      .addSingleton(Bootstrap, GeneratorMenuBootstrap)
-      .addSingleton(Bootstrap, SqlGeneratorsBootstrap)
-      .addSingleton(Bootstrap, LocaleService)
-      .addSingleton(SqlGeneratorsResource)
+      .addSingleton(SqlGeneratorCatalog)
+      .addSingleton(SqlGenerationRequests)
       .addSingleton(SqlGenerationService)
       .addSingleton(ScriptPreviewService);
   },

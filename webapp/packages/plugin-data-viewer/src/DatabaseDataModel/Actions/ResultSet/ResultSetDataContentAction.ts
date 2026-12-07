@@ -7,7 +7,7 @@
  */
 import { makeObservable, observable } from 'mobx';
 
-import { QuotasService, ServerResourceQuotasResource } from '@cloudbeaver/core-root';
+import { type IQuotaConsumer, QuotasService } from '@cloudbeaver/core-root';
 import { GraphQLService, ResultDataFormat } from '@cloudbeaver/core-sdk';
 import { isResultSetContentValue } from '@dbeaver/result-set-api';
 import { bytesToSize, downloadFromURL, GlobalConstants } from '@cloudbeaver/core-utils';
@@ -43,13 +43,12 @@ interface ICacheEntry {
   IDatabaseDataResultAction,
   IDatabaseDataFormatAction,
   GraphQLService,
-  ServerResourceQuotasResource,
   QuotasService,
   IDatabaseDataCacheAction,
 ])
 export class ResultSetDataContentAction extends DatabaseDataAction<any, IDatabaseResultSet> implements IResultSetDataContentAction {
   static dataFormat = [ResultDataFormat.Resultset];
-  private subscriptionDispose?: () => void;
+  private readonly quotas: IQuotaConsumer;
   private readonly data: ResultSetDataAction;
   private readonly format: ResultSetFormatAction;
   private readonly cache: ResultSetCacheAction;
@@ -60,8 +59,7 @@ export class ResultSetDataContentAction extends DatabaseDataAction<any, IDatabas
     data: IDatabaseDataResultAction,
     format: IDatabaseDataFormatAction,
     private readonly graphQLService: GraphQLService,
-    private readonly serverResourceQuotasResource: ServerResourceQuotasResource,
-    private readonly quotasService: QuotasService,
+    quotasService: QuotasService,
     cache: IDatabaseDataCacheAction,
   ) {
     super(source as unknown as IDatabaseDataSource<unknown, IDatabaseResultSet>, result as IDatabaseResultSet);
@@ -69,17 +67,7 @@ export class ResultSetDataContentAction extends DatabaseDataAction<any, IDatabas
     this.format = format as any as ResultSetFormatAction;
     this.cache = cache as any as ResultSetCacheAction;
 
-    function loadQuotas() {
-      setTimeout(() => serverResourceQuotasResource.load(), 0);
-    }
-
-    this.serverResourceQuotasResource.onDataOutdated.addHandler(loadQuotas);
-
-    loadQuotas();
-
-    this.subscriptionDispose = () => {
-      this.serverResourceQuotasResource.onDataOutdated.removeHandler(loadQuotas);
-    };
+    this.quotas = quotasService.retain();
 
     makeObservable<this, 'cache'>(this, {
       cache: observable,
@@ -95,11 +83,11 @@ export class ResultSetDataContentAction extends DatabaseDataAction<any, IDatabas
     };
 
     if (isTextColumn) {
-      result.limit = this.quotasService.getQuota('sqlTextPreviewMaxLength');
+      result.limit = this.quotas.getQuota('sqlTextPreviewMaxLength');
     }
 
     if (isBlob) {
-      result.limit = this.quotasService.getQuota('sqlBinaryPreviewMaxLength');
+      result.limit = this.quotas.getQuota('sqlBinaryPreviewMaxLength');
     }
 
     if (result.limit) {
@@ -204,8 +192,15 @@ export class ResultSetDataContentAction extends DatabaseDataAction<any, IDatabas
   }
 
   override dispose(): void {
-    this.subscriptionDispose?.();
-    this.clearCache();
+    try {
+      try {
+        this.quotas.release();
+      } finally {
+        this.clearCache();
+      }
+    } finally {
+      super.dispose();
+    }
   }
 
   private async getFileDataUrl(element: IGridDataKey): Promise<string> {

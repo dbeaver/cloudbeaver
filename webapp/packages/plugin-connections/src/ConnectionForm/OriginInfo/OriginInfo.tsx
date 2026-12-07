@@ -7,7 +7,7 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { AUTH_PROVIDER_LOCAL_ID, AuthProvidersResource, UserInfoResource } from '@cloudbeaver/core-authentication';
+import { AUTH_PROVIDER_LOCAL_ID } from '@cloudbeaver/core-authentication';
 import {
   ColoredContainer,
   ExceptionMessage,
@@ -17,16 +17,17 @@ import {
   s,
   TextPlaceholder,
   useAutoLoad,
-  useResource,
+  useActiveUser,
+  usePublicAuthProviders,
   useS,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
 import {
-  ConnectionInfoAuthPropertiesResource,
-  ConnectionInfoOriginDetailsResource,
-  ConnectionInfoResource,
-  DatabaseAuthModelsResource,
-  DBDriverResource,
+  useConnectionAuthProperties,
+  useConnectionExactQuery,
+  useConnectionOriginDetails,
+  useDatabaseAuthModel,
+  useDriverCatalogEntry,
 } from '@cloudbeaver/core-connections';
 import { useService } from '@cloudbeaver/core-di';
 import { type TabContainerPanelComponent, useTab } from '@cloudbeaver/core-ui';
@@ -47,46 +48,28 @@ export const OriginInfo: TabContainerPanelComponent<IConnectionFormProps> = obse
   const optionsPart = getConnectionFormOptionsPart(formState);
   const connectionFormService = useService(ConnectionFormService);
 
-  const connectionInfoAuthPropertiesResource = useResource(OriginInfo, ConnectionInfoAuthPropertiesResource, optionsPart.connectionKey, {
-    active: tab.selected,
-  });
+  const info = useConnectionAuthProperties(tab.selected ? optionsPart.connectionKey : null);
 
-  const dbDriverResource = useResource(OriginInfo, DBDriverResource, optionsPart.state.driverId ?? null, {
-    active: tab.selected,
-  });
-
-  const info = connectionInfoAuthPropertiesResource.data;
-  const driver = dbDriverResource.data;
+  const { driver } = useDriverCatalogEntry(tab.selected ? optionsPart.state.driverId : null);
   const authModelId = optionsPart.state.authModelId ?? info?.authModel ?? driver?.defaultAuthModel ?? null;
 
-  const databaseAuthModelsResource = useResource(OriginInfo, DatabaseAuthModelsResource, authModelId, {
-    active: tab.selected,
-  });
-
-  const authModel = databaseAuthModelsResource.data;
+  const authModel = useDatabaseAuthModel(tab.selected ? authModelId : null);
   const providerId = authModel?.requiredAuth ?? info?.requiredAuth ?? AUTH_PROVIDER_LOCAL_ID;
 
-  const providerLoader = useResource(OriginInfo, AuthProvidersResource, providerId, {
-    active: tab.selected,
-  });
+  const providers = usePublicAuthProviders(tab.selected);
 
-  const userInfoResource = useResource(OriginInfo, UserInfoResource, undefined, {
-    active: tab.selected,
-  });
+  const { user } = useActiveUser(tab.selected);
+  const isAuthenticated = providerId === AUTH_PROVIDER_LOCAL_ID || user?.authTokens.some(token => token.authProvider === providerId) === true;
 
-  const isAuthenticated = userInfoResource.resource.hasToken(providerId);
-
-  const connectionOriginDetailsResource = useResource(OriginInfo, ConnectionInfoOriginDetailsResource, optionsPart.connectionKey, {
-    active: tab.selected && isAuthenticated,
-  });
-
-  const connection = useResource(OriginInfo, ConnectionInfoResource, optionsPart.connectionKey, {
-    active: tab.selected && isAuthenticated,
-  });
+  const connection = useConnectionExactQuery(tab.selected && isAuthenticated ? optionsPart.connectionKey : null);
 
   useAutoLoad(OriginInfo, originInfoPart);
 
-  if (connection.isLoading()) {
+  const properties = useConnectionOriginDetails(
+    !connection.loading && !connection.exception && connection.connection ? optionsPart.connectionKey : null,
+  );
+
+  if (connection.loading) {
     return (
       <ColoredContainer className={s(style, { coloredContainer: true })} surface>
         <Loader key="static" className={s(style, { loader: true })} />
@@ -97,7 +80,7 @@ export const OriginInfo: TabContainerPanelComponent<IConnectionFormProps> = obse
   if (connection.exception) {
     return (
       <ColoredContainer className={s(style, { coloredContainer: true })} surface>
-        <ExceptionMessage exception={connection.exception} onRetry={connection.reload} />
+        <ExceptionMessage exception={connection.exception} />
       </ColoredContainer>
     );
   }
@@ -107,14 +90,12 @@ export const OriginInfo: TabContainerPanelComponent<IConnectionFormProps> = obse
       <ColoredContainer className={s(style, { coloredContainer: true })} parent surface>
         <TextPlaceholder>
           {translate('plugin_connections_connection_cloud_auth_required', undefined, {
-            providerLabel: providerLoader.data?.label,
+            providerLabel: providers.readRows().find(provider => provider.id === providerId)?.label,
           })}
         </TextPlaceholder>
       </ColoredContainer>
     );
   }
-
-  const properties = connectionOriginDetailsResource.data?.origin.details ?? [];
 
   if (properties.length === 0 && connectionFormService.originInfoContainer.getDisplayed({ formState }).length === 0) {
     return (
@@ -130,7 +111,7 @@ export const OriginInfo: TabContainerPanelComponent<IConnectionFormProps> = obse
         <Placeholder container={connectionFormService.originInfoContainer} formState={formState} />
         <ObjectPropertyInfoForm properties={properties} readOnly small autoHide />
       </ConnectionSectionWrapper>
-      <Loader key="overlay" className={s(style, { loader: true })} loading={connection.isLoading()} overlay />
+      <Loader key="overlay" className={s(style, { loader: true })} loading={connection.loading} overlay />
     </ColoredContainer>
   );
 });

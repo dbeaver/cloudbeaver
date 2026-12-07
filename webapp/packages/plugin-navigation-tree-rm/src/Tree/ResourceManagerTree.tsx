@@ -6,11 +6,11 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { getComputed, s, useResource, useS, useUserData } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { NavNodeInfoResource, NavTreeResource, ProjectsNavNodeService } from '@cloudbeaver/core-navigation-tree';
+import { ProjectsNavNodeService } from '@cloudbeaver/core-navigation-tree';
 import { ProjectInfoResource, ProjectsService } from '@cloudbeaver/core-projects';
 import { resourceKeyList } from '@cloudbeaver/core-resource';
 import { getRmResourcePath, ResourceManagerResource, RESOURCES_NODE_PATH } from '@cloudbeaver/core-resource-manager';
@@ -22,6 +22,8 @@ import {
   getNavigationTreeUserSettingsId,
   type IElementsTreeSettings,
   NavigationTreeService,
+  useNavigationTreeBranches,
+  useNavigationNodes,
   validateElementsTreeSettings,
 } from '@cloudbeaver/plugin-navigation-tree';
 import { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
@@ -48,13 +50,19 @@ export const ResourceManagerTree: React.FC<Props> = observer(function ResourceMa
 
   const projectsNavNodeService = useService(ProjectsNavNodeService);
   const projectsService = useService(ProjectsService);
-  const navNodeInfoResource = useService(NavNodeInfoResource);
+  const { getNode } = useNavigationNodes();
   const projectInfoResource = useService(ProjectInfoResource);
   const navigationTreeService = useService(NavigationTreeService);
   const resourceManagerService = useService(ResourceManagerService);
-  const navTreeResource = useService(NavTreeResource);
   const userInfoResource = useService(UserInfoResource);
   const userConfigurationStorage = useService(UserConfigurationStorage);
+
+  const admit = useCallback(async () => {
+    await userInfoResource.load();
+
+    return resourceManagerService.enabled;
+  }, [userInfoResource, resourceManagerService]);
+  const branches = useNavigationTreeBranches(root, admit);
 
   const key = getComputed<string[]>(() => projectsService.activeProjects.map(project => getRmResourcePath(project.id)), isArraysEqual);
   useResource(ResourceManagerTree, ResourceManagerResource, resourceKeyList(key));
@@ -68,62 +76,47 @@ export const ResourceManagerTree: React.FC<Props> = observer(function ResourceMa
   );
 
   const projectsRendererRenderer = useMemo(
-    () => navigationTreeProjectsRendererRenderer(navNodeInfoResource, resourceManagerService, projectsNavNodeService, resourceTypeId),
-    [navNodeInfoResource, resourceManagerService, projectsNavNodeService, resourceTypeId],
+    () => navigationTreeProjectsRendererRenderer(getNode, resourceManagerService, projectsNavNodeService, resourceTypeId),
+    [getNode, resourceManagerService, projectsNavNodeService, resourceTypeId],
   );
 
   const resourceExpandStateGetter = useMemo(
-    () => navigationTreeResourceExpandStateGetter(navNodeInfoResource, resourceManagerService, projectsNavNodeService, resourceTypeId),
-    [navNodeInfoResource, resourceManagerService, projectsNavNodeService, resourceTypeId],
+    () => navigationTreeResourceExpandStateGetter(resourceManagerService, projectsNavNodeService, resourceTypeId),
+    [resourceManagerService, projectsNavNodeService, resourceTypeId],
   );
 
   const projectsExpandStateGetter = useMemo(
-    () => navigationTreeProjectsExpandStateGetter(navNodeInfoResource, projectsService, projectsNavNodeService),
-    [navNodeInfoResource, projectsService, projectsNavNodeService],
+    () => navigationTreeProjectsExpandStateGetter(projectsService, projectsNavNodeService),
+    [projectsService, projectsNavNodeService],
   );
 
   const transformResourceNode = useMemo(
-    () => transformResourceNodeInfo(projectInfoResource, projectsNavNodeService, navNodeInfoResource, resourceTypeId),
-    [projectInfoResource, projectsNavNodeService, navNodeInfoResource, resourceTypeId],
+    () => transformResourceNodeInfo(projectInfoResource, projectsNavNodeService, getNode, resourceTypeId),
+    [projectInfoResource, projectsNavNodeService, getNode, resourceTypeId],
   );
 
   const projectFilter = useMemo(
-    () =>
-      navigationTreeProjectFilter(
-        projectsNavNodeService,
-        projectsService,
-        navNodeInfoResource,
-        navTreeResource,
-        resourceManagerService,
-        resourceTypeId,
-      ),
-    [projectsNavNodeService, projectsService, navNodeInfoResource, navTreeResource, resourceManagerService, resourceTypeId],
+    () => navigationTreeProjectFilter(projectsNavNodeService, projectsService, resourceManagerService, resourceTypeId),
+    [projectsNavNodeService, projectsService, resourceManagerService, resourceTypeId],
   );
 
   const resourceTypeFilter = useMemo(
-    () => navigationTreeResourceTypeFilter(navNodeInfoResource, projectsNavNodeService, projectInfoResource, resourceTypeId),
-    [navNodeInfoResource, projectsNavNodeService, projectInfoResource, resourceTypeId],
+    () => navigationTreeResourceTypeFilter(projectsNavNodeService, projectInfoResource, resourceTypeId),
+    [projectsNavNodeService, projectInfoResource, resourceTypeId],
   );
 
   const settingsElements = useMemo(() => [ProjectsSettingsPlaceholderElement], []);
-
-  async function loadChildren(nodeId: string, manual: boolean) {
-    await userInfoResource.load();
-
-    if (!resourceManagerService.enabled) {
-      return false;
-    }
-
-    return navigationTreeService.loadNestedNodes(nodeId, manual);
-  }
 
   return (
     <CaptureView view={navigationTreeService} className={s(styles, { captureView: true })}>
       <ResourceManagerTreeCaptureViewContext resourceTypeId={resourceTypeId} />
       <ElementsTreeLoader
+        ref={branches.tree}
         root={root}
-        getChildren={navigationTreeService.getChildren}
-        loadChildren={loadChildren}
+        getChildren={branches.getChildren}
+        getListing={branches.getListing}
+        loadChildren={branches.loadChildren}
+        onBranchClosed={branches.releaseBranch}
         settings={settings}
         nodeInfoTransformers={[transformResourceNode]}
         filters={[resourceTypeFilter, projectFilter]}

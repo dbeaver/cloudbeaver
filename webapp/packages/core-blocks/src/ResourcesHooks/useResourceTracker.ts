@@ -6,12 +6,15 @@
  * you may not use this file except in compliance with the License.
  */
 
-import type { Resource, ResourceKey } from '@cloudbeaver/core-resource';
+import type { IResource, ResourceKey } from '@cloudbeaver/core-resource';
 import { useObjectRef } from '../useObjectRef.js';
 import { reaction, toJS } from 'mobx';
 import { useEffect } from 'react';
 
-export function useResourceTracker<TKey>(resource: Resource<any, TKey, any, any>, key: ResourceKey<TKey> | null): void {
+export function useResourceTracker<TKey>(
+  resource: Pick<IResource<any, TKey, any, any>, 'isEqual' | 'useTracker'>,
+  key: ResourceKey<TKey> | null,
+): void {
   const state = useObjectRef(
     () => ({
       key: null as ResourceKey<TKey> | null,

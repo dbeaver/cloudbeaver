@@ -6,9 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 import { injectable } from '@cloudbeaver/core-di';
-import { type NavNode, NavNodeInfoResource, ProjectsNavNodeService } from '@cloudbeaver/core-navigation-tree';
+import { type NavNode, NavTreeResource, ProjectsNavNodeService } from '@cloudbeaver/core-navigation-tree';
 import { type ProjectInfo, ProjectsService } from '@cloudbeaver/core-projects';
-import { resourceKeyList } from '@cloudbeaver/core-resource';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 
 import type { IElementsTree } from './useElementsTree.js';
@@ -22,10 +21,10 @@ interface ISelectedNode {
 
 type NodeIdGetter = (projectId: string) => string;
 
-@injectable(() => [NavNodeInfoResource, ProjectsService, ProjectsNavNodeService])
+@injectable(() => [NavTreeResource, ProjectsService, ProjectsNavNodeService])
 export class TreeSelectionService {
   constructor(
-    private readonly navNodeInfoResource: NavNodeInfoResource,
+    private readonly navTreeResource: NavTreeResource,
     private readonly projectsService: ProjectsService,
     private readonly projectsNavNodeService: ProjectsNavNodeService,
   ) {
@@ -94,8 +93,8 @@ export class TreeSelectionService {
       return [];
     }
 
-    const parentIds = [...this.navNodeInfoResource.getParents(selectedFolder), selectedFolder];
+    const parentIds = [...this.navTreeResource.getNodeParents(selectedFolder), selectedFolder];
 
-    return this.navNodeInfoResource.get(resourceKeyList(parentIds)).filter(isNotNullDefined);
+    return parentIds.map(this.navTreeResource.getNode).filter(isNotNullDefined);
   }
 }

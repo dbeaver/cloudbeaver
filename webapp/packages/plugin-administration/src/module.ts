@@ -6,7 +6,13 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { AdministrationItemService, AdministrationScreenService, ConfigurationWizardService } from '@cloudbeaver/core-administration';
+import { importLazyComponent } from '@cloudbeaver/core-blocks';
+import { Bootstrap, ModuleRegistry, proxy, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import { SessionExpireService } from '@cloudbeaver/core-root';
+import { ApplicationRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationRegistration.js';
+import { acquireSupportInstructionSlot } from '@cloudbeaver/core-support';
+import { OptionsPanelService } from '@cloudbeaver/core-ui';
 import { PluginBootstrap } from './PluginBootstrap.js';
 import { LocaleService } from './LocaleService.js';
 import { ServerConfigurationAdministrationNavService } from './ConfigurationWizard/ServerConfigurationAdministrationNavService.js';
@@ -23,12 +29,76 @@ import { AdministrationViewService } from './Administration/AdministrationViewSe
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-administration',
 
-  configure: serviceCollection => {
+  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
+    if (registerBootstrapSlot) {
+      serviceCollection.addSingleton(LocaleService);
+      registerBootstrapSlot(provider => {
+        const bootstrap = provider.getService(AdministrationScreenServiceBootstrap);
+        const [registration] = provider.getServices(ApplicationRegistration);
+
+        if (!registration) {
+          return bootstrap;
+        }
+
+        return {
+          register: () => {
+            const support = acquireSupportInstructionSlot(registration);
+            const expiry = provider.getService(SessionExpireService);
+            const binding = {
+              administrationItems: provider.getService(AdministrationItemService),
+              tabStateSource: provider.getService(AdministrationScreenService),
+              wizardStepAvailability: provider.getService(ConfigurationWizardService),
+              wizardTopAppBarPlaceholder: provider.getService(WizardTopAppBarService).placeholder,
+              optionsPanel: provider.getService(OptionsPanelService),
+              readView: () => provider.getService(AdministrationViewService),
+              readSupportInstruction: () => support.supportInstruction?.(),
+              administrationNavBarPlaceholder: provider.getService(AdministrationTopAppBarService).navBarPlaceholder,
+              sessionExpiry: {
+                get expired() {
+                  return expiry.getExpiredSnapshot();
+                },
+              },
+            };
+
+            const administration = importLazyComponent(() =>
+              import('./AdministrationScreen/bindAdministrationScreen.js').then(m => m.bindAdministrationScreen(provider, binding)),
+            );
+
+            const setup = importLazyComponent(() =>
+              import('./AdministrationScreen/ConfigurationWizard/bindConfigurationWizardScreen.js').then(m =>
+                m.bindConfigurationWizardScreen(provider, binding),
+              ),
+            );
+
+            bootstrap.registerWithScreens(administration, setup);
+          },
+          load: () => bootstrap.load(),
+        };
+      });
+
+      registerBootstrapSlot(provider => {
+        const bootstrap = provider.getService(ConfigurationWizardPagesBootstrapService);
+
+        return { register: () => bootstrap.registerWithFinishPageProvider(provider), load: () => bootstrap.load() };
+      });
+
+      registerBootstrapSlot(provider => provider.getService(ServerConfigurationFormStateManager));
+      registerBootstrapSlot(provider => provider.getService(LocaleService));
+      registerBootstrapSlot(provider => {
+        const bootstrap = provider.getService(PluginBootstrap);
+
+        return { register: () => bootstrap.registerWithHeaderProvider(provider), load: () => bootstrap.load() };
+      });
+    } else {
+      serviceCollection
+        .addSingleton(Bootstrap, proxy(AdministrationScreenServiceBootstrap))
+        .addSingleton(Bootstrap, proxy(ConfigurationWizardPagesBootstrapService))
+        .addSingleton(Bootstrap, proxy(ServerConfigurationFormStateManager))
+        .addSingleton(Bootstrap, LocaleService)
+        .addSingleton(Bootstrap, proxy(PluginBootstrap));
+    }
+
     serviceCollection
-      .addSingleton(Bootstrap, proxy(AdministrationScreenServiceBootstrap))
-      .addSingleton(Bootstrap, proxy(ConfigurationWizardPagesBootstrapService))
-      .addSingleton(Bootstrap, LocaleService)
-      .addSingleton(Bootstrap, proxy(PluginBootstrap))
       .addSingleton(AdministrationViewService)
       .addSingleton(PluginBootstrap)
       .addSingleton(ServerConfigurationAdministrationNavService)

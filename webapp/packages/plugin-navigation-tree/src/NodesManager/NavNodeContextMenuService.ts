@@ -17,7 +17,6 @@ import {
   type INodeActions,
   isConnectionFolder,
   type NavNode,
-  NavNodeInfoResource,
   NavNodeManagerService,
   NavTreeResource,
   NavTreeSettingsService,
@@ -52,7 +51,6 @@ export interface INodeMenuData {
   NavTreeResource,
   ActionService,
   MenuService,
-  NavNodeInfoResource,
   NavTreeSettingsService,
   ConnectionInfoResource,
 ])
@@ -64,7 +62,6 @@ export class NavNodeContextMenuService extends Bootstrap {
     private readonly navTreeResource: NavTreeResource,
     private readonly actionService: ActionService,
     private readonly menuService: MenuService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
     private readonly navTreeSettingsService: NavTreeSettingsService,
     private readonly connectionInfoResource: ConnectionInfoResource,
   ) {
@@ -161,7 +158,7 @@ export class NavNodeContextMenuService extends Bootstrap {
           case ACTION_REFRESH: {
             try {
               if (isConnectionNode(node) && !node.objectFeatures.includes(EObjectFeature.dataSourceConnected)) {
-                await this.navNodeInfoResource.refresh(node.uri);
+                await this.navTreeResource.refreshContainingListing(node.uri);
               } else {
                 await this.navNodeManagerService.refreshTree(node.uri);
               }

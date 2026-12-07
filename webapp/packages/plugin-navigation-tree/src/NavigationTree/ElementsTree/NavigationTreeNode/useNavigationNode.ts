@@ -8,12 +8,11 @@
 import React, { useContext, useEffect, useRef } from 'react';
 
 import { getComputed, useExecutor, useObjectRef } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { type NavNode, NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
-import { resourceKeyList } from '@cloudbeaver/core-resource';
+import type { NavNode } from '@cloudbeaver/core-navigation-tree';
 import type { IDNDData } from '@cloudbeaver/core-ui';
 
 import { useChildren } from '../../../NodesManager/useChildren.js';
+import { useNavigationSnapshotReader } from '../../../NodesManager/useNavigationSnapshotReader.js';
 import { useNode } from '../../../NodesManager/useNode.js';
 import { ElementsTreeContext } from '../ElementsTreeContext.js';
 import type { NavTreeControlComponent } from '../NavigationNodeComponent.js';
@@ -42,7 +41,7 @@ export interface INavigationNode {
 
 export function useNavigationNode(node: NavNode, path: string[]): INavigationNode {
   const elementRef = useRef<HTMLDivElement>(null);
-  const navNodeInfoResource = useService(NavNodeInfoResource);
+  const navigation = useNavigationSnapshotReader();
   const contextRef = useObjectRef({
     context: useContext(ElementsTreeContext),
   });
@@ -62,7 +61,7 @@ export function useNavigationNode(node: NavNode, path: string[]): INavigationNod
   const control = getComputed(() => contextRef.context?.control);
   const disabled = getComputed(() => contextRef.context?.tree.disabled || false);
   const selected = getComputed(() => contextRef.context?.tree.isNodeSelected(node.uri) || false);
-  const getSelected = () => navNodeInfoResource.get(resourceKeyList(contextRef.context?.tree.getSelected() || [])).filter(Boolean) as NavNode[];
+  const getSelected = () => (contextRef.context?.tree.getSelected() ?? []).map(navigation.getNode).filter((node): node is NavNode => !!node);
   const indeterminateSelected = getComputed(() => contextRef.context?.tree.isNodeIndeterminateSelected(node.uri) || false);
 
   const handleClick = async (leaf: boolean) => await contextRef.context?.tree.click(node, path, leaf);

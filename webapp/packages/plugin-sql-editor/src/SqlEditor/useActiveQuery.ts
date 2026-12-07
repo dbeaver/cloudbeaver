@@ -6,17 +6,17 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { useService } from '@cloudbeaver/core-di';
 import type { ISQLEditorData } from './ISQLEditorData.js';
-import { SqlEditorService, type ISqlEditorActiveQueryUpdateData } from '../SqlEditorService.js';
+import type { ISqlEditorActiveQueryUpdateData } from '../SqlEditorService.js';
 import { useExecutor } from '@cloudbeaver/core-blocks';
 import { useState } from 'react';
 import { ExecutorHandlersCollection } from '@cloudbeaver/core-executor';
 import { SqlEditorStateContext } from './SqlEditorStateContext.js';
+import { useScopedSqlEditorService } from './SqlEditorServiceContext.js';
 
 export function useActiveQuery(state: ISQLEditorData): void {
   const [collection] = useState(() => new ExecutorHandlersCollection<ISqlEditorActiveQueryUpdateData>());
-  const sqlEditorService = useService(SqlEditorService);
+  const sqlEditorService = useScopedSqlEditorService();
 
   useExecutor({
     executor: collection,

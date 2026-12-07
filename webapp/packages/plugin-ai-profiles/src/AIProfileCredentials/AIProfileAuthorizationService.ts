@@ -21,10 +21,11 @@ export class AIProfileAuthorizationService {
   ) {}
 
   authorize(profileId: string, onAuthorization: (info: AiDeviceAuthorizationInfo) => void): ITask<boolean> {
+    const attempt = this.aiProfilesResource.captureDeviceAuthorization(profileId);
     const task = this.asyncTaskInfoService.create(async () => {
-      const info = await this.aiProfilesResource.startDeviceAuthorization(profileId);
+      const info = await attempt.start();
 
-      if (!task.cancelled) {
+      if (attempt.isCurrent() && !task.cancelled) {
         onAuthorization(info);
       }
 
@@ -40,13 +41,9 @@ export class AIProfileAuthorizationService {
             return false;
           }
 
-          this.aiProfilesResource.markOutdated(profileId);
-
-          return true;
+          return attempt.invalidate();
         } finally {
-          if (!task.pending) {
-            await this.asyncTaskInfoService.remove(task.id);
-          }
+          this.asyncTaskInfoService.releaseSettled(task);
         }
       },
       async () => {

@@ -11,24 +11,22 @@ import { observer } from 'mobx-react-lite';
 import { useTab, useTabState, type TabContainerPanelComponent } from '@cloudbeaver/core-ui';
 import {
   compareConnectionsInfo,
-  ConnectionInfoCustomOptionsResource,
-  ConnectionInfoOriginResource,
-  ConnectionInfoProjectKey,
-  DBDriverResource,
+  type ConnectionAddress,
   isCloudConnection,
-  type ConnectionInfoCustomOptions,
-  type ConnectionInfoOrigin,
+  useDriverCatalogListForSession,
+  useProjectConnectionAddresses,
+  useProjectConnectionOrigins,
 } from '@cloudbeaver/core-connections';
-import type { DatabaseConnectionCustomOptionsFragment } from '@cloudbeaver/core-sdk';
-import { Alert, StaticImage, useAutoLoad, useResource, useTranslate } from '@cloudbeaver/core-blocks';
-import { isGlobalProject, ProjectInfoResource, type ProjectInfo } from '@cloudbeaver/core-projects';
+import { Alert, useAutoLoad, useTranslate } from '@cloudbeaver/core-blocks';
+import { useProjectDirectory } from '@cloudbeaver/core-projects';
 import { EAdminPermission } from '@cloudbeaver/core-root';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
+import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import { GrantManagementTable, type IGrantManagementTableColumn } from '@cloudbeaver/plugin-data-grid';
 
 import type { TeamFormProps } from '../TeamsAdministrationFormService.js';
 import type { GrantedConnectionsFormPart } from './GrantedConnectionsFormPart.js';
 import { getTeamOptionsFormPart } from '../Options/getTeamOptionsFormPart.js';
+import { GrantedConnectionNameCell } from './GrantedConnectionNameCell.js';
 
 const NAME_COLUMN: IGrantManagementTableColumn = { key: 'name', label: 'connections_connection_name' };
 const ADDRESS_COLUMN: IGrantManagementTableColumn = { key: 'address', label: 'connections_connection_address' };
@@ -40,18 +38,19 @@ export const GrantedConnectionsTable: TabContainerPanelComponent<TeamFormProps> 
   const tabState = useTabState<GrantedConnectionsFormPart>();
   const teamOptionsPart = getTeamOptionsFormPart(formState);
   const { selected } = useTab(tabId);
+  const session = useEffectSession();
 
-  const driverLoader = useResource(GrantedConnectionsTable, DBDriverResource, CachedMapAllKey, { active: selected });
-  const projects = useResource(GrantedConnectionsTable, ProjectInfoResource, CachedMapAllKey, { active: selected });
+  useDriverCatalogListForSession(selected ? session : null);
+  const projects = useProjectDirectory({ active: selected });
 
   const loaded = tabState.isLoaded();
-  const key = ConnectionInfoProjectKey(...(projects.data as Array<ProjectInfo | undefined>).filter(isGlobalProject).map(project => project.id));
+  const projectIds = projects
+    .readProjects()
+    .filter(project => project.global)
+    .map(project => project.id);
 
-  const connectionLoader = useResource(GrantedConnectionsTable, ConnectionInfoCustomOptionsResource, key, { active: selected });
-  const connectionsOriginLoader = useResource(GrantedConnectionsTable, ConnectionInfoOriginResource, key, { active: selected });
-
-  const connections = connectionLoader.data as ConnectionInfoCustomOptions[];
-  const connectionsOrigins = (connectionsOriginLoader.data ?? []) as ConnectionInfoOrigin[];
+  const connections = useProjectConnectionAddresses(selected ? projectIds : []);
+  const origins = useProjectConnectionOrigins(selected ? projectIds : []);
 
   useAutoLoad(GrantedConnectionsTable, tabState, selected && !loaded);
   useAutoLoad(GrantedConnectionsTable, teamOptionsPart);
@@ -66,24 +65,17 @@ export const GrantedConnectionsTable: TabContainerPanelComponent<TeamFormProps> 
     return <Alert className="tw:h-max">{translate('connections_connection_access_admin_info')}</Alert>;
   }
 
-  function isGranted(connection: DatabaseConnectionCustomOptionsFragment) {
+  function isGranted(connection: ConnectionAddress) {
     return tabState.state.grantedSubjects.includes(connection.id);
   }
 
-  function isEdited(connection: DatabaseConnectionCustomOptionsFragment) {
+  function isEdited(connection: ConnectionAddress) {
     return tabState.initialState.grantedSubjects.includes(connection.id) !== isGranted(connection);
   }
 
-  function getCell(connection: DatabaseConnectionCustomOptionsFragment, colKey: string) {
+  function getCell(connection: ConnectionAddress, colKey: string) {
     if (colKey === NAME_COLUMN.key) {
-      const driver = driverLoader.data.find(d => d?.id === connection.driverId);
-
-      return (
-        <div title={connection.name} className="tw:font-medium tw:flex tw:items-center tw:gap-2">
-          {driver?.icon && <StaticImage className="tw:w-4" icon={driver.icon} />}
-          <span className="tw:truncate">{connection.name}</span>
-        </div>
-      );
+      return <GrantedConnectionNameCell connection={connection} />;
     }
 
     if (colKey === ADDRESS_COLUMN.key) {
@@ -107,18 +99,12 @@ export const GrantedConnectionsTable: TabContainerPanelComponent<TeamFormProps> 
     return null;
   }
 
-  const isCloud = connectionsOrigins.some(connectionOrigin => isCloudConnection(connectionOrigin.origin));
+  const isCloud = origins.some(connection => isCloudConnection(connection.origin));
   const items = connections
     .filter(connection => {
-      if (isCloud) {
-        const originDetails = connectionsOrigins.find(c => c.id === connection.id);
+      const admitted = origins.find(candidate => candidate.id === connection.id && candidate.projectId === connection.projectId);
 
-        if (originDetails) {
-          return !isCloudConnection(originDetails.origin);
-        }
-      }
-
-      return true;
+      return admitted && !isCloudConnection(admitted.origin);
     })
     .sort(compareConnectionsInfo);
 

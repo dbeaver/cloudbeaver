@@ -5,15 +5,19 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { createElement } from 'react';
+
 import { AdministrationItemService, AdministrationItemType, ConfigurationWizardService } from '@cloudbeaver/core-administration';
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, injectable, type IServiceProvider } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { SessionDataResource } from '@cloudbeaver/core-root';
+import { NotificationService } from '@cloudbeaver/core-events';
+import { ProductMetadataAccess, SessionDataResource, SessionExpireService } from '@cloudbeaver/core-root';
 import { formValidationContext } from '@cloudbeaver/core-ui';
 import { getFirstException } from '@cloudbeaver/core-utils';
 
 import { ADMINISTRATION_SERVER_CONFIGURATION_ITEM } from './ServerConfiguration/ADMINISTRATION_SERVER_CONFIGURATION_ITEM.js';
+import { ServerConfigurationFormService } from './ServerConfiguration/ServerConfigurationFormService.js';
 import { ServerConfigurationFormStateManager } from './ServerConfiguration/ServerConfigurationFormStateManager.js';
 import { ServerConfigurationService } from './ServerConfiguration/ServerConfigurationService.js';
 
@@ -21,10 +25,6 @@ const FinishPage = importLazyComponent(() => import('./Finish/FinishPage.js').th
 const FinishPageDrawerItem = importLazyComponent(() => import('./Finish/FinishPageDrawerItem.js').then(m => m.FinishPageDrawerItem));
 const ServerConfigurationDrawerItem = importLazyComponent(() =>
   import('./ServerConfiguration/ServerConfigurationDrawerItem.js').then(m => m.ServerConfigurationDrawerItem),
-);
-
-const ServerConfigurationPage = importLazyComponent(() =>
-  import('./ServerConfiguration/ServerConfigurationPage.js').then(m => m.ServerConfigurationPage),
 );
 
 const WelcomeDrawerItem = importLazyComponent(() => import('./Welcome/WelcomeDrawerItem.js').then(m => m.WelcomeDrawerItem));
@@ -39,6 +39,10 @@ export const WELCOME_WIZARD_PAGE_NAME = 'welcome';
   CommonDialogService,
   ServerConfigurationService,
   SessionDataResource,
+  ProductMetadataAccess,
+  ServerConfigurationFormService,
+  NotificationService,
+  SessionExpireService,
 ])
 export class ConfigurationWizardPagesBootstrapService extends Bootstrap {
   constructor(
@@ -48,11 +52,36 @@ export class ConfigurationWizardPagesBootstrapService extends Bootstrap {
     private readonly commonDialogService: CommonDialogService,
     private readonly serverConfigurationService: ServerConfigurationService,
     private readonly sessionDataResource: SessionDataResource,
+    private readonly productMetadata: ProductMetadataAccess,
+    private readonly serverConfigurationFormService: ServerConfigurationFormService,
+    private readonly notificationService: NotificationService,
+    private readonly sessionExpireService: SessionExpireService,
   ) {
     super();
   }
 
   override register(): void {
+    this.registerWithFinishPageProvider();
+  }
+
+  registerWithFinishPageProvider(provider?: IServiceProvider): void {
+    const ServerConfigurationPage = importLazyComponent(() =>
+      import('./ServerConfiguration/ServerConfigurationPage.js').then(({ ServerConfigurationPage }) => {
+        const bindings = {
+          completion: this.serverConfigurationService,
+          formParts: this.serverConfigurationFormService.parts,
+          dialogs: this.commonDialogService,
+          notifications: this.notificationService,
+          formManager: this.serverConfigurationFormStateManager,
+          wizard: this.configurationWizardService,
+          sessionExpiry: this.sessionExpireService,
+        };
+
+        return ({ configurationWizard }: { configurationWizard: boolean }) =>
+          createElement(ServerConfigurationPage, { configurationWizard, bindings });
+      }),
+    );
+
     this.administrationItemService.create({
       name: WELCOME_WIZARD_PAGE_NAME,
       type: AdministrationItemType.ConfigurationWizard,
@@ -87,7 +116,7 @@ export class ConfigurationWizardPagesBootstrapService extends Bootstrap {
           const state = this.serverConfigurationFormStateManager.formState;
 
           if (state) {
-            const saved = await this.serverConfigurationFormStateManager.save();
+            const saved = await state.save();
 
             if (!saved) {
               const error = getFirstException(state.exception);
@@ -95,18 +124,24 @@ export class ConfigurationWizardPagesBootstrapService extends Bootstrap {
               if (error) {
                 throw getFirstException(error);
               }
+
+              throw new Error('Configuration submission did not complete');
             }
 
+            state.assertActive();
+            this.productMetadata.invalidate();
             await this.sessionDataResource.refresh();
+            state.assertActive();
+            await this.serverConfigurationFormStateManager.destroy();
           }
         },
-        onLoad: () => {
-          this.serverConfigurationFormStateManager.create();
+        onLoad: async () => {
+          await this.serverConfigurationFormStateManager.create();
         },
       },
       order: 2,
-      onLoad: () => {
-        this.serverConfigurationFormStateManager.create();
+      onLoad: async () => {
+        await this.serverConfigurationFormStateManager.create();
       },
       onDeActivate: (configurationWizard, administration, nextAdministrationItem) => {
         // so onFinish can be called with all required data from the form during easy config mode
@@ -114,16 +149,28 @@ export class ConfigurationWizardPagesBootstrapService extends Bootstrap {
           return;
         }
 
-        this.serverConfigurationFormStateManager.destroy();
+        const state = this.serverConfigurationFormStateManager.formState;
+
+        if (state?.current && state.editor.hasUnresolvedReceipt()) {
+          state.reset();
+          return;
+        }
+
+        return this.serverConfigurationFormStateManager.destroy();
       },
       canDeActivate: async configurationWizard => {
         const state = this.serverConfigurationFormStateManager.formState;
+
+        if (state && !state.current) {
+          return true;
+        }
 
         if (state?.isSaving) {
           return false;
         }
 
         if (!configurationWizard && state?.isChanged) {
+          const revision = state.editor.revision;
           const { status } = await this.commonDialogService.open(ConfirmationDialog, {
             title: 'ui_discard_changes',
             message: 'ui_discard_changes_message',
@@ -134,13 +181,26 @@ export class ConfigurationWizardPagesBootstrapService extends Bootstrap {
           if (status === DialogueStateResult.Rejected) {
             return false;
           }
+
+          if (
+            this.serverConfigurationFormStateManager.formState !== state ||
+            !state.current ||
+            state.editor.revision !== revision ||
+            state.isSaving
+          ) {
+            return false;
+          }
         }
 
-        return true;
+        return !state || (this.serverConfigurationFormStateManager.formState === state && state.current);
       },
       getContentComponent: () => ServerConfigurationPage,
       getDrawerComponent: () => ServerConfigurationDrawerItem,
     });
+
+    const FinishContent = provider
+      ? importLazyComponent(() => import('./Finish/bindFinishPage.js').then(m => m.bindFinishPage(provider, this.configurationWizardService)))
+      : FinishPage;
 
     this.administrationItemService.create({
       name: 'finish',
@@ -150,7 +210,7 @@ export class ConfigurationWizardPagesBootstrapService extends Bootstrap {
         isDisabled: () => !this.configurationWizardService.canFinish,
       },
       canActivate: () => this.configurationWizardService.canFinish,
-      getContentComponent: () => FinishPage,
+      getContentComponent: () => FinishContent,
       getDrawerComponent: () => FinishPageDrawerItem,
     });
   }

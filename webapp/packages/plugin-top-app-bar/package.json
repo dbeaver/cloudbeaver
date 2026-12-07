@@ -12,7 +12,8 @@
   "license": "Apache-2.0",
   "exports": {
     ".": "./lib/index.js",
-    "./module": "./lib/module.js"
+    "./module": "./lib/module.js",
+    "./bind-top-nav-bar": "./lib/TopNavBar/bindPublicTopNavBar.js"
   },
   "scripts": {
     "build": "tsc -b",
@@ -25,6 +26,7 @@
     "@cloudbeaver/core-authentication": "workspace:*",
     "@cloudbeaver/core-blocks": "workspace:*",
     "@cloudbeaver/core-di": "workspace:*",
+    "@cloudbeaver/core-root": "workspace:*",
     "@cloudbeaver/core-ui": "workspace:*",
     "@cloudbeaver/core-view": "workspace:*",
     "mobx": "^6",

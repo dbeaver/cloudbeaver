@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 
 import {
   AdministrationItemService,
@@ -18,7 +18,7 @@ import { s, SContext, SlideDialog, type StyleRegistry, ToolsActionStyles, ToolsP
 import { useService } from '@cloudbeaver/core-di';
 import { OptionsPanelService, TabList, TabListStyles, TabsState, VerticalTabsStyleRegistry } from '@cloudbeaver/core-ui';
 import type { ILoadableState } from '@cloudbeaver/core-utils';
-import { CaptureView } from '@cloudbeaver/core-view';
+import { CaptureView, type IView } from '@cloudbeaver/core-view';
 import { SupportService } from '@cloudbeaver/core-support';
 
 import { AdministrationCaptureViewContext } from './AdministrationCaptureViewContext.js';
@@ -63,76 +63,117 @@ const tabsRegistry: StyleRegistry = [
   ],
 ];
 
-export const Administration = observer<React.PropsWithChildren<Props>>(function Administration({
-  configurationWizard,
-  activeScreen,
-  onItemSelect,
-  children,
-}) {
-  const styles = useS(style);
-  const contentRef = useRef<HTMLDivElement>(null);
-  const administrationScreenService = useService(AdministrationScreenService);
-  const administrationViewService = useService(AdministrationViewService);
-  const administrationItemService = useService(AdministrationItemService);
-  const optionsPanelService = useService(OptionsPanelService);
+export type SupportInstructionReader = () => React.FC | undefined;
+export type AdministrationItems = Pick<AdministrationItemService, 'items' | 'getActiveItems'>;
+export type AdministrationTabStateSource = Pick<AdministrationScreenService, 'itemState'>;
+export type AdministrationOptionsPanel = Pick<OptionsPanelService, 'subscribe' | 'getSnapshot' | 'close'>;
+export type AdministrationView = IView<IAdministrationItemRoute | null>;
+
+function useLegacyAdministrationItems(): AdministrationItems {
+  return useService(AdministrationItemService);
+}
+
+function useLegacyAdministrationTabState(): AdministrationTabStateSource {
+  return useService(AdministrationScreenService);
+}
+
+function useLegacyOptionsPanel(): AdministrationOptionsPanel {
+  return useService(OptionsPanelService);
+}
+
+function useLegacyAdministrationView(): AdministrationView {
+  return useService(AdministrationViewService);
+}
+
+export function createAdministration(
+  useSupportInstructionReader: () => SupportInstructionReader,
+  useLoad = useAutoLoad,
+  useItems = useLegacyAdministrationItems,
+  Content: typeof ItemContent = ItemContent,
+  useTabStateSource = useLegacyAdministrationTabState,
+  useOptionsPanel = useLegacyOptionsPanel,
+  useAdministrationView = useLegacyAdministrationView,
+  CaptureRouteContext: typeof AdministrationCaptureViewContext = AdministrationCaptureViewContext,
+  Drawer: typeof DrawerItem = DrawerItem,
+): React.FC<React.PropsWithChildren<Props>> {
+  return observer<React.PropsWithChildren<Props>>(function Administration({ configurationWizard, activeScreen, onItemSelect, children }) {
+    const styles = useS(style);
+    const contentRef = useRef<HTMLDivElement>(null);
+    const tabStateSource = useTabStateSource();
+    const administrationView = useAdministrationView();
+    const administrationItemService = useItems();
+    const optionsPanelService = useOptionsPanel();
+    const readSupportInstruction = useSupportInstructionReader();
+
+    const { active, panelComponent } = useSyncExternalStore(
+      optionsPanelService.subscribe,
+      optionsPanelService.getSnapshot,
+      optionsPanelService.getSnapshot,
+    );
+
+    const OptionsPanel = panelComponent === null ? () => null : panelComponent();
+    const visibleItems = administrationItemService.getActiveItems(configurationWizard);
+    const onlyActiveItem = administrationItemService.items.find(filterOnlyActive(configurationWizard));
+    const loaders = administrationItemService.items.reduce<ILoadableState[]>((acc, item) => [...acc, item.getLoader?.() || []].flat(), []);
+
+    useLoad(Administration, loaders);
+
+    useLayoutEffect(() => {
+      contentRef.current?.scrollTo({ top: 0, left: 0 });
+    }, [activeScreen?.item]);
+
+    function close() {
+      optionsPanelService.close();
+    }
+
+    const SupportInstruction = readSupportInstruction();
+
+    return (
+      <CaptureView view={administrationView} className={s(styles, { captureView: true })}>
+        <CaptureRouteContext />
+        <TabsState currentTabId={activeScreen?.item} localState={tabStateSource.itemState} orientation="vertical">
+          <SContext registry={tabsRegistry}>
+            <TabList aria-label="Administration items" data-dialog-persistent-element vertical>
+              {visibleItems.map(item => (
+                <Drawer
+                  key={item.name}
+                  item={item}
+                  configurationWizard={configurationWizard}
+                  disabled={!!(onlyActiveItem && onlyActiveItem.filterOnlyActive?.(configurationWizard, item) !== true)}
+                  onSelect={onItemSelect}
+                />
+              ))}
+
+              {!configurationWizard && SupportInstruction && (
+                <div className="tw:mt-auto tw:p-2">
+                  <SupportInstruction />
+                </div>
+              )}
+            </TabList>
+          </SContext>
+          <div ref={contentRef} className={s(styles, { contentContainer: true })}>
+            {children}
+            <SContext registry={adminPageRegistry}>
+              <div className={s(styles, { container: true })}>
+                <div className={s(styles, { mainContent: true })}>
+                  <Content activeScreen={activeScreen} configurationWizard={configurationWizard} />
+                </div>
+                <SlideDialog open={active} onClose={close}>
+                  <div className={s(styles, { content: true })}>
+                    <OptionsPanel />
+                  </div>
+                </SlideDialog>
+              </div>
+            </SContext>
+          </div>
+        </TabsState>
+      </CaptureView>
+    );
+  });
+}
+
+export const Administration = createAdministration(function useLegacySupportInstructionReader() {
   const supportService = useService(SupportService);
 
-  const OptionsPanel = optionsPanelService.getPanelComponent();
-  const visibleItems = administrationItemService.getActiveItems(configurationWizard);
-  const onlyActiveItem = administrationItemService.items.find(filterOnlyActive(configurationWizard));
-  const loaders = administrationItemService.items.reduce<ILoadableState[]>((acc, item) => [...acc, item.getLoader?.() || []].flat(), []);
-
-  useAutoLoad(Administration, loaders);
-
-  useLayoutEffect(() => {
-    contentRef.current?.scrollTo({ top: 0, left: 0 });
-  }, [activeScreen?.item]);
-
-  function close() {
-    optionsPanelService.close();
-  }
-
-  const SupportInstruction = supportService.supportInstruction?.();
-
-  return (
-    <CaptureView view={administrationViewService} className={s(styles, { captureView: true })}>
-      <AdministrationCaptureViewContext />
-      <TabsState currentTabId={activeScreen?.item} localState={administrationScreenService.itemState} orientation="vertical">
-        <SContext registry={tabsRegistry}>
-          <TabList aria-label="Administration items" data-dialog-persistent-element vertical>
-            {visibleItems.map(item => (
-              <DrawerItem
-                key={item.name}
-                item={item}
-                configurationWizard={configurationWizard}
-                disabled={!!(onlyActiveItem && onlyActiveItem.filterOnlyActive?.(configurationWizard, item) !== true)}
-                onSelect={onItemSelect}
-              />
-            ))}
-
-            {!configurationWizard && SupportInstruction && (
-              <div className="tw:mt-auto tw:p-2">
-                <SupportInstruction />
-              </div>
-            )}
-          </TabList>
-        </SContext>
-        <div ref={contentRef} className={s(styles, { contentContainer: true })}>
-          {children}
-          <SContext registry={adminPageRegistry}>
-            <div className={s(styles, { container: true })}>
-              <div className={s(styles, { mainContent: true })}>
-                <ItemContent activeScreen={activeScreen} configurationWizard={configurationWizard} />
-              </div>
-              <SlideDialog open={optionsPanelService.active} onClose={close}>
-                <div className={s(styles, { content: true })}>
-                  <OptionsPanel />
-                </div>
-              </SlideDialog>
-            </div>
-          </SContext>
-        </div>
-      </TabsState>
-    </CaptureView>
-  );
+  return () => supportService.supportInstruction?.();
 });

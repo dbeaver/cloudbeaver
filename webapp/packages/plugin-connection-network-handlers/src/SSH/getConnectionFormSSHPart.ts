@@ -8,8 +8,8 @@
 import { createDataContext, DATA_CONTEXT_DI_PROVIDER } from '@cloudbeaver/core-data-context';
 import type { IFormState } from '@cloudbeaver/core-ui';
 import { ConnectionFormSSHPart } from './ConnectionFormSSHPart.js';
-import { ConnectionInfoNetworkHandlersResource } from '@cloudbeaver/core-connections';
-import { NetworkHandlerResource } from '@cloudbeaver/plugin-network-handlers';
+import { ConnectionInfoResource } from '@cloudbeaver/core-connections';
+import { NetworkHandlerCatalogAccess } from '@cloudbeaver/plugin-network-handlers';
 import { getConnectionFormOptionsPart, type IConnectionFormState } from '@cloudbeaver/plugin-connections';
 
 const DATA_CONTEXT_CONNECTION_FORM_SSH_PART = createDataContext<ConnectionFormSSHPart>('Connection Form SSH Part');
@@ -17,10 +17,10 @@ const DATA_CONTEXT_CONNECTION_FORM_SSH_PART = createDataContext<ConnectionFormSS
 export function getConnectionFormSSHPart(formState: IFormState<IConnectionFormState>): ConnectionFormSSHPart {
   return formState.getPart(DATA_CONTEXT_CONNECTION_FORM_SSH_PART, context => {
     const di = context.get(DATA_CONTEXT_DI_PROVIDER)!;
-    const connectionInfoNetworkHandlersResource = di.getService(ConnectionInfoNetworkHandlersResource);
-    const networkHandlerResource = di.getService(NetworkHandlerResource);
+    const connectionInfoResource = di.getService(ConnectionInfoResource);
+    const catalog = di.getService(NetworkHandlerCatalogAccess);
     const optionsPart = getConnectionFormOptionsPart(formState);
 
-    return new ConnectionFormSSHPart(formState, networkHandlerResource, connectionInfoNetworkHandlersResource, optionsPart);
+    return new ConnectionFormSSHPart(formState, catalog, connectionInfoResource, optionsPart);
   });
 }

@@ -5,14 +5,15 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, makeObservable, observable, toJS } from 'mobx';
+import { action, makeObservable, observable, runInAction, toJS } from 'mobx';
 
-import { withExternal, type IServiceProvider, type IServiceScope, type SingleServiceType } from '@cloudbeaver/core-di';
+import { withExternal, type IServiceProvider, type SingleServiceType } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type IExecutor, type ISyncExecutor, type ITask, SyncExecutor, Task } from '@cloudbeaver/core-executor';
 import { ResultDataFormat } from '@cloudbeaver/core-sdk';
 
 import { DatabasePersistedStateStore } from './DatabasePersistedStateStore.js';
-import { IDatabaseDataActions } from './IDatabaseDataActions.js';
+import { DatabaseTaskStatus } from './DatabaseTaskStatus.js';
+import { type CreateDatabaseDataActions, IDatabaseDataActions, type IResultActionLifetimes } from './IDatabaseDataActions.js';
 import type { IDatabaseDataResult } from './IDatabaseDataResult.js';
 import {
   DatabaseDataAccessMode,
@@ -20,6 +21,7 @@ import {
   DatabaseDataSourceOperation,
   IDatabaseDataSource,
   type IDatabaseDataSourceOperationEvent,
+  type IDatabaseTaskStatusObservation,
   type IRequestInfo,
 } from './IDatabaseDataSource.js';
 
@@ -29,6 +31,7 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
   supportedDataFormats: ResultDataFormat[];
   constraintsAvailable: boolean;
   actions: IDatabaseDataActions<TOptions, TResult>;
+  readonly resultActionLifetimes?: IResultActionLifetimes;
   results: TResult[];
   offset: number;
   count: number;
@@ -40,19 +43,17 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
   private readonly features: Set<DatabaseDataFeature | string>;
 
   get canCancel(): boolean {
-    if (this.activeOperation instanceof Task) {
-      return this.activeOperation.cancellable;
-    }
-
-    return false;
+    return this.taskForStatus?.cancellable ?? false;
   }
 
   get cancelled(): boolean {
-    if (this.activeOperation instanceof Task) {
-      return this.activeOperation.cancelled;
-    }
+    return this.taskForStatus?.cancelled ?? false;
+  }
 
-    return false;
+  protected get taskForStatus(): ITask<unknown> | null {
+    const operation = this.activeOperation;
+
+    return operation instanceof Task ? operation : null;
   }
 
   get options(): TOptions | null {
@@ -60,9 +61,16 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
   }
 
   readonly serviceProvider: IServiceProvider;
+  readonly taskStatusObservation?: IDatabaseTaskStatusObservation;
+  private readonly taskStatus?: DatabaseTaskStatus;
   protected disabled: boolean;
   private lastAction: () => Promise<void>;
   private outdated: boolean;
+  private resultsGeneration = 0;
+  private selectionGeneration = 0;
+  private disposed = false;
+  private saving = false;
+  private readonly unconfirmedSaves = new WeakSet<object>();
 
   readonly onOperation: IExecutor<IDatabaseDataSourceOperationEvent>;
   readonly onResultsUpdate: ISyncExecutor<TResult[]>;
@@ -70,18 +78,48 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
     return this.activeOperationStack[this.activeOperationStack.length - 1] ?? null;
   }
   private readonly activeOperationStack: Array<Promise<any>>;
-  private readonly dataSourceScope: IServiceScope;
+  private readonly releaseActions: () => void | Promise<void>;
+  private readonly resultActionListeners = new Set<() => void>();
+  private resultActionNotificationQueued = false;
 
-  constructor(serviceProvider: IServiceProvider) {
+  constructor(serviceProvider: IServiceProvider, createActions?: CreateDatabaseDataActions<TOptions, TResult>) {
     this.serviceProvider = serviceProvider;
-    this.dataSourceScope = this.serviceProvider.createScope();
-    this.actions = this.dataSourceScope.serviceProvider.getService(
-      withExternal(IDatabaseDataActions).set(IDatabaseDataSource, this as unknown),
-    ) as unknown as IDatabaseDataActions<TOptions, TResult>;
+
+    if (createActions) {
+      const owner = createActions(this);
+      this.actions = owner.actions;
+      this.releaseActions = owner.release;
+
+      const getSnapshot = owner.getLifetime;
+
+      if (getSnapshot) {
+        this.resultActionLifetimes = {
+          getSnapshot,
+          subscribe: (resultId, listener) => this.subscribeResultActions(() => getSnapshot(resultId), listener),
+        };
+      }
+    } else {
+      const scope = serviceProvider.createScope();
+      this.actions = scope.serviceProvider.getService(
+        withExternal(IDatabaseDataActions).set(IDatabaseDataSource, this as unknown),
+      ) as unknown as IDatabaseDataActions<TOptions, TResult>;
+
+      this.releaseActions = () => scope[Symbol.dispose]?.();
+    }
 
     this.access = DatabaseDataAccessMode.Default;
     this.results = [];
     this.activeOperationStack = [];
+
+    if (this.resultActionLifetimes) {
+      this.taskStatus = new DatabaseTaskStatus(
+        () => this.taskForStatus,
+        () => (this.isLoading === DatabaseDataSource.prototype.isLoading ? this.isLoading() : undefined),
+      );
+
+      this.taskStatusObservation = this.taskStatus;
+    }
+
     this.offset = 0;
     this.count = 0;
     this.prevOptions = null;
@@ -107,6 +145,9 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
     this.error = null;
     this.lastAction = this.requestData.bind(this);
 
+    const observableOperationStack =
+      !this.taskStatus || this.isLoading !== DatabaseDataSource.prototype.isLoading || this.isLoadable !== DatabaseDataSource.prototype.isLoadable;
+
     makeObservable<DatabaseDataSource<TOptions, TResult>, 'disabled' | 'features' | 'activeOperationStack' | 'outdated' | '_options'>(this, {
       access: observable,
       dataFormat: observable,
@@ -122,7 +163,7 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
       disabled: observable,
       constraintsAvailable: observable.ref,
       outdated: observable.ref,
-      activeOperationStack: observable.shallow,
+      activeOperationStack: observableOperationStack ? observable.shallow : false,
       setResults: action,
       setFeature: action,
       setSupportedDataFormats: action,
@@ -190,12 +231,34 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
   }
 
   setResults(results: TResult[]): this {
-    results = observable(results);
-    this.actions.updateResults(results);
-    this.onResultsUpdate.execute(results);
-    this.results = results;
+    this.publishResults(results);
 
     return this;
+  }
+
+  protected publishResults(results: TResult[]): boolean {
+    const generation = ++this.resultsGeneration;
+    results = observable(results);
+
+    try {
+      this.actions.updateResults(results);
+
+      if (this.resultsGeneration !== generation) {
+        return false;
+      }
+
+      this.onResultsUpdate.execute(results);
+
+      if (this.resultsGeneration !== generation) {
+        return false;
+      }
+
+      this.results = results;
+
+      return true;
+    } finally {
+      this.queueResultActionNotification();
+    }
   }
 
   isError(): boolean {
@@ -211,7 +274,15 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
   }
 
   isLoadable(): boolean {
-    return !this.isLoading() && !this.disabled;
+    return this.canAutoLoad() && !this.isLoading() && !this.disabled;
+  }
+
+  getLoadabilityForLoading(loading: boolean): boolean | undefined {
+    return this.isLoadable === DatabaseDataSource.prototype.isLoadable ? this.canAutoLoad() && !loading && !this.disabled : undefined;
+  }
+
+  protected canAutoLoad(): boolean {
+    return true;
   }
 
   isReadonly(resultIndex: number): boolean {
@@ -243,12 +314,14 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
   }
 
   setOptions(options: TOptions): this {
+    this.invalidateSelection();
     this._options = options;
+
     return this;
   }
 
-  loadPersistedState(state: Record<string, unknown>): this {
-    this.persistedState.setStore(state);
+  loadPersistedState(state: Record<string, unknown>, mutate?: (write: () => void) => void): this {
+    this.persistedState.setStore(state, mutate);
     this.onPersistedStateLoaded();
 
     return this;
@@ -299,7 +372,12 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
   }
 
   async requestData(mutation?: () => void): Promise<void> {
-    await this.tryExecuteOperation(DatabaseDataSourceOperation.Request, () => {
+    const isSelected = this.captureSelection();
+    await this.tryExecuteOperation<TResult[] | void>(DatabaseDataSourceOperation.Request, () => {
+      if (!isSelected()) {
+        return Promise.resolve();
+      }
+
       this.lastAction = this.requestData.bind(this);
 
       mutation?.();
@@ -309,8 +387,9 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
   }
 
   async requestDataPortion(offset: number, count: number): Promise<void> {
+    const isSelected = this.captureSelection();
     await this.tryExecuteOperation<TResult[] | void>(DatabaseDataSourceOperation.Request, () => {
-      if (!this.isDataAvailable(offset, count)) {
+      if (isSelected() && !this.isDataAvailable(offset, count)) {
         this.lastAction = this.requestDataPortion.bind(this, offset, count);
 
         this.setSlice(offset, count);
@@ -323,7 +402,12 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
   }
 
   async refreshData(): Promise<void> {
-    await this.tryExecuteOperation(DatabaseDataSourceOperation.Request, () => {
+    const isSelected = this.captureSelection();
+    await this.tryExecuteOperation<TResult[] | void>(DatabaseDataSourceOperation.Request, () => {
+      if (!isSelected()) {
+        return Promise.resolve();
+      }
+
       this.lastAction = this.refreshData.bind(this);
 
       if (this.prevOptions) {
@@ -335,13 +419,34 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
   }
 
   async saveData(): Promise<void> {
-    await this.tryExecuteOperation(DatabaseDataSourceOperation.Save, () => {
-      this.lastAction = this.saveData.bind(this);
+    if (this.saving || this.disposed) {
+      return;
+    }
 
-      return this.save(this.results).then(data => {
-        this.setResults(data);
+    this.saving = true;
+    const results = this.results;
+    const isCurrent = this.captureModelGeneration();
+
+    try {
+      await this.tryExecuteOperation(DatabaseDataSourceOperation.Save, async () => {
+        if (!isCurrent()) {
+          throw new Error('The result is no longer current');
+        }
+
+        this.lastAction = () => Promise.resolve();
+        let canPublish = isCurrent;
+        const data = await this.save(results, check => {
+          canPublish = () => isCurrent() && check();
+        });
+
+        if (canPublish()) {
+          this.setResults(data);
+          this.onSavePublished();
+        }
       });
-    });
+    } finally {
+      this.saving = false;
+    }
   }
 
   async canSafelyDispose(): Promise<boolean> {
@@ -359,6 +464,7 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
   }
 
   resetData(): this {
+    this.invalidateSelection();
     this.clearError();
     this.setResults([]);
     this.setOutdated();
@@ -367,43 +473,163 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
   }
 
   async dispose(): Promise<void> {
-    await this.cancel();
-    this.dataSourceScope[Symbol.dispose]?.();
+    this.disposed = true;
+
+    try {
+      await this.cancel();
+    } finally {
+      this.taskStatus?.retire();
+    }
+
+    if (!this.resultActionLifetimes) {
+      return this.releaseActions();
+    }
+
+    try {
+      const release = this.releaseActions();
+
+      if (release) {
+        await release;
+      }
+    } finally {
+      this.queueResultActionNotification();
+    }
   }
 
-  abstract request(prevResults: TResult[]): Promise<TResult[]>;
-  abstract save(prevResults: TResult[]): Promise<TResult[]>;
+  abstract request(prevResults: TResult[], admitPublication?: (isCurrent: () => boolean, apply?: () => void) => void): Promise<TResult[]>;
+  abstract save(prevResults: TResult[], admitPublication?: (isCurrent: () => boolean) => void): Promise<TResult[]>;
 
-  private requestDataAction(): Promise<TResult[]> {
-    this.prevOptions = toJS(this.options);
-    return this.request(this.results)
-      .finally(() => {
-        this.outdated = false;
-      })
-      .then(data => {
-        if (data !== null) {
-          this.setResults(data);
+  protected invalidateSelection(): void {
+    this.selectionGeneration++;
+  }
+
+  protected onSavePublished(): void {}
+
+  protected taskStatusChanged(): void {
+    this.taskStatus?.taskChanged();
+  }
+
+  protected captureModelGeneration(): () => boolean {
+    const isSelected = this.captureSelection();
+    const generation = this.resultsGeneration;
+
+    return () => isSelected() && this.resultsGeneration === generation;
+  }
+
+  protected assertSaveNotEntered(editor: object): void {
+    if (this.unconfirmedSaves.has(editor)) {
+      throw new Error('The previous save could not be confirmed; reopen the result before saving again');
+    }
+  }
+
+  protected markSaveEntered(editor: object): void {
+    this.assertSaveNotEntered(editor);
+    this.unconfirmedSaves.add(editor);
+  }
+
+  protected markSaveApplied(editor: object): void {
+    this.unconfirmedSaves.delete(editor);
+  }
+
+  private captureSelection(): () => boolean {
+    const generation = this.selectionGeneration;
+
+    return () => !this.disposed && this.selectionGeneration === generation;
+  }
+
+  private subscribeResultActions(getSnapshot: () => object | undefined, listener: () => void): () => void {
+    let snapshot = getSnapshot();
+
+    const subscription = () => {
+      const current = getSnapshot();
+
+      if (current !== snapshot) {
+        snapshot = current;
+        listener();
+      }
+    };
+
+    this.resultActionListeners.add(subscription);
+
+    return () => this.resultActionListeners.delete(subscription);
+  }
+
+  private queueResultActionNotification(): void {
+    if (this.resultActionNotificationQueued || this.resultActionListeners.size === 0) {
+      return;
+    }
+
+    this.resultActionNotificationQueued = true;
+    queueMicrotask(() => {
+      this.resultActionNotificationQueued = false;
+
+      for (const listener of [...this.resultActionListeners]) {
+        if (this.resultActionListeners.has(listener)) {
+          try {
+            listener();
+          } catch (error) {
+            console.error(error);
+          }
         }
+      }
+    });
+  }
 
-        return data;
+  private async requestDataAction(): Promise<TResult[]> {
+    const isCurrent = this.captureModelGeneration();
+    let canPublish = isCurrent;
+    let apply: (() => void) | undefined;
+    this.prevOptions = toJS(this.options);
+
+    try {
+      const data = await this.request(this.results, (check, update) => {
+        canPublish = () => isCurrent() && check();
+        apply = update;
       });
+
+      runInAction(() => {
+        if (canPublish()) {
+          this.outdated = false;
+
+          if (data !== null) {
+            apply?.();
+            this.setResults(data);
+          }
+        }
+      });
+
+      return data;
+    } catch (exception) {
+      if (canPublish()) {
+        this.outdated = false;
+      }
+
+      throw exception;
+    }
   }
 
   private async tryExecuteOperation<T>(type: DatabaseDataSourceOperation, operation: () => Promise<T>): Promise<T | null> {
-    if (this.activeOperation && type === DatabaseDataSourceOperation.Request) {
+    while (this.activeOperation && type === DatabaseDataSourceOperation.Request) {
       await this.activeOperation;
+    }
+
+    if (this.disposed) {
+      return null;
     }
 
     const operationTask = this.executeOperation(type, operation);
 
     try {
       this.activeOperationStack.push(operationTask);
+      this.taskStatusChanged();
+
       return await operationTask;
     } finally {
       const index = this.activeOperationStack.indexOf(operationTask);
 
       if (index !== -1) {
         this.activeOperationStack.splice(index, 1);
+        this.taskStatusChanged();
       }
     }
   }
@@ -418,7 +644,7 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
       return new Task(async () => await this.onOperation.execute({ stage: 'before', operation: type }))
         .run()
         .then(contexts => {
-          if (ExecutorInterrupter.isInterrupted(contexts)) {
+          if (this.disposed || ExecutorInterrupter.isInterrupted(contexts)) {
             return null;
           }
 

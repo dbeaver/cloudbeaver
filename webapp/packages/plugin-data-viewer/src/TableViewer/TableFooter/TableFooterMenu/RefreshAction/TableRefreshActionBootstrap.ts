@@ -18,6 +18,7 @@ import { ACTION_REFRESH, ActionService, MenuBaseItem, menuExtractItems, MenuSepa
 import { type IDatabaseRefreshState } from '../../../../DatabaseDataModel/Actions/General/DatabaseRefreshAction.js';
 import { DATA_CONTEXT_DV_DDM } from '../../../../DatabaseDataModel/DataContext/DATA_CONTEXT_DV_DDM.js';
 import { DATA_CONTEXT_DV_DDM_RESULT_INDEX } from '../../../../DatabaseDataModel/DataContext/DATA_CONTEXT_DV_DDM_RESULT_INDEX.js';
+import { isDatabaseMenuLoading, readObservedDatabaseMenuLoading } from '../../../../DatabaseDataModel/DataContext/databaseMenuLoading.js';
 import { DATA_VIEWER_DATA_MODEL_ACTIONS_MENU } from '../DATA_VIEWER_DATA_MODEL_ACTIONS_MENU.js';
 import { getRefreshState } from './getRefreshState.js';
 import { MENU_DATA_VIEWER_AUTO_REFRESH } from './MENU_DATA_VIEWER_AUTO_REFRESH.js';
@@ -138,7 +139,7 @@ export class TableRefreshActionBootstrap extends Bootstrap {
       isDisabled(context) {
         const model = context.get(DATA_CONTEXT_DV_DDM)!;
 
-        return model.isLoading();
+        return isDatabaseMenuLoading(context, model);
       },
       getActionInfo(context, action) {
         if (action === ACTION_REFRESH) {
@@ -155,6 +156,11 @@ export class TableRefreshActionBootstrap extends Bootstrap {
       },
       handler: context => {
         const model = context.get(DATA_CONTEXT_DV_DDM)!;
+
+        if (readObservedDatabaseMenuLoading(context, model)) {
+          return;
+        }
+
         const state = getRefreshState(context);
 
         if (state?.isAutoRefresh) {

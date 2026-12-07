@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { type Connectable, connectable, filter, map, merge, Observable, Subject } from 'rxjs';
+import { type Connectable, concatMap, connectable, defer, EMPTY, filter, map, merge, Observable, of, Subject } from 'rxjs';
 
 import { type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 import type { IResource } from '@cloudbeaver/core-resource';
@@ -23,12 +23,12 @@ export abstract class TopicEventHandler<
   SourceEvent extends IBaseServerEvent<TEventID, TTopic>,
   TEventID extends string = string,
   TTopic extends string = string,
-> implements IServerEventEmitter<TEvent, SourceEvent, TEventID, TTopic>
-{
+> implements IServerEventEmitter<TEvent, SourceEvent, TEventID, TTopic> {
   readonly onInit: ISyncExecutor;
   readonly eventsSubject: Connectable<TEvent>;
 
   private disposeSubscription: Unsubscribe | null;
+  private retainedDemand = 0;
   private readonly activeResources: Array<IResource<any, any, any, any, any>>;
   private readonly subscribedResources: Map<IResource<any, any, any, any, any>, ISubscribedResourceInfo>;
   private readonly serverSubject?: Observable<TEvent>;
@@ -36,6 +36,7 @@ export abstract class TopicEventHandler<
   constructor(
     readonly topic: string,
     private readonly emitter: IServerEventEmitter<SourceEvent>,
+    ordered = false,
   ) {
     this.onInit = new SyncExecutor();
     this.subject = new Subject();
@@ -43,7 +44,15 @@ export abstract class TopicEventHandler<
     this.subscribedResources = new Map();
     this.disposeSubscription = null;
     this.serverSubject = this.emitter.multiplex(topic, this.map);
-    this.eventsSubject = connectable(merge(this.subject, this.serverSubject), {
+    const events = merge(this.subject, this.serverSubject);
+    const deliveries = ordered
+      ? events.pipe(
+          map(event => ({ event, admit: this.prepareDelivery(event) })),
+          concatMap(({ event, admit }) => defer(() => (admit() ? of(event) : EMPTY))),
+        )
+      : events;
+
+    this.eventsSubject = connectable(deliveries, {
       connector: () => new Subject(),
       resetOnDisconnect: false, // used because subscribers won't receive events after reconnect otherwise
     });
@@ -107,6 +116,29 @@ export abstract class TopicEventHandler<
     return this;
   }
 
+  acquireDemand(): Unsubscribe {
+    this.retainedDemand++;
+
+    try {
+      this.reconcileDemand();
+    } catch (error) {
+      this.retainedDemand--;
+      throw error;
+    }
+
+    let released = false;
+
+    return () => {
+      if (released) {
+        return;
+      }
+
+      released = true;
+      this.retainedDemand--;
+      this.reconcileDemand();
+    };
+  }
+
   private resourceUseHandler(resource: IResource<any, any, any, any, any>) {
     const index = this.activeResources.indexOf(resource);
 
@@ -118,22 +150,30 @@ export abstract class TopicEventHandler<
       if (resource.useTracker.isResourceInUse) {
         this.activeResources.push(resource);
 
-        if (!this.disposeSubscription) {
-          // console.log('Subscribe: ', resource.getName());
-          const sub = this.eventsSubject.connect();
-          this.disposeSubscription = () => sub.unsubscribe();
-        }
+        this.reconcileDemand();
       }
     }
   }
 
   private removeActiveResource(resource: IResource<any, any, any, any, any>) {
-    this.activeResources.splice(this.activeResources.indexOf(resource), 1);
+    const index = this.activeResources.indexOf(resource);
 
-    if (this.activeResources.length === 0) {
-      // console.log('Unsubscribe: ', resource.getName());
-      this.disposeSubscription?.();
+    if (index !== -1) {
+      this.activeResources.splice(index, 1);
+      this.reconcileDemand();
+    }
+  }
+
+  private reconcileDemand(): void {
+    if (this.retainedDemand > 0 || this.activeResources.length > 0) {
+      if (!this.disposeSubscription) {
+        const sub = this.eventsSubject.connect();
+        this.disposeSubscription = () => sub.unsubscribe();
+      }
+    } else {
+      const dispose = this.disposeSubscription;
       this.disposeSubscription = null;
+      dispose?.();
     }
   }
 
@@ -167,6 +207,10 @@ export abstract class TopicEventHandler<
         // console.log('Unregister: ', resource.getName());
       }
     }
+  }
+
+  protected prepareDelivery(_event: TEvent): () => boolean {
+    return () => true;
   }
 
   protected abstract map(event: SourceEvent): TEvent;

@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import type { ConnectionFolder, IConnectionFolderParam } from './ConnectionFolderResource.js';
+import type { ConnectionFolder, IConnectionFolderParam } from './ConnectionFolder.js';
 
 export function createConnectionFolderParam(projectId: string, folder: ConnectionFolder): IConnectionFolderParam;
 export function createConnectionFolderParam(projectId: string, folderId: string): IConnectionFolderParam;

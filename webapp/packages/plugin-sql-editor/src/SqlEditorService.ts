@@ -5,33 +5,34 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observable } from 'mobx';
+import { observable, runInAction } from 'mobx';
 
 import {
   type Connection,
-  ConnectionExecutionContextProjectKey,
-  ConnectionExecutionContextResource,
+  ConnectionExecutionContexts,
   ConnectionExecutionContextService,
   ConnectionInfoResource,
   ConnectionsManagerService,
   createConnectionParam,
+  getRealExecutionContextId,
   type IConnectionExecutionContext,
   type IConnectionExecutionContextInfo,
   type IConnectionInfoParams,
 } from '@cloudbeaver/core-connections';
 import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
+import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
 import { FEATURE_GIT_ID, ServerConfigResource } from '@cloudbeaver/core-root';
 import { GraphQLService, type SqlCompletionProposal, type SqlScriptInfoFragment } from '@cloudbeaver/core-sdk';
 
 import { getSqlEditorName } from './getSqlEditorName.js';
 import type { ISqlEditorTabState } from './ISqlEditorTabState.js';
 import { ESqlDataSourceFeatures } from './SqlDataSource/ESqlDataSourceFeatures.js';
+import type { ISqlDataSource } from './SqlDataSource/ISqlDataSource.js';
 import { SqlDataSourceService } from './SqlDataSource/SqlDataSourceService.js';
 import { SqlEditorSettingsService } from './SqlEditorSettingsService.js';
-import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
 import { SqlQueryService } from './SqlResultTabs/SqlQueryService.js';
+import { type ISqlEditorConnectionSelection, sqlQueryExecutionContext } from './SqlResultTabs/sqlQueryExecutionContext.js';
 
 export type SQLProposal = SqlCompletionProposal;
 
@@ -43,12 +44,17 @@ export interface ISqlEditorActiveQueryUpdateData {
   };
 }
 
+interface IConnectionIntent {
+  pending?: boolean;
+  closed?: boolean;
+}
+
 @injectable(() => [
   GraphQLService,
   ConnectionsManagerService,
   NotificationService,
   ConnectionExecutionContextService,
-  ConnectionExecutionContextResource,
+  ConnectionExecutionContexts,
   ConnectionInfoResource,
   SqlDataSourceService,
   SqlEditorSettingsService,
@@ -69,13 +75,15 @@ export class SqlEditorService {
    * It will work only when editor is mounted in the dom.
    */
   readonly updateActiveQuery: IExecutor<ISqlEditorActiveQueryUpdateData>;
+  private readonly destroyingContexts = new WeakMap<IConnectionExecutionContext, Promise<void>>();
+  private readonly connectionIntents = new WeakMap<ISqlDataSource, IConnectionIntent>();
 
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly connectionsManagerService: ConnectionsManagerService,
     private readonly notificationService: NotificationService,
     private readonly connectionExecutionContextService: ConnectionExecutionContextService,
-    private readonly connectionExecutionContextResource: ConnectionExecutionContextResource,
+    private readonly connectionExecutionContexts: ConnectionExecutionContexts,
     private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly sqlDataSourceService: SqlDataSourceService,
     private readonly sqlEditorSettingsService: SqlEditorSettingsService,
@@ -84,24 +92,60 @@ export class SqlEditorService {
   ) {
     this.updateActiveQuery = new Executor();
 
-    this.sqlQueryService.onQueryExecution.addHandler(editorState => this.initEditorConnection(editorState));
+    this.sqlQueryService.onQueryExecution.addContextCreator(sqlQueryExecutionContext, (_, editorState) => ({
+      selection: this.captureConnectionSelection(editorState),
+    }));
+
+    this.sqlQueryService.onQueryExecution.addHandler(async (editorState, context) => {
+      const execution = context.getContext(sqlQueryExecutionContext);
+      const handle = await this.initEditorConnection(editorState, execution.selection);
+      const selection = execution.selection;
+
+      if (handle && selection) {
+        const { dataSource, isCurrentIntent } = selection;
+        const live = handle.context;
+        const binding = this.sqlDataSourceService.getExecutionContext(dataSource);
+        const selected = dataSource.executionContext;
+
+        if (live && selected && binding?.handle === handle && isCurrentIntent() && !this.destroyingContexts.has(handle)) {
+          const info = { ...live };
+          const selectedInfo = { ...selected };
+
+          execution.handle = handle;
+          execution.isCurrent = () =>
+            isCurrentIntent() &&
+            !this.destroyingContexts.has(handle) &&
+            this.sqlDataSourceService.getExecutionContext(dataSource) === binding &&
+            sameSelection(dataSource.executionContext, selectedInfo) &&
+            sameSelection(handle.context, info);
+        }
+      }
+    });
   }
 
   getState(editorId: string, datasourceKey: string, order: number, source?: string, metadata?: Record<string, any>): ISqlEditorTabState {
-    return observable({
+    return observable(this.createDraft(editorId, datasourceKey, order, source, metadata));
+  }
+
+  getScopedState(editorId: string, datasourceKey: string, order: number, source?: string, metadata?: Record<string, any>): ISqlEditorTabState {
+    return { ...this.createDraft(editorId, datasourceKey, order, source, metadata), currentTabId: undefined };
+  }
+
+  private createDraft(editorId: string, datasourceKey: string, order: number, source?: string, metadata?: Record<string, any>): ISqlEditorTabState {
+    return {
       editorId,
       datasourceKey,
       source,
       order,
       metadata,
-      tabs: observable([]),
-      resultGroups: observable([]),
-      resultTabs: observable([]),
-      statisticsTabs: observable([]),
+      tabs: [],
+      resultGroups: [],
+      resultTabs: [],
+      statisticsTabs: [],
       outputLogsTab: undefined,
       currentModeId: undefined,
-      modeState: observable([]),
-    });
+      modeState: [],
+    };
   }
 
   async parseSQLScript(projectId: string, connectionId: string, script: string): Promise<SqlScriptInfoFragment> {
@@ -173,13 +217,12 @@ export class SqlEditorService {
     dataSource!.setScript(script);
   }
 
-  async resetExecutionContext(state: ISqlEditorTabState) {
+  async resetExecutionContext(state: ISqlEditorTabState): Promise<void> {
     const dataSource = this.sqlDataSourceService.get(state.editorId);
 
-    if (dataSource?.executionContext) {
-      await this.destroyContext(dataSource.executionContext);
-
-      dataSource.setExecutionContext(undefined);
+    if (dataSource && !this.connectionIntents.get(dataSource)?.closed) {
+      this.connectionIntents.set(dataSource, {});
+      await this.clearExecutionContext(dataSource);
     }
   }
 
@@ -189,68 +232,167 @@ export class SqlEditorService {
     catalogId?: string,
     schemaId?: string,
   ): Promise<boolean> {
+    const dataSource = this.sqlDataSourceService.get(state.editorId);
+
+    if (!dataSource) {
+      return connectionKey === null;
+    }
+
+    if (this.connectionIntents.get(dataSource)?.closed) {
+      return false;
+    }
+
+    const intent = { pending: true };
+    this.connectionIntents.set(dataSource, intent);
+
+    const isCurrent = () => this.connectionIntents.get(dataSource) === intent && this.sqlDataSourceService.get(state.editorId) === dataSource;
+
     try {
       if (!connectionKey) {
-        await this.resetExecutionContext(state);
-        return true;
+        await this.clearExecutionContext(dataSource);
+        return isCurrent();
       }
 
-      const executionContext = await this.initContext(connectionKey, catalogId, schemaId);
-      const dataSource = this.sqlDataSourceService.get(state.editorId);
+      const session = this.connectionExecutionContexts.current;
 
-      if (!executionContext?.context || !dataSource) {
+      if (!session) {
         return false;
       }
 
-      const previousContext = dataSource.executionContext;
-      dataSource.setExecutionContext({ ...executionContext.context });
+      const selected = dataSource.executionContext;
+      const selection = selected && { ...selected };
+      const previousContext = this.sqlDataSourceService.getExecutionContext(dataSource)?.handle;
+      const executionContext = await this.initContext(connectionKey, catalogId, schemaId);
 
-      if (previousContext) {
-        await this.destroyContext(previousContext);
+      if (!executionContext) {
+        return false;
       }
 
-      return true;
+      try {
+        const info = executionContext.context;
+
+        if (
+          !info ||
+          !isCurrent() ||
+          this.connectionExecutionContexts.current !== session ||
+          !sameSelection(dataSource.executionContext, selection) ||
+          this.sqlDataSourceService.getExecutionContext(dataSource)?.handle !== previousContext ||
+          this.destroyingContexts.has(executionContext)
+        ) {
+          return false;
+        }
+
+        const bound = runInAction(() => {
+          this.selectExecutionHandle(dataSource, executionContext, info);
+
+          const bound = isCurrent() && this.sqlDataSourceService.bindExecutionContext(dataSource, session, executionContext);
+          intent.pending = false;
+
+          return bound;
+        });
+
+        if (!bound) {
+          return false;
+        }
+
+        if (previousContext && previousContext !== executionContext) {
+          await this.destroyUnboundContext(previousContext);
+        }
+      } finally {
+        await this.destroyUnboundContext(executionContext);
+      }
+
+      return isCurrent() && this.connectionExecutionContexts.current === session;
     } catch (exception: any) {
       this.notificationService.logException(exception, 'Failed to change SQL-editor connection');
       return false;
+    } finally {
+      intent.pending = false;
     }
   }
 
-  initEditorConnection(state: ISqlEditorTabState): Promise<IConnectionExecutionContext | undefined> {
+  initEditorConnection(
+    state: ISqlEditorTabState,
+    selection: ISqlEditorConnectionSelection | null = this.captureConnectionSelection(state),
+  ): Promise<IConnectionExecutionContext | undefined> {
     return this.sqlDataSourceService.executeAction(
       state.editorId,
       async dataSource => {
-        const executionContext = dataSource?.executionContext;
-
-        if (!executionContext) {
-          console.error('executeEditorQuery executionContext is not provided');
-          return;
+        if (!selection || dataSource !== selection.dataSource || !selection.isCurrent()) {
+          return undefined;
         }
 
-        await this.connectionExecutionContextResource.load(ConnectionExecutionContextProjectKey(executionContext.projectId));
+        const { id, projectId, connectionId, defaultCatalog, defaultSchema } = selection.info;
+        const { binding, session, isCurrent } = selection;
+        const contextId = getRealExecutionContextId(id);
 
-        if (this.connectionExecutionContextResource.has(executionContext.id)) {
-          return this.connectionExecutionContextService.get(executionContext.id);
+        if (binding?.handle?.context && binding.session === session) {
+          return binding.handle;
         }
 
-        const context = await this.initContext(
-          createConnectionParam(executionContext.projectId, executionContext.connectionId),
-          executionContext.defaultCatalog,
-          executionContext.defaultSchema,
-        );
+        if (contextId && !binding?.handle && (!binding?.session || binding.session === session)) {
+          await this.connectionExecutionContexts.load({ projectId, connectionId, contextId });
+
+          if (!selection.isCurrentIntent()) {
+            return undefined;
+          }
+
+          const restored = this.connectionExecutionContextService.get(contextId, session);
+          const discovered = this.sqlDataSourceService.getExecutionContext(dataSource);
+          const info = restored?.context;
+
+          if (
+            restored &&
+            info?.id === contextId &&
+            info.projectId === projectId &&
+            info.connectionId === connectionId &&
+            discovered?.handle === restored &&
+            discovered.session === session &&
+            !this.destroyingContexts.has(restored) &&
+            sameSelection(dataSource.executionContext, info)
+          ) {
+            return restored;
+          }
+
+          if (!isCurrent()) {
+            return undefined;
+          }
+
+          if (restored && !this.destroyingContexts.has(restored) && this.sqlDataSourceService.bindExecutionContext(dataSource, session, restored)) {
+            return restored;
+          }
+        }
+
+        const context = await this.initContext(createConnectionParam(projectId, connectionId), defaultCatalog, defaultSchema);
 
         if (!context) {
-          return;
+          return undefined;
         }
 
-        if (!context?.context) {
+        if (!isCurrent() || this.destroyingContexts.has(context)) {
+          await this.destroyUnboundContext(context);
+          return undefined;
+        }
+
+        const info = context.context;
+
+        if (!info) {
           await this.resetExecutionContext(state);
-          return;
+          return undefined;
         }
 
-        dataSource.setExecutionContext({ ...context.context });
+        const bound = runInAction(() => {
+          this.selectExecutionHandle(dataSource, context, info);
+          return selection.isCurrentIntent() && this.sqlDataSourceService.bindExecutionContext(dataSource, session, context);
+        });
 
-        return context;
+        if (bound) {
+          return context;
+        }
+
+        await this.destroyUnboundContext(context);
+
+        return undefined;
       },
       () => {
         console.error('executeEditorQuery executionContext is not provided');
@@ -258,40 +400,152 @@ export class SqlEditorService {
     );
   }
 
+  private selectExecutionHandle(dataSource: ISqlDataSource, handle: IConnectionExecutionContext, info: IConnectionExecutionContextInfo): void {
+    if (dataSource.setExecutionContextFromHandle) {
+      dataSource.setExecutionContextFromHandle(handle);
+    } else {
+      dataSource.setExecutionContext({ ...info });
+    }
+  }
+
   async canDestroy(state: ISqlEditorTabState): Promise<boolean> {
     return await this.sqlDataSourceService.canDestroy(state.editorId);
   }
 
   async destroy(state: ISqlEditorTabState): Promise<void> {
+    const dataSource = this.sqlDataSourceService.get(state.editorId);
+
+    if (dataSource) {
+      this.closeConnectionIntent(dataSource);
+    }
+
     await this.sqlDataSourceService.destroy(state.editorId);
   }
 
   async initContext(connectionKey: IConnectionInfoParams, catalogId?: string, schemaId?: string): Promise<IConnectionExecutionContext | null> {
+    const session = this.connectionExecutionContexts.current;
+
+    if (!session) {
+      return null;
+    }
+
     const connection = await this.connectionsManagerService.requireConnection(connectionKey);
 
-    if (!connection) {
+    if (!connection || !session.active) {
       return null;
     }
 
     try {
-      return await this.connectionExecutionContextService.create(connectionKey, catalogId, schemaId);
+      return await this.connectionExecutionContextService.create(connectionKey, catalogId, schemaId, session);
     } catch (exception: any) {
       this.notificationService.logException(exception, `Failed to create context for ${connection.name} connection`);
       return null;
     }
   }
 
-  async destroyContext(contextInfo: IConnectionExecutionContextInfo) {
-    await this.connectionExecutionContextResource.load(CachedMapAllKey);
+  async destroyContext(context: IConnectionExecutionContextInfo | IConnectionExecutionContext): Promise<void> {
+    let executionContext: IConnectionExecutionContext | undefined;
 
-    const executionContext = this.connectionExecutionContextService.get(contextInfo.id);
+    if ('destroy' in context) {
+      executionContext = context;
+    } else {
+      for (const [, dataSource] of this.sqlDataSourceService.dataSources) {
+        if (dataSource.executionContext === context && !this.connectionIntents.get(dataSource)?.closed) {
+          this.connectionIntents.set(dataSource, {});
+        }
+      }
 
-    if (executionContext) {
-      try {
-        await executionContext.destroy();
-      } catch (exception: any) {
-        this.notificationService.logException(exception, `Failed to destroy SQL-context ${executionContext.context?.id}`, '', true);
+      executionContext = this.sqlDataSourceService.findExecutionContext(context);
+    }
+
+    const info = executionContext?.context;
+
+    if (!executionContext || !info) {
+      return;
+    }
+
+    let pending = this.destroyingContexts.get(executionContext);
+
+    if (!pending) {
+      pending = executionContext
+        .destroy()
+        .catch(exception => this.notificationService.logException(exception, `Failed to destroy SQL-context ${info.id}`, '', true))
+        .finally(() => this.destroyingContexts.delete(executionContext));
+
+      this.destroyingContexts.set(executionContext, pending);
+    }
+
+    await pending;
+  }
+
+  private captureConnectionSelection(state: ISqlEditorTabState): ISqlEditorConnectionSelection | null {
+    const dataSource = this.sqlDataSourceService.get(state.editorId);
+    const selected = dataSource?.executionContext;
+    const session = this.connectionExecutionContexts.current;
+
+    if (!dataSource || !selected || !session) {
+      return null;
+    }
+
+    const intent = this.connectionIntents.get(dataSource);
+    const binding = this.sqlDataSourceService.getExecutionContext(dataSource);
+
+    if (intent?.pending || intent?.closed || (binding?.handle && this.destroyingContexts.has(binding.handle))) {
+      return null;
+    }
+
+    const info = { ...selected };
+    const isCurrentIntent = () =>
+      this.connectionIntents.get(dataSource) === intent &&
+      this.connectionExecutionContexts.current === session &&
+      this.sqlDataSourceService.get(state.editorId) === dataSource;
+
+    return {
+      dataSource,
+      info,
+      session,
+      binding,
+      isCurrentIntent,
+      isCurrent: () =>
+        isCurrentIntent() &&
+        sameSelection(dataSource.executionContext, info) &&
+        this.sqlDataSourceService.getExecutionContext(dataSource) === binding &&
+        (!binding?.handle || !this.destroyingContexts.has(binding.handle)),
+    };
+  }
+
+  closeConnectionIntent(dataSource: ISqlDataSource): void {
+    this.connectionIntents.set(dataSource, { closed: true });
+  }
+
+  private async clearExecutionContext(dataSource: ISqlDataSource): Promise<void> {
+    if (dataSource.executionContext) {
+      const handle = this.sqlDataSourceService.getExecutionContext(dataSource)?.handle;
+      dataSource.setExecutionContext(undefined);
+
+      if (handle) {
+        await this.destroyUnboundContext(handle);
       }
     }
   }
+
+  async destroyUnboundContext(handle: IConnectionExecutionContext, retiringSource?: ISqlDataSource): Promise<void> {
+    if (
+      !this.sqlDataSourceService.dataSources.some(
+        ([, dataSource]) => dataSource !== retiringSource && this.sqlDataSourceService.getExecutionContext(dataSource)?.handle === handle,
+      )
+    ) {
+      await this.destroyContext(handle);
+    }
+  }
+}
+
+function sameSelection(a: IConnectionExecutionContextInfo | undefined, b: IConnectionExecutionContextInfo | undefined): boolean {
+  return (
+    a?.id === b?.id &&
+    a?.projectId === b?.projectId &&
+    a?.connectionId === b?.connectionId &&
+    a?.defaultCatalog === b?.defaultCatalog &&
+    a?.defaultSchema === b?.defaultSchema
+  );
 }

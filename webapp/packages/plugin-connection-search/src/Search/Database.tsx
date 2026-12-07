@@ -8,12 +8,11 @@
 import { observer } from 'mobx-react-lite';
 import { useCallback, useMemo } from 'react';
 
-import { ListItem, ListItemIcon, ListItemName, s, StaticImage, useS } from '@cloudbeaver/core-blocks';
-import { DBDriverResource } from '@cloudbeaver/core-connections';
-import { useService } from '@cloudbeaver/core-di';
+import { ListItem, ListItemIcon, ListItemName, s, useS } from '@cloudbeaver/core-blocks';
 import type { AdminConnectionSearchInfo } from '@cloudbeaver/core-sdk';
 
 import style from './Database.module.css';
+import { DriverIcon } from './DriverIcon.js';
 
 interface Props {
   database: AdminConnectionSearchInfo;
@@ -22,8 +21,7 @@ interface Props {
 
 export const Database = observer<Props>(function Database({ database, onSelect }) {
   const styles = useS(style);
-  const dbDriverResource = useService(DBDriverResource);
-  const select = useCallback(() => onSelect(database), [database]);
+  const select = useCallback(() => onSelect(database), [onSelect, database]);
   const orderedDrivers = useMemo(
     () =>
       database.possibleDrivers.slice().sort((a, b) => {
@@ -47,7 +45,7 @@ export const Database = observer<Props>(function Database({ database, onSelect }
     <ListItem onClick={select}>
       <ListItemIcon className={s(styles, { listItemIcon: true })}>
         {orderedDrivers.map(driverId => (
-          <StaticImage key={driverId} className={s(styles, { staticImage: true })} icon={dbDriverResource.get(driverId)?.icon} />
+          <DriverIcon key={driverId} driverId={driverId} className={s(styles, { staticImage: true })} />
         ))}
       </ListItemIcon>
       <ListItemName>{name}</ListItemName>

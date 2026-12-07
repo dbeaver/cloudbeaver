@@ -23,15 +23,19 @@ import {
   useTranslate,
 } from '@cloudbeaver/core-blocks';
 import { isValuesEqual } from '@cloudbeaver/core-utils';
-import type { IServerConfig } from '@cloudbeaver/plugin-administration';
+import { type ConfigurationEditor, useConfigurationEditor } from '@cloudbeaver/plugin-administration';
 
 import styles from './ServerConfigurationAdminForm.module.css';
 
 interface Props {
-  serverConfig: IServerConfig;
+  editor: ConfigurationEditor;
 }
 
-export const ServerConfigurationAdminForm = observer<Props>(function ServerConfigurationAdminForm({ serverConfig }) {
+export const ServerConfigurationAdminForm = observer<Props>(function ServerConfigurationAdminForm({ editor }) {
+  const {
+    draft: { serverConfig },
+  } = useConfigurationEditor(editor);
+
   const translate = useTranslate();
   const titleId = useId();
   const classes = useS(styles);
@@ -52,15 +56,37 @@ export const ServerConfigurationAdminForm = observer<Props>(function ServerConfi
       </CardHeader>
       <CardSection>
         <Container gap vertical noWrap>
-          <InputField type="text" name="adminName" state={serverConfig} minLength={ADMIN_USERNAME_MIN_LENGTH} required>
+          <InputField
+            type="text"
+            name="adminName"
+            value={serverConfig.adminName ?? ''}
+            minLength={ADMIN_USERNAME_MIN_LENGTH}
+            required
+            onChange={value => editor.setServer('adminName', value)}
+          >
             {translate('administration_configuration_wizard_configuration_admin_name')}
           </InputField>
           <div className={s(classes, { passwords: true })}>
-            <InputField ref={passwordValidationRef} type="password" name="adminPassword" state={serverConfig} autoComplete="new-password" required>
+            <InputField
+              ref={passwordValidationRef}
+              type="password"
+              name="adminPassword"
+              value={serverConfig.adminPassword ?? ''}
+              autoComplete="new-password"
+              required
+              onChange={value => editor.setServer('adminPassword', value)}
+            >
               {translate('administration_configuration_wizard_configuration_admin_password')}
             </InputField>
-            {/* @ts-ignore We need adminPasswordRepeat in state to validate it on navigation, but we don't have this field in serverConfig  */}
-            <InputField ref={passwordRepeatRef} state={serverConfig} type="password" name="adminPasswordRepeat" autoComplete="new-password" required>
+            <InputField
+              ref={passwordRepeatRef}
+              value={serverConfig.adminPasswordRepeat ?? ''}
+              type="password"
+              name="adminPasswordRepeat"
+              autoComplete="new-password"
+              required
+              onChange={value => editor.setServer('adminPasswordRepeat', value)}
+            >
               {translate('authentication_user_password_repeat')}
             </InputField>
           </div>

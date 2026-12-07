@@ -40,22 +40,28 @@ type ExtractStyles<T extends ComponentStyle[]> = Intersect<
  * @param componentStyles styles array
  */
 export function useS<T extends ComponentStyle[]>(...componentStyles: [...T]): ExtractStyles<T> {
+  return useSWithTheme<T>(useStyleTheme(), ...componentStyles);
+}
+
+export function useStyleTheme(): ThemeService | undefined {
+  try {
+    // this service not required, in some cases we don't have services initialized and need to show basic UI
+    return useService(ThemeService);
+  } catch {
+    return undefined;
+  }
+}
+
+export function useSWithTheme<T extends ComponentStyle[]>(
+  themeService: Pick<ThemeService, 'themeId' | 'mapStyles' | 'onChange'> | undefined,
+  ...componentStyles: [...T]
+): ExtractStyles<T> {
   // todo do you understand that we store ALL STYLES in each component that uses this hook?
 
   const context = useContext(SContextReact);
   const stylesRef = useRef<ComponentStyle[]>([]);
   const [patch, forceUpdate] = useState(0);
   const loadedStyles = useRef<BaseStyles[]>([]);
-  let themeService: ThemeService | undefined;
-
-  try {
-    // this service not required, in some cases we don't have services initialized and need to show basic UI
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    themeService = useService(ThemeService);
-  } catch {
-    themeService = undefined;
-  }
-
   const [currentThemeId, setCurrentThemeId] = useState(() => themeService?.themeId);
   const lastThemeRef = useRef<string | undefined>(currentThemeId);
   const filteredStyles = themeService

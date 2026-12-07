@@ -10,13 +10,18 @@ import { observer } from 'mobx-react-lite';
 import { useTranslate } from '@cloudbeaver/core-blocks';
 
 import { ServerConfigurationFeature } from '../Features/ServerConfigurationFeature.js';
-import type { IServerConfig } from '../IServerConfigurationFormPartState.js';
+import type { ConfigurationEditor } from '../ConfigurationEditor.js';
+import { useConfigurationEditor } from '../useConfigurationEditor.js';
 
 interface Props {
-  serverConfig: IServerConfig;
+  editor: ConfigurationEditor;
 }
 
-export const ServerConfigurationConfigurationForm = observer<Props>(function ServerConfigurationConfigurationForm({ serverConfig }) {
+export const ServerConfigurationConfigurationForm = observer<Props>(function ServerConfigurationConfigurationForm({ editor }) {
+  const {
+    draft: { serverConfig },
+  } = useConfigurationEditor(editor);
+
   const translate = useTranslate();
 
   if (serverConfig.customConnectionsEnabled == null) {
@@ -26,9 +31,10 @@ export const ServerConfigurationConfigurationForm = observer<Props>(function Ser
   return (
     <>
       <ServerConfigurationFeature
-        state={serverConfig}
+        checked={serverConfig.customConnectionsEnabled}
         name="customConnectionsEnabled"
         description={translate('administration_configuration_wizard_configuration_custom_connections_description')}
+        onChange={value => editor.setServer('customConnectionsEnabled', value)}
       >
         {translate('administration_configuration_wizard_configuration_custom_connections')}
       </ServerConfigurationFeature>

@@ -1,11 +1,10 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
 import { useState } from 'react';
 
 import {
@@ -14,30 +13,22 @@ import {
   CommonDialogHeader,
   CommonDialogWrapper,
   ErrorMessage,
-  type IProperty,
   PropertiesTable,
   s,
   useErrorDetails,
   useS,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
-import type { DataTransferOutputSettings, DataTransferProcessorInfo } from '@cloudbeaver/core-sdk';
 import { type ITabData, Tab, TabList, TabsState, TabTitle } from '@cloudbeaver/core-ui';
 
 import { OutputOptionsForm } from './OutputOptionsForm.js';
 import style from './ProcessorConfigureDialog.module.css';
 import { ProcessorConfigureDialogFooter } from './ProcessorConfigureDialogFooter.js';
+import type { IExportDraftEditor } from './useDataExportDialog.js';
 
 interface Props {
-  processor: DataTransferProcessorInfo;
-  properties: IProperty[];
-  processorProperties: any;
-  outputSettings: Partial<DataTransferOutputSettings>;
-  error: Error | null;
-  isExporting: boolean;
+  editor: IExportDraftEditor;
   onClose: () => void;
-  onBack: () => void;
-  onExport: () => void;
 }
 
 enum SETTINGS_TABS {
@@ -45,19 +36,13 @@ enum SETTINGS_TABS {
   OUTPUT = 'OUTPUT',
 }
 
-export const ProcessorConfigureDialog = observer<Props>(function ProcessorConfigureDialog({
-  processor,
-  properties,
-  processorProperties,
-  outputSettings,
-  error,
-  isExporting,
-  onClose,
-  onBack,
-  onExport,
-}) {
+export function ProcessorConfigureDialog({ editor, onClose }: Props): React.JSX.Element {
   const translate = useTranslate();
   const styles = useS(style);
+  const { draft, exception: error } = editor;
+  const { processor, outputSettings } = draft;
+  const properties = draft.properties.map(property => ({ ...property }));
+  const processorProperties = { ...draft.processorProperties };
 
   const title = `${translate('data_transfer_dialog_configuration_title')} (${processor.name})`;
   const [currentTabId, setCurrentTabId] = useState(SETTINGS_TABS.EXTRACTION);
@@ -75,7 +60,7 @@ export const ProcessorConfigureDialog = observer<Props>(function ProcessorConfig
     if (currentTabId === SETTINGS_TABS.OUTPUT) {
       setCurrentTabId(SETTINGS_TABS.EXTRACTION);
     } else {
-      onBack();
+      editor.back();
     }
   }
 
@@ -85,7 +70,7 @@ export const ProcessorConfigureDialog = observer<Props>(function ProcessorConfig
       <CommonDialogBody noOverflow noBodyPadding>
         {!processor.isBinary ? (
           <TabsState currentTabId={currentTabId} onChange={handleTabChange}>
-            <TabList className={s(styles, { tabList: true })} aria-label="Export Settings tabs" underline>
+            <TabList className={s(styles, { tabList: true })} aria-label={translate('data_transfer_dialog_configuration_title')} underline>
               <Tab tabId={SETTINGS_TABS.EXTRACTION}>
                 <TabTitle>{translate('data_transfer_format_settings')}</TabTitle>
               </Tab>
@@ -96,9 +81,16 @@ export const ProcessorConfigureDialog = observer<Props>(function ProcessorConfig
           </TabsState>
         ) : null}
         {currentTabId === SETTINGS_TABS.EXTRACTION ? (
-          <PropertiesTable className={s(styles, { propertiesTable: true })} properties={properties} propertiesState={processorProperties} />
+          <PropertiesTable
+            className={s(styles, { propertiesTable: true })}
+            properties={properties}
+            propertiesState={processorProperties}
+            onChange={editor.editProperties}
+            onKeyChange={(_, newKey, id) => editor.renameProperty(id, newKey, processorProperties)}
+            onRemove={() => editor.editProperties(processorProperties)}
+          />
         ) : (
-          <OutputOptionsForm outputSettings={outputSettings} />
+          <OutputOptionsForm outputSettings={outputSettings} onChange={editor.editOutput} />
         )}
 
         {error && (
@@ -112,9 +104,9 @@ export const ProcessorConfigureDialog = observer<Props>(function ProcessorConfig
       </CommonDialogBody>
       <CommonDialogFooter>
         <ProcessorConfigureDialogFooter
-          isExporting={isExporting}
+          isExporting={editor.processing}
           isFinalStep={currentTabId === SETTINGS_TABS.OUTPUT || !!processor.isBinary}
-          onExport={onExport}
+          onExport={editor.export}
           onBack={handleBackClick}
           onCancel={onClose}
           onNext={handleNextClick}
@@ -122,4 +114,4 @@ export const ProcessorConfigureDialog = observer<Props>(function ProcessorConfig
       </CommonDialogFooter>
     </CommonDialogWrapper>
   );
-});
+}

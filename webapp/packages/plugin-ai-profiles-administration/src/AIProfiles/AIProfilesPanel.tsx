@@ -7,16 +7,15 @@
  */
 
 import { observer } from 'mobx-react-lite';
+import { useContext, useEffect } from 'react';
 
 import { AdministrationPageContent, AdministrationPageHeader, AdministrationPageTitle } from '@cloudbeaver/core-administration';
-import { Button, Filter, IconOrImage, ToolbarAction, ToolbarActions, useResource, useTranslate } from '@cloudbeaver/core-blocks';
+import { Button, ErrorContext, Filter, IconOrImage, ToolbarAction, ToolbarActions, useAutoLoad, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import { AISettingsResource } from '@cloudbeaver/plugin-ai';
-import { AIProfilesResource } from '@cloudbeaver/plugin-ai-profiles';
+import { useAIProfiles } from '@cloudbeaver/plugin-ai-profiles';
 import { TableSelectionContext, useTableSelection } from '@cloudbeaver/plugin-data-grid';
-import { isDefined } from '@dbeaver/js-helpers';
 
 import { AIProfileFormService } from './AIProfileForm/AIProfileFormService.js';
 import { AIProfilesAdministrationTable } from './AIProfilesAdministrationTable.js';
@@ -28,9 +27,16 @@ export const AIProfilesPanel = observer(function AIProfilesPanel() {
   const aiProfileFormService = useService(AIProfileFormService);
   const aiSettingsResource = useService(AISettingsResource);
 
-  useResource(AIProfilesPanel, AISettingsResource, undefined);
-  const profilesLoader = useResource(AIProfilesPanel, AIProfilesResource, CachedMapAllKey);
-  const profiles = profilesLoader.data.filter(isDefined);
+  const errors = useContext(ErrorContext);
+  const settingsError = aiSettingsResource.exception;
+  useAutoLoad(AIProfilesPanel, aiSettingsResource.loader);
+  useEffect(() => aiSettingsResource.retainWorkspace(), [aiSettingsResource]);
+  useEffect(() => {
+    if (settingsError) {
+      errors?.catch(settingsError);
+    }
+  }, [errors, settingsError]);
+  const profiles = useAIProfiles().data;
   const filters = useAIProfilesTableFilters(profiles);
   const settingsLoaded = aiSettingsResource.isLoaded();
   const defaultProfileId = aiSettingsResource.data?.defaultConfiguration;

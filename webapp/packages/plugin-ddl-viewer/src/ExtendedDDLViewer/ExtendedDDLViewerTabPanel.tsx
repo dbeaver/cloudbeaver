@@ -7,48 +7,44 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { s, useResource, useS } from '@cloudbeaver/core-blocks';
-import {
-  ConnectionDialectResource,
-  ConnectionInfoActiveProjectKey,
-  ConnectionInfoResource,
-  createConnectionParam,
-} from '@cloudbeaver/core-connections';
+import { s, useS } from '@cloudbeaver/core-blocks';
 import { useDataContextLink } from '@cloudbeaver/core-data-context';
+import { DATA_CONTEXT_NAV_NODE } from '@cloudbeaver/core-navigation-tree';
 import { MenuBar } from '@cloudbeaver/core-ui';
 import { useMenu } from '@cloudbeaver/core-view';
 import { useCodemirrorExtensions } from '@cloudbeaver/plugin-codemirror6';
-import type { NavNodeTransformViewComponent } from '@cloudbeaver/plugin-navigation-tree';
+import { type NavNodeTransformViewComponent, useNode } from '@cloudbeaver/plugin-navigation-tree';
 import { SQLCodeEditor, useSqlDialectExtension } from '@cloudbeaver/plugin-sql-editor-codemirror';
 
 import { DATA_CONTEXT_DDL_VIEWER_NODE } from '../DdlViewer/DATA_CONTEXT_DDL_VIEWER_NODE.js';
 import { DATA_CONTEXT_DDL_VIEWER_QUERY } from '../DdlViewer/DATA_CONTEXT_DDL_VIEWER_QUERY.js';
 import style from '../DdlViewer/DDLViewerTabPanel.module.css';
 import { MENU_DDL_VIEWER_FOOTER } from '../DdlViewer/MENU_DDL_VIEWER_FOOTER.js';
-import { ExtendedDDLResource } from './ExtendedDDLResource.js';
+import { DATA_CONTEXT_FULL_DDL, useFullDdl } from '../DdlViewer/useFullDdl.js';
+import { useDdlConnectionDialect } from '../DdlViewer/useDdlConnectionDialect.js';
+import { useExtendedDDL } from './useExtendedDDL.js';
 
-export const ExtendedDDLViewerTabPanel: NavNodeTransformViewComponent = observer(function ExtendedDDLViewerTabPanel({ nodeId, folderId }) {
+export const ExtendedDDLViewerTabPanel: NavNodeTransformViewComponent = observer(function ExtendedDDLViewerTabPanel({ nodeId }) {
   const styles = useS(style);
   const menu = useMenu({ menu: MENU_DDL_VIEWER_FOOTER });
+  const { node } = useNode(nodeId);
+  const fullDdl = useFullDdl(nodeId);
 
-  const extendedDDLResource = useResource(ExtendedDDLViewerTabPanel, ExtendedDDLResource, nodeId);
+  const extendedDDlData = useExtendedDDL(nodeId);
 
-  const connectionInfoResource = useResource(ExtendedDDLViewerTabPanel, ConnectionInfoResource, ConnectionInfoActiveProjectKey);
-  const connection = connectionInfoResource.resource.getConnectionForNode(nodeId);
-  const connectionParam = connection ? createConnectionParam(connection) : null;
-  const connectionDialectResource = useResource(ExtendedDDLViewerTabPanel, ConnectionDialectResource, connectionParam);
-  const sqlDialect = useSqlDialectExtension(connectionDialectResource.data);
+  const dialect = useDdlConnectionDialect(nodeId);
+  const sqlDialect = useSqlDialectExtension(dialect);
   const extensions = useCodemirrorExtensions();
 
   if (sqlDialect) {
     extensions.set(...sqlDialect);
   }
 
-  const extendedDDlData = extendedDDLResource.data;
-
   useDataContextLink(menu.context, (context, id) => {
+    context.set(DATA_CONTEXT_NAV_NODE, node, id);
     context.set(DATA_CONTEXT_DDL_VIEWER_NODE, nodeId, id);
     context.set(DATA_CONTEXT_DDL_VIEWER_QUERY, extendedDDlData, id);
+    context.set(DATA_CONTEXT_FULL_DDL, fullDdl, id);
   });
 
   return (

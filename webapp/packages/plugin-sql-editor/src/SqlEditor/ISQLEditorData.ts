@@ -8,7 +8,7 @@
 import type { ISyncExecutor } from '@cloudbeaver/core-executor';
 import type { SqlDialectInfo } from '@cloudbeaver/core-sdk';
 
-import type { ISqlEditorCursor } from '../SqlDataSource/ISqlDataSource.js';
+import type { ISqlDataSource, ISqlEditorCursor } from '../SqlDataSource/ISqlDataSource.js';
 import type { ISqlEditorTabState } from '../ISqlEditorTabState.js';
 import type { SQLProposal } from '../SqlEditorService.js';
 import type { ISQLScriptSegment } from '../SQLParser.js';
@@ -22,6 +22,7 @@ export interface ISegmentExecutionData {
 export interface ISQLEditorData {
   readonly state: ISqlEditorTabState;
   readonly model: ISqlEditorModel;
+  readonly dataSource?: ISqlDataSource;
   readonly dialect: SqlDialectInfo | undefined;
   readonly readonly: boolean;
   readonly editing: boolean;
@@ -36,6 +37,10 @@ export interface ISQLEditorData {
   /** displays if last getHintProposals call ended with limit */
   readonly hintsLimitIsMet: boolean;
 
+  /** Observes editor-owned formatting and execution flags, not datasource read-only state. */
+  subscribeReadonlyActivity?(listener: () => void): () => void;
+  /** Observes changes to the script delimiter of the editor's assigned dialect. */
+  subscribeScriptDelimiter?(listener: () => void): () => void;
   isExecutionAllowed(): boolean;
   updateParserScriptsDebounced(): Promise<void>;
   setScript(query: string, source?: string, cursor?: ISqlEditorCursor): void;

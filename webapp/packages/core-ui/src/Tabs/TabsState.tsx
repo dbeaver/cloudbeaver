@@ -14,7 +14,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAutoLoad, useExecutor, useObjectRef, useObservableRef } from '@cloudbeaver/core-blocks';
 import { useDataContext } from '@cloudbeaver/core-data-context';
 import { Executor, ExecutorInterrupter } from '@cloudbeaver/core-executor';
-import { MetadataMap, type MetadataValueGetter, schema } from '@cloudbeaver/core-utils';
+import { type IMetadataStore, MetadataMap, type MetadataValueGetter, schema } from '@cloudbeaver/core-utils';
 import { isDefined, isNotNullDefined } from '@dbeaver/js-helpers';
 
 import type { ITabData, ITabInfo, ITabsContainer } from './TabsContainer/ITabsContainer.js';
@@ -31,7 +31,7 @@ export type TabsStateProps<T = Record<string, any>> = ExtractContainerProps<T> &
     /** Provide a tab Id to control tabs state */
     currentTabId?: string | null;
     container?: ITabsContainer<T, any>;
-    localState?: MetadataMap<string, any>;
+    localState?: IMetadataStore<string, any>;
     lazy?: boolean;
     autoSelect?: boolean;
     tabList?: string[];
@@ -89,6 +89,7 @@ export const TabsState = observer(function TabsState<T = Record<string, any>>({
   const tabsState = localState || localTabsState;
   const [closeExecutor] = useState(() => new Executor<ITabData<T>>());
   const [openExecutor] = useState(() => new Executor<ITabData<T>>());
+  const closePolicy = useObservableRef({ canClose }, { canClose: observable.ref });
 
   function select(id: string | null | undefined): void | undefined {
     if (isNotNullDefined(id) && id !== currentTabId) {
@@ -112,7 +113,6 @@ export const TabsState = observer(function TabsState<T = Record<string, any>>({
       selectedId: selected,
     }),
     {
-      canClose,
       open: onOpen,
       close: onClose,
       reorder: onReorder,
@@ -196,7 +196,7 @@ export const TabsState = observer(function TabsState<T = Record<string, any>>({
       context,
       canClose(tabId) {
         return (
-          dynamic.canClose?.({
+          closePolicy.canClose?.({
             tabId,
             props: dynamic.props,
           }) ?? true

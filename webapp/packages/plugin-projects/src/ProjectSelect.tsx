@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -8,10 +8,9 @@
 import { useEffect } from 'react';
 import { observer } from 'mobx-react-lite';
 
-import { Combobox, useResource, useTranslate } from '@cloudbeaver/core-blocks';
+import { Combobox, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { type ProjectInfo, ProjectInfoResource, projectInfoSortByName, ProjectsService } from '@cloudbeaver/core-projects';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
+import { type ProjectInfo, projectInfoSortByName, ProjectsService, useProjectDirectory } from '@cloudbeaver/core-projects';
 
 interface Props {
   value: string | null;
@@ -42,7 +41,7 @@ export const ProjectSelect = observer(function ProjectSelect({
 
   const possibleOptions = projects.filter(filter).map(project => project.id);
 
-  const projectsLoader = useResource(ProjectSelect, ProjectInfoResource, CachedMapAllKey);
+  const { loading } = useProjectDirectory();
   const shouldResetProject = (!value && possibleOptions.length > 0) || (value && !possibleOptions.includes(value));
 
   useEffect(() => {
@@ -74,7 +73,7 @@ export const ProjectSelect = observer(function ProjectSelect({
       isDisabled={project => !filter(project)}
       readOnly={readOnly || possibleOptions.length <= 1}
       disabled={disabled}
-      loading={projectsLoader.isLoading()}
+      loading={loading}
       inline={inline}
       description={description}
       tiny

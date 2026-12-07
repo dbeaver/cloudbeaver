@@ -9,18 +9,18 @@ import { observer } from 'mobx-react-lite';
 
 import { Translate, TreeNodeNestedMessage } from '@cloudbeaver/core-blocks';
 import { createConnectionParam, NAV_NODE_TYPE_CONNECTION, useConnectionTypeColor } from '@cloudbeaver/core-connections';
-import { useService } from '@cloudbeaver/core-di';
-import { NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
+import type { NavNode } from '@cloudbeaver/core-navigation-tree';
 import { clsx } from '@dbeaver/ui-kit';
 
+import { useNode } from '../../NodesManager/useNode.js';
 import type { NavigationNodeRendererComponent } from '../ElementsTree/NavigationNodeComponent.js';
 import { NavigationNodeRendererLoader } from '../ElementsTree/NavigationTreeNode/NavigationNodeRendererLoader.js';
 import type { IElementsTreeCustomRenderer } from '../ElementsTree/useElementsTree.js';
 import { ConnectionNavNodeControl } from './ConnectionNavNodeControl.js';
 
-export function navTreeConnectionRenderer(navNodeInfoResource: NavNodeInfoResource): IElementsTreeCustomRenderer {
+export function navTreeConnectionRenderer(getNode: (id: string) => NavNode | undefined): IElementsTreeCustomRenderer {
   return {
-    matches: nodeId => navNodeInfoResource.get(nodeId)?.nodeType === NAV_NODE_TYPE_CONNECTION,
+    matches: nodeId => getNode(nodeId)?.nodeType === NAV_NODE_TYPE_CONNECTION,
     Component: ConnectionRenderer,
   };
 }
@@ -33,8 +33,7 @@ const ConnectionRenderer: NavigationNodeRendererComponent = observer(function Co
   className,
   expanded,
 }) {
-  const navNodeInfoResource = useService(NavNodeInfoResource);
-  const node = navNodeInfoResource.get(nodeId);
+  const { node } = useNode(nodeId);
 
   const connectionKey = node?.projectId && node.objectId ? createConnectionParam(node.projectId, node.objectId) : undefined;
   const typeColor = useConnectionTypeColor(connectionKey);

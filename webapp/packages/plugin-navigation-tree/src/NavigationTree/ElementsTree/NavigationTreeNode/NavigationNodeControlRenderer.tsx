@@ -8,11 +8,11 @@
 import { observer } from 'mobx-react-lite';
 import { forwardRef, useCallback, useContext, useDeferredValue, useEffect, useRef, useState } from 'react';
 
-import { getComputed, s, TreeNodeContext, useMergeRefs, useObjectRef, useS } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { type NavNode, NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
+import { s, TreeNodeContext, useMergeRefs, useObjectRef, useS } from '@cloudbeaver/core-blocks';
+import type { NavNode } from '@cloudbeaver/core-navigation-tree';
 
 import { ElementsTreeContext } from '../ElementsTreeContext.js';
+import { useNode } from '../../../NodesManager/useNode.js';
 import type { NavTreeControlComponent } from '../NavigationNodeComponent.js';
 import { NavigationNodeControlLoader } from './NavigationNode/NavigationNodeLoaders.js';
 import style from './NavigationNodeControlRenderer.module.css';
@@ -35,7 +35,7 @@ export const NavigationNodeControlRenderer = observer<Props, HTMLDivElement>(
     });
 
     const treeNodeContext = useContext(TreeNodeContext);
-    const navNodeInfoResource = useService(NavNodeInfoResource);
+    const { isOutdated } = useNode(node.uri);
     const observer = useRef<IntersectionObserver | null>(null);
 
     const setElementRef = useCallback((ref: HTMLDivElement | null) => {
@@ -91,7 +91,7 @@ export const NavigationNodeControlRenderer = observer<Props, HTMLDivElement>(
     }
 
     const Control = navNode.control || externalControl || NavigationNodeControlLoader;
-    const outdated = getComputed(() => navNodeInfoResource.isOutdated(node.uri) && !treeNodeContext.loading);
+    const outdated = isOutdated() && !treeNodeContext.loading;
     const nodeInfo = contextRef.context?.tree.getTransformedNodeInfo(node);
 
     function onClickHandler(event: React.MouseEvent<HTMLDivElement>) {

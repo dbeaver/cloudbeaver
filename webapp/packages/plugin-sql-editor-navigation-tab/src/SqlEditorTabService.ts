@@ -5,21 +5,26 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { computed, makeObservable, observable } from 'mobx';
+import { computed, createAtom } from 'mobx';
+import { createElement } from 'react';
 
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
 import {
-  ConnectionExecutionContextResource,
+  ConnectionExecutionContexts,
   ConnectionExecutionContextService,
   ConnectionInfoActiveProjectKey,
   ConnectionInfoResource,
   connectionProvider,
   connectionSetter,
   ConnectionsManagerService,
-  ContainerResource,
+  ConnectionContainers,
   createConnectionParam,
   executionContextProvider,
+  getRealExecutionContextId,
+  isConnectionInfoParamEqual,
   type ICatalogData,
+  type IConnectionExecutionContext,
+  type IConnectionExecutionContextInfo,
   type IConnectionExecutorData,
   type IConnectionInfoParams,
   objectCatalogProvider,
@@ -32,28 +37,34 @@ import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { Executor, ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
-import { NavNodeInfoResource, NodeManagerUtils, objectNavNodeProvider } from '@cloudbeaver/core-navigation-tree';
+import { NavTreeResource, NodeManagerUtils, objectNavNodeProvider } from '@cloudbeaver/core-navigation-tree';
 import { projectProvider, projectSetter, projectSetterState } from '@cloudbeaver/core-projects';
-import { getCachedMapResourceLoaderState, resourceKeyList, type ResourceKeySimple, ResourceKeyUtils } from '@cloudbeaver/core-resource';
+import { getCachedMapResourceLoaderState, resourceKeyList, type ResourceKeySimple } from '@cloudbeaver/core-resource';
 import type { NavNodeInfoFragment } from '@cloudbeaver/core-sdk';
-import { isArraysEqual } from '@cloudbeaver/core-utils';
-import { type ITab, type ITabOptions, NavigationTabsService, TabHandler } from '@cloudbeaver/plugin-navigation-tabs';
+import { type ITab, type ITabOptions, NavigationTabsService, TabHandler, type TabHandlerPanelComponent } from '@cloudbeaver/plugin-navigation-tabs';
 import {
   ESqlDataSourceFeatures,
+  type ISqlDataSource,
+  type ISqlDataSourceOptions,
   type ISQLDatasourceUpdateData,
   type ISqlEditorTabState,
+  type QueryDataSource,
   SQL_EDITOR_TAB_STATE_SCHEMA,
   SqlDataSourceService,
   SqlEditorModelService,
   SqlEditorService,
+  SqlQueryService,
+  SqlQueryServiceContext,
   SqlResultTabsService,
 } from '@cloudbeaver/plugin-sql-editor';
 
+import { bindSqlEditorTabMutation } from './bindSqlEditorTabMutation.js';
+import { bindSqlEditorTabComponent } from './bindSqlEditorTabComponent.js';
 import { isSQLEditorTab } from './isSQLEditorTab.js';
 import { sqlEditorTabHandlerKey } from './sqlEditorTabHandlerKey.js';
+import { subscribeSqlExecutionContext } from './subscribeSqlExecutionContext.js';
 
 const SqlEditorPanel = importLazyComponent(() => import('./SqlEditorPanel.js').then(m => m.SqlEditorPanel));
-const SqlEditorTab = importLazyComponent(() => import('./SqlEditorTab.js').then(m => m.SqlEditorTab));
 
 @injectable(() => [
   NavigationTabsService,
@@ -61,14 +72,15 @@ const SqlEditorTab = importLazyComponent(() => import('./SqlEditorTab.js').then(
   SqlEditorService,
   SqlResultTabsService,
   ConnectionExecutionContextService,
-  ConnectionExecutionContextResource,
+  ConnectionExecutionContexts,
   ConnectionInfoResource,
-  NavNodeInfoResource,
+  NavTreeResource,
   SqlDataSourceService,
   ConnectionsManagerService,
-  ContainerResource,
+  ConnectionContainers,
   CommonDialogService,
   SqlEditorModelService,
+  SqlQueryService,
 ])
 export class SqlEditorTabService extends Bootstrap {
   get sqlEditorTabs(): ITab<ISqlEditorTabState>[] {
@@ -77,6 +89,7 @@ export class SqlEditorTabService extends Bootstrap {
 
   readonly tabHandler: TabHandler<ISqlEditorTabState>;
   readonly onCanClose: Executor<ITab<ISqlEditorTabState>>;
+  private readonly closingTabs = new WeakMap<ITab<ISqlEditorTabState>, Promise<void>>();
 
   constructor(
     private readonly navigationTabsService: NavigationTabsService,
@@ -84,23 +97,38 @@ export class SqlEditorTabService extends Bootstrap {
     private readonly sqlEditorService: SqlEditorService,
     private readonly sqlResultTabsService: SqlResultTabsService,
     private readonly connectionExecutionContextService: ConnectionExecutionContextService,
-    private readonly connectionExecutionContextResource: ConnectionExecutionContextResource,
+    private readonly connectionExecutionContexts: ConnectionExecutionContexts,
     private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
+    private readonly navTreeResource: NavTreeResource,
     private readonly sqlDataSourceService: SqlDataSourceService,
     private readonly connectionsManagerService: ConnectionsManagerService,
-    private readonly containerResource: ContainerResource,
+    private readonly connectionContainers: ConnectionContainers,
     private readonly commonDialogService: CommonDialogService,
     private readonly sqlEditorModelService: SqlEditorModelService,
+    sqlQueryService?: SqlQueryService,
   ) {
     super();
 
     this.onCanClose = new Executor();
+    const Panel: TabHandlerPanelComponent<ISqlEditorTabState> = props =>
+      createElement(
+        SqlQueryServiceContext,
+        { value: sqlQueryService },
+        createElement(SqlEditorPanel, {
+          ...props,
+          models: sqlEditorModelService,
+          dataSources: sqlDataSourceService,
+          editorService: sqlEditorService,
+        }),
+      );
+
+    const Tab = bindSqlEditorTabComponent(sqlDataSourceService);
 
     this.tabHandler = this.navigationTabsService.registerTabHandler<ISqlEditorTabState>({
       key: sqlEditorTabHandlerKey,
-      getTabComponent: () => SqlEditorTab,
-      getPanelComponent: () => SqlEditorPanel,
+      draftObservation: 'explicit',
+      getTabComponent: () => Tab,
+      getPanelComponent: () => Panel,
       onRestore: this.handleTabRestore.bind(this),
       onUnload: this.handleTabUnload.bind(this),
       onClose: this.handleTabClose.bind(this),
@@ -110,22 +138,25 @@ export class SqlEditorTabService extends Bootstrap {
         objectNavNodeProvider(this.getNavNode.bind(this)),
         projectSetterState(this.getProjectSetState.bind(this)),
         projectProvider(this.getProjectId.bind(this)),
-        connectionProvider(this.getConnectionId.bind(this)),
+        connectionProvider(this.getConnectionId.bind(this), {
+          getSnapshot: tab => {
+            const source = this.sqlDataSourceService.getDataSourceSnapshot(tab.handlerState.editorId);
+
+            return this.sqlDataSourceService.getExecutionContext(source) ?? source;
+          },
+          subscribe: (tab, listener) => this.subscribeConnectionProvider(tab.handlerState.editorId, listener),
+        }),
         objectCatalogProvider(this.getObjectCatalogId.bind(this)),
         objectLoaderProvider(this.getObjectLoader.bind(this)),
         objectSchemaProvider(this.getObjectSchemaId.bind(this)),
-        executionContextProvider(this.getExecutionContext.bind(this)),
+        executionContextProvider(this.getExecutionContext.bind(this), tab =>
+          subscribeSqlExecutionContext(this.sqlDataSourceService, this.connectionExecutionContexts, tab.handlerState.editorId),
+        ),
         projectSetter(this.setProjectId.bind(this)),
         connectionSetter((connectionId, tab) => this.setConnectionId(tab, connectionId)),
         objectCatalogSetter(this.setObjectCatalogId.bind(this)),
         objectSchemaSetter(this.setObjectSchemaId.bind(this)),
       ],
-    });
-
-    makeObservable(this, {
-      sqlEditorTabs: computed<ITab<ISqlEditorTabState>[]>({
-        equals: (a, b) => isArraysEqual(a, b),
-      }),
     });
   }
 
@@ -133,8 +164,8 @@ export class SqlEditorTabService extends Bootstrap {
     this.sqlDataSourceService.onUpdate.addHandler(this.syncDatasourceUpdate.bind(this));
     this.connectionsManagerService.onDisconnect.addHandler(this.disconnectHandler.bind(this));
     this.connectionInfoResource.onItemDelete.addHandler(this.handleConnectionDelete.bind(this));
-    this.connectionExecutionContextResource.onItemUpdate.addHandler(this.handleExecutionContextUpdate.bind(this));
-    this.connectionExecutionContextResource.onItemDelete.addHandler(this.handleExecutionContextDelete.bind(this));
+    this.connectionExecutionContexts.onUpdated.addHandler(this.handleExecutionContextUpdate.bind(this));
+    this.connectionExecutionContexts.onRemoved.addHandler(this.handleExecutionContextDelete.bind(this));
   }
 
   createNewEditor(
@@ -148,7 +179,9 @@ export class SqlEditorTabService extends Bootstrap {
   ): ITabOptions<ISqlEditorTabState> | null {
     const order = this.getFreeEditorId();
 
-    const handlerState = this.sqlEditorService.getState(editorId, dataSourceKey, order, source, metadata);
+    const handlerState = this.navigationTabsService.usesExplicitPersistence
+      ? this.sqlEditorService.getScopedState(editorId, dataSourceKey, order, source, metadata)
+      : this.sqlEditorService.getState(editorId, dataSourceKey, order, source, metadata);
 
     const datasource = this.sqlDataSourceService.create(handlerState, dataSourceKey, { name, script, dataSourceState });
 
@@ -160,11 +193,32 @@ export class SqlEditorTabService extends Bootstrap {
     };
   }
 
+  createTabDataSource<TDataSource extends QueryDataSource>(
+    tab: ITab<ISqlEditorTabState>,
+    key: string,
+    options?: ISqlDataSourceOptions,
+  ): ISqlDataSource<TDataSource> | undefined {
+    const state = tab.handlerState;
+    const { editorId } = state;
+    let dataSource: ISqlDataSource<TDataSource> | undefined;
+
+    this.navigationTabsService.mutateTab(tab, current => {
+      dataSource = this.sqlDataSourceService.create<TDataSource>(current.handlerState, key, options);
+    });
+
+    if (this.navigationTabsService.getTab(tab.id) === tab && tab.handlerState === state && this.sqlDataSourceService.get(editorId) === dataSource) {
+      return dataSource;
+    }
+
+    return undefined;
+  }
+
   attachToProject(tab: ITab<ISqlEditorTabState>, projectId: string | null): void {
     const dataSource = this.sqlDataSourceService.get(tab.handlerState.editorId);
 
-    projectId = dataSource?.projectId ?? projectId;
-    tab.projectId = projectId;
+    this.navigationTabsService.mutateTab(tab, current => {
+      current.projectId = dataSource?.projectId ?? projectId;
+    });
   }
 
   resetConnectionInfo(tab: ITab<ISqlEditorTabState>): void {
@@ -175,7 +229,7 @@ export class SqlEditorTabService extends Bootstrap {
   }
 
   getConnectionId(tab: ITab<ISqlEditorTabState>): IConnectionInfoParams | undefined {
-    const context = this.sqlDataSourceService.get(tab.handlerState.editorId)?.executionContext;
+    const context = this.sqlDataSourceService.getDataSourceSnapshot(tab.handlerState.editorId)?.executionContext;
 
     if (!context) {
       return undefined;
@@ -208,7 +262,7 @@ export class SqlEditorTabService extends Bootstrap {
   }
 
   private getNavNode(tab: ITab<ISqlEditorTabState>) {
-    const dataSource = this.sqlDataSourceService.get(tab.handlerState.editorId);
+    const dataSource = this.sqlDataSourceService.getDataSourceSnapshot(tab.handlerState.editorId);
     const executionContext = dataSource?.executionContext;
 
     if (!executionContext) {
@@ -226,13 +280,13 @@ export class SqlEditorTabService extends Bootstrap {
     let schema: NavNodeInfoFragment | undefined;
 
     if (defaultCatalog) {
-      catalogData = this.containerResource.getCatalogData(connectionKey, defaultCatalog);
+      catalogData = this.connectionContainers.getCatalogData(connectionKey, defaultCatalog);
 
       if (catalogData && defaultSchema) {
         schema = catalogData.schemaList.find(schema => schema.name === defaultSchema);
       }
     } else if (defaultSchema) {
-      schema = this.containerResource.getSchema(connectionKey, defaultSchema);
+      schema = this.connectionContainers.getSchema(connectionKey, defaultSchema);
     }
 
     let nodeId = schema?.uri ?? catalogData?.catalog.uri;
@@ -242,7 +296,7 @@ export class SqlEditorTabService extends Bootstrap {
       nodeId = connection?.nodePath ?? NodeManagerUtils.connectionIdToConnectionNodeId(projectId, connectionId);
     }
 
-    const parents = this.navNodeInfoResource.getParents(nodeId);
+    const parents = this.navTreeResource.getNodeParents(nodeId);
 
     return {
       nodeId,
@@ -250,20 +304,32 @@ export class SqlEditorTabService extends Bootstrap {
     };
   }
 
-  private handleExecutionContextUpdate(key: ResourceKeySimple<string>) {
+  private handleExecutionContextUpdate(ids: readonly string[]) {
     const tabs = this.navigationTabsService.findTabs<ISqlEditorTabState>(
       isSQLEditorTab(tab => {
         const dataSource = this.sqlDataSourceService.get(tab.handlerState.editorId);
 
-        return !!dataSource?.executionContext && ResourceKeyUtils.isIntersect(key, dataSource.executionContext.id);
+        return !!dataSource?.executionContext && ids.includes(dataSource.executionContext.id);
       }),
     );
 
     for (const tab of tabs) {
       const dataSource = this.sqlDataSourceService.get(tab.handlerState.editorId)!;
-      const executionContext = this.connectionExecutionContextService.get(dataSource.executionContext!.id)?.context;
+      const binding = this.sqlDataSourceService.getExecutionContext(dataSource);
+      const session = this.connectionExecutionContexts.current;
+      const discovered =
+        binding && !binding.handle && session && binding.session === session
+          ? this.connectionExecutionContextService.get(binding.id, session)
+          : undefined;
 
-      if (!executionContext) {
+      if (session && discovered) {
+        this.sqlDataSourceService.bindExecutionContext(dataSource, session, discovered);
+      }
+
+      const handle = this.sqlDataSourceService.getExecutionContext(dataSource)?.handle;
+      const executionContext = handle?.context;
+
+      if (!handle || !executionContext || !isConnectionInfoParamEqual(executionContext, dataSource.executionContext!)) {
         const executionContext = dataSource.executionContext;
 
         if (executionContext) {
@@ -274,13 +340,13 @@ export class SqlEditorTabService extends Bootstrap {
           }
         }
       } else {
-        dataSource.setExecutionContext({ ...executionContext });
+        this.applyExecutionContext(dataSource, handle, executionContext);
         this.attachToProject(tab, executionContext.projectId);
       }
     }
   }
 
-  private handleExecutionContextDelete(key: ResourceKeySimple<string>) {
+  private handleExecutionContextDelete(ids: readonly string[]) {
     const tabs = this.navigationTabsService.findTabs<ISqlEditorTabState>(
       isSQLEditorTab(tab => {
         const dataSource = this.sqlDataSourceService.get(tab.handlerState.editorId);
@@ -296,7 +362,7 @@ export class SqlEditorTabService extends Bootstrap {
       if (executionContext) {
         const contextConnection = createConnectionParam(executionContext.projectId, executionContext.connectionId);
 
-        if (ResourceKeyUtils.isIntersect(key, executionContext.id) && !this.connectionInfoResource.has(contextConnection)) {
+        if (ids.includes(executionContext.id) && !this.connectionInfoResource.has(contextConnection)) {
           this.resetConnectionInfo(tab);
         }
       }
@@ -309,51 +375,89 @@ export class SqlEditorTabService extends Bootstrap {
   }
 
   private async handleTabRestore(tab: ITab<ISqlEditorTabState>): Promise<boolean> {
-    if (!SQL_EDITOR_TAB_STATE_SCHEMA.safeParse(tab.handlerState).success) {
-      await this.sqlEditorModelService.destroy(tab.handlerState.editorId);
-      await this.sqlDataSourceService.destroy(tab.handlerState.editorId);
+    const state = tab.handlerState;
+    const { editorId } = state;
+
+    if (!SQL_EDITOR_TAB_STATE_SCHEMA.safeParse(state).success) {
+      await this.sqlDataSourceService.destroy(editorId, () => this.sqlEditorModelService.destroy(editorId));
 
       return false;
     }
 
-    const dataSource = this.sqlDataSourceService.create(tab.handlerState, tab.handlerState.datasourceKey);
+    const dataSource = this.createTabDataSource(tab, state.datasourceKey);
 
-    await this.connectionInfoResource.load(ConnectionInfoActiveProjectKey);
-    const executionContext = dataSource.executionContext;
-
-    if (executionContext) {
-      const contextConnection = createConnectionParam(executionContext.projectId, executionContext.connectionId);
-
-      if (!this.connectionInfoResource.has(contextConnection)) {
-        this.resetConnectionInfo(tab);
-      }
+    if (!dataSource) {
+      return this.navigationTabsService.getTab(tab.id) === tab;
     }
 
-    // clean old results
-    tab.handlerState.currentTabId = '';
-    tab.handlerState.tabs = observable([]);
-    tab.handlerState.resultGroups = observable([]);
-    tab.handlerState.resultTabs = observable([]);
-    tab.handlerState.statisticsTabs = observable([]);
-    tab.handlerState.outputLogsTab = undefined;
+    const currentSource = () => tab.handlerState === state && this.sqlDataSourceService.get(editorId) === dataSource;
 
-    return true;
+    try {
+      await this.connectionInfoResource.load(ConnectionInfoActiveProjectKey);
+    } catch (error) {
+      if (!currentSource()) {
+        return true;
+      }
+
+      throw error;
+    }
+
+    return this.navigationTabsService.mutateTab(tab, current => {
+      if (!currentSource()) {
+        return;
+      }
+
+      const executionContext = dataSource.executionContext;
+
+      if (executionContext) {
+        const contextConnection = createConnectionParam(executionContext.projectId, executionContext.connectionId);
+
+        if (!this.connectionInfoResource.has(contextConnection)) {
+          this.resetConnectionInfo(current);
+        }
+      }
+
+      // clean old results
+      current.handlerState.currentTabId = '';
+      current.handlerState.tabs = [];
+      current.handlerState.resultGroups = [];
+      current.handlerState.resultTabs = [];
+      current.handlerState.statisticsTabs = [];
+      current.handlerState.outputLogsTab = undefined;
+    });
   }
 
   private getProjectId(tab: ITab<ISqlEditorTabState>): string | undefined {
-    const dataSource = this.sqlDataSourceService.get(tab.handlerState.editorId);
+    const dataSource = this.sqlDataSourceService.getDataSourceSnapshot(tab.handlerState.editorId);
 
     return dataSource?.projectId ?? undefined;
   }
 
   private getProjectSetState(tab: ITab<ISqlEditorTabState>): boolean {
-    const dataSource = this.sqlDataSourceService.get(tab.handlerState.editorId);
+    const dataSource = this.sqlDataSourceService.getDataSourceSnapshot(tab.handlerState.editorId);
 
     return !!dataSource?.hasFeature(ESqlDataSourceFeatures.setProject);
   }
 
   private getObjectLoader(tab: ITab<ISqlEditorTabState>) {
-    const executionContextComputed = computed(() => this.sqlDataSourceService.get(tab.handlerState.editorId)?.executionContext);
+    const { editorId } = tab.handlerState;
+    let releaseSource: (() => void) | undefined;
+    const sourceChange = createAtom(
+      'SQL connection loader source',
+      () => {
+        releaseSource = this.sqlDataSourceService.subscribeDataSource(editorId, () => sourceChange.reportChanged());
+      },
+      () => {
+        releaseSource?.();
+        releaseSource = undefined;
+      },
+    );
+
+    const executionContextComputed = computed(() => {
+      sourceChange.reportObserved();
+
+      return tab.handlerState.editorId === editorId ? this.sqlDataSourceService.getDataSourceSnapshot(editorId)?.executionContext : undefined;
+    });
 
     const connectionKeyComputed = computed(() => {
       const executionContext = executionContextComputed.get();
@@ -367,35 +471,63 @@ export class SqlEditorTabService extends Bootstrap {
 
     return [
       getCachedMapResourceLoaderState(this.connectionInfoResource, () => connectionKeyComputed.get()),
-      getCachedMapResourceLoaderState(this.connectionExecutionContextResource, () => executionContextComputed.get()?.id || null),
-      getCachedMapResourceLoaderState(this.containerResource, () => connectionKeyComputed.get()),
-      // TODO: maybe we need it for this.getNavNode to work properly, but it's seems working without it
-      // getCachedMapResourceLoaderState(this.navNodeInfoResource, () => {
-      //   if (this.containerResource.isLoadable(connectionKey)) {
-      //     return null;
-      //   }
-      //   console.log('node:', this.getNavNode(tab)?.nodeId || null);
-      //   return this.getNavNode(tab)?.nodeId || null;
-      // }),
+      this.connectionExecutionContexts.loader(() => {
+        const context = executionContextComputed.get();
+        const contextId = getRealExecutionContextId(context?.id);
+
+        return context && contextId ? { contextId, projectId: context.projectId, connectionId: context.connectionId } : null;
+      }),
+      this.connectionContainers.loader(() => {
+        const key = connectionKeyComputed.get();
+
+        return key ? { ...key, catalogId: executionContextComputed.get()?.defaultCatalog } : null;
+      }),
     ];
   }
 
+  private subscribeConnectionProvider(editorId: string, listener: () => void): () => void {
+    const watchBinding = () => {
+      const source = this.sqlDataSourceService.getDataSourceSnapshot(editorId);
+
+      return (
+        source &&
+        this.sqlDataSourceService.subscribeExecutionContext(source, () => {
+          if (this.sqlDataSourceService.getDataSourceSnapshot(editorId) === source) {
+            listener();
+          }
+        })
+      );
+    };
+
+    let releaseBinding = watchBinding();
+    const releaseSource = this.sqlDataSourceService.subscribeDataSource(editorId, () => {
+      releaseBinding?.();
+      releaseBinding = watchBinding();
+      listener();
+    });
+
+    return () => {
+      releaseSource();
+      releaseBinding?.();
+    };
+  }
+
   private getObjectCatalogId(tab: ITab<ISqlEditorTabState>) {
-    const dataSource = this.sqlDataSourceService.get(tab.handlerState.editorId);
-    const context = this.connectionExecutionContextResource.get(dataSource?.executionContext?.id ?? '');
+    const dataSource = this.sqlDataSourceService.getDataSourceSnapshot(tab.handlerState.editorId);
+    const context = this.sqlDataSourceService.getExecutionContext(dataSource)?.handle?.context;
 
     return context?.defaultCatalog;
   }
 
   private getObjectSchemaId(tab: ITab<ISqlEditorTabState>) {
-    const dataSource = this.sqlDataSourceService.get(tab.handlerState.editorId);
-    const context = this.connectionExecutionContextResource.get(dataSource?.executionContext?.id ?? '');
+    const dataSource = this.sqlDataSourceService.getDataSourceSnapshot(tab.handlerState.editorId);
+    const context = this.sqlDataSourceService.getExecutionContext(dataSource)?.handle?.context;
 
     return context?.defaultSchema;
   }
 
   private getExecutionContext(tab: ITab<ISqlEditorTabState>) {
-    const dataSource = this.sqlDataSourceService.get(tab.handlerState.editorId);
+    const dataSource = this.sqlDataSourceService.getDataSourceSnapshot(tab.handlerState.editorId);
     return dataSource?.executionContext;
   }
 
@@ -408,7 +540,12 @@ export class SqlEditorTabService extends Bootstrap {
     return true;
   }
 
-  async setConnectionId(tab: ITab<ISqlEditorTabState>, connectionKey: IConnectionInfoParams | null, catalogId?: string, schemaId?: string) {
+  async setConnectionId(
+    tab: ITab<ISqlEditorTabState>,
+    connectionKey: IConnectionInfoParams | null,
+    catalogId?: string,
+    schemaId?: string,
+  ): Promise<boolean> {
     const state = await this.sqlEditorService.setConnection(tab.handlerState, connectionKey, catalogId, schemaId);
 
     if (state) {
@@ -419,52 +556,56 @@ export class SqlEditorTabService extends Bootstrap {
   }
 
   private async setObjectCatalogId(containerId: string, tab: ITab<ISqlEditorTabState>) {
-    const dataSource = this.sqlDataSourceService.get(tab.handlerState.editorId);
+    return await this.updateObjectSelection(tab, 'catalog', containerId);
+  }
 
-    if (!dataSource?.executionContext) {
-      return false;
-    }
+  private async setObjectSchemaId(containerId: string, tab: ITab<ISqlEditorTabState>) {
+    return await this.updateObjectSelection(tab, 'schema', containerId);
+  }
 
-    const executionContext = this.connectionExecutionContextService.get(dataSource.executionContext.id);
+  private async updateObjectSelection(tab: ITab<ISqlEditorTabState>, kind: 'catalog' | 'schema', containerId: string): Promise<boolean> {
+    const { editorId } = tab.handlerState;
+    const dataSource = this.sqlDataSourceService.get(editorId);
+    const binding = this.sqlDataSourceService.getExecutionContext(dataSource);
+    const handle = binding?.handle;
+    const current = handle?.context;
 
-    if (!executionContext) {
+    if (!dataSource || !binding || !handle || !current) {
       return false;
     }
 
     try {
-      const context = await executionContext.update(containerId, dataSource.executionContext.defaultSchema);
+      const acknowledgement = await handle.update(
+        kind === 'catalog' ? containerId : current.defaultCatalog,
+        kind === 'schema' ? containerId : current.defaultSchema,
+      );
 
-      dataSource.setExecutionContext({ ...context });
+      const accepted = handle.context;
+
+      if (
+        this.sqlDataSourceService.get(editorId) !== dataSource ||
+        this.sqlDataSourceService.getExecutionContext(dataSource) !== binding ||
+        !accepted ||
+        accepted.defaultCatalog !== acknowledgement.defaultCatalog ||
+        accepted.defaultSchema !== acknowledgement.defaultSchema
+      ) {
+        return false;
+      }
+
+      this.applyExecutionContext(dataSource, handle, accepted);
 
       return true;
     } catch (exception: any) {
-      this.notificationService.logException(exception, 'Failed to change SQL-editor catalog');
+      this.notificationService.logException(exception, `Failed to change SQL-editor ${kind}`);
       return false;
     }
   }
 
-  private async setObjectSchemaId(containerId: string, tab: ITab<ISqlEditorTabState>) {
-    const dataSource = this.sqlDataSourceService.get(tab.handlerState.editorId);
-
-    if (!dataSource?.executionContext) {
-      return false;
-    }
-
-    const executionContext = this.connectionExecutionContextService.get(dataSource.executionContext.id);
-
-    if (!executionContext) {
-      return false;
-    }
-
-    try {
-      const context = await executionContext.update(dataSource.executionContext.defaultCatalog, containerId);
-
+  private applyExecutionContext(dataSource: ISqlDataSource, handle: IConnectionExecutionContext, context: IConnectionExecutionContextInfo): void {
+    if (dataSource.setExecutionContextFromHandle) {
+      dataSource.setExecutionContextFromHandle(handle);
+    } else {
       dataSource.setExecutionContext({ ...context });
-
-      return true;
-    } catch (exception: any) {
-      this.notificationService.logException(exception, 'Failed to change SQL-editor schema');
-      return false;
     }
   }
 
@@ -505,19 +646,19 @@ export class SqlEditorTabService extends Bootstrap {
   }
 
   private async handleCanTabClose(editorTab: ITab<ISqlEditorTabState>) {
+    const { editorId } = editorTab.handlerState;
+    const dataSource = this.sqlDataSourceService.get(editorId);
     const canCloseTabs = await this.sqlResultTabsService.canCloseResultTabs(editorTab.handlerState);
 
-    if (!canCloseTabs) {
+    if (!canCloseTabs || this.sqlDataSourceService.get(editorId) !== dataSource) {
       return false;
     }
 
     const contexts = await this.onCanClose.execute(editorTab);
 
-    if (ExecutorInterrupter.isInterrupted(contexts)) {
+    if (ExecutorInterrupter.isInterrupted(contexts) || this.sqlDataSourceService.get(editorId) !== dataSource) {
       return false;
     }
-
-    const dataSource = this.sqlDataSourceService.get(editorTab.handlerState.editorId);
 
     if (dataSource?.isSaved === false && !dataSource?.isReadonly()) {
       const { status, result } = await this.commonDialogService.open(ConfirmationDialog, {
@@ -527,6 +668,10 @@ export class SqlEditorTabService extends Bootstrap {
         confirmActionText: 'ui_yes',
         showExtraAction: true,
       });
+
+      if (this.sqlDataSourceService.get(editorId) !== dataSource) {
+        return false;
+      }
 
       if (status === DialogueStateResult.Rejected) {
         if (result?.isExtraAction) {
@@ -539,40 +684,95 @@ export class SqlEditorTabService extends Bootstrap {
       }
     }
 
-    const canDestroyDatasource = await this.sqlDataSourceService.canDestroy(editorTab.handlerState.editorId);
+    if (this.sqlDataSourceService.get(editorId) !== dataSource) {
+      return false;
+    }
 
-    return canDestroyDatasource;
+    const canDestroyDatasource = await this.sqlDataSourceService.canDestroy(editorId);
+
+    return canDestroyDatasource && this.sqlDataSourceService.get(editorId) === dataSource;
   }
 
   private async handleTabUnload(editorTab: ITab<ISqlEditorTabState>) {
-    await this.sqlEditorModelService.unload(editorTab.handlerState.editorId);
-    await this.sqlDataSourceService.unload(editorTab.handlerState.editorId);
+    const state = editorTab.handlerState;
+    const { editorId } = state;
+    const closing = this.closingTabs.get(editorTab);
 
-    this.sqlResultTabsService.removeResultTabs(editorTab.handlerState);
+    await (closing ?? this.sqlDataSourceService.unload(editorId, () => this.sqlEditorModelService.unload(editorId)));
+
+    this.disposeCapturedResults(editorTab, state);
   }
 
-  private async handleTabCloseSilent(editorTab: ITab<ISqlEditorTabState>) {
-    await this.sqlEditorModelService.destroySilent(editorTab.handlerState.editorId);
-    const dataSource = this.sqlDataSourceService.get(editorTab.handlerState.editorId);
-
-    if (dataSource?.executionContext) {
-      await this.sqlEditorService.destroyContext(dataSource.executionContext);
+  private handleTabCloseSilent(editorTab: ITab<ISqlEditorTabState>): void {
+    if (this.closingTabs.has(editorTab)) {
+      return;
     }
 
-    await this.sqlDataSourceService.destroySilent(editorTab.handlerState.editorId);
-    this.sqlResultTabsService.removeResultTabs(editorTab.handlerState);
+    const state = editorTab.handlerState;
+    void this.closeTab(editorTab, 'silent')
+      .finally(() => this.disposeCapturedResults(editorTab, state))
+      .catch(exception => this.notificationService.logException(exception));
   }
 
-  private async handleTabClose(editorTab: ITab<ISqlEditorTabState>) {
-    await this.sqlEditorModelService.destroy(editorTab.handlerState.editorId);
+  private disposeCapturedResults(tab: ITab<ISqlEditorTabState>, state: ISqlEditorTabState): void {
+    const mutate = bindSqlEditorTabMutation(this.navigationTabsService, tab, state);
 
-    const dataSource = this.sqlDataSourceService.get(editorTab.handlerState.editorId);
+    if (!mutate(current => this.sqlResultTabsService.removeResultTabs(current))) {
+      const live = this.navigationTabsService.getTab(tab.id);
 
-    if (dataSource?.executionContext) {
-      await this.sqlEditorService.destroyContext(dataSource.executionContext);
+      if (!live || live === tab || live.handlerState !== state) {
+        this.sqlResultTabsService.removeResultTabs(state);
+      }
+    }
+  }
+
+  private handleTabClose(editorTab: ITab<ISqlEditorTabState>): Promise<void> {
+    return this.closeTab(editorTab, 'normal');
+  }
+
+  private closeTab(editorTab: ITab<ISqlEditorTabState>, mode: 'normal' | 'silent'): Promise<void> {
+    const closing = this.closingTabs.get(editorTab);
+
+    if (closing) {
+      return closing;
     }
 
-    await this.sqlDataSourceService.destroy(editorTab.handlerState.editorId);
+    const { editorId } = editorTab.handlerState;
+    const dataSource = this.sqlDataSourceService.get(editorId);
+    const handle = this.sqlDataSourceService.getExecutionContext(dataSource)?.handle;
+    const method = mode === 'silent' ? 'destroySilent' : 'destroy';
+
+    if (dataSource) {
+      this.sqlEditorService.closeConnectionIntent(dataSource);
+    }
+
+    let releasedBeforeTeardown = false;
+    const pending = this.sqlDataSourceService[method](editorId, async () => {
+      await this.sqlEditorModelService[method](editorId);
+
+      if (
+        handle &&
+        !this.sqlDataSourceService.dataSources.some(
+          ([, source]) => source !== dataSource && this.sqlDataSourceService.getExecutionContext(source)?.handle === handle,
+        )
+      ) {
+        releasedBeforeTeardown = true;
+        await this.sqlEditorService.destroyUnboundContext(handle, dataSource);
+      }
+    })
+      .finally(async () => {
+        if (handle && !releasedBeforeTeardown) {
+          await this.sqlEditorService.destroyUnboundContext(handle);
+        }
+      })
+      .catch((error: unknown) => {
+        this.closingTabs.delete(editorTab);
+        throw error;
+      });
+
+    this.closingTabs.set(editorTab, pending);
+
+    return pending;
   }
 }
 

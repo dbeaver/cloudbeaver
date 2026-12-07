@@ -10,6 +10,8 @@ import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { ActionService, KeyBindingService, menuExtractItems, MenuService } from '@cloudbeaver/core-view';
 import {
   ACTION_SQL_EDITOR_SHOW_OUTPUT,
+  canMutateSqlResultTabs,
+  captureSqlResultTabMutation,
   DATA_CONTEXT_SQL_EDITOR_DATA,
   ESqlDataSourceFeatures,
   SQL_EDITOR_ACTIONS_MENU,
@@ -85,15 +87,35 @@ export class SqlExecutionPlanMenuBootstrap extends Bootstrap {
       return;
     }
 
-    const isQuery = data.model.dataSource?.hasFeature(ESqlDataSourceFeatures.query);
+    const { state, model } = data;
+    const dataSource = model.dataSource;
+    const isQuery = dataSource?.hasFeature(ESqlDataSourceFeatures.query);
 
     if (!isQuery || !data.isExecutionAllowed() || !data.dialect?.supportsExplainExecutionPlan) {
       return;
     }
 
+    const mutate = captureSqlResultTabMutation(context, state);
+    const executionContext = dataSource?.executionContext;
+    const isCurrent = () =>
+      data.state === state && data.model === model && model.dataSource === dataSource && dataSource?.executionContext === executionContext;
+
     try {
-      const segment = await data.model.getResolvedSegment();
-      await data.executeQueryAction(segment, query => this.sqlExecutionPlanService.executeExecutionPlan(data.state, query.query));
+      if (!canMutateSqlResultTabs(mutate)) {
+        return;
+      }
+
+      const segment = await model.getResolvedSegment();
+
+      if (!isCurrent() || !canMutateSqlResultTabs(mutate)) {
+        return;
+      }
+
+      await data.executeQueryAction(segment, async query => {
+        if (isCurrent()) {
+          await this.sqlExecutionPlanService.executeExecutionPlan(state, query.query, mutate);
+        }
+      });
     } catch {}
   }
 }

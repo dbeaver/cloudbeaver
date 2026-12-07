@@ -5,14 +5,13 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, observable, runInAction } from 'mobx';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { useAutoLoad, useObservableRef } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { Task, type ITask } from '@cloudbeaver/core-executor';
+import { SessionExpireService } from '@cloudbeaver/core-root';
 import type { SqlQueryGeneratorOptions } from '@cloudbeaver/core-sdk';
-import type { ILoadableState } from '@cloudbeaver/core-utils';
 
 export interface IGeneratedSqlSource {
   query?: string;
@@ -29,124 +28,117 @@ interface IGeneratedSql {
   cancel(): Promise<void>;
 }
 
-interface IGeneratedSqlState extends ILoadableState {
-  query: string;
-  options: SqlQueryGeneratorOptions;
-  error: boolean;
+interface Operation {
   task: ITask<string> | null;
-  loaded: boolean;
-  loading: boolean;
-  closed: boolean;
-  cancelling: boolean;
-  generate(options?: SqlQueryGeneratorOptions): Promise<void>;
-  cancel(): Promise<void>;
 }
 
 export function useGeneratedSql(source: IGeneratedSqlSource): IGeneratedSql {
   const notificationService = useService(NotificationService);
-  const state = useObservableRef<IGeneratedSqlState, { source: IGeneratedSqlSource }>(
-    () => ({
-      query: source.query ?? '',
-      options: { useFullyQualifiedNames: true, compactSql: false, showFullDdl: false, ...source.options },
-      error: false,
-      task: null,
-      loaded: source.query !== undefined,
-      loading: false,
-      closed: false,
-      cancelling: false,
-      isLoading(): boolean {
-        return this.loading || this.cancelling || (!this.loaded && !this.error && !this.closed);
-      },
-      isLoaded(): boolean {
-        return this.loaded;
-      },
-      isError(): boolean {
-        return this.error;
-      },
-      isLoadable(): boolean {
-        return !this.loading && !this.cancelling && !this.closed;
-      },
-      load(): Promise<void> {
-        return this.generate();
-      },
-      async generate(options?: SqlQueryGeneratorOptions): Promise<void> {
-        if (this.loading || this.cancelling || this.closed) {
-          return;
+  const sessionExpireService = useService(SessionExpireService);
+  const [state, setState] = useState(() => ({
+    query: source.query ?? '',
+    options: { useFullyQualifiedNames: true, compactSql: false, showFullDdl: false, ...source.options },
+    loaded: source.query !== undefined,
+    error: false,
+    running: false,
+    cancelling: false,
+    closed: false,
+  }));
+  const control = useRef({ mounted: false, current: null as Operation | null, cancelling: false, closed: false, started: false });
+
+  useLayoutEffect(() => {
+    const owner = control.current;
+    owner.mounted = true;
+
+    return () => {
+      owner.mounted = false;
+    };
+  }, []);
+
+  const generate = useCallback(
+    async (nextOptions?: SqlQueryGeneratorOptions) => {
+      const owner = control.current;
+
+      if (!owner.mounted || owner.current || owner.cancelling || owner.closed) {
+        return;
+      }
+
+      const operation: Operation = { task: null };
+      const previousOptions = state.options;
+      const options = { ...previousOptions, ...nextOptions };
+      const canPublish = () => owner.mounted && owner.current === operation && !owner.closed;
+      owner.current = operation;
+      owner.started = true;
+      setState(state => ({ ...state, options, error: false, running: true }));
+
+      try {
+        const request = source.generate(options);
+        operation.task = request instanceof Task ? request : null;
+        const query = await request;
+
+        if (canPublish()) {
+          setState(state => ({ ...state, query, loaded: true }));
         }
+      } catch (error) {
+        if (canPublish()) {
+          setState(state => ({ ...state, options: previousOptions, error: true }));
 
-        const previousOptions = this.options;
-        this.options = { ...this.options, ...options };
-        this.error = false;
-        this.loading = true;
-
-        try {
-          this.task = null;
-          const operation = this.source.generate(this.options);
-          this.task = operation instanceof Task ? operation : null;
-          const query = await operation;
-          runInAction(() => {
-            if (!this.closed) {
-              this.query = query;
-              this.loaded = true;
-            }
-          });
-        } catch (error: any) {
-          runInAction(() => {
-            this.options = previousOptions;
-            this.error = true;
-          });
-
-          if (!this.task?.cancelled && !this.closed) {
-            notificationService.logException(error, 'app_shared_sql_generators_error_title');
+          if (!operation.task?.cancelled) {
+            notificationService.logException(error instanceof Error ? error : new Error(String(error)), 'app_shared_sql_generators_error_title');
           }
-        } finally {
-          runInAction(() => {
-            this.loading = false;
-          });
         }
-      },
-      async cancel(): Promise<void> {
-        this.cancelling = true;
+      } finally {
+        owner.current = null;
 
-        try {
-          if (this.task?.executing && this.task.cancellable) {
-            await this.task.cancel();
-          }
-
-          runInAction(() => {
-            this.closed = true;
-          });
-        } finally {
-          runInAction(() => {
-            this.cancelling = false;
-          });
+        if (owner.mounted) {
+          setState(state => ({ ...state, running: false }));
         }
-      },
-    }),
-    {
-      query: observable.ref,
-      options: observable.ref,
-      error: observable.ref,
-      task: observable.ref,
-      loaded: observable.ref,
-      loading: observable.ref,
-      closed: observable.ref,
-      cancelling: observable.ref,
-      load: action.bound,
-      generate: action.bound,
-      cancel: action.bound,
+      }
     },
-    { source },
+    [notificationService, source, state.options],
   );
 
-  useAutoLoad(useGeneratedSql, state);
+  useEffect(() => {
+    if (!state.loaded && !control.current.started && !sessionExpireService.expired) {
+      void generate();
+    }
+  }, [generate, sessionExpireService, state.loaded]);
+
+  async function cancel(): Promise<void> {
+    const owner = control.current;
+
+    if (owner.cancelling || owner.closed) {
+      return;
+    }
+
+    const task = owner.current?.task;
+    owner.cancelling = true;
+
+    if (owner.mounted) {
+      setState(state => ({ ...state, cancelling: true }));
+    }
+
+    try {
+      if (task?.executing && task.cancellable) {
+        await task.cancel();
+      }
+
+      owner.closed = true;
+    } finally {
+      owner.cancelling = false;
+
+      if (owner.mounted) {
+        setState(state => ({ ...state, closed: owner.closed, cancelling: false }));
+      }
+    }
+  }
 
   return {
     query: state.query,
     options: state.options,
     error: state.error,
-    loading: state.isLoading(),
-    generate: state.generate,
-    cancel: state.cancel,
+    loading: state.running || state.cancelling || (!state.loaded && !state.error && !state.closed),
+    generate,
+    cancel,
   };
 }

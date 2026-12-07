@@ -15,7 +15,7 @@ import { LogEntry } from './LogEntry.js';
 import styles from './LogViewerTable.module.css';
 
 interface Props {
-  items: ILogEntry[];
+  items: readonly ILogEntry[];
   selectedItem: ILogEntry | null;
   onItemSelect: (item: ILogEntry) => void;
   onClear: () => void;
@@ -29,14 +29,14 @@ export const LogViewerTable = observer<Props>(function LogViewerTable({ items, s
   return (
     <Container className={s(style, { wrapper: true }, className)}>
       <Button
-        className='tw:max-w-max tw:!absolute tw:top-1 tw:right-4 tw:z-[100]'
-        variant='ghost'
-        size='small'
+        className="tw:max-w-max tw:!absolute tw:top-1 tw:right-4 tw:z-[100]"
+        variant="ghost"
+        size="small"
         title={translate('plugin_log_viewer_clear_log')}
         onClick={onClear}
       >
         <ButtonIcon placement="start">
-          <Icon className='tw:w-4' name="trash" viewBox="0 0 24 24" />
+          <Icon className="tw:w-4" name="trash" viewBox="0 0 24 24" />
         </ButtonIcon>
         {translate('ui_clear')}
       </Button>

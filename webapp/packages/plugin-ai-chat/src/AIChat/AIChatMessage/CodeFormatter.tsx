@@ -10,11 +10,11 @@ import { observer } from 'mobx-react-lite';
 import { useContext } from 'react';
 
 import { clsx } from '@dbeaver/ui-kit';
-import { ActionIconButton, getComputed, useClipboard, useResource, useTranslate } from '@cloudbeaver/core-blocks';
+import { ActionIconButton, useClipboard, useTranslate } from '@cloudbeaver/core-blocks';
 import { useCodemirrorExtensions } from '@cloudbeaver/plugin-codemirror6';
 import { SQLCodeEditor, useSqlDialectExtension } from '@cloudbeaver/plugin-sql-editor-codemirror';
 import { useService } from '@cloudbeaver/core-di';
-import { ConnectionDialectResource, ConnectionInfoResource } from '@cloudbeaver/core-connections';
+import { ConnectionInfoResource, useConnectionDialect } from '@cloudbeaver/core-connections';
 
 import { AIChatMessageActionsService } from './AIChatMessageActionsService.js';
 import { AIChatContext } from '../AIChatContext.js';
@@ -32,11 +32,8 @@ export const CodeFormatter = observer<Props>(function CodeFormatter({ code, conv
   const aiChatMessageActionsService = useService(AIChatMessageActionsService);
   const connectionInfoResource = useService(ConnectionInfoResource);
   const connectionKey = context.connectionKey || null;
-  const connectionDialectResource = useResource(CodeFormatter, ConnectionDialectResource, connectionKey, {
-    active: getComputed(() => !connectionKey || connectionInfoResource.isConnected(connectionKey)),
-  });
-
-  const sqlDialect = useSqlDialectExtension(connectionDialectResource.data);
+  const dialect = useConnectionDialect(connectionKey && connectionInfoResource.isConnected(connectionKey) ? connectionKey : null);
+  const sqlDialect = useSqlDialectExtension(dialect);
   const extensions = useCodemirrorExtensions();
   const copy = useClipboard();
 

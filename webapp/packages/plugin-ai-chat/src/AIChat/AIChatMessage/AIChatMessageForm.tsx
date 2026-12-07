@@ -15,7 +15,7 @@ import { getOS, OperatingSystem } from '@cloudbeaver/core-utils';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { Command } from '@dbeaver/ui-kit';
 
-import { AIChatConversationsService } from '../AIChatConversation/AIChatConversationsService.js';
+import { AIChatConversationsService, conversationIntentIsCurrent } from '../AIChatConversation/AIChatConversationsService.js';
 import { AIChatContext } from '../AIChatContext.js';
 import { AIChatInputService } from '../AIChatInput/AIChatInputService.js';
 import { useAIChatInput } from '../AIChatInput/useAIChatInput.js';
@@ -46,8 +46,8 @@ export const AIChatMessageForm = observer<PropsWithChildren<Props>>(function AIC
   useExecutor({
     executor: aiChatConversationsService.onNewConversation,
     handlers: [
-      ({ stage }) => {
-        if (stage === 'after') {
+      ({ stage }, contexts) => {
+        if (stage === 'after' && contexts.getContext(conversationIntentIsCurrent)()) {
           textareaRef.current?.focus();
         }
       },
@@ -56,10 +56,10 @@ export const AIChatMessageForm = observer<PropsWithChildren<Props>>(function AIC
 
   async function sendMessage() {
     try {
-      const prompt = state.prompt.trim();
-      const message = await aiChatInputService.submit(input, prompt);
+      const prompt = state.prompt;
+      const message = await aiChatInputService.submit(input, prompt.trim());
 
-      if (message) {
+      if (message && state.prompt === prompt) {
         state.setPrompt('');
       }
     } catch (exception: any) {

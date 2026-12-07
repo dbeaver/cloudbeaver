@@ -13,7 +13,7 @@ import type { TranslateFn } from '@cloudbeaver/core-localization';
 import type { AiFunction, AiFunctionCall } from '@cloudbeaver/core-sdk';
 import { schema } from '@cloudbeaver/core-utils';
 
-import { AIFunctionsResource } from './AIFunctionsResource.js';
+import { AIFunctionCatalog } from './AIFunctionCatalog.js';
 import type { IAIFunctionConfirmationMessage } from './AIChat/AIChatMessage/AIChatMessagesResource.js';
 
 export interface IAIChatFunctionContext {
@@ -57,11 +57,11 @@ interface IAIChatFunctionInteractionHandler {
 
 type AIFunctionHandler = IAIChatFunctionActionHandler | IAIChatFunctionInteractionHandler;
 
-@injectable(() => [AIFunctionsResource])
+@injectable(() => [AIFunctionCatalog])
 export class AIChatFunctionRegistryService {
   private readonly handlers = new Map<string, AIFunctionHandler>();
 
-  constructor(private readonly aiFunctionsResource: AIFunctionsResource) {}
+  constructor(private readonly functions: AIFunctionCatalog) {}
 
   registerAction<T>(definition: IAIChatFunctionAction<T>): void {
     this.addHandler(
@@ -98,7 +98,7 @@ export class AIChatFunctionRegistryService {
 
   getFunction(id: string): AiFunction | undefined {
     const functionId = this.handlers.get(id)?.id ?? id;
-    return this.aiFunctionsResource.data.find(func => func.id === functionId);
+    return this.functions.find(functionId);
   }
 
   getActionLabel(id: string, params: unknown, translate: TranslateFn): string {

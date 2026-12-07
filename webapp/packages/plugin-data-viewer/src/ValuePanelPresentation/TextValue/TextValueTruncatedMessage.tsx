@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -18,6 +18,7 @@ import { isResultSetBlobValue } from '../../DatabaseDataModel/Actions/ResultSet/
 import { ResultSetDataContentAction } from '../../DatabaseDataModel/Actions/ResultSet/ResultSetDataContentAction.js';
 import type { IDatabaseDataModel } from '../../DatabaseDataModel/IDatabaseDataModel.js';
 import { ResultSetDataSource } from '../../ResultSet/ResultSetDataSource.js';
+import { useDatabaseLoading } from '../../TableViewer/useDatabaseLoading.js';
 import { QuotaPlaceholder } from '../QuotaPlaceholder.js';
 import { MAX_BLOB_PREVIEW_SIZE } from './MAX_BLOB_PREVIEW_SIZE.js';
 import { IDatabaseDataFormatAction } from '../../DatabaseDataModel/Actions/IDatabaseDataFormatAction.js';
@@ -31,6 +32,7 @@ interface Props {
 
 export const TextValueTruncatedMessage = observer<Props>(function TextValueTruncatedMessage({ model, resultIndex, elementKey }) {
   const translate = useTranslate();
+  const loading = useDatabaseLoading(model);
   const notificationService = useService(NotificationService);
   const contentAction = model.source.getAction(resultIndex, ResultSetDataContentAction);
   const formatAction = model.source.getAction(resultIndex, IDatabaseDataFormatAction);
@@ -63,7 +65,7 @@ export const TextValueTruncatedMessage = observer<Props>(function TextValueTrunc
     <QuotaPlaceholder model={model} resultIndex={resultIndex} holder={holder} keepSize>
       {isTextColumn && (
         <Container keepSize>
-          <Button variant="secondary" disabled={model.isLoading()} onClick={pasteFullText}>
+          <Button variant="secondary" disabled={loading} onClick={pasteFullText}>
             {`${translate('ui_show_more')} (${valueSize})`}
           </Button>
         </Container>

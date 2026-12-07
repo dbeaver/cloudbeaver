@@ -85,6 +85,14 @@ export class ResourceSqlDataSource extends BaseSqlDataSource {
     return this.state.executionContext;
   }
 
+  get executionContextSelection(): IConnectionExecutionContextInfo | undefined {
+    return this.state?.executionContext;
+  }
+
+  readonly subscribeExecutionContext = this.observeExecutionContextChange;
+  readonly subscribeExecutionContextPresence: ConnectionInfoResource['subscribeConnectionPresence'] = (session, key, listener) =>
+    this.connectionInfoResource.subscribeConnectionPresence(session, key, listener);
+
   get resourceKey(): string | undefined {
     return this.state.resourceKey;
   }
@@ -166,7 +174,7 @@ export class ResourceSqlDataSource extends BaseSqlDataSource {
 
     resourceManagerResource.onDataOutdated.addHandler(this.syncResource);
 
-    makeObservable<this, 'lastAction' | 'loaded'>(this, {
+    makeObservable<this, 'lastAction' | 'loaded' | 'state'>(this, {
       script: computed,
       executionContext: computed,
       resourceKey: computed,
@@ -175,8 +183,29 @@ export class ResourceSqlDataSource extends BaseSqlDataSource {
       }),
       lastAction: observable.ref,
       loaded: observable,
+      state: observable.ref,
+      bindState: action,
       setResourceKey: action,
     });
+  }
+
+  subscribeReadonlyInputs(listener: () => void): () => void {
+    const stopNetwork = this.networkStateService.subscribeState(listener);
+    const projectUpdates = this.projectInfoResource.onDataUpdate;
+    const notifyProjectUpdate = () => {
+      try {
+        listener();
+      } catch (error) {
+        console.error(error);
+      }
+    };
+
+    projectUpdates.addPostHandler(notifyProjectUpdate);
+
+    return () => {
+      projectUpdates.removePostHandler(notifyProjectUpdate);
+      stopNetwork();
+    };
   }
 
   override isReadonly(): boolean {
@@ -191,7 +220,7 @@ export class ResourceSqlDataSource extends BaseSqlDataSource {
 
   override isOutdated(): boolean {
     if (this.projectId) {
-      if (this.projectInfoResource.isOutdated(this.projectId)) {
+      if (this.projectInfoResource.isOutdated()) {
         return true;
       }
     }
@@ -222,12 +251,24 @@ export class ResourceSqlDataSource extends BaseSqlDataSource {
   }
 
   setResourceKey(resourceKey: string | undefined): void {
-    if (this.state.resourceKey && this.resourceUseKeyId) {
-      this.resourceManagerResource.useTracker.free(toJS(this.state.resourceKey), this.resourceUseKeyId);
+    const previous = this.state.resourceKey;
+    const useId = this.resourceUseKeyId;
+
+    if (previous === resourceKey) {
+      return;
+    }
+
+    if (previous && useId) {
+      this.resourceManagerResource.useTracker.free(previous, useId);
       this.resourceUseKeyId = null;
     }
 
     this.state.resourceKey = toJS(resourceKey);
+
+    if (resourceKey && useId) {
+      this.resourceUseKeyId = this.resourceManagerResource.useTracker.use(resourceKey, useId);
+    }
+
     this.loaded = false;
     this.markOutdated();
     this.onUpdate.execute();
@@ -295,21 +336,28 @@ export class ResourceSqlDataSource extends BaseSqlDataSource {
       }
 
       this.state.executionContext = executionContext;
-      super.setExecutionContext(executionContext);
 
-      if (this.isAutoSaveEnabled) {
-        this.debouncedSaveProperties();
+      try {
+        super.setExecutionContext(executionContext);
+
+        if (this.isAutoSaveEnabled) {
+          this.debouncedSaveProperties();
+        }
+      } finally {
+        this.notifyExecutionContextChange();
       }
     }
   }
 
   override async load(): Promise<void> {
-    if (this.state.resourceKey && !this.resourceUseKeyId) {
-      this.resourceUseKeyId = this.resourceManagerResource.useTracker.use(this.state.resourceKey);
+    const useTracker = this.resourceManagerResource.useTracker;
+
+    if (this.state.resourceKey && (!this.resourceUseKeyId || !useTracker.hasUseId(this.resourceUseKeyId))) {
+      this.resourceUseKeyId = useTracker.use(this.state.resourceKey, this.resourceUseKeyId ?? undefined);
     }
 
     if (this.projectId) {
-      await this.projectInfoResource.load(this.projectId);
+      await this.projectsService.load();
     }
 
     await this.read();
@@ -327,7 +375,7 @@ export class ResourceSqlDataSource extends BaseSqlDataSource {
 
   override dispose(): void {
     super.dispose();
-    this.resourceManagerResource.onItemUpdate.removeHandler(this.syncResource);
+    this.resourceManagerResource.onDataOutdated.removeHandler(this.syncResource);
 
     if (this.state.resourceKey && this.resourceUseKeyId) {
       this.resourceManagerResource.useTracker.free(this.state.resourceKey, this.resourceUseKeyId);
@@ -336,9 +384,21 @@ export class ResourceSqlDataSource extends BaseSqlDataSource {
   }
 
   bindState(state: IResourceSqlDataSourceState): void {
+    const previousScript = this.state?.script;
+    const restoredScript = state.script;
     this.state = state;
     this.outdated = true;
-    this.history.restore(state.history);
+
+    try {
+      this.history.restore(state.history);
+    } finally {
+      this.notifyExecutionContextChange();
+    }
+
+    if (previousScript !== undefined && previousScript !== restoredScript && this.state === state && this.script === restoredScript) {
+      // Restoring persisted text is not an edit and must not add a history entry.
+      this.onUpdate.execute();
+    }
   }
 
   private syncResource(key: ResourceKey<string>) {

@@ -8,13 +8,14 @@
 import { observer } from 'mobx-react-lite';
 import { useEffect, useRef, useState } from 'react';
 
-import { Container, Form, getComputed, s, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { Container, Form, s, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { type ICustomMenuItemComponent } from '@cloudbeaver/core-view';
 import { Input } from '@dbeaver/ui-kit';
 
 import { DATA_CONTEXT_DV_DDM } from '../../../../DatabaseDataModel/DataContext/DATA_CONTEXT_DV_DDM.js';
 import { DataViewerSettingsService } from '../../../../DataViewerSettingsService.js';
+import { useDatabaseLoading } from '../../../useDatabaseLoading.js';
 import styles from './FetchSizeAction.module.css';
 
 export const FetchSizeAction: ICustomMenuItemComponent = observer(function FetchSizeAction({ context }) {
@@ -24,6 +25,7 @@ export const FetchSizeAction: ICustomMenuItemComponent = observer(function Fetch
   const dataViewerSettingsService = useService(DataViewerSettingsService);
   const style = useS(styles);
   const translate = useTranslate();
+  const disabled = useDatabaseLoading(model);
 
   async function handleChange() {
     if (!ref.current) {
@@ -44,8 +46,6 @@ export const FetchSizeAction: ICustomMenuItemComponent = observer(function Fetch
       setLimit(model.countGain + '');
     }
   }, [model.countGain]);
-
-  const disabled = getComputed(() => model.isLoading());
 
   return (
     <Container className={s(style, { count: true })} keepSize noGrow center>

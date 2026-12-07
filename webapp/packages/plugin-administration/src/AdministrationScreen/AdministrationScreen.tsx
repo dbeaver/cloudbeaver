@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -18,21 +18,33 @@ import { Administration } from '../Administration/Administration.js';
 import { AdministrationTopAppBar } from './AdministrationTopAppBar/AdministrationTopAppBar.js';
 import type { IAdministrationScreenParams } from './IAdministrationScreenParams.js';
 
-export const AdministrationScreen: ScreenComponent<IAdministrationScreenParams> = observer(function AdministrationScreen() {
-  const administrationScreenService = useService(AdministrationScreenService);
+function useLegacyAdministrationScreen(): Pick<AdministrationScreenService, 'activeScreen' | 'navigateToItem'> {
+  return useService(AdministrationScreenService);
+}
 
-  const handleSelect = useCallback((item: string) => administrationScreenService.navigateToItem(item), [administrationScreenService]);
+export function createAdministrationScreen(
+  AdministrationView: typeof Administration,
+  useScreen = useLegacyAdministrationScreen,
+  TopBar: typeof AdministrationTopAppBar = AdministrationTopAppBar,
+): ScreenComponent<IAdministrationScreenParams> {
+  return observer(function AdministrationScreen() {
+    const administrationScreenService = useScreen();
 
-  const accessProvided = usePermission(EAdminPermission.admin);
+    const handleSelect = useCallback((item: string) => administrationScreenService.navigateToItem(item), [administrationScreenService]);
 
-  return (
-    <>
-      <AdministrationTopAppBar />
-      {accessProvided && (
-        <Loader suspense>
-          <Administration configurationWizard={false} activeScreen={administrationScreenService.activeScreen} onItemSelect={handleSelect} />
-        </Loader>
-      )}
-    </>
-  );
-});
+    const accessProvided = usePermission(EAdminPermission.admin);
+
+    return (
+      <>
+        <TopBar />
+        {accessProvided && (
+          <Loader suspense>
+            <AdministrationView configurationWizard={false} activeScreen={administrationScreenService.activeScreen} onItemSelect={handleSelect} />
+          </Loader>
+        )}
+      </>
+    );
+  });
+}
+
+export const AdministrationScreen = createAdministrationScreen(Administration);

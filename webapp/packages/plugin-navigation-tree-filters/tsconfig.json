@@ -32,23 +32,9 @@
       "path": "../core-navigation-tree"
     },
     {
-      "path": "../core-sdk"
-    },
-    {
-      "path": "../core-utils"
-    },
-    {
       "path": "../core-view"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["**/node_modules", "lib/**/*"]
 }

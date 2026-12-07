@@ -10,14 +10,12 @@ import { observer } from 'mobx-react-lite';
 import { useContext, useState } from 'react';
 
 import { MenuGroup, MenuGroupLabel, MenuItemRadio, useMenuContext } from '@dbeaver/ui-kit';
-import { ActionIconButton, IconOrImage, RadioIndicator, useResource, useTranslate } from '@cloudbeaver/core-blocks';
+import { ActionIconButton, IconOrImage, RadioIndicator, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { AiEnginesResource } from '@cloudbeaver/plugin-ai';
-import { AIProfileCredentialsService, AIProfilesResource, compareAIProfiles, type AIProfile } from '@cloudbeaver/plugin-ai-profiles';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
-import { isNotNullDefined } from '@dbeaver/js-helpers';
+import { useAIEngines } from '@cloudbeaver/plugin-ai';
+import { AIProfileCredentialsService, compareAIProfiles, type AIProfile, useAIProfiles } from '@cloudbeaver/plugin-ai-profiles';
 import { AIChatContext, type IAIChatConversationMenuProps } from '@cloudbeaver/plugin-ai-chat';
 
 import { AIChatConversationProfileService } from './AIChatConversationProfileService.js';
@@ -29,9 +27,8 @@ export const AIChatConversationProfile = observer<IAIChatConversationMenuProps>(
   const aiChatConversationProfileService = useService(AIChatConversationProfileService);
   const aiProfileCredentialsService = useService(AIProfileCredentialsService);
   const menu = useMenuContext();
-  const aiEnginesResource = useResource(AIChatConversationProfile, AiEnginesResource, undefined);
-  const aiProfilesResource = useResource(AIChatConversationProfile, AIProfilesResource, CachedMapAllKey);
-  const profiles = aiProfilesResource.data.filter(isNotNullDefined);
+  const enginesLoader = useAIEngines();
+  const profiles = useAIProfiles().data;
   const [saving, setSaving] = useState(false);
   const isDisabled = disabled || saving;
 
@@ -78,13 +75,15 @@ export const AIChatConversationProfile = observer<IAIChatConversationMenuProps>(
     return null;
   }
 
+  const engines = enginesLoader.data;
+
   return (
     <MenuGroup className="tw:flex tw:flex-col tw:gap-1">
       <MenuGroupLabel>{translate('plugin_ai_chat_profile_group')}</MenuGroupLabel>
 
       {profiles.toSorted(compareAIProfiles).map(profile => {
         const isCurrent = conversation.profile === profile.id;
-        const engine = aiEnginesResource.data.find(e => e.id === profile.engineId);
+        const engine = engines.find(e => e.id === profile.engineId);
         const title = translate('plugin_ai_chat_profile_edit_credentials', undefined, { name: profile.name });
 
         return (

@@ -6,9 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
-import type { CachedResourceContext, CachedResourceKey, Resource, ResourceKey } from '@cloudbeaver/core-resource';
-import { useObjectRef } from '../useObjectRef.js';
+import type { CachedResourceContext, CachedResourceKey, IResource, ResourceKey } from '@cloudbeaver/core-resource';
 import { isArraysEqual } from '@cloudbeaver/core-utils';
+import { useState } from 'react';
 
 export interface ResourceKeyWithIncludes<TKey, TIncludes> {
   readonly key: TKey | null;
@@ -16,61 +16,35 @@ export interface ResourceKeyWithIncludes<TKey, TIncludes> {
 }
 
 interface IResourceStableKey<
-  TResource extends Resource<any, any, any, any>,
+  TResource extends IResource<any, any, any, any>,
   TKeyArg extends ResourceKey<CachedResourceKey<TResource>>,
   TIncludes extends CachedResourceContext<TResource>,
 > {
-  key: ResourceKey<TKeyArg> | null;
+  key: TKeyArg | null;
   includes: TIncludes;
   isChanged: boolean;
 }
 
 export function useResourceStableKey<
-  TResource extends Resource<any, any, any, any>,
+  TResource extends IResource<any, any, any, any>,
   TKeyArg extends ResourceKey<CachedResourceKey<TResource>>,
   TIncludes extends CachedResourceContext<TResource>,
->(
-  resource: TResource,
-  keyObj: TResource extends any ? TKeyArg | null | ResourceKeyWithIncludes<TKeyArg, TIncludes> : never,
-): IResourceStableKey<TResource, TKeyArg, TIncludes> {
-  let key: ResourceKey<TKeyArg> | null = keyObj as ResourceKey<TKeyArg>;
-  let includes: TIncludes = [] as unknown as TIncludes;
+>(resource: TResource, keyObj: TKeyArg | null | ResourceKeyWithIncludes<TKeyArg, TIncludes>): IResourceStableKey<TResource, TKeyArg, TIncludes> {
+  const withIncludes = isKeyWithIncludes<TKeyArg, TIncludes>(keyObj);
+  const key = withIncludes ? keyObj.key : keyObj;
+  const includes = withIncludes ? keyObj.includes : ([] as unknown as TIncludes);
+  const [stable, setStable] = useState(() => ({ key, includes }));
+  const keyChanged = key !== stable.key && (key === null || stable.key === null || !resource.isEqual(key, stable.key));
+  const includesChanged = !isArraysEqual(includes, stable.includes);
 
-  if (isKeyWithIncludes<TKeyArg, TIncludes>(keyObj)) {
-    key = keyObj.key;
-    includes = keyObj.includes;
+  if (keyChanged || includesChanged) {
+    const next = { key: keyChanged ? key : stable.key, includes: includesChanged ? includes : stable.includes };
+    setStable(next);
+
+    return { ...next, isChanged: true };
   }
 
-  const propertiesRef = useObjectRef(
-    () => ({
-      key,
-      includes,
-    }),
-    false,
-  );
-
-  let isChanged = false;
-
-  if (!isArraysEqual(includes, propertiesRef.includes)) {
-    propertiesRef.includes = includes;
-    isChanged = true;
-  }
-
-  if (key === null || propertiesRef.key === null || !resource.isEqual(key, propertiesRef.key)) {
-    if (propertiesRef.key !== key) {
-      propertiesRef.key = key;
-      isChanged = true;
-    }
-  }
-
-  key = propertiesRef.key;
-  includes = propertiesRef.includes;
-
-  return {
-    key,
-    includes,
-    isChanged,
-  };
+  return { ...stable, isChanged: false };
 }
 
 function isKeyWithIncludes<TKey, TIncludes>(obj: any): obj is ResourceKeyWithIncludes<TKey, TIncludes> {

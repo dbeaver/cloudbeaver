@@ -20,7 +20,7 @@ export class SQLCodeEditorPanelService {
       key: 'sql-editor',
       icon: '/icons/sql_script_sm.svg',
       name: 'sql_editor_script_editor',
-      isHidden: (_, props) => props?.data.model.dataSource?.hasFeature(ESqlDataSourceFeatures.script) !== true,
+      isHidden: (_, props) => (props?.data.dataSource ?? props?.data.model.dataSource)?.hasFeature(ESqlDataSourceFeatures.script) !== true,
       panel: () => SQLCodeEditorPanel,
     });
   }

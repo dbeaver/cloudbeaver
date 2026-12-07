@@ -5,18 +5,17 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import type { NavNodeInfoResource, ProjectsNavNodeService } from '@cloudbeaver/core-navigation-tree';
+import type { ProjectsNavNodeService } from '@cloudbeaver/core-navigation-tree';
 import { NAV_NODE_TYPE_PROJECT, ProjectsService } from '@cloudbeaver/core-projects';
 
 import type { IElementsTreeNodeExpandInfoGetter } from '../ElementsTree/useElementsTree.js';
 
 export function navigationTreeProjectsExpandStateGetter(
-  navNodeInfoResource: NavNodeInfoResource,
   projectsService: ProjectsService,
   projectsNavNodeService: ProjectsNavNodeService,
 ): IElementsTreeNodeExpandInfoGetter {
   return (tree, nodeId) => {
-    const node = navNodeInfoResource.get(nodeId);
+    const node = tree.getNode(nodeId);
 
     if (node?.nodeType !== NAV_NODE_TYPE_PROJECT) {
       return null;

@@ -23,14 +23,13 @@ import {
 } from '@cloudbeaver/plugin-data-viewer';
 import { isObjectsEqual } from '@cloudbeaver/core-utils';
 
-import { ColumnDnDContext } from '../ColumnDnDContext.js';
 import { DataGridContext } from '../DataGridContext.js';
 import { DataGridSelectionContext } from '../DataGridSelection/DataGridSelectionContext.js';
 import { TableDataContext, type IColumnInfo } from '../TableDataContext.js';
 import { CellContext } from './CellContext.js';
 import { TableMenuContext } from './TableMenuContext.js';
 import { useDataEditorDnDBox } from '../useDataEditorDnDBox.js';
-import { getDropSide } from '../getDropSide.js';
+import { useColumnDropSide } from '../getDropSide.js';
 import { isBindingPressed } from '@cloudbeaver/core-view';
 
 interface Props {
@@ -44,7 +43,6 @@ export const CellRenderer = observer<Props>(function CellRenderer({ rowIdx, colI
   const dataGridContext = useContext(DataGridContext);
   const tableDataContext = useContext(TableDataContext);
   const selectionContext = useContext(DataGridSelectionContext);
-  const columnDnDContext = useContext(ColumnDnDContext);
   const columnInfo = tableDataContext.getColumn(colIdx);
   const dndBox = useDataEditorDnDBox(dataGridContext.model, dataGridContext.resultIndex, columnInfo?.key ?? null);
 
@@ -55,7 +53,7 @@ export const CellRenderer = observer<Props>(function CellRenderer({ rowIdx, colI
     () => ({
       get isMenuVisible(): boolean {
         const currentCell = this.cell;
-        const activeCell = this.tableMenuContext.menu.context.get(DATA_CONTEXT_DV_RESULT_KEY);
+        const activeCell = this.tableMenuContext.context.get(DATA_CONTEXT_DV_RESULT_KEY);
 
         if (!currentCell || !activeCell) {
           return false;
@@ -121,7 +119,7 @@ export const CellRenderer = observer<Props>(function CellRenderer({ rowIdx, colI
     },
   );
 
-  const dropSide = getComputed(() => getDropSide(columnInfo, columnDnDContext));
+  const dropSide = useColumnDropSide(columnInfo);
   const classes = getComputed(() =>
     clsx({
       'rdg-cell-custom-selected': cellContext.isSelected,

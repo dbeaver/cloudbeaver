@@ -8,18 +8,17 @@
 import { observer } from 'mobx-react-lite';
 import { useContext } from 'react';
 
-import { getComputed, s, SContext, type StyleRegistry, Translate, TreeNodeNestedMessage, useS } from '@cloudbeaver/core-blocks';
-import type { NavNodeInfoResource, ProjectsNavNodeService } from '@cloudbeaver/core-navigation-tree';
-import { isRMProjectNode, RESOURCES_NODE_PATH } from '@cloudbeaver/core-resource-manager';
-import { createPath } from '@cloudbeaver/core-utils';
+import { s, SContext, type StyleRegistry, Translate, TreeNodeNestedMessage, useS } from '@cloudbeaver/core-blocks';
+import type { NavNode, ProjectsNavNodeService } from '@cloudbeaver/core-navigation-tree';
+import { isRMProjectNode, resourceManagerNavigationUri } from '@cloudbeaver/core-resource-manager';
 import {
   ElementsTreeContext,
   type IElementsTreeCustomRenderer,
-  isDraggingInsideProject,
   NavigationNodeControlRendererStyles,
   NavigationNodeNestedStyles,
   type NavigationNodeRendererComponent,
   NavigationNodeRendererLoader,
+  useIsDraggingInsideProject,
   useNode,
 } from '@cloudbeaver/plugin-navigation-tree';
 import type { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
@@ -45,14 +44,14 @@ const registry: StyleRegistry = [
 ];
 
 export function navigationTreeProjectsRendererRenderer(
-  navNodeInfoResource: NavNodeInfoResource,
+  getNode: (id: string) => NavNode | undefined,
   resourceManagerService: ResourceManagerService,
   projectsNavNodeService: ProjectsNavNodeService,
   resourceTypeId?: string,
 ): IElementsTreeCustomRenderer {
   return {
     matches: nodeId => {
-      const node = navNodeInfoResource.get(nodeId);
+      const node = getNode(nodeId);
 
       if (isRMProjectNode(node)) {
         return true;
@@ -69,7 +68,7 @@ export function navigationTreeProjectsRendererRenderer(
       }
 
       const resourceFolder = resourceManagerService.getRootFolder(project, resourceTypeId);
-      const folderNodeId = createPath(RESOURCES_NODE_PATH, project.id, resourceFolder);
+      const folderNodeId = resourceManagerNavigationUri(project.id, resourceFolder);
 
       return nodeId === folderNodeId;
     },
@@ -90,13 +89,7 @@ const ProjectRenderer: NavigationNodeRendererComponent = observer(function Proje
 
   const { node } = useNode(nodeId);
 
-  const isDragging = getComputed(() => {
-    if (!node?.projectId || !elementsTreeContext?.tree.activeDnDData) {
-      return false;
-    }
-
-    return isDraggingInsideProject(node.projectId, elementsTreeContext.tree.activeDnDData);
-  });
+  const isDragging = useIsDraggingInsideProject(node?.projectId, elementsTreeContext?.tree);
 
   const hideProjects = elementsTreeContext?.tree.settings?.projects === false && !isDragging;
 

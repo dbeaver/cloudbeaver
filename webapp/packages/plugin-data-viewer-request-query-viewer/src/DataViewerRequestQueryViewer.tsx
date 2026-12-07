@@ -11,7 +11,12 @@ import { observer } from 'mobx-react-lite';
 import { IconOrImage, s, useS, useTranslate, type PlaceholderComponent } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService } from '@cloudbeaver/core-dialogs';
-import { isResultSetDataSource, type IDataContainerOptions, type ITableHeaderPlaceholderProps } from '@cloudbeaver/plugin-data-viewer';
+import {
+  isResultSetDataSource,
+  type IDataContainerOptions,
+  type ITableHeaderPlaceholderProps,
+  useDatabaseLoading,
+} from '@cloudbeaver/plugin-data-viewer';
 import { type IDataQueryOptions } from '@cloudbeaver/plugin-sql-editor';
 import { Button, ButtonIcon } from '@dbeaver/ui-kit';
 
@@ -26,6 +31,7 @@ export const DataViewerRequestQueryViewer: PlaceholderComponent<ITableHeaderPlac
   const translate = useTranslate();
   const commonDialogService = useService(CommonDialogService);
   const source = model.source;
+  const loading = useDatabaseLoading(model);
 
   if (!isResultSetDataSource<IDataContainerOptions & IDataQueryOptions>(source)) {
     throw new Error('DataViewerRequestQueryViewer can be used only with ResultSetDataSource');
@@ -53,7 +59,7 @@ export const DataViewerRequestQueryViewer: PlaceholderComponent<ITableHeaderPlac
       size="small"
       title={`${translate('plugin_data_viewer_request_query_viewer_description')}\n\n${query}`}
       className={s(style, { button: true }, 'tw:mr-1! tw:shrink-0')}
-      disabled={model.isLoading() || model.isDisabled(resultIndex)}
+      disabled={loading || model.isDisabled(resultIndex)}
       onClick={() => commonDialogService.open(DataViewerRequestQueryViewerDialog, { query, connectionKey })}
     >
       <ButtonIcon placement="start">

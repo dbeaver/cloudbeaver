@@ -14,9 +14,9 @@ import style from './Driver.module.css';
 
 export interface IDriver {
   id: string;
-  icon?: string;
-  name?: string;
-  description?: string;
+  icon?: string | null;
+  name?: string | null;
+  description?: string | null;
   driverInstalled?: boolean;
 }
 
@@ -31,9 +31,9 @@ export const Driver = observer<Props>(function Driver({ driver, onSelect }) {
   const styles = useS(style);
 
   return (
-    <ListItem title={driver.description} onClick={select}>
+    <ListItem title={driver.description ?? undefined} onClick={select}>
       <ListItemIcon className={s(styles, { icon: true })}>
-        <StaticImage role="presentation" icon={driver.icon} className={s(styles, { staticImage: true })} />
+        <StaticImage role="presentation" icon={driver.icon ?? undefined} className={s(styles, { staticImage: true })} />
         {!driver.driverInstalled && (
           <div className={s(styles, { indicator: true })} title={translate('core_connections_connection_driver_not_installed')}>
             <IconOrImage icon="/icons/preload/info_icon_sm.svg" />
@@ -41,9 +41,9 @@ export const Driver = observer<Props>(function Driver({ driver, onSelect }) {
         )}
       </ListItemIcon>
       <ListItemName className={s(styles, { cell: true })}>
-        <span title={driver.name}>{driver.name}</span>
+        <span title={driver.name ?? undefined}>{driver.name}</span>
       </ListItemName>
-      <ListItemDescription className={s(styles, { cell: true })} title={driver.description}>
+      <ListItemDescription className={s(styles, { cell: true })} title={driver.description ?? undefined}>
         {driver.description}
       </ListItemDescription>
     </ListItem>

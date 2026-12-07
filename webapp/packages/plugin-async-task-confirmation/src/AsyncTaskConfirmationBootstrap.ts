@@ -8,14 +8,25 @@
 import { ConfirmationDialog, type ConfirmationDialogResult } from '@cloudbeaver/core-blocks';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult, type DialogResult } from '@cloudbeaver/core-dialogs';
-import { executorHandlerFilter } from '@cloudbeaver/core-executor';
-import { AsyncTask, AsyncTaskInfoService, ClientEventId, ServerEventId, type IBaseAsyncTaskEvent } from '@cloudbeaver/core-root';
+import { executorHandlerFilter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
+import {
+  AsyncTask,
+  AsyncTaskInfoService,
+  ClientEventId,
+  ServerEventId,
+  taskEventAdmissionContext,
+  type IBaseAsyncTaskEvent,
+} from '@cloudbeaver/core-root';
 import { AsyncTaskInfoEventHandler } from '@cloudbeaver/core-root/AsyncTask/AsyncTaskInfoEventHandler.js';
 import type { WsSessionTaskConfirmationEvent, WsSessionTaskConfirmationRequestEvent } from '@cloudbeaver/core-sdk';
 
 @injectable(() => [AsyncTaskInfoService, CommonDialogService, AsyncTaskInfoEventHandler])
 export class AsyncTaskConfirmationBootstrap extends Bootstrap {
   private pendingConfirmations: Map<string, Promise<DialogResult<ConfirmationDialogResult>>> = new Map();
+  private readonly confirmationHandler = executorHandlerFilter<IBaseAsyncTaskEvent>(
+    event => event.id === ServerEventId.CbSessionTaskConfirmationRequest,
+    (event, context) => this.handleEvent(event, context),
+  );
   constructor(
     private readonly asyncTaskInfoService: AsyncTaskInfoService,
     private readonly commonDialogService: CommonDialogService,
@@ -23,15 +34,18 @@ export class AsyncTaskConfirmationBootstrap extends Bootstrap {
   ) {
     super();
     this.pendingConfirmations = new Map();
-    this.handleEvent = this.handleEvent.bind(this);
     this.handleTaskUpdated = this.handleTaskUpdated.bind(this);
     this.asyncTaskInfoService.onTaskUpdated.addHandler(this.handleTaskUpdated);
-    asyncTaskInfoService.onExecuteEvent.addHandler(
-      executorHandlerFilter(event => event.id === ServerEventId.CbSessionTaskConfirmationRequest, this.handleEvent),
-    );
+    asyncTaskInfoService.onExecuteEvent.addHandler(this.confirmationHandler);
   }
 
-  private async handleEvent(event: IBaseAsyncTaskEvent) {
+  private async handleEvent(event: IBaseAsyncTaskEvent, context: IExecutionContextProvider<IBaseAsyncTaskEvent>) {
+    const admission = context.getContext(taskEventAdmissionContext);
+
+    if (!admission?.isCurrent()) {
+      return;
+    }
+
     const confirmationEvent = event as WsSessionTaskConfirmationRequestEvent;
     const dialogPromise = this.commonDialogService.open(ConfirmationDialog, {
       title: confirmationEvent.title,
@@ -41,25 +55,38 @@ export class AsyncTaskConfirmationBootstrap extends Bootstrap {
       showSkipConfirmations: true,
     });
 
-    this.pendingConfirmations.set(confirmationEvent.taskId, dialogPromise);
+    this.pendingConfirmations.set(admission.task.id, dialogPromise);
+    const reject = () => this.commonDialogService.rejectDialog(dialogPromise);
+    admission.signal.addEventListener('abort', reject, { once: true });
 
     try {
+      if (!admission.isCurrent()) {
+        reject();
+      }
+
       const { status, result } = await dialogPromise;
 
-      this.asyncTaskInfoEventHandler.emit<WsSessionTaskConfirmationEvent>({
-        id: ClientEventId.CbClientSessionTaskConfirmation,
-        taskId: confirmationEvent.taskId,
-        confirmed: status === DialogueStateResult.Resolved,
-        skipConfirmations: result?.skipConfirmations || false,
-      });
+      this.asyncTaskInfoEventHandler.emitReply<WsSessionTaskConfirmationEvent>(
+        {
+          id: ClientEventId.CbClientSessionTaskConfirmation,
+          taskId: confirmationEvent.taskId,
+          confirmed: status === DialogueStateResult.Resolved,
+          skipConfirmations: result?.skipConfirmations || false,
+        },
+        admission.isCurrent,
+      );
     } finally {
-      this.pendingConfirmations.delete(confirmationEvent.taskId);
+      admission.signal.removeEventListener('abort', reject);
+
+      if (this.pendingConfirmations.get(admission.task.id) === dialogPromise) {
+        this.pendingConfirmations.delete(admission.task.id);
+      }
     }
   }
 
   private handleTaskUpdated(task: AsyncTask) {
     if (!task.info?.running && task.info?.id) {
-      const confirmationPromise = this.pendingConfirmations.get(task.info.id);
+      const confirmationPromise = this.pendingConfirmations.get(task.id);
 
       if (!confirmationPromise) {
         return;
@@ -71,6 +98,6 @@ export class AsyncTaskConfirmationBootstrap extends Bootstrap {
 
   protected override dispose(): Promise<void> | void {
     this.asyncTaskInfoService.onTaskUpdated.removeHandler(this.handleTaskUpdated);
-    this.asyncTaskInfoService.onExecuteEvent.removeHandler(this.handleEvent);
+    this.asyncTaskInfoService.onExecuteEvent.removeHandler(this.confirmationHandler);
   }
 }

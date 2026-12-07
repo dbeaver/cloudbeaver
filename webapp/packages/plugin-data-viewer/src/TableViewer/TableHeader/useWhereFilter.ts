@@ -22,7 +22,6 @@ interface IState {
   readonly supported: boolean;
   readonly filter: string;
   readonly constraints: DatabaseDataConstraintAction | null;
-  readonly disabled: boolean;
   readonly applicableFilter: boolean;
   set: (value: string) => void;
   apply: () => Promise<void>;
@@ -56,10 +55,6 @@ export function useWhereFilter(model: IDatabaseDataModel, resultIndex: number): 
 
         return model.source.tryGetAction(this.resultIndex, IDatabaseDataConstraintAction, DatabaseDataConstraintAction) ?? null;
       },
-      get disabled() {
-        const supported = this.constraints?.supported ?? false;
-        return !supported || this.model.isLoading() || this.model.isDisabled(resultIndex);
-      },
       get applicableFilter() {
         const source = this.model.source;
 
@@ -90,7 +85,6 @@ export function useWhereFilter(model: IDatabaseDataModel, resultIndex: number): 
       resultIndex: observable.ref,
       filter: computed,
       constraints: computed,
-      disabled: computed,
       applicableFilter: computed,
       set: action.bound,
       apply: action.bound,

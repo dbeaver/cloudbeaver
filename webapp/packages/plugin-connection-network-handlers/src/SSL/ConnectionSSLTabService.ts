@@ -7,12 +7,12 @@
  */
 import React from 'react';
 
-import { DBDriverResource } from '@cloudbeaver/core-connections';
-import { NetworkHandlerResource } from '@cloudbeaver/plugin-network-handlers';
+import { DriverCatalogBootstrap, driverCatalogLoader } from '@cloudbeaver/core-connections';
+import { NetworkHandlerCatalogAccess } from '@cloudbeaver/plugin-network-handlers';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import type { TabContainerTabComponent } from '@cloudbeaver/core-ui';
 import { getSSLDriverHandler } from './getSSLDriverHandler.js';
-import { ConnectionFormService, getConnectionFormOptionsPart } from '@cloudbeaver/plugin-connections';
-import { CachedMapAllKey, getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
+import { ConnectionFormService, getConnectionFormOptionsPart, type IConnectionFormProps } from '@cloudbeaver/plugin-connections';
 
 const SSLTab = React.lazy(async () => {
   const { SSLTab } = await import('./SSLTab.js');
@@ -24,32 +24,37 @@ const SSLPanel = React.lazy(async () => {
   return { default: SSLPanel };
 });
 
-@injectable(() => [DBDriverResource, NetworkHandlerResource, ConnectionFormService])
+@injectable(() => [DriverCatalogBootstrap, NetworkHandlerCatalogAccess, ConnectionFormService])
 export class ConnectionSSLTabService extends Bootstrap {
   constructor(
-    private readonly dbDriverResource: DBDriverResource,
-    private readonly networkHandlerResource: NetworkHandlerResource,
+    private readonly driverCatalogBootstrap: DriverCatalogBootstrap,
+    private readonly networkHandlerCatalog: NetworkHandlerCatalogAccess,
     private readonly connectionFormService: ConnectionFormService,
   ) {
     super();
   }
 
   override register(): void {
+    this.registerWithPanel(SSLPanel);
+  }
+
+  registerWithPanel(panel: TabContainerTabComponent<IConnectionFormProps>): void {
     this.connectionFormService.parts.add({
       key: 'ssl',
       order: 4,
       tab: () => SSLTab,
-      panel: () => SSLPanel,
-      getLoader: () => [
-        getCachedMapResourceLoaderState(this.dbDriverResource, () => CachedMapAllKey),
-        getCachedMapResourceLoaderState(this.networkHandlerResource, () => CachedMapAllKey),
-      ],
+      panel: () => panel,
+      getLoader: (_, props) => {
+        const optionsPart = props?.formState ? getConnectionFormOptionsPart(props.formState) : null;
+
+        return [driverCatalogLoader(this.driverCatalogBootstrap, () => optionsPart?.state.driverId), this.networkHandlerCatalog.loader];
+      },
       isHidden: (_, props) => {
         const optionsPart = props?.formState ? getConnectionFormOptionsPart(props.formState) : null;
 
         if (optionsPart?.state.driverId) {
-          const driver = this.dbDriverResource.get(optionsPart.state.driverId);
-          const handler = getSSLDriverHandler(this.networkHandlerResource.values, driver?.applicableNetworkHandlers ?? []);
+          const driver = this.driverCatalogBootstrap.query({ driverId: optionsPart.state.driverId })?.drivers[0];
+          const handler = getSSLDriverHandler(this.networkHandlerCatalog.values, driver?.applicableNetworkHandlers ?? []);
 
           return !handler;
         }

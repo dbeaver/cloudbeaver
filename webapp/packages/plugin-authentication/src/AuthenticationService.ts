@@ -13,7 +13,7 @@ import {
   AUTH_PROVIDER_LOCAL_ID,
   AuthProviderContext,
   AuthProviderService,
-  AuthProvidersResource,
+  PublicAuthProviderAccess,
   type RequestedProvider,
   UserInfoResource,
   type UserLogoutInfo,
@@ -22,7 +22,6 @@ import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { Executor, ExecutorInterrupter, type IExecutionContextProvider, type IExecutorHandler } from '@cloudbeaver/core-executor';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import { type ISessionAction, ServerConfigResource, sessionActionContext, SessionActionService, SessionDataResource } from '@cloudbeaver/core-root';
 import { ScreenService, WindowsService } from '@cloudbeaver/core-routing';
 import { NavigationService } from '@cloudbeaver/core-ui';
@@ -42,7 +41,7 @@ export type AuthEventType = 'before' | 'after';
   NotificationService,
   AdministrationScreenService,
   AuthProviderService,
-  AuthProvidersResource,
+  PublicAuthProviderAccess,
   SessionDataResource,
   ServerConfigResource,
   WindowsService,
@@ -66,7 +65,7 @@ export class AuthenticationService extends Bootstrap {
     private readonly notificationService: NotificationService,
     private readonly administrationScreenService: AdministrationScreenService,
     private readonly authProviderService: AuthProviderService,
-    private readonly authProvidersResource: AuthProvidersResource,
+    private readonly authProviders: PublicAuthProviderAccess,
     private readonly sessionDataResource: SessionDataResource,
     private readonly serverConfigResource: ServerConfigResource,
     private readonly windowsService: WindowsService,
@@ -149,6 +148,10 @@ export class AuthenticationService extends Bootstrap {
   }
 
   private async auth(persistent: boolean, options: IAuthOptions) {
+    if (!this.screenService.routerService.active) {
+      return;
+    }
+
     if (this.authPromise) {
       await this.waitAuth();
       return;
@@ -156,16 +159,20 @@ export class AuthenticationService extends Bootstrap {
 
     const contexts = await this.onLogin.execute('before');
 
-    if (ExecutorInterrupter.isInterrupted(contexts)) {
+    if (!this.screenService.routerService.active || ExecutorInterrupter.isInterrupted(contexts)) {
       return;
     }
 
     options = observable(options);
 
     if (this.serverConfigResource.redirectOnFederatedAuth) {
-      await this.authProvidersResource.load(CachedMapAllKey);
+      const rows = await this.authProviders.read();
 
-      const providers = this.authProvidersResource.getEnabledProviders();
+      if (!this.screenService.routerService.active) {
+        return;
+      }
+
+      const providers = this.authProviders.enabledIds.flatMap(id => rows.filter(provider => provider.id === id));
 
       if (providers.length === 1) {
         const configurableProvider = providers.find(provider => provider.configurable);
@@ -187,7 +194,7 @@ export class AuthenticationService extends Bootstrap {
     this.authPromise = this.authDialogService
       .showLoginForm(persistent, options)
       .then(async ({ status }) => {
-        if (status === DialogueStateResult.Rejected) {
+        if (!this.screenService.routerService.active || status === DialogueStateResult.Rejected) {
           return status;
         }
 
@@ -205,9 +212,19 @@ export class AuthenticationService extends Bootstrap {
   private async requireAuthentication() {
     await this.waitAuth();
 
+    if (!this.screenService.routerService.active) {
+      return;
+    }
+
     const authNeeded = await this.appAuthService.isAuthNeeded();
 
-    if (!authNeeded) {
+    if (!authNeeded || !this.screenService.routerService.active) {
+      return;
+    }
+
+    const config = await this.serverConfigResource.load();
+
+    if (config.configurationMode || !this.screenService.routerService.active) {
       return;
     }
 
@@ -268,10 +285,10 @@ export class AuthenticationService extends Bootstrap {
       return;
     }
 
-    await this.authProvidersResource.load();
+    await this.authProviders.read();
     await this.userInfoResource.load();
 
-    if (!this.authProvidersResource.has(data.providerId)) {
+    if (!this.authProviders.snapshot.rows.some(provider => provider.id === data.providerId)) {
       return;
     }
 

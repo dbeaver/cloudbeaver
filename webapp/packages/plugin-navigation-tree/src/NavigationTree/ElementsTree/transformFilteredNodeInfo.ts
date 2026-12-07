@@ -5,13 +5,13 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import type { NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
+import type { NavNode } from '@cloudbeaver/core-navigation-tree';
 
 import type { IElementsTreeCustomNodeInfo } from './useElementsTree.js';
 
-export function transformFilteredNodeInfo(navNodeInfoResource: NavNodeInfoResource): IElementsTreeCustomNodeInfo {
+export function transformFilteredNodeInfo(getNode: (id: string) => NavNode | undefined): IElementsTreeCustomNodeInfo {
   return function transformFilteredNodeInfo(nodeId, info) {
-    const node = navNodeInfoResource.get(nodeId);
+    const node = getNode(nodeId);
 
     if (node?.filtered) {
       return {

@@ -7,22 +7,28 @@
  */
 import { action, makeObservable, runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
-import { ExecutorInterrupter, type IAsyncContextLoader, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
+import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import {
+  ExecutorInterrupter,
+  type IAsyncContextLoader,
+  type IExecutionContextProvider,
+  type IExecutorHandler,
+  type IExecutorHandlersCollection,
+} from '@cloudbeaver/core-executor';
 import {
   type INodeNavigationData,
-  NavNodeInfoResource,
   NavNodeManagerService,
   NavTreeResource,
   NODE_DATASOURCES_SEGMENT,
   NodeManagerUtils,
+  verifiedNavigationListingContext,
 } from '@cloudbeaver/core-navigation-tree';
 import { getProjectNodeId } from '@cloudbeaver/core-projects';
 import { isResourceAlias, type ResourceKey, resourceKeyList, type ResourceKeySimple, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { ServerEventId } from '@cloudbeaver/core-root';
 import {
   ConnectionInfoResource,
-  ContainerResource,
+  connectionCreateReceipt,
   ConnectionsManagerService,
   type Connection,
   ConnectionInfoActiveProjectKey,
@@ -38,75 +44,92 @@ import { getPathParent, getPathParts } from '@cloudbeaver/core-utils';
 @injectable(() => [
   ConnectionInfoResource,
   NavTreeResource,
-  ContainerResource,
-  NavNodeInfoResource,
   NavNodeManagerService,
   NavigationTreeService,
   ConnectionsManagerService,
   ConnectionFolderEventHandler,
 ])
-export class ConnectionNavNodeService {
+export class ConnectionNavNodeService extends Bootstrap {
+  private readonly attachHandlers: (current: () => boolean, retain: (release: () => void) => void) => void;
+  private releases?: Array<() => void>;
+
   constructor(
     private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly navTreeResource: NavTreeResource,
-    private readonly containerResource: ContainerResource,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
-    private readonly navNodeManagerService: NavNodeManagerService,
+    navNodeManagerService: NavNodeManagerService,
     private readonly navigationTreeService: NavigationTreeService,
     private readonly connectionsManagerService: ConnectionsManagerService,
     private readonly connectionFolderEventHandler: ConnectionFolderEventHandler,
   ) {
+    super();
     makeObservable<this, 'connectionUpdateHandler' | 'connectionRemoveHandler' | 'connectionCreateHandler'>(this, {
       connectionUpdateHandler: action.bound,
       connectionRemoveHandler: action.bound,
       connectionCreateHandler: action.bound,
     });
 
-    this.connectionInfoResource.onDataOutdated.addHandler(this.connectionUpdateHandler); // duplicates onItemAdd in some cases
-    this.connectionInfoResource.onItemUpdate.addHandler(this.connectionUpdateHandler);
-    this.connectionInfoResource.onItemDelete.addHandler(this.connectionRemoveHandler);
-    this.connectionInfoResource.onConnectionCreate.addHandler(this.connectionCreateHandler);
-    this.navNodeInfoResource.onDataOutdated.addHandler(this.navNodeOutdateHandler.bind(this));
+    const attachOutdated = captureHandlerSlot(connectionInfoResource.onDataOutdated);
+    const attachUpdate = captureHandlerSlot(connectionInfoResource.onItemUpdate);
+    const attachRemove = captureHandlerSlot(connectionInfoResource.onItemDelete);
+    const attachCreate = captureHandlerSlot(connectionInfoResource.onConnectionCreate);
+    const attachPreload = captureHandlerSlot(navTreeResource.beforeLoad);
+    const attachNavigate = captureHandlerSlot(navNodeManagerService.navigator);
 
-    this.navTreeResource.before(this.preloadConnectionInfo.bind(this));
+    this.attachHandlers = (current, retain) => {
+      retain(attachOutdated(key => current() && this.connectionUpdateHandler(key)));
+      retain(attachUpdate(key => current() && this.connectionUpdateHandler(key)));
+      retain(attachRemove(key => current() && this.connectionRemoveHandler(key)));
+      retain(attachCreate((connection, context) => this.connectionCreateHandler(connection, context, current)));
+      retain(attachPreload((key, context) => this.preloadConnectionInfo(key, context, current)));
+      retain(attachNavigate((data, context) => this.navigateHandler(data, context, current)));
+    };
+  }
 
-    this.navNodeManagerService.navigator.addHandler(this.navigateHandler.bind(this));
+  override register(): void {
+    if (this.releases) {
+      return;
+    }
 
-    this.connectionInfoResource.connect(this.navTreeResource);
+    const releases: Array<() => void> = [];
+    this.releases = releases;
+    const current = () => this.releases === releases;
+    this.attachHandlers(current, release => releases.push(release));
+    const onFolderEvent = (id: ServerEventId, handler: (data: IConnectionFolderEvent) => void) => {
+      releases.push(
+        this.connectionFolderEventHandler.onEvent<IConnectionFolderEvent>(id, data => {
+          if (current()) {
+            handler(data);
+          }
+        }),
+      );
+    };
 
-    this.connectionFolderEventHandler.onEvent<IConnectionFolderEvent>(
-      ServerEventId.CbDatasourceFolderCreated,
-      data => {
-        const parents = data.nodePaths.map(nodeId => this.resolveParent(nodeId));
+    onFolderEvent(ServerEventId.CbDatasourceFolderCreated, data => {
+      const parents = data.nodePaths.map(nodeId => this.resolveParent(nodeId));
+      this.navTreeResource.markOutdated(resourceKeyList(parents));
+    });
 
-        this.navTreeResource.markOutdated(resourceKeyList(parents));
-      },
-      undefined,
-      this.navTreeResource,
-    );
+    onFolderEvent(ServerEventId.CbDatasourceFolderDeleted, data => {
+      const parents = data.nodePaths.map(nodeId => this.resolveParent(nodeId));
 
-    this.connectionFolderEventHandler.onEvent<IConnectionFolderEvent>(
-      ServerEventId.CbDatasourceFolderDeleted,
-      data => {
-        const parents = data.nodePaths.map(nodeId => this.resolveParent(nodeId));
+      this.navTreeResource.deleteInNode(
+        resourceKeyList(parents),
+        data.nodePaths.map(value => [value]),
+      );
+    });
 
-        this.navTreeResource.deleteInNode(
-          resourceKeyList(parents),
-          data.nodePaths.map(value => [value]),
-        );
-      },
-      undefined,
-      this.navTreeResource,
-    );
+    onFolderEvent(ServerEventId.CbDatasourceFolderUpdated, data => {
+      this.navTreeResource.markOutdated(resourceKeyList(data.nodePaths));
+    });
+  }
 
-    this.connectionFolderEventHandler.onEvent<IConnectionFolderEvent>(
-      ServerEventId.CbDatasourceFolderUpdated,
-      data => {
-        this.navTreeResource.markOutdated(resourceKeyList(data.nodePaths));
-      },
-      undefined,
-      this.navTreeResource,
-    );
+  protected override dispose(): void {
+    const releases = this.releases;
+    this.releases = undefined;
+
+    for (const release of releases?.reverse() ?? []) {
+      release();
+    }
   }
 
   navigationNavNodeConnectionContext: IAsyncContextLoader<Connection | undefined, INodeNavigationData> = async (context, { nodeId }) => {
@@ -116,7 +139,22 @@ export class ConnectionNavNodeService {
     return connection;
   };
 
-  private async preloadConnectionInfo(key: ResourceKey<string>, context: IExecutionContextProvider<ResourceKey<string>>) {
+  private async preloadConnectionInfo(
+    key: ResourceKey<string>,
+    context: IExecutionContextProvider<ResourceKey<string>>,
+    current: () => boolean,
+  ): Promise<void> {
+    if (!current()) {
+      ExecutorInterrupter.interrupt(context);
+      return;
+    }
+
+    const partition = context.getContext(verifiedNavigationListingContext)?.partition;
+
+    if (partition && partition.projectId !== null && partition.connectionId !== null) {
+      return;
+    }
+
     if (isResourceAlias(key)) {
       return;
     }
@@ -125,7 +163,9 @@ export class ConnectionNavNodeService {
       return;
     }
 
-    await this.connectionInfoResource.load(ConnectionInfoActiveProjectKey);
+    if (!(await loadWhileRegistered(() => this.connectionInfoResource.load(ConnectionInfoActiveProjectKey), context, current))) {
+      return;
+    }
 
     const notConnected = ResourceKeyUtils.some(key, key => {
       const connection = this.connectionInfoResource.getConnectionForNode(key);
@@ -152,7 +192,7 @@ export class ConnectionNavNodeService {
           return;
         }
 
-        const node = this.navNodeInfoResource.get(connectionInfo.nodePath);
+        const node = this.navTreeResource.getNode(connectionInfo.nodePath);
         const parentId = getConnectionParentId(connectionInfo.projectId, connectionInfo.folder); // new parent
 
         if (!connectionInfo.connected) {
@@ -197,9 +237,9 @@ export class ConnectionNavNodeService {
 
         const nodePath = connectionInfo.nodePath ?? NodeManagerUtils.connectionIdToConnectionNodeId(key.projectId, key.connectionId);
 
-        const node = this.navNodeInfoResource.get(nodePath);
+        const node = this.navTreeResource.getNode(nodePath);
         const folder = node?.parentId ?? getProjectNodeId(key.projectId);
-        const parents = this.navNodeInfoResource.getParents(folder);
+        const parents = this.navTreeResource.getNodeParents(folder);
 
         for (let i = parents.length - 1; i >= 0; i--) {
           const parent = parents[i]!;
@@ -218,103 +258,36 @@ export class ConnectionNavNodeService {
     });
   }
 
-  private async connectionCreateHandler(connection: Connection) {
-    if (!connection.nodePath) {
+  private async connectionCreateHandler(connection: Connection, context: IExecutionContextProvider<Connection>, current: () => boolean) {
+    if (!current() || !connection.nodePath) {
       return;
     }
 
-    try {
-      const parentId = getConnectionParentId(connection.projectId, connection.folder);
-
-      await this.navTreeResource.waitLoad();
-
-      if (!this.navTreeResource.has(parentId)) {
-        await this.navNodeInfoResource.loadNodeParents(parentId);
-        const parents = this.navNodeInfoResource.getParents(parentId);
-
-        // allows to preload missing folders
-        const loadingPath = [...parents, parentId];
-
-        for (let i = 0; i < loadingPath.length - 1; i++) {
-          const parent = loadingPath[i]!;
-          const nextParent = loadingPath[i + 1]!;
-          const children = this.navTreeResource.get(parent) ?? [];
-
-          if (!children.includes(nextParent)) {
-            this.navTreeResource.markOutdated(parent);
-            break;
-          }
-        }
-
-        const preloaded = await this.navTreeResource.preloadNodeParents(parents, parentId);
-
-        if (!preloaded) {
-          return;
-        }
-      }
-
-      let children = this.navTreeResource.get(parentId);
-
-      if (!children || children.includes(connection.nodePath)) {
-        return;
-      }
-
-      const connectionNode = await this.navNodeInfoResource.load(connection.nodePath);
-      await this.navTreeResource.waitLoad();
-
-      this.navNodeInfoResource.setParent(connection.nodePath, parentId);
-
-      children = this.navTreeResource.get(parentId);
-
-      if (!children || children.includes(connection.nodePath)) {
-        return; // double check
-      }
-
-      let insertIndex = 0;
-
-      const nodes = this.navNodeInfoResource.get(resourceKeyList(children));
-
-      for (const node of nodes) {
-        if (!node?.folder && node?.name?.localeCompare(connectionNode.name!) === 1) {
-          break;
-        }
-
-        insertIndex++;
-      }
-
-      this.navTreeResource.insertToNode(parentId, insertIndex, connection.nodePath);
-    } finally {
-      await this.navNodeInfoResource.loadNodeParents(connection.nodePath);
-      await this.navigationTreeService.showNode(connection.nodePath);
-    }
+    const receipt = context.getContext(connectionCreateReceipt);
+    await this.navigationTreeService.showCreatedNode(connection.nodePath, {
+      current: () => current() && (receipt?.current() ?? true),
+      track: receipt?.track,
+    });
   }
 
-  private async navigateHandler({ nodeId }: INodeNavigationData, contexts: IExecutionContextProvider<INodeNavigationData>): Promise<void> {
-    let connection: Connection | undefined | null = await contexts.getContext(this.navigationNavNodeConnectionContext);
+  private async navigateHandler(
+    { nodeId }: INodeNavigationData,
+    contexts: IExecutionContextProvider<INodeNavigationData>,
+    current: () => boolean,
+  ): Promise<void> {
+    const connection = await loadWhileRegistered(() => contexts.getContext(this.navigationNavNodeConnectionContext), contexts, current);
 
     if (NodeManagerUtils.isDatabaseObject(nodeId) && connection) {
-      connection = await this.connectionsManagerService.requireConnection(createConnectionParam(connection));
+      const admitted = await loadWhileRegistered(
+        () => this.connectionsManagerService.requireConnection(createConnectionParam(connection)),
+        contexts,
+        current,
+      );
 
-      if (!connection?.connected) {
+      if (current() && !admitted?.connected) {
         ExecutorInterrupter.interrupt(contexts);
       }
     }
-  }
-
-  private navNodeOutdateHandler(key: ResourceKey<string>) {
-    const outdateKeys = this.containerResource.entries
-      .filter(([_, value]) =>
-        ResourceKeyUtils.some(
-          key,
-          key =>
-            value.parentNode?.uri === key ||
-            value.catalogList.some(catalog => catalog.catalog?.uri === key || catalog.schemaList.some(schema => schema?.uri === key)) ||
-            value.schemaList.some(schema => schema?.uri === key),
-        ),
-      )
-      .map(([key]) => key);
-
-    this.containerResource.markOutdated(resourceKeyList(outdateKeys));
   }
 
   private resolveParent(nodeId: string): string {
@@ -327,4 +300,50 @@ export class ConnectionNavNodeService {
 
     return parent;
   }
+}
+
+function captureHandlerSlot<T>(executor: IExecutorHandlersCollection<T>): (handler: IExecutorHandler<T>) => () => void {
+  const earlier = new Set(executor.handlers);
+
+  return handler => {
+    runInAction(() => {
+      const index = executor.handlers.findIndex(existing => !earlier.has(existing));
+      executor.addHandler(handler);
+
+      if (index !== -1) {
+        const appended = executor.handlers.indexOf(handler);
+
+        if (appended > index) {
+          executor.handlers.splice(appended, 1);
+          executor.handlers.splice(index, 0, handler);
+        }
+      }
+    });
+
+    return () => executor.removeHandler(handler);
+  };
+}
+
+async function loadWhileRegistered<A, T>(
+  load: () => Promise<A>,
+  context: IExecutionContextProvider<T>,
+  current: () => boolean,
+): Promise<A | undefined> {
+  if (current()) {
+    try {
+      const result = await load();
+
+      if (current()) {
+        return result;
+      }
+    } catch (error) {
+      if (current()) {
+        throw error;
+      }
+    }
+  }
+
+  ExecutorInterrupter.interrupt(context);
+
+  return undefined;
 }

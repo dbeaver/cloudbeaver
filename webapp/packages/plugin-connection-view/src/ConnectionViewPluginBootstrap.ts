@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { DATA_CONTEXT_CONNECTION, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
+import { ConnectionNavigatorSettings, DATA_CONTEXT_CONNECTION, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { ACTION_OPEN, ActionService, menuItemsPlaceAfter, MenuSeparatorItem, MenuService } from '@cloudbeaver/core-view';
@@ -18,7 +18,6 @@ import {
   PermissionsService,
   type NavigatorViewSettings,
 } from '@cloudbeaver/core-root';
-import { getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
 import { ProjectInfoResource } from '@cloudbeaver/core-projects';
 import { ConnectionFormService, PluginConnectionsSettingsService } from '@cloudbeaver/plugin-connections';
 
@@ -28,7 +27,6 @@ import { ACTION_CONNECTION_VIEW_SYSTEM_OBJECTS } from './Actions/ACTION_CONNECTI
 import { MENU_CONNECTION_VIEW } from './MENU_CONNECTION_VIEW.js';
 import { ACTION_CONNECTION_VIEW_RESET } from './Actions/ACTION_CONNECTION_VIEW_RESET.js';
 import { ConnectionViewService } from './ConnectionViewService.js';
-import { ConnectionViewResource } from './ConnectionViewResource.js';
 
 const ConnectionViewForm = importLazyComponent(() => import('./ConnectionViewForm.js').then(m => m.ConnectionViewForm));
 
@@ -40,7 +38,7 @@ const ConnectionViewForm = importLazyComponent(() => import('./ConnectionViewFor
   ConnectionFormService,
   ProjectInfoResource,
   ConnectionViewService,
-  ConnectionViewResource,
+  ConnectionNavigatorSettings,
 ])
 export class ConnectionViewPluginBootstrap extends Bootstrap {
   constructor(
@@ -51,7 +49,7 @@ export class ConnectionViewPluginBootstrap extends Bootstrap {
     private readonly connectionFormService: ConnectionFormService,
     private readonly projectInfoResource: ProjectInfoResource,
     private readonly connectionViewService: ConnectionViewService,
-    private readonly connectionViewResource: ConnectionViewResource,
+    private readonly connectionNavigatorSettings: ConnectionNavigatorSettings,
   ) {
     super();
   }
@@ -95,7 +93,7 @@ export class ConnectionViewPluginBootstrap extends Bootstrap {
       isActionApplicable: (context, action) => {
         if (action === ACTION_CONNECTION_VIEW_RESET) {
           const connectionKey = context.get(DATA_CONTEXT_CONNECTION)!;
-          const settings = this.connectionViewResource.get(connectionKey);
+          const settings = this.connectionNavigatorSettings.get(connectionKey);
 
           if (settings) {
             const isShared = this.projectInfoResource.isProjectShared(settings.projectId);
@@ -107,7 +105,7 @@ export class ConnectionViewPluginBootstrap extends Bootstrap {
       },
       isChecked: (context, action) => {
         const connectionKey = context.get(DATA_CONTEXT_CONNECTION)!;
-        const settings = this.connectionViewResource.get(connectionKey);
+        const settings = this.connectionNavigatorSettings.get(connectionKey);
 
         if (!settings) {
           return false;
@@ -129,7 +127,6 @@ export class ConnectionViewPluginBootstrap extends Bootstrap {
       },
       handler: async (context, action) => {
         const connectionKey = context.get(DATA_CONTEXT_CONNECTION)!;
-        const settings = await this.connectionViewResource.load(connectionKey);
 
         switch (action) {
           case ACTION_CONNECTION_VIEW_SIMPLE: {
@@ -141,12 +138,7 @@ export class ConnectionViewPluginBootstrap extends Bootstrap {
             break;
           }
           case ACTION_CONNECTION_VIEW_SYSTEM_OBJECTS: {
-            const currentSettings = settings.navigatorSettings;
-
-            await this.changeConnectionView(connectionKey, {
-              ...currentSettings,
-              showSystemObjects: !currentSettings.showSystemObjects,
-            });
+            await this.connectionViewService.toggleSystemObjects(connectionKey);
 
             break;
           }
@@ -158,7 +150,7 @@ export class ConnectionViewPluginBootstrap extends Bootstrap {
       },
       getLoader: context => {
         const connectionKey = context.get(DATA_CONTEXT_CONNECTION)!;
-        return getCachedMapResourceLoaderState(this.connectionViewResource, () => connectionKey, undefined, true);
+        return this.connectionNavigatorSettings.loader(connectionKey);
       },
     });
 

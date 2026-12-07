@@ -8,7 +8,7 @@
 
 import { createDataContext, DATA_CONTEXT_DI_PROVIDER } from '@cloudbeaver/core-data-context';
 import type { IFormState } from '@cloudbeaver/core-ui';
-import { AiEnginesResource } from '@cloudbeaver/plugin-ai';
+import { AIEngineCatalogAccess } from '@cloudbeaver/plugin-ai';
 
 import { AIProfilesResource } from '../AIProfilesResource.js';
 import { AIProfileCredentialsFormPart } from './AIProfileCredentialsFormPart.js';
@@ -19,6 +19,6 @@ const DATA_CONTEXT_AI_PROFILE_CREDENTIALS_FORM_PART = createDataContext<AIProfil
 export function getAIProfileCredentialsFormPart(formState: IFormState<IAIProfileCredentialsFormState>): AIProfileCredentialsFormPart {
   return formState.getPart(DATA_CONTEXT_AI_PROFILE_CREDENTIALS_FORM_PART, context => {
     const di = context.get(DATA_CONTEXT_DI_PROVIDER)!;
-    return new AIProfileCredentialsFormPart(formState, di.getService(AIProfilesResource), di.getService(AiEnginesResource));
+    return new AIProfileCredentialsFormPart(formState, di.getService(AIProfilesResource), di.getService(AIEngineCatalogAccess));
   });
 }

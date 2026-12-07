@@ -19,6 +19,7 @@ import {
   type IGridColumnKey,
   IS_NOT_NULL_ID,
   IS_NULL_ID,
+  isDatabaseMenuLoading,
   isFilterConstraint,
   isResultSetDataSource,
   nullOperationsFilter,
@@ -415,10 +416,14 @@ export class DataGridContextMenuFilterService {
             },
             {
               onSelect: async () => {
+                if (model.isLoading()) {
+                  return;
+                }
+
                 await this.clipboardService.read();
               },
             },
-            { isDisabled: () => model.isLoading() },
+            { isDisabled: () => isDatabaseMenuLoading(context, model) },
           );
 
           result.push(permission);
@@ -450,7 +455,7 @@ export class DataGridContextMenuFilterService {
                     );
                   },
                 },
-                { isDisabled: () => model.isLoading() },
+                { isDisabled: () => isDatabaseMenuLoading(context, model) },
               );
             });
 

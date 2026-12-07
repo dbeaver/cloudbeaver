@@ -199,7 +199,11 @@ export class ResultSetCacheAction
   }
 
   override dispose(): void {
-    this.cache.clear();
+    try {
+      this.cache.clear();
+    } finally {
+      super.dispose();
+    }
   }
 
   private serializeRowKey(key: IGridRowKey) {

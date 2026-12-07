@@ -25,7 +25,7 @@ import {
 import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult, type DialogComponent } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { AiEnginesResource } from '@cloudbeaver/plugin-ai';
+import { useAIEngineDescriptors } from '@cloudbeaver/plugin-ai';
 import type { IFormState } from '@cloudbeaver/core-ui';
 import { getFirstException } from '@cloudbeaver/core-utils';
 
@@ -49,9 +49,9 @@ export const AIProfileCredentialsDialog: DialogComponent<IAIProfileCredentialsDi
   const commonDialogService = useService(CommonDialogService);
   const { formState } = payload;
   const aiProfilesResource = useService(AIProfilesResource);
-  const aiEnginesResource = useService(AiEnginesResource);
+  const engines = useAIEngineDescriptors();
   const profile = aiProfilesResource.get(formState.state.profileId);
-  const engine = aiEnginesResource.data.find(engine => engine.id === profile?.engineId);
+  const engine = engines.find(engine => engine.id === profile?.engineId);
   const authorization = useAIProfileAuthorization(formState, payload.onSuccess);
   const error = getFirstException(formState.exception);
   const isSaving = !!formState.savingPromise;

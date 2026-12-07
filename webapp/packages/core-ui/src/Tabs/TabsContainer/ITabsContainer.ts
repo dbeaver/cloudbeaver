@@ -1,12 +1,12 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import type { ILoadableState, MetadataMap, MetadataValueGetter, schema } from '@cloudbeaver/core-utils';
+import type { ILoadableState, IMetadataStore, MetadataValueGetter, schema } from '@cloudbeaver/core-utils';
 
 import type { TabProps } from '../Tab/TabProps.js';
 
@@ -52,13 +52,13 @@ export interface ITabsContainer<TProps = void, TOptions extends Record<string, a
   getTabInfo: (tabId: string) => ITabInfo<TProps, TOptions> | undefined;
   getDisplayedTabInfo: (tabId: string, props?: TProps) => ITabInfo<TProps, TOptions> | undefined;
   getTabState: <T>(
-    state: MetadataMap<string, any>,
+    state: IMetadataStore<string, any>,
     tabId: string,
     props: TProps,
     valueGetter?: MetadataValueGetter<string, T>,
     schema?: schema.ZodObject,
   ) => T;
-  setTabState: <T>(state: MetadataMap<string, any>, tabId: string, value: T) => T;
+  setTabState: <T>(state: IMetadataStore<string, any>, tabId: string, value: T) => T;
   getDisplayed: (props?: TProps) => Array<ITabInfo<TProps, TOptions>>;
   getIdList: (props?: TProps) => string[];
 }

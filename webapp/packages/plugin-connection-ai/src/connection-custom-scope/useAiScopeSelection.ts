@@ -9,7 +9,7 @@
 import { action, observable, type ObservableSet } from 'mobx';
 import { useState } from 'react';
 
-import { useObjectRef, useObservableRef } from '@cloudbeaver/core-blocks';
+import { useObservableRef } from '@cloudbeaver/core-blocks';
 import { MetadataMap } from '@cloudbeaver/core-utils';
 import type { INodeSelection, ITreeCheckboxSelection } from '@cloudbeaver/plugin-navigation-tree';
 
@@ -26,7 +26,7 @@ interface IAiScopeSelection extends ITreeCheckboxSelection {
 
 /** Selecting a container includes unloaded descendants without traversing the database. */
 export function useAiScopeSelection(options: Options): Readonly<IAiScopeSelection> {
-  const optionsRef = useObjectRef(options);
+  const optionsRef = useObservableRef(options, { getParents: observable.ref, canSelect: observable.ref });
   const [selectionState] = useState<MetadataMap<string, INodeSelection>>(
     () =>
       new MetadataMap<string, INodeSelection>(id => ({

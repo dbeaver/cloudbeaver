@@ -5,41 +5,32 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { createElement } from 'react';
+
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { ConnectionsManagerService, getFolderPath } from '@cloudbeaver/core-connections';
+import { type ConnectionsManagerService, getFolderPath } from '@cloudbeaver/core-connections';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { CommonDialogService } from '@cloudbeaver/core-dialogs';
-import { DATA_CONTEXT_NAV_NODE, isConnectionFolder, isProjectNode, NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
-import { getProjectNodeId, ProjectInfoResource } from '@cloudbeaver/core-projects';
-import { CachedMapAllKey, getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
-import { ActionService, DATA_CONTEXT_MENU, type IAction, MenuService } from '@cloudbeaver/core-view';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import type { CommonDialogService } from '@cloudbeaver/core-dialogs';
+import { DATA_CONTEXT_NAV_NODE, isConnectionFolder, isProjectNode, type NavTreeResource } from '@cloudbeaver/core-navigation-tree';
+import { getProjectNodeId, type ProjectInfoResource } from '@cloudbeaver/core-projects';
+import { type ActionService, DATA_CONTEXT_MENU, type IAction, type MenuService } from '@cloudbeaver/core-view';
 import { ACTION_TREE_CREATE_CONNECTION, MENU_CONNECTIONS, MENU_TREE_CREATE_CONNECTION } from '@cloudbeaver/plugin-connections';
 import {
   DATA_CONTEXT_ELEMENTS_TREE,
   MENU_ELEMENTS_TREE_TOOLS,
   MENU_NAVIGATION_TREE_CREATE,
-  TreeSelectionService,
+  type TreeSelectionService,
 } from '@cloudbeaver/plugin-navigation-tree';
-import { NavigationTabsService } from '@cloudbeaver/plugin-navigation-tabs';
+import type { NavigationTabsService } from '@cloudbeaver/plugin-navigation-tabs';
 
 import { ACTION_CONNECTION_CUSTOM } from './Actions/ACTION_CONNECTION_CUSTOM.js';
-import { CustomConnectionSettingsService } from './CustomConnectionSettingsService.js';
+import type { CustomConnectionSettingsService } from './CustomConnectionSettingsService.js';
+import type { IDriverSelectorDialogDependencies } from './DriverSelector/useDriverSelectorDialog.js';
 
 const DriverSelectorDialog = importLazyComponent(() => import('./DriverSelector/DriverSelectorDialog.js').then(m => m.DriverSelectorDialog));
 const WelcomeNewConnection = importLazyComponent(() => import('./WelcomeNewConnection.js').then(m => m.WelcomeNewConnection));
 
-@injectable(() => [
-  CommonDialogService,
-  ProjectInfoResource,
-  MenuService,
-  ActionService,
-  ConnectionsManagerService,
-  CustomConnectionSettingsService,
-  TreeSelectionService,
-  NavigationTabsService,
-  NavNodeInfoResource,
-])
 export class CustomConnectionPluginBootstrap extends Bootstrap {
   constructor(
     private readonly commonDialogService: CommonDialogService,
@@ -50,13 +41,21 @@ export class CustomConnectionPluginBootstrap extends Bootstrap {
     private readonly customConnectionSettingsService: CustomConnectionSettingsService,
     private readonly treeSelectionService: TreeSelectionService,
     private readonly navigationTabsService: NavigationTabsService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
+    private readonly navTreeResource: NavTreeResource,
+    private readonly resolveDriverSelectorServices: () => Omit<IDriverSelectorDialogDependencies, 'connectionsManagerService'>,
   ) {
     super();
   }
 
   override register(): void | Promise<void> {
-    this.navigationTabsService.welcomeContainer.add(WelcomeNewConnection, undefined, () => this.isConnectionFeatureDisabled(true));
+    const onOpen = () => this.openConnectionsDialog();
+
+    this.navigationTabsService.welcomeContainer.add(
+      () => createElement(WelcomeNewConnection, { onOpen }),
+      undefined,
+      () => this.isConnectionFeatureDisabled(true),
+    );
+
     this.menuService.addCreator({
       menus: [MENU_CONNECTIONS],
       getItems: (context, items) => [ACTION_CONNECTION_CUSTOM, ...items],
@@ -103,7 +102,7 @@ export class CustomConnectionPluginBootstrap extends Bootstrap {
 
         return action.info;
       },
-      getLoader: (context, action) => getCachedMapResourceLoaderState(this.projectInfoResource, () => CachedMapAllKey),
+      getLoader: () => this.projectInfoResource.directoryLoader(),
       handler: this.createConnectionHandler.bind(this),
     });
 
@@ -111,7 +110,7 @@ export class CustomConnectionPluginBootstrap extends Bootstrap {
       id: 'connection-custom',
       actions: [ACTION_CONNECTION_CUSTOM],
       isHidden: (context, action) => this.isConnectionFeatureDisabled(action === ACTION_CONNECTION_CUSTOM),
-      getLoader: (context, action) => getCachedMapResourceLoaderState(this.projectInfoResource, () => CachedMapAllKey),
+      getLoader: () => this.projectInfoResource.directoryLoader(),
       handler: this.createConnectionHandler.bind(this),
     });
   }
@@ -129,7 +128,7 @@ export class CustomConnectionPluginBootstrap extends Bootstrap {
           isConnectionFolder,
         );
 
-        const node = selectedNode?.folderId ? this.navNodeInfoResource.get(selectedNode.folderId) : undefined;
+        const node = selectedNode?.folderId ? this.navTreeResource.getNode(selectedNode.folderId) : undefined;
         const folderPath = node ? getFolderPath(node) : undefined;
         await this.openConnectionsDialog(projectId, folderPath);
         break;
@@ -156,6 +155,7 @@ export class CustomConnectionPluginBootstrap extends Bootstrap {
     await this.commonDialogService.open(DriverSelectorDialog, {
       projectId,
       folderPath,
+      dependencies: { ...this.resolveDriverSelectorServices(), connectionsManagerService: this.connectionsManagerService },
     });
   }
 }

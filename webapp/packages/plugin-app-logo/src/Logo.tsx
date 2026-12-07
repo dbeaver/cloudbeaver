@@ -7,27 +7,57 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { AppLogo, useResource } from '@cloudbeaver/core-blocks';
+import { AppLogo } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { PermissionsService, ProductInfoResource } from '@cloudbeaver/core-root';
+import { PermissionsService } from '@cloudbeaver/core-root';
+import { useProductMetadata } from '@cloudbeaver/core-root/Effect/react/useProductMetadata.js';
 import { ScreenService } from '@cloudbeaver/core-routing';
 import { useAppVersion } from '@cloudbeaver/core-version';
 import { HolidaysService } from '@cloudbeaver/plugin-holidays';
 
-export const Logo = observer(function Logo() {
-  const productInfoResource = useResource(Logo, ProductInfoResource, undefined);
-  const screenService = useService(ScreenService);
-  const permissionsService = useService(PermissionsService);
-  const { backendVersion, frontendVersion } = useAppVersion(true);
-  const { holiday } = useService(HolidaysService);
+export function createLogo({
+  useProductInfo,
+  usePermissions,
+  useScreens,
+  useVersion,
+  useHoliday = useLogoHoliday,
+  LogoView = AppLogo,
+}: {
+  useProductInfo: typeof useProductMetadata;
+  usePermissions: () => Pick<PermissionsService, 'publicDisabled'>;
+  useScreens: () => Pick<ScreenService, 'navigateToRoot'>;
+  useVersion: typeof useAppVersion;
+  useHoliday?: typeof useLogoHoliday;
+  LogoView?: typeof AppLogo;
+}): React.FC {
+  return observer(function Logo() {
+    const readProductInfo = useProductInfo();
+    const screenService = useScreens();
+    const permissionsService = usePermissions();
+    const { backendVersion, frontendVersion } = useVersion(true);
+    const holiday = useHoliday();
 
-  const isSameVersion = backendVersion === frontendVersion;
+    const isSameVersion = backendVersion === frontendVersion;
 
-  const productName = productInfoResource.data?.name || 'CloudBeaver';
-  const backendVersionTitle = `${productName} ver. ${backendVersion}`;
-  const commonVersionTitle = `${productName} ver. ${frontendVersion}(${backendVersion})`;
+    const productName = readProductInfo()?.name || 'CloudBeaver';
+    const backendVersionTitle = `${productName} ver. ${backendVersion}`;
+    const commonVersionTitle = `${productName} ver. ${frontendVersion}(${backendVersion})`;
 
-  const title = isSameVersion ? backendVersionTitle : commonVersionTitle;
+    const title = isSameVersion ? backendVersionTitle : commonVersionTitle;
 
-  return <AppLogo title={title} iconSrc={holiday?.logoSrc} onClick={permissionsService.publicDisabled ? undefined : screenService.navigateToRoot} />;
+    return (
+      <LogoView title={title} iconSrc={holiday?.logoSrc} onClick={permissionsService.publicDisabled ? undefined : screenService.navigateToRoot} />
+    );
+  });
+}
+
+function useLogoHoliday(): HolidaysService['holiday'] {
+  return useService(HolidaysService).holiday;
+}
+
+export const Logo = createLogo({
+  useProductInfo: useProductMetadata,
+  usePermissions: () => useService(PermissionsService),
+  useScreens: () => useService(ScreenService),
+  useVersion: useAppVersion,
 });

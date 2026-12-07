@@ -6,32 +6,35 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
 
 import { ConnectionInfoAiResource } from './ConnectionInfoAiResource.js';
-import { ConnectionInfoAiScopeResource } from './ConnectionInfoAiScopeResource.js';
 import { ConnectionAiSettingsService } from './connection-ai-settings/ConnectionAiSettingsService.js';
 import { ConnectionFormAiService } from './connection-ai-settings/ConnectionFormAiService.js';
 import { ConnectionAiScopeService } from './connection-custom-scope/connection-ai-settings/ConnectionAiScopeService.js';
 import { AIChatScopeService } from './connection-custom-scope/ai-chat/AIChatScopeService.js';
-import { AIChatConversationScopeResource } from './connection-custom-scope/ai-chat/AIChatConversationScopeResource.js';
+import { ConversationScope } from './connection-custom-scope/ai-chat/ConversationScope.js';
 import { LocaleService } from './LocaleService.js';
 import { PluginBootstrap } from './PluginBootstrap.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-connection-ai',
 
-  configure: serviceCollection => {
+  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
     serviceCollection
-      .addSingleton(Dependency, proxy(ConnectionInfoAiResource))
       .addSingleton(ConnectionInfoAiResource)
-      .addSingleton(ConnectionInfoAiScopeResource)
       .addSingleton(ConnectionFormAiService)
       .addSingleton(AIChatScopeService)
-      .addSingleton(AIChatConversationScopeResource)
+      .addSingleton(ConversationScope)
       .addSingleton(ConnectionAiSettingsService)
-      .addSingleton(ConnectionAiScopeService)
-      .addSingleton(Bootstrap, PluginBootstrap)
-      .addSingleton(Bootstrap, LocaleService);
+      .addSingleton(ConnectionAiScopeService);
+
+    if (registerBootstrapSlot) {
+      serviceCollection.addSingleton(PluginBootstrap).addSingleton(LocaleService);
+      registerBootstrapSlot(provider => provider.getService(PluginBootstrap));
+      registerBootstrapSlot(provider => provider.getService(LocaleService));
+    } else {
+      serviceCollection.addSingleton(Bootstrap, PluginBootstrap).addSingleton(Bootstrap, LocaleService);
+    }
   },
 });

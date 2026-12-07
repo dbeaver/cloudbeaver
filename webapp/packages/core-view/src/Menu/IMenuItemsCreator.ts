@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -9,6 +9,7 @@ import type { DataContextGetter, IDataContextProvider } from '@cloudbeaver/core-
 
 import type { IAction } from '../Action/IAction.js';
 import type { IMenu } from './IMenu.js';
+import type { IMenuObservation } from './IMenuHandler.js';
 import type { IMenuItem } from './MenuItem/IMenuItem.js';
 
 export type MenuCreatorItem = IMenuItem | IAction | IMenu;
@@ -17,6 +18,7 @@ export interface IMenuItemsCreator {
   root?: boolean;
   menus: Set<IMenu>;
   contexts: Set<DataContextGetter<any>>;
+  observation?: IMenuObservation;
   isApplicable?: (context: IDataContextProvider) => boolean;
   getItems: (context: IDataContextProvider, items: MenuCreatorItem[]) => MenuCreatorItem[];
   orderItems?: (context: IDataContextProvider, items: MenuCreatorItem[]) => MenuCreatorItem[];

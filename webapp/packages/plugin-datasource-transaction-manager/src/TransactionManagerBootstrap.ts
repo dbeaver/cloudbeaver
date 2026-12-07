@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -8,7 +8,7 @@
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
 import {
   ConnectionExecutionContext,
-  ConnectionExecutionContextResource,
+  ConnectionExecutionContexts,
   ConnectionExecutionContextService,
   ConnectionInfoResource,
   ConnectionsManagerService,
@@ -22,6 +22,8 @@ import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dial
 import { NotificationService } from '@cloudbeaver/core-events';
 import { ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { LocalizationService } from '@cloudbeaver/core-localization';
+import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
+import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import { OptionsPanelService } from '@cloudbeaver/core-ui';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 import { ActionService, MenuCustomItem, menuItemsPlaceAfter, MenuService } from '@cloudbeaver/core-view';
@@ -32,13 +34,9 @@ import { MENU_TOOLS } from '@cloudbeaver/plugin-tools-panel';
 import { ACTION_DATASOURCE_TRANSACTION_COMMIT } from './actions/ACTION_DATASOURCE_TRANSACTION_COMMIT.js';
 import { ACTION_DATASOURCE_TRANSACTION_COMMIT_MODE_TOGGLE } from './actions/ACTION_DATASOURCE_TRANSACTION_COMMIT_MODE_TOGGLE.js';
 import { ACTION_DATASOURCE_TRANSACTION_ROLLBACK } from './actions/ACTION_DATASOURCE_TRANSACTION_ROLLBACK.js';
-import { createTransactionInfoParam } from './TransactionLog/TRANSACTION_INFO_PARAM_SCHEMA.js';
-import { TransactionLogCountResource } from './TransactionLog/TransactionLogCountResource.js';
+import { observeTransactionMenuInputs } from './observeTransactionMenuInputs.js';
+import { sessionTransactionCounts } from './TransactionLog/SessionTransactionCounts.js';
 import { TransactionManagerSettingsService } from './TransactionManagerSettingsService.js';
-
-const TransactionInfoAction = importLazyComponent(() =>
-  import('./TransactionLog/TransactionInfoAction.js').then(module => module.TransactionInfoAction),
-);
 
 const TransactionLogDialog = importLazyComponent(() =>
   import('./TransactionLog/TransactionLogDialog.js').then(module => module.TransactionLogDialog),
@@ -49,7 +47,7 @@ const TransactionLogDialog = importLazyComponent(() =>
   ActionService,
   ConnectionSchemaManagerService,
   ConnectionExecutionContextService,
-  ConnectionExecutionContextResource,
+  ConnectionExecutionContexts,
   ConnectionInfoResource,
   ConnectionsManagerService,
   OptionsPanelService,
@@ -57,7 +55,7 @@ const TransactionLogDialog = importLazyComponent(() =>
   CommonDialogService,
   LocalizationService,
   TransactionManagerSettingsService,
-  TransactionLogCountResource,
+  EffectCompatibilityBootstrap,
 ])
 export class TransactionManagerBootstrap extends Bootstrap {
   constructor(
@@ -65,7 +63,7 @@ export class TransactionManagerBootstrap extends Bootstrap {
     private readonly actionService: ActionService,
     private readonly connectionSchemaManagerService: ConnectionSchemaManagerService,
     private readonly connectionExecutionContextService: ConnectionExecutionContextService,
-    private readonly connectionExecutionContextResource: ConnectionExecutionContextResource,
+    private readonly connectionExecutionContexts: ConnectionExecutionContexts,
     private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly connectionsManagerService: ConnectionsManagerService,
     private readonly optionsPanelService: OptionsPanelService,
@@ -73,13 +71,25 @@ export class TransactionManagerBootstrap extends Bootstrap {
     private readonly commonDialogService: CommonDialogService,
     private readonly localizationService: LocalizationService,
     private readonly transactionManagerSettingsService: TransactionManagerSettingsService,
-    private readonly transactionLogCountResource: TransactionLogCountResource,
+    private readonly effects: EffectCompatibilityBootstrap,
   ) {
     super();
   }
 
-  override register() {
+  override register(): void {
     this.connectionsManagerService.onDisconnect.addHandler(this.disconnectHandler.bind(this));
+
+    const readTransaction = (session: EffectSession) =>
+      session.active && this.connectionExecutionContexts.current === session ? this.getContextTransaction() : undefined;
+
+    const TransactionInfoAction = importLazyComponent(() =>
+      import('./TransactionLog/TransactionInfoAction.js').then(module =>
+        module.bindTransactionInfoAction({
+          read: readTransaction,
+          subscribe: this.connectionSchemaManagerService.subscribeActiveExecutionContext,
+        }),
+      ),
+    );
 
     const TRANSACTION_INFO_ITEM = new MenuCustomItem(
       {
@@ -103,6 +113,13 @@ export class TransactionManagerBootstrap extends Bootstrap {
 
     this.menuService.addCreator({
       menus: [MENU_APP_ACTIONS],
+      observation: observeTransactionMenuInputs(
+        this.transactionManagerSettingsService,
+        this.connectionSchemaManagerService,
+        this.optionsPanelService,
+        readTransaction,
+        () => this.effects.applicationIfInitialized,
+      ),
       isApplicable: () => {
         const transaction = this.getContextTransaction();
 
@@ -207,12 +224,11 @@ export class TransactionManagerBootstrap extends Bootstrap {
           case ACTION_DATASOURCE_TRANSACTION_COMMIT_MODE_TOGGLE:
             try {
               await transaction.setAutoCommit(!transaction.autoCommit);
-              await this.connectionExecutionContextResource.refresh();
+              await this.connectionExecutionContexts.refresh();
 
-              const context = transaction.context;
-
-              if (transaction.autoCommit === true && context) {
-                this.transactionLogCountResource.markOutdated(createTransactionInfoParam(context.connectionId, context.projectId, context.id));
+              if (transaction.autoCommit === true) {
+                const session = this.connectionExecutionContexts.current;
+                session?.registry.get(sessionTransactionCounts)?.bind(transaction)?.invalidate();
               }
             } catch (exception: any) {
               this.notificationService.logException(exception, 'plugin_datasource_transaction_manager_commit_mode_fail');
@@ -249,14 +265,20 @@ export class TransactionManagerBootstrap extends Bootstrap {
   private async disconnectHandler(data: IConnectionExecutorData, contexts: IExecutionContextProvider<IConnectionExecutorData>) {
     if (data.state === 'before') {
       for (const connectionKey of data.connections) {
-        const context = this.connectionExecutionContextResource.values.find(connection => isConnectionInfoParamEqual(connection, connectionKey));
+        const context = this.connectionExecutionContexts.values.find(connection => isConnectionInfoParamEqual(connection, connectionKey));
 
         if (context) {
           const transaction = this.connectionExecutionContextService.get(context.id);
 
           if (transaction?.autoCommit === false) {
-            const key = createTransactionInfoParam(context.connectionId, context.projectId, context.id);
-            const count = await this.transactionLogCountResource.load(key);
+            const session = this.connectionExecutionContexts.current;
+            const binding = session?.registry.get(sessionTransactionCounts)?.bind(transaction);
+
+            if (!binding) {
+              throw new Error('The transaction count context is no longer admitted');
+            }
+
+            const count = await binding.read();
 
             if (count === 0) {
               return;

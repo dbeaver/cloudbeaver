@@ -1,26 +1,28 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 
 import { getComputed, s, SContext, type StyleRegistry, useS, useSplit } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { type ITabData, TabList, TabListStyles, TabPanelList, TabsState, TabStyles } from '@cloudbeaver/core-ui';
-import { MetadataMap } from '@cloudbeaver/core-utils';
 import { useCaptureViewContext } from '@cloudbeaver/core-view';
 import { createConnectionParam, useConnectionTypeColor } from '@cloudbeaver/core-connections';
 
 import { type ISqlEditorModeProps, SqlEditorModeService } from '../SqlEditorModeService.js';
+import { DATA_CONTEXT_SQL_RESULT_TAB_BINDING } from '../SqlResultTabs/DATA_CONTEXT_SQL_RESULT_TAB_BINDING.js';
+import { SqlResultTabBindingContext } from '../SqlResultTabs/SqlResultTabBindingContext.js';
 import { DATA_CONTEXT_SQL_EDITOR_DATA } from './DATA_CONTEXT_SQL_EDITOR_DATA.js';
 import type { ISqlEditorProps } from './ISqlEditorProps.js';
 import styles from './shared/SqlEditor.module.css';
 import SqlEditorTab from './shared/SqlEditorTab.module.css';
 import SqlEditorTabList from './shared/SqlEditorTabList.module.css';
+import { SqlEditorModeDraft } from './SqlEditorModeDraft.js';
 import { SQLEditorActions } from './SQLEditorActions.js';
 import { useSqlEditor } from './useSqlEditor.js';
 import { useActiveQuery } from './useActiveQuery.js';
@@ -30,21 +32,22 @@ const sqlEditorRegistry: StyleRegistry = [
   [TabStyles, { mode: 'append', styles: [SqlEditorTab] }],
 ];
 
-export const SqlEditor = observer<ISqlEditorProps>(function SqlEditor({ state, className }) {
+export const SqlEditor = observer<ISqlEditorProps>(function SqlEditor({ state, className, models }) {
   const split = useSplit();
   const style = useS(styles, SqlEditorTab);
   const sqlEditorModeService = useService(SqlEditorModeService);
+  const resultTabBinding = useContext(SqlResultTabBindingContext);
 
-  const data = useSqlEditor(state);
+  const modeState = state.modeState;
+  const mutate = resultTabBinding?.mutate;
+  const modeDraft = useMemo(() => new SqlEditorModeDraft(state, modeState, mutate), [state, modeState, mutate]);
+  const selectedMode = useSyncExternalStore(modeDraft.subscribeSelection, modeDraft.getSelected, modeDraft.getSelected);
+  const data = useSqlEditor(state, models, modeDraft, mutate);
   useActiveQuery(data);
-  const [modesState] = useState(() => new MetadataMap<string, any>());
-
-  useMemo(() => {
-    modesState.sync(state.modeState);
-  }, [state]);
 
   useCaptureViewContext((context, id) => {
     context.set(DATA_CONTEXT_SQL_EDITOR_DATA, data, id);
+    context.set(DATA_CONTEXT_SQL_RESULT_TAB_BINDING, resultTabBinding ?? { state }, id);
   });
 
   function handleModeSelect(tab: ITabData<ISqlEditorModeProps>) {
@@ -62,15 +65,15 @@ export const SqlEditor = observer<ISqlEditorProps>(function SqlEditor({ state, c
     }
   }, [isEditorEmpty]);
 
-  const context = data.model.dataSource?.executionContext;
+  const context = data.dataSource?.executionContext;
   const connectionKey = context ? createConnectionParam(context.projectId, context.connectionId) : undefined;
   const typeColor = useConnectionTypeColor(connectionKey);
 
   return (
     <TabsState
-      currentTabId={state.currentModeId}
+      currentTabId={selectedMode}
       container={sqlEditorModeService.tabsContainer}
-      localState={modesState}
+      localState={modeDraft}
       state={state}
       data={data}
       lazy

@@ -23,6 +23,9 @@
       "path": "../../common-typescript/@dbeaver/result-set-api"
     },
     {
+      "path": "../core-app"
+    },
+    {
       "path": "../core-blocks"
     },
     {
@@ -89,14 +92,6 @@
       "path": "../plugin-object-viewer"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["**/node_modules", "lib/**/*"]
 }

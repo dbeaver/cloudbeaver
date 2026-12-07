@@ -21,6 +21,7 @@ export class NetworkStateService extends Bootstrap {
   }
 
   readonly networkStateExecutor: IExecutor<boolean>;
+  private readonly stateListeners = new Set<() => void>();
   private networkState: boolean;
 
   constructor(private readonly graphQLService: GraphQLService) {
@@ -36,12 +37,19 @@ export class NetworkStateService extends Bootstrap {
   }
 
   override register(): void {
-    this.networkState = window.navigator.onLine;
+    this.publishState(window.navigator.onLine);
 
     window.addEventListener('online', () => this.setState(true));
     window.addEventListener('offline', () => this.setState(false));
 
     this.graphQLService.registerInterceptor(this.networkIssuesInterceptor.bind(this));
+  }
+
+  subscribeState(listener: () => void): () => void {
+    const subscription = () => listener();
+    this.stateListeners.add(subscription);
+
+    return () => this.stateListeners.delete(subscription);
   }
 
   private setState(state: boolean) {
@@ -57,8 +65,26 @@ export class NetworkStateService extends Bootstrap {
       this.graphQLService.blockRequests(new NetworkError('Network connection was lost'));
     }
 
-    this.networkState = state;
+    this.publishState(state);
     this.networkStateExecutor.execute(this.networkState);
+  }
+
+  private publishState(state: boolean): void {
+    if (this.networkState === state) {
+      return;
+    }
+
+    this.networkState = state;
+
+    for (const listener of [...this.stateListeners]) {
+      if (this.stateListeners.has(listener)) {
+        try {
+          listener();
+        } catch (error) {
+          console.error(error);
+        }
+      }
+    }
   }
 
   private async networkIssuesInterceptor(request: Promise<any>): Promise<any> {

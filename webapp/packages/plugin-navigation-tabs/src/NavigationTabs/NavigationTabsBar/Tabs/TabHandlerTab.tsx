@@ -5,22 +5,21 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
+import { createElement, type ReactElement } from 'react';
 
-import { useTab } from './useTab.js';
-import { useTabHandler } from './useTabHandler.js';
+import type { ITab } from '../../ITab.js';
+import { type TabHandlerSource, useTabHandler } from './useTabHandler.js';
 
 interface IProps {
-  tabId: string;
+  tab: ITab;
+  handlerId: string;
+  source: TabHandlerSource;
   onSelect: (tabId: string) => void;
   onClose?: (tabId: string) => void;
 }
 
-export const TabHandlerTab = observer<IProps>(function TabHandlerTab({ tabId, onSelect, onClose }) {
-  const tab = useTab(tabId);
-  const handler = useTabHandler(tab.handlerId);
+export function TabHandlerTab({ tab, handlerId, source, onSelect, onClose }: IProps): ReactElement {
+  const handler = useTabHandler(source, handlerId);
 
-  const TabHandlerTab = handler.getTabComponent();
-
-  return <TabHandlerTab tab={tab} handler={handler} onSelect={onSelect} onClose={onClose} />;
-});
+  return createElement(handler.getTabComponent(), { tab, handler, onSelect, onClose });
+}

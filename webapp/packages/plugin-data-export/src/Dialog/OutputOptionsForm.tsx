@@ -1,52 +1,39 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
-
-import { Combobox, Container, FieldCheckbox, Loader, useResource, useTranslate } from '@cloudbeaver/core-blocks';
+import { Combobox, Container, FieldCheckbox, useTranslate } from '@cloudbeaver/core-blocks';
 import type { DataTransferOutputSettings } from '@cloudbeaver/core-sdk';
 
-import { DefaultExportOutputSettingsResource } from './DefaultExportOutputSettingsResource.js';
+import { useDefaultExportSettings } from './useDefaultExportSettings.js';
 
 interface Props {
-  outputSettings: Partial<DataTransferOutputSettings>;
+  outputSettings: Readonly<DataTransferOutputSettings>;
+  onChange: (change: Partial<DataTransferOutputSettings>) => void;
 }
 
-export const OutputOptionsForm = observer(function OutputOptionsForm(props: Props) {
+export function OutputOptionsForm({ outputSettings, onChange }: Props): React.JSX.Element {
   const translate = useTranslate();
-  const resource = useResource(OutputOptionsForm, DefaultExportOutputSettingsResource, undefined);
+  const { supportedEncodings } = useDefaultExportSettings();
 
   return (
-    <Loader state={resource}>
-      {() => {
-        const data = resource.data;
-
-        if (!data) {
-          return null;
-        }
-
-        return (
-          <Container gap parent>
-            <Container wrap gap flexEnd>
-              <Combobox name="encoding" state={props.outputSettings} items={data.supportedEncodings} tiny>
-                Encoding
-              </Combobox>
-              <Container vertical gap>
-                <FieldCheckbox name="insertBom" state={props.outputSettings} small>
-                  Insert BOM
-                </FieldCheckbox>
-                <FieldCheckbox name="compress" state={props.outputSettings} small>
-                  {translate('data_transfer_output_settings_compress')}
-                </FieldCheckbox>
-              </Container>
-            </Container>
-          </Container>
-        );
-      }}
-    </Loader>
+    <Container gap parent>
+      <Container wrap gap flexEnd>
+        <Combobox name="encoding" value={outputSettings.encoding} items={[...supportedEncodings]} tiny onSelect={encoding => onChange({ encoding })}>
+          Encoding
+        </Combobox>
+        <Container vertical gap>
+          <FieldCheckbox name="insertBom" checked={outputSettings.insertBom} small onChange={insertBom => onChange({ insertBom })}>
+            Insert BOM
+          </FieldCheckbox>
+          <FieldCheckbox name="compress" checked={outputSettings.compress} small onChange={compress => onChange({ compress })}>
+            {translate('data_transfer_output_settings_compress')}
+          </FieldCheckbox>
+        </Container>
+      </Container>
+    </Container>
   );
-});
+}

@@ -312,7 +312,11 @@ export class GridSelectAction<
   }
 
   override dispose(): void {
-    this.validationDisposer();
+    try {
+      this.validationDisposer();
+    } finally {
+      super.dispose();
+    }
   }
 
   private validateSelection() {

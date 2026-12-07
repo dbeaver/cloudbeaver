@@ -1,13 +1,22 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
 
-import { Placeholder, PlaceholderContainer, s, SContext, type StyleRegistry, TopAppBar, useS } from '@cloudbeaver/core-blocks';
+import {
+  Placeholder,
+  PlaceholderContainer,
+  s,
+  SContext,
+  type StyleRegistry,
+  TopAppBar,
+  useStyleTheme,
+  useSWithTheme,
+} from '@cloudbeaver/core-blocks';
 import { MenuBarItemStyles, MenuBarStyles } from '@cloudbeaver/core-ui';
 
 import TopMenuBarStyles from './shared/TopMenuBar.module.css';
@@ -35,13 +44,23 @@ const registry: StyleRegistry = [
   ],
 ];
 
-export const TopNavBar: React.FC<Props> = observer(function TopNavBar({ container, className }) {
-  const styles = useS(TopMenuBarStyles, TopMenuBarItemStyles);
-  return (
-    <TopAppBar className={s(styles, { topMenuBar: true }, className)}>
+export function createTopNavBar<T extends Props>(
+  useTheme: (props: T) => Parameters<typeof useSWithTheme>[0],
+  renderHeader: (props: T, className: string, children: React.ReactNode) => React.ReactElement,
+  ContentPlaceholder: typeof Placeholder = Placeholder,
+): React.FC<T> {
+  return observer(function TopNavBar(props: T) {
+    const { container, className } = props;
+    const styles = useSWithTheme(useTheme(props), TopMenuBarStyles, TopMenuBarItemStyles);
+
+    return renderHeader(
+      props,
+      s(styles, { topMenuBar: true }, className),
       <SContext registry={registry}>
-        <Placeholder container={container} />
-      </SContext>
-    </TopAppBar>
-  );
-});
+        <ContentPlaceholder container={container} />
+      </SContext>,
+    );
+  });
+}
+
+export const TopNavBar = createTopNavBar<Props>(useStyleTheme, (_, className, children) => <TopAppBar className={className}>{children}</TopAppBar>);

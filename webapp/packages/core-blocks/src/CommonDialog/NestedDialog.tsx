@@ -11,19 +11,20 @@ import type { DialogInternal } from '@cloudbeaver/core-dialogs';
 
 import { ErrorBoundary } from '../ErrorBoundary.js';
 import { s } from '../s.js';
-import { useS } from '../useS.js';
+import { useSWithTheme } from '../useS.js';
 import { DialogContext, type IDialogContext } from './DialogContext.js';
 import style from './DialogsPortal.module.css';
 
 interface Props {
+  theme: Parameters<typeof useSWithTheme>[0];
   dialog: DialogInternal<any>;
   resolveDialog: (result: any) => void;
   rejectDialog: (result?: any) => void;
   visible: boolean;
 }
 
-export const NestedDialog: React.FC<Props> = function NestedDialog({ dialog, resolveDialog, rejectDialog, visible }) {
-  const styles = useS(style);
+export const NestedDialog: React.FC<Props> = function NestedDialog({ theme, dialog, resolveDialog, rejectDialog, visible }) {
+  const styles = useSWithTheme(theme, style);
   const DialogComponent = dialog.component;
 
   const context = useMemo<IDialogContext>(

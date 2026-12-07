@@ -12,11 +12,19 @@ import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { Executor, ExecutorInterrupter, type IExecutor } from '@cloudbeaver/core-executor';
 import { type ProjectInfo, projectInfoSortByName, ProjectsService } from '@cloudbeaver/core-projects';
+import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
 import { isArraysEqual } from '@cloudbeaver/core-utils';
 
 import type { IConnectionInfoParams } from './CONNECTION_INFO_PARAM_SCHEMA.js';
-import { type Connection, ConnectionInfoResource, createConnectionParam, isConnectionInfoParamEqual } from './ConnectionInfoResource.js';
-import { ContainerResource, type IStructContainers, type ObjectContainer } from './ContainerResource.js';
+import {
+  type Connection,
+  ConnectionInfoActiveProjectKey,
+  ConnectionInfoResource,
+  createConnectionParam,
+  isConnectionInfoParamEqual,
+} from './ConnectionInfoResource.js';
+import type { IStructContainers, ObjectContainer } from './ConnectionContainer.js';
+import { ConnectionContainers } from './Effect/compatibility/ConnectionContainers.js';
 
 export interface IRequireConnectionExecutorData {
   key: IConnectionInfoParams;
@@ -28,12 +36,10 @@ export interface IConnectionExecutorData {
   state: 'before' | 'after';
 }
 
-@injectable(() => [ConnectionInfoResource, ContainerResource, NotificationService, ProjectsService])
+@injectable(() => [ConnectionInfoResource, ConnectionContainers, NotificationService, ProjectsService, EffectCompatibilityBootstrap])
 export class ConnectionsManagerService {
   get projectConnections(): Connection[] {
-    return this.connectionInfoResource.values.filter(connection =>
-      this.projectsService.activeProjects.some(project => project.id === connection.projectId),
-    );
+    return this.connectionInfoResource.get(ConnectionInfoActiveProjectKey).filter(connection => connection !== undefined);
   }
   get createConnectionProjects(): ProjectInfo[] {
     return this.projectsService.activeProjects.filter(project => project.canEditDataSources).sort(projectInfoSortByName);
@@ -46,9 +52,10 @@ export class ConnectionsManagerService {
 
   constructor(
     readonly connectionInfoResource: ConnectionInfoResource,
-    readonly containerResource: ContainerResource,
+    readonly connectionContainers: ConnectionContainers,
     private readonly notificationService: NotificationService,
     private readonly projectsService: ProjectsService,
+    private readonly effects: EffectCompatibilityBootstrap,
   ) {
     this.disconnecting = false;
 
@@ -82,7 +89,7 @@ export class ConnectionsManagerService {
 
   getObjectContainerById(connectionKey: IConnectionInfoParams, objectCatalogId?: string, objectSchemaId?: string): ObjectContainer | undefined {
     if (objectCatalogId) {
-      const objectContainers = this.containerResource.getCatalogData(connectionKey, objectCatalogId);
+      const objectContainers = this.connectionContainers.getCatalogData(connectionKey, objectCatalogId);
 
       if (!objectContainers) {
         return;
@@ -96,16 +103,23 @@ export class ConnectionsManagerService {
     }
 
     if (objectSchemaId) {
-      return this.containerResource.getSchema(connectionKey, objectSchemaId);
+      return this.connectionContainers.getSchema(connectionKey, objectSchemaId);
     }
 
     return undefined;
   }
 
-  async deleteConnection(key: IConnectionInfoParams): Promise<boolean> {
+  async deleteConnection({ projectId, connectionId }: IConnectionInfoParams): Promise<boolean> {
+    const session = this.effects.applicationIfInitialized?.current;
+
+    if (!session?.active) {
+      return false;
+    }
+
+    const key = { projectId, connectionId };
     const connection = await this.connectionInfoResource.load(key);
 
-    if (!connection.canDelete) {
+    if (!session.active || !connection?.canDelete) {
       return false;
     }
 
@@ -114,11 +128,15 @@ export class ConnectionsManagerService {
       state: 'before',
     });
 
-    if (ExecutorInterrupter.isInterrupted(contexts)) {
+    if (!session.active || ExecutorInterrupter.isInterrupted(contexts) || !this.connectionInfoResource.get(key)?.canDelete) {
       return false;
     }
 
     await this.connectionInfoResource.deleteConnection(key);
+
+    if (!session.active) {
+      return false;
+    }
 
     this.onDelete.execute({
       connections: [key],
@@ -142,16 +160,18 @@ export class ConnectionsManagerService {
     };
   }
 
-  private async _closeConnectionAsync(connection: Connection) {
-    if (!connection.connected) {
+  private async _closeConnectionAsync(key: IConnectionInfoParams) {
+    if (!this.connectionInfoResource.get(key)?.connected) {
       return;
     }
 
-    await this.connectionInfoResource.close(createConnectionParam(connection));
+    await this.connectionInfoResource.close(key);
   }
 
   async closeAllConnections(): Promise<void> {
-    if (this.disconnecting) {
+    const session = this.effects.applicationIfInitialized?.current;
+
+    if (!session?.active || this.disconnecting) {
       return;
     }
 
@@ -161,7 +181,7 @@ export class ConnectionsManagerService {
       state: 'before',
     });
 
-    if (ExecutorInterrupter.isInterrupted(contexts)) {
+    if (!session.active || this.disconnecting || ExecutorInterrupter.isInterrupted(contexts)) {
       return;
     }
 
@@ -169,8 +189,12 @@ export class ConnectionsManagerService {
     const { controller, notification } = this.notificationService.processNotification(() => ProcessSnackbar, {}, { title: 'Disconnecting...' });
 
     try {
-      for (const connection of this.projectConnections) {
-        await this._closeConnectionAsync(connection);
+      for (const key of connectionParams) {
+        if (!session.active) {
+          break;
+        }
+
+        await this._closeConnectionAsync(key);
       }
 
       notification.close();
@@ -181,10 +205,12 @@ export class ConnectionsManagerService {
     }
   }
 
-  async closeConnectionAsync(key: IConnectionInfoParams): Promise<void> {
+  async closeConnectionAsync({ projectId, connectionId }: IConnectionInfoParams): Promise<void> {
+    const session = this.effects.applicationIfInitialized?.current;
+    const key = { projectId, connectionId };
     const connection = this.connectionInfoResource.get(key);
 
-    if (!connection || !connection.connected) {
+    if (!session?.active || !connection?.connected) {
       return;
     }
 
@@ -193,14 +219,14 @@ export class ConnectionsManagerService {
       state: 'before',
     });
 
-    if (ExecutorInterrupter.isInterrupted(contexts)) {
+    if (!session.active || ExecutorInterrupter.isInterrupted(contexts) || !this.connectionInfoResource.get(key)?.connected) {
       return;
     }
 
     const { controller, notification } = this.notificationService.processNotification(() => ProcessSnackbar, {}, { title: 'Disconnecting...' });
 
     try {
-      await this._closeConnectionAsync(connection);
+      await this._closeConnectionAsync(key);
 
       notification.close();
     } catch (exception: any) {
@@ -208,8 +234,7 @@ export class ConnectionsManagerService {
     }
   }
 
-  async loadObjectContainer(key: IConnectionInfoParams, catalogId?: string): Promise<IStructContainers> {
-    await this.containerResource.load({ projectId: key.projectId, connectionId: key.connectionId, catalogId });
-    return this.containerResource.get({ projectId: key.projectId, connectionId: key.connectionId, catalogId })!;
+  loadObjectContainer(key: IConnectionInfoParams, catalogId?: string): Promise<IStructContainers | undefined> {
+    return this.connectionContainers.load({ projectId: key.projectId, connectionId: key.connectionId, catalogId });
   }
 }

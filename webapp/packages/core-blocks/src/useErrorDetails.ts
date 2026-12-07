@@ -34,8 +34,11 @@ type HookType =
     } & IErrorDetailsHook);
 
 export function useErrorDetails(error: IErrorDetailsHook['error']): HookType {
+  return useErrorDetailsWith(error, useService(CommonDialogService));
+}
+
+export function useErrorDetailsWith(error: IErrorDetailsHook['error'], dialogs: Pick<CommonDialogService, 'open'>): HookType {
   const translate = useTranslate();
-  const commonDialogService = useService(CommonDialogService);
   const [isOpen, setIsOpen] = useState(false);
   const details = errorOf(error, DetailsError);
   const loadingError = errorOf(error, LoadingError);
@@ -47,7 +50,7 @@ export function useErrorDetails(error: IErrorDetailsHook['error']): HookType {
 
     try {
       setIsOpen(true);
-      await commonDialogService.open(ErrorDetailsDialog, error);
+      await dialogs.open(ErrorDetailsDialog, error);
     } finally {
       setIsOpen(false);
     }

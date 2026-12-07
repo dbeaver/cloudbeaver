@@ -7,12 +7,12 @@
  */
 import type { NetworkHandlerDescriptor } from '@cloudbeaver/core-sdk';
 
-export function getNetworkHandlerDefaultProperties(handler: NetworkHandlerDescriptor): Record<string, any> {
+export function getNetworkHandlerDefaultProperties(handler?: NetworkHandlerDescriptor): Record<string, any> {
   const properties: Record<string, any> = {};
 
-  for (const property of handler.properties) {
+  for (const property of handler?.properties ?? []) {
     if (!property.features.includes('password')) {
-      properties[property.id!] = property.value;
+      properties[property.id!] = structuredClone(property.value);
     }
   }
 

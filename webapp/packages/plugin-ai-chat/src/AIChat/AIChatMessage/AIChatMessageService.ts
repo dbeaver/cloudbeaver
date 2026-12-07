@@ -6,18 +6,24 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { runInAction } from 'mobx';
-
 import { injectable } from '@cloudbeaver/core-di';
 import { ConfirmationDialog } from '@cloudbeaver/core-blocks';
 import { DialogueStateResult, CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { LocalizationService } from '@cloudbeaver/core-localization';
-import { ExecutionContext, Executor, ExecutorInterrupter, type IExecutionContext, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
-import { ConnectionsManagerService, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import type { AiSendChatMessageInfoFragment } from '@cloudbeaver/core-sdk';
+import {
+  ExecutionContext,
+  Executor,
+  ExecutorInterrupter,
+  type IExecutionContext,
+  type IExecutionContextProvider,
+  type ISyncContextLoader,
+} from '@cloudbeaver/core-executor';
+import { ConnectionsManagerService, isConnectionInfoParamEqual, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
+import type { AiMessage, AiSendChatMessageInfoFragment } from '@cloudbeaver/core-sdk';
 
 import { AIChatMessagesResource, isFunctionConfirmationMessage, isFunctionMessage, type IMessageParam } from './AIChatMessagesResource.js';
 import { AIChatConversationsResource } from '../AIChatConversation/AIChatConversationsResource.js';
+import { ConversationPublicationError } from '../AIChatConversation/conversationTransport.js';
 import { aiChatMessageRequestContext } from './aiChatMessageRequestContext.js';
 
 type IAiSendChatMessageInfo = AiSendChatMessageInfoFragment;
@@ -44,10 +50,12 @@ interface IMessageSendExecutorAfterData {
 }
 
 export type MessageSendExecutorData = IMessageSendExecutorBeforeData | IMessageSendExecutorAfterData;
+export const messageSendIsCurrent: ISyncContextLoader<() => boolean, MessageSendExecutorData> = () => () => true;
 
 @injectable(() => [AIChatMessagesResource, AIChatConversationsResource, CommonDialogService, LocalizationService, ConnectionsManagerService])
 export class AIChatMessageService {
   onMessageSend: Executor<MessageSendExecutorData>;
+  private readonly pending = new Map<string, () => boolean>();
 
   constructor(
     private readonly aiChatMessagesResource: AIChatMessagesResource,
@@ -65,16 +73,23 @@ export class AIChatMessageService {
     conversationId: string,
     prompt: string,
     context?: IExecutionContext<TContextData>,
+    intentIsCurrent?: () => boolean,
   ): Promise<IAiSendChatMessageInfo | undefined> {
     return await this.processSendMessageAction(
       conversationId,
-      async contexts => await this.aiChatMessagesResource.sendMessage(conversationId, prompt, contexts.getContext(aiChatMessageRequestContext)),
+      (contexts, current) =>
+        this.aiChatMessagesResource.sendMessage(conversationId, prompt, contexts.getContext(aiChatMessageRequestContext), current),
       context,
+      intentIsCurrent,
     );
   }
 
-  async deleteMessage(conversationId: string, messageId: string): Promise<void> {
-    await this.aiChatMessagesResource.deleteMessage(conversationId, messageId);
+  async deleteMessage(conversationId: string, messageId: string, expected?: AiMessage): Promise<void> {
+    await this.aiChatMessagesResource.deleteMessage(conversationId, messageId, expected);
+  }
+
+  isSendBlocked(conversationId: string): boolean {
+    return this.aiChatMessagesResource.isSendBlocked(conversationId);
   }
 
   /** @TODO change to the api status */
@@ -108,70 +123,118 @@ export class AIChatMessageService {
 
   async processSendMessageAction<TContextData>(
     conversationId: string,
-    action: (contexts: IExecutionContextProvider<MessageSendExecutorData>) => Promise<IAiSendChatMessageInfo>,
+    action: (contexts: IExecutionContextProvider<MessageSendExecutorData>, current: () => boolean) => Promise<IAiSendChatMessageInfo>,
     context?: IExecutionContext<TContextData>,
+    intentIsCurrent = () => true,
   ): Promise<IAiSendChatMessageInfo | undefined> {
-    const conversation = await this.aiChatConversationsResource.load(conversationId);
-    const data: MessageSendExecutorData = { stage: 'before', data: { conversationId, connectionKey: conversation.dataSourceId } };
-    const executionContext = new ExecutionContext<MessageSendExecutorData>(data, context);
-    const contexts = await this.onMessageSend.execute(data, executionContext);
+    const owner = this.aiChatMessagesResource.captureSendOwner(conversationId);
 
-    if (ExecutorInterrupter.isInterrupted(contexts)) {
-      return;
-    }
-
-    if (conversation.dataSourceId) {
-      const connection = await this.connectionsManagerService.requireConnection(conversation.dataSourceId);
-
-      if (!connection) {
+    try {
+      if (!owner.current() || !intentIsCurrent() || this.isSendBlocked(conversationId) || this.pending.get(conversationId)?.()) {
         return;
       }
 
-      if (conversation.settings?.metaTransferConfirmed === false) {
-        const { status } = await this.commonDialogService.open(ConfirmationDialog, {
-          title: 'plugin_ai_chat_metadata_transfer_confirmation_title',
-          message: 'plugin_ai_chat_metadata_transfer_confirmation_message',
-          confirmActionText: 'plugin_ai_chat_metadata_transfer_confirmation',
-          size: 'medium',
-        });
+      this.pending.set(conversationId, owner.current);
+      const initialConversation = await this.aiChatConversationsResource.load(conversationId);
+      const key = initialConversation.dataSourceId;
+      const current = () => {
+        const live = this.aiChatConversationsResource.get(conversationId);
+        return owner.current() && !!live && (key ? !!live.dataSourceId && isConnectionInfoParamEqual(key, live.dataSourceId) : !live.dataSourceId);
+      };
 
-        if (status === DialogueStateResult.Rejected) {
+      const preparing = () => current() && intentIsCurrent();
+
+      if (!preparing()) {
+        return;
+      }
+
+      const data: MessageSendExecutorData = { stage: 'before', data: { conversationId, connectionKey: key } };
+      const executionContext = new ExecutionContext<MessageSendExecutorData>(data, context);
+      executionContext.contexts.set(messageSendIsCurrent, preparing);
+      const contexts = await this.onMessageSend.execute(data, executionContext);
+
+      if (!preparing() || ExecutorInterrupter.isInterrupted(contexts)) {
+        return;
+      }
+
+      if (key) {
+        const connection = await this.connectionsManagerService.requireConnection(key);
+        const conversation = this.aiChatConversationsResource.get(conversationId);
+
+        if (!connection || !preparing() || !conversation || !this.aiChatConversationsResource.isCurrentRow(conversation)) {
           return;
         }
 
-        const updated = await this.aiChatConversationsResource.updateConversation(conversation.id, {
-          settings: {
-            metaTransferConfirmed: true,
-          },
-        });
+        if (conversation.settings?.metaTransferConfirmed === false) {
+          const { status } = await this.commonDialogService.open(ConfirmationDialog, {
+            title: 'plugin_ai_chat_metadata_transfer_confirmation_title',
+            message: 'plugin_ai_chat_metadata_transfer_confirmation_message',
+            confirmActionText: 'plugin_ai_chat_metadata_transfer_confirmation',
+            size: 'medium',
+          });
 
-        if (updated.settings?.metaTransferConfirmed === false) {
-          throw new Error(this.localizationService.translate('plugin_ai_chat_metadata_transfer_rejection'));
-        }
-      }
-    }
+          const consentCurrent = () => preparing() && this.aiChatConversationsResource.isCurrentRow(conversation);
 
-    const message = await action(contexts);
-
-    await this.onMessageSend.execute({ stage: 'after', data: message }, executionContext);
-
-    return message;
-  }
-
-  private updateConversation({ stage, data }: MessageSendExecutorData): void {
-    if (stage === 'after') {
-      const conversation = this.aiChatConversationsResource.get(data.conversation.id);
-
-      if (conversation) {
-        runInAction(() => {
-          if (conversation.caption !== data.conversation.caption) {
-            conversation.caption = data.conversation.caption;
+          if (status === DialogueStateResult.Rejected || !consentCurrent()) {
+            return;
           }
 
-          conversation.time = data.conversation.time;
-          conversation.waitingForResponse = data.conversation.waitingForResponse;
-        });
+          const updated = await this.aiChatConversationsResource.updateConversation(
+            conversation.id,
+            { settings: { metaTransferConfirmed: true } },
+            consentCurrent,
+          );
+
+          if (!owner.current() || !updated.dataSourceId || !isConnectionInfoParamEqual(key, updated.dataSourceId)) {
+            return;
+          }
+
+          if (updated.settings?.metaTransferConfirmed === false) {
+            throw new Error(this.localizationService.translate('plugin_ai_chat_metadata_transfer_rejection'));
+          }
+
+          if (this.aiChatConversationsResource.get(conversationId) !== updated) {
+            return;
+          }
+        }
       }
+
+      const canDispatch = () => {
+        const live = this.aiChatConversationsResource.get(conversationId);
+        return (
+          preparing() && !!live && this.aiChatConversationsResource.isCurrentRow(live) && (!key || live.settings?.metaTransferConfirmed !== false)
+        );
+      };
+
+      if (!canDispatch()) {
+        return;
+      }
+
+      const message = await action(contexts, canDispatch);
+
+      if (current() && message.conversation.id === conversationId) {
+        try {
+          executionContext.contexts.set(messageSendIsCurrent, current);
+          await this.onMessageSend.execute({ stage: 'after', data: message }, executionContext);
+        } catch (cause) {
+          throw new ConversationPublicationError(message, cause);
+        }
+      }
+
+      return message;
+    } finally {
+      if (this.pending.get(conversationId) === owner.current) {
+        this.pending.delete(conversationId);
+      }
+
+      owner.release();
+    }
+  }
+
+  private updateConversation({ stage, data }: MessageSendExecutorData, contexts: IExecutionContextProvider<MessageSendExecutorData>): void {
+    if (stage === 'after' && contexts.getContext(messageSendIsCurrent)()) {
+      const { id, caption, time, waitingForResponse } = data.conversation;
+      this.aiChatConversationsResource.publishActivity(id, { caption, time, waitingForResponse });
     }
   }
 }

@@ -24,10 +24,10 @@ export const AIChatFunctionConfirmationActions = observer<Props>(function AIChat
 
   return (
     <div className="tw:flex tw:gap-2 tw:mt-2">
-      <Button size="small" onClick={() => aiChatMessagesResource.processFunctionCall(message, true)}>
+      <Button size="small" onClick={() => aiChatMessagesResource.processFunctionCall(message, true, message)}>
         {translate('ui_allow')}
       </Button>
-      <Button size="small" variant="secondary" onClick={() => aiChatMessagesResource.processFunctionCall(message, false)}>
+      <Button size="small" variant="secondary" onClick={() => aiChatMessagesResource.processFunctionCall(message, false, message)}>
         {translate('ui_decline')}
       </Button>
     </div>

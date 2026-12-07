@@ -19,23 +19,26 @@ import {
   Loader,
   s,
   useObservableRef,
-  useResource,
   useS,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
-import { ConnectionInfoResource, ConnectionPublicSecretsResource, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
+import { ConnectionInfoResource, type IConnectionInfoParams, type PublicSecretInfo } from '@cloudbeaver/core-connections';
+import { useService } from '@cloudbeaver/core-di';
+import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 
 import style from './DatabaseSecretAuthDialog.module.css';
 
 interface Props {
   connectionKey: IConnectionInfoParams;
+  secrets: readonly PublicSecretInfo[];
   onLogin?: () => void;
 }
 
-export const DatabaseSecretAuthDialog = observer<Props>(function DatabaseSecretAuthDialog({ connectionKey, onLogin }) {
+export const DatabaseSecretAuthDialog = observer<Props>(function DatabaseSecretAuthDialog({ connectionKey, secrets, onLogin }) {
   const styles = useS(style);
   const translate = useTranslate();
-  const connectionInfoLoader = useResource(DatabaseSecretAuthDialog, ConnectionInfoResource, connectionKey);
+  const connectionInfoResource = useService(ConnectionInfoResource);
+  const session = useEffectSession();
   const state = useObservableRef(
     () => ({
       exception: null as Error | null,
@@ -48,21 +51,26 @@ export const DatabaseSecretAuthDialog = observer<Props>(function DatabaseSecretA
     false,
   );
 
-  const connectionPublicSecretsLoader = useResource(DatabaseSecretAuthDialog, ConnectionPublicSecretsResource, connectionKey);
-  const secrets = connectionPublicSecretsLoader.data || [];
-
   async function handleSecretSelect(secretId: string) {
+    if (!session?.active || state.authenticating) {
+      return;
+    }
+
     try {
       state.authenticating = true;
-      await connectionInfoLoader.resource.init({
+      await connectionInfoResource.init({
         ...connectionKey,
         selectedSecretId: secretId,
       });
 
-      state.exception = null;
-      onLogin?.();
+      if (session.active) {
+        state.exception = null;
+        onLogin?.();
+      }
     } catch (exception: any) {
-      state.exception = exception;
+      if (session.active) {
+        state.exception = exception;
+      }
     } finally {
       state.authenticating = false;
     }

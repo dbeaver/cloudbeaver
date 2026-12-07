@@ -106,14 +106,14 @@ export class ResourceManagerScriptsService {
 
     const resourceKey = getRmResourceKey(path);
 
-    const properties: IResourceProperties = await this.resourceManagerResource.setProperties(path, {
+    const properties: IResourceProperties | null = await this.resourceManagerResource.setProperties(path, {
       'default-projectId': executionContext?.projectId,
       'default-datasource': executionContext?.connectionId,
       'default-catalog': executionContext?.defaultCatalog,
       'default-schema': executionContext?.defaultSchema,
-    } as IResourceProperties);
+    });
 
-    if (!properties['default-datasource']) {
+    if (!properties?.['default-datasource']) {
       return undefined;
     }
 
@@ -128,10 +128,10 @@ export class ResourceManagerScriptsService {
 
   async getExecutionContextInfo(path: string): Promise<IConnectionExecutionContextInfo | undefined> {
     const resourcesInfo = await this.resourceManagerResource.load(path, ['includeProperties']);
-    const properties: IResourceProperties = resourcesInfo.properties;
+    const properties: IResourceProperties | null = resourcesInfo.properties;
     const resourceKey = getRmResourceKey(path);
 
-    if (!properties['default-datasource']) {
+    if (!properties?.['default-datasource']) {
       return undefined;
     }
 

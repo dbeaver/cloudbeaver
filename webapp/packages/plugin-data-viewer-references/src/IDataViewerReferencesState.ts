@@ -6,12 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 
-export interface IDataViewerReferencesState {
-  associationId: string;
-}
+import type { IDatabaseDataModel } from '@cloudbeaver/plugin-data-viewer';
+import type { DataViewerReferencesDataSource } from './DataViewerReferencesDataSource.js';
 
-export interface IDataViewerReferencesPresentationState extends IDataViewerReferencesState {
+export interface IDataViewerReferencesPresentationState {
+  associationId: string;
   presentationId: string;
   valuePresentationId: string | null;
-  modelId: string;
+  readonly model: IDatabaseDataModel<DataViewerReferencesDataSource>;
 }

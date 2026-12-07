@@ -1,21 +1,18 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 
-import { Icon, Placeholder, TextPlaceholder, usePlaceholder, useTranslate } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
+import { Icon, Placeholder, type PlaceholderContainer, TextPlaceholder, usePlaceholder, useTranslate } from '@cloudbeaver/core-blocks';
 import { observer } from 'mobx-react-lite';
-import { NavigationTabsService } from '../NavigationTabsService.js';
 
-export const NavigationWelcomeScreen = observer(function NavigationWelcomeScreen() {
-  const navigationTabsService = useService(NavigationTabsService);
+export const NavigationWelcomeScreen = observer<{ container: PlaceholderContainer }>(function NavigationWelcomeScreen({ container }) {
   const translate = useTranslate();
   const elements = usePlaceholder({
-    container: navigationTabsService.welcomeContainer,
+    container,
     props: {},
   });
 
@@ -31,10 +28,7 @@ export const NavigationWelcomeScreen = observer(function NavigationWelcomeScreen
         <div className="tw:relative">
           <h2 className="tw:text-lg tw:font-semibold tw:mb-4">{translate('plugin_navigation_tabs_welcome_start')}</h2>
           <div className="tw:grid tw:grid-cols-[repeat(auto-fit,minmax(150px,300px))] tw:gap-2">
-            <Placeholder
-              container={navigationTabsService.welcomeContainer}
-              empty={<TextPlaceholder>{translate('app_shared_navigationTabsBar_placeholder')}</TextPlaceholder>}
-            />
+            <Placeholder container={container} empty={<TextPlaceholder>{translate('app_shared_navigationTabsBar_placeholder')}</TextPlaceholder>} />
           </div>
         </div>
       )}

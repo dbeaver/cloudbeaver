@@ -10,9 +10,8 @@ import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { Executor, ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
-import { AIChatConversationsService, AIChatMessageService, type MessageSendExecutorData } from '@cloudbeaver/plugin-ai-chat';
+import { AIChatConversationsService, AIChatMessageService, messageSendIsCurrent, type MessageSendExecutorData } from '@cloudbeaver/plugin-ai-chat';
 import { AIProfileCredentialsService, AIProfilesResource } from '@cloudbeaver/plugin-ai-profiles';
-import { CachedMapAllKey, getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
 
 import { AIChatConversationProfileService } from './AIChatConversationProfileService.js';
 
@@ -43,7 +42,7 @@ export class PluginBootstrap extends Bootstrap {
       AIChatConversationProfile,
       1,
       () => this.aiProfilesResource.values.length === 0,
-      () => [getCachedMapResourceLoaderState(this.aiProfilesResource, () => CachedMapAllKey)],
+      () => [this.aiProfilesResource.loaderState()],
     );
 
     this.checkCredentials.addHandler(this.restoreProfileAndCheckCredentials.bind(this));
@@ -58,9 +57,10 @@ export class PluginBootstrap extends Bootstrap {
       return;
     }
 
-    const profile = await this.aiChatConversationProfileService.restoreConversationProfile(data.conversationId);
+    const current = contexts.getContext(messageSendIsCurrent);
+    const profile = await this.aiChatConversationProfileService.restoreConversationProfile(data.conversationId, current);
 
-    if (profile && this.aiProfileCredentialsService.isRequired(profile)) {
+    if (current() && profile && this.aiProfileCredentialsService.isRequired(profile)) {
       const result = await this.aiProfileCredentialsService.open(profile.id);
 
       if (result?.status !== DialogueStateResult.Resolved) {

@@ -1,16 +1,15 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
 
-import { type AuthProviderConfiguration, AuthProvidersResource, UserInfoResource } from '@cloudbeaver/core-authentication';
-import { Button, Cell, Container, IconOrImage, Link, s, useResource, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import type { AuthProviderConfiguration } from '@cloudbeaver/core-authentication';
+import { Button, Cell, Container, IconOrImage, Link, s, useActiveUser, usePublicAuthProviders, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import { AuthenticationService } from '@cloudbeaver/plugin-authentication';
 
 import styles from './UserActiveAuthMethods.module.css';
@@ -20,21 +19,22 @@ interface Props {
 }
 
 export const UserActiveAuthMethods = observer<Props>(function UserActiveAuthMethods({ className }) {
-  const user = useResource(UserActiveAuthMethods, UserInfoResource, undefined);
-  const providersResource = useResource(UserActiveAuthMethods, AuthProvidersResource, CachedMapAllKey);
+  const activeUser = useActiveUser();
+  const { rows: providers } = usePublicAuthProviders();
   const authenticationService = useService(AuthenticationService);
   const style = useS(styles);
   const translate = useTranslate();
 
-  if (!user.data) {
+  const user = activeUser.read();
+  if (!user) {
     return null;
   }
 
   return (
     <Container className={className}>
       <div className={s(style, { list: true })}>
-        {user.data?.authTokens.map(token => {
-          const provider = providersResource.resource.get(token.authProvider);
+        {user.authTokens.map(token => {
+          const provider = providers.find(provider => provider.id === token.authProvider);
 
           if (!provider) {
             return null;

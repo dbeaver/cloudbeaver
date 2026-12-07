@@ -15,6 +15,7 @@ import { SyncExecutor } from '@cloudbeaver/core-executor';
 
 import classes from './Settings.module.css';
 import { settingsFilter } from './settingsFilter.js';
+import { type ISettingsCatalogBinding, SettingsSchemaContext } from './SettingsCatalogBinding.js';
 import { SettingsGroups } from './SettingsGroups/SettingsGroups.js';
 import { SettingsList } from './SettingsList.js';
 import { useSettings } from './useSettings.js';
@@ -27,10 +28,20 @@ export interface ISettingsProps {
   displayRestore?: boolean;
 }
 
-export const Settings = observer<ISettingsProps>(function Settings({ resolver, source, accessor, hideGroupsSettingsLimit = 0, displayRestore }) {
+export interface IBoundSettingsProps extends Omit<ISettingsProps, 'accessor'> {
+  catalog: { binding: ISettingsCatalogBinding; accessor?: ISettingsProps['accessor'] };
+}
+
+export const BoundSettings = observer<IBoundSettingsProps>(function BoundSettings({
+  resolver,
+  source,
+  catalog,
+  hideGroupsSettingsLimit = 0,
+  displayRestore,
+}) {
   const translate = useTranslate();
   const settingsId = useId();
-  const settings = useSettings(accessor);
+  const settings = useSettings(catalog.binding, catalog.accessor);
   const [groupSelectExecutor] = useState(() => new SyncExecutor<string>());
 
   function filterExistsGroups(group: SettingsGroup) {
@@ -99,17 +110,19 @@ export const Settings = observer<ISettingsProps>(function Settings({ resolver, s
           />
         </Container>
         <Container overflow vertical>
-          <SettingsList
-            settingsId={settingsId}
-            treeData={treeData}
-            treeFilter={treeFilter}
-            resolver={resolver}
-            source={source}
-            settings={settings.settings}
-            groupsHidden={isGroupsHidden}
-            groupSelectExecutor={groupSelectExecutor}
-            displayRestore={displayRestore}
-          />
+          <SettingsSchemaContext.Provider value={catalog.binding.schemaSource}>
+            <SettingsList
+              settingsId={settingsId}
+              treeData={treeData}
+              treeFilter={treeFilter}
+              resolver={resolver}
+              source={source}
+              settings={settings.settings}
+              groupsHidden={isGroupsHidden}
+              groupSelectExecutor={groupSelectExecutor}
+              displayRestore={displayRestore}
+            />
+          </SettingsSchemaContext.Provider>
         </Container>
       </Container>
     </Container>

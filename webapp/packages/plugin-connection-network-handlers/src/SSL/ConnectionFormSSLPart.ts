@@ -11,9 +11,8 @@ import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { getObjectPropertyDefaultValue, type NetworkHandlerConfigInput } from '@cloudbeaver/core-sdk';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 import { getSSLDriverHandler } from './getSSLDriverHandler.js';
-import { ConnectionInfoNetworkHandlersResource, type DBDriverResource } from '@cloudbeaver/core-connections';
-import { type INetworkHandlerConfig, type NetworkHandlerResource } from '@cloudbeaver/plugin-network-handlers';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
+import { ConnectionInfoResource, type DriverCatalogBootstrap, isConnectionInfoParamEqual } from '@cloudbeaver/core-connections';
+import { type INetworkHandlerConfig, type NetworkHandlerCatalogAccess } from '@cloudbeaver/plugin-network-handlers';
 import { makeObservable, observable, toJS } from 'mobx';
 import { ConnectionFormOptionsPart, PROPERTY_FEATURE_SECURED, type IConnectionFormState } from '@cloudbeaver/plugin-connections';
 import { SSL_CODE_NAME } from './SSL_CODE_NAME.js';
@@ -31,9 +30,9 @@ export class ConnectionFormSSLPart extends FormPart<INetworkHandlerConfig, IConn
   private activeDriverId: string | undefined;
   constructor(
     formState: IFormState<IConnectionFormState>,
-    private readonly dbDriverResource: DBDriverResource,
-    private readonly networkHandlerResource: NetworkHandlerResource,
-    private readonly connectionInfoNetworkHandlersResource: ConnectionInfoNetworkHandlersResource,
+    private readonly driverCatalogBootstrap: DriverCatalogBootstrap,
+    private readonly networkHandlerCatalog: NetworkHandlerCatalogAccess,
+    private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly optionsPart: ConnectionFormOptionsPart,
   ) {
     super(formState, getDefaultState());
@@ -46,31 +45,63 @@ export class ConnectionFormSSLPart extends FormPart<INetworkHandlerConfig, IConn
   }
 
   override isLoaded(): boolean {
-    return super.isLoaded() && this.activeDriverId === this.optionsPart.state.driverId;
+    const driverId = this.optionsPart.state.driverId;
+    const key = this.getConfiguredConnectionKey();
+
+    return (
+      super.isLoaded() &&
+      this.activeDriverId === driverId &&
+      (!driverId || (this.driverCatalogBootstrap.query({ driverId })?.complete === true && this.networkHandlerCatalog.loader.isLoaded())) &&
+      (!key || this.connectionInfoResource.isLoaded(key))
+    );
   }
 
   override isOutdated(): boolean {
-    const isDriverOutdated = Boolean(this.optionsPart.state.driverId && this.dbDriverResource.isOutdated(this.optionsPart.state.driverId));
-    const isNetworkHandlerOutdated = this.networkHandlerResource.isOutdated(CachedMapAllKey);
-    const isConnectionInfoNetworkHandlersOutdated = this.optionsPart.connectionKey
-      ? this.connectionInfoNetworkHandlersResource.isOutdated(this.optionsPart.connectionKey)
-      : false;
+    const driverId = this.optionsPart.state.driverId;
+    const key = this.getConfiguredConnectionKey();
 
-    return isDriverOutdated || isNetworkHandlerOutdated || isConnectionInfoNetworkHandlersOutdated;
+    return (
+      super.isOutdated() ||
+      (!!driverId && (!this.driverCatalogBootstrap.query({ driverId })?.fresh || this.networkHandlerCatalog.loader.isOutdated())) ||
+      (!!key && this.connectionInfoResource.isOutdated(key))
+    );
+  }
+
+  private getConfiguredConnectionKey() {
+    const driverId = this.optionsPart.state.driverId;
+    const driver = driverId && this.driverCatalogBootstrap.query({ driverId })?.drivers[0];
+
+    return driver && getSSLDriverHandler(this.networkHandlerCatalog.values, driver.applicableNetworkHandlers) ? this.optionsPart.connectionKey : null;
   }
 
   protected override async loader(): Promise<void> {
-    this.activeDriverId = this.optionsPart.state.driverId;
+    const driverId = this.optionsPart.state.driverId;
+    const key = this.optionsPart.connectionKey;
+    this.activeDriverId = driverId;
 
-    if (!this.optionsPart.state.driverId) {
+    if (!driverId) {
       this.setInitialState(getDefaultState());
       return;
     }
 
-    const [driver, handlers] = await Promise.all([
-      this.dbDriverResource.load(this.optionsPart.state.driverId),
-      this.networkHandlerResource.load(CachedMapAllKey),
-    ]);
+    const read = this.driverCatalogBootstrap.captureDriver(driverId);
+    const catalog = this.networkHandlerCatalog.capture();
+    const isCurrent = () => {
+      const current = this.optionsPart.connectionKey;
+
+      return (
+        read.isCurrent() &&
+        this.optionsPart.state.driverId === driverId &&
+        (key === current || (!!key && !!current && isConnectionInfoParamEqual(key, current)))
+      );
+    };
+
+    const [driver, handlers] = await Promise.all([read.run(), catalog.load()]);
+    catalog.assertCurrent();
+
+    if (!isCurrent()) {
+      return;
+    }
 
     const handler = getSSLDriverHandler(handlers, driver?.applicableNetworkHandlers ?? []);
 
@@ -79,8 +110,14 @@ export class ConnectionFormSSLPart extends FormPart<INetworkHandlerConfig, IConn
       return;
     }
 
-    const info = this.optionsPart.connectionKey ? await this.connectionInfoNetworkHandlersResource.load(this.optionsPart.connectionKey) : null;
-    const initialConfig = info?.networkHandlersConfig?.find(h => h.id === handler.id);
+    const configuredHandlers = key ? await this.connectionInfoResource.readNetworkHandlers(key) : [];
+    catalog.assertCurrent();
+
+    if (!isCurrent()) {
+      return;
+    }
+
+    const initialConfig = configuredHandlers.find(h => h.id === handler.id);
 
     if (!this.optionsPart.state.networkHandlersConfig?.some(state => state.id === handler.id)) {
       const config: NetworkHandlerConfigInput = initialConfig ? toJS(initialConfig) : getSSLDefaultConfig(handler.id);
@@ -105,7 +142,9 @@ export class ConnectionFormSSLPart extends FormPart<INetworkHandlerConfig, IConn
       return;
     }
 
-    const handlers = await this.networkHandlerResource.load(CachedMapAllKey);
+    const catalog = this.networkHandlerCatalog.capture();
+    const handlers = await catalog.load();
+    catalog.assertCurrent();
     const descriptor = handlers.find(h => h.id === this.state?.id);
 
     const handlerConfig: NetworkHandlerConfigInput = toJS(this.state);
@@ -171,7 +210,9 @@ export class ConnectionFormSSLPart extends FormPart<INetworkHandlerConfig, IConn
       return;
     }
 
-    const handlers = await this.networkHandlerResource.load(CachedMapAllKey);
+    const catalog = this.networkHandlerCatalog.capture();
+    const handlers = await catalog.load();
+    catalog.assertCurrent();
     const descriptor = handlers.find(handler => handler.id === this.state.id);
 
     for (const property of descriptor?.properties ?? []) {

@@ -17,11 +17,11 @@ import { SyncExecutor } from '@cloudbeaver/core-executor';
 import { ESqlDataSourceFeatures } from '../SqlDataSource/ESqlDataSourceFeatures.js';
 import { SqlEditorService } from '../SqlEditorService.js';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { computed, makeObservable, observable, reaction } from 'mobx';
-import { debouncePromise, memoizeLast } from '@dbeaver/js-helpers';
+import { memoizeLast } from '@dbeaver/js-helpers';
 import { SqlEditorSettingsService } from '../SqlEditorSettingsService.js';
 
 const ZERO_CURSOR: ISqlEditorCursor = { anchor: 0, head: 0 };
+const PARSE_DELAY = 2000;
 
 @injectable(() => [SqlDataSourceService, SqlEditorService, NotificationService, SqlEditorSettingsService])
 export class SqlEditorModel<TDataSource extends QueryDataSource> extends Disposable implements ISqlEditorModel<TDataSource> {
@@ -30,8 +30,9 @@ export class SqlEditorModel<TDataSource extends QueryDataSource> extends Disposa
     return this.dataSource?.cursor ?? ZERO_CURSOR;
   }
   get cursorSegment(): ISQLScriptSegment | undefined {
-    const from = Math.min(this.cursor.anchor, this.cursor.head);
-    const to = Math.max(this.cursor.anchor, this.cursor.head);
+    const { anchor, head } = this.cursor;
+    const from = Math.min(anchor, head);
+    const to = Math.max(anchor, head);
 
     return this.parser.getSegment(from, to);
   }
@@ -48,8 +49,10 @@ export class SqlEditorModel<TDataSource extends QueryDataSource> extends Disposa
 
   private parserFn: (script: string, projectId: string, connectionId: string, delimiterMode: string) => Promise<IQueryInfo[]>;
   private getSqlQueryAtPos: (projectId: string, connectionId: string, script: string, position: number, delimiterMode: string) => Promise<IQueryInfo>;
-  private dataSourceListener;
-  private updateParserScriptsDebounced: typeof this.updateParserScripts;
+  private dataSourceSubscription?: () => void;
+  private scriptBinding?: { dataSource: ISqlDataSource<TDataSource>; release: () => void };
+  private parseTimer?: ReturnType<typeof setTimeout>;
+  private disposed = false;
 
   constructor(
     private readonly sqlDataSourceService: SqlDataSourceService,
@@ -65,30 +68,36 @@ export class SqlEditorModel<TDataSource extends QueryDataSource> extends Disposa
       this.sqlEditorService.parseSQLScript(projectId, connectionId, script).then(({ queries }) => queries);
 
     this.getSqlQueryAtPos = memoizeLast(this.sqlEditorService.parseSQLQuery.bind(this.sqlEditorService));
-    this.syncScriptWithDataSource = this.syncScriptWithDataSource.bind(this);
-
-    this.updateParserScriptsDebounced = debouncePromise(() => this.updateParserScripts(), 2000);
-
-    this.dataSourceListener = reaction(
-      () => this.dataSource,
-      (dataSource, prev) => {
-        prev?.onSetScript.removeHandler(this.syncScriptWithDataSource);
-        dataSource?.onSetScript.addHandler(this.syncScriptWithDataSource);
-        this.syncScriptWithDataSource({ script: dataSource?.script || '', cursor: dataSource?.cursor });
-      },
-      { fireImmediately: true },
-    );
-
-    makeObservable(this, {
-      state: observable.shallow,
-      dataSource: computed,
-      cursor: computed,
-    });
   }
 
   setState(state: ISqlEditorTabState | null): void {
+    if (this.disposed) {
+      return;
+    }
+
+    const editorId = state?.editorId;
+    const previousEditorId = this.state?.editorId;
     this.state = state;
-    this.onUpdate.execute();
+
+    if (editorId !== previousEditorId) {
+      this.dataSourceSubscription?.();
+      this.dataSourceSubscription =
+        editorId === undefined
+          ? undefined
+          : this.sqlDataSourceService.subscribeDataSource(editorId, () => {
+              if (!this.disposed && this.state?.editorId === editorId) {
+                try {
+                  this.rebindScript();
+                } catch (error) {
+                  console.error(error);
+                }
+              }
+            });
+    }
+
+    if (!this.rebindScript()) {
+      this.onUpdate.execute();
+    }
   }
 
   async getResolvedSegment(): Promise<ISQLScriptSegment | undefined> {
@@ -133,6 +142,11 @@ export class SqlEditorModel<TDataSource extends QueryDataSource> extends Disposa
   }
 
   private async updateParserScripts() {
+    if (this.disposed) {
+      return;
+    }
+
+    const binding = this.scriptBinding;
     const projectId = this.dataSource?.executionContext?.projectId;
     const connectionId = this.dataSource?.executionContext?.connectionId;
     const script = this.parser.actualScript;
@@ -146,7 +160,10 @@ export class SqlEditorModel<TDataSource extends QueryDataSource> extends Disposa
 
     try {
       await this.parser.parse(this.parserFn, projectId, connectionId, this.sqlEditorSettingsService.blankLineDelimiter);
-      this.onUpdate.execute();
+
+      if (!this.disposed && this.scriptBinding === binding) {
+        this.onUpdate.execute();
+      }
     } catch (exception: any) {
       this.notificationService.logException(exception, 'Failed to parse SQL script');
       throw exception;
@@ -165,14 +182,52 @@ export class SqlEditorModel<TDataSource extends QueryDataSource> extends Disposa
     return query;
   }
 
-  private syncScriptWithDataSource({ script }: ISetScriptData) {
+  private rebindScript(): boolean {
+    const dataSource = this.dataSource;
+
+    if (this.scriptBinding?.dataSource === dataSource) {
+      return false;
+    }
+
+    this.scriptBinding?.release();
+    this.scriptBinding = undefined;
+
+    if (dataSource) {
+      const handleScript = ({ script }: ISetScriptData) => {
+        if (this.scriptBinding === binding && this.dataSource === dataSource) {
+          this.syncScript(script);
+        }
+      };
+
+      const binding = { dataSource, release: () => dataSource.onSetScript.removeHandler(handleScript) };
+      this.scriptBinding = binding;
+
+      dataSource.onSetScript.addHandler(handleScript);
+    }
+
+    this.syncScript(dataSource?.script || '');
+
+    return true;
+  }
+
+  private syncScript(script: string): void {
     this.parser.setScript(script);
-    this.updateParserScriptsDebounced().catch(() => {});
+    clearTimeout(this.parseTimer);
+    this.parseTimer = setTimeout(() => {
+      this.parseTimer = undefined;
+      void this.updateParserScripts().catch(() => {});
+    }, PARSE_DELAY);
+
     this.onUpdate.execute();
   }
 
-  protected override dispose(): Promise<void> | void {
-    this.dataSourceListener();
-    this.dataSource?.onSetScript.removeHandler(this.syncScriptWithDataSource);
+  protected override dispose(): void {
+    this.disposed = true;
+    this.dataSourceSubscription?.();
+    this.dataSourceSubscription = undefined;
+    this.scriptBinding?.release();
+    this.scriptBinding = undefined;
+    clearTimeout(this.parseTimer);
+    this.parseTimer = undefined;
   }
 }

@@ -1,5 +1,6 @@
 query getUserConfiguration {
   user: activeUser {
+    userId
     userConfiguration
   }
 }

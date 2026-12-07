@@ -7,50 +7,75 @@
  */
 
 import { FormPart, type IFormState } from '@cloudbeaver/core-ui';
-import { createConnectionParam } from '@cloudbeaver/core-connections';
+import {
+  type ConnectionInfoResource,
+  createConnectionParam,
+  type IConnectionInfoParams,
+  isConnectionInfoParamEqual,
+} from '@cloudbeaver/core-connections';
 
 import type { IConnectionPreferencesFormState } from '../IConnectionPreferencesFormState.js';
 import type { IConnectionPreferencesFormInfoState } from './IConnectionPreferencesFormInfoState.js';
-import { ConnectionPreferencesInfoResource } from './ConnectionPreferencesInfoResource.js';
 
 function getInitialState(): IConnectionPreferencesFormInfoState {
   return {};
 }
 
 export class ConnectionPreferencesFormInfoPart extends FormPart<IConnectionPreferencesFormInfoState, IConnectionPreferencesFormState> {
+  private hydrated?: { readonly key: IConnectionInfoParams; readonly isCurrent: () => boolean };
+  private disposed = false;
+
   constructor(
     formState: IFormState<IConnectionPreferencesFormState>,
-    private readonly connectionPreferencesInfoResource: ConnectionPreferencesInfoResource,
+    private readonly connectionInfoResource: ConnectionInfoResource,
   ) {
     super(formState, getInitialState());
   }
 
-  override isOutdated(): boolean {
-    if (this.formState.state) {
-      const key = createConnectionParam(this.formState.state.projectId, this.formState.state.connectionId);
-      return this.connectionPreferencesInfoResource.isOutdated(key);
-    }
+  private get key(): IConnectionInfoParams | undefined {
+    const state = this.formState.state;
+    return state ? createConnectionParam(state.projectId, state.connectionId) : undefined;
+  }
 
-    return super.isOutdated();
+  private hydratedFor(key: IConnectionInfoParams): boolean {
+    return !!this.hydrated && isConnectionInfoParamEqual(this.hydrated.key, key) && this.hydrated.isCurrent();
+  }
+
+  override isOutdated(): boolean {
+    const key = this.key;
+    return super.isOutdated() || (!!key && !this.hydratedFor(key));
+  }
+
+  override isLoaded(): boolean {
+    const key = this.key;
+    return super.isLoaded() && (!key || this.hydratedFor(key));
   }
 
   protected override async loader(): Promise<void> {
-    if (this.formState.state) {
-      const key = createConnectionParam(this.formState.state.projectId, this.formState.state.connectionId);
-      const connection = await this.connectionPreferencesInfoResource.load(key);
+    const key = this.key;
 
-      this.setInitialState({
-        driverId: connection.driverId,
-        name: connection.name,
-        folder: connection.folder,
-        description: connection.description,
-      });
+    if (!key) {
+      this.hydrated = undefined;
+      this.setInitialState(getInitialState());
 
       return;
     }
 
-    this.setInitialState(getInitialState());
+    const { value, isCurrent } = await this.connectionInfoResource.readConnectionSummary(key);
+    const currentKey = this.key;
+
+    if (this.disposed || !currentKey || !isConnectionInfoParamEqual(key, currentKey) || !isCurrent()) {
+      throw new Error('The connection preferences hydration was superseded');
+    }
+
+    this.hydrated = { key, isCurrent };
+    this.setInitialState(value);
   }
 
   protected override async saveChanges(): Promise<void> {}
+
+  override dispose(): void {
+    this.disposed = true;
+    super.dispose();
+  }
 }

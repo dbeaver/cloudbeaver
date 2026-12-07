@@ -26,9 +26,6 @@
       "path": "../core-di"
     },
     {
-      "path": "../core-events"
-    },
-    {
       "path": "../core-localization"
     },
     {
@@ -36,6 +33,9 @@
     },
     {
       "path": "../core-resource"
+    },
+    {
+      "path": "../core-root"
     },
     {
       "path": "../core-sdk"
@@ -68,14 +68,6 @@
       "path": "../plugin-sql-generator"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["**/node_modules", "lib/**/*"]
 }

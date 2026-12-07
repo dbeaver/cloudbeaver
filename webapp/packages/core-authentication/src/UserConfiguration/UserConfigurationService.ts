@@ -15,6 +15,7 @@ import type { UserConfigurationStore } from './UserConfigurationStore.js';
 @injectable(() => [UserInfoResource, UserDataService, UserConfigurationStorage])
 export class UserConfigurationService {
   private store: UserConfigurationStore | undefined;
+  private readonly onUserChange = () => this.loadConfiguration().catch(console.error);
 
   constructor(
     private readonly userInfoResource: UserInfoResource,
@@ -24,7 +25,13 @@ export class UserConfigurationService {
 
   register(): void {
     this.store = this.userDataService.registerStorage(this.userConfigurationStorage);
-    this.userInfoResource.onUserChange.addPostHandler(() => this.loadConfiguration().catch(console.error));
+    this.userInfoResource.onUserChange.addPostHandler(this.onUserChange);
+  }
+
+  dispose(): void {
+    this.userInfoResource.onUserChange.removePostHandler(this.onUserChange);
+    this.store?.stop();
+    this.store = undefined;
   }
 
   private async loadConfiguration(): Promise<void> {

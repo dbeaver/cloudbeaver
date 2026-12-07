@@ -9,7 +9,7 @@
 import { isConnectionFolder, NODE_DATASOURCES_SEGMENT, NodeManagerUtils, type NavNode } from '@cloudbeaver/core-navigation-tree';
 import { getPathParts } from '@cloudbeaver/core-utils';
 
-import type { IConnectionFolderParam } from '../ConnectionFolderResource.js';
+import type { IConnectionFolderParam } from '../ConnectionFolder.js';
 import { createConnectionFolderParam } from '../createConnectionFolderParam.js';
 
 export function getConnectionFolderIdFromNodeId(node: NavNode): IConnectionFolderParam | undefined {

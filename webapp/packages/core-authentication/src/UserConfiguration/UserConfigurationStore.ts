@@ -13,12 +13,13 @@ import type { UserData } from '../IUserDataStorage.js';
 import { UserDataStore } from '../UserDataStore.js';
 
 interface IUserConfigurationSync {
-  load(): Promise<UserData>;
-  save(data: UserData): Promise<void>;
+  load(userId: string, signal: AbortSignal): Promise<{ readonly data: UserData; readonly isCurrent: () => boolean }>;
+  save(userId: string, data: UserData, signal: AbortSignal): Promise<boolean>;
 }
 
 export class UserConfigurationStore extends UserDataStore {
   private subscription: IReactionDisposer | undefined;
+  private lifetime?: AbortController;
 
   constructor(
     getUserId: () => string,
@@ -44,26 +45,55 @@ export class UserConfigurationStore extends UserDataStore {
   async load(): Promise<void> {
     this.stop();
 
+    const controller = new AbortController();
+    const { signal } = controller;
+    this.lifetime = controller;
     const userId = this.getUserId();
-    const data = await this.source.load();
+    const current = () => !signal.aborted && this.getUserId() === userId;
 
-    this.setData(userId, data);
+    try {
+      const snapshot = await this.source.load(userId, signal);
 
-    const state = this.getData(userId);
-    this.subscription = reaction(
-      () => toJS(state),
-      data => this.saveConfiguration(userId, state, data).catch(console.error),
-      { delay: 500 },
-    );
+      if (!current() || !snapshot.isCurrent()) {
+        return;
+      }
+
+      this.setData(userId, snapshot.data);
+
+      const state = this.getData(userId);
+      this.subscription = reaction(
+        () => toJS(state),
+        data => {
+          if (current()) {
+            this.saveConfiguration(userId, state, data, signal).catch(error => {
+              if (current()) {
+                console.error(error);
+              }
+            });
+          }
+        },
+        { delay: 500 },
+      );
+    } catch (error) {
+      if (current()) {
+        throw error;
+      }
+    }
   }
 
   stop(): void {
+    this.lifetime?.abort();
+    this.lifetime = undefined;
     this.subscription?.();
     this.subscription = undefined;
   }
 
-  private async saveConfiguration(userId: string, state: UserData, snapshot: UserData): Promise<void> {
-    await this.source.save(snapshot);
+  private async saveConfiguration(userId: string, state: UserData, snapshot: UserData, signal: AbortSignal): Promise<void> {
+    const saved = await this.source.save(userId, snapshot, signal);
+
+    if (!saved || signal.aborted || this.getUserId() !== userId) {
+      return;
+    }
 
     const localSettings = this.localUserDataStore.getExistingData(userId);
 

@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -8,9 +8,6 @@
 import { observer } from 'mobx-react-lite';
 
 import { getComputed, Loader, s, useS, useStateDelay } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { DBObjectResource } from '@cloudbeaver/core-navigation-tree';
-import { resourceKeyList } from '@cloudbeaver/core-resource';
 import { Tab, TabIcon, TabTitle } from '@cloudbeaver/core-ui';
 import { useChildren, useNode } from '@cloudbeaver/plugin-navigation-tree';
 
@@ -23,17 +20,10 @@ interface INavNodeTabProps {
 export const NavNodeTab = observer<INavNodeTabProps>(function NavNodeTab({ nodeId }) {
   const nodeInfo = useNode(nodeId);
   const children = useChildren(nodeId);
-  const dbObjectResource = useService(DBObjectResource);
-  const childrenList = resourceKeyList(children.children || []);
   const styles = useS(style);
 
   const loading = useStateDelay(
-    getComputed(
-      () =>
-        (nodeInfo.isLoaded() && nodeInfo.isLoading()) ||
-        (children.isLoaded() && children.isLoading()) ||
-        (dbObjectResource.isLoaded(childrenList) && dbObjectResource.isLoading(childrenList)),
-    ),
+    getComputed(() => (nodeInfo.isLoaded() && nodeInfo.isLoading()) || (children.isLoaded() && children.isLoading())),
     300,
   );
 

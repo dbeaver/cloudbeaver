@@ -5,8 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
-
 import {
   Button,
   CommonDialogBody,
@@ -15,7 +13,6 @@ import {
   CommonDialogWrapper,
   PropertiesTable,
   s,
-  useResource,
   useS,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
@@ -24,7 +21,6 @@ import type { DialogComponent } from '@cloudbeaver/core-dialogs';
 import type { DataTransferImportSettings } from '@cloudbeaver/core-sdk';
 import { Tab, TabList, TabsState, TabTitle } from '@cloudbeaver/core-ui';
 
-import { DataImportDriverConfigurationResource } from '../DataImportDriverConfigurationResource.js';
 import classes from './DataImportDialog.module.css';
 import { DataImportFileSelector } from './DataImportFileSelector.js';
 import { EDataImportDialogStep } from './EDataImportDialogStep.js';
@@ -33,6 +29,7 @@ import type { IDataImportDialogState } from './IDataImportDialogState.js';
 import { ImportProcessorList } from './ImportProcessorList.js';
 import { ImportSettingsForm } from './ImportSettingsForm.js';
 import { useDataImportDialog } from './useDataImportDialog.js';
+import { useImportDriverConfiguration } from './useImportDriverConfiguration.js';
 
 export interface IDataImportDialogResult {
   file: File;
@@ -47,7 +44,7 @@ export interface IDataImportDialogPayload {
   initialState?: IDataImportDialogState;
 }
 
-export const DataImportDialog: DialogComponent<IDataImportDialogPayload, IDataImportDialogResult> = observer(function DataImportDialog({
+export const DataImportDialog: DialogComponent<IDataImportDialogPayload, IDataImportDialogResult> = function DataImportDialog({
   payload,
   resolveDialog,
   rejectDialog,
@@ -55,27 +52,27 @@ export const DataImportDialog: DialogComponent<IDataImportDialogPayload, IDataIm
   const translate = useTranslate();
   const styles = useS(classes);
   const dialog = useDataImportDialog(payload.initialState);
-  const driverConfigurationResource = useResource(DataImportDialog, DataImportDriverConfigurationResource, payload.connectionKey, { silent: true });
-
-  const driverConfiguration = driverConfigurationResource.tryGetData ?? null;
-  const isSettingsStep = dialog.state.step === EDataImportDialogStep.Settings;
-  const hasFormatSettings = dialog.properties.length > 0;
+  const { draft } = dialog;
+  const { configuration: driverConfiguration, loading: loadingConfiguration } = useImportDriverConfiguration(payload.connectionKey);
+  const isSettingsStep = draft.step === EDataImportDialogStep.Settings;
+  const hasFormatSettings = draft.properties.length > 0;
+  const processorProperties = { ...draft.processorProperties };
 
   let title = translate('plugin_data_import_title');
   let icon = '/icons/data-import.svg';
 
-  if (dialog.state.step !== EDataImportDialogStep.Processor && dialog.state.selectedProcessor) {
-    title += ` (${dialog.state.selectedProcessor.name ?? dialog.state.selectedProcessor.id})`;
-    icon = dialog.state.selectedProcessor.icon ?? icon;
+  if (draft.step !== EDataImportDialogStep.Processor && draft.selectedProcessor) {
+    title += ` (${draft.selectedProcessor.name ?? draft.selectedProcessor.id})`;
+    icon = draft.selectedProcessor.icon ?? icon;
   }
 
   function importData() {
-    if (dialog.state.file && dialog.state.selectedProcessor) {
+    if (draft.file && draft.selectedProcessor) {
       resolveDialog({
-        file: dialog.state.file,
-        processorId: dialog.state.selectedProcessor.id,
-        settings: dialog.state.settings,
-        processorProperties: dialog.state.processorProperties,
+        file: draft.file,
+        processorId: draft.selectedProcessor.id,
+        settings: draft.settings,
+        processorProperties: draft.processorProperties,
       });
     }
   }
@@ -91,12 +88,12 @@ export const DataImportDialog: DialogComponent<IDataImportDialogPayload, IDataIm
   return (
     <CommonDialogWrapper className={s(styles, { container: true })} size="large" fixedSize>
       <CommonDialogHeader title={title} subTitle={payload.tableName} icon={icon} onReject={rejectDialog} />
-      <CommonDialogBody noOverflow={dialog.state.step === EDataImportDialogStep.File} noBodyPadding>
-        {dialog.state.step === EDataImportDialogStep.Processor && <ImportProcessorList onSelect={dialog.selectProcessor} />}
-        {dialog.state.step === EDataImportDialogStep.File &&
+      <CommonDialogBody noOverflow={draft.step === EDataImportDialogStep.File} noBodyPadding>
+        {draft.step === EDataImportDialogStep.Processor && <ImportProcessorList onSelect={dialog.selectProcessor} />}
+        {draft.step === EDataImportDialogStep.File &&
           (hasFormatSettings ? (
             <>
-              <TabsState currentTabId={dialog.currentTabId} onChange={tab => dialog.selectTab(tab.tabId as EDataImportDialogTab)}>
+              <TabsState currentTabId={draft.tab} onChange={tab => dialog.selectTab(tab.tabId as EDataImportDialogTab)}>
                 <TabList className={s(styles, { tabList: true })} aria-label={translate('plugin_data_import_title')} underline>
                   <Tab tabId={EDataImportDialogTab.File}>
                     <TabTitle>{translate('plugin_data_import_file')}</TabTitle>
@@ -106,21 +103,24 @@ export const DataImportDialog: DialogComponent<IDataImportDialogPayload, IDataIm
                   </Tab>
                 </TabList>
               </TabsState>
-              {dialog.currentTabId === EDataImportDialogTab.File ? (
-                <DataImportFileSelector state={dialog.state} onDelete={dialog.deleteFile} />
+              {draft.tab === EDataImportDialogTab.File ? (
+                <DataImportFileSelector file={draft.file} fileExtension={draft.selectedProcessor?.fileExtension} onChange={dialog.selectFile} />
               ) : (
                 <PropertiesTable
                   className={s(styles, { propertiesTable: true })}
-                  properties={dialog.properties}
-                  propertiesState={dialog.state.processorProperties}
+                  properties={draft.properties.map(property => ({ ...property }))}
+                  propertiesState={processorProperties}
+                  onChange={dialog.editProperties}
+                  onKeyChange={(_, key, id) => dialog.renameProperty(id, key, processorProperties)}
+                  onRemove={() => dialog.editProperties(processorProperties)}
                 />
               )}
             </>
           ) : (
-            <DataImportFileSelector state={dialog.state} onDelete={dialog.deleteFile} />
+            <DataImportFileSelector file={draft.file} fileExtension={draft.selectedProcessor?.fileExtension} onChange={dialog.selectFile} />
           ))}
-        {dialog.state.step === EDataImportDialogStep.Settings && driverConfiguration && (
-          <ImportSettingsForm settings={dialog.state.settings} driverConfiguration={driverConfiguration} />
+        {isSettingsStep && driverConfiguration && (
+          <ImportSettingsForm settings={draft.settings} driverConfiguration={driverConfiguration} onChange={dialog.editSettings} />
         )}
       </CommonDialogBody>
 
@@ -128,17 +128,12 @@ export const DataImportDialog: DialogComponent<IDataImportDialogPayload, IDataIm
         <Button type="button" variant="secondary" onClick={() => rejectDialog()}>
           {translate('ui_processing_cancel')}
         </Button>
-        {dialog.state.step !== EDataImportDialogStep.Processor && (
+        {draft.step !== EDataImportDialogStep.Processor && (
           <div className="tw:flex tw:ml-auto tw:gap-2">
             <Button type="button" variant="secondary" onClick={dialog.stepBack}>
               {translate('ui_stepper_back')}
             </Button>
-            <Button
-              type="button"
-              loading={driverConfigurationResource.isLoading()}
-              disabled={!dialog.state.file || !dialog.state.selectedProcessor}
-              onClick={handleNext}
-            >
+            <Button type="button" loading={loadingConfiguration} disabled={!draft.file || !draft.selectedProcessor} onClick={handleNext}>
               {translate(isSettingsStep ? 'ui_import' : 'ui_stepper_next')}
             </Button>
           </div>
@@ -146,4 +141,4 @@ export const DataImportDialog: DialogComponent<IDataImportDialogPayload, IDataIm
       </CommonDialogFooter>
     </CommonDialogWrapper>
   );
-});
+};

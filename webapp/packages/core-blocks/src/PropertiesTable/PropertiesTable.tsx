@@ -29,7 +29,7 @@ interface Props {
   properties: IProperty[];
   propertiesState?: PropertiesState;
   readOnly?: boolean;
-  onKeyChange?: (id: string, name: string) => void;
+  onKeyChange?: (key: string, name: string, propertyId: string) => void;
   onChange?: (state: PropertiesState) => void;
   onAdd?: () => void;
   onRemove?: (property: IProperty) => void;
@@ -79,7 +79,7 @@ export const PropertiesTable = observer<Props>(function PropertiesTable(props) {
     }
 
     if (onKeyChange) {
-      onKeyChange(property.key, key);
+      onKeyChange(property.key, key, id);
     }
 
     property.key = key;

@@ -5,8 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
-import { SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
+import type { SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema, schemaExtra } from '@cloudbeaver/core-utils';
 
 const defaultSettings = schema.object({
@@ -16,14 +15,32 @@ const defaultSettings = schema.object({
 export type ResourceManagerSettingsSchema = typeof defaultSettings;
 export type ResourceManagerSettings = schema.infer<ResourceManagerSettingsSchema>;
 
-@injectable(() => [SettingsProviderService])
 export class ResourceManagerSettingsService {
   get disabled(): boolean {
     return this.settings.getValue('plugin.resource-manager.disabled');
   }
-  readonly settings: SettingsProvider<ResourceManagerSettingsSchema>;
 
-  constructor(private readonly settingsProviderService: SettingsProviderService) {
-    this.settings = this.settingsProviderService.createSettings(defaultSettings);
+  get settings(): SettingsProvider<ResourceManagerSettingsSchema> {
+    return this.activate();
+  }
+
+  private provider?: SettingsProvider<ResourceManagerSettingsSchema>;
+  private retired = false;
+
+  constructor(private readonly settingsProviderService: SettingsProviderService) {}
+
+  activate(): SettingsProvider<ResourceManagerSettingsSchema> {
+    if (this.retired && !this.provider) {
+      throw new Error('Resource Manager settings have been disposed');
+    }
+
+    return (this.provider ??= this.settingsProviderService.createSettings(defaultSettings));
+  }
+
+  [Symbol.dispose](): void {
+    if (!this.retired) {
+      this.retired = true;
+      this.provider?.dispose();
+    }
   }
 }

@@ -8,10 +8,13 @@
   },
   "references": [
     {
-      "path": "../../common-typescript/@dbeaver/js-helpers"
+      "path": "../../common-react/@dbeaver/ui-kit"
     },
     {
       "path": "../core-administration"
+    },
+    {
+      "path": "../core-app"
     },
     {
       "path": "../core-authentication"
@@ -47,13 +50,13 @@
       "path": "../core-localization"
     },
     {
-      "path": "../core-resource"
-    },
-    {
       "path": "../core-root"
     },
     {
       "path": "../core-routing"
+    },
+    {
+      "path": "../core-settings"
     },
     {
       "path": "../core-support"
@@ -74,14 +77,6 @@
       "path": "../plugin-top-app-bar"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["**/node_modules", "lib/**/*"]
 }

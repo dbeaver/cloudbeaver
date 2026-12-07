@@ -6,7 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import { SettingsManagerService, SettingsProviderService } from '@cloudbeaver/core-settings';
 import { LocaleService } from './LocaleService.js';
 import { SpreadsheetBootstrap } from './SpreadsheetBootstrap.js';
 import { DataGridSettingsService } from './DataGridSettingsService.js';
@@ -19,13 +20,29 @@ import { DataGridContextMenuGenerateSqlService } from './DataGrid/DataGridContex
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-data-spreadsheet-new',
 
-  configure: serviceCollection => {
+  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
+    if (registerBootstrapSlot) {
+      serviceCollection.addSingleton(SpreadsheetBootstrap).addSingleton(LocaleService);
+      registerBootstrapSlot(provider => provider.getService(SpreadsheetBootstrap));
+      registerBootstrapSlot(provider => provider.getService(LocaleService));
+    } else {
+      serviceCollection.addSingleton(Bootstrap, SpreadsheetBootstrap).addSingleton(Bootstrap, LocaleService);
+    }
+
     serviceCollection
-      .addSingleton(Dependency, proxy(DataGridSettingsService))
-      .addSingleton(Bootstrap, SpreadsheetBootstrap)
-      .addSingleton(Bootstrap, LocaleService)
       .addSingleton(DataGridContextMenuCellEditingService)
-      .addSingleton(DataGridSettingsService)
+      .addSingleton(DataGridSettingsService, provider => {
+        const service = new DataGridSettingsService(provider.getService(SettingsProviderService), provider.getService(SettingsManagerService));
+
+        try {
+          service.register();
+        } catch (error) {
+          service[Symbol.dispose]();
+          throw error;
+        }
+
+        return service;
+      })
       .addSingleton(DataGridContextMenuSaveContentService)
       .addSingleton(DataGridContextMenuGenerateSqlService)
       .addSingleton(DataGridContextMenuOrderService)

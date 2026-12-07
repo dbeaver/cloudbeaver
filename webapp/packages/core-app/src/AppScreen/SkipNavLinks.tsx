@@ -6,12 +6,10 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import { Placeholder, useTranslate } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
+import { Placeholder, type PlaceholderContainer, useTranslate } from '@cloudbeaver/core-blocks';
 import { UnstyledButton } from '@dbeaver/ui-kit';
 
 import { PANEL_ID_LEFT_SIDEBAR, PANEL_ID_MAIN_CONTENT } from './AppScreenService.js';
-import { SkipNavService } from './SkipNavService.js';
 import styles from './SkipNavLinks.module.css';
 
 function focusPanel(panelId: string) {
@@ -19,9 +17,8 @@ function focusPanel(panelId: string) {
   element?.focus();
 }
 
-export const SkipNavLinks = observer(function SkipNavLinks(): React.ReactElement {
+export const SkipNavLinks = observer(function SkipNavLinks({ extraLinks }: { extraLinks: PlaceholderContainer }): React.ReactElement {
   const translate = useTranslate();
-  const skipNavService = useService(SkipNavService);
 
   return (
     <nav aria-label={translate('app_skip_nav_label')} className={styles['skipNav']}>
@@ -31,7 +28,7 @@ export const SkipNavLinks = observer(function SkipNavLinks(): React.ReactElement
       <UnstyledButton type="button" className={styles['skipNavLink']} onClick={() => focusPanel(PANEL_ID_MAIN_CONTENT)}>
         {translate('app_skip_nav_main_content')}
       </UnstyledButton>
-      <Placeholder container={skipNavService.extraLinks} />
+      <Placeholder container={extraLinks} />
     </nav>
   );
 });

@@ -1,13 +1,13 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import { useState } from 'react';
 
-import { UsersResource } from '@cloudbeaver/core-authentication';
+import type { UsersResource } from '@cloudbeaver/core-authentication';
 import {
   Button,
   CommonDialogBody,
@@ -28,24 +28,45 @@ import { UsersTableOptionsPanelService } from '../UsersTable/UsersTableOptionsPa
 
 interface IPayload {
   userId: string;
+  deletion: ReturnType<UsersResource['captureUserDeletion']>;
 }
 
 export const DeleteUserDialog: DialogComponent<IPayload> = function DeleteUserDialog(props) {
   const translate = useTranslate();
   const notificationService = useService(NotificationService);
   const usersTableOptionsPanelService = useService(UsersTableOptionsPanelService);
-  const usersResource = useService(UsersResource);
 
   const [name, setName] = useState('');
 
   async function deleteUser() {
+    const { deletion, userId } = props.payload;
+
+    if (!deletion.isCurrent()) {
+      props.rejectDialog();
+      return;
+    }
+
     try {
       await usersTableOptionsPanelService.close();
-      await usersResource.deleteUsers(props.payload.userId);
-      notificationService.logSuccess({ title: 'authentication_administration_users_delete_user_success', message: props.payload.userId });
+
+      if (!deletion.isCurrent()) {
+        props.rejectDialog();
+        return;
+      }
+
+      await deletion.execute();
+
+      if (deletion.isCurrent()) {
+        notificationService.logSuccess({ title: 'authentication_administration_users_delete_user_success', message: userId });
+      }
+
       props.resolveDialog();
     } catch (exception: any) {
-      notificationService.logException(exception, 'authentication_administration_users_delete_user_fail');
+      if (deletion.isCurrent()) {
+        notificationService.logException(exception, 'authentication_administration_users_delete_user_fail');
+      } else {
+        props.rejectDialog();
+      }
     }
   }
 

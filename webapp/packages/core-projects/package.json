@@ -22,6 +22,7 @@
   },
   "dependencies": {
     "@cloudbeaver/core-authentication": "workspace:*",
+    "@cloudbeaver/core-blocks": "workspace:*",
     "@cloudbeaver/core-di": "workspace:*",
     "@cloudbeaver/core-executor": "workspace:*",
     "@cloudbeaver/core-extensions": "workspace:*",
@@ -31,12 +32,18 @@
     "@cloudbeaver/core-sdk": "workspace:*",
     "@cloudbeaver/core-ui": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
+    "@effect/atom-react": "4.1.4",
+    "effect": "4.1.4",
     "mobx": "^6",
+    "react": "^19",
+    "scheduler": "^0.28",
     "tslib": "^2"
   },
   "devDependencies": {
     "@cloudbeaver/core-cli": "workspace:*",
     "@cloudbeaver/tsconfig": "workspace:*",
+    "@types/react": "^19",
+    "@types/scheduler": "^0",
     "rimraf": "^6",
     "typescript": "^5"
   }

@@ -6,12 +6,15 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
+import { useContext } from 'react';
 
 import { importLazyComponent, Placeholder } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 
 import type { ISqlEditorTabState } from '../ISqlEditorTabState.js';
+import { SqlResultRecordsContext } from './SqlResultRecordsContext.js';
 import { SqlResultTabsService } from './SqlResultTabsService.js';
+import type { SqlResultTabMutation } from './SqlResultTabMutation.js';
 import classes from './SqlResultPanel.module.css';
 
 const OutputLogsPanel = importLazyComponent(() => import('./OutputLogs/OutputLogsPanel.js').then(module => module.OutputLogsPanel));
@@ -21,16 +24,18 @@ const SqlScriptStatisticsPanel = importLazyComponent(() => import('./SqlScriptSt
 interface Props {
   state: ISqlEditorTabState;
   id: string;
+  mutateResultTabs?: SqlResultTabMutation;
 }
 
-export const SqlResultPanel = observer<Props>(function SqlResultPanel({ state, id }) {
+export const SqlResultPanel = observer<Props>(function SqlResultPanel({ state, id, mutateResultTabs }) {
+  useContext(SqlResultRecordsContext);
   const sqlResultTabsService = useService(SqlResultTabsService);
   const resultTab = state.resultTabs.find(tab => tab.tabId === id);
 
   if (resultTab) {
     return (
       <div className={classes['resultPanel']}>
-        <SqlResultSetPanel resultTab={resultTab} state={state} />
+        <SqlResultSetPanel resultTab={resultTab} state={state} mutateResultTabs={mutateResultTabs} />
       </div>
     );
   }

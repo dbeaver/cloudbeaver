@@ -5,11 +5,11 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observable, action, reaction } from 'mobx';
+import { reaction } from 'mobx';
 import { observer } from 'mobx-react-lite';
-import { useCallback, useLayoutEffect, useMemo, useRef, type HTMLAttributes } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes } from 'react';
 
-import { getComputed, TextPlaceholder, useObjectRef, useObservableRef, useTranslate } from '@cloudbeaver/core-blocks';
+import { getComputed, TextPlaceholder, useObjectRef, useTranslate } from '@cloudbeaver/core-blocks';
 import { useDataContextLink } from '@cloudbeaver/core-data-context';
 import { EventContext, EventStopPropagationFlag } from '@cloudbeaver/core-events';
 import { useCaptureViewContext, useMenu } from '@cloudbeaver/core-view';
@@ -51,17 +51,19 @@ import {
   MENU_DV_CONTEXT_MENU,
   DATA_CONTEXT_DV_DDM,
   DATA_CONTEXT_DV_DDM_RESULT_INDEX,
+  DATA_CONTEXT_DV_LOADING_STATUS,
   DATA_CONTEXT_DV_SIMPLE,
   DATA_CONTEXT_DV_ACTIONS,
   DATA_CONTEXT_DV_PRESENTATION_ACTIONS,
   type IDataPresentationActions,
   isBooleanValuePresentationAvailable,
+  useDatabaseMenuLoading,
 } from '@cloudbeaver/plugin-data-viewer';
 
 import { CellRenderer } from './CellRenderer/CellRenderer.js';
 import { DataGridMenuContextProvider } from './Menu/DataGridMenuContextProvider.js';
 import { useDataGridMenu } from './Menu/useDataGridMenu.js';
-import { ColumnDnDContext, type IColumnDnDState } from './ColumnDnDContext.js';
+import { ColumnDnDContext, createColumnDnDState } from './ColumnDnDContext.js';
 import { DataGridContext, type IDataGridContext } from './DataGridContext.js';
 import { DataGridSelectionContext } from './DataGridSelection/DataGridSelectionContext.js';
 import { useGridSelectionContext } from './DataGridSelection/useGridSelectionContext.js';
@@ -79,7 +81,6 @@ import { useTableData } from './useTableData.js';
 import { TableColumnHeader } from './TableColumnHeader/TableColumnHeader.js';
 import { TableIndexColumnHeader } from './TableColumnHeader/TableIndexColumnHeader.js';
 import { clsx } from '@dbeaver/ui-kit';
-import type { ColumnDropSide } from './getDropSide.js';
 
 const ROW_HEIGHT = 24;
 export const HEADER_HEIGHT = 32;
@@ -104,28 +105,7 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
   const getHeaderOrder = useCallback(() => (dataGridRef.current?.getColumnsOrdered() ?? []).map(col => col.key), [dataGridRef]);
   const gridSelectionContext = useGridSelectionContext(tableData, selectionAction, getHeaderOrder);
 
-  const columnDnDState = useObservableRef<IColumnDnDState>(
-    () => ({
-      dropTargetColumnIndex: null,
-      dropSide: null,
-      isDragging: false,
-      setDropTarget(columnIndex: number | null, side?: ColumnDropSide) {
-        this.dropTargetColumnIndex = columnIndex;
-        this.dropSide = side ?? null;
-      },
-      setDragging(isDragging: boolean) {
-        this.isDragging = isDragging;
-      },
-    }),
-    {
-      dropTargetColumnIndex: observable.ref,
-      dropSide: observable.ref,
-      isDragging: observable.ref,
-      setDropTarget: action.bound,
-      setDragging: action.bound,
-    },
-    false,
-  );
+  const [columnDnDState] = useState(createColumnDnDState);
 
   function isGridInFocus(): boolean {
     const gridDiv = gridContainerRef.current;
@@ -198,9 +178,9 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
     },
   }));
 
-  const menu = useDataGridMenu({
-    menu: useMenu({ menu: MENU_DV_CONTEXT_MENU }),
-  });
+  const menuLoading = useDatabaseMenuLoading(model);
+  const menuData = useMenu({ menu: MENU_DV_CONTEXT_MENU, observation: menuLoading?.observation });
+  const menu = useDataGridMenu({ context: menuData.context });
 
   const spreadsheetActions = useObjectRef<IDataPresentationActions<IGridDataKey>>({
     edit(position) {
@@ -234,8 +214,9 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
     },
   });
 
-  useDataContextLink(menu.menu.context, (context, id) => {
+  useDataContextLink(menuData.context, (context, id) => {
     context.set(DATA_CONTEXT_DV_DDM, model, id);
+    context.set(DATA_CONTEXT_DV_LOADING_STATUS, menuLoading?.status, id);
     context.set(DATA_CONTEXT_DV_DDM_RESULT_INDEX, resultIndex, id);
     context.set(DATA_CONTEXT_DV_SIMPLE, simple, id);
     context.set(DATA_CONTEXT_DV_ACTIONS, actions, id);
@@ -413,11 +394,10 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
     );
   }
 
-  const cell = useCreateGridReactiveValue(
-    getCell,
-    (onValueChange, rowIdx, colIdx) => reaction(() => getCell(rowIdx, colIdx), onValueChange),
-    [tableData, formatting],
-  );
+  const cell = useCreateGridReactiveValue(getCell, (onValueChange, rowIdx, colIdx) => reaction(() => getCell(rowIdx, colIdx), onValueChange), [
+    tableData,
+    formatting,
+  ]);
 
   function getCellText(rowIdx: number, colIdx: number) {
     const row = tableData.rows[rowIdx];
@@ -666,7 +646,7 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
         <DataGridSelectionContext.Provider value={gridSelectionContext}>
           <TableDataContext.Provider value={tableData}>
             <FormattingContext.Provider value={formatting}>
-              <DataGridMenuContextProvider menu={menu}>
+              <DataGridMenuContextProvider menu={menu} menuData={menuData}>
                 <div
                   ref={setContainersRef}
                   tabIndex={-1}

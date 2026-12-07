@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import type { IConnectionFolderParam } from '../ConnectionFolderResource.js';
+import type { IConnectionFolderParam } from '../ConnectionFolder.js';
 
 export function getConnectionFolderId(key: IConnectionFolderParam): string {
   return `node://${key.projectId}/datasources/${key.folderId}`;

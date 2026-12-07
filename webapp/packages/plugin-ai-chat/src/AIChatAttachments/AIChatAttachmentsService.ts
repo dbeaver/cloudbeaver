@@ -19,7 +19,7 @@ import {
   type IAIChatInputSubmission,
   type IAIChatInputValidation,
 } from '../AIChat/AIChatInput/AIChatInputService.js';
-import { AIChatMessageService, type MessageSendExecutorData } from '../AIChat/AIChatMessage/AIChatMessageService.js';
+import { AIChatMessageService, messageSendIsCurrent, type MessageSendExecutorData } from '../AIChat/AIChatMessage/AIChatMessageService.js';
 import { aiChatMessageRequestContext } from '../AIChat/AIChatMessage/aiChatMessageRequestContext.js';
 import type { AIChatAttachmentsState } from './AIChatAttachmentsState.js';
 
@@ -146,6 +146,10 @@ export class AIChatAttachmentsService {
     }
 
     if (data.stage === 'after') {
+      if (!contexts.getContext(messageSendIsCurrent)()) {
+        return;
+      }
+
       for (const attachment of submission.attachments) {
         submission.state.remove(attachment);
       }

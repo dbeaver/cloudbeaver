@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Bootstrap, ModuleRegistry, proxy, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
 import { UserProfileTabsService } from './UserProfileTabsService.js';
 import { UserProfileOptionsPanelService } from './UserProfileOptionsPanelService.js';
 import { UserProfileFormInfoPartBootstrap } from './UserProfileForm/UserInfoPart/UserProfileFormInfoPartBootstrap.js';
@@ -18,12 +18,22 @@ import { LocaleService } from './LocaleService.js';
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-user-profile',
 
-  configure: serviceCollection => {
+  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
+    if (registerBootstrapSlot) {
+      serviceCollection.addSingleton(LocaleService).addSingleton(PluginBootstrap);
+      registerBootstrapSlot(provider => provider.getService(LocaleService));
+      registerBootstrapSlot(provider => provider.getService(PluginBootstrap));
+      registerBootstrapSlot(provider => provider.getService(UserProfileFormAuthenticationPartBootstrap));
+      registerBootstrapSlot(provider => provider.getService(UserProfileFormInfoPartBootstrap));
+    } else {
+      serviceCollection
+        .addSingleton(Bootstrap, LocaleService)
+        .addSingleton(Bootstrap, PluginBootstrap)
+        .addSingleton(Bootstrap, proxy(UserProfileFormAuthenticationPartBootstrap))
+        .addSingleton(Bootstrap, proxy(UserProfileFormInfoPartBootstrap));
+    }
+
     serviceCollection
-      .addSingleton(Bootstrap, LocaleService)
-      .addSingleton(Bootstrap, PluginBootstrap)
-      .addSingleton(Bootstrap, proxy(UserProfileFormAuthenticationPartBootstrap))
-      .addSingleton(Bootstrap, proxy(UserProfileFormInfoPartBootstrap))
       .addSingleton(UserProfileTabsService)
       .addSingleton(UserProfileOptionsPanelService)
       .addSingleton(UserProfileFormInfoPartBootstrap)

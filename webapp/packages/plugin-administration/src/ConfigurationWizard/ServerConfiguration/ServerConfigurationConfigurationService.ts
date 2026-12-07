@@ -6,30 +6,80 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { createElement } from 'react';
+
+import { ServerConfigurationFeatureGroupsService } from '@cloudbeaver/core-administration';
 import { importLazyComponent, PlaceholderContainer } from '@cloudbeaver/core-blocks';
 import { injectable } from '@cloudbeaver/core-di';
+import { LocalizationService } from '@cloudbeaver/core-localization';
+import { BaseFeatures, SessionExpireService } from '@cloudbeaver/core-root';
 
-import { ServerConfigurationFormService } from './ServerConfigurationFormService.js';
+import { ServerConfigurationFormService, type ServerConfigurationFormProps } from './ServerConfigurationFormService.js';
 import type { IConfigurationPlaceholderProps } from './ServerConfigurationService.js';
 
-const ServerConfigurationConfigurationPanel = importLazyComponent(() =>
-  import('./ServerConfigurationConfigurationPanel.js').then(m => m.ServerConfigurationConfigurationPanel),
+const ServerConfigurationConnectionFeatures = importLazyComponent(() =>
+  import('./Features/ServerConfigurationConnectionFeatures.js').then(m => m.ServerConfigurationConnectionFeatures),
 );
 
-@injectable(() => [ServerConfigurationFormService])
+const ServerConfigurationUngroupedFeatures = importLazyComponent(() =>
+  import('./Features/ServerConfigurationUngroupedFeatures.js').then(m => m.ServerConfigurationUngroupedFeatures),
+);
+
+@injectable(() => [ServerConfigurationFormService, BaseFeatures, ServerConfigurationFeatureGroupsService, SessionExpireService, LocalizationService])
 export class ServerConfigurationConfigurationService {
   readonly settingsContainer = new PlaceholderContainer<IConfigurationPlaceholderProps>();
   readonly connectionsContainer = new PlaceholderContainer<IConfigurationPlaceholderProps>();
   readonly workspaceContainer = new PlaceholderContainer<IConfigurationPlaceholderProps>();
 
-  constructor(private readonly serverConfigurationFormService: ServerConfigurationFormService) {}
+  constructor(
+    private readonly serverConfigurationFormService: ServerConfigurationFormService,
+    private readonly baseFeatures: BaseFeatures,
+    private readonly serverConfigurationFeatureGroupsService: ServerConfigurationFeatureGroupsService,
+    private readonly sessionExpireService: SessionExpireService,
+    private readonly localizationService: LocalizationService,
+  ) {}
 
   register(): void {
+    const ServerConfigurationConfigurationPanel = importLazyComponent(() =>
+      import('./ServerConfigurationConfigurationPanel.js').then(({ ServerConfigurationConfigurationPanel }) => {
+        const features = {
+          baseFeatures: this.baseFeatures,
+          groups: this.serverConfigurationFeatureGroupsService,
+          expiry: this.sessionExpireService,
+          localization: this.localizationService,
+        };
+
+        return (props: ServerConfigurationFormProps) =>
+          createElement(ServerConfigurationConfigurationPanel, { ...props, container: this.settingsContainer, features });
+      }),
+    );
+
+    const ServerConfigurationConnectionsSection = importLazyComponent(() =>
+      import('./Features/ServerConfigurationConnectionsSection.js').then(
+        ({ ServerConfigurationConnectionsSection }) =>
+          (props: IConfigurationPlaceholderProps) =>
+            createElement(ServerConfigurationConnectionsSection, { ...props, container: this.connectionsContainer }),
+      ),
+    );
+
+    const ServerConfigurationWorkspaceSection = importLazyComponent(() =>
+      import('./Features/ServerConfigurationWorkspaceSection.js').then(
+        ({ ServerConfigurationWorkspaceSection }) =>
+          (props: IConfigurationPlaceholderProps) =>
+            createElement(ServerConfigurationWorkspaceSection, { ...props, container: this.workspaceContainer }),
+      ),
+    );
+
     this.serverConfigurationFormService.parts.add({
       key: 'configuration',
       name: 'administration_configuration_wizard_configuration_plugins',
       order: 1,
       panel: () => ServerConfigurationConfigurationPanel,
     });
+
+    this.settingsContainer.add(ServerConfigurationConnectionsSection, 0);
+    this.settingsContainer.add(ServerConfigurationWorkspaceSection, 3);
+    this.settingsContainer.add(ServerConfigurationUngroupedFeatures, 4);
+    this.connectionsContainer.add(ServerConfigurationConnectionFeatures, 0);
   }
 }

@@ -13,6 +13,7 @@ import { ActionService, menuExtractItems, MenuService } from '@cloudbeaver/core-
 import { ACTION_TAB_CLOSE_SQL_RESULT_GROUP } from './ACTION_TAB_CLOSE_SQL_RESULT_GROUP.js';
 import { DATA_CONTEXT_SQL_EDITOR_STATE } from './DATA_CONTEXT_SQL_EDITOR_STATE.js';
 import { DATA_CONTEXT_SQL_EDITOR_RESULT_ID } from './SqlResultTabs/DATA_CONTEXT_SQL_EDITOR_RESULT_ID.js';
+import { DATA_CONTEXT_SQL_RESULT_RECORDS_REVISION } from './SqlResultTabs/DATA_CONTEXT_SQL_RESULT_TAB_BINDING.js';
 import { SqlResultTabsService } from './SqlResultTabs/SqlResultTabsService.js';
 import { SqlScriptErrorService } from './SqlResultTabs/SqlScriptErrorService.js';
 
@@ -50,6 +51,8 @@ export class SqlEditorGroupTabsBootstrap extends Bootstrap {
       menus: [MENU_TAB],
       contexts: [DATA_CONTEXT_SQL_EDITOR_RESULT_ID, DATA_CONTEXT_SQL_EDITOR_STATE, DATA_CONTEXT_TABS_CONTEXT],
       isActionApplicable: context => {
+        context.get(DATA_CONTEXT_SQL_RESULT_RECORDS_REVISION);
+
         const tab = context.get(DATA_CONTEXT_SQL_EDITOR_RESULT_ID)!;
         const sqlEditorState = context.get(DATA_CONTEXT_SQL_EDITOR_STATE)!;
 

@@ -35,23 +35,21 @@
       "path": "../core-localization"
     },
     {
+      "path": "../core-root"
+    },
+    {
       "path": "../core-settings"
     },
     {
       "path": "../core-ui"
     },
     {
+      "path": "../core-utils"
+    },
+    {
       "path": "../plugin-settings-panel"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["**/node_modules", "lib/**/*"]
 }

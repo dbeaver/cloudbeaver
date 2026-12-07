@@ -13,7 +13,7 @@ import type { IDataContext } from '@cloudbeaver/core-data-context';
 import type { ITabsContext } from '../TabsContext.js';
 import TabStyle from './Tab.module.css';
 import style from './TabActions.module.css';
-import { TabMenu } from './TabMenu.js';
+import { ShellTabMenu } from './ShellTabMenu.js';
 import { TabAction } from './TabAction.js';
 
 interface TabActionsProps {
@@ -40,12 +40,12 @@ export const TabActions = observer(function TabActions({
   return (
     <div className={s(styles, { tabActions: true }, className)}>
       {canClose && <TabAction iconName="cross-bold" title="ui_close" onClick={handleClose} />}
-      <TabMenu tabId={tabId} state={state} menuContext={menuContext} contextMenuPosition={contextMenuPosition}>
+      <ShellTabMenu tabId={tabId} state={state} menuContext={menuContext} contextMenuPosition={contextMenuPosition}>
         {/* TODO use TabAction but resolve ContextMenu issue first */}
         <div className={s(styles, { tabAction: true })}>
           <Icon className={s(styles, { icon: true })} name="dots" viewBox="0 0 32 32" />
         </div>
-      </TabMenu>
+      </ShellTabMenu>
     </div>
   );
 });

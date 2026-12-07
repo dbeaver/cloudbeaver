@@ -9,7 +9,6 @@
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { ActionService, DATA_CONTEXT_MENU, MenuService } from '@cloudbeaver/core-view';
-import { getCachedDataResourceLoaderState } from '@cloudbeaver/core-resource';
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { DATA_CONTEXT_SQL_EDITOR_STATE, ESqlDataSourceFeatures, SQL_EDITOR_ACTIONS_MENU, SqlDataSourceService } from '@cloudbeaver/plugin-sql-editor';
 import { NavigationTabsService } from '@cloudbeaver/plugin-navigation-tabs';
@@ -71,7 +70,7 @@ export class AIChatServiceBootstrap extends Bootstrap {
       actions: [ACTION_TOGGLE_AI_CHAT],
       isHidden: () => !this.aiChatService.isEnabled,
       isChecked: () => this.aiChatService.isActive,
-      getLoader: () => [getCachedDataResourceLoaderState(this.userInfoResource, () => undefined)],
+      getLoader: () => [this.userInfoResource.loader()],
       getActionInfo: (context, action) => {
         if (action === ACTION_TOGGLE_AI_CHAT) {
           const menu = context.get(DATA_CONTEXT_MENU);
@@ -101,7 +100,7 @@ export class AIChatServiceBootstrap extends Bootstrap {
       getItems: (context, items) => [...items, ACTION_TOGGLE_AI_CHAT],
       isApplicable: context => {
         const state = context.get(DATA_CONTEXT_SQL_EDITOR_STATE)!;
-        const dataSource = this.sqlDataSourceService.get(state.editorId);
+        const dataSource = this.sqlDataSourceService.getDataSourceSnapshot(state.editorId);
 
         return !!dataSource?.hasFeature(ESqlDataSourceFeatures.script);
       },

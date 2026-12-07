@@ -9,22 +9,21 @@
 import { AdministrationScreenService } from '@cloudbeaver/core-administration';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { isGlobalProject, ProjectInfoResource } from '@cloudbeaver/core-projects';
-import { EAdminPermission, PermissionsService, SessionPermissionsResource } from '@cloudbeaver/core-root';
+import { EAdminPermission, PermissionsService, SessionPermissionAccess } from '@cloudbeaver/core-root';
 import { ConnectionFormService, getConnectionFormOptionsPart } from '@cloudbeaver/plugin-connections';
 import { getConnectionFormAccessPart } from './getConnectionFormAccessPart.js';
-import { getCachedDataResourceLoaderState, getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 
 const ConnectionAccessTable = importLazyComponent(() => import('./ConnectionAccessTable.js').then(m => m.ConnectionAccessTable));
 
-@injectable(() => [ConnectionFormService, AdministrationScreenService, SessionPermissionsResource, PermissionsService, ProjectInfoResource])
+@injectable(() => [ConnectionFormService, AdministrationScreenService, SessionPermissionAccess, PermissionsService, ProjectInfoResource])
 export class ConnectionFormAccessTabBootstrap extends Bootstrap {
   private readonly key: string;
 
   constructor(
     private readonly connectionFormService: ConnectionFormService,
     private readonly administrationScreenService: AdministrationScreenService,
-    private readonly sessionPermissionsResource: SessionPermissionsResource,
+    private readonly permissions: SessionPermissionAccess,
     private readonly permissionsService: PermissionsService,
     private readonly projectInfoResource: ProjectInfoResource,
   ) {
@@ -41,8 +40,8 @@ export class ConnectionFormAccessTabBootstrap extends Bootstrap {
       order: 6,
       stateGetter: context => () => getConnectionFormAccessPart(context.formState),
       getLoader: (_, context) => [
-        getCachedMapResourceLoaderState(this.projectInfoResource, () => context?.formState.state.projectId ?? null),
-        getCachedDataResourceLoaderState(this.sessionPermissionsResource, () => undefined),
+        this.projectInfoResource.directoryLoader(() => context?.formState.state.projectId != null),
+        this.permissions.loader(),
       ],
       isHidden: (_, context) => !context || !this.isAccessTabActive(context.formState.state.projectId),
       isDisabled: (tabId, props) => {

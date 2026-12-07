@@ -5,14 +5,15 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { makeObservable, observable, runInAction } from 'mobx';
-import { createRouter, type Router, type State, type SubscribeFn, type SubscribeState } from 'router5';
-import browserPlugin from 'router5-plugin-browser';
+import { createAtom } from 'mobx';
+import type { Router, State, SubscribeFn } from 'router5';
 import type { DoneFn } from 'router5/dist/types/base.js';
 
-import { App, Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { Executor, ExecutorInterrupter, type IExecutor } from '@cloudbeaver/core-executor';
+import { App, Bootstrap } from '@cloudbeaver/core-di';
+import { ExecutionContext, Executor, ExecutorInterrupter, type IExecutionContextProvider, type IExecutor } from '@cloudbeaver/core-executor';
 import { GlobalConstants } from '@cloudbeaver/core-utils';
+
+import { type BorrowedBrowserRouter, BrowserRouterOwner } from './BrowserRouterOwner.js';
 
 export type RouterState = State;
 
@@ -22,97 +23,98 @@ export interface RouterTransitionData {
   done: DoneFn;
 }
 
-@injectable(() => [App])
+const emptyParams: Record<string, any> = {};
+
 export class RouterService extends Bootstrap {
+  get active(): boolean {
+    return this.owner.active;
+  }
+
   get state(): RouterState {
-    return this.currentState;
+    this.routeChanges.reportObserved();
+
+    return this.owner.getState();
   }
 
   get route(): string {
-    return this.currentRoute;
+    return this.state?.name ?? '';
   }
 
   get params(): Record<string, any> {
-    return this.currentParams;
+    return this.state?.params ?? emptyParams;
   }
 
   readonly transitionTask: IExecutor<RouterTransitionData>;
   readonly router: Router;
+  private readonly owner: BrowserRouterOwner;
+  private readonly routeChanges = createAtom('Browser route');
 
-  private currentState: RouterState;
-  private currentRoute = '';
-  private currentParams: Record<string, any> = {};
-
-  constructor(private readonly app: App) {
+  constructor(
+    app: App,
+    private readonly binding?: BorrowedBrowserRouter,
+  ) {
     super();
 
     this.transitionTask = new Executor();
-    this.router = createRouter();
-    this.currentState = this.router.getState();
+    this.owner = binding?.owner ?? new BrowserRouterOwner(GlobalConstants.rootURI, () => void app.restart());
+    this.router = this.owner.router;
+    this.owner.subscribe(() => this.routeChanges.reportChanged());
+    this.owner.useMiddleware(async (toState, fromState, done) => {
+      const contexts = await this.executeWhileActive(this.transitionTask, { toState, fromState, done });
 
-    this.configure();
-
-    makeObservable<RouterService, 'currentState' | 'currentRoute' | 'currentParams'>(this, {
-      currentState: observable,
-      currentRoute: observable,
-      currentParams: observable,
+      if (ExecutorInterrupter.isInterrupted(contexts)) {
+        return Promise.reject();
+      }
     });
   }
 
   start(): void {
-    this.router.start();
+    this.owner.start();
   }
 
-  subscribe(subscriber: SubscribeFn) {
-    return this.router.subscribe(subscriber);
+  subscribe(subscriber: SubscribeFn): () => void {
+    return this.owner.subscribe(subscriber);
   }
+
+  readonly getRouteSnapshot = (): RouterState => this.owner.getState();
+  readonly subscribeRoute = (listener: () => void): (() => void) => this.owner.subscribe(listener);
 
   override load(): void {
     this.start();
   }
 
   reload(): void {
-    this.app.restart();
-    // this.router.navigate(
-    //   this.route,
-    //   this.params,
-    //   {
-    //     reload: true,
-    //   }
-    // );
-  }
-
-  private configure() {
-    let root = GlobalConstants.rootURI;
-
-    if (!root.endsWith('/')) {
-      root = root + '/';
+    if (this.active) {
+      this.owner.restart();
     }
-
-    this.router.usePlugin(
-      (browserPlugin as any)({
-        useHash: true,
-        base: root,
-      }),
-    );
-
-    this.router.subscribe(this.onRouteChange.bind(this));
-    this.router.useMiddleware(() => async (fromState, toState, done) => {
-      const contexts = await this.transitionTask.execute({ fromState: toState, toState: fromState, done });
-
-      if (ExecutorInterrupter.isInterrupted(contexts)) {
-        return Promise.reject();
-      }
-
-      return Promise.resolve();
-    });
   }
 
-  private onRouteChange(state: SubscribeState) {
-    runInAction(() => {
-      this.currentState = state.route;
-      this.currentRoute = state.route.name;
-      this.currentParams = state.route.params;
-    });
+  protected override dispose(): void {
+    if (!this.binding) {
+      this.owner.retire();
+    }
+  }
+
+  executeWhileActive<T>(executor: IExecutor<T>, data: T): Promise<IExecutionContextProvider<T>> {
+    const owner = this.owner;
+    const context = new ExecutionContext(data);
+    context.addContextCreators([
+      [
+        ExecutorInterrupter.interruptContext,
+        () => {
+          let interrupted = false;
+          return {
+            get interrupted() {
+              return interrupted || !owner.active;
+            },
+            interrupt: () => {
+              interrupted = true;
+            },
+          };
+        },
+      ],
+    ]);
+
+    return executor.execute(data, context);
   }
 }

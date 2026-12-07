@@ -1,13 +1,12 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { getCachedDataResourceLoaderState } from '@cloudbeaver/core-resource';
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { SideBarPanelService } from '@cloudbeaver/core-ui';
 import { ActionService, menuExtractItems, MenuService } from '@cloudbeaver/core-view';
@@ -37,7 +36,7 @@ export class PluginBootstrap extends Bootstrap {
       order: 0,
       name: 'plugin_resource_manager_scripts_title',
       isHidden: () => !this.resourceManagerScriptsService.active,
-      getLoader: () => [getCachedDataResourceLoaderState(this.userInfoResource, () => undefined)],
+      getLoader: () => [this.userInfoResource.loader()],
       onClose: this.resourceManagerScriptsService.togglePanel,
       panel: () => ResourceManagerScripts,
     });
@@ -58,7 +57,7 @@ export class PluginBootstrap extends Bootstrap {
       actions: [ACTION_RESOURCE_MANAGER_SCRIPTS],
       isHidden: () => !this.resourceManagerScriptsService.enabled,
       isChecked: () => this.resourceManagerScriptsService.active,
-      getLoader: () => [getCachedDataResourceLoaderState(this.userInfoResource, () => undefined)],
+      getLoader: () => [this.userInfoResource.loader()],
       handler: (context, action) => {
         switch (action) {
           case ACTION_RESOURCE_MANAGER_SCRIPTS: {

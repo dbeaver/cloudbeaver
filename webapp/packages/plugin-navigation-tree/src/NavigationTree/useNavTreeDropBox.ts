@@ -5,55 +5,66 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { useCallback, useEffect } from 'react';
-
 import { useStateDelay } from '@cloudbeaver/core-blocks';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { useService } from '@cloudbeaver/core-di';
-import { ENodeMoveType, type NavNode, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
-import { type IDNDBox, useDNDBox } from '@cloudbeaver/core-ui';
-import { throttleAsync } from '@cloudbeaver/core-utils';
+import type { NavNode } from '@cloudbeaver/core-navigation-tree';
+import { type IDNDBoxSnapshot, useDNDBoxSnapshot } from '@cloudbeaver/core-ui';
+
+import { useNavigationDrop } from './useNavigationDrop.js';
 
 interface INodeState {
   expanded: boolean;
   expand: () => void;
 }
 
-export function useNavTreeDropBox(targetNode: NavNode | undefined, nodeState?: INodeState): IDNDBox {
-  const updateCanMove = useCallback(
-    throttleAsync((targetNode: NavNode, moveContexts: IDataContextProvider) => navNodeManagerService.canMove(targetNode, moveContexts), 300),
-    [],
-  );
+interface IRootDropState {
+  readonly hasItem: boolean;
+  readonly canDrop: boolean;
+  readonly isOverCurrent: boolean;
+}
 
-  const navNodeManagerService = useService(NavNodeManagerService);
-  const dndBox = useDNDBox({
-    canDrop(moveContexts) {
-      if (!targetNode) {
-        return false;
-      }
+interface INodeDropState {
+  readonly canExpand: boolean;
+  readonly showIndicator: boolean;
+}
 
-      updateCanMove(targetNode, moveContexts).catch(() => {});
+export function useNavTreeDropBox(targetNode: NavNode | undefined): IDNDBoxSnapshot<IRootDropState> {
+  return useDNDBoxSnapshot(useNavTreeDropOptions(targetNode), monitor => ({
+    isOverCurrent: monitor.isOver({ shallow: true }),
+    canDrop: monitor.canDrop(),
+    hasItem: !!monitor.getItem(),
+  }));
+}
 
-      return navNodeManagerService.getNavNodeCache(targetNode.uri).canMove;
-    },
-    onDrop(moveContexts) {
-      if (targetNode) {
-        navNodeManagerService.onMove.execute({
-          type: ENodeMoveType.Drop,
-          targetNode,
-          moveContexts,
-        });
-      }
-    },
+export function useNavTreeNodeDropBox(targetNode: NavNode, nodeState: INodeState): IDNDBoxSnapshot<INodeDropState> {
+  const dndBox = useDNDBoxSnapshot(useNavTreeDropOptions(targetNode), monitor => {
+    const isOverCurrent = monitor.isOver({ shallow: true });
+    const canDrop = monitor.canDrop();
+    const canExpand = isOverCurrent && canDrop;
+
+    return { canExpand, showIndicator: canExpand && !!monitor.getItem() };
   });
 
-  const hover = useStateDelay(dndBox.state.isOverCurrent && dndBox.state.canDrop, 600);
-
-  useEffect(() => {
-    if (dndBox.state.isOverCurrent && dndBox.state.canDrop && !nodeState?.expanded) {
-      nodeState?.expand();
+  useStateDelay(dndBox.state.canExpand, 600, () => {
+    if (dndBox.state.canExpand && !nodeState.expanded) {
+      nodeState.expand();
     }
-  }, [hover]);
+  });
 
   return dndBox;
+}
+
+function useNavTreeDropOptions(targetNode: NavNode | undefined) {
+  const { canDrop, drop } = useNavigationDrop();
+
+  return {
+    canDrop(moveContexts: IDataContextProvider) {
+      return targetNode !== undefined && canDrop(targetNode.uri, moveContexts);
+    },
+    onDrop(moveContexts: IDataContextProvider) {
+      if (targetNode) {
+        void drop(targetNode.uri, moveContexts);
+      }
+    },
+  };
 }

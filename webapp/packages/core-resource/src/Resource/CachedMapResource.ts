@@ -13,7 +13,7 @@ import { type ILoadableState, isArraysEqual, isContainsException } from '@cloudb
 import { CachedResource } from './CachedResource.js';
 import type { CachedResourceIncludeArgs, CachedResourceValueIncludes } from './CachedResourceIncludes.js';
 import type { ICachedResourceMetadata } from './ICachedResourceMetadata.js';
-import type { CachedResourceKey } from './IResource.js';
+import type { CachedResourceKey, IResource } from './IResource.js';
 import type { ResourceKey, ResourceKeySimple } from './ResourceKey.js';
 import type { ResourceKeyAlias } from './ResourceKeyAlias.js';
 import { isResourceKeyList, resourceKeyList, ResourceKeyList } from './ResourceKeyList.js';
@@ -22,7 +22,7 @@ import { ResourceKeyUtils } from './ResourceKeyUtils.js';
 import { CachedResourceOffsetPageTargetKey } from './CachedResourceOffsetPageKeys.js';
 
 export type CachedMapResourceKey<TResource> = CachedResourceKey<TResource>;
-export type CachedMapResourceValue<TResource> = TResource extends CachedResource<Map<any, infer T>, any, any, any, any> ? T : never;
+export type CachedMapResourceValue<TResource> = TResource extends IResource<Map<any, infer T>, any, any, any, any> ? T : never;
 export type CachedMapResourceArguments<TResource> = TResource extends CachedMapResource<any, any, infer T, any> ? T : never;
 
 export type CachedMapResourceListGetter<TValue, TIncludes> = Array<CachedMapResourceGetter<TValue, TIncludes>>;
@@ -123,6 +123,10 @@ export abstract class CachedMapResource<
   get(key: ResourceKey<TKey>): Array<TValue | undefined> | TValue | undefined {
     key = this.aliases.transformToKey(key);
     return ResourceKeyUtils.map(key, key => this.dataGet(this.getKeyRef(key)));
+  }
+
+  override readResourceValue(key: ResourceKey<TKey> | null): Array<TValue | undefined> | TValue | undefined {
+    return key === null ? undefined : this.get(key);
   }
 
   set(key: TKey | ResourceKeyAlias<TKey, any>, value: TValue): void;
@@ -278,7 +282,7 @@ export abstract class CachedMapResource<
 }
 
 export function getCachedMapResourceLoaderState<TKey, TValue, TContext extends Record<string, any> = Record<string, never>>(
-  resource: CachedMapResource<TKey, TValue, TContext>,
+  resource: Pick<CachedMapResource<TKey, TValue, TContext>, 'getException' | 'isLoading' | 'isLoaded' | 'isOutdated' | 'load' | 'refresh'>,
   getKey: () => ResourceKey<TKey> | null,
   getIncludes?: () => CachedResourceIncludeArgs<TValue, TContext> | undefined,
   lazy?: boolean,

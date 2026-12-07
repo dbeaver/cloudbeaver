@@ -1,13 +1,13 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import { CONNECTIONS_SETTINGS_GROUP } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
-import { ESettingsValueType, SettingsManagerService, SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
+import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { ESettingsValueType, SettingsManagerService, type SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema, schemaExtra } from '@cloudbeaver/core-utils';
 
 const defaultSettings = schema.object({
@@ -17,24 +17,36 @@ const defaultSettings = schema.object({
 export type PluginConnectionsSettings = schema.infer<typeof defaultSettings>;
 
 @injectable(() => [SettingsProviderService, SettingsManagerService])
-export class PluginConnectionsSettingsService {
+export class PluginConnectionsSettingsService extends Bootstrap {
   get hideConnectionViewForUsers(): boolean {
     return this.settings.getValue('plugin.connections.hideConnectionViewForUsers');
   }
-  readonly settings: SettingsProvider<typeof defaultSettings>;
+  get settings(): SettingsProvider<typeof defaultSettings> {
+    if (this.retired && !this.provider) {
+      throw new Error('Connection settings have been disposed');
+    }
+
+    return (this.provider ??= this.settingsProviderService.createSettings(defaultSettings));
+  }
+
+  private provider?: SettingsProvider<typeof defaultSettings>;
+  private unregisterSettings?: () => void;
+  private retired = false;
 
   constructor(
     private readonly settingsProviderService: SettingsProviderService,
     private readonly settingsManagerService: SettingsManagerService,
   ) {
-    this.settings = this.settingsProviderService.createSettings(defaultSettings);
-
-    this.registerSettings();
+    super();
   }
 
-  private registerSettings() {
-    // todo: probably not working as a separate setting
-    this.settingsManagerService.registerSettings<typeof defaultSettings>(() => [
+  override register(): void {
+    if (this.retired || this.unregisterSettings) {
+      return;
+    }
+
+    this.provider ??= this.settingsProviderService.createSettings(defaultSettings);
+    this.unregisterSettings = this.settingsManagerService.registerSettings<typeof defaultSettings>(() => [
       {
         key: 'plugin.connections.hideConnectionViewForUsers',
         type: ESettingsValueType.Checkbox,
@@ -46,5 +58,17 @@ export class PluginConnectionsSettingsService {
         group: CONNECTIONS_SETTINGS_GROUP,
       },
     ]);
+  }
+
+  protected override dispose(): void {
+    this.retired = true;
+    const unregister = this.unregisterSettings;
+    this.unregisterSettings = undefined;
+
+    try {
+      unregister?.();
+    } finally {
+      this.provider?.dispose();
+    }
   }
 }

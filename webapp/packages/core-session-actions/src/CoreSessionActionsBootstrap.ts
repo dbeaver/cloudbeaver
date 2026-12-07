@@ -9,31 +9,50 @@ import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { ConfirmationDialog } from '@cloudbeaver/core-blocks';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { SessionResource } from '@cloudbeaver/core-root';
+import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
+import { retainSessionTopic } from '@cloudbeaver/core-root/Effect/compatibility/retainSessionTopic.js';
 import { WindowsService } from '@cloudbeaver/core-routing';
 import { CbServerEventId, type WsOpenUrlEvent } from '@cloudbeaver/core-sdk';
 
 import { SessionActionsEventHandler } from './SessionActionsEventHandler.js';
-import { renderUrlConfirmationDetails } from './UrlConfirmationDetails.js';
 
-@injectable(() => [SessionActionsEventHandler, NotificationService, CommonDialogService, WindowsService, SessionResource])
+@injectable(() => [SessionActionsEventHandler, NotificationService, CommonDialogService, WindowsService, EffectCompatibilityBootstrap])
 export class CoreSessionActionsBootstrap extends Bootstrap {
+  private release?: () => void;
+
   constructor(
     private readonly sessionActionsEventHandler: SessionActionsEventHandler,
     private readonly notificationService: NotificationService,
     private readonly commonDialogService: CommonDialogService,
     private readonly windowsService: WindowsService,
-    private readonly sessionResource: SessionResource,
+    private readonly runtime: EffectCompatibilityBootstrap,
   ) {
     super();
-
-    this.sessionActionsEventHandler.onEvent(CbServerEventId.CbOpenUrl, this.handleOpenUrlEvent.bind(this), undefined, this.sessionResource);
   }
 
-  private async handleOpenUrlEvent(event: WsOpenUrlEvent): Promise<void> {
+  override load(): void {
+    this.release ??= retainSessionTopic(this.runtime.application, isCurrent => {
+      const stop = this.sessionActionsEventHandler.onEvent(CbServerEventId.CbOpenUrl, event =>
+        isCurrent() ? this.handleOpenUrlEvent(event, isCurrent) : undefined,
+      );
+      const release = this.sessionActionsEventHandler.acquireDemand();
+
+      return () => {
+        stop();
+        release();
+      };
+    });
+  }
+
+  protected override dispose(): void {
+    this.release?.();
+  }
+
+  private async handleOpenUrlEvent(event: WsOpenUrlEvent, isCurrent: () => boolean): Promise<void> {
     const { url, timestamp, actionId } = event;
 
     try {
+      const { renderUrlConfirmationDetails } = await import('./UrlConfirmationDetails.js');
       const { status } = await this.commonDialogService.open(ConfirmationDialog, {
         title: 'core_session_actions_open_url_title',
         message: 'core_session_actions_open_url_message',
@@ -53,14 +72,14 @@ export class CoreSessionActionsBootstrap extends Bootstrap {
             title: 'core_session_actions_popup_blocked',
           });
 
-          this.sessionActionsEventHandler.cancelAuth(actionId);
+          this.sessionActionsEventHandler.cancelAuth(actionId, isCurrent);
 
           return;
         }
       }
 
       if (status === DialogueStateResult.Rejected) {
-        this.sessionActionsEventHandler.cancelAuth(actionId);
+        this.sessionActionsEventHandler.cancelAuth(actionId, isCurrent);
       }
     } catch (exception: any) {
       this.notificationService.logException(exception, 'core_session_actions_open_url_error');

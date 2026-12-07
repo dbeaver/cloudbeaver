@@ -66,8 +66,8 @@ export const PropertyItem = observer<Props>(function PropertyItem({
       <div className={s(styles, { name: true, error })}>
         <Input
           ref={keyInputRef}
-          title={property.description}
-          value={property.displayName}
+          title={property.description ?? undefined}
+          value={property.displayName ?? undefined}
           defaultValue={property.key}
           type="text"
           name={property.id}
@@ -106,12 +106,7 @@ export const PropertyItem = observer<Props>(function PropertyItem({
             />
           )}
           {isDeletable && (
-            <ActionIconButton
-              title={translate('core_blocks_properties_table_item_remove')}
-              name="reject"
-              type="button"
-              onClick={handleRemove}
-            />
+            <ActionIconButton title={translate('core_blocks_properties_table_item_remove')} name="reject" type="button" onClick={handleRemove} />
           )}
         </div>
       </div>

@@ -13,7 +13,7 @@ import { useMenu } from '@cloudbeaver/core-view';
 
 import type { ISqlEditorTabState } from '../ISqlEditorTabState.js';
 import { DATA_CONTEXT_SQL_EDITOR_DATA } from './DATA_CONTEXT_SQL_EDITOR_DATA.js';
-import { DATA_CONTEXT_SQL_EDITOR_STATE } from '../DATA_CONTEXT_SQL_EDITOR_STATE.js';
+import { useSqlResultTabMenuContext } from '../SqlResultTabs/SqlResultTabBindingContext.js';
 import type { ISQLEditorData } from './ISQLEditorData.js';
 import componentStyle from './SQLEditorActions.module.css';
 import { SqlEditorActionsMenu } from './SqlEditorActionsMenu.js';
@@ -31,9 +31,7 @@ export const SQLEditorActions = observer<Props>(function SQLEditorActions({ data
   const styles = useS(componentStyle);
   const menu = useMenu({ menu: SQL_EDITOR_ACTIONS_MENU });
 
-  useDataContextLink(menu.context, (context, id) => {
-    context.set(DATA_CONTEXT_SQL_EDITOR_STATE, state, id);
-  });
+  useSqlResultTabMenuContext(menu.context, state);
 
   useDataContextLink(menu.context, (context, id) => {
     context.set(DATA_CONTEXT_SQL_EDITOR_DATA, data, id);
