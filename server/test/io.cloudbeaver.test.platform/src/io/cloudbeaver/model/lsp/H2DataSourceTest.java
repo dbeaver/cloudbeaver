@@ -1,6 +1,6 @@
 /*
  * DBeaver - Universal Database Manager
- * Copyright (C) 2010-2025 DBeaver Corp and others
+ * Copyright (C) 2010-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -50,7 +50,7 @@ public abstract class H2DataSourceTest extends CloudbeaverMockTest {
         PrefUtils.setDefaultPreferenceValue(
             DBWorkbench.getPlatform().getPreferenceStore(),
             ModelPreferences.UI_DRIVERS_HOME,
-            Path.of("../../../dbeaver-resources-drivers-jdbc/binaries")
+            Path.of("../../../dbeaver-resources/binaries")
         );
 
         dataSourceDescriptor = DocumentServiceTestUtils.createDataSource(monitor);

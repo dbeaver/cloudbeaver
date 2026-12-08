@@ -13,124 +13,131 @@ export const manualChunks = (): PluginOption => [
     enforce: 'pre',
     config(config) {
       return {
-        ...config,
         build: {
-          ...config.build,
-          rollupOptions: {
-            ...config.build?.rollupOptions,
+          rolldownOptions: {
+            ...config.build?.rolldownOptions,
             output: {
-              ...config.build?.rollupOptions?.output,
-              manualChunks(id, { getModuleInfo }) {
-                // Normalize path separators for cross-platform compatibility
-                const normalizedId = id.replace(/\\/g, '/');
+              ...config.build?.rolldownOptions?.output,
+              codeSplitting: {
+                // Keep dependencies in their assigned groups instead of absorbing them into the first matching group.
+                includeDependenciesRecursively: false,
+                groups: [
+                  {
+                    debugName: 'cloudbeaver',
+                    name(id, context) {
+                      // Normalize path separators for cross-platform compatibility
+                      const normalizedId = id.replace(/\\/g, '/');
 
-                function isModuleSync(moduleId: string) {
-                  // Use a non-recursive approach to detect circular dependencies
-                  const visited = new Set<string>();
-                  const queue = [moduleId];
+                      function isModuleSync(moduleId: string) {
+                        // Use a non-recursive approach to detect circular dependencies
+                        const visited = new Set<string>();
+                        const queue = [moduleId];
 
-                  // Track which modules we've already determined to be sync
-                  const syncModules = new Set<string>();
+                        // Track which modules we've already determined to be sync
+                        const syncModules = new Set<string>();
 
-                  while (queue.length > 0) {
-                    const currentId = queue.shift()!;
+                        while (queue.length > 0) {
+                          const currentId = queue.shift()!;
 
-                    // Skip if we've already processed this module in this traversal
-                    if (visited.has(currentId)) {
-                      continue;
-                    }
+                          // Skip if we've already processed this module in this traversal
+                          if (visited.has(currentId)) {
+                            continue;
+                          }
 
-                    visited.add(currentId);
+                          visited.add(currentId);
 
-                    const info = getModuleInfo(currentId);
+                          const info = context.getModuleInfo(currentId);
 
-                    // No module info available, assume it's sync as a fallback
-                    if (!info) {
-                      syncModules.add(currentId);
-                      continue;
-                    }
+                          // No module info available, assume it's sync as a fallback
+                          if (!info) {
+                            syncModules.add(currentId);
+                            continue;
+                          }
 
-                    // Entry modules are always sync
-                    if (info.isEntry) {
-                      syncModules.add(currentId);
-                      continue;
-                    }
+                          // Entry modules are always sync
+                          if (info.isEntry) {
+                            syncModules.add(currentId);
+                            continue;
+                          }
 
-                    // If there are no importers at all, it might be dynamically imported somewhere
-                    if (!info.importers || info.importers.length === 0) {
-                      // Not marking as sync
-                      continue;
-                    }
+                          // If there are no importers at all, it might be dynamically imported somewhere
+                          if (!info.importers || info.importers.length === 0) {
+                            // Not marking as sync
+                            continue;
+                          }
 
-                    // If dynamicImporters is undefined or not an array, handle safely
-                    const dynamicImports = Array.isArray(info.dynamicImporters) ? info.dynamicImporters : [];
+                          // If dynamicImporters is undefined or not an array, handle safely
+                          const dynamicImports = Array.isArray(info.dynamicImporters) ? info.dynamicImporters : [];
 
-                    // Check if any importer imports this module statically
-                    let hasStaticImporter = false;
+                          // Check if any importer imports this module statically
+                          let hasStaticImporter = false;
 
-                    for (const importer of info.importers) {
-                      if (!dynamicImports.includes(importer)) {
-                        hasStaticImporter = true;
-                        break;
+                          for (const importer of info.importers) {
+                            if (!dynamicImports.includes(importer)) {
+                              hasStaticImporter = true;
+                              break;
+                            }
+                          }
+
+                          if (hasStaticImporter) {
+                            syncModules.add(currentId);
+                          }
+                        }
+
+                        return syncModules.has(moduleId);
                       }
-                    }
 
-                    if (hasStaticImporter) {
-                      syncModules.add(currentId);
-                    }
-                  }
+                      const langMatch = /[\\/]locales[\\/](\w+)\.js/.exec(normalizedId);
 
-                  return syncModules.has(moduleId);
-                }
+                      if (langMatch) {
+                        const language = langMatch[1]; // e.g. "en"
+                        return `locales/${language}`;
+                      }
 
-                const langMatch = /[\\/]locales[\\/](\w+)\.js/.exec(normalizedId);
+                      if (normalizedId.includes('packages/core-')) {
+                        if (!isModuleSync(id)) {
+                          return 'core-async';
+                        }
 
-                if (langMatch) {
-                  const language = langMatch[1]; // e.g. "en"
-                  return `locales/${language}`;
-                }
+                        return 'core';
+                      }
 
-                if (normalizedId.includes('packages/core-')) {
-                  if (!isModuleSync(id)) {
-                    return 'core-async';
-                  }
+                      if (normalizedId.includes('packages/plugin-')) {
+                        if (!isModuleSync(id)) {
+                          return 'plugins-async';
+                        }
 
-                  return 'core';
-                }
+                        return 'plugins';
+                      }
 
-                if (normalizedId.includes('packages/plugin-')) {
-                  if (!isModuleSync(id)) {
-                    return 'plugins-async';
-                  }
+                      if (normalizedId.includes('packages/product-')) {
+                        if (!isModuleSync(id)) {
+                          return 'products-async';
+                        }
 
-                  return 'plugins';
-                }
+                        return 'products';
+                      }
 
-                if (normalizedId.includes('packages/product-')) {
-                  if (!isModuleSync(id)) {
-                    return 'products-async';
-                  }
+                      if (normalizedId.includes('@dbeaver/')) {
+                        if (!isModuleSync(id)) {
+                          return 'dbeaver-async';
+                        }
 
-                  return 'products';
-                }
+                        return 'dbeaver';
+                      }
 
-                if (normalizedId.includes('@dbeaver/')) {
-                  if (!isModuleSync(id)) {
-                    return 'dbeaver-async';
-                  }
+                      if (normalizedId.includes('node_modules')) {
+                        if (!isModuleSync(id)) {
+                          return 'vendor-async';
+                        }
 
-                  return 'dbeaver';
-                }
+                        return 'vendor';
+                      }
 
-                if (normalizedId.includes('node_modules')) {
-                  if (!isModuleSync(id)) {
-                    return 'vendor-async';
-                  }
-
-                  return 'vendor';
-                }
-
-                return null;
+                      return null;
+                    },
+                  },
+                ],
               },
             },
           },
