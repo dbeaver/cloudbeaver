@@ -7,7 +7,7 @@
  */
 
 import { observer } from 'mobx-react-lite';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 
 import {
   ActionIconButton,
@@ -29,7 +29,7 @@ import {
 } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
-import type { AiModelInfo } from '@cloudbeaver/core-sdk';
+import { AiModelDiscoverySource, type AiModelInfo } from '@cloudbeaver/core-sdk';
 import { FormMode, type TabContainerPanelComponent } from '@cloudbeaver/core-ui';
 import { AiEnginesResource } from '@cloudbeaver/plugin-ai';
 import { AIProfileCredentialsService } from '@cloudbeaver/plugin-ai-profiles';
@@ -71,8 +71,13 @@ export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> =
     .map(property => (property.id === 'token' ? { ...property, required: true } : property));
 
   const isEditMode = formState.mode === FormMode.Edit;
+  const modelDiscoverySource = enginesLoader.data?.find(engine => engine.id === part.state.engineId)?.modelDiscoverySource;
+  const canRefreshModels =
+    modelDiscoverySource === AiModelDiscoverySource.Catalog || (modelDiscoverySource === AiModelDiscoverySource.Endpoint && isEditMode);
+
   const [isLoading, setIsLoading] = useState(false);
   const [models, setModels] = useState<AiModelInfo[] | null>(null);
+  const modelRequest = useRef(0);
 
   useAutoLoad(AIProfileOptions, part);
 
@@ -109,22 +114,18 @@ export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> =
   }
 
   function getModelDescription(): string {
-    if (!usesUserCredentials) {
-      return translate('ai_administration_models_refresh_description');
-    }
-
     if (chatModels.length > 0) {
       return translate('ai_administration_models_select_or_manual_description');
     }
 
-    return translate('ai_administration_models_manual_description');
+    return translate(canRefreshModels ? 'ai_administration_models_refresh_description' : 'ai_administration_models_manual_description');
   }
 
-  function applyModelToProfile(modelId: string | null, availableModels = models ?? []): void {
-    const model = availableModels.find(model => model.id === modelId);
+  function applyModelToProfile(modelId: string | null): void {
+    const model = models?.find(model => model.id === modelId);
     part.state.properties[MODEL_PROPERTY_ID] = modelId;
 
-    if (!model) {
+    if (!model || modelDiscoverySource === AiModelDiscoverySource.Endpoint) {
       return;
     }
 
@@ -132,46 +133,32 @@ export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> =
     part.state.properties[TEMPERATURE_PROPERTY_ID] = model.defaultTemperature;
   }
 
-  async function loadModels(notifyOnError: boolean): Promise<AiModelInfo[] | null> {
+  async function loadModels(refreshCatalog: boolean): Promise<void> {
     const engineId = part.state.engineId;
+    const source = enginesLoader.data?.find(engine => engine.id === engineId)?.modelDiscoverySource;
 
-    if (!engineId) {
-      return null;
+    if (!engineId || (!refreshCatalog && source !== undefined && source !== AiModelDiscoverySource.Catalog)) {
+      return;
     }
+
+    const request = ++modelRequest.current;
 
     try {
       setIsLoading(true);
       const profileId = formState.mode === FormMode.Edit ? formState.state.profileId : undefined;
-      const loadedModels = (await aiEnginePropertiesResource.loadModels(engineId, profileId, part.getCurrentEngineSettings())).toSorted((a, b) =>
-        a.id.localeCompare(b.id),
-      );
+      const loadedModels = await aiEnginePropertiesResource.loadModels(engineId, profileId, refreshCatalog);
 
-      setModels(loadedModels);
-
-      return loadedModels;
+      if (request === modelRequest.current) {
+        setModels(loadedModels.toSorted((a, b) => a.id.localeCompare(b.id)));
+      }
     } catch (error: any) {
-      if (notifyOnError) {
+      if (refreshCatalog && request === modelRequest.current) {
         notificationService.logException(error, 'ai_administration_models_refresh_fail');
       }
-
-      return null;
     } finally {
-      setIsLoading(false);
-    }
-  }
-
-  async function refreshModels(): Promise<void> {
-    const loadedModels = await loadModels(true);
-
-    if (loadedModels === null) {
-      return;
-    }
-
-    const currentModelId = part.state.properties[MODEL_PROPERTY_ID];
-    const firstChatModel = loadedModels.find(model => model.features.some(feature => feature.toLowerCase() === 'chat'));
-
-    if (firstChatModel && !currentModelId) {
-      applyModelToProfile(firstChatModel.id, loadedModels);
+      if (request === modelRequest.current) {
+        setIsLoading(false);
+      }
     }
   }
 
@@ -179,7 +166,7 @@ export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> =
     executor: formState.loadedTask,
     handlers: [
       async () => {
-        if (isEditMode && part.state.engineId && models === null && !usesUserCredentials) {
+        if (isEditMode && part.state.engineId && models === null) {
           await loadModels(false);
         }
       },
@@ -193,6 +180,7 @@ export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> =
   async function handleEngineChange(engineId: string): Promise<void> {
     await part.changeEngine(engineId);
     setModels(null);
+    await loadModels(false);
   }
 
   function handleScopeChange(value: string): void {
@@ -294,13 +282,13 @@ export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> =
                   >
                     {translate('ai_administration_select_language_model_selector_title')}
                   </Combobox>
-                  {!usesUserCredentials && (
+                  {canRefreshModels && (
                     <div className="tw:absolute tw:top-9 tw:-right-9">
                       <ActionIconButton
                         name="refresh"
                         title={translate('ai_administration_models_refresh')}
                         disabled={isLoading || formState.isDisabled}
-                        onClick={refreshModels}
+                        onClick={() => loadModels(true)}
                       />
                     </div>
                   )}

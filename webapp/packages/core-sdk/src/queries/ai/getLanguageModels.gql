@@ -3,5 +3,6 @@ query getEngines {
     id
     name
     icon
+    modelDiscoverySource
   }
 }

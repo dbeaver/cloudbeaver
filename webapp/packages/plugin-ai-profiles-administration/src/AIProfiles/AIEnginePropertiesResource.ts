@@ -33,8 +33,8 @@ export class AIEnginePropertiesResource extends CachedMapResource<string, IObjec
     return properties;
   }
 
-  async loadModels(engineId: string, profileId?: string, settings?: AiEngineConfig): Promise<AiModelInfo[]> {
-    const { models } = await this.graphQLService.sdk.getEngineModels({ engineId, profileId, settings });
+  async loadModels(engineId: string, profileId?: string, refreshCatalog?: boolean): Promise<AiModelInfo[]> {
+    const { models } = await this.graphQLService.sdk.getEngineModels({ engineId, profileId, refreshCatalog });
     return models;
   }
 
