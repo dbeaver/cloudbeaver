@@ -7,7 +7,7 @@
  */
 
 import { observer } from 'mobx-react-lite';
-import { useId, useRef, useState } from 'react';
+import { useId } from 'react';
 
 import {
   ActionIconButton,
@@ -29,21 +29,17 @@ import {
 } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { AiModelDiscoverySource, type AiModelInfo } from '@cloudbeaver/core-sdk';
+import { AiModelDiscoverySource } from '@cloudbeaver/core-sdk';
 import { FormMode, type TabContainerPanelComponent } from '@cloudbeaver/core-ui';
 import { AiEnginesResource } from '@cloudbeaver/plugin-ai';
 import { AIProfileCredentialsService } from '@cloudbeaver/plugin-ai-profiles';
 
-import {
-  AIEnginePropertiesResource,
-  CONTEXT_WINDOW_SIZE_PROPERTY_ID,
-  MODEL_PROPERTY_ID,
-  TEMPERATURE_PROPERTY_ID,
-} from '../../AIEnginePropertiesResource.js';
+import { AIEnginePropertiesResource, CONTEXT_WINDOW_SIZE_PROPERTY_ID, MODEL_PROPERTY_ID } from '../../AIEnginePropertiesResource.js';
 import type { IAIProfileFormProps } from '../IAIProfileFormProps.js';
 import { AIProfilePropertiesForm } from './AIProfilePropertiesForm.js';
 import { AI_PROFILE_NAME_MAX_LENGTH, AI_PROFILE_NAME_MIN_LENGTH } from './AIProfileSchema.js';
 import { getAIProfileFormPart } from './getAIProfileFormPart.js';
+import { useAIProfileModels } from './useAIProfileModels.js';
 
 export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> = observer(function AIProfileOptions({ formState }) {
   const translate = useTranslate();
@@ -75,9 +71,12 @@ export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> =
   const canRefreshModels =
     modelDiscoverySource === AiModelDiscoverySource.Catalog || (modelDiscoverySource === AiModelDiscoverySource.Endpoint && isEditMode);
 
-  const [isLoading, setIsLoading] = useState(false);
-  const [models, setModels] = useState<AiModelInfo[] | null>(null);
-  const modelRequest = useRef(0);
+  const modelState = useAIProfileModels(
+    (engineId, profileId, refresh) => aiEnginePropertiesResource.loadModels(engineId, profileId, refresh),
+    error => notificationService.logException(error, 'ai_administration_models_refresh_fail'),
+  );
+
+  const { isLoading, models } = modelState;
 
   useAutoLoad(AIProfileOptions, part);
 
@@ -130,36 +129,14 @@ export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> =
     }
 
     part.state.properties[CONTEXT_WINDOW_SIZE_PROPERTY_ID] = model.contextWindowSize;
-    part.state.properties[TEMPERATURE_PROPERTY_ID] = model.defaultTemperature;
   }
 
-  async function loadModels(refreshCatalog: boolean): Promise<void> {
+  function loadModels(refresh: boolean): Promise<void> {
     const engineId = part.state.engineId;
     const source = enginesLoader.data?.find(engine => engine.id === engineId)?.modelDiscoverySource;
+    const profileId = formState.mode === FormMode.Edit ? formState.state.profileId : undefined;
 
-    if (!engineId || (!refreshCatalog && source !== undefined && source !== AiModelDiscoverySource.Catalog)) {
-      return;
-    }
-
-    const request = ++modelRequest.current;
-
-    try {
-      setIsLoading(true);
-      const profileId = formState.mode === FormMode.Edit ? formState.state.profileId : undefined;
-      const loadedModels = await aiEnginePropertiesResource.loadModels(engineId, profileId, refreshCatalog);
-
-      if (request === modelRequest.current) {
-        setModels(loadedModels.toSorted((a, b) => a.id.localeCompare(b.id)));
-      }
-    } catch (error: any) {
-      if (refreshCatalog && request === modelRequest.current) {
-        notificationService.logException(error, 'ai_administration_models_refresh_fail');
-      }
-    } finally {
-      if (request === modelRequest.current) {
-        setIsLoading(false);
-      }
-    }
+    return modelState.load({ engineId, source, profileId, refresh });
   }
 
   useExecutor({
@@ -178,8 +155,9 @@ export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> =
   }
 
   async function handleEngineChange(engineId: string): Promise<void> {
+    modelState.reset();
     await part.changeEngine(engineId);
-    setModels(null);
+    modelState.reset();
     await loadModels(false);
   }
 

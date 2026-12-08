@@ -752,7 +752,6 @@ public class WebServiceAI implements DBWServiceAI {
             if (model != null) {
                 inputProperties.put(AIConstants.AI_CONTEXT_SIZE_PROPERTY, model.contextWindowSize() == null
                     ? AIConstants.DEFAULT_CONTEXT_WINDOW_SIZE : model.contextWindowSize());
-                inputProperties.put(AIConstants.AI_TEMPERATURE_PROPERTY, model.defaultTemperature());
             }
         } catch (DBException e) {
             log.info("Error fetching models ", e);

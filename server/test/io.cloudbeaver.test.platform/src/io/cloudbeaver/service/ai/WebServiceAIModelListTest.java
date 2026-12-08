@@ -47,6 +47,16 @@ public class WebServiceAIModelListTest extends CloudbeaverMockTest {
           }
         }
         """;
+    private static final String LIST_MODELS_LEGACY = """
+        query getEngineModels($engineId: ID!, $profileId: ID, $settings: AIEngineConfig) {
+          result: aiListEngineModels(engineId: $engineId, profileId: $profileId, settings: $settings) {
+            id
+            contextWindowSize
+            defaultTemperature
+            features
+          }
+        }
+        """;
     private static final String CREATE_PROFILE = """
         mutation createProfile($config: AIConfigurationProfileInput!) {
           result: aiCreateProfile(config: $config) { id }
@@ -108,8 +118,11 @@ public class WebServiceAIModelListTest extends CloudbeaverMockTest {
             )));
             try {
                 CompletableFuture<String> requestLine = CompletableFuture.supplyAsync(() -> respondToModelRequest(ollama));
-                Map<String, Object> query = Map.of("engineId", "ollama", "profileId", profileId);
-                List<Map<String, Object>> automaticModels = client.sendQuery(LIST_MODELS, query);
+                List<Map<String, Object>> automaticModels = client.sendQuery(LIST_MODELS_LEGACY, Map.of(
+                    "engineId", "ollama",
+                    "profileId", profileId,
+                    "settings", Map.of("properties", Map.of("hostname", OLLAMA_ENDPOINT))
+                ));
                 Assertions.assertTrue(automaticModels.isEmpty());
                 Assertions.assertFalse(requestLine.isDone());
 
