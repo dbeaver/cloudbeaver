@@ -26,13 +26,14 @@ import {
 } from '@cloudbeaver/core-blocks';
 import type { TabContainerPanelComponent } from '@cloudbeaver/core-ui';
 
+import type { SystemInformationReadAccess } from './systemInformationQuery.js';
 import { useSystemInformation } from './useSystemInformation.js';
 
-export function createSystemInformation(isExpired: () => boolean): TabContainerPanelComponent<AdministrationItemContentProps> {
+export function createSystemInformation(access: SystemInformationReadAccess): TabContainerPanelComponent<AdministrationItemContentProps> {
   return observer(function SystemInformation() {
     const translate = useTranslate();
     const copy = useClipboard();
-    const properties = useSystemInformation(isExpired);
+    const properties = useSystemInformation(access);
     const { categories, isUncategorizedExists } = useObjectPropertyCategories(properties);
 
     function copyToClipboard() {

@@ -6,53 +6,81 @@
  * you may not use this file except in compliance with the License.
  */
 import { makeObservable, observable } from 'mobx';
+import { Cause, type Context, Effect, Exit } from 'effect';
 
 import { injectable } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor, type IExecutorHandler } from '@cloudbeaver/core-executor';
 import type { RouterState } from '@cloudbeaver/core-routing';
 
-import { filterConfigurationWizard } from './filterConfigurationWizard.js';
+import type { AdministrationRegistry } from './AdministrationRegistry.js';
+import type { AdministrationActivation } from './AdministrationActivation.js';
 import {
-  AdministrationItemType,
-  type IAdministrationItem,
-  type IAdministrationItemOptions,
-  type IAdministrationItemSubItem,
-} from './IAdministrationItem.js';
+  activateAdministrationItem,
+  canActivateAdministrationItem,
+  canDeactivateAdministrationItem,
+  deactivateAdministrationItem,
+  getAdministrationSubItem,
+  type AdministrationActivationData,
+} from './administrationCallbacks.js';
+import { createAdministrationSignals, type AdministrationSignals } from './administrationPresentationLayer.js';
+import { createAdministrationSelection, prepareAdministrationItem } from './administrationSelection.js';
+import type { IAdministrationItem, IAdministrationItemOptions, IAdministrationItemSubItem } from './IAdministrationItem.js';
 import type { IAdministrationItemRoute } from './IAdministrationItemRoute.js';
-import { orderAdministrationItems } from './orderAdministrationItems.js';
+import { resolveAdministrationItemRoute } from './resolveAdministrationItemRoute.js';
 
-interface IActivationData {
-  screen: IAdministrationItemRoute;
-  configurationWizard: boolean;
-  outside: boolean;
-  outsideAdminPage: boolean;
+export { filterHiddenAdministrationItem, filterOnlyActive } from './administrationSelection.js';
+
+const alwaysActive = () => true;
+
+async function completeActivation<A>(effect: Effect.Effect<A, unknown>, interrupted: A): Promise<A> {
+  const exit = await Effect.runPromiseExit(effect);
+
+  if (Exit.isSuccess(exit)) {
+    return exit.value;
+  }
+
+  if (Cause.hasInterruptsOnly(exit.cause)) {
+    return interrupted;
+  }
+
+  throw Cause.squash(exit.cause);
 }
+
+type ActivationDispatch = AdministrationActivationData & { isRouteActive: () => boolean };
 
 @injectable()
 export class AdministrationItemService {
-  items: IAdministrationItem[] = [];
+  private legacyItems?: IAdministrationItem[];
+  private readonly legacySelection = createAdministrationSelection(() => this.items);
+  private legacyActivating = false;
+  private legacyDeactivating = false;
 
-  itemActivating: boolean;
-  itemDeactivating: boolean;
+  private activationTask: IExecutor<ActivationDispatch>;
+  private deActivationTask: IExecutor<ActivationDispatch>;
 
-  private activationTask: IExecutor<IActivationData>;
-  private deActivationTask: IExecutor<IActivationData>;
+  constructor(
+    private readonly registry?: Context.Service.Shape<typeof AdministrationRegistry>,
+    private readonly activation?: Context.Service.Shape<typeof AdministrationActivation>,
+    private readonly signals: AdministrationSignals = createAdministrationSignals(registry, activation),
+  ) {
+    if (!registry) {
+      this.legacyItems = [];
+    }
 
-  constructor() {
-    this.itemActivating = false;
-    this.itemDeactivating = false;
     this.activationTask = new Executor();
     this.deActivationTask = new Executor();
 
-    makeObservable(this, {
-      items: observable,
-      itemActivating: observable,
-      itemDeactivating: observable,
+    makeObservable<this, 'legacyItems' | 'legacyActivating' | 'legacyDeactivating'>(this, {
+      legacyItems: observable,
+      legacyActivating: observable,
+      legacyDeactivating: observable,
     });
 
     this.activationTask
-      .addHandler(() => {
-        this.itemActivating = true;
+      .addHandler(({ isRouteActive }) => {
+        if (!this.activation || isRouteActive()) {
+          this.itemActivating = true;
+        }
       })
       .addHandler(this.activateHandler)
       .addPostHandler(() => {
@@ -60,8 +88,10 @@ export class AdministrationItemService {
       });
 
     this.deActivationTask
-      .addHandler(() => {
-        this.itemDeactivating = true;
+      .addHandler(({ isRouteActive }) => {
+        if (!this.activation || isRouteActive()) {
+          this.itemDeactivating = true;
+        }
       })
       .addHandler(this.deActivateHandler)
       .addPostHandler(() => {
@@ -69,118 +99,133 @@ export class AdministrationItemService {
       });
   }
 
-  getUniqueItems(configurationWizard: boolean): IAdministrationItem[] {
-    const items: IAdministrationItem[] = [];
-
-    const orderedByPriority = this.items
-      .slice()
-      .sort((a, b) => {
-        if (a.name !== b.name) {
-          return a.name.localeCompare(b.name);
-        }
-
-        if (a.replace && b.replace) {
-          return (b.replace.priority ?? Number.MIN_SAFE_INTEGER) - (a.replace.priority ?? Number.MIN_SAFE_INTEGER);
-        }
-
-        return 0;
-      })
-      .filter(item => !item.replace?.condition || item.replace.condition(configurationWizard));
-
-    let lastItem: IAdministrationItem | null = null;
-
-    for (const item of orderedByPriority) {
-      if (lastItem?.name === item.name) {
-        continue;
-      }
-
-      items.push(item);
-      lastItem = item;
+  get itemActivating(): boolean {
+    if (this.activation) {
+      this.signals.observeActivity();
+      return this.activation.getActivity('activating');
     }
 
-    return items;
+    return this.legacyActivating;
+  }
+
+  set itemActivating(value: boolean) {
+    if (this.activation) {
+      this.activation.setActivity('activating', value);
+    } else {
+      this.legacyActivating = value;
+    }
+  }
+
+  get itemDeactivating(): boolean {
+    if (this.activation) {
+      this.signals.observeActivity();
+      return this.activation.getActivity('deactivating');
+    }
+
+    return this.legacyDeactivating;
+  }
+
+  set itemDeactivating(value: boolean) {
+    if (this.activation) {
+      this.activation.setActivity('deactivating', value);
+    } else {
+      this.legacyDeactivating = value;
+    }
+  }
+
+  /** Ordered applications expose a membership snapshot; the rows themselves stay live. */
+  get items(): IAdministrationItem[] {
+    if (this.registry) {
+      this.signals.observeMembership();
+      return this.registry.getItems();
+    }
+
+    return this.legacyItems!;
+  }
+
+  set items(items: IAdministrationItem[]) {
+    if (this.registry) {
+      throw new Error('Use create or remove to change administration registrations');
+    }
+
+    this.legacyItems = items;
+  }
+
+  private get selection() {
+    if (this.registry) {
+      this.signals.observeMembership();
+      return this.registry;
+    }
+
+    return this.legacySelection;
+  }
+
+  getUniqueItems(configurationWizard: boolean): IAdministrationItem[] {
+    return this.selection.getUniqueItems(configurationWizard);
   }
 
   getActiveItems(configurationWizard: boolean): IAdministrationItem[] {
-    return this.getUniqueItems(configurationWizard)
-      .filter(item => filterHiddenAdministrationItem(configurationWizard)(item) && filterConfigurationWizard(configurationWizard)(item))
-      .sort(orderAdministrationItems(configurationWizard));
+    return this.selection.getActiveItems(configurationWizard);
   }
 
   getDefaultItem(configurationWizard: boolean): string | null {
-    const items = this.getActiveItems(configurationWizard);
-
-    if (items.length === 0) {
-      return null;
-    }
-
-    const onlyActive = items.find(filterOnlyActive(configurationWizard));
-
-    if (onlyActive) {
-      return onlyActive.name;
-    }
-
-    return items[0]?.name || null;
+    return this.selection.getDefaultItem(configurationWizard);
   }
 
   getAdministrationItemRoute(state: RouterState, configurationMode = false): IAdministrationItemRoute {
-    return {
-      item: state.params['item'] || this.getDefaultItem(configurationMode),
-      sub: state.params['sub'] || null,
-      param: state.params['param'] || null,
-    };
+    return resolveAdministrationItemRoute(state, () => this.getDefaultItem(configurationMode));
   }
 
   getItem(name: string, configurationWizard: boolean): IAdministrationItem | null {
-    const item = this.getActiveItems(configurationWizard).find(item => item.name === name);
-
-    if (!item) {
-      return null;
-    }
-
-    return item;
+    return this.selection.getItem(name, configurationWizard);
   }
 
   getItemSub(item: IAdministrationItem, subItem: string): IAdministrationItemSubItem | null {
-    const sub = item.sub.find(sub => sub.name === subItem);
-
-    if (!sub) {
-      return null;
-    }
-
-    return sub;
+    return getAdministrationSubItem(item, subItem);
   }
 
   create(options: IAdministrationItemOptions): IAdministrationItem {
-    const type = options.type ?? AdministrationItemType.Administration;
-
-    const existedIndex = this.items.findIndex(
-      item =>
-        item.name === options.name && (item.type === type || item.type === AdministrationItemType.Default || type === AdministrationItemType.Default),
-    );
-
-    if (!options.replace && existedIndex !== -1) {
-      throw new Error(`Administration item "${options.name}" already exists in the same visibility scope`);
+    if (this.registry) {
+      return this.registry.create(options, row => observable(row));
     }
 
-    const item: IAdministrationItem = {
-      ...options,
-      type,
-      sub: options.sub ?? [],
-      order: options.order ?? Number.MAX_SAFE_INTEGER,
-    };
-
-    const index = this.items.push(item);
+    const items = this.legacyItems!;
+    const index = items.push(prepareAdministrationItem(items, options));
 
     return this.items[index - 1]!;
   }
 
-  async activate(screen: IAdministrationItemRoute, configurationWizard: boolean, outside: boolean, outsideAdminPage: boolean): Promise<void> {
-    await this.activationTask.execute({ screen, configurationWizard, outside, outsideAdminPage });
+  remove(item: IAdministrationItem): void {
+    if (this.registry) {
+      this.registry.remove(item);
+    } else {
+      const items = this.legacyItems!;
+      const index = items.indexOf(item);
+
+      if (index !== -1) {
+        items.splice(index, 1);
+      }
+    }
   }
 
-  async deActivate(screen: IAdministrationItemRoute, configurationWizard: boolean, outside: boolean, outsideAdminPage: boolean): Promise<void> {
-    await this.deActivationTask.execute({ screen, configurationWizard, outside, outsideAdminPage });
+  async activate(
+    screen: IAdministrationItemRoute,
+    configurationWizard: boolean,
+    outside: boolean,
+    outsideAdminPage: boolean,
+    isRouteActive = alwaysActive,
+  ): Promise<void> {
+    await this.activationTask.execute({ screen, configurationWizard, outside, outsideAdminPage, isRouteActive });
+  }
+
+  async deActivate(
+    screen: IAdministrationItemRoute,
+    configurationWizard: boolean,
+    outside: boolean,
+    outsideAdminPage: boolean,
+    isRouteActive = alwaysActive,
+  ): Promise<void> {
+    await this.deActivationTask.execute({ screen, configurationWizard, outside, outsideAdminPage, isRouteActive });
   }
 
   async canDeActivate(
@@ -188,128 +233,35 @@ export class AdministrationItemService {
     toScreen: IAdministrationItemRoute | null,
     configurationWizard: boolean,
     outside: boolean,
+    isRouteActive = alwaysActive,
   ): Promise<boolean> {
-    const item = this.getItem(screen.item, configurationWizard);
-    let nextItem = null;
+    const data = { screen, configurationWizard, outside };
 
-    if (toScreen) {
-      nextItem = this.getItem(toScreen.item, configurationWizard);
-    }
-
-    if (!item) {
-      return true;
-    }
-
-    if (item.canDeActivate && !(await item.canDeActivate(configurationWizard, outside, nextItem))) {
-      return false;
-    }
-
-    if (screen.sub) {
-      const sub = this.getItemSub(item, screen.sub);
-
-      if (sub?.canDeActivate && !(await sub.canDeActivate(screen.param, configurationWizard))) {
-        return false;
-      }
-    }
-
-    return true;
+    return await (this.activation
+      ? completeActivation(this.activation.canDeactivate(data, toScreen, isRouteActive), false)
+      : canDeactivateAdministrationItem(this, data, toScreen, alwaysActive));
   }
 
-  async canActivate(screen: IAdministrationItemRoute, configurationWizard: boolean, outside: boolean): Promise<boolean> {
-    const item = this.getItem(screen.item, configurationWizard);
+  async canActivate(
+    screen: IAdministrationItemRoute,
+    configurationWizard: boolean,
+    outside: boolean,
+    isRouteActive = alwaysActive,
+  ): Promise<boolean> {
+    const data = { screen, configurationWizard, outside };
 
-    if (!item) {
-      return false;
-    }
-
-    if (item.canActivate && !(await item.canActivate(configurationWizard, outside))) {
-      return false;
-    }
-
-    if (screen.sub) {
-      const sub = this.getItemSub(item, screen.sub);
-
-      if (sub?.canActivate && !(await sub.canActivate(screen.param, configurationWizard))) {
-        return false;
-      }
-    }
-
-    return true;
+    return await (this.activation
+      ? completeActivation(this.activation.canActivate(data, isRouteActive), false)
+      : canActivateAdministrationItem(this, data, alwaysActive));
   }
 
-  private activateHandler: IExecutorHandler<IActivationData> = async ({ screen, configurationWizard, outside, outsideAdminPage }) => {
-    let lastItem = 0;
+  private activateHandler: IExecutorHandler<ActivationDispatch> = data =>
+    this.activation
+      ? completeActivation(this.activation.activate(data, data.isRouteActive), undefined)
+      : activateAdministrationItem(this, data, alwaysActive);
 
-    while (true) {
-      const items = this.getActiveItems(configurationWizard);
-
-      if (lastItem >= items.length) {
-        break;
-      }
-
-      await items[lastItem]?.onLoad?.(configurationWizard, outside, outsideAdminPage);
-      lastItem++;
-    }
-
-    if (configurationWizard) {
-      let item = 0;
-
-      while (true) {
-        const items = this.getActiveItems(configurationWizard);
-
-        if (item === items.length) {
-          break;
-        }
-
-        await items[item]?.configurationWizardOptions?.onLoad?.();
-        item++;
-      }
-    }
-
-    const item = this.getItem(screen.item, configurationWizard);
-
-    if (!item) {
-      return;
-    }
-
-    await item.onActivate?.(configurationWizard, outside, outsideAdminPage);
-
-    if (screen.sub) {
-      await this.getItemSub(item, screen.sub)?.onActivate?.(screen.param, configurationWizard, outside);
-    }
-  };
-
-  private deActivateHandler: IExecutorHandler<IActivationData> = async ({ screen, configurationWizard, outside, outsideAdminPage }) => {
-    const item = this.getItem(screen.item, configurationWizard);
-
-    if (!item) {
-      return;
-    }
-
-    await item.onDeActivate?.(configurationWizard, outside, outsideAdminPage);
-
-    if (screen.sub) {
-      await this.getItemSub(item, screen.sub)?.onDeActivate?.(screen.param, configurationWizard, outside);
-    }
-  };
-}
-
-export function filterHiddenAdministrationItem(configurationWizard: boolean): (item: IAdministrationItem) => boolean {
-  return function filterHiddenAdministrationItem(item: IAdministrationItem) {
-    if (typeof item.isHidden === 'function') {
-      return !item.isHidden(configurationWizard);
-    }
-
-    return !item.isHidden;
-  };
-}
-
-export function filterOnlyActive(configurationWizard: boolean): (item: IAdministrationItem) => boolean {
-  return function filterOnlyActive(item: IAdministrationItem) {
-    if (typeof item.isOnlyActive === 'function') {
-      return item.isOnlyActive(configurationWizard);
-    }
-
-    return item.isOnlyActive === true;
-  };
+  private deActivateHandler: IExecutorHandler<ActivationDispatch> = data =>
+    this.activation
+      ? completeActivation(this.activation.deactivate(data, data.isRouteActive), undefined)
+      : deactivateAdministrationItem(this, data, alwaysActive);
 }

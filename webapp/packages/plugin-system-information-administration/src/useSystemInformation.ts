@@ -11,15 +11,15 @@ import { LoadingError } from '@cloudbeaver/core-utils';
 import { useAtomValue } from '@effect/atom-react';
 import { Cause } from 'effect';
 
-import { readSystemInformation, systemInformationSnapshot } from './systemInformationQuery.js';
+import { readSystemInformation, systemInformationSnapshot, type SystemInformationReadAccess } from './systemInformationQuery.js';
 
 const empty: IObjectPropertyInfo[] = [];
 
-export function useSystemInformation(isExpired: () => boolean): IObjectPropertyInfo[] {
+export function useSystemInformation(access: SystemInformationReadAccess): IObjectPropertyInfo[] {
   const session = useEffectSession();
   const snapshot = useAtomValue(systemInformationSnapshot);
 
-  if (!session?.active || isExpired()) {
+  if (!session?.active || !access.canLoad()) {
     return empty;
   }
 
@@ -27,7 +27,7 @@ export function useSystemInformation(isExpired: () => boolean): IObjectPropertyI
     throw new LoadingError(
       () => {
         if (session.active && session.registry.get(systemInformationSnapshot).failure === snapshot.failure) {
-          void readSystemInformation(session, isExpired, true).catch(() => {});
+          void readSystemInformation(session, access, true).catch(() => {});
         }
       },
       undefined,
@@ -37,7 +37,7 @@ export function useSystemInformation(isExpired: () => boolean): IObjectPropertyI
 
   if (!snapshot.loaded && (snapshot.needsRead || snapshot.waiting)) {
     throw Promise.resolve()
-      .then(() => readSystemInformation(session, isExpired))
+      .then(() => readSystemInformation(session, access))
       .catch(() => {});
   }
 

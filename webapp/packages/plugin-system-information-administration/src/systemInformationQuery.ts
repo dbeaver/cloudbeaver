@@ -6,6 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { EAdminPermission } from '@cloudbeaver/core-root';
+import type { EffectSessionWork } from '@cloudbeaver/core-root/Effect/lifecycle/createScopedWork.js';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import { serverSessionState } from '@cloudbeaver/core-root/Effect/state/serverSessionState.js';
 import { type IObjectPropertyInfo, ObjectPropertyLength } from '@cloudbeaver/core-sdk';
@@ -38,10 +39,15 @@ class SystemInformationFailure extends Data.TaggedError('SystemInformationFailur
   readonly cause: Cause.Cause<unknown>;
 }> {}
 
+export type SystemInformationReadAccess = {
+  readonly canLoad: () => boolean;
+  readonly runRead?: EffectSessionWork;
+};
+
 interface Request {
   readonly owner: Binding;
   readonly session: EffectSession;
-  readonly isExpired: () => boolean;
+  readonly access: SystemInformationReadAccess;
   readonly retry: boolean;
 }
 
@@ -62,10 +68,10 @@ function canRead(permissions: Permissions): boolean {
   return !permissions.synchronizationRequired && (permissions.outdated || admitted(permissions));
 }
 
-function requestSystemInformation({ owner, session, isExpired, retry }: Request) {
+function requestSystemInformation({ owner, session, access, retry }: Request) {
   const { registry } = session;
   const permissions = owner.server.permissions;
-  const current = () => session.active && !isExpired() && registry.get(binding) === owner;
+  const current = () => session.active && access.canLoad() && registry.get(binding) === owner;
   const isAdmitted = (expected: Permissions['result']) => {
     if (!current()) {
       return false;
@@ -76,7 +82,7 @@ function requestSystemInformation({ owner, session, isExpired, retry }: Request)
     return snapshot.result === expected && admitted(snapshot);
   };
 
-  return session
+  const read = session
     .run(
       Effect.gen(function* loadSystemInformation() {
         if (!current()) {
@@ -149,6 +155,8 @@ function requestSystemInformation({ owner, session, isExpired, retry }: Request)
         });
       }),
     );
+
+  return access.runRead ? access.runRead(read) : read;
 }
 
 const query = Atom.make(get => {
@@ -189,9 +197,9 @@ export const systemInformationSnapshot = Atom.make(get => {
   };
 });
 
-export async function readSystemInformation(session: EffectSession, isExpired: () => boolean, retry = false): Promise<void> {
+export async function readSystemInformation(session: EffectSession, access: SystemInformationReadAccess, retry = false): Promise<void> {
   const { registry } = session;
-  const owner = session.active && !isExpired() ? registry.get(binding) : null;
+  const owner = session.active && access.canLoad() ? registry.get(binding) : null;
 
   if (!owner || !canRead(registry.get(owner.server.permissions.snapshot))) {
     return;
@@ -200,7 +208,7 @@ export async function readSystemInformation(session: EffectSession, isExpired: (
   const snapshot = registry.get(systemInformationSnapshot);
 
   if (!snapshot.waiting && (snapshot.needsRead || (retry && snapshot.failure))) {
-    registry.set(demand, { owner, session, isExpired, retry });
+    registry.set(demand, { owner, session, access, retry });
   } else if (!snapshot.waiting) {
     return;
   }

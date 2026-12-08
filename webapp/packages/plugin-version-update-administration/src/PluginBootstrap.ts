@@ -10,8 +10,22 @@ import { Bootstrap, injectable, type IServiceProvider } from '@cloudbeaver/core-
 import { VersionUpdateService } from '@cloudbeaver/core-version-update';
 import { ProductInfoService } from '@cloudbeaver/plugin-product-information-administration';
 
+import { versionUpdateTab } from './versionUpdateTabLayer.js';
+
 const DockerUpdateInstructions = importLazyComponent(() => import('./DockerUpdateInstructions.js').then(m => m.DockerUpdateInstructions));
 const VersionUpdate = importLazyComponent(() => import('./VersionUpdate.js').then(m => m.VersionUpdate));
+
+export function prepareVersionUpdatePanels(
+  provider: IServiceProvider,
+  versionUpdate: VersionUpdateService,
+): { panel: () => typeof VersionUpdate; generalInstructions: () => typeof DockerUpdateInstructions } {
+  const Panel = importLazyComponent(() => import('./bindVersionUpdate.js').then(m => m.bindVersionUpdate(provider, versionUpdate)));
+  const GeneralInstructions = importLazyComponent(() =>
+    import('./bindDockerUpdateInstructions.js').then(m => m.bindDockerUpdateInstructions(provider)),
+  );
+
+  return { panel: () => Panel, generalInstructions: () => GeneralInstructions };
+}
 
 @injectable(() => [VersionUpdateService, ProductInfoService])
 export class PluginBootstrap extends Bootstrap {
@@ -23,29 +37,20 @@ export class PluginBootstrap extends Bootstrap {
   }
 
   override register(): void {
-    this.registerWithPanel(VersionUpdate);
+    this.registerWithPanel(
+      () => VersionUpdate,
+      () => DockerUpdateInstructions,
+    );
   }
 
   registerWithProvider(provider: IServiceProvider): void {
-    const ScopedVersionUpdate = importLazyComponent(() =>
-      import('./bindVersionUpdate.js').then(m => m.bindVersionUpdate(provider, this.versionUpdateService)),
-    );
+    const { panel, generalInstructions } = prepareVersionUpdatePanels(provider, this.versionUpdateService);
 
-    const ScopedDockerUpdateInstructions = importLazyComponent(() =>
-      import('./bindDockerUpdateInstructions.js').then(m => m.bindDockerUpdateInstructions(provider)),
-    );
-
-    this.registerWithPanel(ScopedVersionUpdate, ScopedDockerUpdateInstructions);
+    this.registerWithPanel(panel, generalInstructions);
   }
 
-  private registerWithPanel(Panel: typeof VersionUpdate, GeneralInstructions = DockerUpdateInstructions): void {
-    this.productInfoService.addSubItem({
-      key: 'version-update',
-      name: 'plugin_version_update_administration_tab_title',
-      panel: () => Panel,
-      order: 3,
-    });
-
-    this.versionUpdateService.registerGeneralInstruction(() => GeneralInstructions);
+  private registerWithPanel(panel: () => typeof VersionUpdate, generalInstructions: () => typeof DockerUpdateInstructions): void {
+    this.productInfoService.addSubItem({ ...versionUpdateTab, panel });
+    this.versionUpdateService.registerGeneralInstruction(generalInstructions);
   }
 }

@@ -6,9 +6,16 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { Context } from 'effect';
+
 import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
-import { PluginBootstrap } from './PluginBootstrap.js';
+import { ApplicationRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationRegistration.js';
+import { VersionUpdateService } from '@cloudbeaver/core-version-update';
+import { ProductInfoService } from '@cloudbeaver/plugin-product-information-administration';
+
 import { LocaleService } from './LocaleService.js';
+import { PluginBootstrap, prepareVersionUpdatePanels } from './PluginBootstrap.js';
+import { versionUpdateTabLayer } from './versionUpdateTabLayer.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-version-update-administration',
@@ -17,9 +24,31 @@ export default ModuleRegistry.add({
     if (registerBootstrapSlot) {
       serviceCollection.addSingleton(PluginBootstrap).addSingleton(LocaleService);
       registerBootstrapSlot(provider => {
-        const bootstrap = provider.getService(PluginBootstrap);
+        const [registration] = provider.getServices(ApplicationRegistration);
 
-        return { register: () => bootstrap.registerWithProvider(provider), load: () => bootstrap.load() };
+        if (!registration) {
+          const bootstrap = provider.getService(PluginBootstrap);
+
+          return { register: () => bootstrap.registerWithProvider(provider), load: () => bootstrap.load() };
+        }
+
+        const versionUpdate = provider.getService(VersionUpdateService);
+        const tabs = provider.getService(ProductInfoService);
+
+        return {
+          register() {
+            const { panel, generalInstructions } = prepareVersionUpdatePanels(provider, versionUpdate);
+
+            registration.acquire(
+              versionUpdateTabLayer(tab => tabs.retainSubItem({ ...tab, panel })),
+              Context.empty(),
+            );
+
+            // The common default remains in the normal register order, before edition overrides.
+            versionUpdate.registerGeneralInstruction(generalInstructions);
+          },
+          load: () => {},
+        };
       });
 
       registerBootstrapSlot(provider => provider.getService(LocaleService));

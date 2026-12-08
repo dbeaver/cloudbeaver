@@ -6,6 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { computed, makeObservable, observable } from 'mobx';
+import type { Context } from 'effect';
 
 import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
@@ -17,11 +18,15 @@ import { type DefaultValueGetter, GlobalConstants, MetadataMap, schema } from '@
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 
 import { AdministrationItemService } from '../AdministrationItem/AdministrationItemService.js';
+import type { AdministrationRegistry } from '../AdministrationItem/AdministrationRegistry.js';
 import type { IAdministrationItemRoute } from '../AdministrationItem/IAdministrationItemRoute.js';
 import type { IRouteParams } from '../AdministrationItem/IRouteParams.js';
 import { ADMINISTRATION_SCREEN_STATE_SCHEMA, type IAdministrationScreenInfo } from './IAdministrationScreenState.js';
 
 const ADMINISTRATION_INFO = 'administration_info';
+
+type AdministrationRouteChangeItems = Pick<Context.Service.Shape<typeof AdministrationRegistry>, 'getUniqueItems' | 'getItem'>;
+type AdministrationNavigationItems = Pick<AdministrationItemService, 'getAdministrationItemRoute' | 'getItem'>;
 
 @injectable(() => [
   SessionPermissionsResource,
@@ -66,6 +71,7 @@ export class AdministrationScreenService {
   readonly activationEvent: IExecutor<boolean>;
 
   private itemsStateSync: Array<[string, any]>;
+  private readonly isRouterActive = () => this.screenService.routerService.active;
 
   constructor(
     private readonly sessionPermissionsResource: SessionPermissionsResource,
@@ -75,6 +81,8 @@ export class AdministrationScreenService {
     private readonly storageService: StorageService,
     private readonly serverConfigResource: ServerConfigResource,
     private readonly notificationService: NotificationService,
+    private readonly routeChangeItems: AdministrationRouteChangeItems = administrationItemService,
+    private readonly navigationItems: AdministrationNavigationItems = administrationItemService,
   ) {
     this.info = getDefaultAdministrationScreenInfo();
     this.itemState = new MetadataMap();
@@ -133,7 +141,7 @@ export class AdministrationScreenService {
       return;
     }
 
-    const uniqueItems = this.administrationItemService.getUniqueItems(this.isConfigurationMode);
+    const uniqueItems = this.routeChangeItems.getUniqueItems(this.isConfigurationMode);
     const item = uniqueItems.find(i => i.name === this.activeScreen?.item);
 
     if (!this.isAdministrationPageActive) {
@@ -170,7 +178,7 @@ export class AdministrationScreenService {
       return;
     }
 
-    const loadedItem = this.administrationItemService.getItem(this.activeScreen.item, this.isConfigurationMode);
+    const loadedItem = this.routeChangeItems.getItem(this.activeScreen.item, this.isConfigurationMode);
 
     if (!loadedItem) {
       this.navigateToRoot();
@@ -214,7 +222,7 @@ export class AdministrationScreenService {
       return null;
     }
 
-    return this.administrationItemService.getAdministrationItemRoute(state, this.isConfigurationMode);
+    return this.navigationItems.getAdministrationItemRoute(state, this.isConfigurationMode);
   }
 
   navigateToRoot(): void {
@@ -230,7 +238,7 @@ export class AdministrationScreenService {
   }
 
   navigateToItem(itemName: string): void {
-    const item = this.administrationItemService.getItem(itemName, this.isConfigurationMode);
+    const item = this.navigationItems.getItem(itemName, this.isConfigurationMode);
 
     this.screenService.navigateToScreen(
       this.getRouteName(itemName, item?.defaultSub, item?.defaultParam),
@@ -274,7 +282,13 @@ export class AdministrationScreenService {
     const screen = this.getScreen(state);
 
     if (screen) {
-      await this.administrationItemService.deActivate(screen, this.isConfigurationMode, screen.item !== toScreen?.item, toScreen === null);
+      await this.administrationItemService.deActivate(
+        screen,
+        this.isConfigurationMode,
+        screen.item !== toScreen?.item,
+        toScreen === null,
+        this.isRouterActive,
+      );
     }
 
     if (this.isConfigurationMode && !this.screenService.isActive(nextState.name, AdministrationScreenService.setupName)) {
@@ -294,7 +308,13 @@ export class AdministrationScreenService {
       return true;
     }
 
-    return this.administrationItemService.canDeActivate(screen, toScreen, this.isConfigurationMode, screen.item !== toScreen?.item);
+    return this.administrationItemService.canDeActivate(
+      screen,
+      toScreen,
+      this.isConfigurationMode,
+      screen.item !== toScreen?.item,
+      this.isRouterActive,
+    );
   }
 
   async handleCanActivate(toState: RouterState, fromState: RouterState): Promise<boolean> {
@@ -309,7 +329,7 @@ export class AdministrationScreenService {
       return false;
     }
 
-    return this.administrationItemService.canActivate(screen, this.isConfigurationMode, screen.item !== fromScreen?.item);
+    return this.administrationItemService.canActivate(screen, this.isConfigurationMode, screen.item !== fromScreen?.item, this.isRouterActive);
   }
 
   async handleActivate(state: RouterState, prevState?: RouterState): Promise<void> {
@@ -323,7 +343,13 @@ export class AdministrationScreenService {
     const fromScreen = this.getScreen(prevState);
 
     if (screen) {
-      await this.administrationItemService.activate(screen, this.isConfigurationMode, screen.item !== fromScreen?.item, fromScreen === null);
+      await this.administrationItemService.activate(
+        screen,
+        this.isConfigurationMode,
+        screen.item !== fromScreen?.item,
+        fromScreen === null,
+        this.isRouterActive,
+      );
     }
   }
 

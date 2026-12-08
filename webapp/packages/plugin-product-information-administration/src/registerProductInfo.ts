@@ -75,10 +75,10 @@ export function prepareProductInfoProjection(registration: ApplicationRegistrati
 
         runInAction(() => {
           try {
-            const index = published ? items.items.indexOf(published) : items.items.findIndex(item => item.onActivate === activate);
+            const row = published ?? items.items.find(item => item.onActivate === activate);
 
-            if (index !== -1) {
-              items.items.splice(index, 1);
+            if (row) {
+              items.remove(row);
             }
           } finally {
             tabs[Symbol.dispose]();

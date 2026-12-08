@@ -27,7 +27,8 @@ import { createDrawerItem, type WizardStepAvailability } from './DrawerItem.js';
 import { createItemContent, type ItemContentSource } from './ItemContent.js';
 
 export interface IAdministrationRenderBinding {
-  readonly administrationItems: AdministrationItems & ItemContentSource;
+  readonly administrationItems: AdministrationItems;
+  readonly itemContent: ItemContentSource;
   readonly tabStateSource: AdministrationTabStateSource & Pick<AdministrationScreenService, 'activeScreen' | 'navigateToItem' | 'navigateTo'>;
   readonly wizardStepAvailability: WizardStepAvailability & WizardStepperSource;
   readonly wizardTopAppBarPlaceholder: WizardTopAppBarService['placeholder'];
@@ -43,7 +44,7 @@ export function bindAdministration(provider: IServiceProvider, binding: IAdminis
     () => binding.readSupportInstruction,
     useBoundAutoLoad,
     () => binding.administrationItems,
-    createItemContent(() => binding.administrationItems),
+    createItemContent(() => binding.itemContent),
     () => binding.tabStateSource,
     () => binding.optionsPanel,
     function useBoundAdministrationView() {

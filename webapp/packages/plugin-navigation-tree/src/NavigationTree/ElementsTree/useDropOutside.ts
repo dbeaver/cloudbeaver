@@ -5,45 +5,36 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import { useMouse, useStateDelay } from '@cloudbeaver/core-blocks';
 
 import type { useNavTreeDropBox } from '../useNavTreeDropBox.js';
 
+const EDGE_OFFSET = 24;
+const DROP_DELAY = 100;
+
 export function useDropOutside(dndBox: ReturnType<typeof useNavTreeDropBox>) {
   const nestedRef = useRef<HTMLDivElement>(null);
   const mouse = useMouse();
+  const y = mouse.state.position?.y;
 
-  const showDropOutsidePrev = useRef({
-    state: false,
-    bottom: false,
-  });
+  const previous = useRef({ visible: false, bottom: false });
+  const [target, setTarget] = useState(() => ({ visible: dndBox.state.hasItem && dndBox.state.canDrop, bottom: false }));
+  const showDropOutside = useStateDelay(target.visible, DROP_DELAY);
+  const bottom = useStateDelay(target.bottom, DROP_DELAY);
 
-  let showDropOutside = dndBox.state.hasItem && dndBox.state.canDrop;
-  let bottom = false;
+  useLayoutEffect(() => {
+    const height = nestedRef.current?.getBoundingClientRect().height;
+    const eligible = dndBox.state.hasItem && dndBox.state.canDrop;
+    const next = getDropTarget(eligible, y, height, previous.current);
+    previous.current = { visible: showDropOutside, bottom: next.bottom };
 
-  const box = nestedRef.current?.getBoundingClientRect();
-  const offset = 24;
-
-  if (mouse.state.position !== null && box) {
-    if (mouse.state.position.y > box.height - offset) {
-      bottom = true;
-      showDropOutside &&= true;
-    } else if (mouse.state.position.y < offset) {
-      showDropOutside &&= true;
-    } else if (showDropOutsidePrev.current.state) {
-      showDropOutside &&= true;
-      bottom = showDropOutsidePrev.current.bottom;
-    } else {
-      showDropOutside = false;
+    if (next.visible !== target.visible || next.bottom !== target.bottom) {
+      setTarget(next);
     }
-  }
+  }, [dndBox, showDropOutside, target, y]);
 
-  showDropOutside = useStateDelay(showDropOutside, 100);
-  showDropOutsidePrev.current.bottom = bottom;
-  showDropOutsidePrev.current.state = showDropOutside;
-  bottom = useStateDelay(bottom, 100);
   const zoneActive = dndBox.state.hasItem && showDropOutside && dndBox.state.isOverCurrent;
 
   return {
@@ -53,4 +44,20 @@ export function useDropOutside(dndBox: ReturnType<typeof useNavTreeDropBox>) {
     bottom,
     nestedRef,
   };
+}
+
+function getDropTarget(eligible: boolean, y: number | undefined, height: number | undefined, previous: { visible: boolean; bottom: boolean }) {
+  if (y === undefined || height === undefined) {
+    return { visible: eligible, bottom: false };
+  }
+
+  if (y > height - EDGE_OFFSET) {
+    return { visible: eligible, bottom: true };
+  }
+
+  if (y < EDGE_OFFSET) {
+    return { visible: eligible, bottom: false };
+  }
+
+  return { visible: eligible && previous.visible, bottom: previous.visible && previous.bottom };
 }

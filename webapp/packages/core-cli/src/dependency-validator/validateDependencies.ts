@@ -8,7 +8,7 @@
 /// <reference types="node" />
 import { glob } from 'glob';
 import fs from 'node:fs';
-import { isBuiltin } from 'node:module';
+import { createRequire, isBuiltin } from 'node:module';
 import path from 'node:path';
 import type { INodePackage } from './INodePackage.js';
 import { PackageLogger } from './PackageLogger.js';
@@ -16,6 +16,14 @@ import { IGNORED_DEPENDENCIES } from './IGNORED_DEPENDENCIES.js';
 import { KNOWN_PEER_DEPS_MAP } from './KNOWN_PEER_DEPS_MAP.js';
 import { sortObjectKeys } from '../utils/sortObjectKeys.js';
 import { sortDependencies } from './sortDependencies.js';
+
+const resolveManifest = createRequire(import.meta.url).resolve;
+
+function readPackageVersion(manifestPath: string): string {
+  const { version } = JSON.parse(fs.readFileSync(resolveManifest(manifestPath), 'utf8')) as Pick<INodePackage, 'version'>;
+
+  return '^' + version;
+}
 
 export function validateDependencies(currentPackageRoot: string) {
   const currentPackagePath = path.join(currentPackageRoot, 'package.json');
@@ -256,7 +264,7 @@ export function validateDependencies(currentPackageRoot: string) {
           packageLogger.log('error', false, `Dependency ${dependency} not found`);
           return '-1';
         } else {
-          return '^' + require(path.join('@types', import.meta.resolve(dependency), 'package.json')).version;
+          return readPackageVersion(path.join('@types', import.meta.resolve(dependency), 'package.json'));
         }
       } catch {
         packageLogger.log('error', false, `Dependency ${dependency} not found`);
@@ -265,7 +273,7 @@ export function validateDependencies(currentPackageRoot: string) {
     }
 
     try {
-      return '^' + require(path.join(dependency, 'package.json')).version;
+      return readPackageVersion(path.join(dependency, 'package.json'));
     } catch {
       packageLogger.log('error', false, `Dependency ${dependency} not found`);
       return '-1';

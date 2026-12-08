@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, runInAction } from 'mobx';
+import { action, observable, runInAction } from 'mobx';
 
 import {
   type AdministrationItemContentComponent,
@@ -17,7 +17,7 @@ import {
 } from '@cloudbeaver/core-administration';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import type { ServerLicenseStatusResource } from '@cloudbeaver/core-root';
-import { type ITabInfoOptions, TabsContainer } from '@cloudbeaver/core-ui';
+import { type ITabInfo, type ITabInfoOptions, TabsContainer } from '@cloudbeaver/core-ui';
 
 import { PRODUCT_INFO_ITEM } from './ProductInfoRegistration.js';
 
@@ -54,10 +54,10 @@ export class ProductInfoService {
     try {
       runInAction(() => {
         this.removeLegacyItem = () => {
-          const index = this.administrationItemService.items.findIndex(item => item.onActivate === this.activate);
+          const item = this.administrationItemService.items.find(item => item.onActivate === this.activate);
 
-          if (index !== -1) {
-            this.administrationItemService.items.splice(index, 1);
+          if (item) {
+            this.administrationItemService.remove(item);
           }
         };
 
@@ -95,19 +95,65 @@ export class ProductInfoService {
   }
 
   addSubItem(subItem: ITabInfoOptions<AdministrationItemContentProps>): void {
-    if (this.retired) {
-      return;
+    if (!this.retired) {
+      this.retainSubItem(subItem);
     }
+  }
 
+  /** Project one contribution into the existing tab and route collections. */
+  retainSubItem(subItem: ITabInfoOptions<AdministrationItemContentProps>): () => void {
     const item = this.administrationItem;
 
     if (!item) {
       throw new Error('Product Information is not registered');
     }
 
-    runInAction(() => {
-      this.tabsContainer.add(subItem);
-      item.sub = [...item.sub, { name: subItem.key }];
+    const key = subItem.key;
+    // Keep the route's identity when MobX enhances the subitem array.
+    const route = observable.object({ name: key });
+    let tab: ITabInfo<AdministrationItemContentProps> | undefined;
+
+    const release = () =>
+      runInAction(() => {
+        try {
+          if (tab && this.tabsContainer.getTabInfo(key) === tab) {
+            this.tabsContainer.tabInfoMap.delete(key);
+          }
+        } finally {
+          tab = undefined;
+
+          if (item.sub.includes(route)) {
+            item.sub = item.sub.filter(entry => entry !== route);
+          }
+        }
+      });
+
+    return runInAction(() => {
+      const previousTab = this.tabsContainer.getTabInfo(key);
+
+      try {
+        try {
+          this.tabsContainer.add(subItem);
+        } finally {
+          const current = this.tabsContainer.getTabInfo(key);
+
+          if (!previousTab && current?.panel === subItem.panel) {
+            tab = current;
+          }
+        }
+
+        item.sub = [...item.sub, route];
+
+        return release;
+      } catch (error) {
+        try {
+          release();
+        } catch (cleanupError) {
+          throw new AggregateError([error, cleanupError], 'Product Information tab registration failed');
+        }
+
+        throw error;
+      }
     });
   }
 

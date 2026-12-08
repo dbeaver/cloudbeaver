@@ -8,6 +8,8 @@
 
 import './module.js';
 export * from './ServerConfigurationFeatureGroupsService.js';
+export { acquireAdministrationItemLookup, type AdministrationItemLookup } from './AdministrationItem/acquireAdministrationItemLookup.js';
+export { acquireAdministrationDrawerItems, acquireAdministrationItemContent } from './AdministrationItem/administrationPresentationLayer.js';
 export * from './AdministrationItem/AdministrationItemService.js';
 export * from './AdministrationItem/filterConfigurationWizard.js';
 export * from './AdministrationItem/IAdministrationItem.js';

@@ -6,7 +6,13 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { AdministrationItemService, AdministrationScreenService, ConfigurationWizardService } from '@cloudbeaver/core-administration';
+import {
+  acquireAdministrationDrawerItems,
+  acquireAdministrationItemContent,
+  acquireAdministrationItemLookup,
+  AdministrationScreenService,
+  ConfigurationWizardService,
+} from '@cloudbeaver/core-administration';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { Bootstrap, ModuleRegistry, proxy, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
 import { SessionExpireService } from '@cloudbeaver/core-root';
@@ -45,7 +51,7 @@ export default ModuleRegistry.add({
             const support = acquireSupportInstructionSlot(registration);
             const expiry = provider.getService(SessionExpireService);
             const binding = {
-              administrationItems: provider.getService(AdministrationItemService),
+              administrationItems: acquireAdministrationDrawerItems(registration),
               tabStateSource: provider.getService(AdministrationScreenService),
               wizardStepAvailability: provider.getService(ConfigurationWizardService),
               wizardTopAppBarPlaceholder: provider.getService(WizardTopAppBarService).placeholder,
@@ -58,15 +64,17 @@ export default ModuleRegistry.add({
                   return expiry.getExpiredSnapshot();
                 },
               },
+              itemContent: acquireAdministrationItemContent(registration),
             };
 
             const administration = importLazyComponent(() =>
               import('./AdministrationScreen/bindAdministrationScreen.js').then(m => m.bindAdministrationScreen(provider, binding)),
             );
 
+            const wizardItems = acquireAdministrationItemLookup(registration);
             const setup = importLazyComponent(() =>
               import('./AdministrationScreen/ConfigurationWizard/bindConfigurationWizardScreen.js').then(m =>
-                m.bindConfigurationWizardScreen(provider, binding),
+                m.bindConfigurationWizardScreen(provider, binding, wizardItems),
               ),
             );
 

@@ -5287,6 +5287,7 @@ __metadata:
     "@cloudbeaver/plugin-product-information-administration": "workspace:*"
     "@cloudbeaver/tsconfig": "workspace:*"
     "@types/react": "npm:^19"
+    effect: "npm:4.1.4"
     mobx: "npm:^6"
     mobx-react-lite: "npm:^4"
     react: "npm:^19"

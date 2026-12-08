@@ -19,8 +19,7 @@ import { AdministrationScreenService } from '../AdministrationScreenService.js';
 @injectable(() => [AdministrationItemService, AdministrationScreenService, NotificationService])
 export class ConfigurationWizardService {
   get steps(): IAdministrationItem[] {
-    return this.administrationItemService
-      .getUniqueItems(true)
+    return this.readUniqueItems()
       .filter(item => filterConfigurationWizard(true)(item) && filterHiddenAdministrationItem(true)(item))
       .sort(orderAdministrationItems(true));
   }
@@ -70,9 +69,10 @@ export class ConfigurationWizardService {
   }
 
   constructor(
-    private administrationItemService: AdministrationItemService,
+    administrationItemService: AdministrationItemService,
     private administrationScreenService: AdministrationScreenService,
     private notificationService: NotificationService,
+    private readonly readUniqueItems: () => IAdministrationItem[] = () => administrationItemService.getUniqueItems(true),
   ) {
     makeObservable(this, {
       steps: computed,
@@ -155,7 +155,7 @@ export class ConfigurationWizardService {
   }
 
   private getStep(name: string) {
-    return this.administrationItemService.getUniqueItems(true).find(step => filterConfigurationWizard(true)(step) && step.name === name);
+    return this.readUniqueItems().find(step => filterConfigurationWizard(true)(step) && step.name === name);
   }
 
   private async finish() {

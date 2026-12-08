@@ -50,6 +50,12 @@ interface IState {
   resetErrorState: VoidFunction;
 }
 
+interface IAuthSelectionState extends IState {
+  exception: Error | null;
+  setException: (exception: Error | null) => void;
+  syncTabIds: (tabIds: string[]) => void;
+}
+
 export function useAuthDialogState(accessRequest: boolean, providerId: string | null, configurationId?: string): IData {
   const catalog = usePublicAuthProviders();
   const enabledIds = useEnabledAuthProviderIds();
@@ -101,7 +107,7 @@ export function useAuthDialogState(accessRequest: boolean, providerId: string | 
     tabIds.push(FEDERATED_AUTH);
   }
 
-  const state = useObservableRef<IState>(
+  const state = useObservableRef<IAuthSelectionState>(
     () => ({
       tabId: null,
       activeProvider: null,
@@ -113,6 +119,17 @@ export function useAuthDialogState(accessRequest: boolean, providerId: string | 
       },
       isTooManySessions: false,
       forceSessionsLogout: false,
+      exception: null,
+      syncTabIds(tabIds): void {
+        untracked(() => {
+          if (!isArraysEqual(this.tabIds, tabIds, undefined, true)) {
+            this.tabIds = tabIds;
+          }
+        });
+      },
+      setException(exception): void {
+        this.exception = exception;
+      },
       switchAuthMode(tabId: string | null, resetError = true): void {
         if (tabId !== null && tabId === this.tabId) {
           return;
@@ -131,7 +148,7 @@ export function useAuthDialogState(accessRequest: boolean, providerId: string | 
       resetErrorState(): void {
         this.isTooManySessions = false;
         this.forceSessionsLogout = false;
-        data.exception = null;
+        this.exception = null;
       },
       setActiveProvider(provider: AuthProvider | null, configuration: AuthProviderConfiguration | null): void {
         const providerChanged = this.activeProvider?.id !== provider?.id;
@@ -164,6 +181,7 @@ export function useAuthDialogState(accessRequest: boolean, providerId: string | 
       credentials: observable,
       isTooManySessions: observable.ref,
       forceSessionsLogout: observable.ref,
+      exception: observable.ref,
       switchAuthMode: action.bound,
       setActiveProvider: action.bound,
       resetErrorState: action.bound,
@@ -171,15 +189,16 @@ export function useAuthDialogState(accessRequest: boolean, providerId: string | 
     false,
   );
 
-  untracked(() => {
-    if (!isArraysEqual(state.tabIds, tabIds, undefined, true)) {
-      state.tabIds = tabIds;
-    }
-  });
+  state.syncTabIds(tabIds);
 
   const data = useObservableRef<IData>(
     () => ({
-      exception: null,
+      get exception(): Error | null {
+        return state.exception;
+      },
+      set exception(exception: Error | null) {
+        state.setException(exception);
+      },
       authenticating: false,
       authTask: null,
       destroyed: false,
@@ -271,7 +290,6 @@ export function useAuthDialogState(accessRequest: boolean, providerId: string | 
     }),
     {
       state: observable.ref,
-      exception: observable.ref,
       authenticating: observable.ref,
       authTask: observable.ref,
       tabIds: observable.ref,

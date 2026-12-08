@@ -11,6 +11,8 @@ import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { SessionExpireService } from '@cloudbeaver/core-root';
 import { ProductInfoService } from '@cloudbeaver/plugin-product-information-administration';
 
+import { systemInformationTab } from './SystemInformationRegistration.js';
+
 @injectable(() => [ProductInfoService, SessionExpireService])
 export class SystemInformationBootstrap extends Bootstrap {
   constructor(
@@ -21,14 +23,12 @@ export class SystemInformationBootstrap extends Bootstrap {
   }
 
   override register(): void {
-    const isExpired = () => this.sessionExpireService.expired;
-    const SystemInformation = importLazyComponent(() => import('./SystemInformation.js').then(m => m.createSystemInformation(isExpired)));
+    const access = { canLoad: () => !this.sessionExpireService.expired };
+    const SystemInformation = importLazyComponent(() => import('./SystemInformation.js').then(m => m.createSystemInformation(access)));
 
     this.productInfoService.addSubItem({
-      key: 'system-information',
-      name: 'plugin_system_information_administration_tab_title',
+      ...systemInformationTab,
       panel: () => SystemInformation,
-      order: 2,
     });
   }
 }

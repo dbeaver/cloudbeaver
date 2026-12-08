@@ -14,7 +14,21 @@ import { MetadataMap } from '@cloudbeaver/core-utils';
 import { SContextReact } from './SContext.js';
 import { useExecutor } from './useExecutor.js';
 
-const stylesCache = new MetadataMap<string, Map<ThemeSelector<any>, Promise<undefined | BaseStyles | BaseStyles[]>>>(() => new Map());
+type ThemedStyles = Promise<undefined | BaseStyles | BaseStyles[]>;
+
+const stylesCache = new MetadataMap<string, Map<ThemeSelector<any>, ThemedStyles>>(() => new Map());
+
+interface IStyleSelection {
+  readonly themeId: string | undefined;
+  readonly inputs: readonly Style[];
+  readonly staticStyles: BaseStyles[];
+  readonly themedStyles: ThemedStyles[];
+}
+
+interface IStyleSnapshot {
+  readonly selection: IStyleSelection;
+  readonly loadedStyles: BaseStyles[];
+}
 
 type Intersect<T> = (T extends any ? (x: T) => 0 : never) extends (x: infer R) => 0
   ? R extends Record<string, string>
@@ -59,11 +73,7 @@ export function useSWithTheme<T extends ComponentStyle[]>(
   // todo do you understand that we store ALL STYLES in each component that uses this hook?
 
   const context = useContext(SContextReact);
-  const stylesRef = useRef<ComponentStyle[]>([]);
-  const [patch, forceUpdate] = useState(0);
-  const loadedStyles = useRef<BaseStyles[]>([]);
   const [currentThemeId, setCurrentThemeId] = useState(() => themeService?.themeId);
-  const lastThemeRef = useRef<string | undefined>(currentThemeId);
   const filteredStyles = themeService
     ? // @ts-ignore
       themeService.mapStyles(componentStyles.flat(Infinity).filter(Boolean) as Style[], context)
@@ -82,56 +92,80 @@ export function useSWithTheme<T extends ComponentStyle[]>(
     ],
   });
 
-  const staticStyles: BaseStyles[] = [];
-  const themedStyles: Array<Promise<undefined | BaseStyles | BaseStyles[]>> = [];
-  let changed = lastThemeRef.current !== currentThemeId || filteredStyles.length !== stylesRef.current.length;
-
-  for (let i = 0; !changed && i < filteredStyles.length; i++) {
-    changed = stylesRef.current[i] !== filteredStyles[i];
-  }
-
-  if (changed) {
-    stylesRef.current = filteredStyles;
-    lastThemeRef.current = currentThemeId;
-
-    for (const style of filteredStyles) {
-      let data: ClassCollection<Record<string, string>> | Promise<undefined | BaseStyles | BaseStyles[]> | undefined;
-
-      if (typeof style === 'object') {
-        data = style;
-      } else {
-        if (currentThemeId !== undefined) {
-          if (!stylesCache.get(currentThemeId).has(style)) {
-            data = style(currentThemeId);
-            stylesCache.get(currentThemeId).set(style, style(currentThemeId));
-          } else {
-            data = stylesCache.get(currentThemeId).get(style)!;
-          }
-        }
-      }
-
-      if (data instanceof Promise) {
-        themedStyles.push(data);
-      } else if (data !== undefined) {
-        staticStyles.push(data);
-      }
-    }
-
-    loadedStyles.current = staticStyles.flat(Infinity);
-  }
+  const [selectStyles] = useState(createStyleSelector);
+  const selection = selectStyles(currentThemeId, filteredStyles);
+  const committedSelection = useRef<IStyleSelection | null>(null);
+  const [snapshot, setSnapshot] = useState<IStyleSnapshot | null>(null);
 
   useEffect(() => {
-    if (changed && themedStyles.length > 0) {
+    if (committedSelection.current === selection) {
+      return;
+    }
+
+    committedSelection.current = selection;
+    const { staticStyles, themedStyles } = selection;
+
+    if (themedStyles.length > 0) {
       Promise.all(themedStyles).then(styles => {
-        loadedStyles.current = [staticStyles, styles].flat(Infinity).filter(Boolean) as BaseStyles[];
-        forceUpdate(patch + 1);
+        const loadedStyles = [staticStyles, styles].flat(Infinity).filter(Boolean) as BaseStyles[];
+        setSnapshot({ selection: committedSelection.current ?? selection, loadedStyles });
       });
     }
-  });
+  }, [selection]);
 
-  const styles = useMemo(() => combineStyles(loadedStyles.current), [patch, loadedStyles.current]);
+  const loadedStyles = snapshot?.selection === selection ? snapshot.loadedStyles : selection.staticStyles;
+  const styles = useMemo(() => combineStyles(loadedStyles), [loadedStyles]);
 
   return styles as ExtractStyles<T>; // todo this method is called in each rerender
+}
+
+function createStyleSelector() {
+  let previous: IStyleSelection | undefined;
+
+  return (themeId: string | undefined, inputs: Style[]) => {
+    const cached = previous;
+
+    if (
+      cached &&
+      cached.themeId === themeId &&
+      cached.inputs.length === inputs.length &&
+      inputs.every((style, index) => style === cached.inputs[index])
+    ) {
+      return cached;
+    }
+
+    previous = selectStyles(themeId, inputs);
+
+    return previous;
+  };
+}
+
+function selectStyles(themeId: string | undefined, inputs: Style[]): IStyleSelection {
+  const staticStyles: BaseStyles[] = [];
+  const themedStyles: ThemedStyles[] = [];
+
+  for (const style of inputs) {
+    let data: ClassCollection<Record<string, string>> | ThemedStyles | undefined;
+
+    if (typeof style === 'object') {
+      data = style;
+    } else if (themeId !== undefined) {
+      if (!stylesCache.get(themeId).has(style)) {
+        data = style(themeId);
+        stylesCache.get(themeId).set(style, style(themeId));
+      } else {
+        data = stylesCache.get(themeId).get(style)!;
+      }
+    }
+
+    if (data instanceof Promise) {
+      themedStyles.push(data);
+    } else if (data !== undefined) {
+      staticStyles.push(data);
+    }
+  }
+
+  return { themeId, inputs, staticStyles: staticStyles.flat(Infinity), themedStyles };
 }
 
 export function combineStyles(styles: BaseStyles[]): BaseStyles {
