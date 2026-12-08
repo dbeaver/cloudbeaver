@@ -13,6 +13,8 @@ import { AuthenticationService } from '@cloudbeaver/plugin-authentication';
 
 import { TeamsAdministrationService } from './Administration/Users/Teams/TeamsAdministrationService.js';
 
+import { AuthenticationProvidersSkeleton } from './Administration/ServerConfiguration/AuthenticationProvidersSkeleton.js';
+
 const ServerConfigurationAuthenticationPanel = importLazyComponent(() =>
   import('./Administration/ServerConfiguration/ServerConfigurationAuthenticationPanel.js').then(m => m.ServerConfigurationAuthenticationPanel),
 );
@@ -34,6 +36,7 @@ export class PluginBootstrap extends Bootstrap {
       name: 'authentication_administration_server_configuration_authentication',
       order: 2,
       panel: () => ServerConfigurationAuthenticationPanel,
+      options: { getLoadingSlot: () => <AuthenticationProvidersSkeleton /> },
     });
 
     this.teamsAdministrationService.register();

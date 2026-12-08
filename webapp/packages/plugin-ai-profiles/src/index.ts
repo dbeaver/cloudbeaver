@@ -20,3 +20,8 @@ export * from './AIDefaultProfileService.js';
 export { AIProfilesTable } from './AIProfilesTableLazy.js';
 export { useAIProfilesTableFilters } from './useAIProfilesTableFilters.js';
 export type { IAIProfilesTableColumn, IAIProfilesTableProps } from './AIProfilesTable.js';
+export {
+  ENGINE_COLUMN as AI_PROFILE_ENGINE_COLUMN,
+  NAME_COLUMN as AI_PROFILE_NAME_COLUMN,
+  SELECT_COLUMN as AI_PROFILE_SELECT_COLUMN,
+} from './AIProfilesTableColumns.js';

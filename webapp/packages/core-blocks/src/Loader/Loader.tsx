@@ -7,7 +7,7 @@
  */
 import { observable } from 'mobx';
 import { observer } from 'mobx-react-lite';
-import { Suspense, useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 
 import { type ILoadableState, uuid } from '@cloudbeaver/core-utils';
 
@@ -26,8 +26,8 @@ import { useStateDelay } from '../useStateDelay.js';
 type LoaderState =
   | ILoadableState
   | {
-    loading: boolean;
-  };
+      loading: boolean;
+    };
 
 interface Props {
   /** if false, nothing will be rendered, by default true */
@@ -53,6 +53,7 @@ interface Props {
   className?: string;
   fullSize?: boolean;
   state?: LoaderState | LoaderState[];
+  fallback?: React.ReactNode;
   children?: (() => React.ReactNode) | React.ReactNode;
   onCancel?: () => void;
 }
@@ -73,6 +74,7 @@ export const Loader = observer<Props>(function Loader({
   loading,
   inlineException,
   state,
+  fallback,
   children,
   onCancel,
 }) {
@@ -197,9 +199,12 @@ export const Loader = observer<Props>(function Loader({
   function renderWrappedChildren() {
     return (
       <LoaderContext.Provider value={contextState}>
-        <ErrorBoundary icon={small} inline={inline} remount>
-          <Suspense
-            fallback={
+        <ErrorBoundary
+          icon={small}
+          inline={inline}
+          remount
+          suspenseFallback={
+            fallback === undefined ? (
               <Loader
                 message={message}
                 hideMessage={hideMessage}
@@ -212,10 +217,12 @@ export const Loader = observer<Props>(function Loader({
                 className={className}
                 inlineException={inlineException}
               />
-            }
-          >
-            {typeof children === 'function' ? children() : children}
-          </Suspense>
+            ) : (
+              fallback
+            )
+          }
+        >
+          {typeof children === 'function' ? children() : children}
         </ErrorBoundary>
       </LoaderContext.Provider>
     );
@@ -238,7 +245,7 @@ export const Loader = observer<Props>(function Loader({
       return renderWrappedChildren();
     }
 
-    if (!debouncedLoading) {
+    if (!debouncedLoading && fallback === undefined) {
       return null;
     }
   }
@@ -252,6 +259,10 @@ export const Loader = observer<Props>(function Loader({
   }
 
   refLoaderDisplayed.state = true;
+
+  if (fallback !== undefined && !overlay) {
+    return <LoaderContext.Provider value={contextState}>{fallback}</LoaderContext.Provider>;
+  }
 
   return (
     <LoaderContext.Provider value={contextState}>

@@ -23,6 +23,7 @@ export const AdministrationPageLayout = observer<Props>(function AdministrationP
         'tw:grid tw:grid-cols-1 tw:grid-rows-[auto_auto_minmax(0,1fr)] tw:flex-1 tw:min-w-0 tw:min-h-0 tw:py-6 tw:px-8 tw:bg-(--theme-sub-secondary) tw:text-(--theme-on-surface) tw:max-[720px]:px-4 tw:max-[720px]:py-5',
         className,
       )}
+      data-administration-page-layout
     />
   );
 });

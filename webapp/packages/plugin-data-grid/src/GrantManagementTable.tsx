@@ -12,7 +12,7 @@ import { reaction } from 'mobx';
 
 import { Button, clsx } from '@dbeaver/ui-kit';
 import type { TLocalizationToken } from '@cloudbeaver/core-localization';
-import { Filter, s, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { s, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useCreateGridReactiveValue, type IDataGridCellRenderer } from '@dbeaver/react-data-grid';
 import {
   ADMINISTRATION_TABLE_DEFAULT_HEADER_HEIGHT,
@@ -28,6 +28,7 @@ import { TableSelectionContext } from './TableSelectionContext.js';
 import { TableRowSelect } from './TableRowSelect.js';
 import { useCellCopy } from './useCellCopy.js';
 import classes from './GrantManagementTable.module.css';
+import { GrantManagementTableLayout } from './GrantManagementTableLayout.js';
 
 export interface IGrantManagementTableColumn<T = unknown> {
   key: string;
@@ -247,11 +248,11 @@ export const GrantManagementTable = observer(function GrantManagementTable<T>({
   }
 
   return (
-    <div className="tw:flex-1 tw:flex tw:flex-col tw:gap-2 tw:min-w-0 tw:overflow-auto">
-      <div className="tw:flex tw:items-center tw:gap-6">
-        <Filter value={filter} placeholder={translate('ui_search')} onChange={setFilter} />
-
-        {selection.selected.length > 0 && (
+    <GrantManagementTableLayout
+      search={filter}
+      onSearchChange={setFilter}
+      actions={
+        selection.selected.length > 0 && (
           <div className="tw:shrink-0 tw:flex tw:items-center tw:gap-2">
             <div className="tw:text-(--theme-text-hint-on-light)">{selection.selected.length} selected</div>
             <Button disabled={disabled} variant="secondary" size="small" onClick={grant}>
@@ -261,8 +262,9 @@ export const GrantManagementTable = observer(function GrantManagementTable<T>({
               {translate('ui_revoke')}
             </Button>
           </div>
-        )}
-      </div>
+        )
+      }
+    >
       <TableSelectionContext value={selection}>
         <AdministrationTable>
           <DataGrid
@@ -285,6 +287,6 @@ export const GrantManagementTable = observer(function GrantManagementTable<T>({
           />
         </AdministrationTable>
       </TableSelectionContext>
-    </div>
+    </GrantManagementTableLayout>
   );
 });

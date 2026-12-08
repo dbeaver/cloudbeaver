@@ -6,6 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { withAdministrationLoading } from '@cloudbeaver/core-administration';
 import { useMemo } from 'react';
 import { computed } from 'mobx';
 import { observer } from 'mobx-react-lite';
@@ -13,7 +14,7 @@ import { observer } from 'mobx-react-lite';
 import { useTab, useTabState, type TabContainerPanelComponent } from '@cloudbeaver/core-ui';
 import { Alert, Checkbox, StaticImage, useAutoLoad, useResource, useTranslate } from '@cloudbeaver/core-blocks';
 import { CachedMapAllKey, CachedResourceOffsetPageListKey } from '@cloudbeaver/core-resource';
-import { GrantManagementTable, type IGrantManagementTableColumn } from '@cloudbeaver/plugin-data-grid';
+import { GrantManagementTable, type IGrantManagementTableColumn, GrantManagementTableSkeleton } from '@cloudbeaver/plugin-data-grid';
 import { EAdminPermission, ServerConfigResource } from '@cloudbeaver/core-root';
 import {
   compareUsersById,
@@ -50,25 +51,30 @@ const GRANT_TYPE_COLUMN: IGrantManagementTableColumn<AdminUser> = {
 
 const COLUMNS: IGrantManagementTableColumn<AdminUser>[] = [USER_ID_COLUMN, LAST_LOGIN_COLUMN, GRANT_TYPE_COLUMN];
 
-export const GrantedUsersTable: TabContainerPanelComponent<TeamFormProps> = observer(function GrantedUsersTable({ tabId, formState }) {
+const GrantedUsersTableContent: TabContainerPanelComponent<TeamFormProps> = observer(function GrantedUsersTableContent({ tabId, formState }) {
   const translate = useTranslate();
   const tabState = useTabState<GrantedUsersFormPart>();
 
   const { selected } = useTab(tabId);
 
-  const serverConfigResource = useResource(GrantedUsersTable, ServerConfigResource, undefined, { active: selected });
+  const serverConfigResource = useResource(GrantedUsersTableContent, ServerConfigResource, undefined, { active: selected });
   const isDefaultTeam = formState.state.teamId === serverConfigResource.data?.defaultUserTeam;
 
   const active = selected && !isDefaultTeam;
-  const teamRolesResource = useResource(GrantedUsersTable, TeamRolesResource, undefined, { active });
-  const teamsResource = useResource(GrantedUsersTable, TeamsResource, CachedMapAllKey, { active });
-  const usersLoader = useResource(GrantedUsersTable, UsersResource, CachedResourceOffsetPageListKey(0, 1000).setParent(UsersResourceFilterKey()), {
-    active,
-  });
+  const teamRolesResource = useResource(GrantedUsersTableContent, TeamRolesResource, undefined, { active });
+  const teamsResource = useResource(GrantedUsersTableContent, TeamsResource, CachedMapAllKey, { active });
+  const usersLoader = useResource(
+    GrantedUsersTableContent,
+    UsersResource,
+    CachedResourceOffsetPageListKey(0, 1000).setParent(UsersResourceFilterKey()),
+    {
+      active,
+    },
+  );
 
   const grantedUsersIdsMap = useMemo(() => computed(() => new Map(tabState.state.grantedUsers.map(user => [user.userId, user]))), [tabState]).get();
 
-  useAutoLoad(GrantedUsersTable, tabState, active);
+  useAutoLoad(GrantedUsersTableContent, tabState, active);
 
   if (!selected) {
     return null;
@@ -206,3 +212,5 @@ export const GrantedUsersTable: TabContainerPanelComponent<TeamFormProps> = obse
     />
   );
 });
+
+export const GrantedUsersTable = withAdministrationLoading(<GrantManagementTableSkeleton />, GrantedUsersTableContent);

@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
 import { observer } from 'mobx-react-lite';
 import { reaction } from 'mobx';
 
@@ -17,11 +17,9 @@ import { UsersResource } from '@cloudbeaver/core-authentication';
 import { NotificationService } from '@cloudbeaver/core-events';
 import {
   ADMINISTRATION_TABLE_DEFAULT_HEADER_HEIGHT,
-  ADMINISTRATION_TABLE_DEFAULT_NAME_COLUMN_WIDTH,
   ADMINISTRATION_TABLE_DEFAULT_ROW_HEIGHT,
   AdministrationTable,
   AdministrationTableStyles,
-  type IAdministrationTableColumn,
 } from '@cloudbeaver/core-administration';
 import { DataGrid, useCellCopy, useCreateGridReactiveValue } from '@cloudbeaver/plugin-data-grid';
 
@@ -29,6 +27,7 @@ import { UsersTableOptionsPanelService } from './UsersTableOptionsPanelService.j
 import { UsersAdministrationService } from '../UsersAdministrationService.js';
 import { Command } from '@dbeaver/ui-kit';
 import { UserTeamsCell } from './UserTeamsCell.js';
+import { AUTH_COLUMN, ENABLED_COLUMN, getUsersTableColumns, ID_COLUMN, LAST_LOGIN_COLUMN, ROLE_COLUMN, TEAM_COLUMN } from './getUsersTableColumns.js';
 
 interface Props {
   users: AdminUserInfoFragment[];
@@ -36,15 +35,6 @@ interface Props {
   displayAuthRole: boolean;
   onLoadMore?: () => void;
 }
-
-const ID_COLUMN = { key: 'id', label: 'authentication_user_name', width: ADMINISTRATION_TABLE_DEFAULT_NAME_COLUMN_WIDTH };
-const ROLE_COLUMN = { key: 'role', label: 'authentication_user_role' };
-const TEAM_COLUMN = { key: 'team', label: 'authentication_user_team' };
-const ENABLED_COLUMN = { key: 'enabled', label: 'authentication_user_enabled' };
-const AUTH_COLUMN = { key: 'auth', label: 'authentication_administration_user_auth_methods' };
-const LAST_LOGIN_COLUMN = { key: 'lastLogin', label: 'plugin_authentication_administration_user_last_login' };
-
-const COLUMNS: IAdministrationTableColumn[] = [ID_COLUMN, TEAM_COLUMN, AUTH_COLUMN, LAST_LOGIN_COLUMN, ENABLED_COLUMN];
 
 export const UsersTable = observer<Props>(function UsersTable({ users, isManageable, displayAuthRole, onLoadMore }) {
   const translate = useTranslate();
@@ -55,18 +45,7 @@ export const UsersTable = observer<Props>(function UsersTable({ users, isManagea
   const usersAdministrationService = useService(UsersAdministrationService);
   const usersResource = useService(UsersResource);
 
-  const columns = useMemo(() => {
-    if (displayAuthRole) {
-      const result = [...COLUMNS];
-      const teamIndex = COLUMNS.findIndex(column => column.key === TEAM_COLUMN.key);
-
-      result.splice(teamIndex + 1, 0, ROLE_COLUMN);
-
-      return result;
-    }
-
-    return COLUMNS;
-  }, [displayAuthRole]);
+  const columns = getUsersTableColumns(displayAuthRole);
 
   const enableUser = useCallback(
     async (userId: AdminUserInfoFragment['userId'], enabled: boolean) => {
