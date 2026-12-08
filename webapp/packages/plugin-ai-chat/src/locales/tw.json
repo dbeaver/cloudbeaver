@@ -10,6 +10,7 @@
   "plugin_ai_chat_generate_response_error": "無法產生回應",
   "plugin_ai_chat_send_message": "傳送訊息",
   "plugin_ai_chat_send_message_error": "無法傳送訊息",
+  "plugin_ai_chat_sending_message": "正在傳送訊息…",
   "plugin_ai_chat_attachment_load_error": "無法附加檔案",
   "plugin_ai_chat_attachment_add": "新增檔案",
   "plugin_ai_chat_attachment_remove": "移除 {name}",

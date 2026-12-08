@@ -216,6 +216,8 @@ public class WebSQLProcessor implements WebSessionProvider {
         var dataContainer = new WebSQLQueryDataContainer(connection.getDataSource(), syntaxManager, sql, parametersProvider);
 
         DBCExecutionContext context = getExecutionContext(dataContainer);
+        var metadataRefresh = contextInfo.metadataRefresh();
+        Set<String> metadataPaths = new LinkedHashSet<>();
 
         try {
             final DBDDataFilter dataFilter = filter.makeDataFilter(
@@ -319,6 +321,7 @@ public class WebSQLProcessor implements WebSessionProvider {
                                 }
 
                                 boolean hasResultSet = dbStat.executeStatement();
+                                metadataRefresh.statementSucceeded(session, syntaxManager, sqlQuery, metadataPaths);
 
                                 // Wait SqlLogStateJob, if its starts
                                 if (sqlOutputLogReaderJob != null) {
@@ -344,6 +347,8 @@ public class WebSQLProcessor implements WebSessionProvider {
             }
         } catch (DBException e) {
             throw new DBWebException("Error executing query", e);
+        } finally {
+            metadataRefresh.publish(metadataPaths);
         }
         DBCTransactionManager txnManager = DBUtils.getTransactionManager(context);
         if (txnManager != null && !txnManager.isAutoCommit()) {

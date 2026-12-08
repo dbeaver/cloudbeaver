@@ -10,6 +10,8 @@ import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-
 import { ProjectsNavNodeService } from './NodesManager/ProjectsNavNodeService.js';
 import { NavTreeResource } from './NodesManager/NavTreeResource.js';
 import { NavNodeManagerService } from './NodesManager/NavNodeManagerService.js';
+import { NavMetadataEventHandler } from './NodesManager/NavMetadataEventHandler.js';
+import { NavMetadataRefreshBootstrap } from './NodesManager/NavMetadataRefreshBootstrap.js';
 import { NavNodeInfoResource } from './NodesManager/NavNodeInfoResource.js';
 import { DBObjectResource } from './NodesManager/DBObjectResource.js';
 import { NavTreeSettingsService } from './NavTreeSettingsService.js';
@@ -19,6 +21,7 @@ export default ModuleRegistry.add({
 
   configure: serviceCollection => {
     serviceCollection
+      .addSingleton(Bootstrap, NavMetadataRefreshBootstrap)
       .addSingleton(Bootstrap, proxy(NavNodeManagerService))
       .addSingleton(Dependency, proxy(NavTreeSettingsService))
       .addSingleton(Dependency, proxy(NavTreeResource))
@@ -27,6 +30,7 @@ export default ModuleRegistry.add({
       .addSingleton(ProjectsNavNodeService)
       .addSingleton(NavTreeResource)
       .addSingleton(NavNodeManagerService)
+      .addSingleton(NavMetadataEventHandler)
       .addSingleton(NavNodeInfoResource)
       .addSingleton(DBObjectResource)
       .addSingleton(NavTreeSettingsService);

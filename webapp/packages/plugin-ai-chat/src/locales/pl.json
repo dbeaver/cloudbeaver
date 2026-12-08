@@ -10,6 +10,7 @@
   "plugin_ai_chat_generate_response_error": "Nie udało się wygenerować odpowiedzi",
   "plugin_ai_chat_send_message": "Wyślij wiadomość",
   "plugin_ai_chat_send_message_error": "Nie udało się wysłać wiadomości",
+  "plugin_ai_chat_sending_message": "Wysyłanie wiadomości…",
   "plugin_ai_chat_attachment_load_error": "Nie udało się załączyć pliku",
   "plugin_ai_chat_attachment_add": "Dodaj pliki",
   "plugin_ai_chat_attachment_remove": "Usuń {name}",

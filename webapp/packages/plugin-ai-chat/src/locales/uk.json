@@ -10,6 +10,7 @@
   "plugin_ai_chat_generate_response_error": "Не вдалося згенерувати відповідь",
   "plugin_ai_chat_send_message": "Надіслати повідомлення",
   "plugin_ai_chat_send_message_error": "Не вдалося надіслати повідомлення",
+  "plugin_ai_chat_sending_message": "Надсилання повідомлення…",
   "plugin_ai_chat_attachment_load_error": "Не вдалося прикріпити файл",
   "plugin_ai_chat_attachment_add": "Додати файли",
   "plugin_ai_chat_attachment_remove": "Видалити {name}",

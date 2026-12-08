@@ -10,6 +10,7 @@
   "plugin_ai_chat_generate_response_error": "Impossibile generare la risposta",
   "plugin_ai_chat_send_message": "Invia messaggio",
   "plugin_ai_chat_send_message_error": "Impossibile inviare il messaggio",
+  "plugin_ai_chat_sending_message": "Invio del messaggio in corso…",
   "plugin_ai_chat_attachment_load_error": "Impossibile allegare il file",
   "plugin_ai_chat_attachment_add": "Aggiungi file",
   "plugin_ai_chat_attachment_remove": "Rimuovi {name}",
