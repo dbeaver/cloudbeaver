@@ -1,13 +1,12 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, observable } from 'mobx';
+import { action, computed, observable } from 'mobx';
 
-import type { AdminUser } from '@cloudbeaver/core-authentication';
 import { useObservableRef } from '@cloudbeaver/core-blocks';
 import type { TLocalizationToken } from '@cloudbeaver/core-localization';
 
@@ -17,8 +16,6 @@ interface IStatus {
   label: TLocalizationToken;
   value: EnabledStatusType;
 }
-
-export const USER_ROLE_ALL = 'ALL';
 
 export const USER_STATUSES: IStatus[] = [
   {
@@ -37,38 +34,46 @@ export const USER_STATUSES: IStatus[] = [
 
 export interface IUserFilters {
   search: string;
-  role: string;
+  roles: string[];
   status: EnabledStatusType;
+  readonly searchFilter: string;
+  readonly enabledFilter: boolean | undefined;
+  readonly roleFilter: string[] | undefined;
   isSearching: boolean;
-  filterUsers: (users: AdminUser[]) => AdminUser[];
   setSearch: (value: string) => void;
-  setRole: (role: string) => void;
+  addRole: (role: string) => void;
+  removeRole: (role: string) => void;
   setStatus: (status: EnabledStatusType) => void;
 }
 
-export function useUsersTableFilters() {
-  const filters: IUserFilters = useObservableRef(
+export function useUsersTableFilters(): IUserFilters {
+  const filters = useObservableRef<IUserFilters>(
     () => ({
       search: '',
-      role: USER_ROLE_ALL,
+      roles: [],
       status: 'all',
-      get isSearching() {
-        return this.search.trim() !== '';
+      get searchFilter() {
+        return this.search.trim().toLowerCase();
       },
-      filterUsers(users: AdminUser[]) {
-        return users.filter(user => {
-          const matchSearch = user.userId.toLowerCase().includes(this.search.trim().toLowerCase());
-          const matchStatus = String(user.enabled) === this.status || this.status === 'all';
-          const matchRole = this.role === USER_ROLE_ALL || this.role === user.authRole;
-
-          return matchSearch && matchStatus && matchRole;
-        });
+      get enabledFilter() {
+        return this.status === 'all' ? undefined : this.status === 'true';
+      },
+      get roleFilter() {
+        return this.roles.length ? this.roles : undefined;
+      },
+      get isSearching() {
+        return this.searchFilter !== '';
       },
       setSearch(value: string) {
         this.search = value;
       },
-      setRole(role: string) {
-        this.role = role;
+      addRole(role: string) {
+        if (!this.roles.includes(role)) {
+          this.roles = [...this.roles, role];
+        }
+      },
+      removeRole(role: string) {
+        this.roles = this.roles.filter(value => value !== role);
       },
       setStatus(status: EnabledStatusType) {
         this.status = status;
@@ -76,10 +81,14 @@ export function useUsersTableFilters() {
     }),
     {
       search: observable.ref,
-      role: observable.ref,
+      roles: observable.ref,
       status: observable.ref,
+      searchFilter: computed,
+      enabledFilter: computed,
+      roleFilter: computed,
       setSearch: action.bound,
-      setRole: action.bound,
+      addRole: action.bound,
+      removeRole: action.bound,
       setStatus: action.bound,
     },
     false,

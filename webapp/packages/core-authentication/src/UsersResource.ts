@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { runInAction } from 'mobx';
+import { observable, runInAction } from 'mobx';
 
 import { injectable } from '@cloudbeaver/core-di';
 import {
@@ -41,7 +41,7 @@ import type { IAuthCredentials } from './IAuthCredentials.js';
 export type AdminUser = AdminUserInfoFragment;
 export type AdminUserOrigin = AdminUserInfoFragment['origins'][number];
 
-export type UserResourceIncludes = Omit<GetUsersListQueryVariables, 'userId' | 'page' | 'filter'>;
+export type UserResourceIncludes = Omit<GetUsersListQueryVariables, 'userId' | 'page' | 'filter' | 'order'>;
 
 interface IUserResourceFilterOptions {
   userId?: string;
@@ -56,6 +56,13 @@ export const UsersResourceFilterKey = resourceKeyListAliasFactory<
 
 export const UsersResourceNewUsers = resourceKeyListAlias('@users-resource/new-users');
 
+type UsersListOptions = Pick<GetUsersListQueryVariables, 'filter' | 'order'>;
+
+export const UsersResourceListKey = resourceKeyListAliasFactory<string, [options: UsersListOptions], Readonly<UsersListOptions>>(
+  '@users-resource/list',
+  options => options,
+);
+
 interface UserCreateOptions {
   userId: string;
   authRole?: string;
@@ -65,6 +72,7 @@ interface UserCreateOptions {
 @injectable(() => [GraphQLService, ServerConfigResource, AuthProviderService, AuthInfoService, SessionPermissionsResource])
 export class UsersResource extends CachedMapResource<string, AdminUser, UserResourceIncludes> {
   readonly onUserCreate: Executor<AdminUser>;
+  private readonly listKeys = new Map<string, ReturnType<typeof UsersResourceListKey>>();
 
   constructor(
     private readonly graphQLService: GraphQLService,
@@ -90,6 +98,19 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
           .map(([userId]) => userId),
       ),
     );
+
+    this.aliases.add(UsersResourceListKey, key => {
+      const pageInfo = this.offsetPagination.getPageInfo(CachedResourceOffsetPageListKey(0, 0).setParent(key));
+      return resourceKeyList(pageInfo?.pages.flatMap(page => page.get(0, pageInfo.end ?? Number.POSITIVE_INFINITY)) ?? []);
+    });
+
+    this.onUserCreate.addHandler(() => this.invalidateLists());
+    this.onItemDelete.addHandler(() => this.invalidateLists());
+    this.onDataOutdated.addHandler(key => {
+      if (!this.aliases.isAlias(key, UsersResourceListKey)) {
+        this.invalidateLists();
+      }
+    });
 
     this.aliases.add(UsersResourceNewUsers, () => {
       const orderedKeys = this.entries
@@ -200,6 +221,8 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
 
     if (!skipUpdate) {
       this.markOutdated(userId);
+    } else {
+      this.invalidateLists();
     }
   }
 
@@ -212,8 +235,6 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
       if (user) {
         user.authRole = authRole;
       }
-
-      this.onDataOutdated.execute(userId);
     });
 
     if (!skipUpdate) {
@@ -251,6 +272,45 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
     return this.authInfoService.userInfo?.userId === userId;
   }
 
+  override clear(): void {
+    this.listKeys.clear();
+    super.clear();
+  }
+
+  private invalidateLists(): void {
+    for (const key of this.listKeys.values()) {
+      this.markOutdated(key);
+    }
+  }
+
+  override isIntersect(key: ResourceKey<string>, nextKey: ResourceKey<string>): boolean {
+    const list = this.aliases.isAlias(key, UsersResourceListKey);
+    const nextList = this.aliases.isAlias(nextKey, UsersResourceListKey);
+
+    if (list && nextList) {
+      // Pages share list metadata, including invalidations received while a page is loading.
+      return UsersResourceListKey(list.options).isEqual(UsersResourceListKey(nextList.options));
+    }
+
+    return super.isIntersect(key, nextKey);
+  }
+
+  protected override markOutdatedSync(key: ResourceKey<string>): void {
+    if (!this.aliases.isAlias(key, UsersResourceListKey)) {
+      super.markOutdatedSync(key);
+      return;
+    }
+
+    // List membership/order may change without invalidating unrelated form-owned user keys.
+    this.metadata.update(key, metadata => {
+      metadata.outdated = true;
+      metadata.outdatedIncludes = observable([...metadata.includes]);
+      metadata.offsetPage?.pages.forEach(page => page.setOutdated(true));
+    });
+
+    this.onDataOutdated.execute(key);
+  }
+
   protected async loader(originalKey: ResourceKey<string>, includes?: string[]): Promise<Map<string, AdminUser>> {
     const all = this.aliases.isAlias(originalKey, CachedMapAllKey);
 
@@ -278,6 +338,13 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
       } else {
         const { isPageListKey, offset, limit } = getOffsetPageKeyInfo(this, originalKey);
         const filterKey = this.aliases.isAlias(originalKey, UsersResourceFilterKey);
+        const listKey = this.aliases.isAlias(originalKey, UsersResourceListKey);
+
+        if (listKey) {
+          const key = UsersResourceListKey(listKey.options);
+          this.listKeys.set(key.toString(), key);
+        }
+
         let userIdMask: string | undefined;
         let enabledState: boolean | undefined;
 
@@ -291,10 +358,13 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
             offset,
             limit,
           },
-          filter: {
-            userIdMask,
-            enabledState,
-          },
+          filter: listKey
+            ? listKey.options.filter
+            : {
+                userIdMask,
+                enabledState,
+              },
+          order: listKey ? listKey.options.order : undefined,
           ...this.getIncludesMap(userId, includes),
         });
 
@@ -302,8 +372,8 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
 
         pages.push([
           isPageListKey
-            ? CachedResourceOffsetPageListKey(offset, users.length).setParent(filterKey)
-            : CachedResourceOffsetPageKey(offset, users.length).setParent(filterKey),
+            ? CachedResourceOffsetPageListKey(offset, users.length).setParent(listKey || filterKey)
+            : CachedResourceOffsetPageKey(offset, users.length).setParent(listKey || filterKey),
           users.map(user => user.userId),
           users.length === limit,
         ]);

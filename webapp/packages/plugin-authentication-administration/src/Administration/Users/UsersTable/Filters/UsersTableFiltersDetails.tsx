@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -8,9 +8,9 @@
 import { observer } from 'mobx-react-lite';
 
 import { AuthRolesResource } from '@cloudbeaver/core-authentication';
-import { Select, useResource, useTranslate } from '@cloudbeaver/core-blocks';
+import { Select, TagsCombobox, useResource, useTranslate } from '@cloudbeaver/core-blocks';
 
-import { type IUserFilters, USER_ROLE_ALL, USER_STATUSES } from './useUsersTableFilters.js';
+import { type IUserFilters, USER_STATUSES } from './useUsersTableFilters.js';
 
 interface Props {
   filters: IUserFilters;
@@ -33,9 +33,16 @@ export const UsersTableFiltersDetails = observer<Props>(function UsersTableFilte
         {translate('authentication_user_status')}
       </Select>
       {!!authRolesResource.data.length && (
-        <Select items={[...authRolesResource.data, USER_ROLE_ALL]} value={filters.role} className="tw:min-w-[172px]" onSelect={filters.setRole}>
+        <TagsCombobox
+          items={authRolesResource.data.map(role => ({ id: role, label: role }))}
+          addedItems={filters.roles}
+          className="tw:min-w-[172px]"
+          placeholder={translate('authentication_administration_users_filters_status_all')}
+          onAdd={filters.addRole}
+          onRemove={filters.removeRole}
+        >
           {translate('authentication_user_role')}
-        </Select>
+        </TagsCombobox>
       )}
     </div>
   );

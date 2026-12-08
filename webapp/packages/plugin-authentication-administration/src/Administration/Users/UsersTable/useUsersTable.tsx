@@ -4,96 +4,71 @@
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
  */
-import { action, computed, observable } from 'mobx';
+import { computed, observable } from 'mobx';
 
-import { type AdminUser, compareUsersById, compareUsersByNewness, UsersResource, UsersResourceFilterKey } from '@cloudbeaver/core-authentication';
-import { TableState, useExecutor, useObservableRef, useOffsetPagination, useResource } from '@cloudbeaver/core-blocks';
+import { type AdminUser, UsersResource, UsersResourceListKey } from '@cloudbeaver/core-authentication';
+import { useObservableRef, useOffsetPagination, useResource } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { type ILoadableState, isArraysEqual } from '@cloudbeaver/core-utils';
+import { isArraysEqual } from '@cloudbeaver/core-utils';
 import { isDefined } from '@dbeaver/js-helpers';
 
 import type { IUserFilters } from './Filters/useUsersTableFilters.js';
+import type { IUsersTableSort } from './useUsersTableSort.js';
 
 interface State {
-  readonly hasMore: boolean;
-  users: AdminUser[];
-  loadableState: ILoadableState;
+  readonly users: AdminUser[];
+  readonly loading: boolean;
+  readonly viewKey: string;
   loadMore(): void;
-  update: () => void;
+  update(): Promise<void>;
 }
 
-export function useUsersTable(filters: IUserFilters) {
-  const searchFilter = filters.search.trim().toLowerCase();
-  let enabledStateFilter: boolean | undefined;
-
-  if (filters.status === 'true') {
-    enabledStateFilter = true;
-  } else if (filters.status === 'false') {
-    enabledStateFilter = false;
-  }
-
-  const pagination = useOffsetPagination(UsersResource, {
-    key: UsersResourceFilterKey(searchFilter, enabledStateFilter),
-  });
-
-  const usersLoader = useResource(useUsersTable, UsersResource, pagination.currentPage);
+export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): State {
   const notificationService = useService(NotificationService);
-
-  useExecutor({
-    executor: usersLoader.resource.onUserCreate,
-    handlers: [
-      function handleUserCreation() {
-        pagination.refresh();
-      },
-    ],
+  const key = UsersResourceListKey({
+    filter: { userIdMask: filters.searchFilter, enabledState: filters.enabledFilter, authRoles: filters.roleFilter },
+    order: { field: sort.field, ascending: sort.order === 'asc' },
   });
 
-  const state: State = useObservableRef(
+  const pagination = useOffsetPagination(UsersResource, { key });
+  const loader = useResource(useUsersTable, UsersResource, pagination.currentPage);
+  const state = useObservableRef(
     () => ({
-      loading: false,
-      state: new TableState(),
-      get hasMore() {
-        return pagination.hasNextPage;
-      },
       get users() {
-        usersLoader.data; // triggers suspense, behaves differently than forceSuspense action cause used on the getter level
-
-        return filters.filterUsers(
-          Array.from(
-            new Set([
-              ...(this.searchFilter ? this.usersLoader.resource.get(UsersResourceFilterKey(this.searchFilter, this.enabledStateFilter)) : []),
-              ...usersLoader.resource.get(pagination.allPages),
-            ]),
-          )
-            .filter(isDefined)
-            .sort(compareUsersById)
-            .sort(compareUsersByNewness),
-        );
+        return this.loader.resource.get(this.pagination.allPages).filter(isDefined);
       },
-      update() {
-        try {
-          pagination.refresh();
-          notificationService.logSuccess({ title: 'authentication_administration_tools_refresh_success' });
-        } catch (exception: any) {
-          notificationService.logException(exception, 'authentication_administration_tools_refresh_fail');
-        }
+      get loading() {
+        return this.loader.isLoading();
       },
       loadMore() {
-        pagination.loadMore();
+        if (!this.loading && this.pagination.hasNextPage) {
+          this.pagination.loadMore();
+        }
+      },
+      async update() {
+        try {
+          this.pagination.refresh();
+          await this.loader.resource.load(this.pagination.currentPage);
+          this.notificationService.logSuccess({ title: 'authentication_administration_tools_refresh_success' });
+        } catch (exception: any) {
+          this.notificationService.logException(exception, 'authentication_administration_tools_refresh_fail');
+        }
       },
     }),
     {
-      searchFilter: observable.ref,
-      enabledStateFilter: observable.ref,
-      usersLoader: observable.ref,
-      loadableState: observable.ref,
+      pagination: observable.ref,
+      loader: observable.ref,
       users: computed<AdminUser[]>({ equals: (first, second) => isArraysEqual(first, second, undefined, true) }),
-      update: action.bound,
-      loadMore: action.bound,
+      loading: computed,
+      viewKey: observable.ref,
     },
-    { searchFilter, enabledStateFilter, usersLoader, loadableState: usersLoader },
+    { pagination, loader, notificationService, viewKey: key.toString() },
+    ['loadMore', 'update'],
   );
 
   return state;
