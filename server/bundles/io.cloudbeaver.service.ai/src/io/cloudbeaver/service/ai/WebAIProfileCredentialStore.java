@@ -92,8 +92,7 @@ final class WebAIProfileCredentialStore {
         }
         for (Map.Entry<String, Object> credential : credentials.entrySet()) {
             String value = credential.getValue() == null ? null : credential.getValue().toString();
-            secretController.setSubjectSecretValue(
-                expectedUserId,
+            secretController.setPrivateSecretValue(
                 getSecretObject(profile),
                 new DBSSecretValue(
                     expectedUserId,
@@ -182,8 +181,7 @@ final class WebAIProfileCredentialStore {
         @NotNull String subjectId
     ) throws DBException {
         for (String property : credentialProperties) {
-            secretController.setSubjectSecretValue(
-                subjectId,
+            secretController.setPrivateSecretValue(
                 getSecretObject(profile),
                 new DBSSecretValue(
                     subjectId,

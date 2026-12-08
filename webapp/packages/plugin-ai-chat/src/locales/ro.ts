@@ -18,6 +18,7 @@ export default [
   ['plugin_ai_chat_generate_response_error', 'Nu s-a putut genera răspunsul'],
   ['plugin_ai_chat_send_message', 'Trimite mesajul'],
   ['plugin_ai_chat_send_message_error', 'Nu s-a putut trimite mesajul'],
+  ['plugin_ai_chat_sending_message', 'Se trimite mesajul…'],
   ['plugin_ai_chat_attachment_load_error', 'Nu s-a putut atașa fișierul'],
   ['plugin_ai_chat_attachment_add', 'Adaugă fișiere'],
   ['plugin_ai_chat_attachment_remove', 'Elimină {arg:name}'],
