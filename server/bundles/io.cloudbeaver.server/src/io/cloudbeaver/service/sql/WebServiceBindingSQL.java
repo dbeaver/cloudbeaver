@@ -21,6 +21,7 @@ import io.cloudbeaver.DBWebException;
 import io.cloudbeaver.model.WebConnectionInfo;
 import io.cloudbeaver.model.app.ServletApplication;
 import io.cloudbeaver.model.session.WebSession;
+import io.cloudbeaver.model.session.WebSessionPreferenceStore;
 import io.cloudbeaver.service.DBWBindingContext;
 import io.cloudbeaver.service.DBWServiceBindingServlet;
 import io.cloudbeaver.service.DBWServletContext;
@@ -30,12 +31,15 @@ import org.jkiss.code.NotNull;
 import org.jkiss.code.NotNullWhen;
 import org.jkiss.code.Nullable;
 import org.jkiss.dbeaver.DBException;
+import org.jkiss.dbeaver.ModelPreferences;
 import org.jkiss.utils.CommonUtils;
 
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 /**
@@ -302,8 +306,12 @@ public class WebServiceBindingSQL extends WebServiceBindingBase<DBWServiceSQL>
     }
 
     @NotNull
-    public static WebSQLConfiguration getSQLConfiguration(WebSession webSession) {
-        return webSession.getAttribute("sqlConfiguration", cfg -> new WebSQLConfiguration(), WebSQLConfiguration::dispose);
+    public static WebSQLConfiguration getSQLConfiguration(@NotNull WebSession webSession) {
+        return webSession.getAttribute(
+            "sqlConfiguration",
+            cfg -> new WebSQLConfiguration(webSession.getUserPreferenceStore()),
+            WebSQLConfiguration::dispose
+        );
     }
 
     @NotNull
@@ -376,9 +384,39 @@ public class WebServiceBindingSQL extends WebServiceBindingBase<DBWServiceSQL>
     }
 
     public static class WebSQLConfiguration {
-        private final Map<WebConnectionInfo, WebSQLProcessor> processors = new HashMap<>();
+        private static final Set<String> PARSER_PREFERENCES = Set.of(
+            ModelPreferences.SCRIPT_STATEMENT_DELIMITER,
+            ModelPreferences.SCRIPT_IGNORE_NATIVE_DELIMITER,
+            ModelPreferences.SCRIPT_STATEMENT_DELIMITER_BLANK,
+            ModelPreferences.SQL_PARAMETERS_ENABLED,
+            ModelPreferences.SQL_ANONYMOUS_PARAMETERS_MARK,
+            ModelPreferences.SQL_ANONYMOUS_PARAMETERS_ENABLED,
+            ModelPreferences.SQL_VARIABLES_ENABLED,
+            ModelPreferences.SQL_NAMED_PARAMETERS_PREFIX,
+            ModelPreferences.SQL_CONTROL_COMMAND_PREFIX
+        );
 
-        public WebSQLConfiguration() {
+        private final Map<WebConnectionInfo, WebSQLProcessor> processors = new HashMap<>();
+        private final WebSessionPreferenceStore preferenceStore;
+        private final Consumer<Set<String>> preferenceListener = this::onPreferenceUpdate;
+
+        private WebSQLConfiguration(@NotNull WebSessionPreferenceStore preferenceStore) {
+            this.preferenceStore = preferenceStore;
+            preferenceStore.addPreferenceUpdateListener(preferenceListener);
+        }
+
+        private void onPreferenceUpdate(@NotNull Set<String> changedProperties) {
+            if (!Collections.disjoint(PARSER_PREFERENCES, changedProperties)) {
+                synchronized (processors) {
+                    processors.values().forEach(WebSQLProcessor::invalidateParserConfiguration);
+                }
+            }
+        }
+
+        private void removeProcessor(@NotNull WebConnectionInfo connectionInfo) {
+            synchronized (processors) {
+                processors.remove(connectionInfo);
+            }
         }
 
         @NotNullWhen("connect")
@@ -397,7 +435,7 @@ public class WebServiceBindingSQL extends WebServiceBindingBase<DBWServiceSQL>
                 WebSQLProcessor processor = processors.get(connectionInfo);
                 if (processor == null) {
                     processor = new WebSQLProcessor(connectionInfo.getSession(), connectionInfo);
-                    connectionInfo.addCloseListener(processors::remove);
+                    connectionInfo.addCloseListener(this::removeProcessor);
                     processors.put(connectionInfo, processor);
                 }
                 return processor;
@@ -406,6 +444,7 @@ public class WebServiceBindingSQL extends WebServiceBindingBase<DBWServiceSQL>
 
         @NotNull
         public WebSQLConfiguration dispose() {
+            preferenceStore.removePreferenceUpdateListener(preferenceListener);
             synchronized (processors) {
                 processors.forEach((connectionInfo, processor) -> processor.dispose());
                 processors.clear();

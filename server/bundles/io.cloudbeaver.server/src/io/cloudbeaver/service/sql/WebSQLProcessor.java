@@ -85,22 +85,14 @@ public class WebSQLProcessor implements WebSessionProvider {
 
     private final WebSession webSession;
     private final WebConnectionInfo connection;
-    private final SQLSyntaxManager syntaxManager;
-    private final SQLRuleManager ruleManager;
     private final Map<String, WebSQLContextInfo> contexts = new LinkedHashMap<>();
+    private volatile ParserConfiguration parserConfiguration;
 
     private final AtomicInteger contextId = new AtomicInteger();
 
     WebSQLProcessor(@NotNull WebSession webSession, @NotNull WebConnectionInfo connection) {
         this.webSession = webSession;
         this.connection = connection;
-
-        syntaxManager = new SQLSyntaxManager();
-        syntaxManager.init(
-            connection.getDataSource().getSQLDialect(), connection.getDataSourceContainer().getPreferenceStore());
-
-        ruleManager = new SQLRuleManager(syntaxManager);
-        ruleManager.loadRules(connection.getDataSource(), false);
     }
 
     void dispose() {
@@ -119,14 +111,44 @@ public class WebSQLProcessor implements WebSessionProvider {
         return webSession;
     }
 
+    @NotNull
     public SQLSyntaxManager getSyntaxManager() {
-        syntaxManager.setStatementDelimiterMode(SQLScriptStatementDelimiterMode.fromPreferences(
-            connection.getDataSourceContainer().getPreferenceStore()));
-        return syntaxManager;
+        return getParserConfiguration().syntaxManager();
     }
 
-    SQLRuleManager getRuleManager() {
-        return ruleManager;
+    @NotNull
+    ParserConfiguration getParserConfiguration() {
+        var preferences = connection.getDataSourceContainer().getPreferenceStore();
+        var configuration = parserConfiguration;
+        // Connection edits can change the delimiter mode without updating session preferences.
+        if (configuration != null
+            && configuration.syntaxManager().getStatementDelimiterMode() == SQLScriptStatementDelimiterMode.fromPreferences(preferences)
+        ) {
+            return configuration;
+        }
+
+        synchronized (this) {
+            configuration = parserConfiguration;
+            if (configuration == null
+                || configuration.syntaxManager().getStatementDelimiterMode() != SQLScriptStatementDelimiterMode.fromPreferences(preferences)
+            ) {
+                var dataSource = connection.getDataSource();
+                var syntaxManager = new SQLSyntaxManager();
+                syntaxManager.init(dataSource.getSQLDialect(), preferences);
+                var ruleManager = new SQLRuleManager(syntaxManager);
+                ruleManager.loadRules(dataSource, false);
+                configuration = new ParserConfiguration(syntaxManager, ruleManager);
+                parserConfiguration = configuration;
+            }
+            return configuration;
+        }
+    }
+
+    synchronized void invalidateParserConfiguration() {
+        parserConfiguration = null;
+    }
+
+    record ParserConfiguration(@NotNull SQLSyntaxManager syntaxManager, @NotNull SQLRuleManager ruleManager) {
     }
 
     public DBCExecutionContext getExecutionContext() {
@@ -190,10 +212,13 @@ public class WebSQLProcessor implements WebSessionProvider {
 
         WebSQLParametersProvider parametersProvider = new WebSQLParametersProvider(webSession, asyncTask);
 
-        SQLSyntaxManager syntaxManager = getSyntaxManager();
+        var parserConfiguration = getParserConfiguration();
+        var syntaxManager = parserConfiguration.syntaxManager();
         var dataContainer = new WebSQLQueryDataContainer(connection.getDataSource(), syntaxManager, sql, parametersProvider);
 
         DBCExecutionContext context = getExecutionContext(dataContainer);
+        var metadataRefresh = contextInfo.metadataRefresh();
+        Set<String> metadataPaths = new LinkedHashSet<>();
 
         try {
             final DBDDataFilter dataFilter = filter.makeDataFilter(
@@ -214,7 +239,7 @@ public class WebSQLProcessor implements WebSessionProvider {
             SQLParserContext parserContext = new SQLParserContext(
                 context.getDataSource(),
                 syntaxManager,
-                ruleManager,
+                parserConfiguration.ruleManager(),
                 document);
 
             SQLScriptElement element = SQLScriptParser.extractActiveQuery(parserContext, 0, sql.length());
@@ -297,6 +322,7 @@ public class WebSQLProcessor implements WebSessionProvider {
                                 }
 
                                 boolean hasResultSet = dbStat.executeStatement();
+                                metadataRefresh.statementSucceeded(session, syntaxManager, sqlQuery, metadataPaths);
 
                                 // Wait SqlLogStateJob, if its starts
                                 if (sqlOutputLogReaderJob != null) {
@@ -322,6 +348,8 @@ public class WebSQLProcessor implements WebSessionProvider {
             }
         } catch (DBException e) {
             throw new DBWebException("Error executing query", e);
+        } finally {
+            metadataRefresh.publish(metadataPaths);
         }
         DBCTransactionManager txnManager = DBUtils.getTransactionManager(context);
         if (txnManager != null && !txnManager.isAutoCommit()) {
