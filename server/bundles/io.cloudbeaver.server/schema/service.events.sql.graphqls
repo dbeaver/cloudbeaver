@@ -8,6 +8,7 @@ extend enum CBServerEventId {
 
     "Transaction count updated"
     cb_transaction_count @since(version: "24.3.3"),
+    cb_navigator_metadata_changed @since(version: "26.3.1"),
 
     "Session task confirmations"
     cb_session_task_confirmation_request @since(version: "25.2.2")
@@ -23,6 +24,14 @@ extend enum CBClientEventId {
 extend enum CBEventTopic {
     cb_database_output_log,
     cb_transaction @since(version: "24.3.3")
+    cb_navigator_metadata @since(version: "26.3.1")
+}
+
+type WSNavigatorMetadataChangedEvent implements CBServerEvent @since(version: "26.3.1") {
+    id: CBServerEventId!
+    topicId: CBEventTopic
+    projectId: ID!
+    nodePaths: [ID!]!
 }
 
 "Database output log event"
@@ -98,4 +107,3 @@ type WSSessionTaskWithParametersConfirmationEvent implements CBClientEvent @sinc
     taskId: ID!
     parameters: Object!
 }
-
