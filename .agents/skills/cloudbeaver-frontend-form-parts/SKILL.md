@@ -32,4 +32,4 @@ After a successful load, `isLoaded()` should be `true` and `isOutdated()` should
 
 ## Keep the lint rule synchronized
 
-When changing the base `FormPart` API, update `webapp/packages/lint-rules/formPartContract.js` and its tests to match, then run `yarn workspace @cloudbeaver/lint-rules test` from `webapp/`.
+When changing the base `FormPart` API, update `webapp/packages/lint-rules/formPartContract.js` and its tests to match, then run `pnpm --filter @cloudbeaver/lint-rules test` from `webapp/`.

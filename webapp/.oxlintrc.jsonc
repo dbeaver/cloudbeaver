@@ -1,4 +1,5 @@
 {
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
   "extends": ["./packages/lint-rules/config.jsonc"],
   "ignorePatterns": ["**/*", "!packages/", "!packages/**", "**/node_modules/", "**/lib/", "**/dist/", "**/coverage/", "**/allure-results/"],
 }

@@ -9,10 +9,6 @@ Welcome! Follow these steps to install and run the frontend dev server.
   Use the Node.js version configured in `.github/workflows/frontend-build.yml`,
   within the `engines.node` range in `webapp/package.json`.
 
-- **Ensure you have Yarn installed**
-
-  If not, see the instructions on the official website: https://yarnpkg.com/getting-started/install
-
 - **Enable Corepack**
 
   To ensure that Corepack is enabled, run the following command:
@@ -21,7 +17,8 @@ Welcome! Follow these steps to install and run the frontend dev server.
   corepack enable
   ```
 
-  More about corepack you can find here: https://yarnpkg.com/corepack
+  Corepack uses the pnpm version pinned in `webapp/package.json`. Run
+  `pnpm install --frozen-lockfile` from `webapp/` before running frontend scripts.
 
 **Installation Steps:**
 
@@ -82,19 +79,19 @@ Welcome! Follow these steps to install and run the frontend dev server.
    _For macOS/Linux:_
 
    ```bash
-   server=http://localhost:8978/ yarn dev
+   server=http://localhost:8978/ pnpm dev
    ```
 
    _For Windows Command Prompt:_
 
    ```cmd
-   set server=http://localhost:8978/ && yarn dev
+   set server=http://localhost:8978/ && pnpm dev
    ```
 
    _For Windows PowerShell:_
 
    ```powershell
-   $env:server="http://localhost:8978/"; yarn dev
+   $env:server="http://localhost:8978/"; pnpm dev
    ```
 
 You should see a message with URL of your running dev server like below
@@ -117,7 +114,7 @@ These steps will launch the frontend in development mode and proxy API requests 
 
 ## Production build and Vite upgrades
 
-Run `yarn bundle` from `packages/product-default`. It generates the GraphQL SDK,
+Run `pnpm bundle` from `packages/product-default`. It generates the GraphQL SDK,
 builds TypeScript project references, and then runs Vite. The application bundle
 is written to `packages/product-default/lib`, while shared packages expose their
 compiled JavaScript from their own `lib` directories.
@@ -147,20 +144,19 @@ check its [migration guide](https://vite.dev/guide/migration) and preserve these
   Product roots contain little component code, so automatic source detection
   alone misses shared utilities. Check emitted utility selectors as well as
   successful CSS compilation.
-- Public assets are collected from workspace dependencies through `pnpapi`.
-  Vite discourages Yarn PnP, but switching the linker also requires adapting this
-  resolver. Verify installation with the repository's existing script policy.
+- Public assets are collected from the product's `@cloudbeaver/*` dependency graph
+  through the `node_modules` workspace links.
 - The production-only service worker uses `injectManifest` and precaches preload
   icons. Compare cold loads separately from loads with existing browser caches.
 - Ladle instruments files containing `.stories.` as JavaScript. Keep story
   styles named `*.css`, without `.stories.`, so its transform does not inject
   JavaScript into CSS before Vite's CSS minification.
-  The root workspaces retain a targeted `@ladle/react/vite` resolution because
+  The root workspaces retain a targeted `@ladle/react>vite` override because
   Ladle's own Vite dependency is older than the UI-kit's. Removing it mixes
   Vite instances and breaks the SVG-to-React transform. Recheck this override
   when Ladle supports the workspace's Vite version.
 
-For migration checks, run the product bundle, `yarn lint`, and `yarn test`.
+For migration checks, run the product bundle, `pnpm lint`, and `pnpm test`.
 Tests discover compiled `lib/**/*.test.js`; leftover outputs from another branch
 can refer to test sources that no longer exist. Confirm the corresponding source
 files before diagnosing those failures. Verify React and CSS hot updates in the
@@ -173,17 +169,31 @@ Related upstream guidance:
 [legacy plugin changes](https://github.com/vitejs/vite/blob/main/packages/plugin-legacy/CHANGELOG.md),
 and [Tailwind source detection](https://tailwindcss.com/docs/detecting-classes-in-source-files).
 
+## Workspace roots
+
+Each product or tool installs from its own workspace root: `cloudbeaver/webapp`,
+`cloudbeaver-ee/webapp`, `cloudbeaver-dam/webapp`, or `dbeaver-web-widgets/widgets`.
+Enterprise includes CE and Widgets sources from sibling checkouts; DAM includes
+the Enterprise workspaces as well. Widgets includes only shared `@dbeaver/*`
+packages and lint tooling. Source packages are linked in place, so
+reuse the lockfile of the workspace you are working on and repeat its install
+when switching between workspaces in the same sibling checkouts. Use separate
+sets of checkouts for simultaneous installs or builds.
+
+When switching from a Yarn PnP branch, remove its generated `.pnp.cjs` and
+`.pnp.loader.mjs` files before running pnpm; some tools load them automatically.
+
 ## Lint and formatting
 
-Run `yarn lint` from `webapp/` to lint `packages/` with Oxlint. For a smaller
-check, pass paths relative to `webapp/` (`yarn lint -- packages/core-utils/src`)
+Run `pnpm lint` from `webapp/` to lint `packages/` with Oxlint. For a smaller
+check, pass paths relative to `webapp/` (`pnpm lint -- packages/core-utils/src`)
 or use the package's `lint` script. CI continues to lint changed source files.
 Oxlint loads the shared `@cloudbeaver/lint-rules` configuration and custom
-rules. Use `yarn workspace @cloudbeaver/lint-rules test` to test the rules.
+rules. Use `pnpm --filter @cloudbeaver/lint-rules test` to test the rules.
 Storybook-specific checks that require the old linter are no longer run; use
-`yarn workspace @cloudbeaver/storybook build-storybook` to validate stories.
+`pnpm --filter @cloudbeaver/storybook build-storybook` to validate stories.
 Oxfmt handles layout without sorting imports or `package.json` keys.
 
-Run `yarn format -- <paths>` to format specific files and
-`yarn format:check -- <paths>` to check them. The migration does not reformat
+Run `pnpm format -- <paths>` to format specific files and
+`pnpm format:check -- <paths>` to check them. The migration does not reformat
 existing sources in bulk.

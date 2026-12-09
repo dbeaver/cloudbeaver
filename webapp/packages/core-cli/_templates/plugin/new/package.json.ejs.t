@@ -21,7 +21,7 @@ to: <%= name %>/package.json
   "scripts": {
     "build": "tsc -b",
     "clean": "rimraf --glob lib",
-    "lint": "yarn run -T oxlint ./src/",
+    "lint": "oxlint ./src/",
     "test": "dbeaver-test",
     "validate-dependencies": "core-cli-validate-dependencies"
   },

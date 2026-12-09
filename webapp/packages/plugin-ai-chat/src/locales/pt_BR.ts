@@ -18,6 +18,7 @@ export default [
   ['plugin_ai_chat_generate_response_error', 'Não foi possível gerar a resposta'],
   ['plugin_ai_chat_send_message', 'Enviar mensagem'],
   ['plugin_ai_chat_send_message_error', 'Não foi possível enviar a mensagem'],
+  ['plugin_ai_chat_sending_message', 'Enviando mensagem…'],
   ['plugin_ai_chat_attachment_load_error', 'Não foi possível anexar o arquivo'],
   ['plugin_ai_chat_attachment_add', 'Adicionar arquivos'],
   ['plugin_ai_chat_attachment_remove', 'Remover {arg:name}'],

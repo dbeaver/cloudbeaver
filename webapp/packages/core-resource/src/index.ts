@@ -22,6 +22,7 @@ export {
 export * from './Resource/hasMorePagesForResourceKey.js';
 export * from './Resource/getOffsetPageKeyInfo.js';
 export * from './Resource/CachedTreeResource/CachedTreeResource.js';
+export type { ICachedTreeData } from './Resource/CachedTreeResource/ICachedTreeData.js';
 export * from './Resource/CachedTreeResource/ICachedTreeMoveData.js';
 export * from './Resource/ICachedResourceMetadata.js';
 export * from './Resource/IResource.js';

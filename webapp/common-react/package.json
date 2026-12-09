@@ -1,12 +1,7 @@
 {
   "name": "common-react",
   "type": "module",
-  "packageManager": "yarn@4.18.1",
   "private": true,
-  "workspaces": [
-    "@dbeaver/*",
-    "../common-typescript"
-  ],
   "scripts": {
     "clear": "rimraf -g '@dbeaver/*/{dist,lib}'",
     "test": "dbeaver-test"

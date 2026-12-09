@@ -17,11 +17,11 @@ CloudBeaver is an open-source, web-based database management application. Its mo
 
 - These frontend instructions apply to this repository's `webapp/` and to consuming repositories that explicitly inherit them. Sharing architecture, libraries, or tooling alone does not establish inheritance. Apply frontend skills and checks only to the task's frontend targets; incidental reads during backend work do not qualify.
 - Do not modify `server/`, `deploy/`, or backend configuration unless the task explicitly requires it. Backend GraphQL schemas are an input to frontend code generation, not part of the default edit scope.
-- Treat `package.json`, `.yarnrc.yml`, and the frontend CI workflows as the source of truth for tool and runtime versions; do not duplicate their version numbers in documentation.
+- Treat `package.json`, `pnpm-workspace.yaml`, and the frontend CI workflows as the source of truth for tool and runtime versions; do not duplicate their version numbers in documentation.
 
 ### Project map
 
-- `webapp/package.json`: Yarn Plug'n'Play workspace root and repository-wide frontend scripts.
+- `webapp/package.json`: pnpm workspace root and repository-wide frontend scripts.
 - `webapp/packages/core-*`: shared application foundations, services, UI primitives, state, and infrastructure.
 - `webapp/packages/plugin-*`: feature modules. A package normally registers services and bootstraps in `src/module.ts` and exposes its public API from `src/index.ts`.
 - `webapp/packages/product-*`: CE product composition and Vite entry points. `product-default` is the runnable/bundled frontend; `product-default-impl` selects the CE plugin set.
@@ -31,33 +31,33 @@ CloudBeaver is an open-source, web-based database management application. Its mo
 
 ### Stack
 
-TypeScript ES modules, React, MobX, the project DI/module registry, GraphQL Code Generator, Vite, Yarn workspaces with PnP, Vitest and Testing Library, Oxlint, Oxfmt, CSS Modules, and Tailwind-based theming.
+TypeScript ES modules, React, MobX, the project DI/module registry, GraphQL Code Generator, Vite, pnpm workspaces, Vitest and Testing Library, Oxlint, Oxfmt, CSS Modules, and Tailwind-based theming.
 
 ### Setup and common commands
 
-Use the Node version configured by frontend CI and the Yarn version pinned in `webapp/package.json`. Run frontend commands from `webapp/` unless noted.
+Use the Node version configured by frontend CI and the pnpm version pinned in `webapp/package.json`. Run frontend commands from `webapp/` unless noted.
 
 ```sh
 corepack enable
 cd webapp
-yarn install --immutable
+pnpm install --frozen-lockfile
 ```
 
 ```sh
 # Start the frontend dev server; a compatible CloudBeaver API must run separately.
-(cd packages/product-default && yarn dev)
+(cd packages/product-default && pnpm dev)
 
 # From webapp/: repository-wide checks.
-yarn lint
-yarn format:check
-yarn test
-yarn validate-dependencies
+pnpm lint
+pnpm format:check
+pnpm test
+pnpm validate-dependencies
 
 # Production frontend build.
-(cd packages/product-default && yarn bundle)
+(cd packages/product-default && pnpm bundle)
 ```
 
-For a focused check, use a package's existing script, for example `yarn workspace @cloudbeaver/core-utils test` or `yarn workspace @cloudbeaver/plugin-sql-editor lint`. Do not invent a package script that is absent from its `package.json`.
+For a focused check, use a package's existing script, for example `pnpm --filter @cloudbeaver/core-utils test` or `pnpm --filter @cloudbeaver/plugin-sql-editor lint`. Do not invent a package script that is absent from its `package.json`.
 
 ### Working conventions
 
@@ -66,11 +66,11 @@ For a focused check, use a package's existing script, for example `yarn workspac
 - Put administration-only behavior in a separate package whose name ends with `-administration`. Public/non-administration plugins must not import or depend on administration packages.
 - Keep the workspace package dependency graph acyclic; do not introduce direct or indirect circular dependencies.
 - Import workspace packages through their public `@cloudbeaver/*` or `@dbeaver/*` exports; never reach into another package's `src/` directory.
-- When adding a workspace dependency, update the package's `package.json` through Yarn. The configured `ts-project-linker` synchronizes `tsconfig.json` project references during a non-immutable install; edit references manually only if automatic linking cannot complete. Run `yarn validate-dependencies` afterward.
+- When adding a workspace dependency, update the package's `package.json` through pnpm and keep its TypeScript project references in `tsconfig.json` in sync. Run `pnpm validate-dependencies` afterward.
 - Register services and bootstraps through the package's `src/module.ts`. Change product composition only when enabling or disabling a package for the CE product.
 - Put user-visible text in the package localization files and follow the neighboring `LocaleService` pattern; do not hardcode UI copy in components.
-- Add or change GraphQL operations as `.gql` files in `core-sdk`. Regenerate through `yarn workspace @cloudbeaver/core-sdk gql:gen`; never edit the ignored generated `src/sdk.ts` manually.
-- Preserve valid license headers on existing source files. When modifying an existing source file, update the ending copyright year to the current four-digit calendar year while keeping its original starting year. For new source files, use the template below and replace `<CURRENT_YEAR>` with the current year; never leave the placeholder in committed code. Use the repository lint and formatter configuration rather than manual formatting rules.
+- Add or change GraphQL operations as `.gql` files in `core-sdk`. Regenerate through `pnpm --filter @cloudbeaver/core-sdk gql:gen`; never edit the ignored generated `src/sdk.ts` manually.
+- Preserve valid license headers on existing source files. When modifying an existing source file, update the ending copyright year to the current four-digit calendar year while keeping its original starting year. For new source files, use the template below and replace `<CURRENT_YEAR>` with the current year; never leave the placeholder in committed code. Use the lint and formatter configuration of the owning repository rather than manual formatting rules.
 - Do not edit or commit generated/install artifacts such as `node_modules/`, `.pnp.*`, `lib/`, `dist/`, `coverage/`, or `allure-results/`.
 - Add focused tests for behavior changes. Before handoff, run lint and tests for affected packages; run the repository-wide checks and product bundle for cross-cutting or product-composition changes.
 

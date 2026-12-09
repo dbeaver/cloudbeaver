@@ -10,24 +10,11 @@
   "typescript.preferences.importModuleSpecifier": "relative",
   "typescript.preferences.includePackageJsonAutoImports": "on",
   "typescript.preferences.quoteStyle": "single",
-  "typescript.tsdk": "webapp/.yarn/sdks/typescript/lib",
+  "typescript.tsdk": "webapp/node_modules/typescript/lib",
   "typescript.enablePromptUseWorkspaceTsdk": true,
-  "prettier.prettierPath": "webapp/.yarn/sdks/prettier/index.cjs",
   "oxc.configPath": "webapp/.oxlintrc.jsonc",
   "oxc.fmt.configPath": "webapp/.oxfmtrc.jsonc",
   "editor.defaultFormatter": "oxc.oxc-vscode",
-  "[javascript]": {
-    "editor.defaultFormatter": "oxc.oxc-vscode"
-  },
-  "[javascriptreact]": {
-    "editor.defaultFormatter": "oxc.oxc-vscode"
-  },
-  "[typescript]": {
-    "editor.defaultFormatter": "oxc.oxc-vscode"
-  },
-  "[typescriptreact]": {
-    "editor.defaultFormatter": "oxc.oxc-vscode"
-  },
   "[java]": {
     "editor.defaultFormatter": "redhat.java"
   },
