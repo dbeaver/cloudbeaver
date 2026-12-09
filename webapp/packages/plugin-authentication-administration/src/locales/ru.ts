@@ -7,7 +7,10 @@ export default [
   ['authentication_administration_providers_available', 'Доступные'],
   ['authentication_administration_providers_empty', 'Нет провайдеров, соответствующих фильтрам'],
   ['authentication_administration_providers_built_in', 'Встроенный'],
-  ['authentication_administration_providers_required_features', 'Для использования провайдера включите сервисы: {arg:features}'],
+  [
+    'authentication_administration_providers_required_features',
+    'Чтобы использовать этого провайдера, включите следующие сервисы в разделе «{arg:serverConfiguration} → {arg:featuresTab}»: {arg:features}',
+  ],
   ['plugin_authentication_administration_team_grant_manual', 'Администратор'],
   ['plugin_authentication_administration_team_grant_provider', 'Провайдер аутентификации'],
   ['plugin_authentication_administration_team_grant_default', 'Команда по умолчанию'],

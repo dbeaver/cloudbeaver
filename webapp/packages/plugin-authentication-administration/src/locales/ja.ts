@@ -15,7 +15,10 @@ export default [
   ['authentication_administration_providers_available', '利用可能'],
   ['authentication_administration_providers_empty', 'フィルターに一致するプロバイダーがありません'],
   ['authentication_administration_providers_built_in', '組み込み'],
-  ['authentication_administration_providers_required_features', 'このプロバイダーを使用するには、次のサービスを有効にしてください: {arg:features}'],
+  [
+    'authentication_administration_providers_required_features',
+    'このプロバイダーを使用するには、{arg:serverConfiguration} → {arg:featuresTab}で次のサービスを有効にしてください: {arg:features}',
+  ],
   ['plugin_authentication_administration_team_grant_manual', '管理者'],
   ['plugin_authentication_administration_team_grant_provider', '認証プロバイダー'],
   ['plugin_authentication_administration_team_grant_default', '既定のチーム'],

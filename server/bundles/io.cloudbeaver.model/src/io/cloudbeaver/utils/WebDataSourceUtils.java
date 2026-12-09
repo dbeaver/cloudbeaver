@@ -307,6 +307,14 @@ public class WebDataSourceUtils {
         if (config.getKeepAliveInterval() >= 0) {
             dsConfig.setKeepAliveInterval(config.getKeepAliveInterval());
         }
+        Boolean closeIdleConnection = config.isCloseIdleConnection();
+        if (closeIdleConnection != null) {
+            dsConfig.setCloseIdleConnection(closeIdleConnection);
+        }
+        int closeIdleInterval = config.getCloseIdleInterval();
+        if (closeIdleInterval >= 0) {
+            dsConfig.setCloseIdleInterval(closeIdleInterval);
+        }
         dsConfig.getBootstrap().setDefaultAutoCommit(config.isDefaultAutoCommit());
         dsConfig.getBootstrap().setDefaultCatalogName(config.getDefaultCatalogName());
         dsConfig.getBootstrap().setDefaultSchemaName(config.getDefaultSchemaName());

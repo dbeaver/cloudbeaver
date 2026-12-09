@@ -16,9 +16,12 @@ import { schema } from '@cloudbeaver/core-utils';
 
 import { AIProfilesResource, type AIProfile } from './AIProfilesResource.js';
 
-const DEFAULT_PROFILE_KEY = 'ai.defaultProfile';
+// Keep this key in sync with AIConstants.AI_DEFAULT_CONFIGURATION in Desktop.
+const DEFAULT_PROFILE_KEY = 'ai.default.configuration';
+const LEGACY_DEFAULT_PROFILE_KEY = 'ai.defaultProfile';
 const settingsSchema = schema.object({
   [DEFAULT_PROFILE_KEY]: schema.string().nullable().default(null),
+  [LEGACY_DEFAULT_PROFILE_KEY]: schema.string().nullable().default(null),
 });
 
 @injectable(() => [AIProfilesResource, UserInfoResource, SettingsProviderService])
@@ -49,7 +52,7 @@ export class AIDefaultProfileService {
   }
 
   get defaultProfileId(): string | null {
-    return this.settings.getValue(DEFAULT_PROFILE_KEY);
+    return this.settings.getValue(DEFAULT_PROFILE_KEY) ?? this.settings.getValue(LEGACY_DEFAULT_PROFILE_KEY);
   }
 
   async setDefaultProfile(profileId: string | null): Promise<void> {
@@ -80,7 +83,8 @@ export class AIDefaultProfileService {
   }
 
   private async saveProfile(profileId: string | null): Promise<void> {
-    const previous = this.defaultProfileId;
+    const previous = this.settings.getValue(DEFAULT_PROFILE_KEY);
+    const previousLegacy = this.settings.getValue(LEGACY_DEFAULT_PROFILE_KEY);
 
     if (profileId === null) {
       this.settings.resetValue(DEFAULT_PROFILE_KEY);
@@ -88,10 +92,14 @@ export class AIDefaultProfileService {
       this.settings.setValue(DEFAULT_PROFILE_KEY, profileId);
     }
 
+    // Drop the legacy override so clearing the Desktop preference cannot revive it.
+    this.settings.resetValue(LEGACY_DEFAULT_PROFILE_KEY);
+
     try {
       await this.settings.save();
     } catch (exception) {
       this.settings.setValue(DEFAULT_PROFILE_KEY, previous);
+      this.settings.setValue(LEGACY_DEFAULT_PROFILE_KEY, previousLegacy);
       throw exception;
     }
   }

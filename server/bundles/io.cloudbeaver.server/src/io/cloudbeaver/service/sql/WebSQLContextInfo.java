@@ -72,6 +72,7 @@ public class WebSQLContextInfo implements WebSessionProvider {
     private final String id;
     private final String projectId;
     private final transient Map<String, WebSQLResultsInfo> resultInfoMap = new HashMap<>();
+    private final transient WebSQLMetadataRefresh metadataRefresh = new WebSQLMetadataRefresh(this);
 
     private final AtomicInteger resultId = new AtomicInteger();
 
@@ -203,7 +204,12 @@ public class WebSQLContextInfo implements WebSessionProvider {
     // Async model
 
     void dispose() {
+        metadataRefresh.dispose();
         resultInfoMap.clear();
+    }
+
+    WebSQLMetadataRefresh metadataRefresh() {
+        return metadataRefresh;
     }
 
     @Override

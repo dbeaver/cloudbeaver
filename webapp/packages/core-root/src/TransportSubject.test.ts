@@ -6,13 +6,14 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Subject } from 'rxjs';
+import { retry, Subject } from 'rxjs';
 import * as websocket from 'rxjs/webSocket';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { EnvironmentService } from '@cloudbeaver/core-sdk';
 
 import * as polling from './longPolling.js';
+import { LongPollingSubject } from './LongPollingSubject.js';
 import { TransportSubject } from './TransportSubject.js';
 
 interface ITestEvent {
@@ -106,6 +107,40 @@ describe('TransportSubject', () => {
     pollingSubject.error(pollingError);
 
     expect(error).toHaveBeenCalledWith(pollingError);
+  });
+
+  it('receives the server restart event after a failed polling request', async () => {
+    const connected = { id: 'cb_session_websocket_connected', applicationRunId: 'initial' };
+    const event = { id: 'cb_session_websocket_connected', applicationRunId: 'restarted' };
+    const fetch = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ events: [event] })))
+      .mockImplementation(() => new Promise(() => {}));
+
+    vi.stubGlobal('fetch', fetch);
+    const longPolling = new LongPollingSubject({ url: 'http://localhost/api/events' });
+    vi.mocked(polling.longPolling).mockReturnValue(longPolling);
+
+    const transport = createTransport();
+    const next = vi.fn();
+    const error = vi.fn();
+    const subscription = transport.pipe(retry({ count: 1, delay: 1 })).subscribe({ next, error });
+
+    websocketSubject.next(connected);
+    websocketSubject.complete();
+
+    try {
+      await vi.waitFor(() => {
+        expect(next).toHaveBeenCalledWith(event);
+      });
+
+      expect(next).toHaveBeenNthCalledWith(1, connected);
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      subscription.unsubscribe();
+      longPolling.unsubscribe();
+    }
   });
 
   function createTransport(): TransportSubject<ITestEvent> {
