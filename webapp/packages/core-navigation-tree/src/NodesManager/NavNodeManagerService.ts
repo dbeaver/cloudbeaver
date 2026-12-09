@@ -196,8 +196,8 @@ export class NavNodeManagerService extends Bootstrap {
     await this.navTreeResource.refreshTree(navNodeId);
   }
 
-  async refreshTreeAfterPendingReads(navNodeId: string): Promise<void> {
-    await this.navTreeResource.refreshTreeAfterPendingReads(navNodeId);
+  async refreshTreeWithDeferredInvalidation(navNodeId: string): Promise<void> {
+    await this.navTreeResource.refreshTreeWithDeferredInvalidation(navNodeId);
   }
 
   async refreshNode(navNodeId: string): Promise<void> {

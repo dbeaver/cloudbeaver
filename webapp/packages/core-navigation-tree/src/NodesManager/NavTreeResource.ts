@@ -179,10 +179,9 @@ export class NavTreeResource extends CachedMapResource<string, string[], Record<
     });
   }
 
-  async refreshTreeAfterPendingReads(navNodeId: string): Promise<void> {
+  async refreshTreeWithDeferredInvalidation(navNodeId: string): Promise<void> {
     await this.refreshTree(navNodeId, true);
 
-    // Let reads from the old view write to the cache before invalidating it.
     const prefix = `${navNodeId}/`;
     const pending = this.scheduler.activeList.filter(key =>
       ResourceKeyUtils.some(this.aliases.transformToKey(key), path => path === navNodeId || path.startsWith(prefix)),
