@@ -91,6 +91,7 @@ import org.junit.platform.suite.api.Suite;
         SQLParameterPreferencesTest.class,
         GenerateSQLResultSetTest.class,
         WebSQLDataUpdateTest.class,
+        WebSQLMetadataRefreshTest.class,
         WebSQLQueryDataContainerTest.class,
         WebSQLResultsInfoTest.class,
         WebSQLResultServletTest.class,
