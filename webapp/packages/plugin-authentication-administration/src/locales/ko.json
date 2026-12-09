@@ -51,7 +51,6 @@
   "authentication_administration_users_filters_status_enabled": "활성화됨",
   "authentication_administration_users_filters_status_disabled": "비활성화됨",
   "authentication_administration_users_filters_status_all": "전체",
-  "authentication_administration_users_filters_filter_label": "필터",
   "authentication_administration_users_empty": "사용자가 없습니다",
   "authentication_administration_users_delete_user": "사용자 삭제",
   "authentication_administration_users_delete_user_fail": "사용자 삭제에 실패했습니다",

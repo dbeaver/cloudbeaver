@@ -51,7 +51,6 @@
   "authentication_administration_users_filters_status_enabled": "有効",
   "authentication_administration_users_filters_status_disabled": "無効",
   "authentication_administration_users_filters_status_all": "すべて",
-  "authentication_administration_users_filters_filter_label": "フィルター",
   "authentication_administration_users_empty": "ユーザーがいません",
   "authentication_administration_users_delete_user": "ユーザーを削除",
   "authentication_administration_users_delete_user_fail": "ユーザーの削除に失敗しました",
