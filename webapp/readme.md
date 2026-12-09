@@ -6,12 +6,8 @@ Welcome! Follow these steps to install and run the frontend dev server.
 
 - **Ensure you have the correct Node.js version**
 
-  We recommend using the latest LTS (Long-Term Support) version. Check the official Node.js website: https://nodejs.org/
-  The minimum supported version is v22.15.0
-
-- **Ensure you have Yarn installed**
-
-  If not, see the instructions on the official website: https://yarnpkg.com/getting-started/install
+  Use the Node.js version configured in `.github/workflows/frontend-build.yml`,
+  within the `engines.node` range in `webapp/package.json`.
 
 - **Enable Corepack**
 
@@ -21,7 +17,8 @@ Welcome! Follow these steps to install and run the frontend dev server.
   corepack enable
   ```
 
-  More about corepack you can find here: https://yarnpkg.com/corepack
+  Corepack uses the pnpm version pinned in `webapp/package.json`. Run
+  `pnpm install --frozen-lockfile` from `webapp/` before running frontend scripts.
 
 **Installation Steps:**
 
@@ -29,13 +26,15 @@ Welcome! Follow these steps to install and run the frontend dev server.
 
    Navigate to the `deploy` directory and execute the build script. This script will handle cloning necessary repositories and building the backend. It also installs all frontend dependencies and builds it as well.
 
-   *For macOS/Linux:*
+   _For macOS/Linux:_
+
    ```bash
    cd deploy
    ./build.sh
    ```
 
-   *For Windows:*
+   _For Windows:_
+
    ```bash
    cd deploy
    ./build.bat
@@ -53,12 +52,14 @@ Welcome! Follow these steps to install and run the frontend dev server.
 
    Start the backend server by running the execution script.
 
-   *For macOS/Linux:*
+   _For macOS/Linux:_
+
    ```bash
    ./run-cloudbeaver-server.sh
    ```
 
-   *For Windows:*
+   _For Windows:_
+
    ```bash
    ./run-cloudbeaver-server.bat
    ```
@@ -75,19 +76,22 @@ Welcome! Follow these steps to install and run the frontend dev server.
 
    Start the web application development server, specifying the backend server's URL. The default URL is `http://localhost:8978/`.
 
-   *For macOS/Linux:*
+   _For macOS/Linux:_
+
    ```bash
-   server=http://localhost:8978/ yarn dev
+   server=http://localhost:8978/ pnpm dev
    ```
 
-   *For Windows Command Prompt:*
+   _For Windows Command Prompt:_
+
    ```cmd
-   set server=http://localhost:8978/ && yarn dev
+   set server=http://localhost:8978/ && pnpm dev
    ```
 
-   *For Windows PowerShell:*
+   _For Windows PowerShell:_
+
    ```powershell
-   $env:server="http://localhost:8978/"; yarn dev
+   $env:server="http://localhost:8978/"; pnpm dev
    ```
 
 You should see a message with URL of your running dev server like below
@@ -107,3 +111,73 @@ To start the local development server, follow these steps:
 3.  Run the **Run DevServer CE** task.
 
 These steps will launch the frontend in development mode and proxy API requests to your locally running backend, accessible at `http://localhost:8080/`.
+
+## Production build and Vite upgrades
+
+Run `pnpm bundle` from `packages/product-default`. It generates the GraphQL SDK,
+builds TypeScript project references, and then runs Vite. The application bundle
+is written to `packages/product-default/lib`, while shared packages expose their
+compiled JavaScript from their own `lib` directories.
+
+`packages/product-base` owns the shared build configuration. When updating Vite,
+check its [migration guide](https://vite.dev/guide/migration) and preserve these contracts:
+
+- `index.html`, `sso.html`, and `ssoError.html` are separate HTML entries.
+  Their input paths are absolute so the production build and development dependency
+  scan resolve the same files when Vite's root is the product's `src` directory.
+  `baseHtmlPlugin` expands their templates and leaves `{ROOT_URI}` and
+  `{STATIC_CONTENT}` for the server. Keep `base: './'` so generated asset URLs also
+  work when the application is served below a path prefix.
+- `manualChunks` uses Rolldown's `codeSplitting.groups` to retain the existing
+  core/plugin/product/shared-library/vendor groups and per-language chunks.
+  `includeDependenciesRecursively: false` prevents one group from absorbing the
+  dependencies assigned to another. The sync/async classification checks direct
+  importers; it does not calculate reachability from the application entry.
+  Compare actual startup requests, not just chunk names.
+- CSS splitting and module preloading remain disabled. Assets are emitted as
+  files rather than inlined. Check both total and initial-load JS/CSS sizes when
+  changing the bundler or minifiers.
+- Tailwind scans explicitly registered workspace sources through `@source`.
+  Paths are centralized in `webapp/tailwind.sources.css` and
+  `webapp/common-react/tailwind.sources.css`; Enterprise products also import
+  their own workspace's `tailwind.sources.css`.
+  Product roots contain little component code, so automatic source detection
+  alone misses shared utilities. Check emitted utility selectors as well as
+  successful CSS compilation.
+- Public assets are collected from the product's `@cloudbeaver/*` dependency graph
+  through the `node_modules` workspace links.
+- The production-only service worker uses `injectManifest` and precaches preload
+  icons. Compare cold loads separately from loads with existing browser caches.
+- Ladle instruments files containing `.stories.` as JavaScript. Keep story
+  styles named `*.css`, without `.stories.`, so its transform does not inject
+  JavaScript into CSS before Vite's CSS minification.
+  The root workspaces retain a targeted `@ladle/react>vite` override because
+  Ladle's own Vite dependency is older than the UI-kit's. Removing it mixes
+  Vite instances and breaks the SVG-to-React transform. Recheck this override
+  when Ladle supports the workspace's Vite version.
+
+For migration checks, run the product bundle, `pnpm lint`, and `pnpm test`.
+Tests discover compiled `lib/**/*.test.js`; leftover outputs from another branch
+can refer to test sources that no longer exist. Confirm the corresponding source
+files before diagnosing those failures. Verify React and CSS hot updates in the
+development server, and check production startup and lazy-loaded features in a
+browser.
+
+Related upstream guidance:
+[Rolldown manual splitting](https://rolldown.rs/in-depth/manual-code-splitting),
+[React plugin migration](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/CHANGELOG.md),
+[legacy plugin changes](https://github.com/vitejs/vite/blob/main/packages/plugin-legacy/CHANGELOG.md),
+and [Tailwind source detection](https://tailwindcss.com/docs/detecting-classes-in-source-files).
+
+## Workspace roots
+
+Each product or tool installs from its own workspace root: `cloudbeaver/webapp`,
+`cloudbeaver-ee/webapp`, or `dbeaver-web-widgets/widgets`. Enterprise includes CE
+and Widgets sources from sibling checkouts; Widgets includes only shared
+`@dbeaver/*` packages and lint tooling. Source packages are linked in place, so
+reuse the lockfile of the workspace you are working on and repeat its install
+when switching between workspaces in the same sibling checkouts. Use separate
+sets of checkouts for simultaneous installs or builds.
+
+When switching from a Yarn PnP branch, remove its generated `.pnp.cjs` and
+`.pnp.loader.mjs` files before running pnpm; some tools load them automatically.

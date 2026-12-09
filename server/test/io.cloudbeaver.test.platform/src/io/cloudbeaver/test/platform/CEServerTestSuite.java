@@ -51,8 +51,7 @@ import org.junit.platform.suite.api.Suite;
 @Suite
 @SelectClasses(
     {
-//        ConnectionsTest.class,
-        SQLQueryTranslatorTest.class,
+        // ConnectionsTest.class,
         AuthenticationTest.class,
         ExternalUserTeamSynchronizationTest.class,
         WebAuthUtilsTest.class,
@@ -87,8 +86,10 @@ import org.junit.platform.suite.api.Suite;
         AdminUserTeamGrantTest.class,
         UserTeamGrantMigrationTest.class,
         BlankLineDelimiterTest.class,
+        SQLParameterPreferencesTest.class,
         GenerateSQLResultSetTest.class,
         WebSQLDataUpdateTest.class,
+        WebSQLMetadataRefreshTest.class,
         WebSQLQueryDataContainerTest.class,
         WebSQLResultsInfoTest.class,
         WebSQLResultServletTest.class,

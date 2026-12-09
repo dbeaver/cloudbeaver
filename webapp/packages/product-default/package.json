@@ -19,11 +19,11 @@
     "extends @cloudbeaver/browserslist-config"
   ],
   "scripts": {
-    "build": "rimraf --glob dist && yarn workspaces foreach -Ap --include '@cloudbeaver/core-sdk' run gql:gen && yarn tsc -b",
-    "bundle": "yarn build && vite build --mode production",
-    "dev": "yarn build && concurrently -P -k \"yarn workspaces foreach -Ap --include '@cloudbeaver/core-sdk' run gql:gen:dev\" \"vite {@}\"",
+    "build": "rimraf --glob dist && pnpm --filter @cloudbeaver/core-sdk run gql:gen && tsc -b",
+    "bundle": "pnpm run build && vite build --mode production",
+    "dev": "pnpm run build && concurrently -P -k \"pnpm --filter @cloudbeaver/core-sdk run gql:gen:dev\" \"vite {@}\"",
     "lint": "eslint ./src/ --ext .ts,.tsx",
-    "version:set": "yarn core-cli-set-version",
+    "version:set": "core-cli-set-version",
     "validate-dependencies": "core-cli-validate-dependencies"
   },
   "dependencies": {
@@ -35,7 +35,7 @@
     "react": "^19",
     "react-dom": "^19",
     "tslib": "^2",
-    "vite": "^7"
+    "vite": "^8"
   },
   "product": {
     "name": "CloudBeaver Community"
@@ -48,7 +48,7 @@
     "@types/react-dom": "^19",
     "concurrently": "^10",
     "rimraf": "^6",
-    "tailwindcss": "4.0.7",
+    "tailwindcss": "4.3.5",
     "typescript": "^5"
   }
 }

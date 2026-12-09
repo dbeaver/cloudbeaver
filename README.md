@@ -2,6 +2,10 @@
 
 # CloudBeaver Community
 
+[![CI](https://github.com/dbeaver/cloudbeaver/actions/workflows/push-pr-devel.yml/badge.svg?branch=devel)](https://github.com/dbeaver/cloudbeaver/actions/workflows/push-pr-devel.yml)
+[![Codacy Badge](https://app.codacy.com/project/badge/Grade/6432d4c03ff941d0bc434b20a7f08b29)](https://app.codacy.com/gh/dbeaver/cloudbeaver/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
+[![Apache 2.0](https://img.shields.io/github/license/dbeaver/cloudbeaver.svg)](LICENSE)
+
 Cloud Database Manager - Community Edition.  
 CloudBeaver is a web server that provides a rich web interface. The server itself is a Java application, and the web part is written in TypeScript and React.  
 It is free to use and open-source (licensed under [Apache 2](https://github.com/dbeaver/cloudbeaver/blob/devel/LICENSE) license).  

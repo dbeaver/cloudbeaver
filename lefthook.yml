@@ -1,6 +1,6 @@
 lefthook: |
   cd webapp
-  yarn dlx --quiet lefthook
+  pnpm dlx lefthook
 output: false
 pre-commit:
   commands:
@@ -12,4 +12,4 @@ pre-commit:
       glob: "*.{ts,tsx}"
       exclude:
         - "**/locales/**"
-      run: yarn core-cli-check-license {staged_files}
+      run: pnpm check-license {staged_files}
