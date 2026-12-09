@@ -62,7 +62,6 @@ export default [
   ['authentication_administration_users_filters_status_enabled', 'مفعّل'],
   ['authentication_administration_users_filters_status_disabled', 'معطّل'],
   ['authentication_administration_users_filters_status_all', 'الكل'],
-  ['authentication_administration_users_filters_filter_label', 'تصفية'],
   ['authentication_administration_users_empty', 'لا يوجد مستخدمون'],
   ['authentication_administration_users_delete_user', 'حذف المستخدم'],
   ['authentication_administration_users_delete_user_fail', 'تعذر حذف المستخدم'],
