@@ -22,14 +22,22 @@ jobs:
         with:
           path: cloudbeaver
 
-      - uses: pnpm/action-setup@v4
-        with:
-          package_json_file: cloudbeaver/webapp/package.json
       - uses: actions/setup-node@v4
         with:
           node-version: "24.22.1"
-          cache: "pnpm"
-          cache-dependency-path: "./cloudbeaver/webapp/pnpm-lock.yaml"
+
+      - name: Set up pnpm
+        id: pnpm
+        run: |
+          corepack enable pnpm
+          store_path="$(pnpm store path --silent)"
+          echo "store-path=$store_path" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm.outputs.store-path }}
+          key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cloudbeaver/webapp/pnpm-lock.yaml') }}
 
       - run: |
           pnpm install --frozen-lockfile
