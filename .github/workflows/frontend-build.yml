@@ -64,8 +64,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            "cloudbeaver/webapp/common-*/**/*/lib"
-            "cloudbeaver/webapp/**/packages/*/dist"
+            cloudbeaver/webapp/common-*/@dbeaver/*/lib
+            cloudbeaver/webapp/packages/*/dist
           key: ${{ runner.os }}-dist-${{ hashFiles('cloudbeaver/webapp/pnpm-lock.yaml') }}
           restore-keys: |
             ${{ runner.os }}-dist-
