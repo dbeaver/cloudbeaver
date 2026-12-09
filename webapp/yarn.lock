@@ -17070,6 +17070,26 @@ __metadata:
   languageName: node
   linkType: hard
 
+"node-gyp@patch:node-gyp@npm%3A13.2.0#./.yarn/patches/node-gyp-13.2.0-pnp-header-times.patch::locator=cloudbeaver-ce%40workspace%3A.":
+  version: 13.2.0
+  resolution: "node-gyp@patch:node-gyp@npm%3A13.2.0#./.yarn/patches/node-gyp-13.2.0-pnp-header-times.patch::version=13.2.0&hash=a2fdc1&locator=cloudbeaver-ce%40workspace%3A."
+  dependencies:
+    env-paths: "npm:^2.2.0"
+    exponential-backoff: "npm:^3.1.1"
+    graceful-fs: "npm:^4.2.6"
+    nopt: "npm:^10.0.0"
+    proc-log: "npm:^7.0.0"
+    semver: "npm:^7.3.5"
+    tar: "npm:^8.0.2"
+    tinyglobby: "npm:^0.2.12"
+    undici: "npm:^8.4.1"
+    which: "npm:^7.0.0"
+  bin:
+    node-gyp: bin/node-gyp.js
+  checksum: 10c0/e54f2a433f91bcd036358bb76f885ff6da3c65673883e8d357a4c587b4920ede688b49a9ca70afa43216c0eba1a6650902904c10b2d62fdc11fcf7935ab770a9
+  languageName: node
+  linkType: hard
+
 "node-int64@npm:^0.4.0":
   version: 0.4.0
   resolution: "node-int64@npm:0.4.0"
