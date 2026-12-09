@@ -17,23 +17,13 @@
 package io.cloudbeaver.test.platform.sql;
 
 import io.cloudbeaver.DBWebException;
-import io.cloudbeaver.service.sql.WebSQLConstants;
-import io.cloudbeaver.service.sql.WebSQLContextInfo;
-import io.cloudbeaver.service.sql.WebSQLProcessor;
-import io.cloudbeaver.service.sql.WebSQLQueryDataContainer;
-import io.cloudbeaver.service.sql.WebSQLUtils;
-import io.cloudbeaver.service.sql.WebServiceBindingSQL;
+import io.cloudbeaver.service.sql.*;
 import io.cloudbeaver.test.platform.CloudbeaverDBTest;
 import io.cloudbeaver.websocket.CBWebSessionEventHandler;
 import io.cloudbeaver.websocket.event.task.WSSessionTaskQueryParamsConfirmationEvent;
 import org.jkiss.code.NotNull;
 import org.jkiss.dbeaver.model.DBUtils;
-import org.jkiss.dbeaver.model.exec.DBCException;
-import org.jkiss.dbeaver.model.exec.DBCExecutionContext;
-import org.jkiss.dbeaver.model.exec.DBCResultSet;
-import org.jkiss.dbeaver.model.exec.DBCResultSetMetaData;
-import org.jkiss.dbeaver.model.exec.DBCSession;
-import org.jkiss.dbeaver.model.exec.DBCStatement;
+import org.jkiss.dbeaver.model.exec.*;
 import org.jkiss.dbeaver.model.sql.SQLState;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -47,11 +37,7 @@ import java.sql.SQLTimeoutException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
+import java.util.concurrent.*;
 import java.util.stream.Stream;
 
 import static io.cloudbeaver.test.platform.util.GraphQLTestConstant.GQL_ASYNC_TASK_INFO;
@@ -143,8 +129,8 @@ public class WebSQLCancellationTest extends CloudbeaverDBTest {
         }
 
         WebSQLProcessor processor = Mockito.spy(WebServiceBindingSQL.getSQLProcessor(webConnectionInfo));
-        WebSQLContextInfo firstContext = mockSqlContext(processor, firstJdbcContext, new CountDownLatch(0));
-        WebSQLContextInfo secondContext = mockSqlContext(processor, secondJdbcContext, secondContextResolved);
+        WebSQLContextInfo firstContext = createSqlContext(processor, firstJdbcContext, new CountDownLatch(0));
+        WebSQLContextInfo secondContext = createSqlContext(processor, secondJdbcContext, secondContextResolved);
         var first = WebSQLUtils.createAsyncTaskExecuteSqlQuery(webSession, firstContext, "SELECT 1", null, null, null, false, false);
         try {
             Assertions.assertTrue(cleanupStarted.await(10, TimeUnit.SECONDS));
@@ -323,7 +309,7 @@ public class WebSQLCancellationTest extends CloudbeaverDBTest {
             });
         }
         WebSQLProcessor processor = Mockito.spy(WebServiceBindingSQL.getSQLProcessor(webConnectionInfo));
-        WebSQLContextInfo context = mockSqlContext(processor, executionContext, new CountDownLatch(0));
+        WebSQLContextInfo context = createSqlContext(processor, executionContext, new CountDownLatch(0));
         var task = WebSQLUtils.createAsyncTaskExecuteSqlQuery(webSession, context, "SELECT 1", null, null, null, false, false);
         try {
             Assertions.assertTrue(entered.await(10, TimeUnit.SECONDS));
@@ -361,13 +347,12 @@ public class WebSQLCancellationTest extends CloudbeaverDBTest {
     }
 
     @NotNull
-    private WebSQLContextInfo mockSqlContext(
+    private WebSQLContextInfo createSqlContext(
         @NotNull WebSQLProcessor processor,
         @NotNull DBCExecutionContext executionContext,
         @NotNull CountDownLatch contextResolved
     ) throws Exception {
-        WebSQLContextInfo context = Mockito.mock(WebSQLContextInfo.class);
-        Mockito.when(context.getProcessor()).thenReturn(processor);
+        WebSQLContextInfo context = processor.createContext(null, null, globalProject.getId());
         Mockito.doAnswer(invocation -> {
             try (var dbUtils = Mockito.mockStatic(
                 DBUtils.class,
