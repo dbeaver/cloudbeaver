@@ -182,14 +182,14 @@ export class NavTreeResource extends CachedMapResource<string, string[], Record<
   async refreshTreeWithDeferredInvalidation(navNodeId: string): Promise<void> {
     await this.refreshTree(navNodeId, true);
 
-    const pendingReads = this.scheduler.activeList.flatMap(key => {
+    const pending = this.scheduler.activeList.flatMap(key => {
       const nodeIds = ResourceKeyUtils.toArray(this.aliases.transformToKey(key));
-      const isInSubtree = nodeIds.some(nodeId => nodeId === navNodeId || this.navNodeInfoResource.getParents(nodeId).includes(navNodeId));
+      const matches = nodeIds.some(nodeId => nodeId === navNodeId || this.navNodeInfoResource.getParents(nodeId).includes(navNodeId));
 
-      return isInSubtree ? [this.scheduler.waitRelease(key)] : [];
+      return matches ? [this.scheduler.waitRelease(key)] : [];
     });
 
-    await Promise.all(pendingReads);
+    await Promise.all(pending);
 
     this.markTreeOutdated(navNodeId);
   }
