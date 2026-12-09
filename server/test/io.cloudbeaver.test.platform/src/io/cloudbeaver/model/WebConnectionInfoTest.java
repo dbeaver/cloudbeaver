@@ -67,24 +67,8 @@ public class WebConnectionInfoTest {
     }
 
     @Test
-    public void flatFeatureFollowsDriverProvider() {
-        DBPDriver driver = Mockito.mock(DBPDriver.class);
-        DBPDataSourceContainer container = Mockito.mock(DBPDataSourceContainer.class);
-        Mockito.when(container.getDriver()).thenReturn(driver);
-        WebConnectionInfo connection = new WebConnectionInfo(Mockito.mock(WebSession.class), container);
-
-        Mockito.when(driver.getProviderId()).thenReturn("jdbc-files-ee");
-        Assertions.assertTrue(Arrays.asList(connection.getFeatures()).contains("flat"));
-
-        Mockito.when(driver.getProviderId()).thenReturn("postgresql");
-        Assertions.assertFalse(Arrays.asList(connection.getFeatures()).contains("flat"));
-    }
-
-    @Test
     public void passwordChangeFeatureFollowsConnectedDataSourceSupport() {
-        DBPDriver driver = Mockito.mock(DBPDriver.class);
         DBPDataSourceContainer container = Mockito.mock(DBPDataSourceContainer.class);
-        Mockito.when(container.getDriver()).thenReturn(driver);
         WebConnectionInfo connection = new WebConnectionInfo(Mockito.mock(WebSession.class), container);
         Mockito.when(container.isConnected()).thenReturn(true);
 

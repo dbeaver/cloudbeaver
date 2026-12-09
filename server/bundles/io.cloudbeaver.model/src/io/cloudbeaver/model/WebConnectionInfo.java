@@ -39,6 +39,7 @@ import org.jkiss.dbeaver.model.admin.sessions.DBAServerSessionManager;
 import org.jkiss.dbeaver.model.app.DBPProject;
 import org.jkiss.dbeaver.model.connection.DBPAuthModelDescriptor;
 import org.jkiss.dbeaver.model.connection.DBPConnectionConfiguration;
+import org.jkiss.dbeaver.model.connection.DBPDriver;
 import org.jkiss.dbeaver.model.connection.DBPDriverConfigurationType;
 import org.jkiss.dbeaver.model.impl.auth.AuthModelDatabaseNative;
 import org.jkiss.dbeaver.model.meta.Property;
@@ -290,7 +291,8 @@ public class WebConnectionInfo {
         if (dataSourceContainer.isTemporary()) {
             features.add(FEATURE_TEMPORARY);
         }
-        if (FLAT_FILE_PROVIDER_ID.equals(dataSourceContainer.getDriver().getProviderId())) {
+        DBPDriver driver = dataSourceContainer.getDriver();
+        if (driver != null && FLAT_FILE_PROVIDER_ID.equals(driver.getProviderId())) {
             features.add(FEATURE_FLAT);
         }
         if (dataSourceContainer.isConnectionReadOnly()) {
