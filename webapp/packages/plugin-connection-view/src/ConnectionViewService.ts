@@ -41,7 +41,7 @@ export class ConnectionViewService {
 
     if (connection.nodePath && connection.connected) {
       if (connection.features.includes(EConnectionFeature.flat)) {
-        await this.navNodeManagerService.refreshTree(connection.nodePath);
+        await this.navNodeManagerService.refreshTreeAfterPendingReads(connection.nodePath);
       } else {
         await this.navNodeManagerService.refreshNode(connection.nodePath);
       }
