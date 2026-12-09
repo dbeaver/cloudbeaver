@@ -30,6 +30,7 @@
     "@cloudbeaver/core-settings": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
     "@dbeaver/ui-kit": "workspace:^",
+    "effect": "^4.2.0",
     "mobx": "^6",
     "tslib": "^2"
   },

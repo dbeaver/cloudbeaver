@@ -1,20 +1,19 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 
 import { CachedMapResource, isResourceAlias, ResourceKeyUtils, type ResourceKey } from '@cloudbeaver/core-resource';
-import { GraphQLService } from '@cloudbeaver/core-sdk';
-import { injectable } from '@cloudbeaver/core-di';
-import { SessionDataResource } from '@cloudbeaver/core-root';
+import type { GraphQLService } from '@cloudbeaver/core-sdk';
+import type { SessionDataResource } from '@cloudbeaver/core-root';
 
-import { DBDriverResource, type DriverPropertyInfo } from './DBDriverResource.js';
+import type { DBDriverResource, DriverPropertyInfo } from './DBDriverResource.js';
 
-@injectable(() => [GraphQLService, DBDriverResource, SessionDataResource])
 export class DBDriverExpertSettingsResource extends CachedMapResource<string, DriverPropertyInfo[]> {
+  readonly releaseListeners: () => void;
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly dbDriverResource: DBDriverResource,
@@ -22,9 +21,15 @@ export class DBDriverExpertSettingsResource extends CachedMapResource<string, Dr
   ) {
     super();
 
-    this.sessionDataResource.outdateResource(this);
-    this.sync(this.dbDriverResource);
-    this.dbDriverResource.onItemDelete.addHandler(this.delete.bind(this));
+    const stopOutdate = this.sessionDataResource.subscribeOutdate(this);
+    const stopSync = this.sync(this.dbDriverResource);
+    const onDeleted = this.delete.bind(this);
+    this.dbDriverResource.onItemDelete.addHandler(onDeleted);
+    this.releaseListeners = () => {
+      this.dbDriverResource.onItemDelete.removeHandler(onDeleted);
+      stopSync();
+      stopOutdate();
+    };
   }
 
   protected async loader(originalKey: ResourceKey<string>): Promise<Map<string, DriverPropertyInfo[]>> {

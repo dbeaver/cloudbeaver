@@ -6,14 +6,13 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { DATA_CONTEXT_NAV_NODE, isProjectNode } from '@cloudbeaver/core-navigation-tree';
-import { ActionService, MenuService } from '@cloudbeaver/core-view';
+import type { ActionService, MenuService } from '@cloudbeaver/core-view';
 
 import { ACTION_PROJECT_INFO } from './actions/ACTION_PROJECT_INFO.js';
-import { ProjectInfoFormService } from './ProjectInfoForm/ProjectInfoFormService.js';
+import type { ProjectInfoFormService } from './ProjectInfoForm/ProjectInfoFormService.js';
 
-@injectable(() => [ActionService, MenuService, ProjectInfoFormService])
 export class ProjectInfoBootstrap extends Bootstrap {
   constructor(
     private readonly actionService: ActionService,

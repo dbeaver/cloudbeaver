@@ -6,11 +6,11 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
-import { type ISessionEvent, type SessionEventId, SessionEventSource, SessionEventTopic, TopicEventHandler } from '@cloudbeaver/core-root';
+import { Context, Effect, Layer } from 'effect';
+
+import { type ISessionEvent, type SessionEventId, SessionEvents, type SessionEventSource, SessionEventTopic, TopicEventHandler } from '@cloudbeaver/core-root';
 import type { WsNavigatorMetadataChangedEvent } from '@cloudbeaver/core-sdk';
 
-@injectable(() => [SessionEventSource])
 export class NavMetadataEventHandler extends TopicEventHandler<WsNavigatorMetadataChangedEvent, ISessionEvent, SessionEventId, SessionEventTopic> {
   constructor(sessionEventSource: SessionEventSource) {
     super(SessionEventTopic.CbNavigatorMetadata, sessionEventSource);
@@ -19,4 +19,18 @@ export class NavMetadataEventHandler extends TopicEventHandler<WsNavigatorMetada
   protected map(event: WsNavigatorMetadataChangedEvent): WsNavigatorMetadataChangedEvent {
     return event;
   }
+}
+
+export class NavMetadataEvents extends Context.Service<NavMetadataEvents, NavMetadataEventHandler>()('@cloudbeaver/core-navigation-tree/NavMetadataEvents') {
+  static readonly layer = Layer.effect(
+    NavMetadataEvents,
+    Effect.gen(function* makeNavMetadataEvents() {
+      const source = yield* SessionEvents;
+
+      return yield* Effect.acquireRelease(
+        Effect.sync(() => new NavMetadataEventHandler(source)),
+        handler => Effect.sync(() => source.onInit.removeNext(handler.onInit)),
+      );
+    }),
+  );
 }

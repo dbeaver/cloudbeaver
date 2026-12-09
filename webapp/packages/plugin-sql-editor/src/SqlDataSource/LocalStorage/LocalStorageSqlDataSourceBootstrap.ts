@@ -5,20 +5,20 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import { action, makeObservable, observable } from 'mobx';
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { StorageService } from '@cloudbeaver/core-storage';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import { AppStorage, type StorageService } from '@cloudbeaver/core-storage';
 
 import { createSqlDataSourceHistoryInitialState } from '../SqlDataSourceHistory/createSqlDataSourceHistoryInitialState.js';
 import { validateSqlDataSourceHistoryState } from '../SqlDataSourceHistory/validateSqlDataSourceHistoryState.js';
-import { type ISqlDataSourceOptions, SqlDataSourceService } from '../SqlDataSourceService.js';
+import { type ISqlDataSourceOptions, SqlDataSources, type SqlDataSourceService } from '../SqlDataSourceService.js';
 import type { ILocalStorageSqlDataSourceState } from './ILocalStorageSqlDataSourceState.js';
 import { LocalStorageSqlDataSource } from './LocalStorageSqlDataSource.js';
 
 const localStorageKey = 'local-storage-sql-data-source';
 
-@injectable(() => [SqlDataSourceService, StorageService])
 export class LocalStorageSqlDataSourceBootstrap extends Bootstrap {
   private readonly dataSourceStateState = new Map<string, ILocalStorageSqlDataSourceState>();
 
@@ -103,4 +103,18 @@ export class LocalStorageSqlDataSourceBootstrap extends Bootstrap {
   private deleteState(editorId: string): void {
     this.dataSourceStateState.delete(editorId);
   }
+}
+
+export class LocalSqlDataSourceStartup extends Context.Service<LocalSqlDataSourceStartup, Effect.Effect<LocalStorageSqlDataSourceBootstrap>>()(
+  '@cloudbeaver/plugin-sql-editor/LocalSqlDataSourceStartup',
+) {
+  static readonly layer = Layer.effect(
+    LocalSqlDataSourceStartup,
+    Effect.gen(function* makeLocalSqlDataSourceStartup() {
+      const dataSources = yield* SqlDataSources;
+      const storage = yield* AppStorage;
+
+      return yield* Effect.cached(Effect.map(storage.service, service => new LocalStorageSqlDataSourceBootstrap(dataSources, service)));
+    }),
+  );
 }

@@ -43,6 +43,7 @@
     "@dbeaver/ui-kit": "workspace:*",
     "@lezer/common": "^1",
     "@lezer/highlight": "^1",
+    "effect": "^4.2.0",
     "mobx": "^6",
     "mobx-react-lite": "^4",
     "react": "^19",

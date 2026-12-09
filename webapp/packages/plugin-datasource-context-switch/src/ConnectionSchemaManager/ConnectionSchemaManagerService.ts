@@ -9,9 +9,9 @@ import { action, computed, makeObservable, observable, runInAction } from 'mobx'
 
 import {
   type Connection,
-  ConnectionInfoResource,
-  ConnectionsManagerService,
-  DBDriverResource,
+  type ConnectionInfoResource,
+  type ConnectionsManagerService,
+  type DBDriverResource,
   type IConnectionInfoParams,
   type IConnectionProvider,
   type IConnectionRequiredProvider,
@@ -35,8 +35,7 @@ import {
   type ObjectContainer,
   serializeConnectionParam,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
+import type { NotificationService } from '@cloudbeaver/core-events';
 import { ExtensionUtils, type IExtension } from '@cloudbeaver/core-extensions';
 import { type IDataContextActiveNode, type IObjectNavNodeProvider, isObjectNavNodeProvider } from '@cloudbeaver/core-navigation-tree';
 import {
@@ -49,7 +48,7 @@ import {
 } from '@cloudbeaver/core-projects';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import type { ILoadableState } from '@cloudbeaver/core-utils';
-import { type ITab, NavigationTabsService } from '@cloudbeaver/plugin-navigation-tabs';
+import type { ITab, NavigationTabsService } from '@cloudbeaver/plugin-navigation-tabs';
 
 export interface IConnectionInfo {
   name?: string;
@@ -74,7 +73,6 @@ interface IActiveItem<T> {
   changeSchemaId?: IObjectSchemaSetter<T>;
 }
 
-@injectable(() => [NavigationTabsService, ConnectionInfoResource, ConnectionsManagerService, DBDriverResource, NotificationService])
 export class ConnectionSchemaManagerService {
   get activeNavNode(): IDataContextActiveNode | null | undefined {
     if (!this.activeItem?.getCurrentNavNode) {

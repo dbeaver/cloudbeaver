@@ -29,6 +29,7 @@
     "@cloudbeaver/core-settings": "workspace:*",
     "@cloudbeaver/core-storage": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
+    "effect": "^4.2.0",
     "mobx": "^6",
     "tslib": "^2"
   },

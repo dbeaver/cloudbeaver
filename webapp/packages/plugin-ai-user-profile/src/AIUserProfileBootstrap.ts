@@ -5,20 +5,19 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { AppAuthService } from '@cloudbeaver/core-authentication';
+import type { AppAuthService } from '@cloudbeaver/core-authentication';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CachedMapAllKey, getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
-import { FEATURE_AI_ID, ServerConfigResource } from '@cloudbeaver/core-root';
-import { AIProfilesResource } from '@cloudbeaver/plugin-ai-profiles';
-import { UserProfileTabsService } from '@cloudbeaver/plugin-user-profile';
+import { FEATURE_AI_ID, type ServerConfigResource } from '@cloudbeaver/core-root';
+import type { AIProfilesResource } from '@cloudbeaver/plugin-ai-profiles';
+import type { UserProfileTabsService } from '@cloudbeaver/plugin-user-profile';
 
 import { AI_PROFILES_TAB_ID } from './AI_PROFILES_TAB_ID.js';
-import { AIProfilesSettingsService } from './AIProfilesSettingsService.js';
+import type { AIProfilesSettingsService } from './AIProfilesSettingsService.js';
 
 const AIProfilesPanel = importLazyComponent(() => import('./components/AIProfilesPanel.js').then(module => module.AIProfilesPanel));
 
-@injectable(() => [UserProfileTabsService, AppAuthService, ServerConfigResource, AIProfilesResource, AIProfilesSettingsService])
 export class AIUserProfileBootstrap extends Bootstrap {
   constructor(
     private readonly userProfileTabsService: UserProfileTabsService,

@@ -6,9 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 import { RenameDialog } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import { type CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import type { NotificationService } from '@cloudbeaver/core-events';
 import {
   DATA_CONTEXT_NAV_NODE,
   ENodeFeature,
@@ -17,22 +17,22 @@ import {
   type INodeActions,
   isConnectionFolder,
   type NavNode,
-  NavNodeInfoResource,
-  NavNodeManagerService,
-  NavTreeResource,
-  NavTreeSettingsService,
+  type NavNodeInfoResource,
+  type NavNodeManagerService,
+  type NavTreeResource,
+  type NavTreeSettingsService,
   NodeManagerUtils,
 } from '@cloudbeaver/core-navigation-tree';
-import { ConnectionInfoResource, DATA_CONTEXT_CONNECTION, EConnectionFeature, isConnectionNode } from '@cloudbeaver/core-connections';
+import { type ConnectionInfoResource, DATA_CONTEXT_CONNECTION, EConnectionFeature, isConnectionNode } from '@cloudbeaver/core-connections';
 import {
   ACTION_DELETE,
   ACTION_OPEN,
   ACTION_REFRESH,
   ACTION_RENAME,
-  ActionService,
+  type ActionService,
   menuExtractItems,
   MenuSeparatorItem,
-  MenuService,
+  type MenuService,
 } from '@cloudbeaver/core-view';
 
 import { DATA_CONTEXT_NAV_NODE_ACTIONS } from '../NavigationTree/ElementsTree/NavigationTreeNode/TreeNodeMenu/DATA_CONTEXT_NAV_NODE_ACTIONS.js';
@@ -45,17 +45,6 @@ export interface INodeMenuData {
   actions?: INodeActions;
 }
 
-@injectable(() => [
-  NavNodeManagerService,
-  NotificationService,
-  CommonDialogService,
-  NavTreeResource,
-  ActionService,
-  MenuService,
-  NavNodeInfoResource,
-  NavTreeSettingsService,
-  ConnectionInfoResource,
-])
 export class NavNodeContextMenuService extends Bootstrap {
   constructor(
     private readonly navNodeManagerService: NavNodeManagerService,

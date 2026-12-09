@@ -5,12 +5,13 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import React from 'react';
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 
-import { DataPresentationService, DataPresentationType } from '../../DataPresentationService.js';
-import { DataValuePanelService } from './DataValuePanelService.js';
+import { DataPresentations, type DataPresentationService, DataPresentationType } from '../../DataPresentationService.js';
+import { DataValuePanel, type DataValuePanelService } from './DataValuePanelService.js';
 import { IDatabaseDataResultAction } from '../../DatabaseDataModel/Actions/IDatabaseDataResultAction.js';
 
 export const ValuePanel = React.lazy(async () => {
@@ -18,7 +19,6 @@ export const ValuePanel = React.lazy(async () => {
   return { default: ValuePanel };
 });
 
-@injectable(() => [DataPresentationService, DataValuePanelService])
 export class DataValuePanelBootstrap extends Bootstrap {
   constructor(
     private readonly dataPresentationService: DataPresentationService,
@@ -45,4 +45,18 @@ export class DataValuePanelBootstrap extends Bootstrap {
       getPresentationComponent: () => ValuePanel,
     });
   }
+}
+
+export class DataValuePanelStartup extends Context.Service<DataValuePanelStartup, DataValuePanelBootstrap>()(
+  '@cloudbeaver/plugin-data-viewer/DataValuePanelStartup',
+) {
+  static readonly layer = Layer.effect(
+    DataValuePanelStartup,
+    Effect.gen(function* makeDataValuePanelStartup() {
+      const presentations = yield* DataPresentations;
+      const panel = yield* DataValuePanel;
+
+      return new DataValuePanelBootstrap(presentations, panel);
+    }),
+  );
 }

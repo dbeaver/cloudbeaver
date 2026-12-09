@@ -8,16 +8,15 @@
 
 import { runInAction, toJS } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
-import { ProjectsService } from '@cloudbeaver/core-projects';
+import type { ProjectsService } from '@cloudbeaver/core-projects';
 import { CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { type DatabaseConnectionPreferencesInfoFragment, GraphQLService } from '@cloudbeaver/core-sdk';
+import type { DatabaseConnectionPreferencesInfoFragment, GraphQLService } from '@cloudbeaver/core-sdk';
 import { schemaValidationError } from '@cloudbeaver/core-utils';
 import {
   CONNECTION_INFO_PARAM_SCHEMA,
   ConnectionInfoActiveProjectKey,
   ConnectionInfoProjectKey,
-  ConnectionInfoResource,
+  type ConnectionInfoResource,
   createConnectionParam,
   isConnectionInfoParamEqual,
   parseConnectionKey,
@@ -26,8 +25,9 @@ import {
 
 export type ConnectionPreferencesInfo = DatabaseConnectionPreferencesInfoFragment;
 
-@injectable(() => [ProjectsService, GraphQLService, ConnectionInfoResource])
 export class ConnectionPreferencesInfoResource extends CachedMapResource<IConnectionInfoParams, ConnectionPreferencesInfo> {
+  private readonly onConnectionDeleted = this.delete.bind(this);
+
   constructor(
     private readonly projectsService: ProjectsService,
     private readonly graphQLService: GraphQLService,
@@ -41,8 +41,15 @@ export class ConnectionPreferencesInfoResource extends CachedMapResource<IConnec
       resourceKeyList(this.keys.filter(key => projectsService.activeProjects.some(({ id }) => id === key.projectId))),
     );
 
-    this.sync(this.connectionInfoResource);
-    this.connectionInfoResource.onItemDelete.addHandler(this.delete.bind(this));
+    this.stopSync = this.sync(this.connectionInfoResource);
+    this.connectionInfoResource.onItemDelete.addHandler(this.onConnectionDeleted);
+  }
+
+  private readonly stopSync: () => void;
+
+  releaseListeners(): void {
+    this.connectionInfoResource.onItemDelete.removeHandler(this.onConnectionDeleted);
+    this.stopSync();
   }
 
   protected async loader(

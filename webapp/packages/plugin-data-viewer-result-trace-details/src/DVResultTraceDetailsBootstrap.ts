@@ -6,15 +6,14 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { ResultDataFormat } from '@cloudbeaver/core-sdk';
-import { DataPresentationService, DataPresentationType, isResultSetDataSource, ResultSetDataSource } from '@cloudbeaver/plugin-data-viewer';
+import { type DataPresentationService, DataPresentationType, isResultSetDataSource, type ResultSetDataSource } from '@cloudbeaver/plugin-data-viewer';
 
 const DVResultTraceDetailsPresentation = importLazyComponent(() =>
   import('./DVResultTraceDetailsPresentation.js').then(module => module.DVResultTraceDetailsPresentation),
 );
 
-@injectable(() => [DataPresentationService])
 export class DVResultTraceDetailsBootstrap extends Bootstrap {
   constructor(private readonly dataPresentationService: DataPresentationService) {
     super();

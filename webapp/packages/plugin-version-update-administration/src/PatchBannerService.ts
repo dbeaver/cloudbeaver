@@ -7,11 +7,9 @@
  */
 import { action, computed, makeObservable } from 'mobx';
 
-import { UserConfigurationStorage, UserDataService } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
-import { VersionUpdateService } from '@cloudbeaver/core-version-update';
+import type { UserConfigurationStorage, UserDataService } from '@cloudbeaver/core-authentication';
+import type { VersionUpdateService } from '@cloudbeaver/core-version-update';
 
-@injectable(() => [UserDataService, UserConfigurationStorage, VersionUpdateService])
 export class PatchBannerService {
   private get settings() {
     return this.userDataService.withStorage(this.userConfigurationStorage).getUserData(

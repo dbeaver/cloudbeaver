@@ -25,6 +25,7 @@
     "@cloudbeaver/core-di": "workspace:*",
     "@cloudbeaver/core-localization": "workspace:*",
     "@cloudbeaver/core-version": "workspace:*",
+    "effect": "^4.2.0",
     "mobx": "^6",
     "react": "^19",
     "tslib": "^2"

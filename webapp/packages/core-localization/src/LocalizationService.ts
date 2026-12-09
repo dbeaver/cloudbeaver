@@ -5,9 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import { computed, type IReactionDisposer, makeObservable, observable, reaction } from 'mobx';
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
 
 import { DEFAULT_LOCALE } from './DEFAULT_LOCALE.js';
@@ -15,7 +16,6 @@ import type { ILocale } from './ILocale.js';
 import type { ILocaleProvider } from './ILocaleProvider.js';
 import type { TLocalizationToken } from './TLocalizationToken.js';
 
-@injectable()
 export class LocalizationService extends Bootstrap {
   get currentLanguage(): string {
     const lang = this.language;
@@ -189,9 +189,8 @@ export class LocalizationService extends Bootstrap {
   }
 
   override dispose(): void {
-    if (this.reactionDisposer) {
-      this.reactionDisposer();
-    }
+    this.reactionDisposer?.();
+    this.reactionDisposer = null;
   }
 
   async changeLocale(key: string): Promise<void> {
@@ -268,4 +267,14 @@ export class LocalizationService extends Bootstrap {
 
     this.localeMap.set(localeKey, locale);
   }
+}
+
+export class Localization extends Context.Service<Localization, LocalizationService>()('@cloudbeaver/core-localization/Localization') {
+  static readonly layer = Layer.effect(
+    Localization,
+    Effect.acquireRelease(
+      Effect.sync(() => new LocalizationService()),
+      service => Effect.sync(() => service.dispose()),
+    ),
+  );
 }

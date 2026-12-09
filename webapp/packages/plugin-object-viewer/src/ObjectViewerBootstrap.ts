@@ -5,13 +5,12 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 
-import { ObjectPropertiesPageService } from './ObjectPropertiesPage/ObjectPropertiesPageService.js';
-import { ObjectPropertyTableFooterService } from './ObjectPropertiesPage/ObjectPropertyTable/ObjectPropertyTableFooterService.js';
-import { ObjectViewerTabService } from './ObjectViewerTabService.js';
+import type { ObjectPropertiesPageService } from './ObjectPropertiesPage/ObjectPropertiesPageService.js';
+import type { ObjectPropertyTableFooterService } from './ObjectPropertiesPage/ObjectPropertyTable/ObjectPropertyTableFooterService.js';
+import type { ObjectViewerTabService } from './ObjectViewerTabService.js';
 
-@injectable(() => [ObjectViewerTabService, ObjectPropertiesPageService, ObjectPropertyTableFooterService])
 export class ObjectViewerBootstrap extends Bootstrap {
   constructor(
     private readonly objectViewerTabService: ObjectViewerTabService,

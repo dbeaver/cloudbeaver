@@ -9,15 +9,13 @@
 import { type DataTypeLogicalOperation, ResultDataFormat, type SqlResultColumn, type SqlResultRowMetaData } from '@cloudbeaver/core-sdk';
 import { isResultSetContentValue, type IResultSetContentValue } from '@dbeaver/result-set-api';
 
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
+import type { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import type { IDatabaseResultSet } from '../../IDatabaseResultSet.js';
 import type { IResultSetValue } from './ResultSetFormatAction.js';
 import { GridDataResultAction } from '../Grid/GridDataResultAction.js';
-import { injectable } from '@cloudbeaver/core-di';
-import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
+import type { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 import type { IGridColumnKey, IGridDataKey, IGridRowKey } from '../Grid/IGridDataKey.js';
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult])
 export class ResultSetDataAction extends GridDataResultAction<
   SqlResultColumn,
   SqlResultRowMetaData,

@@ -89,6 +89,7 @@ export interface IDatabaseDataSource<TOptions = unknown, TResult extends IDataba
   readonly error: Error | null;
   readonly canCancel: boolean;
   readonly cancelled: boolean;
+  /** @deprecated Pass explicit dependencies to data sources and result actions. */
   readonly serviceProvider: IServiceProvider;
   readonly onOperation: IExecutor<IDatabaseDataSourceOperationEvent>;
   readonly onResultsUpdate: ISyncExecutor<TResult[]>;

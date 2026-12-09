@@ -39,6 +39,7 @@
     "@cloudbeaver/plugin-connections": "workspace:*",
     "@cloudbeaver/plugin-network-handlers": "workspace:*",
     "@dbeaver/js-helpers": "workspace:*",
+    "effect": "^4.2.0",
     "mobx": "^6",
     "mobx-react-lite": "^4",
     "react": "^19",

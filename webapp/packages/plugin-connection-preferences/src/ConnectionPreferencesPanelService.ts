@@ -8,26 +8,23 @@
 
 import { action, makeObservable, observable } from 'mobx';
 
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
-import { FormMode, OptionsPanelService } from '@cloudbeaver/core-ui';
+import { FormMode, type OptionsPanelService } from '@cloudbeaver/core-ui';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import type { IConnectionInfoParams } from '@cloudbeaver/core-connections';
 
-import { ConnectionPreferencesFormState } from './ConnectionPreferencesForm/ConnectionPreferencesFormState.js';
-import { ConnectionPreferencesFormService } from './ConnectionPreferencesForm/ConnectionPreferencesFormService.js';
+import type { ConnectionPreferencesFormState } from './ConnectionPreferencesForm/ConnectionPreferencesFormState.js';
+import type { IConnectionPreferencesFormState } from './ConnectionPreferencesForm/IConnectionPreferencesFormState.js';
 
 const ConnectionPreferencesPanel = importLazyComponent(() => import('./ConnectionPreferencesPanel.js').then(m => m.ConnectionPreferencesPanel));
 
 const formGetter = () => ConnectionPreferencesPanel;
 
-@injectable(() => [OptionsPanelService, IServiceProvider, ConnectionPreferencesFormService])
 export class ConnectionPreferencesPanelService {
   formState: ConnectionPreferencesFormState | null;
 
   constructor(
     private readonly optionsPanelService: OptionsPanelService,
-    private readonly serviceProvider: IServiceProvider,
-    private readonly connectionPreferencesFormService: ConnectionPreferencesFormService,
+    private readonly createFormState: (config: IConnectionPreferencesFormState) => ConnectionPreferencesFormState,
   ) {
     this.formState = null;
 
@@ -43,7 +40,7 @@ export class ConnectionPreferencesPanelService {
 
     if (opened) {
       this.formState?.dispose();
-      this.formState = new ConnectionPreferencesFormState(this.serviceProvider, this.connectionPreferencesFormService, {
+      this.formState = this.createFormState({
         projectId: connectionKey.projectId,
         connectionId: connectionKey.connectionId,
       }).setMode(FormMode.Edit);
@@ -57,5 +54,11 @@ export class ConnectionPreferencesPanelService {
 
     this.formState?.dispose();
     this.formState = null;
+  }
+
+  async release(): Promise<void> {
+    const form = this.formState;
+    this.formState = null;
+    await form?.dispose();
   }
 }

@@ -21,7 +21,7 @@ import {
   isConnectionNode,
 } from '@cloudbeaver/core-connections';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
@@ -66,25 +66,11 @@ import { FolderDialog } from '@cloudbeaver/plugin-projects';
 
 import { ACTION_TREE_CREATE_FOLDER } from '../Actions/ACTION_TREE_CREATE_FOLDER.js';
 
-@injectable(() => [
-  LocalizationService,
-  UserInfoResource,
-  NavTreeResource,
-  ActionService,
-  MenuService,
-  ConnectionInfoResource,
-  NavNodeManagerService,
-  ConnectionFolderResource,
-  CommonDialogService,
-  NotificationService,
-  NavNodeInfoResource,
-  ProjectInfoResource,
-  ProjectsNavNodeService,
-  NavigationTreeService,
-  TreeSelectionService,
-  NodeDeletionService,
-])
 export class ConnectionFoldersBootstrap extends Bootstrap {
+  private readonly onNodeChanged = this.syncWithNavTree.bind(this);
+  private readonly onMove = this.moveConnectionToFolder.bind(this);
+  private releaseDeletion?: () => void;
+
   constructor(
     private readonly localizationService: LocalizationService,
     private readonly userInfoResource: UserInfoResource,
@@ -106,10 +92,17 @@ export class ConnectionFoldersBootstrap extends Bootstrap {
     super();
   }
 
+  releaseListeners(): void {
+    this.navNodeInfoResource.onItemUpdate.removeHandler(this.onNodeChanged);
+    this.navNodeInfoResource.onItemDelete.removeHandler(this.onNodeChanged);
+    this.navNodeManagerService.onMove.removeHandler(this.onMove);
+    this.releaseDeletion?.();
+  }
+
   override register(): void {
-    this.navNodeInfoResource.onItemUpdate.addHandler(this.syncWithNavTree.bind(this));
-    this.navNodeInfoResource.onItemDelete.addHandler(this.syncWithNavTree.bind(this));
-    this.navNodeManagerService.onMove.addHandler(this.moveConnectionToFolder.bind(this));
+    this.navNodeInfoResource.onItemUpdate.addHandler(this.onNodeChanged);
+    this.navNodeInfoResource.onItemDelete.addHandler(this.onNodeChanged);
+    this.navNodeManagerService.onMove.addHandler(this.onMove);
 
     this.actionService.addHandler({
       id: 'connection-folder-delete',
@@ -122,7 +115,7 @@ export class ConnectionFoldersBootstrap extends Bootstrap {
       handler: context => this.nodeDeletionService.deleteSelection(context),
     });
 
-    this.nodeDeletionService.prepareDeletion.addHandler(async (nodes, contexts) => {
+    const prepareDeletion: Parameters<NodeDeletionService['prepareDeletion']['addHandler']>[0] = async (nodes, contexts) => {
       const plan = contexts.getContext(nodeDeletionPlanContext);
 
       for (const node of nodes.filter(node => this.isFolder(node))) {
@@ -151,7 +144,9 @@ export class ConnectionFoldersBootstrap extends Bootstrap {
           },
         });
       }
-    });
+    };
+    this.nodeDeletionService.prepareDeletion.addHandler(prepareDeletion);
+    this.releaseDeletion = () => this.nodeDeletionService.prepareDeletion.removeHandler(prepareDeletion);
 
     this.actionService.addHandler({
       id: 'tree-tools-menu-folders-handler',

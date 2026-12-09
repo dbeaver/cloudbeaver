@@ -6,14 +6,24 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
-import { LocaleService } from './LocaleService.js';
-import { ScriptExportService } from './ScriptExportService.js';
+import { Layer } from 'effect';
+
+import { App, Bootstrap, factory, ModuleRegistry } from '@cloudbeaver/core-di';
+import { CommonDialogs } from '@cloudbeaver/core-dialogs';
+import { Localization } from '@cloudbeaver/core-localization';
+
+import { ScriptExportLocale } from './LocaleService.js';
+import { ScriptExportService, ScriptExports } from './ScriptExportService.js';
+
+export const scriptExportsLayer = ScriptExports.layer.pipe(Layer.provide(CommonDialogs.layer));
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-script-export',
+  effectLayer: Layer.merge(scriptExportsLayer, ScriptExportLocale.layer.pipe(Layer.provide(Localization.layer))),
 
   configure: serviceCollection => {
-    serviceCollection.addSingleton(Bootstrap, LocaleService).addSingleton(ScriptExportService);
+    serviceCollection
+      .addSingleton(Bootstrap, factory(app => app.getEffectRuntime().runSync(app.getEffectService(ScriptExportLocale)), App))
+      .addSingleton(ScriptExportService, factory(app => app.getEffectService(ScriptExports), App));
   },
 });

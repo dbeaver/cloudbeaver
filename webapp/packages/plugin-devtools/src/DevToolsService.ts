@@ -8,9 +8,8 @@
 /// <reference types="vite/client" />
 import { makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
-import { ServerConfigResource } from '@cloudbeaver/core-root';
-import { StorageService } from '@cloudbeaver/core-storage';
+import type { ServerConfigResource } from '@cloudbeaver/core-root';
+import type { StorageService } from '@cloudbeaver/core-storage';
 
 interface IDevToolsSettings {
   enabled: boolean;
@@ -21,8 +20,9 @@ interface IDevToolsSettings {
 
 const DEVTOOLS = 'devtools';
 
-@injectable(() => [ServerConfigResource, StorageService])
 export class DevToolsService {
+  private readonly onConfigUpdated = this.syncSettingsOverride.bind(this);
+
   get isEnabled(): boolean {
     return this.settings.enabled;
   }
@@ -60,7 +60,11 @@ export class DevToolsService {
     });
 
     this.storageService.registerSettings(DEVTOOLS, this.settings, getDefaultDevToolsSettings);
-    this.serverConfigResource.onDataUpdate.addHandler(this.syncSettingsOverride.bind(this));
+    this.serverConfigResource.onDataUpdate.addHandler(this.onConfigUpdated);
+  }
+
+  releaseListeners(): void {
+    this.serverConfigResource.onDataUpdate.removeHandler(this.onConfigUpdated);
   }
 
   switch() {

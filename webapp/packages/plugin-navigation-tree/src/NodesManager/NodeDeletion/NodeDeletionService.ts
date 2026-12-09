@@ -5,17 +5,17 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import { action, computed, makeObservable, observable, runInAction } from 'mobx';
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { injectable } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { CommonDialogs, type CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import { Notifications, type NotificationService } from '@cloudbeaver/core-events';
 import { Executor, ExecutorInterrupter } from '@cloudbeaver/core-executor';
-import { LocalizationService } from '@cloudbeaver/core-localization';
-import { DATA_CONTEXT_NAV_NODE, type NavNode, NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
-import { ProjectInfoResource } from '@cloudbeaver/core-projects';
+import { Localization, type LocalizationService } from '@cloudbeaver/core-localization';
+import { DATA_CONTEXT_NAV_NODE, type NavNode, NavNodeCatalog, type NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
+import { ProjectCatalog, type ProjectInfoResource } from '@cloudbeaver/core-projects';
 
 import { DATA_CONTEXT_ELEMENTS_TREE } from '../../NavigationTree/ElementsTree/DATA_CONTEXT_ELEMENTS_TREE.js';
 import type { INodeDeletionItem, INodeDeletionDialogItem, INodeDeletionOperation, INodeDeletionResult } from './NodeDeletionPlan.js';
@@ -23,7 +23,23 @@ import { nodeDeletionPlanContext } from './nodeDeletionPlanContext.js';
 
 const NodeDeletionDialog = importLazyComponent(() => import('./NodeDeletionDialog.js').then(m => m.NodeDeletionDialog));
 
-@injectable(() => [CommonDialogService, NotificationService, LocalizationService, NavNodeInfoResource, ProjectInfoResource])
+export class NodeDeletion extends Context.Service<NodeDeletion, Effect.Effect<NodeDeletionService>>()('@cloudbeaver/plugin-navigation-tree/NodeDeletion') {
+  static readonly layer = Layer.effect(
+    NodeDeletion,
+    Effect.gen(function* makeNodeDeletion() {
+      const dialogs = yield* CommonDialogs;
+      const notifications = yield* Notifications;
+      const localization = yield* Localization;
+      const nodes = yield* NavNodeCatalog;
+      const projects = yield* ProjectCatalog;
+
+      return yield* Effect.cached(
+        Effect.map(notifications.service, service => new NodeDeletionService(dialogs, service, localization, nodes, projects)),
+      );
+    }),
+  );
+}
+
 export class NodeDeletionService {
   readonly prepareDeletion = new Executor<NavNode[]>();
   private deleting = false;

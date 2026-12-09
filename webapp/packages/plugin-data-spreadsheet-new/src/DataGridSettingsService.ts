@@ -5,8 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
-import { ESettingsValueType, SettingsManagerService, SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
+import { ESettingsValueType, type SettingsManagerService, type SettingsProvider, type SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema, schemaExtra } from '@cloudbeaver/core-utils';
 import { DATA_EDITOR_SETTINGS_GROUP } from '@cloudbeaver/plugin-data-viewer';
 import { COMMON_LOCALES } from './commonLocales.js';
@@ -35,7 +34,6 @@ const defaultSettings = schema.object({
 export type DataGridSettingsSchema = typeof defaultSettings;
 export type DataGridSettings = schema.infer<DataGridSettingsSchema>;
 
-@injectable(() => [SettingsProviderService, SettingsManagerService])
 export class DataGridSettingsService {
   get hidden(): boolean {
     return this.settings.getValue('plugin.data-spreadsheet.hidden');

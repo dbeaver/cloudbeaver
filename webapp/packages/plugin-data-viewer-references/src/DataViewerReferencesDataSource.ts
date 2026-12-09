@@ -7,19 +7,18 @@
  */
 
 import type { ConnectionExecutionContextService } from '@cloudbeaver/core-connections';
-import type { IServiceProvider } from '@cloudbeaver/core-di';
 import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
 import { GraphQLService } from '@cloudbeaver/core-sdk';
-import { ContainerDataSource, DatabaseDataFeature, type IDataContainerOptions } from '@cloudbeaver/plugin-data-viewer';
+import { ContainerDataSource, DatabaseDataFeature, type IDataContainerOptions, type ResultSourceActions } from '@cloudbeaver/plugin-data-viewer';
 
 export class DataViewerReferencesDataSource extends ContainerDataSource<IDataContainerOptions> {
   constructor(
-    serviceProvider: IServiceProvider,
+    actions: ResultSourceActions['Service'],
     connectionExecutionContextService: ConnectionExecutionContextService,
     graphQLService: GraphQLService,
     asyncTaskInfoService: AsyncTaskInfoService,
   ) {
-    super(serviceProvider, graphQLService, asyncTaskInfoService, connectionExecutionContextService);
+    super(actions, graphQLService, asyncTaskInfoService, connectionExecutionContextService);
     this.setFeature(DatabaseDataFeature.References);
   }
 }

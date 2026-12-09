@@ -5,10 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import { computed, makeObservable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
-import { ServerConfigResource } from '@cloudbeaver/core-root';
+import { type ServerConfigResource, ServerConfiguration } from '@cloudbeaver/core-root';
 import { GlobalConstants } from '@cloudbeaver/core-utils';
 
 import { compareProductVersions, parseProductVersion } from './productVersion.js';
@@ -20,7 +20,6 @@ export interface IProductVersion {
   backendVersion: string;
 }
 
-@injectable(() => [ServerConfigResource])
 export class VersionService {
   get current(): string {
     return this.getProductVersion(true).frontendVersion;
@@ -62,4 +61,8 @@ export class VersionService {
   compareVersions(v1: string, v2: string): number {
     return compareProductVersions(v1, v2);
   }
+}
+
+export class ProductVersions extends Context.Service<ProductVersions, VersionService>()('@cloudbeaver/core-version/ProductVersions') {
+  static readonly layer = Layer.effect(ProductVersions, Effect.map(ServerConfiguration, config => new VersionService(config)));
 }

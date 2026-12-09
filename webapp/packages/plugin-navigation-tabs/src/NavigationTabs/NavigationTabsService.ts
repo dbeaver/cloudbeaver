@@ -5,16 +5,16 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer, Scope } from 'effect';
 import { action, computed, makeObservable, observable, runInAction } from 'mobx';
 
-import { AdministrationScreenService } from '@cloudbeaver/core-administration';
-import { AppAuthService, UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { AdministrationScreen, type AdministrationScreenService } from '@cloudbeaver/core-administration';
+import { ActiveUser, AppAuthentication, type AppAuthService, type UserInfoResource } from '@cloudbeaver/core-authentication';
+import { Notifications, type NotificationService } from '@cloudbeaver/core-events';
 import { type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
-import { ProjectsService } from '@cloudbeaver/core-projects';
+import { ActiveProjects, type ProjectsService } from '@cloudbeaver/core-projects';
 import { resourceKeyList, type ResourceKeySimple, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { StorageService } from '@cloudbeaver/core-storage';
+import { AppStorage, type StorageService } from '@cloudbeaver/core-storage';
 import { isArraysEqual, MetadataMap, TempMap } from '@cloudbeaver/core-utils';
 import { ACTION_OPEN_IN_TAB, type IActiveView, View } from '@cloudbeaver/core-view';
 import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
@@ -37,8 +37,31 @@ const MULTI_PROJECTS = '@://multi_projects//';
 
 const NAVIGATION_TABS_BASE_KEY = 'navigation_tabs';
 
-@injectable(() => [NotificationService, StorageService, UserInfoResource, ProjectsService, AdministrationScreenService, AppAuthService])
 export class NavigationTabsService extends View<ITab> {
+  static readonly acquire = Effect.gen(function* acquireNavigationTabs() {
+    const notifications = yield* Notifications;
+    const storage = yield* AppStorage;
+    const user = yield* ActiveUser;
+    const activeProjects = yield* ActiveProjects;
+    const administration = yield* AdministrationScreen;
+    const auth = yield* AppAuthentication;
+    const scope = yield* Effect.scope;
+
+    return yield* Effect.cached(
+      Effect.acquireRelease(
+        Effect.gen(function* makeNavigationTabsService() {
+          const notificationService = yield* notifications.service;
+          const storageService = yield* storage.service;
+          const projects = yield* activeProjects.service;
+          const administrationScreen = yield* administration;
+
+          return new NavigationTabsService(notificationService, storageService, user, projects, administrationScreen, auth);
+        }),
+        tabs => Effect.sync(() => tabs.releaseListeners()),
+      ).pipe(Scope.provide(scope)),
+    );
+  });
+
   get currentTab(): ITab | undefined {
     if (this.currentTabId) {
       return this.getTab(this.currentTabId);
@@ -112,6 +135,7 @@ export class NavigationTabsService extends View<ITab> {
   private readonly historyState: Map<string, INavigatorHistory>;
   private readonly tempHistoryState: TempMap<string, INavigatorHistory>;
   private readonly metadata: MetadataMap<string, ITabMetadata>;
+  private readonly onUserChanged = () => this.unloadTabs();
 
   constructor(
     private readonly notificationService: NotificationService,
@@ -210,8 +234,13 @@ export class NavigationTabsService extends View<ITab> {
       },
     );
 
-    this.userInfoResource.onUserChange.addHandler(this.unloadTabs.bind(this));
+    this.userInfoResource.onUserChange.addHandler(this.onUserChanged);
     this.storageService.onStorageChange.next(this.onStateUpdate, () => {});
+  }
+
+  private releaseListeners(): void {
+    this.userInfoResource.onUserChange.removeHandler(this.onUserChanged);
+    this.storageService.onStorageChange.removeNext(this.onStateUpdate);
   }
 
   getTabMetadata(tabId: string): ITabMetadata {
@@ -517,4 +546,10 @@ export class NavigationTabsService extends View<ITab> {
       metadata.restored = true;
     }
   }
+}
+
+export class NavigationTabRegistry extends Context.Service<NavigationTabRegistry, Effect.Effect<NavigationTabsService>>()(
+  '@cloudbeaver/plugin-navigation-tabs/NavigationTabRegistry',
+) {
+  static readonly layer = Layer.effect(NavigationTabRegistry, NavigationTabsService.acquire);
 }

@@ -5,10 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import { action, makeObservable, observable, runInAction } from 'mobx';
 
-import { AppAuthService } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
+import { AppAuthentication, type AppAuthService } from '@cloudbeaver/core-authentication';
 import {
   CachedMapResource,
   type ICachedResourceMetadata,
@@ -19,7 +19,7 @@ import {
   type ResourceKeySimple,
   ResourceKeyUtils,
 } from '@cloudbeaver/core-resource';
-import { GraphQLService, type NavNodeInfoFragment } from '@cloudbeaver/core-sdk';
+import { type GraphQLService, GraphQLTransport, type NavNodeInfoFragment } from '@cloudbeaver/core-sdk';
 import { getPathParents, MetadataMap } from '@cloudbeaver/core-utils';
 
 import type { NavNode } from './EntityTypes.js';
@@ -32,8 +32,8 @@ interface INodeMetadata extends ICachedResourceMetadata {
   withDetails: boolean;
 }
 
-@injectable(() => [GraphQLService, AppAuthService])
 export class NavNodeInfoResource extends CachedMapResource<string, NavNode, Record<string, unknown>, INodeMetadata> {
+  readonly releaseListeners: () => void;
   constructor(
     private readonly graphQLService: GraphQLService,
     appAuthService: AppAuthService,
@@ -45,7 +45,7 @@ export class NavNodeInfoResource extends CachedMapResource<string, NavNode, Reco
       setParent: action,
     });
 
-    appAuthService.requireAuthentication(this);
+    this.releaseListeners = appAuthService.subscribeAuthentication(this);
   }
 
   setDetails(keyObject: ResourceKeySimple<string>, state: boolean): void {
@@ -211,6 +211,21 @@ export class NavNodeInfoResource extends CachedMapResource<string, NavNode, Reco
   protected validateKey(key: string): boolean {
     return typeof key === 'string';
   }
+}
+
+export class NavNodeCatalog extends Context.Service<NavNodeCatalog, NavNodeInfoResource>()('@cloudbeaver/core-navigation-tree/NavNodeCatalog') {
+  static readonly layer = Layer.effect(
+    NavNodeCatalog,
+    Effect.gen(function* makeNavNodeCatalog() {
+      const graphQL = yield* GraphQLTransport;
+      const authentication = yield* AppAuthentication;
+
+      return yield* Effect.acquireRelease(
+        Effect.sync(() => new NavNodeInfoResource(graphQL, authentication)),
+        resource => Effect.sync(resource.releaseListeners),
+      );
+    }),
+  );
 }
 
 export function getNodeDisplayName(node: NavNode): string {

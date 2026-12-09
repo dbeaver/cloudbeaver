@@ -5,27 +5,23 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { UserInfoResource } from '@cloudbeaver/core-authentication';
+import type { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import { type CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
 
 import { userProfileContext } from '../../userProfileContext.js';
-import { UserProfileTabsService } from '../../UserProfileTabsService.js';
-import { UserProfileOptionsPanelService } from '../../UserProfileOptionsPanelService.js';
-import { UserProfileFormAuthenticationService } from './UserProfileFormAuthenticationService.js';
+import type { UserProfileTabsService } from '../../UserProfileTabsService.js';
+import type { UserProfileOptionsPanelService } from '../../UserProfileOptionsPanelService.js';
+import type { UserProfileFormAuthenticationService } from './UserProfileFormAuthenticationService.js';
 
 const ChangePassword = importLazyComponent(() => import('./ChangePassword.js').then(m => m.ChangePassword));
 
-@injectable(() => [
-  UserProfileTabsService,
-  UserInfoResource,
-  UserProfileOptionsPanelService,
-  UserProfileFormAuthenticationService,
-  CommonDialogService,
-])
 export class UserProfileFormAuthenticationPartBootstrap extends Bootstrap {
+  private readonly onPanelClosing = this.closeHandler.bind(this);
+  private readonly onTabChanging = this.tabChangeHandler.bind(this);
+
   constructor(
     private readonly userProfileTabsService: UserProfileTabsService,
     private readonly userInfoResource: UserInfoResource,
@@ -37,8 +33,8 @@ export class UserProfileFormAuthenticationPartBootstrap extends Bootstrap {
   }
 
   override register(): void {
-    this.userProfileOptionsPanelService.onClose.addHandler(this.closeHandler.bind(this));
-    this.userProfileTabsService.onBeforeTabChange.addHandler(this.tabChangeHandler.bind(this));
+    this.userProfileOptionsPanelService.onClose.addHandler(this.onPanelClosing);
+    this.userProfileTabsService.onBeforeTabChange.addHandler(this.onTabChanging);
 
     this.userProfileTabsService.tabContainer.add({
       key: 'authentication',
@@ -48,6 +44,11 @@ export class UserProfileFormAuthenticationPartBootstrap extends Bootstrap {
       isHidden: () => this.userInfoResource.isAnonymous(),
       panel: () => ChangePassword,
     });
+  }
+
+  releaseListeners(): void {
+    this.userProfileOptionsPanelService.onClose.removeHandler(this.onPanelClosing);
+    this.userProfileTabsService.onBeforeTabChange.removeHandler(this.onTabChanging);
   }
 
   private async closeHandler(_: unknown, contexts: IExecutionContextProvider<any>): Promise<void> {

@@ -6,12 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { Context, Effect, Layer, Scope } from 'effect';
 import { action, computed, makeObservable, observable, runInAction } from 'mobx';
 
-import { AppAuthService, UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
+import { ActiveUser, AppAuthentication, type AppAuthService, type UserInfoResource } from '@cloudbeaver/core-authentication';
 import { Executor, ExecutorInterrupter, type IExecutionContext, type IExecutor } from '@cloudbeaver/core-executor';
-import { ProjectInfoResource } from '@cloudbeaver/core-projects';
+import { ProjectCatalog, type ProjectInfoResource } from '@cloudbeaver/core-projects';
 import {
   CachedMapAllKey,
   CachedMapResource,
@@ -30,14 +30,14 @@ import {
   type ResourceKeySimple,
   ResourceKeyUtils,
 } from '@cloudbeaver/core-resource';
-import { SessionDataResource } from '@cloudbeaver/core-root';
-import { DetailsError, type NavNodeChildrenQuery as fake, GraphQLService } from '@cloudbeaver/core-sdk';
+import { SessionData, type SessionDataResource } from '@cloudbeaver/core-root';
+import { DetailsError, type NavNodeChildrenQuery as fake, type GraphQLService, GraphQLTransport } from '@cloudbeaver/core-sdk';
 import { flat, getPathName, getPathParent, isUndefined, MetadataMap } from '@cloudbeaver/core-utils';
 import { isDefined } from '@dbeaver/js-helpers';
 
-import { NavTreeSettingsService } from '../NavTreeSettingsService.js';
+import { NavTreePreferences, type NavTreeSettingsService } from '../NavTreeSettingsService.js';
 import type { NavNode } from './EntityTypes.js';
-import { NavNodeInfoResource, ROOT_NODE_PATH } from './NavNodeInfoResource.js';
+import { NavNodeCatalog, type NavNodeInfoResource, ROOT_NODE_PATH } from './NavNodeInfoResource.js';
 
 // TODO: so much dirty
 export interface NodePath {
@@ -61,19 +61,35 @@ export interface INavNodeRenameData {
   newNodeId: string;
 }
 
-@injectable(() => [
-  GraphQLService,
-  NavNodeInfoResource,
-  NavTreeSettingsService,
-  SessionDataResource,
-  UserInfoResource,
-  ProjectInfoResource,
-  AppAuthService,
-])
 export class NavTreeResource extends CachedMapResource<string, string[], Record<string, unknown>, INodeMetadata> {
+  static readonly acquire = Effect.gen(function* acquireNavTree() {
+    const graphQL = yield* GraphQLTransport;
+    const nodes = yield* NavNodeCatalog;
+    const preferences = yield* NavTreePreferences;
+    const session = yield* SessionData;
+    const user = yield* ActiveUser;
+    const projects = yield* ProjectCatalog;
+    const auth = yield* AppAuthentication;
+    const scope = yield* Effect.scope;
+
+    return yield* Effect.cached(
+      Effect.acquireRelease(
+        Effect.map(preferences.service, settings => new NavTreeResource(graphQL, nodes, settings, session, user, projects, auth)),
+        tree => Effect.sync(tree.releaseListeners),
+      ).pipe(Effect.provideService(Scope.Scope, scope)),
+    );
+  });
+
   readonly onNodeRefresh: IExecutor<string>;
   readonly onNodeRename: IExecutor<INavNodeRenameData>;
   readonly onNodeMove: IExecutor<INavNodeMoveData>;
+
+  private readonly onTreeDependenciesOutdated = () => this.markTreeOutdated(resourceKeyList(this.keys));
+  private readonly releaseListeners: () => void;
+  private readonly onUserChanged = action(() => {
+    this.clear();
+    this.navNodeInfoResource.clear(); // TODO: need more convenient way
+  });
 
   get childrenLimit(): number {
     return this.navTreeSettingsService.childrenLimit;
@@ -103,29 +119,32 @@ export class NavTreeResource extends CachedMapResource<string, string[], Record<
       pushToNode: action,
     });
 
-    appAuthService.requireAuthentication(this);
-    // this.preloadResource(connectionInfo, () => CachedMapAllKey);
+    const stopAuthentication = appAuthService.subscribeAuthentication(this);
 
     this.onNodeRefresh = new Executor<string>(null, (a, b) => a === b);
 
-    // navNodeInfoResource.preloadResource(this);
-    navNodeInfoResource.connect(this);
-    this.outdateResource(navNodeInfoResource);
-    this.updateResource(navNodeInfoResource);
-    this.sync(
+    const disconnectNodes = navNodeInfoResource.connect(this);
+    const stopOutdate = this.subscribeOutdate(navNodeInfoResource);
+    const stopUpdate = this.subscribeUpdate(navNodeInfoResource);
+    const stopSync = this.sync(
       this.projectInfoResource,
       () => CachedMapAllKey,
       () => CachedMapAllKey,
     );
 
-    this.projectInfoResource.onDataOutdated.addHandler(() => this.markTreeOutdated(resourceKeyList(this.keys)));
-    this.sessionDataResource.onDataOutdated.addHandler(() => this.markTreeOutdated(resourceKeyList(this.keys)));
-    this.userInfoResource.onUserChange.addHandler(
-      action(() => {
-        this.clear();
-        this.navNodeInfoResource.clear(); // TODO: need more convenient way
-      }),
-    );
+    this.projectInfoResource.onDataOutdated.addHandler(this.onTreeDependenciesOutdated);
+    this.sessionDataResource.onDataOutdated.addHandler(this.onTreeDependenciesOutdated);
+    this.userInfoResource.onUserChange.addHandler(this.onUserChanged);
+    this.releaseListeners = () => {
+      this.userInfoResource.onUserChange.removeHandler(this.onUserChanged);
+      this.sessionDataResource.onDataOutdated.removeHandler(this.onTreeDependenciesOutdated);
+      this.projectInfoResource.onDataOutdated.removeHandler(this.onTreeDependenciesOutdated);
+      stopSync();
+      stopUpdate();
+      stopOutdate();
+      disconnectNodes();
+      stopAuthentication();
+    };
   }
 
   async preloadNodeParents(parents: string[], nextNode?: string): Promise<boolean> {
@@ -630,4 +649,13 @@ export class NavTreeResource extends CachedMapResource<string, string[], Record<
   protected validateKey(key: string): boolean {
     return typeof key === 'string';
   }
+}
+
+export class NavigationTreeCache extends Context.Service<NavigationTreeCache, { readonly resource: Effect.Effect<NavTreeResource> }>()(
+  '@cloudbeaver/core-navigation-tree/NavigationTreeCache',
+) {
+  static readonly layer = Layer.effect(
+    NavigationTreeCache,
+    Effect.map(NavTreeResource.acquire, resource => NavigationTreeCache.of({ resource })),
+  );
 }

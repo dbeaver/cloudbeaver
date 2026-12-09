@@ -28,6 +28,7 @@
     "@cloudbeaver/core-root": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
     "compare-versions": "^6",
+    "effect": "^4.2.0",
     "mobx": "^6",
     "react": "^19",
     "tslib": "^2"

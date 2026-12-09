@@ -5,18 +5,18 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
+
 import { ConfirmationDialog } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { CommonDialogs, type CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import { Notifications, type NotificationService } from '@cloudbeaver/core-events';
 import { executorHandlerFilter, ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
 
 import type { IRequestEventData } from './DatabaseDataModel/IDatabaseDataModel.js';
 import { DatabaseDataSourceOperation } from './DatabaseDataModel/IDatabaseDataSource.js';
-import { TableViewerStorageService } from './TableViewer/TableViewerStorageService.js';
+import { TableViewerStorage, type TableViewerStorageService } from './TableViewer/TableViewerStorageService.js';
 import { IDatabaseDataEditAction } from './DatabaseDataModel/Actions/IDatabaseDataEditAction.js';
 
-@injectable(() => [CommonDialogService, TableViewerStorageService, NotificationService])
 export class DataViewerDataChangeConfirmationService {
   constructor(
     private readonly commonDialogService: CommonDialogService,
@@ -79,6 +79,25 @@ export class DataViewerDataChangeConfirmationService {
       }
     }
   }
+}
+
+export class DataViewerChangeConfirmation extends Context.Service<
+  DataViewerChangeConfirmation,
+  { readonly service: Effect.Effect<DataViewerDataChangeConfirmationService> }
+>()('@cloudbeaver/plugin-data-viewer/DataViewerChangeConfirmation') {
+  static readonly layer = Layer.effect(
+    DataViewerChangeConfirmation,
+    Effect.gen(function* makeDataViewerChangeConfirmation() {
+      const dialogs = yield* CommonDialogs;
+      const storage = yield* TableViewerStorage;
+      const notifications = yield* Notifications;
+      const service = yield* Effect.cached(
+        Effect.map(notifications.service, notificationService => new DataViewerDataChangeConfirmationService(dialogs, storage, notificationService)),
+      );
+
+      return DataViewerChangeConfirmation.of({ service });
+    }),
+  );
 }
 
 interface ISaveConfirmedContext {

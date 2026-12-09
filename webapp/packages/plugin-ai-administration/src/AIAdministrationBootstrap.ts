@@ -8,21 +8,21 @@
 import React from 'react';
 
 import {
-  AdministrationItemService,
+  type AdministrationItemService,
   AdministrationItemType,
   type IAdministrationItem,
-  ServerConfigurationFeatureGroupsService,
+  type ServerConfigurationFeatureGroupsService,
 } from '@cloudbeaver/core-administration';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { FEATURE_AI_ID, ServerConfigResource } from '@cloudbeaver/core-root';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import { FEATURE_AI_ID, type ServerConfigResource } from '@cloudbeaver/core-root';
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
 import { getCachedDataResourceLoaderState } from '@cloudbeaver/core-resource';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { ServerConfigurationConfigurationService } from '@cloudbeaver/plugin-administration';
+import { type CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import type { ServerConfigurationConfigurationService } from '@cloudbeaver/plugin-administration';
 import { FEATURE_GROUP_AI_ID } from '@cloudbeaver/plugin-ai';
 
 import { ADMINISTRATION_AI_PAGE } from './ADMINISTRATION_AI_PAGE.js';
-import { AISettingsService } from './AISettingsService.js';
+import type { AISettingsService } from './AISettingsService.js';
 import { EAIAdministrationSub } from './AIAdministrationNavigationService.js';
 
 const ServerConfigurationAISection = importLazyComponent(() =>
@@ -39,14 +39,6 @@ const AIDrawerItem = React.lazy(async () => {
   return { default: AIDrawerItem };
 });
 
-@injectable(() => [
-  AdministrationItemService,
-  ServerConfigResource,
-  AISettingsService,
-  CommonDialogService,
-  ServerConfigurationConfigurationService,
-  ServerConfigurationFeatureGroupsService,
-])
 export class AIAdministrationBootstrap extends Bootstrap {
   administrationItem!: IAdministrationItem;
 

@@ -41,11 +41,15 @@ export class UserConfigurationStore extends UserDataStore {
     return super.getUserData(key, defaultValue, validate);
   }
 
-  async load(): Promise<void> {
+  async load(signal?: AbortSignal): Promise<void> {
     this.stop();
 
     const userId = this.getUserId();
     const data = await this.source.load();
+
+    if (signal?.aborted) {
+      return;
+    }
 
     this.setData(userId, data);
 

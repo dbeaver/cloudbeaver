@@ -6,11 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { Context, Layer } from 'effect';
 import { makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
-
-@injectable(() => [])
 export class ServerConfigurationFeatureGroupsService {
   readonly featureGroups = new Map<string, string>();
 
@@ -25,4 +23,10 @@ export class ServerConfigurationFeatureGroupsService {
       this.featureGroups.set(featureId, groupId);
     }
   }
+}
+
+export class ServerConfigurationFeatureGroups extends Context.Service<ServerConfigurationFeatureGroups, ServerConfigurationFeatureGroupsService>()(
+  '@cloudbeaver/core-administration/ServerConfigurationFeatureGroups',
+) {
+  static readonly layer = Layer.sync(ServerConfigurationFeatureGroups, () => new ServerConfigurationFeatureGroupsService());
 }

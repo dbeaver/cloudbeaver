@@ -6,20 +6,21 @@
  * you may not use this file except in compliance with the License.
  */
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import { type CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
-import { UserSettingsService } from '@cloudbeaver/core-settings-user';
-import { ACTION_SETTINGS, ActionService, MenuService } from '@cloudbeaver/core-view';
+import type { UserSettingsService } from '@cloudbeaver/core-settings-user';
+import { ACTION_SETTINGS, type ActionService, type MenuService } from '@cloudbeaver/core-view';
 import { TOP_NAV_BAR_SETTINGS_MENU } from '@cloudbeaver/plugin-settings-menu';
-import { UserProfileOptionsPanelService, UserProfileTabsService } from '@cloudbeaver/plugin-user-profile';
+import type { UserProfileOptionsPanelService, UserProfileTabsService } from '@cloudbeaver/plugin-user-profile';
 
 const UserProfileSettings = importLazyComponent(() => import('./UserProfileSettings.js').then(module => module.UserProfileSettings));
 
 const SETTINGS_TAB_ID = 'settings';
 
-@injectable(() => [UserProfileTabsService, MenuService, ActionService, UserProfileOptionsPanelService, UserSettingsService, CommonDialogService])
 export class UserProfileSettingsPluginBootstrap extends Bootstrap {
+  private readonly onDiscardChanges = this.confirmDiscardChanges.bind(this);
+
   constructor(
     private readonly userProfileTabsService: UserProfileTabsService,
     private readonly menuService: MenuService,
@@ -32,8 +33,8 @@ export class UserProfileSettingsPluginBootstrap extends Bootstrap {
   }
 
   override register(): void {
-    this.userProfileOptionsPanelService.onClose.addHandler(this.confirmDiscardChanges.bind(this));
-    this.userProfileTabsService.onBeforeTabChange.addHandler(this.confirmDiscardChanges.bind(this));
+    this.userProfileOptionsPanelService.onClose.addHandler(this.onDiscardChanges);
+    this.userProfileTabsService.onBeforeTabChange.addHandler(this.onDiscardChanges);
 
     this.userProfileTabsService.tabContainer.add({
       key: SETTINGS_TAB_ID,
@@ -66,6 +67,11 @@ export class UserProfileSettingsPluginBootstrap extends Bootstrap {
         await this.userProfileTabsService.open(SETTINGS_TAB_ID);
       },
     });
+  }
+
+  releaseListeners(): void {
+    this.userProfileOptionsPanelService.onClose.removeHandler(this.onDiscardChanges);
+    this.userProfileTabsService.onBeforeTabChange.removeHandler(this.onDiscardChanges);
   }
 
   private async confirmDiscardChanges(_: unknown, contexts: IExecutionContextProvider<any>): Promise<void> {

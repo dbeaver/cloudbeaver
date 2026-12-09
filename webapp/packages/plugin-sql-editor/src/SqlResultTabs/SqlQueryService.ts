@@ -5,30 +5,43 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import { makeObservable, observable } from 'mobx';
 
-import { ConnectionExecutionContextService, ConnectionInfoResource, createConnectionParam } from '@cloudbeaver/core-connections';
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
-import { AsyncTaskInfoEventHandler, AsyncTaskInfoService } from '@cloudbeaver/core-root';
-import { GraphQLService } from '@cloudbeaver/core-sdk';
+import {
+  ConnectionExecutionContexts,
+  type ConnectionExecutionContextService,
+  ConnectionInfo,
+  type ConnectionInfoResource,
+  createConnectionParam,
+} from '@cloudbeaver/core-connections';
+import { Notifications, type NotificationService } from '@cloudbeaver/core-events';
+import { AsyncTaskEvents, type AsyncTaskInfoEventHandler, type AsyncTaskInfoService, AsyncTasks } from '@cloudbeaver/core-root';
+import { type GraphQLService, GraphQLTransport } from '@cloudbeaver/core-sdk';
 import {
   DatabaseDataModel,
-  DataViewerDataChangeConfirmationService,
-  DataViewerService,
-  DataViewerSettingsService,
+  type DatabaseDataSourceDependencies,
+  DataViewerAccess,
+  DataViewerChangeConfirmation,
+  type DataViewerDataChangeConfirmationService,
+  DataViewerPreferences,
+  type DataViewerService,
+  type DataViewerSettingsService,
   IDatabaseDataEditAction,
   type IDatabaseDataModel,
-  TableViewerStorageService,
+  ResultSourceActions,
+  TableViewerStorage,
+  type TableViewerStorageService,
 } from '@cloudbeaver/plugin-data-viewer';
 
 import type { IResultGroup, ISqlEditorTabState } from '../ISqlEditorTabState.js';
 import { QueryDataSource } from '../QueryDataSource.js';
-import { SqlDataSourceService } from '../SqlDataSource/SqlDataSourceService.js';
-import { SqlQueryResultService } from './SqlQueryResultService.js';
+import { SqlDataSources, type SqlDataSourceService } from '../SqlDataSource/SqlDataSourceService.js';
+import { SqlQueryResults, type SqlQueryResultService } from './SqlQueryResultService.js';
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
-import { CommonDialogService } from '@cloudbeaver/core-dialogs';
-import { SqlEditorPermissionService } from '../SqlEditorPermissionService.js';
+import { CommonDialogs, type CommonDialogService } from '@cloudbeaver/core-dialogs';
+import type { SqlEditorPermissionService } from '../SqlEditorPermissionService.js';
+import { SqlEditorPermissions } from '../SqlEditorPermissions.js';
 
 interface IQueryExecutionOptions {
   onQueryExecutionStart?: (query: string, index: number) => void;
@@ -66,30 +79,13 @@ export function SqlScriptErrorContext(): ISqlScriptErrorContext {
   };
 }
 
-@injectable(() => [
-  IServiceProvider,
-  TableViewerStorageService,
-  GraphQLService,
-  NotificationService,
-  ConnectionInfoResource,
-  ConnectionExecutionContextService,
-  SqlQueryResultService,
-  AsyncTaskInfoService,
-  DataViewerDataChangeConfirmationService,
-  DataViewerService,
-  SqlDataSourceService,
-  DataViewerSettingsService,
-  CommonDialogService,
-  AsyncTaskInfoEventHandler,
-  SqlEditorPermissionService,
-])
 export class SqlQueryService {
   private readonly statisticsMap: Map<string, IQueryExecutionStatistics>;
   readonly onQueryExecution: IExecutor<ISqlEditorTabState>;
   readonly onScriptQueryError: IExecutor<ISqlScriptQueryError>;
 
   constructor(
-    private readonly serviceProvider: IServiceProvider,
+    private readonly resultSourceDependencies: DatabaseDataSourceDependencies,
     private readonly tableViewerStorageService: TableViewerStorageService,
     private readonly graphQLService: GraphQLService,
     private readonly notificationService: NotificationService,
@@ -103,7 +99,7 @@ export class SqlQueryService {
     private readonly dataViewerSettingsService: DataViewerSettingsService,
     private readonly commonDialogService: CommonDialogService,
     private readonly asyncTaskInfoEventHandler: AsyncTaskInfoEventHandler,
-    private readonly sqlEditorPermissionService: SqlEditorPermissionService,
+    private readonly sqlEditorPermissionService: Pick<SqlEditorPermissionService, 'isScriptExecutionEnabled'>,
   ) {
     this.statisticsMap = new Map();
     this.onQueryExecution = new Executor();
@@ -191,7 +187,7 @@ export class SqlQueryService {
 
       if (inNewTab || !tabGroup) {
         source = new QueryDataSource(
-          this.serviceProvider,
+          this.resultSourceDependencies,
           this.commonDialogService,
           this.asyncTaskInfoEventHandler,
           this.graphQLService,
@@ -298,7 +294,7 @@ export class SqlQueryService {
 
         if (!model || !source) {
           source = new QueryDataSource(
-            this.serviceProvider,
+            this.resultSourceDependencies,
             this.commonDialogService,
             this.asyncTaskInfoEventHandler,
             this.graphQLService,
@@ -418,4 +414,60 @@ export class SqlQueryService {
       }
     });
   }
+}
+
+export class SqlQueries extends Context.Service<SqlQueries, { readonly service: Effect.Effect<SqlQueryService> }>()(
+  '@cloudbeaver/plugin-sql-editor/SqlQueries',
+) {
+  static readonly layer = Layer.effect(
+    SqlQueries,
+    Effect.gen(function* makeSqlQueries() {
+      const resultSourceActions = yield* ResultSourceActions;
+      const storage = yield* TableViewerStorage;
+      const results = yield* SqlQueryResults;
+      const graphQL = yield* GraphQLTransport;
+      const notifications = yield* Notifications;
+      const connections = yield* ConnectionInfo;
+      const executionContexts = yield* ConnectionExecutionContexts;
+      const tasks = yield* AsyncTasks;
+      const taskEvents = yield* AsyncTaskEvents;
+      const dataSources = yield* SqlDataSources;
+      const viewerPreferences = yield* DataViewerPreferences;
+      const viewerAccess = yield* DataViewerAccess;
+      const changeConfirmation = yield* DataViewerChangeConfirmation;
+      const dialogs = yield* CommonDialogs;
+      const permissions = yield* SqlEditorPermissions;
+
+      const service = yield* Effect.cached(
+        Effect.gen(function* acquireSqlQueryService() {
+          const notificationService = yield* notifications.service;
+          const connectionInfo = yield* connections.resource;
+          const contextService = yield* executionContexts.service;
+          const viewerSettings = yield* viewerPreferences.service;
+          const dataViewer = yield* viewerAccess.service;
+          const confirmation = yield* changeConfirmation.service;
+
+          return new SqlQueryService(
+            resultSourceActions,
+            storage,
+            graphQL,
+            notificationService,
+            connectionInfo,
+            contextService,
+            results,
+            tasks.legacy,
+            confirmation,
+            dataViewer,
+            dataSources,
+            viewerSettings,
+            dialogs,
+            taskEvents,
+            { isScriptExecutionEnabled: key => Effect.runSync(permissions.isScriptExecutionEnabled(key)) },
+          );
+        }),
+      );
+
+      return SqlQueries.of({ service });
+    }),
+  );
 }

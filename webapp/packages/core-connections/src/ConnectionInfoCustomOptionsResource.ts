@@ -7,17 +7,16 @@
  */
 import { runInAction, toJS } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
-import { ProjectsService } from '@cloudbeaver/core-projects';
+import type { ProjectsService } from '@cloudbeaver/core-projects';
 import { CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { type DatabaseConnectionCustomOptionsFragment, GraphQLService } from '@cloudbeaver/core-sdk';
+import type { DatabaseConnectionCustomOptionsFragment, GraphQLService } from '@cloudbeaver/core-sdk';
 import { schemaValidationError } from '@cloudbeaver/core-utils';
 
 import { CONNECTION_INFO_PARAM_SCHEMA, type IConnectionInfoParams } from './CONNECTION_INFO_PARAM_SCHEMA.js';
 import {
   ConnectionInfoActiveProjectKey,
   ConnectionInfoProjectKey,
-  ConnectionInfoResource,
+  type ConnectionInfoResource,
   createConnectionParam,
   isConnectionInfoParamEqual,
 } from './ConnectionInfoResource.js';
@@ -25,7 +24,6 @@ import { parseConnectionKey } from './parseConnectionKey.js';
 
 export type ConnectionInfoCustomOptions = DatabaseConnectionCustomOptionsFragment;
 
-@injectable(() => [ProjectsService, GraphQLService, ConnectionInfoResource])
 export class ConnectionInfoCustomOptionsResource extends CachedMapResource<IConnectionInfoParams, ConnectionInfoCustomOptions> {
   constructor(
     private readonly projectsService: ProjectsService,
@@ -40,9 +38,16 @@ export class ConnectionInfoCustomOptionsResource extends CachedMapResource<IConn
       resourceKeyList(this.keys.filter(key => projectsService.activeProjects.some(({ id }) => id === key.projectId))),
     );
 
-    this.sync(this.connectionInfoResource);
-    this.connectionInfoResource.onItemDelete.addHandler(this.delete.bind(this));
+    const stopSync = this.sync(this.connectionInfoResource);
+    const onDeleted = this.delete.bind(this);
+    this.connectionInfoResource.onItemDelete.addHandler(onDeleted);
+    this.releaseListeners = () => {
+      this.connectionInfoResource.onItemDelete.removeHandler(onDeleted);
+      stopSync();
+    };
   }
+
+  readonly releaseListeners: () => void;
 
   protected async loader(
     originalKey: ResourceKey<IConnectionInfoParams>,

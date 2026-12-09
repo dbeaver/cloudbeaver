@@ -5,25 +5,26 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import { computed, makeObservable, runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { AutoRunningTask, type ISyncExecutor, type ITask, SyncExecutor, whileTask } from '@cloudbeaver/core-executor';
 import { CachedDataResource, type ResourceKeySimple, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { SessionResource } from '@cloudbeaver/core-root';
+import { type SessionResource, SessionStateResource } from '@cloudbeaver/core-root';
 import {
   type AsyncTaskInfo,
   type FederatedAuthInfo,
   type AuthInfo,
   type AuthLogoutQuery,
   AuthStatus,
-  GraphQLService,
+  type GraphQLService,
+  GraphQLTransport,
   ServerInternalError,
   type UserInfo,
 } from '@cloudbeaver/core-sdk';
 
 import { AUTH_PROVIDER_LOCAL_ID } from './AUTH_PROVIDER_LOCAL_ID.js';
-import { AuthProviderService } from './AuthProviderService.js';
+import { AuthProviderRegistry, type AuthProviderService } from './AuthProviderService.js';
 import type { ELMRole } from './ELMRole.js';
 import type { IAuthCredentials } from './IAuthCredentials.js';
 
@@ -41,8 +42,8 @@ export type IFederatedLoginOptions = Omit<ILoginOptions, 'credentials'>;
 export const ANONYMOUS_USER_ID = 'anonymous';
 export const UNAUTHORIZED_ID = 'unauthorized';
 
-@injectable(() => [GraphQLService, AuthProviderService, SessionResource])
 export class UserInfoResource extends CachedDataResource<UserInfo | null, void> {
+  readonly releaseListeners: () => void;
   readonly onUserChange: ISyncExecutor<string>;
   readonly onException: ISyncExecutor<Error>;
 
@@ -68,7 +69,7 @@ export class UserInfoResource extends CachedDataResource<UserInfo | null, void> 
     this.onUserChange = new SyncExecutor();
     this.onException = new SyncExecutor();
 
-    this.sync(
+    this.releaseListeners = this.sync(
       sessionResource,
       () => {},
       () => {},
@@ -313,4 +314,20 @@ export class UserInfoResource extends CachedDataResource<UserInfo | null, void> 
       this.onUserChange.execute(currentUserId);
     }
   }
+}
+
+export class ActiveUser extends Context.Service<ActiveUser, UserInfoResource>()('@cloudbeaver/core-authentication/ActiveUser') {
+  static readonly layer = Layer.effect(
+    ActiveUser,
+    Effect.gen(function* makeActiveUser() {
+      const graphQL = yield* GraphQLTransport;
+      const providers = yield* AuthProviderRegistry;
+      const session = yield* SessionStateResource;
+
+      return yield* Effect.acquireRelease(
+        Effect.sync(() => new UserInfoResource(graphQL, providers, session)),
+        resource => Effect.sync(resource.releaseListeners),
+      );
+    }),
+  );
 }

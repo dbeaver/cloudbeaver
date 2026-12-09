@@ -5,10 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import { untracked } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { Notifications, type NotificationService } from '@cloudbeaver/core-events';
 
 import type { INavNodeFolderTransform, NavNodeFolderTransformFn, NavNodeTransformView } from './IFolderTransform.js';
 
@@ -22,7 +22,17 @@ export interface INodeLimitedList {
   truncated: number;
 }
 
-@injectable(() => [NotificationService])
+export class NavNodeViews extends Context.Service<NavNodeViews, Effect.Effect<NavNodeViewService>>()('@cloudbeaver/plugin-navigation-tree/NavNodeViews') {
+  static readonly layer = Layer.effect(
+    NavNodeViews,
+    Effect.gen(function* makeNavNodeViews() {
+      const notifications = yield* Notifications;
+
+      return yield* Effect.cached(Effect.map(notifications.service, service => new NavNodeViewService(service)));
+    }),
+  );
+}
+
 export class NavNodeViewService {
   get tabs(): NavNodeTransformView[] {
     return this.transformers

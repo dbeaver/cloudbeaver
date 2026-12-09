@@ -7,9 +7,8 @@
  */
 import { toJS } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { GraphQLService, type SecretInfo } from '@cloudbeaver/core-sdk';
+import type { GraphQLService, SecretInfo } from '@cloudbeaver/core-sdk';
 import { schemaValidationError } from '@cloudbeaver/core-utils';
 import { isDefined } from '@dbeaver/js-helpers';
 
@@ -17,21 +16,20 @@ import { CONNECTION_INFO_PARAM_SCHEMA, type IConnectionInfoParams } from './CONN
 import {
   ConnectionInfoActiveProjectKey,
   ConnectionInfoProjectKey,
-  ConnectionInfoResource,
+  type ConnectionInfoResource,
   createConnectionParam,
   isConnectionInfoParamEqual,
 } from './ConnectionInfoResource.js';
 
 export type PublicSecretInfo = SecretInfo;
 
-@injectable(() => [GraphQLService, ConnectionInfoResource])
 export class ConnectionPublicSecretsResource extends CachedMapResource<IConnectionInfoParams, PublicSecretInfo[]> {
   constructor(
     private readonly graphQLService: GraphQLService,
-    private connectionInfoResource: ConnectionInfoResource,
+    connectionInfoResource: ConnectionInfoResource,
   ) {
     super();
-    this.sync(connectionInfoResource, key => {
+    const stopSync = this.sync(connectionInfoResource, key => {
       const connectionInfoProjectKey = this.aliases.isAlias(key, ConnectionInfoProjectKey);
       const connectionInfoActiveProjectKey = this.aliases.isAlias(key, ConnectionInfoActiveProjectKey);
 
@@ -56,8 +54,15 @@ export class ConnectionPublicSecretsResource extends CachedMapResource<IConnecti
       return key;
     });
 
-    this.connectionInfoResource.onItemDelete.addHandler(this.delete.bind(this));
+    const onDeleted = this.delete.bind(this);
+    connectionInfoResource.onItemDelete.addHandler(onDeleted);
+    this.releaseListeners = () => {
+      connectionInfoResource.onItemDelete.removeHandler(onDeleted);
+      stopSync();
+    };
   }
+
+  readonly releaseListeners: () => void;
 
   protected async loader(originalKey: ResourceKey<IConnectionInfoParams>): Promise<Map<IConnectionInfoParams, PublicSecretInfo[]>> {
     if (isResourceAlias(originalKey)) {

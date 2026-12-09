@@ -5,10 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Layer } from 'effect';
 import { action, computed, makeObservable, observable } from 'mobx';
 
 import type { IConnectionExecutionContextInfo } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 
 import type { ISqlEditorTabState } from '../ISqlEditorTabState.js';
@@ -44,7 +44,6 @@ export interface ISQLDatasourceUpdateData {
   datasource: ISqlDataSource;
 }
 
-@injectable()
 export class SqlDataSourceService {
   get dataSources(): [string, ISqlDataSource][] {
     return Array.from(this.providers.entries()).map(([editorId, provider]) => [editorId, provider.dataSource]);
@@ -185,4 +184,8 @@ export class SqlDataSourceService {
     await provider.provider.onDestroy?.(provider.dataSource, editorId);
     await provider.dataSource.dispose();
   }
+}
+
+export class SqlDataSources extends Context.Service<SqlDataSources, SqlDataSourceService>()('@cloudbeaver/plugin-sql-editor/SqlDataSources') {
+  static readonly layer = Layer.sync(SqlDataSources, () => new SqlDataSourceService());
 }

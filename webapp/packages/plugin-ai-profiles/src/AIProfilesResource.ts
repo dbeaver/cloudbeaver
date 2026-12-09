@@ -6,41 +6,56 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
+import type { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { CachedMapAllKey, CachedMapResource, resourceKeyList } from '@cloudbeaver/core-resource';
-import { ServerConfigResource, ServerEventId, WorkspaceConfigEventHandler } from '@cloudbeaver/core-root';
+import { type ServerConfigResource, ServerEventId, type WorkspaceConfigEventHandler } from '@cloudbeaver/core-root';
 import {
   type AiAdminConfigurationProfileInfo,
   type AiConfigurationProfileInfo,
   type AiConfigurationProfileInput,
   type AiDeviceAuthorizationInfo,
   type AiProfileCredentialsInput,
-  GraphQLService,
+  type GraphQLService,
 } from '@cloudbeaver/core-sdk';
-import { AISettingsResource } from '@cloudbeaver/plugin-ai';
+import type { AISettingsResource } from '@cloudbeaver/plugin-ai';
 
 export type AIProfile = AiConfigurationProfileInfo;
 
-@injectable(() => [GraphQLService, ServerConfigResource, WorkspaceConfigEventHandler, UserInfoResource, AISettingsResource])
 export class AIProfilesResource extends CachedMapResource<string, AIProfile> {
+  private readonly onUserChanged = () => this.markOutdated(CachedMapAllKey);
+  private readonly unsubscribeWorkspace: () => void;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     serverConfigResource: ServerConfigResource,
     workspaceConfigEventHandler: WorkspaceConfigEventHandler,
-    userInfoResource: UserInfoResource,
+    private readonly userInfoResource: UserInfoResource,
     private readonly aiSettingsResource: AISettingsResource,
   ) {
     super();
 
-    this.sync(
+    const stopSync = this.sync(
       serverConfigResource,
       () => undefined,
       () => CachedMapAllKey,
     );
 
-    workspaceConfigEventHandler.onEvent(ServerEventId.CbWorkspaceConfigChanged, () => this.markOutdated(CachedMapAllKey), undefined, this);
-    userInfoResource.onUserChange.addHandler(() => this.markOutdated(CachedMapAllKey));
+    const unsubscribeWorkspace = workspaceConfigEventHandler.onEvent(
+      ServerEventId.CbWorkspaceConfigChanged,
+      () => this.markOutdated(CachedMapAllKey),
+      undefined,
+      this,
+    );
+    this.unsubscribeWorkspace = () => {
+      unsubscribeWorkspace();
+      stopSync();
+    };
+    this.userInfoResource.onUserChange.addHandler(this.onUserChanged);
+  }
+
+  releaseListeners(): void {
+    this.userInfoResource.onUserChange.removeHandler(this.onUserChanged);
+    this.unsubscribeWorkspace();
   }
 
   async createProfile(config: AiConfigurationProfileInput): Promise<AiAdminConfigurationProfileInfo> {

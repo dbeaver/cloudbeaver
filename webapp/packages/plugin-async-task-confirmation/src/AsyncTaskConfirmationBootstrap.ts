@@ -6,29 +6,27 @@
  * you may not use this file except in compliance with the License.
  */
 import { ConfirmationDialog, type ConfirmationDialogResult } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult, type DialogResult } from '@cloudbeaver/core-dialogs';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import { type CommonDialogService, DialogueStateResult, type DialogResult } from '@cloudbeaver/core-dialogs';
 import { executorHandlerFilter } from '@cloudbeaver/core-executor';
-import { AsyncTask, AsyncTaskInfoService, ClientEventId, ServerEventId, type IBaseAsyncTaskEvent } from '@cloudbeaver/core-root';
-import { AsyncTaskInfoEventHandler } from '@cloudbeaver/core-root/AsyncTask/AsyncTaskInfoEventHandler.js';
+import { type AsyncTask, type AsyncTaskInfoEventHandler, type AsyncTaskInfoService, ClientEventId, ServerEventId, type IBaseAsyncTaskEvent } from '@cloudbeaver/core-root';
 import type { WsSessionTaskConfirmationEvent, WsSessionTaskConfirmationRequestEvent } from '@cloudbeaver/core-sdk';
 
-@injectable(() => [AsyncTaskInfoService, CommonDialogService, AsyncTaskInfoEventHandler])
 export class AsyncTaskConfirmationBootstrap extends Bootstrap {
-  private pendingConfirmations: Map<string, Promise<DialogResult<ConfirmationDialogResult>>> = new Map();
+  private readonly pendingConfirmations = new Map<string, Promise<DialogResult<ConfirmationDialogResult>>>();
+  private readonly onTaskUpdated = this.handleTaskUpdated.bind(this);
+  private readonly onConfirmationRequested = executorHandlerFilter<IBaseAsyncTaskEvent>(
+    event => event.id === ServerEventId.CbSessionTaskConfirmationRequest,
+    event => this.handleEvent(event),
+  );
   constructor(
     private readonly asyncTaskInfoService: AsyncTaskInfoService,
     private readonly commonDialogService: CommonDialogService,
     private readonly asyncTaskInfoEventHandler: AsyncTaskInfoEventHandler,
   ) {
     super();
-    this.pendingConfirmations = new Map();
-    this.handleEvent = this.handleEvent.bind(this);
-    this.handleTaskUpdated = this.handleTaskUpdated.bind(this);
-    this.asyncTaskInfoService.onTaskUpdated.addHandler(this.handleTaskUpdated);
-    asyncTaskInfoService.onExecuteEvent.addHandler(
-      executorHandlerFilter(event => event.id === ServerEventId.CbSessionTaskConfirmationRequest, this.handleEvent),
-    );
+    asyncTaskInfoService.onTaskUpdated.addHandler(this.onTaskUpdated);
+    asyncTaskInfoService.onExecuteEvent.addHandler(this.onConfirmationRequested);
   }
 
   private async handleEvent(event: IBaseAsyncTaskEvent) {
@@ -69,8 +67,8 @@ export class AsyncTaskConfirmationBootstrap extends Bootstrap {
     }
   }
 
-  protected override dispose(): Promise<void> | void {
-    this.asyncTaskInfoService.onTaskUpdated.removeHandler(this.handleTaskUpdated);
-    this.asyncTaskInfoService.onExecuteEvent.removeHandler(this.handleEvent);
+  releaseListeners(): void {
+    this.asyncTaskInfoService.onTaskUpdated.removeHandler(this.onTaskUpdated);
+    this.asyncTaskInfoService.onExecuteEvent.removeHandler(this.onConfirmationRequested);
   }
 }

@@ -5,18 +5,18 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer, Scope } from 'effect';
 import { computed, makeObservable } from 'mobx';
 
 import { ProcessSnackbar } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { Notifications, type NotificationService } from '@cloudbeaver/core-events';
 import { Executor, ExecutorInterrupter, type IExecutor } from '@cloudbeaver/core-executor';
-import { type ProjectInfo, projectInfoSortByName, ProjectsService } from '@cloudbeaver/core-projects';
+import { ActiveProjects, type ProjectInfo, projectInfoSortByName, type ProjectsService } from '@cloudbeaver/core-projects';
 import { isArraysEqual } from '@cloudbeaver/core-utils';
 
 import type { IConnectionInfoParams } from './CONNECTION_INFO_PARAM_SCHEMA.js';
-import { type Connection, ConnectionInfoResource, createConnectionParam, isConnectionInfoParamEqual } from './ConnectionInfoResource.js';
-import { ContainerResource, type IStructContainers, type ObjectContainer } from './ContainerResource.js';
+import { type Connection, ConnectionInfo, type ConnectionInfoResource, createConnectionParam, isConnectionInfoParamEqual } from './ConnectionInfoResource.js';
+import { ConnectionContainers, type ContainerResource, type IStructContainers, type ObjectContainer } from './ContainerResource.js';
 
 export interface IRequireConnectionExecutorData {
   key: IConnectionInfoParams;
@@ -28,8 +28,29 @@ export interface IConnectionExecutorData {
   state: 'before' | 'after';
 }
 
-@injectable(() => [ConnectionInfoResource, ContainerResource, NotificationService, ProjectsService])
 export class ConnectionsManagerService {
+  static readonly acquire = Effect.gen(function* acquireConnectionManagement() {
+    const connections = yield* ConnectionInfo;
+    const containers = yield* ConnectionContainers;
+    const notifications = yield* Notifications;
+    const projects = yield* ActiveProjects;
+    const scope = yield* Effect.scope;
+
+    return yield* Effect.cached(
+      Effect.acquireRelease(
+        Effect.gen(function* makeConnectionsManagerService() {
+          const info = yield* connections.resource;
+          const containerResource = yield* containers.resource;
+          const notificationService = yield* notifications.service;
+          const projectsService = yield* projects.service;
+
+          return new ConnectionsManagerService(info, containerResource, notificationService, projectsService);
+        }),
+        manager => Effect.sync(() => manager.connectionInfoResource.onConnectionClose.removeNext(manager.onDisconnect)),
+      ).pipe(Effect.provideService(Scope.Scope, scope)),
+    );
+  });
+
   get projectConnections(): Connection[] {
     return this.connectionInfoResource.values.filter(connection =>
       this.projectsService.activeProjects.some(project => project.id === connection.projectId),
@@ -212,4 +233,13 @@ export class ConnectionsManagerService {
     await this.containerResource.load({ projectId: key.projectId, connectionId: key.connectionId, catalogId });
     return this.containerResource.get({ projectId: key.projectId, connectionId: key.connectionId, catalogId })!;
   }
+}
+
+export class ConnectionManagement extends Context.Service<ConnectionManagement, { readonly service: Effect.Effect<ConnectionsManagerService> }>()(
+  '@cloudbeaver/core-connections/ConnectionManagement',
+) {
+  static readonly layer = Layer.effect(
+    ConnectionManagement,
+    Effect.map(ConnectionsManagerService.acquire, service => ConnectionManagement.of({ service })),
+  );
 }

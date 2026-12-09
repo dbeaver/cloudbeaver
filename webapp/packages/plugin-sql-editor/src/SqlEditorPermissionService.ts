@@ -6,25 +6,18 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { EConnectionFeature, ConnectionInfoResource, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
+import type { IConnectionInfoParams } from '@cloudbeaver/core-connections';
+import type { AppEffectRuntime } from '@cloudbeaver/core-di';
 
-import { SqlEditorSettingsService } from './SqlEditorSettingsService.js';
+import type { SqlEditorPermissions } from './SqlEditorPermissions.js';
 
-@injectable(() => [ConnectionInfoResource, SqlEditorSettingsService])
 export class SqlEditorPermissionService {
   constructor(
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly sqlEditorSettingsService: SqlEditorSettingsService,
+    private readonly runtime: AppEffectRuntime,
+    private readonly permissions: SqlEditorPermissions['Service'],
   ) {}
 
   isScriptExecutionEnabled(connectionKey: IConnectionInfoParams): boolean {
-    const connection = this.connectionInfoResource.get(connectionKey);
-
-    if (!connection) {
-      return false;
-    }
-
-    return !connection.features.includes(EConnectionFeature.restrictScriptExecute) && this.sqlEditorSettingsService.scriptExecutionEnabled;
+    return this.runtime.runSync(this.permissions.isScriptExecutionEnabled(connectionKey));
   }
 }

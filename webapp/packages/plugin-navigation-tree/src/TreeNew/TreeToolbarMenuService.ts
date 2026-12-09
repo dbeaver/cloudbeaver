@@ -6,8 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { injectable } from '@cloudbeaver/core-di';
-import { ACTION_COLLAPSE_ALL, ActionService, type IAction, KeyBindingService, MenuService } from '@cloudbeaver/core-view';
+import { ACTION_COLLAPSE_ALL, type ActionService, type IAction, type KeyBindingService, type MenuService } from '@cloudbeaver/core-view';
 
 import { KEY_BINDING_COLLAPSE_ALL } from '../NavigationTree/ElementsTree/KEY_BINDING_COLLAPSE_ALL.js';
 import { DATA_CONTEXT_TREE_DATA, DATA_CONTEXT_TREE_REFRESH } from './DATA_CONTEXT_TREE.js';
@@ -15,7 +14,6 @@ import { MENU_TREE_SETTINGS } from './MENU_TREE_SETTINGS.js';
 import { MENU_TREE_TOOLBAR } from './MENU_TREE_TOOLBAR.js';
 import { ACTION_TREE_REFRESH } from './actions/ACTION_TREE_REFRESH.js';
 
-@injectable(() => [ActionService, MenuService, KeyBindingService])
 export class TreeToolbarMenuService {
   constructor(
     private readonly actionService: ActionService,

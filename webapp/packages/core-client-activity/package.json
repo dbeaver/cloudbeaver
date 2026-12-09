@@ -24,6 +24,7 @@
   "dependencies": {
     "@cloudbeaver/core-di": "workspace:*",
     "@cloudbeaver/core-executor": "workspace:*",
+    "effect": "^4.2.0",
     "mobx": "^6",
     "tslib": "^2"
   },
@@ -32,6 +33,7 @@
     "@cloudbeaver/tsconfig": "workspace:*",
     "@dbeaver/cli": "workspace:*",
     "@dbeaver/react-tests": "workspace:*",
+    "effect": "^4.2.0",
     "rimraf": "^6",
     "typescript": "^5",
     "vitest": "^4"

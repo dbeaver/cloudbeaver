@@ -5,19 +5,19 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer, Scope } from 'effect';
 import { computed, makeObservable } from 'mobx';
 
-import { UserDataService, UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
+import { ActiveUser, UserDataRegistry, type UserDataService, type UserInfoResource } from '@cloudbeaver/core-authentication';
 import { Executor, ExecutorInterrupter, type IExecutor, type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 import { CachedMapAllKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { DataSynchronizationService, ServerConfigResource, ServerEventId } from '@cloudbeaver/core-root';
-import { NavigationService } from '@cloudbeaver/core-ui';
+import { DataSynchronization, type DataSynchronizationService, type ServerConfigResource, ServerConfiguration, ServerEventId } from '@cloudbeaver/core-root';
+import { AppNavigation, type NavigationService } from '@cloudbeaver/core-ui';
 import { isArraysEqual } from '@cloudbeaver/core-utils';
 
 import { activeProjectsContext } from './activeProjectsContext.js';
-import { type IProjectInfoEvent, ProjectInfoEventHandler } from './ProjectInfoEventHandler.js';
-import { type ProjectInfo, ProjectInfoResource } from './ProjectInfoResource.js';
+import { type IProjectInfoEvent, ProjectEvents, type ProjectInfoEventHandler } from './ProjectInfoEventHandler.js';
+import { ProjectCatalog, type ProjectInfo, type ProjectInfoResource } from './ProjectInfoResource.js';
 
 interface IActiveProjectData {
   projects: string[];
@@ -28,16 +28,39 @@ interface IProjectsUserSettings {
   activeProjectIds: string[];
 }
 
-@injectable(() => [
-  ServerConfigResource,
-  ProjectInfoResource,
-  UserInfoResource,
-  UserDataService,
-  ProjectInfoEventHandler,
-  DataSynchronizationService,
-  NavigationService,
-])
 export class ProjectsService {
+  static readonly acquire = Effect.gen(function* acquireActiveProjects() {
+    const config = yield* ServerConfiguration;
+    const projects = yield* ProjectCatalog;
+    const user = yield* ActiveUser;
+    const events = yield* ProjectEvents;
+    const synchronization = yield* DataSynchronization;
+    const appNavigation = yield* AppNavigation;
+    const userDataRegistry = yield* UserDataRegistry;
+    const scope = yield* Effect.scope;
+
+    // Keep navigation and the project listeners lazy, as they are accessed during bootstrap.
+    return yield* Effect.cached(
+      Effect.acquireRelease(
+        Effect.gen(function* makeProjectsService() {
+          const userData = yield* userDataRegistry.service;
+          const navigation = yield* appNavigation.service;
+
+          return new ProjectsService(
+            config,
+            projects,
+            user,
+            userData,
+            events,
+            { requestSynchronization: (label, message) => Effect.runSync(synchronization.request(label, message)) },
+            navigation,
+          );
+        }),
+        service => Effect.sync(() => service.releaseListeners()),
+      ).pipe(Effect.provideService(Scope.Scope, scope)),
+    );
+  });
+
   get userProject(): ProjectInfo | undefined {
     let project: ProjectInfo | undefined;
 
@@ -101,6 +124,8 @@ export class ProjectsService {
 
   readonly onActiveProjectChange: IExecutor<IActiveProjectData>;
   readonly getActiveProjectTask: ISyncExecutor;
+  private readonly releaseListeners: () => void;
+  private closed = false;
 
   constructor(
     private readonly serverConfigResource: ServerConfigResource,
@@ -108,7 +133,7 @@ export class ProjectsService {
     private readonly userInfoResource: UserInfoResource,
     private readonly userDataService: UserDataService,
     private readonly projectInfoEventHandler: ProjectInfoEventHandler,
-    private readonly dataSynchronizationService: DataSynchronizationService,
+    private readonly dataSynchronizationService: Pick<DataSynchronizationService, 'requestSynchronization'>,
     navigationService: NavigationService,
   ) {
     this.getActiveProjectTask = new SyncExecutor();
@@ -116,19 +141,14 @@ export class ProjectsService {
 
     this.onActiveProjectChange.before(navigationService.navigationTask, undefined, data => !isArraysEqual(data.projects, this.activeProjectIds));
 
-    this.userInfoResource.onUserChange.addHandler(() => {
+    const notifyActiveProjects = () => {
       this.onActiveProjectChange.execute({
         type: 'after',
         projects: this.activeProjectIds,
       });
-    });
-
-    this.projectInfoResource.onDataUpdate.addHandler(() => {
-      this.onActiveProjectChange.execute({
-        type: 'after',
-        projects: this.activeProjectIds,
-      });
-    });
+    };
+    this.userInfoResource.onUserChange.addHandler(notifyActiveProjects);
+    this.projectInfoResource.onDataUpdate.addHandler(notifyActiveProjects);
 
     this.onActiveProjectChange.addHandler(data => {
       if (data.type === 'after') {
@@ -136,20 +156,22 @@ export class ProjectsService {
       }
     });
 
-    this.projectInfoEventHandler.onInit.addHandler(() => {
+    const publishActiveProjects = () => {
       this.projectInfoEventHandler.setActiveProjects(this.activeProjects.map(project => project.id));
-    });
+    };
+    this.projectInfoEventHandler.onInit.addHandler(publishActiveProjects);
 
-    this.projectInfoResource.onItemDelete.addHandler(async data => {
+    const onProjectDeleted: (typeof projectInfoResource.onItemDelete.handlers)[number] = async data => {
       const ids = ResourceKeyUtils.toArray(data);
       const wasActive = ids.some(id => this.activeProjectIds.includes(id));
 
       if (wasActive) {
         await this.setActiveProjects(this.activeProjects.filter(project => !ids.includes(project.id)));
       }
-    });
+    };
+    this.projectInfoResource.onItemDelete.addHandler(onProjectDeleted);
 
-    this.projectInfoEventHandler.onEvent<IProjectInfoEvent>(
+    const offProjectAdded = this.projectInfoEventHandler.onEvent<IProjectInfoEvent>(
       ServerEventId.CbRmProjectAdded,
       () => {
         this.projectInfoResource.markOutdated();
@@ -158,7 +180,7 @@ export class ProjectsService {
       this.projectInfoResource,
     );
 
-    this.projectInfoEventHandler.onEvent<IProjectInfoEvent>(
+    const offProjectUpdated = this.projectInfoEventHandler.onEvent<IProjectInfoEvent>(
       ServerEventId.CbRmProjectUpdated,
       e => {
         this.projectInfoResource.markOutdated(e.projectId);
@@ -167,14 +189,14 @@ export class ProjectsService {
       this.projectInfoResource,
     );
 
-    this.projectInfoEventHandler.onEvent<IProjectInfoEvent>(
+    const offProjectRemoved = this.projectInfoEventHandler.onEvent<IProjectInfoEvent>(
       ServerEventId.CbRmProjectRemoved,
       e => {
         if (this.activeProjectIds.includes(e.projectId)) {
           const project = this.projectInfoResource.get(e.projectId);
 
           this.dataSynchronizationService.requestSynchronization('project', project?.name ?? '').then(state => {
-            if (state) {
+            if (state && !this.closed) {
               this.projectInfoResource.delete(e.projectId);
             }
           });
@@ -185,6 +207,18 @@ export class ProjectsService {
       undefined,
       this.projectInfoResource,
     );
+
+    this.releaseListeners = () => {
+      this.closed = true;
+      offProjectRemoved();
+      offProjectUpdated();
+      offProjectAdded();
+      this.projectInfoResource.onItemDelete.removeHandler(onProjectDeleted);
+      this.projectInfoEventHandler.onInit.removeHandler(publishActiveProjects);
+      this.projectInfoResource.onDataUpdate.removeHandler(notifyActiveProjects);
+      this.userInfoResource.onUserChange.removeHandler(notifyActiveProjects);
+      this.onActiveProjectChange.removeBefore(navigationService.navigationTask);
+    };
 
     makeObservable(this, {
       userProject: computed,
@@ -207,7 +241,7 @@ export class ProjectsService {
       projects: ids,
     });
 
-    if (ExecutorInterrupter.isInterrupted(context)) {
+    if (this.closed || ExecutorInterrupter.isInterrupted(context)) {
       return false;
     }
 
@@ -226,4 +260,13 @@ export class ProjectsService {
   async load(): Promise<void> {
     await this.projectInfoResource.load(CachedMapAllKey);
   }
+}
+
+export class ActiveProjects extends Context.Service<ActiveProjects, { readonly service: Effect.Effect<ProjectsService> }>()(
+  '@cloudbeaver/core-projects/ActiveProjects',
+) {
+  static readonly layer = Layer.effect(
+    ActiveProjects,
+    Effect.map(ProjectsService.acquire, service => ActiveProjects.of({ service })),
+  );
 }

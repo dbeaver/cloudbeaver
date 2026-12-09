@@ -7,48 +7,33 @@
  */
 import { observable } from 'mobx';
 
-import { AdministrationScreenService } from '@cloudbeaver/core-administration';
+import type { AdministrationScreenService } from '@cloudbeaver/core-administration';
 import {
-  AppAuthService,
+  type AppAuthService,
   AUTH_PROVIDER_LOCAL_ID,
   AuthProviderContext,
-  AuthProviderService,
-  AuthProvidersResource,
+  type AuthProviderService,
+  type AuthProvidersResource,
   type RequestedProvider,
-  UserInfoResource,
+  type UserInfoResource,
   type UserLogoutInfo,
 } from '@cloudbeaver/core-authentication';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
+import type { NotificationService } from '@cloudbeaver/core-events';
 import { Executor, ExecutorInterrupter, type IExecutionContextProvider, type IExecutorHandler } from '@cloudbeaver/core-executor';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
-import { type ISessionAction, ServerConfigResource, sessionActionContext, SessionActionService, SessionDataResource } from '@cloudbeaver/core-root';
-import { ScreenService, WindowsService } from '@cloudbeaver/core-routing';
-import { NavigationService } from '@cloudbeaver/core-ui';
+import { type ISessionAction, type ServerConfigResource, sessionActionContext, type SessionActionService, type SessionDataResource } from '@cloudbeaver/core-root';
+import type { ScreenService, WindowsService } from '@cloudbeaver/core-routing';
+import type { NavigationService } from '@cloudbeaver/core-ui';
 import { uuid } from '@cloudbeaver/core-utils';
 
-import { AuthDialogService } from './Dialog/AuthDialogService.js';
+import type { AuthDialogService } from './Dialog/AuthDialogService.js';
 import type { IAuthOptions } from './IAuthOptions.js';
 import { isAutoLoginSessionAction } from './isAutoLoginSessionAction.js';
 
 export type AuthEventType = 'before' | 'after';
 
-@injectable(() => [
-  ScreenService,
-  AppAuthService,
-  AuthDialogService,
-  UserInfoResource,
-  NotificationService,
-  AdministrationScreenService,
-  AuthProviderService,
-  AuthProvidersResource,
-  SessionDataResource,
-  ServerConfigResource,
-  WindowsService,
-  SessionActionService,
-  NavigationService,
-])
 export class AuthenticationService extends Bootstrap {
   readonly onLogout: Executor<AuthEventType>;
   readonly onLogin: Executor<AuthEventType>;
@@ -218,31 +203,39 @@ export class AuthenticationService extends Bootstrap {
     await this.auth(true, { accessRequest: true, providerId: null, linkUser: false });
   }
 
+  private readonly onSessionAction = this.authSessionAction.bind(this);
+  private readonly onSessionUpdated = () => {
+    this.requireAuthentication();
+  };
+  private readonly onRouteChanged = () => this.requireAuthentication();
+  private readonly onEnsurePermissions = async () => {
+    await this.waitAuth();
+
+    await this.userInfoResource.load();
+
+    if (this.userInfoResource.isAuthenticated()) {
+      return;
+    }
+
+    await this.auth(false, { providerId: null, linkUser: false, accessRequest: true });
+  };
+
   override register(): void {
-    // this.sessionDataResource.beforeLoad.addHandler(
-    //   ExecutorInterrupter.interrupter(() => this.appAuthService.isAuthNeeded())
-    // );
-
-    this.sessionActionService.onAction.addHandler(this.authSessionAction.bind(this));
-    this.sessionDataResource.onDataUpdate.addPostHandler(() => {
-      this.requireAuthentication();
-    });
-
-    this.screenService.routeChange.addHandler(() => this.requireAuthentication());
-
-    this.administrationScreenService.ensurePermissions.addHandler(async () => {
-      await this.waitAuth();
-
-      await this.userInfoResource.load();
-
-      if (this.userInfoResource.isAuthenticated()) {
-        return;
-      }
-
-      await this.auth(false, { providerId: null, linkUser: false, accessRequest: true });
-    });
-
+    this.sessionActionService.onAction.addHandler(this.onSessionAction);
+    this.sessionDataResource.onDataUpdate.addPostHandler(this.onSessionUpdated);
+    this.screenService.routeChange.addHandler(this.onRouteChanged);
+    this.administrationScreenService.ensurePermissions.addHandler(this.onEnsurePermissions);
     this.authProviderService.requestAuthProvider.addHandler(this.requestAuthProviderHandler);
+  }
+
+  releaseListeners(): void {
+    this.sessionActionService.onAction.removeHandler(this.onSessionAction);
+    this.sessionDataResource.onDataUpdate.removePostHandler(this.onSessionUpdated);
+    this.screenService.routeChange.removeHandler(this.onRouteChanged);
+    this.administrationScreenService.ensurePermissions.removeHandler(this.onEnsurePermissions);
+    this.authProviderService.requestAuthProvider.removeHandler(this.requestAuthProviderHandler);
+    this.onLogout.removeBefore(this.navigationService.navigationTask);
+    this.onLogin.removeBefore(this.navigationService.navigationTask);
   }
 
   private async authSessionAction(data: ISessionAction | null, contexts: IExecutionContextProvider<ISessionAction | null>) {

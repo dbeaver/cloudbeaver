@@ -1,17 +1,17 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { type INotification, NotificationService } from '@cloudbeaver/core-events';
-import { NetworkStateService } from '@cloudbeaver/core-root';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import type { INotification, NotificationService } from '@cloudbeaver/core-events';
+import type { NetworkStateService } from '@cloudbeaver/core-root';
 
-@injectable(() => [NotificationService, NetworkStateService])
 export class NetworkStateNotificationBootstrap extends Bootstrap {
   private activeNotification: INotification | null;
+  private readonly onNetworkStateChanged = this.handleNetworkStateChange.bind(this);
 
   constructor(
     private readonly notificationService: NotificationService,
@@ -22,7 +22,11 @@ export class NetworkStateNotificationBootstrap extends Bootstrap {
   }
 
   override register(): void {
-    this.networkStateService.networkStateExecutor.addHandler(this.handleNetworkStateChange.bind(this));
+    this.networkStateService.networkStateExecutor.addHandler(this.onNetworkStateChanged);
+  }
+
+  releaseListeners(): void {
+    this.networkStateService.networkStateExecutor.removeHandler(this.onNetworkStateChanged);
   }
 
   private handleNetworkStateChange(state: boolean): void {

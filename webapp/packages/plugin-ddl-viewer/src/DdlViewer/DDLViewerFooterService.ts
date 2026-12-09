@@ -5,30 +5,20 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { ConnectionInfoResource, createConnectionParam } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
-import { EObjectFeature, NavNodeInfoResource, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
+import { type ConnectionInfoResource, createConnectionParam } from '@cloudbeaver/core-connections';
+import { EObjectFeature, type NavNodeInfoResource, type NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
 import { MetadataMap } from '@cloudbeaver/core-utils';
 import { download, withTimestamp } from '@dbeaver/js-helpers';
-import { ACTION_SAVE, ActionService, MenuService } from '@cloudbeaver/core-view';
-import { DDL_GENERATOR_ID, SqlGeneratorsResource } from '@cloudbeaver/plugin-sql-generator';
+import { ACTION_SAVE, type ActionService, type MenuService } from '@cloudbeaver/core-view';
+import { DDL_GENERATOR_ID, type SqlGeneratorsResource } from '@cloudbeaver/plugin-sql-generator';
 import { LocalStorageSqlDataSource } from '@cloudbeaver/plugin-sql-editor';
-import { ACTION_SQL_EDITOR_OPEN, SqlEditorNavigatorService } from '@cloudbeaver/plugin-sql-editor-navigation-tab';
+import { ACTION_SQL_EDITOR_OPEN, type SqlEditorNavigatorService } from '@cloudbeaver/plugin-sql-editor-navigation-tab';
 
 import { ACTION_DDL_VIEWER_FULL_DDL } from './ACTION_DDL_VIEWER_FULL_DDL.js';
 import { DATA_CONTEXT_DDL_VIEWER_NODE } from './DATA_CONTEXT_DDL_VIEWER_NODE.js';
 import { DATA_CONTEXT_DDL_VIEWER_QUERY } from './DATA_CONTEXT_DDL_VIEWER_QUERY.js';
 import { MENU_DDL_VIEWER_FOOTER } from './MENU_DDL_VIEWER_FOOTER.js';
 
-@injectable(() => [
-  NavNodeManagerService,
-  ActionService,
-  MenuService,
-  SqlEditorNavigatorService,
-  ConnectionInfoResource,
-  NavNodeInfoResource,
-  SqlGeneratorsResource,
-])
 export class DDLViewerFooterService {
   private readonly fullDdlState = new MetadataMap<string, boolean>(() => false);
 

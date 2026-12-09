@@ -5,10 +5,11 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { LocalizationService } from '@cloudbeaver/core-localization';
+import { Context, Effect, Layer } from 'effect';
 
-@injectable(() => [LocalizationService])
+import { Bootstrap } from '@cloudbeaver/core-di';
+import { Localization, type LocalizationService } from '@cloudbeaver/core-localization';
+
 export class LocaleService extends Bootstrap {
   constructor(private readonly localizationService: LocalizationService) {
     super();
@@ -56,4 +57,8 @@ export class LocaleService extends Bootstrap {
         return (await import('./locales/en.js')).default;
     }
   }
+}
+
+export class ProjectsLocale extends Context.Service<ProjectsLocale, LocaleService>()('@cloudbeaver/core-projects/ProjectsLocale') {
+  static readonly layer = Layer.effect(ProjectsLocale, Effect.map(Localization, localization => new LocaleService(localization)));
 }

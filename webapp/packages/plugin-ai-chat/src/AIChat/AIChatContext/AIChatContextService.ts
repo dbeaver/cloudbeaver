@@ -8,7 +8,7 @@
 
 import { comparer, computed, makeObservable, reaction, type IReactionDisposer } from 'mobx';
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { ProjectsService } from '@cloudbeaver/core-projects';
 import { ConnectionSchemaManagerService } from '@cloudbeaver/plugin-datasource-context-switch';
 import {
@@ -34,16 +34,6 @@ interface ISettings {
   context?: IAIChatContextInfo | null;
 }
 
-@injectable(() => [
-  ConnectionSchemaManagerService,
-  UserInfoResource,
-  ProjectsService,
-  UserDataService,
-  UserConfigurationStorage,
-  ConnectionInfoResource,
-  NavigationTabsService,
-  SqlDataSourceService,
-])
 export class AIChatContextService extends Bootstrap {
   onContextChange: SyncExecutor<IAIChatContextInfo | null>;
 

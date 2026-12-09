@@ -28,6 +28,7 @@
     "@cloudbeaver/core-utils": "workspace:*",
     "@graphql-typed-document-node/core": "^3",
     "axios": "^1",
+    "effect": "^4.2.0",
     "graphql": "^16",
     "graphql-request": "^7",
     "mobx": "^6",

@@ -5,8 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
-import { ESettingsValueType, SettingsManagerService, SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
+import { ESettingsValueType, type SettingsManagerService, type SettingsProvider, type SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema, schemaExtra } from '@cloudbeaver/core-utils';
 import { TOOLS_PANEL_SETTINGS_GROUP } from '@cloudbeaver/plugin-tools-panel';
 
@@ -19,7 +18,6 @@ const defaultSettings = schema.object({
 export type LogViewerSettingsSchema = typeof defaultSettings;
 export type LogViewerSettings = schema.infer<LogViewerSettingsSchema>;
 
-@injectable(() => [SettingsProviderService, SettingsManagerService])
 export class LogViewerSettingsService {
   get disabled(): boolean {
     return this.settings.getValue('plugin.log-viewer.disabled');

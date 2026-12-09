@@ -7,9 +7,9 @@
  */
 import { lazy } from 'react';
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { ResultDataFormat } from '@cloudbeaver/core-sdk';
-import { DataValuePanelService, isResultSetDataSource, ResultSetSelectAction } from '@cloudbeaver/plugin-data-viewer';
+import { type DataValuePanelService, isResultSetDataSource, ResultSetSelectAction } from '@cloudbeaver/plugin-data-viewer';
 
 import { ResultSetGISAction } from './ResultSetGISAction.js';
 
@@ -19,7 +19,6 @@ const GISViewer = lazy(async () => {
   return { default: GISViewer };
 });
 
-@injectable(() => [DataValuePanelService])
 export class GISViewerBootstrap extends Bootstrap {
   constructor(private readonly dataValuePanelService: DataValuePanelService) {
     super();

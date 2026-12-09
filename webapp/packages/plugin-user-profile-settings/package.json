@@ -33,6 +33,7 @@
     "@cloudbeaver/plugin-settings-menu": "workspace:*",
     "@cloudbeaver/plugin-settings-panel": "workspace:*",
     "@cloudbeaver/plugin-user-profile": "workspace:*",
+    "effect": "^4.2.0",
     "mobx": "^6",
     "mobx-react-lite": "^4",
     "react": "^19",

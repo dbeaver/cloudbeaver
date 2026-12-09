@@ -6,12 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { CommonDialogService } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
-import { LocalizationService } from '@cloudbeaver/core-localization';
-import { DATA_CONTEXT_NAV_NODE, ENodeFeature, NavTreeResource } from '@cloudbeaver/core-navigation-tree';
-import { DATA_CONTEXT_MENU, getMenuLabelClipped, MenuBaseItem, MenuService } from '@cloudbeaver/core-view';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import type { CommonDialogService } from '@cloudbeaver/core-dialogs';
+import type { NotificationService } from '@cloudbeaver/core-events';
+import type { LocalizationService } from '@cloudbeaver/core-localization';
+import { DATA_CONTEXT_NAV_NODE, ENodeFeature, type NavTreeResource } from '@cloudbeaver/core-navigation-tree';
+import { DATA_CONTEXT_MENU, getMenuLabelClipped, MenuBaseItem, type MenuService } from '@cloudbeaver/core-view';
 
 import { MENU_NAVIGATION_TREE_FILTERS } from './MENU_NAVIGATION_TREE_FILTERS.js';
 
@@ -19,7 +19,6 @@ const NavigationTreeFiltersDialog = importLazyComponent(() =>
   import('./NavigationTreeFiltersDialog/NavigationTreeFiltersDialog.js').then(m => m.NavigationTreeFiltersDialog),
 );
 
-@injectable(() => [CommonDialogService, MenuService, LocalizationService, NavTreeResource, NotificationService])
 export class NavigationTreeFiltersBootstrap extends Bootstrap {
   constructor(
     private readonly commonDialogService: CommonDialogService,

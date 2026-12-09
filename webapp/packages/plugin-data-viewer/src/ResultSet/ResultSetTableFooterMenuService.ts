@@ -5,10 +5,11 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
+
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { injectable } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
-import { ActionService, MenuService } from '@cloudbeaver/core-view';
+import { Notifications, type NotificationService } from '@cloudbeaver/core-events';
+import { Actions, type ActionService, Menus, type MenuService } from '@cloudbeaver/core-view';
 
 import { DATA_CONTEXT_DV_DDM } from '../DatabaseDataModel/DataContext/DATA_CONTEXT_DV_DDM.js';
 import { DATA_CONTEXT_DV_DDM_RESULT_INDEX } from '../DatabaseDataModel/DataContext/DATA_CONTEXT_DV_DDM_RESULT_INDEX.js';
@@ -27,7 +28,6 @@ interface IResultSetActionsMetadata {
   };
 }
 
-@injectable(() => [ActionService, MenuService, NotificationService])
 export class ResultSetTableFooterMenuService {
   constructor(
     private readonly actionService: ActionService,
@@ -192,4 +192,19 @@ export class ResultSetTableFooterMenuService {
 
     return metadataAction.get<IResultSetActionsMetadata>('result-set-database-metadata', () => ({ totalCount: { loading: false } }));
   }
+}
+
+export class ResultSetFooterMenu extends Context.Service<ResultSetFooterMenu, Effect.Effect<ResultSetTableFooterMenuService>>()(
+  '@cloudbeaver/plugin-data-viewer/ResultSetFooterMenu',
+) {
+  static readonly layer = Layer.effect(
+    ResultSetFooterMenu,
+    Effect.gen(function* makeResultSetFooterMenu() {
+      const actions = yield* Actions;
+      const menus = yield* Menus;
+      const notifications = yield* Notifications;
+
+      return yield* Effect.cached(Effect.map(notifications.service, service => new ResultSetTableFooterMenuService(actions, menus, service)));
+    }),
+  );
 }

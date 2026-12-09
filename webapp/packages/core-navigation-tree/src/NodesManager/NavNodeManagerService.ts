@@ -5,10 +5,11 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer, Scope } from 'effect';
 import { action } from 'mobx';
 
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import {
   Executor,
   type IExecutionContextProvider,
@@ -17,18 +18,18 @@ import {
   type ISyncExecutor,
   SyncExecutor,
 } from '@cloudbeaver/core-executor';
-import { resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { NavigationService } from '@cloudbeaver/core-ui';
+import { resourceKeyList, type ResourceKeySimple, ResourceKeyUtils } from '@cloudbeaver/core-resource';
+import { AppNavigation, type NavigationService } from '@cloudbeaver/core-ui';
 import { MetadataMap } from '@cloudbeaver/core-utils';
 
 import { ENodeFeature } from './ENodeFeature.js';
 import type { NavNode, NavNodeInfo } from './EntityTypes.js';
 import { EObjectFeature } from './EObjectFeature.js';
-import { NavNodeInfoResource, ROOT_NODE_PATH } from './NavNodeInfoResource.js';
+import { NavNodeCatalog, type NavNodeInfoResource, ROOT_NODE_PATH } from './NavNodeInfoResource.js';
 import { navNodeMoveContext } from './navNodeMoveContext.js';
-import { NavTreeResource } from './NavTreeResource.js';
+import { NavigationTreeCache, type NavTreeResource } from './NavTreeResource.js';
 import { NodeManagerUtils } from './NodeManagerUtils.js';
-import { ProjectsNavNodeService } from './ProjectsNavNodeService.js';
+import { ProjectNavNodes, type ProjectsNavNodeService } from './ProjectsNavNodeService.js';
 
 export interface NavNodeKey {
   nodeId: string;
@@ -106,18 +107,42 @@ export interface INavNodeCache {
   canMove: boolean;
 }
 
-@injectable(() => [NavTreeResource, NavNodeInfoResource, ProjectsNavNodeService, NavigationService])
 export class NavNodeManagerService extends Bootstrap {
+  static readonly acquire = Effect.gen(function* acquireNavNodeManagement() {
+    const tree = yield* NavigationTreeCache;
+    const nodes = yield* NavNodeCatalog;
+    const projects = yield* ProjectNavNodes;
+    const navigation = yield* AppNavigation;
+    const scope = yield* Effect.scope;
+
+    return yield* Effect.cached(
+      Effect.acquireRelease(
+        Effect.gen(function* makeNavNodeManagerService() {
+          const resource = yield* tree.resource;
+          const navigationService = yield* navigation.service;
+
+          return new NavNodeManagerService(resource, nodes, projects, navigationService);
+        }),
+        manager => Effect.sync(() => manager.releaseListeners()),
+      ).pipe(Scope.provide(scope)),
+    );
+  });
+
   readonly onCanOpen: ISyncExecutor<INodeNavigationData>;
   readonly navigator: IExecutor<INodeNavigationData>;
   readonly onMove: IExecutor<INodeMoveData>;
   private readonly syncNodeInfoCache: MetadataMap<string, INavNodeCache>;
+  private readonly onNodeDeleted = action((key: ResourceKeySimple<string>) => {
+    ResourceKeyUtils.forEach(key, nodeId => {
+      this.syncNodeInfoCache.delete(nodeId);
+    });
+  });
 
   constructor(
     readonly navTreeResource: NavTreeResource,
     readonly navNodeInfoResource: NavNodeInfoResource,
     private readonly projectsNavNodeService: ProjectsNavNodeService,
-    navigationService: NavigationService,
+    private readonly navigationService: NavigationService,
   ) {
     super();
     this.syncNodeInfoCache = new MetadataMap(() => ({ canOpen: false, canMove: false }));
@@ -137,13 +162,12 @@ export class NavNodeManagerService extends Bootstrap {
       .before(navigationService.navigationTask)
       .addHandler(this.navigateHandler.bind(this));
 
-    this.navNodeInfoResource.onItemDelete.addHandler(
-      action(key => {
-        ResourceKeyUtils.forEach(key, key => {
-          this.syncNodeInfoCache.delete(key);
-        });
-      }),
-    );
+    this.navNodeInfoResource.onItemDelete.addHandler(this.onNodeDeleted);
+  }
+
+  private releaseListeners(): void {
+    this.navNodeInfoResource.onItemDelete.removeHandler(this.onNodeDeleted);
+    this.navigator.removeBefore(this.navigationService.navigationTask);
   }
 
   getNavNodeCache(nodeId: string): INavNodeCache {
@@ -408,6 +432,12 @@ export class NavNodeManagerService extends Bootstrap {
   };
 
   private async navigateHandler(data: INodeNavigationData, contexts: IExecutionContextProvider<INodeNavigationData>): Promise<void> {}
+}
+
+export class NavNodeManagement extends Context.Service<NavNodeManagement, Effect.Effect<NavNodeManagerService>>()(
+  '@cloudbeaver/core-navigation-tree/NavNodeManagement',
+) {
+  static readonly layer = Layer.effect(NavNodeManagement, NavNodeManagerService.acquire);
 }
 
 export function parseNodeParentId(nodeId: string): string {

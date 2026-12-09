@@ -1,26 +1,37 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
-import { CachedDataResource } from '@cloudbeaver/core-resource';
-import { GraphQLService, type ResourceQuotasFragment } from '@cloudbeaver/core-sdk';
+import { Context, Effect, Layer } from 'effect';
 
-import { ServerConfigResource } from './ServerConfigResource.js';
+import { CachedDataResource } from '@cloudbeaver/core-resource';
+import { type GraphQLService, GraphQLTransport, type ResourceQuotasFragment } from '@cloudbeaver/core-sdk';
+
+import type { ServerConfigResource } from './ServerConfigResource.js';
 
 export type ServerResourceQuotas = ResourceQuotasFragment['resourceQuotas'];
 
-@injectable(() => [GraphQLService, ServerConfigResource])
 export class ServerResourceQuotasResource extends CachedDataResource<ServerResourceQuotas | null> {
+  private readonly stopConfigurationSync?: () => void;
+
   constructor(
     private readonly graphQLService: GraphQLService,
-    serverConfigResource: ServerConfigResource,
+    serverConfigResource?: ServerConfigResource,
   ) {
     super(() => null, undefined, []);
-    this.sync(serverConfigResource);
+
+    if (serverConfigResource) {
+      this.stopConfigurationSync = this.sync(serverConfigResource);
+    }
+  }
+
+  /** Release resources owned by direct construction. */
+  dispose(): void {
+    this.stopConfigurationSync?.();
+    this.stopIdleTimer();
   }
 
   protected async loader(): Promise<ResourceQuotasFragment> {
@@ -28,4 +39,13 @@ export class ServerResourceQuotasResource extends CachedDataResource<ServerResou
 
     return resourceQuotas.resourceQuotas;
   }
+}
+
+export class ServerQuotaResource extends Context.Service<ServerQuotaResource, ServerResourceQuotasResource>()(
+  '@cloudbeaver/core-root/ServerQuotaResource',
+) {
+  static readonly layer = Layer.effect(
+    ServerQuotaResource,
+    Effect.map(GraphQLTransport, transport => new ServerResourceQuotasResource(transport)),
+  );
 }

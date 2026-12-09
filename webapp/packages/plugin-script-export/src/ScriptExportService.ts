@@ -5,9 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { Context, Effect, Layer } from 'effect';
+
 import { TabsContainer } from '@cloudbeaver/core-ui';
-import { CommonDialogService } from '@cloudbeaver/core-dialogs';
+import { CommonDialogs, type CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { ExportScriptDialog } from './ExportScriptDialog/ExportScriptDialogLazy.js';
 
 export interface IScriptExportTabProps {
@@ -18,7 +19,6 @@ export interface IScriptExportTabProps {
   connectionId?: string;
 }
 
-@injectable(() => [CommonDialogService])
 export class ScriptExportService {
   readonly tabsContainer: TabsContainer<IScriptExportTabProps>;
 
@@ -29,4 +29,8 @@ export class ScriptExportService {
   openExportDialog(props: IScriptExportTabProps) {
     return this.commonDialogService.open(ExportScriptDialog, props);
   }
+}
+
+export class ScriptExports extends Context.Service<ScriptExports, ScriptExportService>()('@cloudbeaver/plugin-script-export/ScriptExports') {
+  static readonly layer = Layer.effect(ScriptExports, Effect.map(CommonDialogs, dialogs => new ScriptExportService(dialogs)));
 }

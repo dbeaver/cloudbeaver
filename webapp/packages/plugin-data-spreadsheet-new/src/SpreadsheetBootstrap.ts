@@ -6,10 +6,10 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { ExceptionsCatcherService } from '@cloudbeaver/core-events';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import type { ExceptionsCatcherService } from '@cloudbeaver/core-events';
 import { ResultDataFormat } from '@cloudbeaver/core-sdk';
-import { ACTION_OPEN, ActionService, MenuService } from '@cloudbeaver/core-view';
+import { ACTION_OPEN, type ActionService, type MenuService } from '@cloudbeaver/core-view';
 import {
   DATA_CONTEXT_DV_ACTIONS,
   DATA_CONTEXT_DV_DDM,
@@ -18,7 +18,7 @@ import {
   DATA_CONTEXT_DV_RESULT_KEY,
   DATA_CONTEXT_DV_SIMPLE,
   DatabaseDataFeature,
-  DataPresentationService,
+  type DataPresentationService,
   IDatabaseDataConstraintAction,
   IDatabaseDataSelectAction,
   type IGridDataKey,
@@ -26,12 +26,12 @@ import {
   MENU_DV_CONTEXT_MENU,
 } from '@cloudbeaver/plugin-data-viewer';
 
-import { DataGridContextMenuCellEditingService } from './DataGrid/DataGridContextMenu/DataGridContextMenuCellEditingService.js';
-import { DataGridContextMenuFilterService } from './DataGrid/DataGridContextMenu/DataGridContextMenuFilter/DataGridContextMenuFilterService.js';
-import { DataGridContextMenuOrderService } from './DataGrid/DataGridContextMenu/DataGridContextMenuOrderService.js';
-import { DataGridContextMenuSaveContentService } from './DataGrid/DataGridContextMenu/DataGridContextMenuSaveContentService.js';
-import { DataGridContextMenuGenerateSqlService } from './DataGrid/DataGridContextMenu/DataGridContextMenuGenerateSqlService.js';
-import { DataGridSettingsService } from './DataGridSettingsService.js';
+import type { DataGridContextMenuCellEditingService } from './DataGrid/DataGridContextMenu/DataGridContextMenuCellEditingService.js';
+import type { DataGridContextMenuFilterService } from './DataGrid/DataGridContextMenu/DataGridContextMenuFilter/DataGridContextMenuFilterService.js';
+import type { DataGridContextMenuOrderService } from './DataGrid/DataGridContextMenu/DataGridContextMenuOrderService.js';
+import type { DataGridContextMenuSaveContentService } from './DataGrid/DataGridContextMenu/DataGridContextMenuSaveContentService.js';
+import type { DataGridContextMenuGenerateSqlService } from './DataGrid/DataGridContextMenu/DataGridContextMenuGenerateSqlService.js';
+import type { DataGridSettingsService } from './DataGridSettingsService.js';
 import { ACTION_DATA_GRID_PIN_COLUMN } from './DataGrid/Actions/Pin/ACTION_DATA_GRID_PIN_COLUMN.js';
 import { ACTION_DATA_GRID_UNPIN_COLUMN } from './DataGrid/Actions/Pin/ACTION_DATA_GRID_UNPIN_COLUMN.js';
 import { ACTION_DATA_GRID_UNPIN_ALL_COLUMNS } from './DataGrid/Actions/Pin/ACTION_DATA_GRID_UNPIN_ALL_COLUMNS.js';
@@ -42,18 +42,6 @@ const VALUE_TEXT_PRESENTATION_ID = 'value-text-presentation';
 
 const SpreadsheetGrid = importLazyComponent(() => import('./SpreadsheetGrid.js').then(m => m.SpreadsheetGrid));
 
-@injectable(() => [
-  DataPresentationService,
-  DataGridSettingsService,
-  DataGridContextMenuOrderService,
-  DataGridContextMenuFilterService,
-  DataGridContextMenuCellEditingService,
-  DataGridContextMenuSaveContentService,
-  DataGridContextMenuGenerateSqlService,
-  ActionService,
-  MenuService,
-  ExceptionsCatcherService,
-])
 export class SpreadsheetBootstrap extends Bootstrap {
   constructor(
     private readonly dataPresentationService: DataPresentationService,

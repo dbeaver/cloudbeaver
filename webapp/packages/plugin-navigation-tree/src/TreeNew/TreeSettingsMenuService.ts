@@ -6,8 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { injectable } from '@cloudbeaver/core-di';
-import { ActionService, type IAction, MenuService } from '@cloudbeaver/core-view';
+import type { ActionService, IAction, MenuService } from '@cloudbeaver/core-view';
 
 import { DATA_CONTEXT_TREE_SETTINGS } from './DATA_CONTEXT_TREE.js';
 import { MENU_TREE_SETTINGS } from './MENU_TREE_SETTINGS.js';
@@ -19,7 +18,6 @@ import { TREE_SETTINGS_FILTER_ENABLED } from './useTreeFilter.js';
 export const TREE_SETTINGS_SHOW_DESCRIPTIONS = 'tree.showDescriptions';
 export const TREE_SETTINGS_SAVE_STATE = 'tree.saveState';
 
-@injectable(() => [ActionService, MenuService])
 export class TreeSettingsMenuService {
   constructor(
     private readonly actionService: ActionService,

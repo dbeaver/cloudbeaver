@@ -6,13 +6,18 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { Context, Effect, Layer } from 'effect';
+
 import { importLazyComponent, PlaceholderContainer } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import {
-  ActionService,
+  Actions,
+  type ActionService,
   DATA_CONTEXT_MENU,
-  MenuService,
-  KeyBindingService,
+  Menus,
+  type MenuService,
+  type KeyBindingService,
+  KeyBindings,
   ACTION_UNDO,
   ACTION_REDO,
   KEY_BINDING_REDO,
@@ -38,7 +43,6 @@ export interface ITableHeaderPlaceholderProps {
   simple: boolean;
 }
 
-@injectable(() => [MenuService, ActionService, KeyBindingService])
 export class TableHeaderService extends Bootstrap {
   readonly tableHeaderPlaceholder = new PlaceholderContainer<ITableHeaderPlaceholderProps>();
 
@@ -199,4 +203,19 @@ export class TableHeaderService extends Bootstrap {
       getItems: (context, items) => [...items, DATA_VIEWER_CONSTRAINTS_DELETE_ACTION, ACTION_UNDO, ACTION_REDO],
     });
   }
+}
+
+export class DataViewerTableHeader extends Context.Service<DataViewerTableHeader, TableHeaderService>()(
+  '@cloudbeaver/plugin-data-viewer/DataViewerTableHeader',
+) {
+  static readonly layer = Layer.effect(
+    DataViewerTableHeader,
+    Effect.gen(function* makeDataViewerTableHeader() {
+      const menus = yield* Menus;
+      const actions = yield* Actions;
+      const bindings = yield* KeyBindings;
+
+      return new TableHeaderService(menus, actions, bindings);
+    }),
+  );
 }

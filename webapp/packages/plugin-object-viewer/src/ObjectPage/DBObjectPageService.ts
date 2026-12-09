@@ -5,15 +5,14 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Layer } from 'effect';
 import { action, computed, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import type { ITab } from '@cloudbeaver/plugin-navigation-tabs';
 
 import type { IObjectViewerTabState } from '../IObjectViewerTabState.js';
 import { ObjectPage, type ObjectPageCallback, type ObjectPageOptions } from './ObjectPage.js';
 
-@injectable()
 export class DBObjectPageService {
   pages = new Map<string, ObjectPage<any>>();
 
@@ -122,4 +121,8 @@ export class DBObjectPageService {
     // TODO: can be configurable later
     return page.order || Number.MAX_SAFE_INTEGER;
   }
+}
+
+export class DatabaseObjectPages extends Context.Service<DatabaseObjectPages, DBObjectPageService>()('@cloudbeaver/plugin-object-viewer/DatabaseObjectPages') {
+  static readonly layer = Layer.sync(DatabaseObjectPages, () => new DBObjectPageService());
 }

@@ -6,15 +6,15 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedDataResource } from '@cloudbeaver/core-resource';
-import { ServerConfigResource, ServerEventId, WorkspaceConfigEventHandler } from '@cloudbeaver/core-root';
-import { type AiSettingsConfig, type AiSettingsInfo, GraphQLService } from '@cloudbeaver/core-sdk';
+import { type ServerConfigResource, ServerEventId, type WorkspaceConfigEventHandler } from '@cloudbeaver/core-root';
+import type { AiSettingsConfig, AiSettingsInfo, GraphQLService } from '@cloudbeaver/core-sdk';
 
 export type AISettings = AiSettingsInfo;
 
-@injectable(() => [GraphQLService, ServerConfigResource, WorkspaceConfigEventHandler])
 export class AISettingsResource extends CachedDataResource<AISettings | null> {
+  private readonly unsubscribe: () => void;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     serverConfigResource: ServerConfigResource,
@@ -22,8 +22,16 @@ export class AISettingsResource extends CachedDataResource<AISettings | null> {
   ) {
     super(() => null);
 
-    this.sync(serverConfigResource);
-    workspaceConfigEventHandler.onEvent(ServerEventId.CbWorkspaceConfigChanged, () => this.markOutdated(), undefined, this);
+    const stopSync = this.sync(serverConfigResource);
+    const unsubscribe = workspaceConfigEventHandler.onEvent(ServerEventId.CbWorkspaceConfigChanged, () => this.markOutdated(), undefined, this);
+    this.unsubscribe = () => {
+      unsubscribe();
+      stopSync();
+    };
+  }
+
+  releaseListeners(): void {
+    this.unsubscribe();
   }
 
   async saveSettings(settings: AiSettingsConfig): Promise<void> {

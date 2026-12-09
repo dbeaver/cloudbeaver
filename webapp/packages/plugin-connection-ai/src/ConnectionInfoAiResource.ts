@@ -8,7 +8,6 @@
 
 import { runInAction, toJS } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import {
   CachedMapResource,
   isResourceAlias,
@@ -28,16 +27,22 @@ import { GraphQLService, type AiDataSourceSettingsInput, type ConnectionInfoAiSe
 
 export type ConnectionInfoAiSettings = ConnectionInfoAiSettingsFragment;
 
-@injectable(() => [GraphQLService, ConnectionInfoResource])
 export class ConnectionInfoAiResource extends CachedMapResource<IConnectionInfoParams, ConnectionInfoAiSettings> {
+  readonly releaseListeners: () => void;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly connectionInfoResource: ConnectionInfoResource,
   ) {
     super();
 
-    this.sync(this.connectionInfoResource);
-    this.connectionInfoResource.onItemDelete.addHandler(this.delete.bind(this));
+    const stopSync = this.sync(this.connectionInfoResource);
+    const onDeleted = this.delete.bind(this);
+    this.connectionInfoResource.onItemDelete.addHandler(onDeleted);
+    this.releaseListeners = () => {
+      this.connectionInfoResource.onItemDelete.removeHandler(onDeleted);
+      stopSync();
+    };
   }
 
   async save(key: ResourceKeySimple<IConnectionInfoParams>, settings: AiDataSourceSettingsInput): Promise<void> {

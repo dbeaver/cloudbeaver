@@ -9,17 +9,15 @@ import { makeObservable, observable } from 'mobx';
 
 import { ResultDataFormat, type SqlResultRow, type AsyncUpdateResultsDataBatchMutationVariables } from '@cloudbeaver/core-sdk';
 
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
+import type { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import type { IDatabaseResultSet } from '../../IDatabaseResultSet.js';
 import { DatabaseEditAction } from '../DatabaseEditAction.js';
 import { DatabaseEditChangeType, type IDatabaseDataEditApplyActionData } from '../IDatabaseDataEditAction.js';
-import { DocumentDataAction } from './DocumentDataAction.js';
+import type { DocumentDataAction } from './DocumentDataAction.js';
 import type { IDatabaseDataDocument } from './IDatabaseDataDocument.js';
 import type { IDocumentElementKey } from './IDocumentElementKey.js';
-import { injectable } from '@cloudbeaver/core-di';
-import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
+import type { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, DocumentDataAction])
 export class DocumentEditAction<
   TKey extends IDocumentElementKey = IDocumentElementKey,
   TValue extends IDatabaseDataDocument = IDatabaseDataDocument,

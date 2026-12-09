@@ -5,12 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
-import { ResourceManagerResource } from '@cloudbeaver/core-resource-manager';
+import type { ResourceManagerResource } from '@cloudbeaver/core-resource-manager';
 
 import { getResourceNodeId } from './NavNodes/getResourceNodeId.js';
 
-@injectable(() => [ResourceManagerResource])
 export class NavResourceNodeService {
   constructor(private readonly resourceManagerResource: ResourceManagerResource) {}
 

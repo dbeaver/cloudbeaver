@@ -70,6 +70,8 @@ export * from './DatabaseDataModel/DatabaseDataModel.js';
 export * from './DatabaseDataModel/DatabaseDataSource.js';
 export * from './DatabaseDataModel/IDatabaseDataAction.js';
 export * from './DatabaseDataModel/IDatabaseDataActions.js';
+export { resultAction, resultActionLayer, resultActionLayerFrom } from './DatabaseDataModel/ResultActionFactory.js';
+export { ResultSourceActions } from './DatabaseDataModel/ResultActionScopes.js';
 export * from './DatabaseDataModel/IDatabaseDataEditor.js';
 export * from './DatabaseDataModel/IDatabaseDataModel.js';
 export * from './DatabaseDataModel/IDatabaseDataOptions.js';

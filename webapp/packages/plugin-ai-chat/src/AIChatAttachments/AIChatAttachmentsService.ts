@@ -7,7 +7,6 @@
  */
 
 import { importLazyComponent, PlaceholderContainer, type PlaceholderComponent } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import type { AiChatAttachment, AiChatAttachmentInput } from '@cloudbeaver/core-sdk';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
@@ -62,7 +61,6 @@ function aiChatAttachmentsSubmissionContext(): { submission: IAIChatAttachmentsS
   return { submission: null };
 }
 
-@injectable(() => [NotificationService, AIChatInputService, AIChatMessageService])
 export class AIChatAttachmentsService {
   readonly previews = new PlaceholderContainer<IAIChatAttachmentProps>();
   readonly messagePreviews = new PlaceholderContainer<IAIChatMessageAttachmentProps>();
@@ -82,12 +80,17 @@ export class AIChatAttachmentsService {
     private readonly aiChatMessageService: AIChatMessageService,
   ) {}
 
-  register(): void {
-    this.aiChatInputService.onDrag.addHandler(data => this.handleInputDrag(data));
-    this.aiChatInputService.onValidate.addHandler(data => this.validateInput(data));
-    this.aiChatInputService.onPrepareSubmit.addHandler((data, contexts) => this.prepareSubmission(data, contexts));
+  private readonly onDrag = this.handleInputDrag.bind(this);
+  private readonly onValidate = this.validateInput.bind(this);
+  private readonly onPrepareSubmit = this.prepareSubmission.bind(this);
+  private readonly onMessageSend = this.handleMessageSend.bind(this);
 
-    this.aiChatMessageService.onMessageSend.addHandler((data, contexts) => this.handleMessageSend(data, contexts));
+  register(): void {
+    this.aiChatInputService.onDrag.addHandler(this.onDrag);
+    this.aiChatInputService.onValidate.addHandler(this.onValidate);
+    this.aiChatInputService.onPrepareSubmit.addHandler(this.onPrepareSubmit);
+
+    this.aiChatMessageService.onMessageSend.addHandler(this.onMessageSend);
 
     this.aiChatInputService.dragPreview.add(AIChatAttachmentsDropPreview);
     this.aiChatInputService.beforeInput.add(AIChatAttachmentsInputContent);
@@ -95,6 +98,13 @@ export class AIChatAttachmentsService {
 
   getState(input: IAIChatInputContext): AIChatAttachmentsState {
     return this.aiChatInputService.getState(input).attachments;
+  }
+
+  releaseListeners(): void {
+    this.aiChatInputService.onDrag.removeHandler(this.onDrag);
+    this.aiChatInputService.onValidate.removeHandler(this.onValidate);
+    this.aiChatInputService.onPrepareSubmit.removeHandler(this.onPrepareSubmit);
+    this.aiChatMessageService.onMessageSend.removeHandler(this.onMessageSend);
   }
 
   addHandler(handler: IAIChatAttachmentHandler): void {

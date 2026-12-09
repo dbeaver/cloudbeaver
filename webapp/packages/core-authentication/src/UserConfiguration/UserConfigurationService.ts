@@ -5,15 +5,35 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { Context, Effect, Layer, Scope } from 'effect';
 
-import { UserDataService } from '../UserDataService.js';
-import { UserInfoResource } from '../UserInfoResource.js';
-import { UserConfigurationStorage } from './UserConfigurationStorage.js';
+import { UserDataRegistry, type UserDataService } from '../UserDataService.js';
+import { ActiveUser, type UserInfoResource } from '../UserInfoResource.js';
+import { UserConfigurationPersistence, type UserConfigurationStorage } from './UserConfigurationStorage.js';
 import type { UserConfigurationStore } from './UserConfigurationStore.js';
 
-@injectable(() => [UserInfoResource, UserDataService, UserConfigurationStorage])
 export class UserConfigurationService {
+  static readonly acquire = Effect.gen(function* acquireUserConfigurationLifecycle() {
+    const user = yield* ActiveUser;
+    const registry = yield* UserDataRegistry;
+    const persistence = yield* UserConfigurationPersistence;
+    const scope = yield* Effect.scope;
+
+    return yield* Effect.cached(
+      Effect.acquireRelease(
+        Effect.gen(function* makeUserConfigurationService() {
+          const userData = yield* registry.service;
+          const storage = yield* persistence.storage;
+
+          return new UserConfigurationService(user, userData, storage);
+        }),
+        configuration => Effect.sync(() => configuration.release()),
+      ).pipe(Scope.provide(scope)),
+    );
+  });
+
+  private readonly lifetime = new AbortController();
+  private readonly onUserChanged = () => this.loadConfiguration().catch(console.error);
   private store: UserConfigurationStore | undefined;
 
   constructor(
@@ -23,15 +43,32 @@ export class UserConfigurationService {
   ) {}
 
   register(): void {
+    if (this.lifetime.signal.aborted) {
+      return;
+    }
+
     this.store = this.userDataService.registerStorage(this.userConfigurationStorage);
-    this.userInfoResource.onUserChange.addPostHandler(() => this.loadConfiguration().catch(console.error));
+    this.userInfoResource.onUserChange.addPostHandler(this.onUserChanged);
+  }
+
+  private release(): void {
+    this.lifetime.abort();
+    this.userInfoResource.onUserChange.removePostHandler(this.onUserChanged);
+    this.store?.stop();
+    this.store = undefined;
   }
 
   private async loadConfiguration(): Promise<void> {
     this.store?.stop();
 
     if (this.userConfigurationStorage.isAvailable()) {
-      await this.store?.load();
+      await this.store?.load(this.lifetime.signal);
     }
   }
+}
+
+export class UserConfigurationLifecycle extends Context.Service<UserConfigurationLifecycle, Effect.Effect<UserConfigurationService>>()(
+  '@cloudbeaver/core-authentication/UserConfigurationLifecycle',
+) {
+  static readonly layer = Layer.effect(UserConfigurationLifecycle, UserConfigurationService.acquire);
 }

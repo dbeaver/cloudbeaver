@@ -5,24 +5,25 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { Context, Effect, Layer, Scope } from 'effect';
+
 import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
-import { ProjectsService } from '@cloudbeaver/core-projects';
+import { ActiveProjects, type ProjectsService } from '@cloudbeaver/core-projects';
 import { CachedMapAllKey, CachedMapResource, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { GraphQLService, type SqlDialectInfo } from '@cloudbeaver/core-sdk';
+import { type GraphQLService, GraphQLTransport, type SqlDialectInfo } from '@cloudbeaver/core-sdk';
 
 import type { IConnectionInfoParams } from './CONNECTION_INFO_PARAM_SCHEMA.js';
 import type { IConnectionExecutionContextInfo } from './ConnectionExecutionContext/ConnectionExecutionContextResource.js';
 import {
+  ConnectionInfo,
   ConnectionInfoActiveProjectKey,
   ConnectionInfoProjectKey,
-  ConnectionInfoResource,
+  type ConnectionInfoResource,
   isConnectionInfoParamEqual,
 } from './ConnectionInfoResource.js';
 
 export type ConnectionDialect = SqlDialectInfo;
 
-@injectable(() => [GraphQLService, ProjectsService, ConnectionInfoResource])
 export class ConnectionDialectResource extends CachedMapResource<IConnectionInfoParams, ConnectionDialect> {
   constructor(
     private readonly graphQLService: GraphQLService,
@@ -30,7 +31,7 @@ export class ConnectionDialectResource extends CachedMapResource<IConnectionInfo
     connectionInfoResource: ConnectionInfoResource,
   ) {
     super();
-    this.sync(connectionInfoResource);
+    const stopSync = this.sync(connectionInfoResource);
     this.aliases.add(ConnectionInfoProjectKey, param =>
       resourceKeyList(connectionInfoResource.keys.filter(key => param.options.projectIds.includes(key.projectId))),
     );
@@ -40,8 +41,14 @@ export class ConnectionDialectResource extends CachedMapResource<IConnectionInfo
     );
 
     this.aliases.replace(CachedMapAllKey, () => resourceKeyList(connectionInfoResource.keys));
-    this.before(ExecutorInterrupter.interrupter(key => !connectionInfoResource.isConnected(key)));
+    const stopGuard = this.subscribeBeforeLoad(ExecutorInterrupter.interrupter(key => !connectionInfoResource.isConnected(key)));
+    this.releaseListeners = () => {
+      stopGuard();
+      stopSync();
+    };
   }
+
+  readonly releaseListeners: () => void;
 
   async formatScript(context: IConnectionExecutionContextInfo, query: string): Promise<string> {
     const result = await this.graphQLService.sdk.formatSqlQuery({
@@ -86,4 +93,28 @@ export class ConnectionDialectResource extends CachedMapResource<IConnectionInfo
   protected validateKey(key: IConnectionInfoParams): boolean {
     return typeof key === 'object' && typeof key.projectId === 'string' && ['string'].includes(typeof key.connectionId);
   }
+}
+
+export class ConnectionDialects extends Context.Service<ConnectionDialects, { readonly resource: Effect.Effect<ConnectionDialectResource> }>()(
+  '@cloudbeaver/core-connections/ConnectionDialects',
+) {
+  static readonly layer = Layer.effect(
+    ConnectionDialects,
+    Effect.gen(function* makeConnectionDialects() {
+      const graphQL = yield* GraphQLTransport;
+      const activeProjects = yield* ActiveProjects;
+      const connectionInfo = yield* ConnectionInfo;
+      const scope = yield* Effect.scope;
+      const resource = yield* Effect.cached(
+        Effect.acquireRelease(Effect.gen(function* makeConnectionDialectResource() {
+          const projects = yield* activeProjects.service;
+          const connections = yield* connectionInfo.resource;
+
+          return new ConnectionDialectResource(graphQL, projects, connections);
+        }), dialect => Effect.sync(dialect.releaseListeners)).pipe(Scope.provide(scope)),
+      );
+
+      return ConnectionDialects.of({ resource });
+    }),
+  );
 }

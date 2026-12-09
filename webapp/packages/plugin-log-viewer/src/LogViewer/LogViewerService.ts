@@ -7,12 +7,11 @@
  */
 import { computed, makeObservable } from 'mobx';
 
-import { UserConfigurationStorage, UserDataService } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
-import { BottomPanelService } from '@cloudbeaver/core-ui';
-import { ToolsPanelService } from '@cloudbeaver/plugin-tools-panel';
+import type { UserConfigurationStorage, UserDataService } from '@cloudbeaver/core-authentication';
+import type { BottomPanelService } from '@cloudbeaver/core-ui';
+import type { ToolsPanelService } from '@cloudbeaver/plugin-tools-panel';
 
-import { LogViewerSettingsService } from './LogViewerSettingsService.js';
+import type { LogViewerSettingsService } from './LogViewerSettingsService.js';
 
 const logViewerSettingsKey = 'log-viewer';
 
@@ -22,7 +21,6 @@ interface ISettings {
   active: boolean;
 }
 
-@injectable(() => [UserDataService, ToolsPanelService, LogViewerSettingsService, BottomPanelService, UserConfigurationStorage])
 export class LogViewerService {
   get settings() {
     return this.userDataService.withStorage(this.userConfigurationStorage).getUserData(logViewerSettingsKey, getLogViewerDefaultSettings);

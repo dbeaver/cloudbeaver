@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Layer } from 'effect';
 import type { HTMLAttributes } from 'react';
 
-import { injectable } from '@cloudbeaver/core-di';
 import type { ResultDataFormat } from '@cloudbeaver/core-sdk';
 import type { TabProps } from '@cloudbeaver/core-ui';
 
@@ -55,7 +55,6 @@ export interface IDataPresentation extends IDataPresentationOptions {
   order: number;
 }
 
-@injectable()
 export class DataPresentationService {
   private get orderedPresentations(): IDataPresentation[] {
     return Array.from(this.dataPresentations.values()).sort((a, b) => b.order - a.order);
@@ -129,4 +128,8 @@ export class DataPresentationService {
       order: options.order || Number.MAX_SAFE_INTEGER,
     });
   }
+}
+
+export class DataPresentations extends Context.Service<DataPresentations, DataPresentationService>()('@cloudbeaver/plugin-data-viewer/DataPresentations') {
+  static readonly layer = Layer.sync(DataPresentations, () => new DataPresentationService());
 }

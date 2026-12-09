@@ -12,7 +12,7 @@ import { useEffect } from 'react';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 import { useObjectRef, useResource } from '@cloudbeaver/core-blocks';
 import { ConnectionExecutionContextService, ConnectionInfoResource, createConnectionParam } from '@cloudbeaver/core-connections';
-import { IServiceProvider, useService } from '@cloudbeaver/core-di';
+import { App, useService } from '@cloudbeaver/core-di';
 import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
 import { GraphQLService, type SqlDataFilterConstraint, type SqlReferenceColumnMapping } from '@cloudbeaver/core-sdk';
 import { isObjectsEqual } from '@cloudbeaver/core-utils';
@@ -29,6 +29,7 @@ import {
   ResultSetDataSource,
   ResultSetReferencesAction,
   ResultSetSelectAction,
+  ResultSourceActions,
   TableViewerStorageService,
 } from '@cloudbeaver/plugin-data-viewer';
 
@@ -45,7 +46,7 @@ export function useReferencesDataModel(
   state: IDataViewerReferencesPresentationState,
 ): IReferencesDataModel {
   const tableViewerStorageService = useService(TableViewerStorageService);
-  const serviceProvider = useService(IServiceProvider);
+  const resultActions = useService(App).getEffectService(ResultSourceActions);
   const graphQLService = useService(GraphQLService);
   const asyncTaskInfoService = useService(AsyncTaskInfoService);
   const dataViewerSettingsService = useService(DataViewerSettingsService);
@@ -78,14 +79,12 @@ export function useReferencesDataModel(
         };
       }
 
-      const source = new DataViewerReferencesDataSource(serviceProvider, connectionExecutionContextService, graphQLService, asyncTaskInfoService);
+      const source = new DataViewerReferencesDataSource(resultActions, connectionExecutionContextService, graphQLService, asyncTaskInfoService);
 
       source.setKeepExecutionContextOnDispose(true);
 
       const model = tableViewerStorageService.add(new DatabaseDataModel(source));
-      // we are updating observable object that we passed to the hook
-      // eslint-disable-next-line react-hooks/immutability
-      state.modelId = model.id;
+      state.setModelId(model.id);
 
       model.setCountGain(dataViewerSettingsService.getDefaultRowsCount()).setSlice(0);
       dataViewerService.trackDataAccess(model);

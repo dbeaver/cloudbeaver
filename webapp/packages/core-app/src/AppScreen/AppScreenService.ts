@@ -5,15 +5,15 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Layer } from 'effect';
+
 import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 
 export const PANEL_ID_LEFT_SIDEBAR = 'dbeaver-left-sidebar';
 export const PANEL_ID_RIGHT_SIDEBAR = 'dbeaver-right-sidebar';
 export const PANEL_ID_MAIN_CONTENT = 'dbeaver-main-content';
 export const PANEL_ID_BOTTOM_PANEL = 'tools-panel';
 
-@injectable()
 export class AppScreenService {
   static screenName = 'app';
   readonly placeholder: PlaceholderContainer;
@@ -23,4 +23,8 @@ export class AppScreenService {
     this.placeholder = new PlaceholderContainer();
     this.rightAreaTop = new PlaceholderContainer();
   }
+}
+
+export class AppScreenAreas extends Context.Service<AppScreenAreas, AppScreenService>()('@cloudbeaver/core-app/AppScreenAreas') {
+  static readonly layer = Layer.sync(AppScreenAreas, () => new AppScreenService());
 }

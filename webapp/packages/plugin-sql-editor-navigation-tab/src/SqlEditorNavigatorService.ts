@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 import { ConnectionInfoResource, createConnectionParam, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { Executor, type IExecutionContextProvider, type IExecutor } from '@cloudbeaver/core-executor';
 import { NavigationService } from '@cloudbeaver/core-ui';
@@ -58,16 +57,6 @@ export interface ISQLEditorAction extends ISQLEditorActionContext {
   resultId: string;
 }
 
-@injectable(() => [
-  NavigationTabsService,
-  NotificationService,
-  SqlEditorTabService,
-  SqlResultTabsService,
-  ConnectionInfoResource,
-  NavigationService,
-  SqlDataSourceService,
-  SqlQueryService,
-])
 export class SqlEditorNavigatorService {
   private readonly navigator: IExecutor<ISQLCreateAction | ISQLEditorAction>;
 

@@ -12,7 +12,6 @@ import { makeObservable, observable, runInAction } from 'mobx';
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
 import type { IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { ExecutionContext, ExecutorInterrupter, SyncExecutor } from '@cloudbeaver/core-executor';
 import type { AiSendChatMessageInfoFragment } from '@cloudbeaver/core-sdk';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
@@ -50,8 +49,8 @@ export interface IAIChatInputSubmission extends IAIChatInputProps {
   prompt: string;
 }
 
-@injectable(() => [AIChatConversationsService, AIChatMessageService, UserInfoResource, AIChatConversationsResource])
 export class AIChatInputService {
+  readonly releaseListeners: () => void;
   readonly onDrag = new SyncExecutor<IAIChatInputDragEvent>();
   readonly onPaste = new SyncExecutor<IAIChatInputPasteEvent>();
   readonly onValidate = new SyncExecutor<IAIChatInputValidation>();
@@ -72,11 +71,11 @@ export class AIChatInputService {
       states: observable.shallow,
     });
 
-    userInfoResource.onUserChange.addHandler(() => {
+    const onUserChanged = () => {
       this.states.clear();
-    });
+    };
 
-    aiChatConversationsResource.onItemDelete.addHandler(conversationId => {
+    const onConversationDeleted: Parameters<AIChatConversationsResource['onItemDelete']['addHandler']>[0] = conversationId => {
       runInAction(() => {
         for (const [key, state] of this.states) {
           if (state.conversationId === conversationId) {
@@ -84,9 +83,9 @@ export class AIChatInputService {
           }
         }
       });
-    });
+    };
 
-    this.aiChatConversationsService.onCreateConversation.addHandler(({ stage, data }) => {
+    const onConversationCreated: Parameters<AIChatConversationsService['onCreateConversation']['addHandler']>[0] = ({ stage, data }) => {
       if (stage !== 'after') {
         return;
       }
@@ -104,7 +103,15 @@ export class AIChatInputService {
         this.states.set(this.getStateKey(input, data.id), state);
         this.states.delete(key);
       });
-    });
+    };
+    userInfoResource.onUserChange.addHandler(onUserChanged);
+    aiChatConversationsResource.onItemDelete.addHandler(onConversationDeleted);
+    this.aiChatConversationsService.onCreateConversation.addHandler(onConversationCreated);
+    this.releaseListeners = () => {
+      this.aiChatConversationsService.onCreateConversation.removeHandler(onConversationCreated);
+      aiChatConversationsResource.onItemDelete.removeHandler(onConversationDeleted);
+      userInfoResource.onUserChange.removeHandler(onUserChanged);
+    };
   }
 
   getState(input: IAIChatInputContext): AIChatInputState {

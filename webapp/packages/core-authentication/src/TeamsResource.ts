@@ -5,7 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { Context, Effect, Layer, Scope } from 'effect';
+
 import {
   CachedMapAllKey,
   CachedMapResource,
@@ -20,7 +21,8 @@ import {
   type AdminTeamInfoFragment,
   type AdminUserTeamGrantInfo,
   type GetTeamsListQueryVariables,
-  GraphQLService,
+  type GraphQLService,
+  GraphQLTransport,
 } from '@cloudbeaver/core-sdk';
 import { isArraysEqual, type UndefinedToNull } from '@cloudbeaver/core-utils';
 
@@ -32,7 +34,6 @@ export type UserTeamGrantInfo = UndefinedToNull<AdminUserTeamGrantInfo>;
 type TeamResourceIncludes = Omit<GetTeamsListQueryVariables, 'teamId'>;
 type NewTeam = TeamInfo & { [NEW_TEAM_SYMBOL]: boolean; timestamp: number };
 
-@injectable(() => [GraphQLService])
 export class TeamsResource extends CachedMapResource<string, TeamInfo, TeamResourceIncludes> {
   constructor(private readonly graphQLService: GraphQLService) {
     super();
@@ -165,6 +166,21 @@ export class TeamsResource extends CachedMapResource<string, TeamInfo, TeamResou
   protected validateKey(key: string): boolean {
     return typeof key === 'string';
   }
+}
+
+export class TeamsCatalog extends Context.Service<TeamsCatalog, { readonly resource: Effect.Effect<TeamsResource> }>()(
+  '@cloudbeaver/core-authentication/TeamsCatalog',
+) {
+  static readonly layer = Layer.effect(
+    TeamsCatalog,
+    Effect.gen(function* makeTeamsCatalog() {
+      const graphQL = yield* GraphQLTransport;
+      const scope = yield* Effect.scope;
+      const resource = yield* Effect.cached(Effect.sync(() => new TeamsResource(graphQL)).pipe(Scope.provide(scope)));
+
+      return TeamsCatalog.of({ resource });
+    }),
+  );
 }
 
 function isNewTeam(team: TeamInfo | NewTeam): team is NewTeam {

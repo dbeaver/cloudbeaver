@@ -8,7 +8,6 @@
 
 import { computed, makeObservable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { createConnectionParam, isConnectionInfoParamEqual, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
 import { NavigationTabsService } from '@cloudbeaver/plugin-navigation-tabs';
 import { isSQLEditorTab, SqlEditorNavigatorService } from '@cloudbeaver/plugin-sql-editor-navigation-tab';
@@ -16,7 +15,7 @@ import {
   ESqlDataSourceFeatures,
   LocalStorageSqlDataSource,
   SqlDataSourceService,
-  SqlEditorPermissionService,
+  type SqlEditorPermissionService,
   SqlEditorService,
   type ILocalStorageSqlDataSourceState,
   type ISqlEditorTabState,
@@ -31,18 +30,6 @@ import { AIChatConversationsResource } from '../AIChatConversation/AIChatConvers
 
 const AI_CHAT_ID_METADATA_KEY = 'aiChatId';
 
-@injectable(() => [
-  SqlEditorService,
-  NavigationTabsService,
-  SqlEditorNavigatorService,
-  AIChatContextService,
-  AIChatConversationsResource,
-  NotificationService,
-  SqlDataSourceService,
-  LocalizationService,
-  CommonDialogService,
-  SqlEditorPermissionService,
-])
 export class AIChatMessageActionsService {
   get isDisabled(): boolean {
     return !this.aiChatContextService.currentContext;
@@ -58,7 +45,7 @@ export class AIChatMessageActionsService {
     private readonly sqlDataSourceService: SqlDataSourceService,
     private readonly localizationService: LocalizationService,
     private readonly commonDialogService: CommonDialogService,
-    private readonly sqlEditorPermissionService: SqlEditorPermissionService,
+    private readonly sqlEditorPermissionService: Pick<SqlEditorPermissionService, 'isScriptExecutionEnabled'>,
   ) {
     makeObservable(this, {
       isDisabled: computed,

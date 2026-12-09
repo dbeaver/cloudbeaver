@@ -7,9 +7,8 @@
  */
 import { computed, makeObservable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { DEFAULT_LOCALE } from '@cloudbeaver/core-localization';
-import { SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
+import type { SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema } from '@cloudbeaver/core-utils';
 
 const settingsSchema = schema.object({
@@ -19,7 +18,6 @@ const settingsSchema = schema.object({
 export type ILocalizationSettingsSchema = typeof settingsSchema;
 export type ILocalizationSettings = schema.infer<ILocalizationSettingsSchema>;
 
-@injectable(() => [SettingsProviderService])
 export class SettingsLocalizationService {
   get language(): string {
     return this.settingsProvider.getValue('core.localization.language');

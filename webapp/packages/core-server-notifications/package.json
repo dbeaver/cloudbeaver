@@ -25,7 +25,8 @@
     "@cloudbeaver/core-di": "workspace:*",
     "@cloudbeaver/core-events": "workspace:*",
     "@cloudbeaver/core-root": "workspace:*",
-    "@cloudbeaver/core-sdk": "workspace:*"
+    "@cloudbeaver/core-sdk": "workspace:*",
+    "effect": "^4.2.0"
   },
   "devDependencies": {
     "@cloudbeaver/core-cli": "workspace:*",

@@ -5,23 +5,29 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Effect } from 'effect';
 import { action, makeObservable, observable, toJS } from 'mobx';
 
-import { withExternal, type IServiceProvider, type IServiceScope, type SingleServiceType } from '@cloudbeaver/core-di';
+import { App, type IServiceProvider, type SingleServiceType } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type IExecutor, type ISyncExecutor, type ITask, SyncExecutor, Task } from '@cloudbeaver/core-executor';
 import { ResultDataFormat } from '@cloudbeaver/core-sdk';
 
+import { DatabaseDataActions } from './DatabaseDataActions.js';
 import { DatabasePersistedStateStore } from './DatabasePersistedStateStore.js';
-import { IDatabaseDataActions } from './IDatabaseDataActions.js';
+import type { IDatabaseDataActions } from './IDatabaseDataActions.js';
 import type { IDatabaseDataResult } from './IDatabaseDataResult.js';
 import {
   DatabaseDataAccessMode,
   DatabaseDataFeature,
   DatabaseDataSourceOperation,
-  IDatabaseDataSource,
+  type IDatabaseDataSource,
   type IDatabaseDataSourceOperationEvent,
   type IRequestInfo,
 } from './IDatabaseDataSource.js';
+import { ResultActionFactories } from './ResultActionFactory.js';
+import { ResultActionScopes, type ResultSourceActions } from './ResultActionScopes.js';
+
+export type DatabaseDataSourceDependencies = IServiceProvider | ResultSourceActions['Service'];
 
 export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseDataResult> implements IDatabaseDataSource<TOptions, TResult> {
   access: DatabaseDataAccessMode;
@@ -59,7 +65,8 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
     return this._options;
   }
 
-  readonly serviceProvider: IServiceProvider;
+  /** @deprecated Pass explicit dependencies to data sources and result actions. */
+  declare readonly serviceProvider: IServiceProvider;
   protected disabled: boolean;
   private lastAction: () => Promise<void>;
   private outdated: boolean;
@@ -70,14 +77,24 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
     return this.activeOperationStack[this.activeOperationStack.length - 1] ?? null;
   }
   private readonly activeOperationStack: Array<Promise<any>>;
-  private readonly dataSourceScope: IServiceScope;
+  private readonly disposeResultActions: () => Promise<void>;
+  constructor(dependencies: DatabaseDataSourceDependencies) {
+    let actions: DatabaseDataActions<TOptions, TResult>;
 
-  constructor(serviceProvider: IServiceProvider) {
-    this.serviceProvider = serviceProvider;
-    this.dataSourceScope = this.serviceProvider.createScope();
-    this.actions = this.dataSourceScope.serviceProvider.getService(
-      withExternal(IDatabaseDataActions).set(IDatabaseDataSource, this as unknown),
-    ) as unknown as IDatabaseDataActions<TOptions, TResult>;
+    if ('getService' in dependencies) {
+      this.serviceProvider = dependencies;
+      const app = dependencies.getService(App);
+      const runtime = app.getEffectRuntime();
+      const factories = app.getEffectService(ResultActionFactories);
+      const { openSource } = app.getEffectService(ResultActionScopes);
+      actions = new DatabaseDataActions(this, factories, runtime, runtime.runSync(openSource));
+    } else {
+      Object.defineProperty(this, 'serviceProvider', { configurable: true, get: dependencies.getLegacyProvider });
+      actions = new DatabaseDataActions(this, dependencies.factories, Effect, Effect.runSync(dependencies.openSource));
+    }
+
+    this.actions = actions;
+    this.disposeResultActions = () => actions.dispose();
 
     this.access = DatabaseDataAccessMode.Default;
     this.results = [];
@@ -367,8 +384,11 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
   }
 
   async dispose(): Promise<void> {
-    await this.cancel();
-    this.dataSourceScope[Symbol.dispose]?.();
+    try {
+      await this.cancel();
+    } finally {
+      await this.disposeResultActions();
+    }
   }
 
   abstract request(prevResults: TResult[]): Promise<TResult[]>;

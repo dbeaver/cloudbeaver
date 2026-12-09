@@ -5,6 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Fiber, Scope } from 'effect';
 import { action, makeObservable, observable } from 'mobx';
 
 import {
@@ -68,6 +69,7 @@ export abstract class CachedResource<
 
   protected outdateWaitList: ResourceKey<TKey>[];
   protected readonly scheduler: TaskScheduler<ResourceKey<TKey>>;
+  private readonly idleTimer: ReturnType<typeof setInterval>;
 
   constructor(defaultKey: ResourceKey<TKey>, defaultValue: () => TData, defaultIncludes: TInclude = [] as any) {
     super(defaultValue, defaultIncludes);
@@ -161,7 +163,7 @@ export abstract class CachedResource<
       clear: action,
     });
 
-    setInterval(
+    this.idleTimer = setInterval(
       () => {
         // mark resource outdate when it's not used
         if (!this.useTracker.isResourceInUse && !this.isOutdated()) {
@@ -171,13 +173,26 @@ export abstract class CachedResource<
       },
       5 * 60 * 1000,
     );
+
+    // Layer acquisitions (including lazy resources) supply their owning scope.
+    // Keep direct construction compatible, with an explicit teardown method.
+    const fiber = Fiber.getCurrent();
+    const scope = fiber && Context.getOrUndefined(fiber.context, Scope.Scope);
+
+    if (scope) {
+      Effect.runSync(Scope.addFinalizer(scope, Effect.sync(() => this.stopIdleTimer())));
+    }
+  }
+
+  stopIdleTimer(): void {
+    clearInterval(this.idleTimer);
   }
 
   /**
    * Mark resource as in use when {@link resource} is in use
    * @param resource resource to depend on
    */
-  connect(resource: IResource<any, any, any, any, any>): void {
+  connect(resource: IResource<any, any, any, any, any>): () => void {
     let subscription: string | null = null;
 
     const subscriptionHandler = () => {
@@ -195,6 +210,16 @@ export abstract class CachedResource<
 
     resource.useTracker.onUse.addHandler(subscriptionHandler);
     this.onClear.addHandler(subscriptionHandler);
+
+    return () => {
+      resource.useTracker.onUse.removeHandler(subscriptionHandler);
+      this.onClear.removeHandler(subscriptionHandler);
+
+      if (subscription) {
+        this.useTracker.free(CachedResourceParamKey, subscription);
+        subscription = null;
+      }
+    };
   }
 
   /**
@@ -208,14 +233,21 @@ export abstract class CachedResource<
     resource: CachedResource<any, any, T, any, any>,
     mapTo?: (param: ResourceKey<TKey>) => ResourceKey<T>,
     mapOut?: (param: ResourceKey<T>) => ResourceKey<TKey>,
-  ): void {
+  ): () => void {
     // TODO: do we want to sync "Clean" action?
-    resource.outdateResource(this, mapOut);
+    const stopOutdating = resource.subscribeOutdate(this, mapOut);
+    const logStart = resource.logger.logExecutor('onDataUpdate > ' + this.logger.getName());
+    const logEnd = resource.logger.logExecutor('onDataUpdate < ' + this.logger.getName());
+    resource.onDataUpdate.addHandler(logStart);
+    resource.onDataUpdate.addHandler(logEnd);
+    const stopPreloading = this.subscribePreload(resource, mapTo);
 
-    resource.onDataUpdate.addHandler(resource.logger.logExecutor('onDataUpdate > ' + this.logger.getName()));
-    resource.onDataUpdate.addHandler(resource.logger.logExecutor('onDataUpdate < ' + this.logger.getName()));
-
-    this.preloadResource(resource, mapTo);
+    return () => {
+      stopOutdating();
+      resource.onDataUpdate.removeHandler(logStart);
+      resource.onDataUpdate.removeHandler(logEnd);
+      stopPreloading();
+    };
   }
 
   /**
@@ -225,7 +257,12 @@ export abstract class CachedResource<
    * @param mapOut - Map {@link resource} key to current resource key
    */
   updateResource<T = TKey>(resource: CachedResource<any, any, T, any, any>, map?: (param: ResourceKey<TKey>) => ResourceKey<T>): this {
-    this.onDataUpdate.addHandler(param => {
+    this.subscribeUpdate(resource, map);
+    return this;
+  }
+
+  subscribeUpdate<T>(resource: CachedResource<any, any, T, any, any>, map?: (param: ResourceKey<TKey>) => ResourceKey<T>): () => void {
+    const handler: IExecutorHandler<ResourceKey<TKey>> = param => {
       try {
         this.logger.group(' update - ' + resource.logger.getName());
 
@@ -237,9 +274,9 @@ export abstract class CachedResource<
       } finally {
         this.logger.groupEnd();
       }
-    });
-
-    return this;
+    };
+    this.onDataUpdate.addHandler(handler);
+    return () => this.onDataUpdate.removeHandler(handler);
   }
 
   /**
@@ -249,7 +286,12 @@ export abstract class CachedResource<
    * @param mapOut - Map {@link resource} key to current resource key
    */
   outdateResource<T = TKey>(resource: CachedResource<any, any, T, any, any>, map?: (param: ResourceKey<TKey>) => ResourceKey<T>): this {
-    this.onDataOutdated.addHandler(param => {
+    this.subscribeOutdate(resource, map);
+    return this;
+  }
+
+  subscribeOutdate<T>(resource: CachedResource<any, any, T, any, any>, map?: (param: ResourceKey<TKey>) => ResourceKey<T>): () => void {
+    const handler: IExecutorHandler<ResourceKey<TKey>> = param => {
       try {
         this.logger.group(' outdate - ' + resource.logger.getName());
 
@@ -261,9 +303,10 @@ export abstract class CachedResource<
       } finally {
         this.logger.groupEnd();
       }
-    });
+    };
+    this.onDataOutdated.addHandler(handler);
 
-    return this;
+    return () => this.onDataOutdated.removeHandler(handler);
   }
 
   /**
@@ -273,9 +316,13 @@ export abstract class CachedResource<
    * @param mapOut - Map {@link resource} key to current resource key
    */
   preloadResource<T = TKey>(resource: CachedResource<any, any, T, any, any>, map?: (param: ResourceKey<TKey>) => ResourceKey<T>): this {
-    resource.connect(this);
+    this.subscribePreload(resource, map);
+    return this;
+  }
 
-    this.beforeLoad.addHandler(async param => {
+  subscribePreload<T>(resource: CachedResource<any, any, T, any, any>, map?: (param: ResourceKey<TKey>) => ResourceKey<T>): () => void {
+    const disconnect = resource.connect(this);
+    const handler: IExecutorHandler<ResourceKey<TKey>> = async param => {
       try {
         this.logger.group(' preload - ' + resource.logger.getName());
 
@@ -287,9 +334,13 @@ export abstract class CachedResource<
       } finally {
         this.logger.groupEnd();
       }
-    });
+    };
+    this.beforeLoad.addHandler(handler);
 
-    return this;
+    return () => {
+      this.beforeLoad.removeHandler(handler);
+      disconnect();
+    };
   }
 
   /**
@@ -297,7 +348,12 @@ export abstract class CachedResource<
    * @param handler - Handler to execute
    */
   before(handler: IExecutorHandler<ResourceKey<TKey>>): this {
-    this.beforeLoad.addHandler(async (param, contexts) => {
+    this.subscribeBeforeLoad(handler);
+    return this;
+  }
+
+  subscribeBeforeLoad(handler: IExecutorHandler<ResourceKey<TKey>>): () => void {
+    const subscription: IExecutorHandler<ResourceKey<TKey>> = async (param, contexts) => {
       try {
         this.logger.group(' before - ' + handler.name);
 
@@ -305,9 +361,10 @@ export abstract class CachedResource<
       } finally {
         this.logger.groupEnd();
       }
-    });
+    };
+    this.beforeLoad.addHandler(subscription);
 
-    return this;
+    return () => this.beforeLoad.removeHandler(subscription);
   }
 
   isLoaded(param?: ResourceKey<TKey>, includes?: TInclude): boolean {

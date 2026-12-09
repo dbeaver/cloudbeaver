@@ -5,34 +5,57 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer, Scope } from 'effect';
 import { computed, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { Notifications, type NotificationService } from '@cloudbeaver/core-events';
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
-import { EAdminPermission, PermissionsService, ServerConfigResource, SessionPermissionsResource } from '@cloudbeaver/core-root';
-import { type RouterState, ScreenService } from '@cloudbeaver/core-routing';
-import { StorageService } from '@cloudbeaver/core-storage';
+import {
+  ApplicationPermissions,
+  EAdminPermission,
+  type PermissionsService,
+  type ServerConfigResource,
+  ServerConfiguration,
+  SessionPermissions,
+  type SessionPermissionsResource,
+} from '@cloudbeaver/core-root';
+import { ApplicationScreens, type RouterState, type ScreenService } from '@cloudbeaver/core-routing';
+import { AppStorage, type StorageService } from '@cloudbeaver/core-storage';
 import { type DefaultValueGetter, GlobalConstants, MetadataMap, schema } from '@cloudbeaver/core-utils';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 
-import { AdministrationItemService } from '../AdministrationItem/AdministrationItemService.js';
+import { AdministrationItems, type AdministrationItemService } from '../AdministrationItem/AdministrationItemService.js';
 import type { IAdministrationItemRoute } from '../AdministrationItem/IAdministrationItemRoute.js';
 import type { IRouteParams } from '../AdministrationItem/IRouteParams.js';
 import { ADMINISTRATION_SCREEN_STATE_SCHEMA, type IAdministrationScreenInfo } from './IAdministrationScreenState.js';
 
 const ADMINISTRATION_INFO = 'administration_info';
 
-@injectable(() => [
-  SessionPermissionsResource,
-  PermissionsService,
-  ScreenService,
-  AdministrationItemService,
-  StorageService,
-  ServerConfigResource,
-  NotificationService,
-])
 export class AdministrationScreenService {
+  static readonly acquire = Effect.gen(function* acquireAdministrationScreen() {
+    const sessionPermissions = yield* SessionPermissions;
+    const permissions = yield* ApplicationPermissions;
+    const screens = yield* ApplicationScreens;
+    const items = yield* AdministrationItems;
+    const storage = yield* AppStorage;
+    const config = yield* ServerConfiguration;
+    const notifications = yield* Notifications;
+    const scope = yield* Effect.scope;
+
+    return yield* Effect.cached(
+      Effect.acquireRelease(
+        Effect.gen(function* makeAdministrationScreenService() {
+          const screenService = yield* screens.service;
+          const storageService = yield* storage.service;
+          const notificationService = yield* notifications.service;
+
+          return new AdministrationScreenService(sessionPermissions, permissions.legacy, screenService, items, storageService, config, notificationService);
+        }),
+        screen => Effect.sync(() => screen.releaseListeners()),
+      ).pipe(Scope.provide(scope)),
+    );
+  });
+
   static screenName = 'administration';
   static itemRouteName = 'administration.item';
   static itemSubRouteName = 'administration.item.sub';
@@ -66,6 +89,10 @@ export class AdministrationScreenService {
   readonly activationEvent: IExecutor<boolean>;
 
   private itemsStateSync: Array<[string, any]>;
+  private readonly onScreenRouteChanged = this.onRouteChange.bind(this);
+  private readonly onPermissionsUpdated = () => {
+    this.checkPermissions(this.screenService.routerService.state);
+  };
 
   constructor(
     private readonly sessionPermissionsResource: SessionPermissionsResource,
@@ -118,11 +145,14 @@ export class AdministrationScreenService {
       },
     );
 
-    this.sessionPermissionsResource.onDataUpdate.addPostHandler(() => {
-      this.checkPermissions(this.screenService.routerService.state);
-    });
+    this.sessionPermissionsResource.onDataUpdate.addPostHandler(this.onPermissionsUpdated);
 
-    this.screenService.routeChange.addHandler(this.onRouteChange.bind(this));
+    this.screenService.routeChange.addHandler(this.onScreenRouteChanged);
+  }
+
+  private releaseListeners(): void {
+    this.screenService.routeChange.removeHandler(this.onScreenRouteChanged);
+    this.sessionPermissionsResource.onDataUpdate.removePostHandler(this.onPermissionsUpdated);
   }
 
   private async onRouteChange() {
@@ -355,6 +385,12 @@ export class AdministrationScreenService {
 
     return true;
   }
+}
+
+export class AdministrationScreen extends Context.Service<AdministrationScreen, Effect.Effect<AdministrationScreenService>>()(
+  '@cloudbeaver/core-administration/AdministrationScreen',
+) {
+  static readonly layer = Layer.effect(AdministrationScreen, AdministrationScreenService.acquire);
 }
 
 function getDefaultAdministrationScreenInfo(): IAdministrationScreenInfo {

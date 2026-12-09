@@ -5,18 +5,30 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import { action, makeObservable } from 'mobx';
 
 import {
   type Connection,
-  ConnectionInfoResource,
-  ConnectionsManagerService,
+  ConnectionInfo,
+  type ConnectionInfoResource,
+  ConnectionManagement,
+  type ConnectionsManagerService,
   type IConnectionInfoParams,
-  NavNodeExtensionsService,
+  NavNodeExtensions,
+  type NavNodeExtensionsService,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor, type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
-import { EObjectFeature, NavNodeInfoResource, NavNodeManagerService, NavTreeResource, ROOT_NODE_PATH } from '@cloudbeaver/core-navigation-tree';
+import {
+  EObjectFeature,
+  NavigationTreeCache,
+  NavNodeCatalog,
+  type NavNodeInfoResource,
+  NavNodeManagement,
+  type NavNodeManagerService,
+  type NavTreeResource,
+  ROOT_NODE_PATH,
+} from '@cloudbeaver/core-navigation-tree';
 import {
   CACHED_RESOURCE_DEFAULT_PAGE_OFFSET,
   CachedResourceOffsetPageKey,
@@ -39,14 +51,34 @@ interface INavigationNodeShowData {
   path: string[];
 }
 
-@injectable(() => [
-  NavNodeManagerService,
-  ConnectionsManagerService,
-  ConnectionInfoResource,
-  NavNodeExtensionsService,
-  NavNodeInfoResource,
-  NavTreeResource,
-])
+export class NavigationTreeView extends Context.Service<NavigationTreeView, Effect.Effect<NavigationTreeService>>()(
+  '@cloudbeaver/plugin-navigation-tree/NavigationTreeView',
+) {
+  static readonly layer = Layer.effect(
+    NavigationTreeView,
+    Effect.gen(function* makeNavigationTreeView() {
+      const navigation = yield* NavNodeManagement;
+      const management = yield* ConnectionManagement;
+      const connectionInfo = yield* ConnectionInfo;
+      const extensions = yield* NavNodeExtensions;
+      const nodes = yield* NavNodeCatalog;
+      const navigationTree = yield* NavigationTreeCache;
+
+      return yield* Effect.cached(
+        Effect.gen(function* makeNavigationTreeService() {
+          const manager = yield* navigation;
+          const connectionsManager = yield* management.service;
+          const connections = yield* connectionInfo.resource;
+          const nodeExtensions = yield* extensions;
+          const tree = yield* navigationTree.resource;
+
+          return new NavigationTreeService(manager, connectionsManager, connections, nodeExtensions, nodes, tree);
+        }),
+      );
+    }),
+  );
+}
+
 export class NavigationTreeService extends View<string> {
   readonly treeState: MetadataMap<string, ITreeNodeState>;
   readonly nodeSelectionTask: ISyncExecutor<INavigationNodeSelectionData>;

@@ -5,20 +5,37 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { Context, Effect, Layer, Scope } from 'effect';
+
 import { TaskScheduler } from '@cloudbeaver/core-executor';
-import { CachedMapAllKey, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
-import { GraphQLService } from '@cloudbeaver/core-sdk';
+import { CachedMapAllKey, type ResourceKeySimple, ResourceKeyUtils } from '@cloudbeaver/core-resource';
+import { type AsyncTaskInfoService, AsyncTasks } from '@cloudbeaver/core-root';
+import { type GraphQLService, GraphQLTransport } from '@cloudbeaver/core-sdk';
 import { MetadataMap } from '@cloudbeaver/core-utils';
 
 import type { IConnectionInfoParams } from '../CONNECTION_INFO_PARAM_SCHEMA.js';
 import { ConnectionExecutionContext } from './ConnectionExecutionContext.js';
-import { ConnectionExecutionContextResource } from './ConnectionExecutionContextResource.js';
+import { type ConnectionExecutionContextResource, ExecutionContextCache } from './ConnectionExecutionContextResource.js';
 
-@injectable(() => [ConnectionExecutionContextResource, AsyncTaskInfoService, GraphQLService])
 export class ConnectionExecutionContextService {
+  static readonly acquire = Effect.gen(function* acquireConnectionExecutionContexts() {
+    const cache = yield* ExecutionContextCache;
+    const tasks = yield* AsyncTasks;
+    const graphQL = yield* GraphQLTransport;
+    const scope = yield* Effect.scope;
+
+    return yield* Effect.cached(
+      Effect.acquireRelease(
+        Effect.map(cache.resource, resource => new ConnectionExecutionContextService(resource, tasks.legacy, graphQL)),
+        service => Effect.sync(() => service.connectionExecutionContextResource.onItemDelete.removeHandler(service.onContextDeleted)),
+      ).pipe(Effect.provideService(Scope.Scope, scope)),
+    );
+  });
+
   private readonly contexts: MetadataMap<string, ConnectionExecutionContext>;
+  private readonly onContextDeleted = (key: ResourceKeySimple<string>) => {
+    ResourceKeyUtils.forEach(key, contextId => this.contexts.delete(contextId));
+  };
   protected scheduler: TaskScheduler<string>;
 
   constructor(
@@ -38,9 +55,7 @@ export class ConnectionExecutionContextService {
     );
 
     this.scheduler = new TaskScheduler((a, b) => a === b);
-    this.connectionExecutionContextResource.onItemDelete.addHandler(key =>
-      ResourceKeyUtils.forEach(key, contextId => this.contexts.delete(contextId)),
-    );
+    this.connectionExecutionContextResource.onItemDelete.addHandler(this.onContextDeleted);
   }
 
   get(contextId: string): ConnectionExecutionContext | undefined {
@@ -60,4 +75,14 @@ export class ConnectionExecutionContextService {
 
     return this.contexts.get(context.id);
   }
+}
+
+export class ConnectionExecutionContexts extends Context.Service<
+  ConnectionExecutionContexts,
+  { readonly service: Effect.Effect<ConnectionExecutionContextService> }
+>()('@cloudbeaver/core-connections/ConnectionExecutionContexts') {
+  static readonly layer = Layer.effect(
+    ConnectionExecutionContexts,
+    Effect.map(ConnectionExecutionContextService.acquire, service => ConnectionExecutionContexts.of({ service })),
+  );
 }

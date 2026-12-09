@@ -5,13 +5,14 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { Context, Effect, Layer, Scope } from 'effect';
+
 import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
 import { CachedDataResource } from '@cloudbeaver/core-resource';
-import { SessionResource } from '@cloudbeaver/core-root';
-import { GraphQLService, type UserConnectionAuthPropertiesFragment } from '@cloudbeaver/core-sdk';
+import { type SessionResource, SessionStateResource } from '@cloudbeaver/core-root';
+import { type GraphQLService, GraphQLTransport, type UserConnectionAuthPropertiesFragment } from '@cloudbeaver/core-sdk';
 
-import { UserInfoResource } from './UserInfoResource.js';
+import { ActiveUser, type UserInfoResource } from './UserInfoResource.js';
 
 export type UserMetaParameter = UserConnectionAuthPropertiesFragment;
 
@@ -22,8 +23,8 @@ export interface IUserMetaParameterOptions {
   required: boolean;
 }
 
-@injectable(() => [GraphQLService, SessionResource, UserInfoResource])
 export class UserMetaParametersResource extends CachedDataResource<UserMetaParameter[]> {
+  readonly releaseListeners: () => void;
   constructor(
     private readonly graphQLService: GraphQLService,
     sessionResource: SessionResource,
@@ -31,13 +32,19 @@ export class UserMetaParametersResource extends CachedDataResource<UserMetaParam
   ) {
     super(() => []);
 
-    this.sync(
+    const stopSync = this.sync(
       sessionResource,
       () => {},
       () => {},
     );
 
-    this.preloadResource(userInfoResource, () => {}).before(ExecutorInterrupter.interrupter(() => userInfoResource.data === null));
+    const stopPreload = this.subscribePreload(userInfoResource, () => undefined);
+    const stopGuard = this.subscribeBeforeLoad(ExecutorInterrupter.interrupter(() => userInfoResource.data === null));
+    this.releaseListeners = () => {
+      stopGuard();
+      stopPreload();
+      stopSync();
+    };
   }
 
   async add(options: IUserMetaParameterOptions): Promise<UserMetaParameter> {
@@ -67,4 +74,24 @@ export class UserMetaParametersResource extends CachedDataResource<UserMetaParam
 
     return properties;
   }
+}
+
+export class UserMetaParametersData extends Context.Service<UserMetaParametersData, { readonly resource: Effect.Effect<UserMetaParametersResource> }>()(
+  '@cloudbeaver/core-authentication/UserMetaParametersData',
+) {
+  static readonly layer = Layer.effect(
+    UserMetaParametersData,
+    Effect.gen(function* makeUserMetaParametersData() {
+      const graphQL = yield* GraphQLTransport;
+      const session = yield* SessionStateResource;
+      const user = yield* ActiveUser;
+      const scope = yield* Effect.scope;
+      const resource = yield* Effect.cached(Effect.acquireRelease(
+        Effect.sync(() => new UserMetaParametersResource(graphQL, session, user)),
+        resource => Effect.sync(resource.releaseListeners),
+      ).pipe(Scope.provide(scope)));
+
+      return UserMetaParametersData.of({ resource });
+    }),
+  );
 }

@@ -7,9 +7,8 @@
  */
 import { action, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
+import type { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import { DatabaseEditAction } from '../DatabaseEditAction.js';
 import {
   DatabaseEditChangeType,
@@ -19,12 +18,12 @@ import {
   type IDatabaseDataEditApplyActionUpdate,
 } from '../IDatabaseDataEditAction.js';
 import { GridDataResultAction } from './GridDataResultAction.js';
-import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
+import type { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 import type { IGridColumnKey, IGridDataKey, IGridRowKey } from './IGridDataKey.js';
 import { GridDataKeysUtils } from './GridDataKeysUtils.js';
 import { compareGridRowKeys } from './compareGridRowKeys.js';
-import { IDatabaseDataResultAction } from '../IDatabaseDataResultAction.js';
-import { GridHistoryAction } from './GridHistoryAction.js';
+import type { IDatabaseDataResultAction } from '../IDatabaseDataResultAction.js';
+import type { GridHistoryAction } from './GridHistoryAction.js';
 import { GridEditHistoryManager } from './GridEditHistoryManager.js';
 import type { IGridHistoryData, IGridHistoryRevertData, IGridHistoryRow } from './GridHistoryTypes.js';
 
@@ -48,7 +47,6 @@ export interface IGridEditApplyActionData extends IDatabaseDataEditApplyActionDa
 
 export type IGridEditActionData<TKey extends IGridDataKey = IGridDataKey, TCell = unknown> = IDatabaseDataEditActionData<TKey, TCell>;
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, IDatabaseDataResultAction, GridHistoryAction])
 export class GridEditAction<
   TColumn = unknown,
   TRow = unknown,

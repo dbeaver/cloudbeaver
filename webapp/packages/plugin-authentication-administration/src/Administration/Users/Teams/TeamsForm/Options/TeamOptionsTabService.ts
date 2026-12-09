@@ -1,13 +1,13 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import React from 'react';
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 
 import { TeamsAdministrationFormService } from '../TeamsAdministrationFormService.js';
 import { getTeamOptionsFormPart } from './getTeamOptionsFormPart.js';
@@ -17,7 +17,6 @@ const TeamOptions = React.lazy(async () => {
   return { default: TeamOptions };
 });
 
-@injectable(() => [TeamsAdministrationFormService])
 export class TeamOptionsTabService extends Bootstrap {
   constructor(private readonly teamsAdministrationFormService: TeamsAdministrationFormService) {
     super();

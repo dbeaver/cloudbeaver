@@ -7,9 +7,10 @@
  */
 /// <reference types="vite/client" />
 /// <reference lib="WebWorker" />
+import { Context, Effect, Layer, Scope } from 'effect';
 import { Workbox, type WorkboxLifecycleEvent, type WorkboxMessageEvent } from 'workbox-window';
 
-import { Disposable, injectable } from '@cloudbeaver/core-di';
+import { Disposable } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
 import { GlobalConstants } from '@cloudbeaver/core-utils';
 
@@ -18,7 +19,6 @@ export interface IUpdateData {
   progress?: number;
 }
 
-@injectable()
 export class ServiceWorkerService extends Disposable {
   readonly onUpdate: IExecutor<IUpdateData>;
 
@@ -27,6 +27,7 @@ export class ServiceWorkerService extends Disposable {
   private updateIntervalId: ReturnType<typeof setInterval> | null;
   private isUpdating: boolean;
   private registration: ServiceWorkerRegistration | null;
+  private released = false;
 
   constructor() {
     super();
@@ -41,7 +42,7 @@ export class ServiceWorkerService extends Disposable {
   }
 
   async register(): Promise<void> {
-    if (!('serviceWorker' in navigator)) {
+    if (this.released || !('serviceWorker' in navigator)) {
       return;
     }
 
@@ -51,7 +52,12 @@ export class ServiceWorkerService extends Disposable {
         registration?.unregister();
       } else {
         this.workbox = new Workbox(this.workerURL);
-        this.registration = (await this.workbox.register()) || null;
+        const registration = await this.workbox.register();
+        if (this.released) {
+          return;
+        }
+
+        this.registration = registration || null;
         // should be after registration
         this.registerEventListeners();
 
@@ -65,6 +71,10 @@ export class ServiceWorkerService extends Disposable {
   }
 
   async load(): Promise<void> {
+    if (this.released) {
+      return;
+    }
+
     try {
       if (this.registration?.installing || this.registration?.waiting) {
         this.onUpdate.execute({
@@ -73,6 +83,10 @@ export class ServiceWorkerService extends Disposable {
       }
 
       await this.workbox?.update();
+
+      if (this.released) {
+        return;
+      }
 
       if (this.registration?.active) {
         // wait for update only for active service worker
@@ -89,8 +103,14 @@ export class ServiceWorkerService extends Disposable {
   }
 
   override dispose(): void {
-    if (this.updateIntervalId) {
+    if (this.released) {
+      return;
+    }
+
+    this.released = true;
+    if (this.updateIntervalId !== null) {
       clearInterval(this.updateIntervalId);
+      this.updateIntervalId = null;
     }
 
     this.workbox?.removeEventListener('message', this.handleMessage);
@@ -132,10 +152,26 @@ export class ServiceWorkerService extends Disposable {
       type: 'finished',
     });
 
-    if (!event.isUpdate) {
+    if (this.released || !event.isUpdate) {
       return;
     }
 
     window.location.reload();
   }
+}
+
+export class AppServiceWorker extends Context.Service<AppServiceWorker, Effect.Effect<ServiceWorkerService>>()('@cloudbeaver/core-browser/AppServiceWorker') {
+  static readonly layer = Layer.effect(
+    AppServiceWorker,
+    Effect.gen(function* makeAppServiceWorker() {
+      const scope = yield* Effect.scope;
+
+      return yield* Effect.cached(
+        Effect.acquireRelease(
+          Effect.sync(() => new ServiceWorkerService()),
+          worker => Effect.sync(() => worker.dispose()),
+        ).pipe(Scope.provide(scope)),
+      );
+    }),
+  );
 }

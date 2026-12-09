@@ -6,20 +6,23 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
-
 import { AIChatInputService, type IAIChatInputPasteEvent } from '../AIChat/AIChatInput/AIChatInputService.js';
 import { AIChatAttachmentsService } from './AIChatAttachmentsService.js';
 
-@injectable(() => [AIChatInputService, AIChatAttachmentsService])
 export class AIChatAttachmentsPasteService {
+  private readonly onPaste = this.handleInputPaste.bind(this);
+
   constructor(
     private readonly aiChatInputService: AIChatInputService,
     private readonly aiChatAttachmentsService: AIChatAttachmentsService,
   ) {}
 
   register(): void {
-    this.aiChatInputService.onPaste.addHandler(data => this.handleInputPaste(data));
+    this.aiChatInputService.onPaste.addHandler(this.onPaste);
+  }
+
+  releaseListeners(): void {
+    this.aiChatInputService.onPaste.removeHandler(this.onPaste);
   }
 
   private handleInputPaste({ input, event }: IAIChatInputPasteEvent): void {

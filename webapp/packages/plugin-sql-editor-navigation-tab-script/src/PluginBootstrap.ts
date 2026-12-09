@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
@@ -39,27 +39,10 @@ import { KEY_BINDING_SQL_EDITOR_SAVE_AS_SCRIPT } from './KEY_BINDING_SQL_EDITOR_
 import { ResourceSqlDataSource } from './ResourceSqlDataSource.js';
 import { SqlEditorTabResourceService } from './SqlEditorTabResourceService.js';
 
-@injectable(() => [
-  NavNodeManagerService,
-  NavNodeInfoResource,
-  NavigationTabsService,
-  NotificationService,
-  SqlEditorNavigatorService,
-  ResourceManagerService,
-  ProjectsService,
-  ProjectInfoResource,
-  SqlEditorTabResourceService,
-  CommonDialogService,
-  ActionService,
-  MenuService,
-  SqlDataSourceService,
-  SqlEditorSettingsService,
-  ResourceManagerResource,
-  ResourceManagerScriptsService,
-  KeyBindingService,
-  SqlEditorView,
-])
 export class PluginBootstrap extends Bootstrap {
+  private readonly onCanOpen = this.canOpenHandler.bind(this);
+  private readonly onNavigate = this.navigationHandler.bind(this);
+
   constructor(
     private readonly navNodeManagerService: NavNodeManagerService,
     private readonly navNodeInfoResource: NavNodeInfoResource,
@@ -84,9 +67,14 @@ export class PluginBootstrap extends Bootstrap {
     this.saveAsScriptHandler = this.saveAsScriptHandler.bind(this);
   }
 
+  releaseListeners(): void {
+    this.navNodeManagerService.onCanOpen.removeHandler(this.onCanOpen);
+    this.navNodeManagerService.navigator.removeHandler(this.onNavigate);
+  }
+
   override register(): void {
-    this.navNodeManagerService.onCanOpen.addHandler(this.canOpenHandler.bind(this));
-    this.navNodeManagerService.navigator.addHandler(this.navigationHandler.bind(this));
+    this.navNodeManagerService.onCanOpen.addHandler(this.onCanOpen);
+    this.navNodeManagerService.navigator.addHandler(this.onNavigate);
 
     this.actionService.addHandler({
       id: 'scripts-base-handler',

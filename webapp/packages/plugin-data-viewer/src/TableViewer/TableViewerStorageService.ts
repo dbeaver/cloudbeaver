@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Layer } from 'effect';
 import { computed, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 
 import type { IDatabaseDataModel } from '../DatabaseDataModel/IDatabaseDataModel.js';
@@ -19,7 +19,6 @@ export interface ITableViewerStorageChangeEventData {
   model: IDatabaseDataModel<any>;
 }
 
-@injectable()
 export class TableViewerStorageService implements IDataViewerTableStorage {
   readonly onChange: ISyncExecutor<ITableViewerStorageChangeEventData>;
   private readonly tableModelMap: Map<string, IDatabaseDataModel<any>> = new Map();
@@ -71,4 +70,10 @@ export class TableViewerStorageService implements IDataViewerTableStorage {
       this.tableModelMap.delete(id);
     }
   }
+}
+
+export class TableViewerStorage extends Context.Service<TableViewerStorage, TableViewerStorageService>()(
+  '@cloudbeaver/plugin-data-viewer/TableViewerStorage',
+) {
+  static readonly layer = Layer.sync(TableViewerStorage, () => new TableViewerStorageService());
 }

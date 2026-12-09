@@ -5,7 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { Context, Effect, Layer } from 'effect';
+
 import {
   ACTION_ADD,
   ACTION_CANCEL,
@@ -13,13 +14,16 @@ import {
   ACTION_DUPLICATE,
   ACTION_REVERT,
   ACTION_SAVE,
-  ActionService,
+  Actions,
+  type ActionService,
   DATA_CONTEXT_MENU,
-  KeyBindingService,
-  MenuService,
+  type KeyBindingService,
+  KeyBindings,
+  Menus,
+  type MenuService,
   type IAction,
 } from '@cloudbeaver/core-view';
-import { LocalizationService } from '@cloudbeaver/core-localization';
+import { Localization, type LocalizationService } from '@cloudbeaver/core-localization';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
 
 import {
@@ -38,11 +42,10 @@ import { DATA_CONTEXT_DV_PRESENTATION, DataViewerPresentationType } from '../../
 import { DatabaseDataFeature } from '../../../DatabaseDataModel/IDatabaseDataSource.js';
 import type { IDatabaseDataModel } from '../../../DatabaseDataModel/IDatabaseDataModel.js';
 import { DATA_VIEWER_DATA_MODEL_ACTIONS_MENU } from './DATA_VIEWER_DATA_MODEL_ACTIONS_MENU.js';
-import { DataViewerViewService } from '../../DataViewerViewService.js';
+import { DataViewerActiveView, type DataViewerViewService } from '../../DataViewerViewService.js';
 import { IDatabaseDataSelectAction } from '../../../DatabaseDataModel/Actions/IDatabaseDataSelectAction.js';
 import { isResultSetDataSource } from '../../../ResultSet/ResultSetDataSource.js';
 
-@injectable(() => [ActionService, KeyBindingService, DataViewerViewService, LocalizationService, MenuService])
 export class TableFooterMenuService {
   constructor(
     private readonly actionService: ActionService,
@@ -309,6 +312,23 @@ export class TableFooterMenuService {
 
     return action.info;
   }
+}
+
+export class DataViewerFooterMenu extends Context.Service<DataViewerFooterMenu, Effect.Effect<TableFooterMenuService>>()(
+  '@cloudbeaver/plugin-data-viewer/DataViewerFooterMenu',
+) {
+  static readonly layer = Layer.effect(
+    DataViewerFooterMenu,
+    Effect.gen(function* makeDataViewerFooterMenu() {
+      const actions = yield* Actions;
+      const bindings = yield* KeyBindings;
+      const viewer = yield* DataViewerActiveView;
+      const localization = yield* Localization;
+      const menus = yield* Menus;
+
+      return yield* Effect.cached(Effect.map(viewer, view => new TableFooterMenuService(actions, bindings, view, localization, menus)));
+    }),
+  );
 }
 
 function getActiveElements(model: IDatabaseDataModel, resultIndex: number): unknown[] {

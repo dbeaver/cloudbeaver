@@ -16,7 +16,7 @@ export interface IApplication {
   app: App;
   serviceProvider: IServiceProvider;
   init(): Promise<void>;
-  dispose(): void;
+  dispose(): Promise<void>;
 }
 
 export function createApp(): IApplication {
@@ -30,9 +30,7 @@ export function createApp(): IApplication {
     await app.start();
   });
 
-  afterAll(() => {
-    app.unload();
-  });
+  afterAll(() => app.unload());
 
   return {
     app,
@@ -43,7 +41,7 @@ export function createApp(): IApplication {
       await app.start();
     },
     dispose() {
-      app.unload();
+      return app.unload();
     },
   };
 }

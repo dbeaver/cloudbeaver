@@ -1,15 +1,16 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable, IPreloadService } from '@cloudbeaver/core-di';
+import { Context, Effect, Layer } from 'effect';
 
-import { ServiceWorkerService } from './ServiceWorkerService.js';
+import type { IPreloadService } from '@cloudbeaver/core-di';
 
-@injectable(() => [ServiceWorkerService])
+import { AppServiceWorker, type ServiceWorkerService } from './ServiceWorkerService.js';
+
 export class ServiceWorkerBootstrap implements IPreloadService {
   constructor(private readonly serviceWorkerService: ServiceWorkerService) {}
   async register(): Promise<void> {
@@ -18,4 +19,17 @@ export class ServiceWorkerBootstrap implements IPreloadService {
   async load(): Promise<void> {
     await this.serviceWorkerService.load();
   }
+}
+
+export class ServiceWorkerPreload extends Context.Service<ServiceWorkerPreload, Effect.Effect<IPreloadService>>()(
+  '@cloudbeaver/core-browser/ServiceWorkerPreload',
+) {
+  static readonly layer = Layer.effect(
+    ServiceWorkerPreload,
+    Effect.gen(function* makeServiceWorkerPreload() {
+      const worker = yield* AppServiceWorker;
+
+      return yield* Effect.cached(Effect.map(worker, service => new ServiceWorkerBootstrap(service)));
+    }),
+  );
 }

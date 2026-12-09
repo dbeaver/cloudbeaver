@@ -25,7 +25,7 @@ type SettingsMapping<TTarget> = Partial<{
 export function createSettingsOverrideResolver<TTarget extends schema.ZodObject>(
   source: ISettingsSource | IEditableSettingsSource,
   mappings: SettingsMapping<schema.infer<TTarget>>,
-): ISettingsSource {
+): ISettingsSource & { dispose(): void } {
   type targetSchema = schema.infer<TTarget>;
   const fullDescriptionOverrides: Record<keyof targetSchema, ISettingsOverride<targetSchema, keyof targetSchema>> = {} as any;
   const reversed: Record<string, keyof targetSchema> = {};
@@ -64,6 +64,9 @@ export function createSettingsOverrideResolver<TTarget extends schema.ZodObject>
 
   return {
     onChange,
+    dispose() {
+      source.onChange.removeNext(onChange);
+    },
     has(key) {
       if (!(key in fullDescriptionOverrides)) {
         return false;

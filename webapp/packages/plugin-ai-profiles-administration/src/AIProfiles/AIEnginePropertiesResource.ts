@@ -8,24 +8,28 @@
 
 import { runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapResource, type ResourceKeySimple, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { EAdminPermission, SessionPermissionsResource } from '@cloudbeaver/core-root';
-import { GraphQLService, type AiEngineConfig, type AiModelInfo, type IObjectPropertyInfo } from '@cloudbeaver/core-sdk';
+import { EAdminPermission, type SessionPermissionsResource } from '@cloudbeaver/core-root';
+import type { AiEngineConfig, AiModelInfo, GraphQLService, IObjectPropertyInfo } from '@cloudbeaver/core-sdk';
 
 export const MODEL_PROPERTY_ID = 'model';
 export const CONTEXT_WINDOW_SIZE_PROPERTY_ID = 'contextWindowSize';
 export const TEMPERATURE_PROPERTY_ID = 'temperature';
 
-@injectable(() => [GraphQLService, SessionPermissionsResource])
 export class AIEnginePropertiesResource extends CachedMapResource<string, IObjectPropertyInfo[]> {
+  readonly releaseListeners: () => void;
   constructor(
     private readonly graphQLService: GraphQLService,
     sessionPermissionsResource: SessionPermissionsResource,
   ) {
     super(() => new Map(), []);
 
-    sessionPermissionsResource.require(this, EAdminPermission.admin).outdateResource(this);
+    const stopRequirement = sessionPermissionsResource.subscribeRequirement(this, EAdminPermission.admin);
+    const stopOutdate = sessionPermissionsResource.subscribeOutdate(this);
+    this.releaseListeners = () => {
+      stopOutdate();
+      stopRequirement();
+    };
   }
 
   async loadProperties(engineId: string, profileId?: string, settings?: AiEngineConfig): Promise<IObjectPropertyInfo[]> {

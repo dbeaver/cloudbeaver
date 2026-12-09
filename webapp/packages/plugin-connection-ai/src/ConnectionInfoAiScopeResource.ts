@@ -12,7 +12,6 @@ import {
   isConnectionInfoParamEqual,
   type IConnectionInfoParams,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
 import { CachedMapResource, isResourceAlias, type ResourceKey, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { GraphQLService, type GetUserConnectionAiScopeQuery } from '@cloudbeaver/core-sdk';
@@ -21,18 +20,26 @@ import { ConnectionInfoAiResource } from './ConnectionInfoAiResource.js';
 
 export type ConnectionInfoAiScope = GetUserConnectionAiScopeQuery['scope'];
 
-@injectable(() => [GraphQLService, ConnectionInfoResource, ConnectionInfoAiResource])
 export class ConnectionInfoAiScopeResource extends CachedMapResource<IConnectionInfoParams, ConnectionInfoAiScope> {
+  readonly releaseListeners: () => void;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly connectionInfoResource: ConnectionInfoResource,
     connectionInfoAiResource: ConnectionInfoAiResource,
   ) {
     super();
-    this.sync(connectionInfoAiResource);
+    const stopSync = this.sync(connectionInfoAiResource);
     this.before(ExecutorInterrupter.interrupter(key => !this.connectionInfoResource.isConnected(key)));
-    connectionInfoAiResource.onDataUpdate.addHandler(this.markOutdated.bind(this));
-    this.connectionInfoResource.onItemDelete.addHandler(this.delete.bind(this));
+    const onUpdated = this.markOutdated.bind(this);
+    const onDeleted = this.delete.bind(this);
+    connectionInfoAiResource.onDataUpdate.addHandler(onUpdated);
+    this.connectionInfoResource.onItemDelete.addHandler(onDeleted);
+    this.releaseListeners = () => {
+      this.connectionInfoResource.onItemDelete.removeHandler(onDeleted);
+      connectionInfoAiResource.onDataUpdate.removeHandler(onUpdated);
+      stopSync();
+    };
   }
 
   protected async loader(key: ResourceKey<IConnectionInfoParams>): Promise<Map<IConnectionInfoParams, ConnectionInfoAiScope>> {

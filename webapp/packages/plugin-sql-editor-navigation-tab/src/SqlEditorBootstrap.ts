@@ -16,7 +16,7 @@ import {
   isObjectCatalogProvider,
   isObjectSchemaProvider,
 } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import type { IExecutorHandler } from '@cloudbeaver/core-executor';
 import { ExtensionUtils } from '@cloudbeaver/core-extensions';
@@ -53,22 +53,15 @@ interface IActiveConnectionContext {
   schemaId?: string;
 }
 
-@injectable(() => [
-  SqlEditorNavigatorService,
-  NavigationTabsService,
-  ViewService,
-  ActionService,
-  MenuService,
-  SessionActionService,
-  CommonDialogService,
-  SqlEditorTabService,
-  SqlDataSourceService,
-  ConnectionInfoResource,
-  SqlEditorService,
-  LocalizationService,
-  SqlEditorSettingsService,
-])
 export class SqlEditorBootstrap extends Bootstrap {
+  private readonly onTabsInitialized = (state: boolean) => {
+    if (state) {
+      this.sessionActionService.onAction.addHandler(this.handleAction);
+    } else {
+      this.sessionActionService.onAction.removeHandler(this.handleAction);
+    }
+  };
+
   constructor(
     private readonly sqlEditorNavigatorService: SqlEditorNavigatorService,
     private readonly navigationTabsService: NavigationTabsService,
@@ -191,13 +184,12 @@ export class SqlEditorBootstrap extends Bootstrap {
       },
     });
 
-    this.navigationTabsService.onInit.addHandler(state => {
-      if (state) {
-        this.sessionActionService.onAction.addHandler(this.handleAction);
-      } else {
-        this.sessionActionService.onAction.removeHandler(this.handleAction);
-      }
-    });
+    this.navigationTabsService.onInit.addHandler(this.onTabsInitialized);
+  }
+
+  releaseListeners(): void {
+    this.navigationTabsService.onInit.removeHandler(this.onTabsInitialized);
+    this.sessionActionService.onAction.removeHandler(this.handleAction);
   }
 
   private registerTopAppBarItem() {

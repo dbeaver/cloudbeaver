@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Layer } from 'effect';
 import { makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor, type IExecutorHandler } from '@cloudbeaver/core-executor';
 import type { RouterState } from '@cloudbeaver/core-routing';
 
@@ -28,7 +28,6 @@ interface IActivationData {
   outsideAdminPage: boolean;
 }
 
-@injectable()
 export class AdministrationItemService {
   items: IAdministrationItem[] = [];
 
@@ -302,6 +301,12 @@ export function filterHiddenAdministrationItem(configurationWizard: boolean): (i
 
     return !item.isHidden;
   };
+}
+
+export class AdministrationItems extends Context.Service<AdministrationItems, AdministrationItemService>()(
+  '@cloudbeaver/core-administration/AdministrationItems',
+) {
+  static readonly layer = Layer.sync(AdministrationItems, () => new AdministrationItemService());
 }
 
 export function filterOnlyActive(configurationWizard: boolean): (item: IAdministrationItem) => boolean {

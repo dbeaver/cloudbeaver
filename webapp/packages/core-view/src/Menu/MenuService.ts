@@ -5,12 +5,13 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
+
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { injectable } from '@cloudbeaver/core-di';
 import { flat, type ILoadableState } from '@cloudbeaver/core-utils';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 
-import { ActionService } from '../Action/ActionService.js';
+import { Actions, type ActionService } from '../Action/ActionService.js';
 import { isAction } from '../Action/createAction.js';
 import type { IAction } from '../Action/IAction.js';
 import { isMenu } from './createMenu.js';
@@ -24,7 +25,6 @@ import { MenuActionItem } from './MenuItem/MenuActionItem.js';
 import { MenuSeparatorItem } from './MenuItem/MenuSeparatorItem.js';
 import { MenuSubMenuItem } from './MenuItem/MenuSubMenuItem.js';
 
-@injectable(() => [ActionService])
 export class MenuService {
   private readonly handlers: Map<string, IMenuHandler<any>>;
   private readonly creators: IMenuItemsCreator[];
@@ -167,6 +167,10 @@ export class MenuService {
       })
       .filter(Boolean);
   }
+}
+
+export class Menus extends Context.Service<Menus, MenuService>()('@cloudbeaver/core-view/Menus') {
+  static readonly layer = Layer.effect(Menus, Effect.map(Actions, actions => new MenuService(actions)));
 }
 
 function filterApplicable(contexts: IDataContextProvider): (creator: IMenuItemsCreator) => boolean {

@@ -6,13 +6,14 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { ServerEventId, SessionResource, type Unsubscribe } from '@cloudbeaver/core-root';
+import { Context, Effect, Layer, Scope } from 'effect';
 
-import { NavMetadataEventHandler } from './NavMetadataEventHandler.js';
-import { NavNodeManagerService } from './NavNodeManagerService.js';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import { ServerEventId, type SessionResource, SessionStateResource, type Unsubscribe } from '@cloudbeaver/core-root';
 
-@injectable(() => [NavMetadataEventHandler, NavNodeManagerService, SessionResource])
+import { type NavMetadataEventHandler, NavMetadataEvents } from './NavMetadataEventHandler.js';
+import { type NavNodeManagerService, NavNodeManagement } from './NavNodeManagerService.js';
+
 export class NavMetadataRefreshBootstrap extends Bootstrap {
   private readonly unsubscribe: Unsubscribe;
 
@@ -45,4 +46,25 @@ export class NavMetadataRefreshBootstrap extends Bootstrap {
       }
     }
   }
+}
+
+export class NavMetadataRefresh extends Context.Service<NavMetadataRefresh, Effect.Effect<NavMetadataRefreshBootstrap>>()(
+  '@cloudbeaver/core-navigation-tree/NavMetadataRefresh',
+) {
+  static readonly layer = Layer.effect(
+    NavMetadataRefresh,
+    Effect.gen(function* makeNavMetadataRefresh() {
+      const events = yield* NavMetadataEvents;
+      const nodes = yield* NavNodeManagement;
+      const session = yield* SessionStateResource;
+      const scope = yield* Effect.scope;
+
+      return yield* Effect.cached(
+        Effect.acquireRelease(
+          Effect.map(nodes, manager => new NavMetadataRefreshBootstrap(events, manager, session)),
+          bootstrap => Effect.promise(() => bootstrap[Symbol.asyncDispose]()),
+        ).pipe(Scope.provide(scope)),
+      );
+    }),
+  );
 }

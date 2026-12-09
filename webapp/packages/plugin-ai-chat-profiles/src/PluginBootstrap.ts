@@ -7,26 +7,20 @@
  */
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { Executor, ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
-import { AIChatConversationsService, AIChatMessageService, type MessageSendExecutorData } from '@cloudbeaver/plugin-ai-chat';
-import { AIProfileCredentialsService, AIProfilesResource } from '@cloudbeaver/plugin-ai-profiles';
+import type { AIChatConversationsService, AIChatMessageService, MessageSendExecutorData } from '@cloudbeaver/plugin-ai-chat';
+import type { AIProfileCredentialsService, AIProfilesResource } from '@cloudbeaver/plugin-ai-profiles';
 import { CachedMapAllKey, getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
 
-import { AIChatConversationProfileService } from './AIChatConversationProfileService.js';
+import type { AIChatConversationProfileService } from './AIChatConversationProfileService.js';
 
 const AIChatConversationProfile = importLazyComponent(() => import('./AIChatConversationProfile.js').then(m => m.AIChatConversationProfile));
 
-@injectable(() => [
-  AIChatConversationsService,
-  AIChatConversationProfileService,
-  AIChatMessageService,
-  AIProfileCredentialsService,
-  AIProfilesResource,
-])
 export class PluginBootstrap extends Bootstrap {
   private readonly checkCredentials = new Executor<MessageSendExecutorData>();
+  private readonly onCheckCredentials = this.restoreProfileAndCheckCredentials.bind(this);
 
   constructor(
     private readonly aiChatConversationsService: AIChatConversationsService,
@@ -46,8 +40,13 @@ export class PluginBootstrap extends Bootstrap {
       () => [getCachedMapResourceLoaderState(this.aiProfilesResource, () => CachedMapAllKey)],
     );
 
-    this.checkCredentials.addHandler(this.restoreProfileAndCheckCredentials.bind(this));
+    this.checkCredentials.addHandler(this.onCheckCredentials);
     this.aiChatMessageService.onMessageSend.before(this.checkCredentials);
+  }
+
+  releaseListeners(): void {
+    this.aiChatMessageService.onMessageSend.removeBefore(this.checkCredentials);
+    this.checkCredentials.removeHandler(this.onCheckCredentials);
   }
 
   private async restoreProfileAndCheckCredentials(

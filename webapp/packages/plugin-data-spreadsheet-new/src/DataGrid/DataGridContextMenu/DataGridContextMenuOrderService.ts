@@ -5,8 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
-import { ActionService, MenuRadioItem, MenuService } from '@cloudbeaver/core-view';
+import { type ActionService, MenuRadioItem, type MenuService } from '@cloudbeaver/core-view';
 import {
   DATA_CONTEXT_DV_DDM,
   DATA_CONTEXT_DV_DDM_RESULT_INDEX,
@@ -27,7 +26,6 @@ import { ACTION_DATA_GRID_ORDERING_DISABLE_ALL } from '../Actions/Ordering/ACTIO
 import { MENU_DATA_GRID_ORDERING } from './MENU_DATA_GRID_ORDERING.js';
 import type { SqlResultColumn } from '@cloudbeaver/core-sdk';
 
-@injectable(() => [ActionService, MenuService])
 export class DataGridContextMenuOrderService {
   constructor(
     private readonly actionService: ActionService,

@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer, Scope } from 'effect';
 import { runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
 import {
   CACHED_RESOURCE_DEFAULT_PAGE_OFFSET,
@@ -22,16 +22,47 @@ import {
   resourceKeyListAliasFactory,
   ResourceKeyUtils,
 } from '@cloudbeaver/core-resource';
-import { DetailsError, GraphQLService } from '@cloudbeaver/core-sdk';
+import { DetailsError, type GraphQLService, GraphQLTransport } from '@cloudbeaver/core-sdk';
 
 import type { DBObject } from './EntityTypes.js';
-import { NavNodeInfoResource } from './NavNodeInfoResource.js';
-import { NavTreeResource } from './NavTreeResource.js';
+import { NavNodeCatalog, type NavNodeInfoResource } from './NavNodeInfoResource.js';
+import { NavigationTreeCache, type NavTreeResource } from './NavTreeResource.js';
 
 export const DBObjectParentKey = resourceKeyListAliasFactory('@db-object/parent', (parentId: string) => ({ parentId }));
 
-@injectable(() => [GraphQLService, NavNodeInfoResource, NavTreeResource])
 export class DBObjectResource extends CachedMapResource<string, DBObject> {
+  static readonly acquire = Effect.gen(function* acquireDatabaseObjects() {
+    const graphQL = yield* GraphQLTransport;
+    const nodes = yield* NavNodeCatalog;
+    const navigationTree = yield* NavigationTreeCache;
+    const scope = yield* Effect.scope;
+
+    return yield* Effect.cached(
+      Effect.flatMap(navigationTree.resource, tree =>
+        Effect.acquireRelease(
+          Effect.sync(() => new DBObjectResource(graphQL, nodes, tree)),
+          objects => Effect.sync(objects.releaseListeners),
+        ),
+      ).pipe(Scope.provide(scope)),
+    );
+  });
+
+  private readonly releaseListeners: () => void;
+  private readonly onTreeOutdated = (key: ResourceKey<string>) => {
+    ResourceKeyUtils.forEach(key, nodeId => {
+      const pageAlias = this.aliases.isAlias(nodeId, CachedResourceOffsetPageKey) || this.aliases.isAlias(nodeId, CachedResourceOffsetPageListKey);
+
+      if (pageAlias) {
+        const pageTarget = this.aliases.isAlias(nodeId, CachedResourceOffsetPageTargetKey);
+        this.markOutdated(DBObjectParentKey(pageTarget?.options.target));
+      }
+
+      if (!isResourceAlias(nodeId)) {
+        this.markOutdated(DBObjectParentKey(nodeId));
+      }
+    });
+  };
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly navNodeInfoResource: NavNodeInfoResource,
@@ -40,24 +71,15 @@ export class DBObjectResource extends CachedMapResource<string, DBObject> {
     super();
 
     this.aliases.add(DBObjectParentKey, param => resourceKeyList(navTreeResource.get(param.options.parentId) || []));
-    // this.preloadResource(this.navNodeInfoResource);
-    this.navNodeInfoResource.outdateResource(this);
-    this.navNodeInfoResource.deleteInResource(this);
+    const stopOutdate = this.navNodeInfoResource.subscribeOutdate(this);
+    const stopDelete = this.navNodeInfoResource.subscribeDelete(this);
 
-    this.navTreeResource.onDataOutdated.addHandler(key => {
-      ResourceKeyUtils.forEach(key, nodeId => {
-        const pageAlias = this.aliases.isAlias(nodeId, CachedResourceOffsetPageKey) || this.aliases.isAlias(nodeId, CachedResourceOffsetPageListKey);
-
-        if (pageAlias) {
-          const pageTarget = this.aliases.isAlias(nodeId, CachedResourceOffsetPageTargetKey);
-          this.markOutdated(DBObjectParentKey(pageTarget?.options.target));
-        }
-
-        if (!isResourceAlias(nodeId)) {
-          this.markOutdated(DBObjectParentKey(nodeId));
-        }
-      });
-    });
+    this.navTreeResource.onDataOutdated.addHandler(this.onTreeOutdated);
+    this.releaseListeners = () => {
+      this.navTreeResource.onDataOutdated.removeHandler(this.onTreeOutdated);
+      stopDelete();
+      stopOutdate();
+    };
 
     this.beforeLoad.addHandler(async (originalKey, context) => {
       const parentKey = this.aliases.isAlias(originalKey, DBObjectParentKey);
@@ -164,4 +186,8 @@ export class DBObjectResource extends CachedMapResource<string, DBObject> {
   protected validateKey(key: string): boolean {
     return typeof key === 'string';
   }
+}
+
+export class DatabaseObjects extends Context.Service<DatabaseObjects, Effect.Effect<DBObjectResource>>()('@cloudbeaver/core-navigation-tree/DatabaseObjects') {
+  static readonly layer = Layer.effect(DatabaseObjects, DBObjectResource.acquire);
 }

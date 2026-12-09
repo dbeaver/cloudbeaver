@@ -5,19 +5,19 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import { makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedDataResource } from '@cloudbeaver/core-resource';
-import { GraphQLService, type WebFeatureSet } from '@cloudbeaver/core-sdk';
+import { type GraphQLService, GraphQLTransport, type WebFeatureSet } from '@cloudbeaver/core-sdk';
 
 import { EAdminPermission } from './EAdminPermission.js';
-import { SessionPermissionsResource } from './SessionPermissionsResource.js';
+import { SessionPermissions, type SessionPermissionsResource } from './SessionPermissionsResource.js';
 
 export type ApplicationFeature = WebFeatureSet;
 
-@injectable(() => [GraphQLService, SessionPermissionsResource])
 export class FeaturesResource extends CachedDataResource<ApplicationFeature[]> {
+  readonly releaseListeners: () => void;
   private baseFeatures: string[];
 
   constructor(
@@ -27,7 +27,12 @@ export class FeaturesResource extends CachedDataResource<ApplicationFeature[]> {
     super(() => []);
 
     this.baseFeatures = [];
-    sessionPermissionsResource.require(this, EAdminPermission.admin).outdateResource(this);
+    const stopRequirement = sessionPermissionsResource.subscribeRequirement(this, EAdminPermission.admin);
+    const stopOutdate = sessionPermissionsResource.subscribeOutdate(this);
+    this.releaseListeners = () => {
+      stopOutdate();
+      stopRequirement();
+    };
 
     makeObservable<this, 'baseFeatures'>(this, {
       baseFeatures: observable,
@@ -47,6 +52,21 @@ export class FeaturesResource extends CachedDataResource<ApplicationFeature[]> {
 
     return features;
   }
+}
+
+export class ApplicationFeatures extends Context.Service<ApplicationFeatures, FeaturesResource>()('@cloudbeaver/core-root/ApplicationFeatures') {
+  static readonly layer = Layer.effect(
+    ApplicationFeatures,
+    Effect.gen(function* makeApplicationFeatures() {
+      const graphQL = yield* GraphQLTransport;
+      const permissions = yield* SessionPermissions;
+
+      return yield* Effect.acquireRelease(
+        Effect.sync(() => new FeaturesResource(graphQL, permissions)),
+        resource => Effect.sync(resource.releaseListeners),
+      );
+    }),
+  );
 }
 
 export function sortFeature(a: ApplicationFeature, b: ApplicationFeature): number {

@@ -6,13 +6,26 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { Context, Effect, Layer, Scope } from 'effect';
 import { action, makeObservable, observable, runInAction, toJS } from 'mobx';
 
-import { AppAuthService, UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
-import { Executor, ExecutorInterrupter, type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
-import { NavNodeInfoResource, NavTreeResource, NodeManagerUtils } from '@cloudbeaver/core-navigation-tree';
-import { ProjectInfoResource, ProjectsService } from '@cloudbeaver/core-projects';
+import { ActiveUser, AppAuthentication, type AppAuthService, type UserInfoResource } from '@cloudbeaver/core-authentication';
+import {
+  Executor,
+  ExecutorInterrupter,
+  type IExecutorHandler,
+  type IExecutorHandlersCollection,
+  type ISyncExecutor,
+  SyncExecutor,
+} from '@cloudbeaver/core-executor';
+import {
+  NavigationTreeCache,
+  NavNodeCatalog,
+  type NavNodeInfoResource,
+  type NavTreeResource,
+  NodeManagerUtils,
+} from '@cloudbeaver/core-navigation-tree';
+import { ActiveProjects, ProjectCatalog, type ProjectInfoResource, type ProjectsService } from '@cloudbeaver/core-projects';
 import {
   CachedMapAllKey,
   CachedMapResource,
@@ -27,19 +40,24 @@ import {
   ResourceKeyUtils,
 } from '@cloudbeaver/core-resource';
 import {
-  DataSynchronizationService,
+  DataSynchronization,
+  type DataSynchronizationService,
   type IObjectSettingsEvent,
-  ObjectSettingsEventHandler,
+  type ObjectSettingsEventHandler,
+  ObjectSettingsEvents,
   ServerEventId,
-  SessionDataResource,
-  WorkspaceConfigEventHandler,
+  SessionData,
+  type SessionDataResource,
+  type WorkspaceConfigEventHandler,
+  WorkspaceConfigurationEvents,
 } from '@cloudbeaver/core-root';
 import {
   type AdminConnectionGrantInfo,
   type AdminConnectionSearchInfo,
   type ConnectionConfig,
   type GetUserConnectionsQueryVariables,
-  GraphQLService,
+  type GraphQLService,
+  GraphQLTransport,
   type InitConnectionMutationVariables,
   type ObjectPropertyInfo,
   type TestConnectionMutation,
@@ -48,10 +66,15 @@ import {
 import { schemaValidationError } from '@cloudbeaver/core-utils';
 
 import { CONNECTION_INFO_PARAM_SCHEMA, type IConnectionInfoParams } from './CONNECTION_INFO_PARAM_SCHEMA.js';
-import { ConnectionInfoEventHandler, type IConnectionInfoEvent } from './ConnectionInfoEventHandler.js';
-import { ConnectionStateEventHandler, type IWsDataSourceConnectEvent, type IWsDataSourceDisconnectEvent } from './ConnectionStateEventHandler.js';
+import { type ConnectionInfoEventHandler, ConnectionInfoEvents, type IConnectionInfoEvent } from './ConnectionInfoEventHandler.js';
+import {
+  type ConnectionStateEventHandler,
+  ConnectionStateEvents,
+  type IWsDataSourceConnectEvent,
+  type IWsDataSourceDisconnectEvent,
+} from './ConnectionStateEventHandler.js';
 import type { DatabaseConnection } from './DatabaseConnection.js';
-import { DBDriverResource } from './DBDriverResource.js';
+import { DatabaseDrivers, type DBDriverResource } from './DBDriverResource.js';
 import { parseConnectionKey } from './parseConnectionKey.js';
 
 export type Connection = DatabaseConnection;
@@ -70,33 +93,66 @@ export interface IConnectionInfoMetadata extends ICachedResourceMetadata {
   connecting?: boolean;
 }
 
-@injectable(() => [
-  GraphQLService,
-  ProjectsService,
-  ProjectInfoResource,
-  DataSynchronizationService,
-  WorkspaceConfigEventHandler,
-  NavNodeInfoResource,
-  DBDriverResource,
-  SessionDataResource,
-  AppAuthService,
-  ConnectionInfoEventHandler,
-  ConnectionStateEventHandler,
-  UserInfoResource,
-  NavTreeResource,
-  ObjectSettingsEventHandler,
-])
 export class ConnectionInfoResource extends CachedMapResource<IConnectionInfoParams, Connection, ConnectionInfoIncludes, IConnectionInfoMetadata> {
+  static readonly acquire = Effect.gen(function* acquireConnectionInfo() {
+    const graphQL = yield* GraphQLTransport;
+    const synchronization = yield* DataSynchronization;
+    const workspaceEvents = yield* WorkspaceConfigurationEvents;
+    const session = yield* SessionData;
+    const infoEvents = yield* ConnectionInfoEvents;
+    const stateEvents = yield* ConnectionStateEvents;
+    const objectSettingsEvents = yield* ObjectSettingsEvents;
+    const drivers = yield* DatabaseDrivers;
+    const auth = yield* AppAuthentication;
+    const user = yield* ActiveUser;
+    const projectInfo = yield* ProjectCatalog;
+    const activeProjects = yield* ActiveProjects;
+    const navNodes = yield* NavNodeCatalog;
+    const navigationTree = yield* NavigationTreeCache;
+    const scope = yield* Effect.scope;
+
+    // Keep listener registration at first use, in the same scope as the shared cache.
+    return yield* Effect.cached(
+      Effect.acquireRelease(
+        Effect.gen(function* makeConnectionInfoResource() {
+          const projects = yield* activeProjects.service;
+          const navTree = yield* navigationTree.resource;
+          const driverResource = yield* drivers.resource;
+
+          return new ConnectionInfoResource(
+            graphQL,
+            projects,
+            projectInfo,
+            { requestSynchronization: (label, message) => Effect.runSync(synchronization.request(label, message)) },
+            workspaceEvents,
+            navNodes,
+            driverResource,
+            session,
+            auth,
+            infoEvents,
+            stateEvents,
+            user,
+            navTree,
+            objectSettingsEvents,
+          );
+        }),
+        resource => Effect.sync(() => resource.releaseListeners()),
+      ).pipe(Effect.provideService(Scope.Scope, scope)),
+    );
+  });
+
   readonly onConnectionCreate: Executor<Connection>;
   readonly onConnectionClose: ISyncExecutor<IConnectionInfoParams>;
 
   private sessionUpdate: boolean;
   private readonly nodeIdMap: Map<string, IConnectionInfoParams>;
+  private readonly listeners: Array<() => void> = [];
+  private closed = false;
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly projectsService: ProjectsService,
     private readonly projectInfoResource: ProjectInfoResource,
-    private readonly dataSynchronizationService: DataSynchronizationService,
+    private readonly dataSynchronizationService: Pick<DataSynchronizationService, 'requestSynchronization'>,
     private readonly workspaceConfigEventHandler: WorkspaceConfigEventHandler,
     private readonly navNodeInfoResource: NavNodeInfoResource,
     dbDriverResource: DBDriverResource,
@@ -128,34 +184,34 @@ export class ConnectionInfoResource extends CachedMapResource<IConnectionInfoPar
     this.onItemDelete.addHandler(ExecutorInterrupter.interrupter(() => this.sessionUpdate));
     this.onConnectionCreate.addHandler(ExecutorInterrupter.interrupter(() => this.sessionUpdate));
 
-    dbDriverResource.onItemDelete.addHandler(data => {
+    this.listen(dbDriverResource.onItemDelete, data => {
       const hiddenConnections = this.values.filter(connection => connection.driverId === data);
       this.delete(resourceKeyList(hiddenConnections.map(connection => createConnectionParam(connection))));
     });
 
-    userInfoResource.onUserChange.addHandler(() => {
+    this.listen(userInfoResource.onUserChange, () => {
       this.clear();
     });
 
-    appAuthService.requireAuthentication(this);
-    this.sync(
+    this.listeners.push(appAuthService.subscribeAuthentication(this));
+    this.listeners.push(this.sync(
       this.projectInfoResource,
       () => CachedMapAllKey,
       () => CachedMapAllKey,
-    );
+    ));
 
-    this.projectsService.onActiveProjectChange.addHandler(data => {
+    this.listen(this.projectsService.onActiveProjectChange, data => {
       if (data.type === 'after') {
         this.markOutdated(ConnectionInfoActiveProjectKey);
       }
     });
 
-    sessionDataResource.onDataOutdated.addHandler(() => {
+    this.listen(sessionDataResource.onDataOutdated, () => {
       this.sessionUpdate = true;
       this.markOutdated();
     });
 
-    navTreeResource.onNodeRename.addHandler(data => {
+    this.listen(navTreeResource.onNodeRename, data => {
       const connection = this.getConnectionForNode(data.newNodeId);
 
       if (connection) {
@@ -163,7 +219,7 @@ export class ConnectionInfoResource extends CachedMapResource<IConnectionInfoPar
       }
     });
 
-    connectionInfoEventHandler.onEvent<ResourceKeyList<IConnectionInfoParams>>(
+    const offCreate = connectionInfoEventHandler.onEvent<ResourceKeyList<IConnectionInfoParams>>(
       ServerEventId.CbDatasourceCreated,
       async key => {
         const connections = await this.load(key);
@@ -182,7 +238,7 @@ export class ConnectionInfoResource extends CachedMapResource<IConnectionInfoPar
       this,
     );
 
-    this.workspaceConfigEventHandler.onEvent(
+    const offWorkspace = this.workspaceConfigEventHandler.onEvent(
       ServerEventId.CbWorkspaceConfigChanged,
       () => {
         this.markOutdated(CachedMapAllKey);
@@ -191,7 +247,7 @@ export class ConnectionInfoResource extends CachedMapResource<IConnectionInfoPar
       this,
     );
 
-    connectionStateEventHandler.onEvent<IWsDataSourceDisconnectEvent>(
+    const offDisconnect = connectionStateEventHandler.onEvent<IWsDataSourceDisconnectEvent>(
       ServerEventId.CbDatasourceDisconnected,
       data => {
         const key: IConnectionInfoParams = {
@@ -207,7 +263,7 @@ export class ConnectionInfoResource extends CachedMapResource<IConnectionInfoPar
       this,
     );
 
-    connectionStateEventHandler.onEvent<IWsDataSourceConnectEvent>(
+    const offConnect = connectionStateEventHandler.onEvent<IWsDataSourceConnectEvent>(
       ServerEventId.CbDatasourceConnected,
       data => {
         const key: IConnectionInfoParams = {
@@ -223,7 +279,7 @@ export class ConnectionInfoResource extends CachedMapResource<IConnectionInfoPar
       this,
     );
 
-    connectionInfoEventHandler.onEvent<ResourceKeyList<IConnectionInfoParams>>(
+    const offUpdate = connectionInfoEventHandler.onEvent<ResourceKeyList<IConnectionInfoParams>>(
       ServerEventId.CbDatasourceUpdated,
       key => {
         const connectedKey = resourceKeyList<IConnectionInfoParams>([]);
@@ -249,7 +305,7 @@ export class ConnectionInfoResource extends CachedMapResource<IConnectionInfoPar
         this.dataSynchronizationService
           .requestSynchronization('connection', connection.map(connection => connection?.name).join('\n'))
           .then(state => {
-            if (state) {
+            if (state && !this.closed) {
               this.updateFromEvent(connectedKey);
             }
           });
@@ -264,7 +320,7 @@ export class ConnectionInfoResource extends CachedMapResource<IConnectionInfoPar
       this,
     );
 
-    connectionInfoEventHandler.onEvent<IConnectionInfoEvent>(
+    const offDelete = connectionInfoEventHandler.onEvent<IConnectionInfoEvent>(
       ServerEventId.CbDatasourceDeleted,
       data => {
         const key = resourceKeyList(
@@ -279,7 +335,7 @@ export class ConnectionInfoResource extends CachedMapResource<IConnectionInfoPar
           this.dataSynchronizationService
             .requestSynchronization('connection', connection.map(connection => connection?.name).join('\n'))
             .then(state => {
-              if (state) {
+              if (state && !this.closed) {
                 this.delete(key);
               }
             });
@@ -291,19 +347,21 @@ export class ConnectionInfoResource extends CachedMapResource<IConnectionInfoPar
       this,
     );
 
-    objectSettingsEventHandler.onEvent<IObjectSettingsEvent>(
+    const offSettingsUpdate = objectSettingsEventHandler.onEvent<IObjectSettingsEvent>(
       ServerEventId.CbObjectSettingsUpdated,
       this.syncConnectionSettings.bind(this),
       undefined,
       this,
     );
 
-    objectSettingsEventHandler.onEvent<IObjectSettingsEvent>(
+    const offSettingsDelete = objectSettingsEventHandler.onEvent<IObjectSettingsEvent>(
       ServerEventId.CbObjectSettingsDeleted,
       this.syncConnectionSettings.bind(this),
       undefined,
       this,
     );
+
+    this.listeners.push(offCreate, offWorkspace, offDisconnect, offConnect, offUpdate, offDelete, offSettingsUpdate, offSettingsDelete);
 
     makeObservable<this, 'nodeIdMap'>(this, {
       nodeIdMap: observable,
@@ -311,6 +369,22 @@ export class ConnectionInfoResource extends CachedMapResource<IConnectionInfoPar
       createFromNode: action,
       add: action,
     });
+  }
+
+  private listen<T, TResult>(
+    executor: Pick<IExecutorHandlersCollection<T, TResult>, 'addHandler' | 'removeHandler'>,
+    handler: IExecutorHandler<T, TResult>,
+  ): void {
+    executor.addHandler(handler);
+    this.listeners.push(() => executor.removeHandler(handler));
+  }
+
+  private releaseListeners(): void {
+    this.closed = true;
+
+    for (const unsubscribe of this.listeners.splice(0).reverse()) {
+      unsubscribe();
+    }
   }
 
   /** After a session global update, connections and tree resources start loading concurrently,
@@ -714,6 +788,24 @@ export class ConnectionInfoResource extends CachedMapResource<IConnectionInfoPar
 
     return parse.success;
   }
+}
+
+export class ConnectionInfo extends Context.Service<
+  ConnectionInfo,
+  {
+    readonly resource: Effect.Effect<ConnectionInfoResource>;
+    readonly get: (key: IConnectionInfoParams) => Effect.Effect<Connection | undefined>;
+  }
+>()('@cloudbeaver/core-connections/ConnectionInfo') {
+  static readonly layer = Layer.effect(
+    ConnectionInfo,
+    Effect.map(ConnectionInfoResource.acquire, resource =>
+      ConnectionInfo.of({
+        resource,
+        get: key => Effect.map(resource, cache => cache.get(key)),
+      }),
+    ),
+  );
 }
 
 export function isConnectionInfoParamEqual(param: IConnectionInfoParams, second: IConnectionInfoParams): boolean {

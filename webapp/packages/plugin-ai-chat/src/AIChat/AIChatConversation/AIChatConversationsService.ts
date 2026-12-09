@@ -8,7 +8,7 @@
 
 import { comparer, computed, makeObservable, observable, reaction, toJS, type IReactionDisposer } from 'mobx';
 
-import { Disposable, injectable } from '@cloudbeaver/core-di';
+import { Disposable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
 import { isDefined } from '@dbeaver/js-helpers';
@@ -40,7 +40,6 @@ export interface IAIChatConversationMenuProps {
   conversation: AIChatConversationInfo;
 }
 
-@injectable(() => [AIChatContextService, AIChatConversationsResource, AIChatMessagesResource, AIChatService, NotificationService])
 export class AIChatConversationsService extends Disposable {
   readonly menuSections = new PlaceholderContainer<IAIChatConversationMenuProps>();
   readonly onNewConversation: Executor<NewConversationExecutorData>;
@@ -72,6 +71,12 @@ export class AIChatConversationsService extends Disposable {
 
   private conversationId: string | null;
   private reactionDisposer: IReactionDisposer | null = null;
+  private readonly onContextChanged = this.resetConversation.bind(this);
+  private readonly onConversationDeleted: Parameters<AIChatConversationsResource['onItemDelete']['addHandler']>[0] = conversationId => {
+    if (this.conversationId === conversationId) {
+      this.resetConversation();
+    }
+  };
 
   constructor(
     private readonly aiChatContextService: AIChatContextService,
@@ -87,13 +92,8 @@ export class AIChatConversationsService extends Disposable {
     this.onCreateConversation = new Executor();
     this.conversationId = null;
 
-    this.aiChatContextService.onContextChange.addHandler(this.resetConversation.bind(this));
-
-    this.aiChatConversationsResource.onItemDelete.addHandler(conversationId => {
-      if (this.conversationId === conversationId) {
-        this.resetConversation();
-      }
-    });
+    this.aiChatContextService.onContextChange.addHandler(this.onContextChanged);
+    this.aiChatConversationsResource.onItemDelete.addHandler(this.onConversationDeleted);
 
     makeObservable<this, 'conversationId'>(this, {
       conversationId: observable.ref,
@@ -116,7 +116,10 @@ export class AIChatConversationsService extends Disposable {
   }
 
   override dispose(): void {
+    this.aiChatContextService.onContextChange.removeHandler(this.onContextChanged);
+    this.aiChatConversationsResource.onItemDelete.removeHandler(this.onConversationDeleted);
     this.reactionDisposer?.();
+    this.reactionDisposer = null;
   }
 
   selectConversation(conversationId: string | null): void {

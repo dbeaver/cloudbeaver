@@ -8,13 +8,11 @@
 import { action, makeObservable, observable } from 'mobx';
 
 import { ConfirmationDialog, importLazyComponent, PlaceholderContainer } from '@cloudbeaver/core-blocks';
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { ExecutorInterrupter, type IExecutorHandler } from '@cloudbeaver/core-executor';
 import { OptionsPanelService, type OptionsPanelCloseEventData } from '@cloudbeaver/core-ui';
 
-import { AdministrationUserFormService } from '../UserForm/AdministrationUserFormService.js';
-import { AdministrationUserFormState } from '../UserForm/AdministrationUserFormState.js';
+import type { AdministrationUserFormState } from '../UserForm/AdministrationUserFormState.js';
 
 const CreateUser = importLazyComponent(() => import('./CreateUser.js').then(m => m.CreateUser));
 const panelGetter = () => CreateUser;
@@ -23,14 +21,12 @@ export interface IToolsContainerProps {
   param: string | null | undefined;
 }
 
-@injectable(() => [IServiceProvider, AdministrationUserFormService, OptionsPanelService, CommonDialogService])
 export class CreateUserService {
   formState: AdministrationUserFormState | null;
   readonly toolsContainer: PlaceholderContainer<IToolsContainerProps>;
 
   constructor(
-    private readonly serviceProvider: IServiceProvider,
-    private readonly administrationUserFormService: AdministrationUserFormService,
+    private readonly createFormState: () => AdministrationUserFormState,
     private readonly optionsPanelService: OptionsPanelService,
     private readonly commonDialogService: CommonDialogService,
   ) {
@@ -59,13 +55,18 @@ export class CreateUserService {
 
     if (opened) {
       await this.dispose();
-      this.formState = new AdministrationUserFormState(this.serviceProvider, this.administrationUserFormService, { userId: null });
+      this.formState = this.createFormState();
     }
   }
 
   async dispose(): Promise<void> {
     await this.formState?.dispose();
     this.formState = null;
+  }
+
+  async release(): Promise<void> {
+    this.optionsPanelService.closeTask.removeHandler(this.closeHandler);
+    await this.dispose();
   }
 
   private readonly closeHandler: IExecutorHandler<OptionsPanelCloseEventData> = async (data, contexts) => {

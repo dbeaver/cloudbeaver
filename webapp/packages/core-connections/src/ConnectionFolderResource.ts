@@ -7,8 +7,7 @@
  */
 import { action, makeObservable, runInAction } from 'mobx';
 
-import { AppAuthService } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
+import type { AppAuthService } from '@cloudbeaver/core-authentication';
 import {
   CachedMapAllKey,
   CachedMapResource,
@@ -18,9 +17,9 @@ import {
   resourceKeyList,
   ResourceKeyUtils,
 } from '@cloudbeaver/core-resource';
-import { SessionDataResource } from '@cloudbeaver/core-root';
-import { type ConnectionFolderInfoFragment, GraphQLService } from '@cloudbeaver/core-sdk';
-import { NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
+import type { SessionDataResource } from '@cloudbeaver/core-root';
+import type { ConnectionFolderInfoFragment, GraphQLService } from '@cloudbeaver/core-sdk';
+import type { NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
 
 import { createConnectionFolderParam } from './createConnectionFolderParam.js';
 import { getConnectionFolderIdFromNodeId } from './NavTree/getConnectionFolderIdFromNodeId.js';
@@ -36,8 +35,9 @@ export const CONNECTION_FOLDER_NAME_VALIDATION = /^(?!\.)[^\\/:\\"'<>|?*]+$/u;
 
 export const ConnectionFolderProjectKey = resourceKeyAliasFactory('@connection-folder/project', (projectId: string) => ({ projectId }));
 
-@injectable(() => [GraphQLService, NavNodeInfoResource, SessionDataResource, AppAuthService])
 export class ConnectionFolderResource extends CachedMapResource<IConnectionFolderParam, ConnectionFolder> {
+  readonly releaseListeners: () => void;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly navNodeInfoResource: NavNodeInfoResource,
@@ -46,8 +46,12 @@ export class ConnectionFolderResource extends CachedMapResource<IConnectionFolde
   ) {
     super();
 
-    appAuthService.requireAuthentication(this);
-    sessionDataResource.outdateResource(this);
+    const stopAuthentication = appAuthService.subscribeAuthentication(this);
+    const stopOutdate = sessionDataResource.subscribeOutdate(this);
+    this.releaseListeners = () => {
+      stopOutdate();
+      stopAuthentication();
+    };
 
     this.aliases.add(ConnectionFolderProjectKey, param => resourceKeyList(this.keys.filter(key => key.projectId === param.options.projectId)));
 

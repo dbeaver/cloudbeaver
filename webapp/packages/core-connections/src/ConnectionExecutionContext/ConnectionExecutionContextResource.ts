@@ -5,10 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer, Scope } from 'effect';
 import { action, makeObservable, runInAction } from 'mobx';
 
-import { AppAuthService, UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
+import { ActiveUser, AppAuthentication, type AppAuthService, type UserInfoResource } from '@cloudbeaver/core-authentication';
 import {
   CachedMapAllKey,
   CachedMapResource,
@@ -19,11 +19,11 @@ import {
   type ResourceKeySimple,
   ResourceKeyUtils,
 } from '@cloudbeaver/core-resource';
-import { GraphQLService, type SqlContextInfo } from '@cloudbeaver/core-sdk';
+import { type GraphQLService, GraphQLTransport, type SqlContextInfo } from '@cloudbeaver/core-sdk';
 import { flat } from '@cloudbeaver/core-utils';
 
 import type { IConnectionInfoParams } from '../CONNECTION_INFO_PARAM_SCHEMA.js';
-import { ConnectionInfoActiveProjectKey, ConnectionInfoResource } from '../ConnectionInfoResource.js';
+import { ConnectionInfo, ConnectionInfoActiveProjectKey, type ConnectionInfoResource } from '../ConnectionInfoResource.js';
 
 export const ConnectionExecutionContextProjectKey = resourceKeyAliasFactory('@connection-folder/project', (projectId: string) => ({ projectId }));
 
@@ -33,8 +33,29 @@ export type IConnectionExecutionContextInfo = SqlContextInfo & {
   defaultSchema?: string | null;
 };
 
-@injectable(() => [GraphQLService, ConnectionInfoResource, UserInfoResource, AppAuthService])
 export class ConnectionExecutionContextResource extends CachedMapResource<string, IConnectionExecutionContextInfo> {
+  static readonly acquire = Effect.gen(function* acquireExecutionContextCache() {
+    const graphQL = yield* GraphQLTransport;
+    const connections = yield* ConnectionInfo;
+    const user = yield* ActiveUser;
+    const authentication = yield* AppAuthentication;
+    const scope = yield* Effect.scope;
+
+    return yield* Effect.cached(
+      Effect.acquireRelease(
+        Effect.map(connections.resource, cache => new ConnectionExecutionContextResource(graphQL, cache, user, authentication)),
+        resource => Effect.sync(resource.releaseListeners),
+      ).pipe(Effect.provideService(Scope.Scope, scope)),
+    );
+  });
+
+  private readonly onUserChanged = () => {
+    this.clear();
+  };
+  private readonly onConnectionUpdated = (key: ResourceKeySimple<IConnectionInfoParams>) => this.updateConnectionContexts(key);
+  private readonly onConnectionDeleted = (key: ResourceKeySimple<IConnectionInfoParams>) => this.deleteConnectionContexts(key);
+  private readonly releaseListeners: () => void;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly connectionInfoResource: ConnectionInfoResource,
@@ -42,7 +63,7 @@ export class ConnectionExecutionContextResource extends CachedMapResource<string
     appAuthService: AppAuthService,
   ) {
     super();
-    this.sync(
+    const stopSync = this.sync(
       connectionInfoResource,
       () => ConnectionInfoActiveProjectKey,
       () => CachedMapAllKey,
@@ -56,14 +77,19 @@ export class ConnectionExecutionContextResource extends CachedMapResource<string
       ),
     );
 
-    appAuthService.requireAuthentication(this);
+    const stopAuthentication = appAuthService.subscribeAuthentication(this);
 
-    userInfoResource.onUserChange.addHandler(() => {
-      this.clear();
-    });
+    userInfoResource.onUserChange.addHandler(this.onUserChanged);
 
-    connectionInfoResource.onItemUpdate.addHandler(this.updateConnectionContexts.bind(this));
-    connectionInfoResource.onItemDelete.addHandler(this.deleteConnectionContexts.bind(this));
+    connectionInfoResource.onItemUpdate.addHandler(this.onConnectionUpdated);
+    connectionInfoResource.onItemDelete.addHandler(this.onConnectionDeleted);
+    this.releaseListeners = () => {
+      connectionInfoResource.onItemDelete.removeHandler(this.onConnectionDeleted);
+      connectionInfoResource.onItemUpdate.removeHandler(this.onConnectionUpdated);
+      userInfoResource.onUserChange.removeHandler(this.onUserChanged);
+      stopAuthentication();
+      stopSync();
+    };
 
     makeObservable<this, 'updateConnectionContexts' | 'deleteConnectionContexts'>(this, {
       updateConnectionContexts: action,
@@ -224,6 +250,15 @@ export class ConnectionExecutionContextResource extends CachedMapResource<string
   protected validateKey(key: string): boolean {
     return typeof key === 'string';
   }
+}
+
+export class ExecutionContextCache extends Context.Service<ExecutionContextCache, { readonly resource: Effect.Effect<ConnectionExecutionContextResource> }>()(
+  '@cloudbeaver/core-connections/ExecutionContextCache',
+) {
+  static readonly layer = Layer.effect(
+    ExecutionContextCache,
+    Effect.map(ConnectionExecutionContextResource.acquire, resource => ExecutionContextCache.of({ resource })),
+  );
 }
 
 function getBaseContext(context: IConnectionExecutionContextInfo): IConnectionExecutionContextInfo {

@@ -5,17 +5,28 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer, Scope } from 'effect';
 import { computed, makeObservable } from 'mobx';
 import type { SubscribeState } from 'router5';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type IExecutionContextProvider, type IExecutor } from '@cloudbeaver/core-executor';
 
-import { RouterService, type RouterTransitionData } from '../RouterService.js';
+import { ApplicationRouter, type RouterService, type RouterTransitionData } from '../RouterService.js';
 import type { IScreen, ScreenRoute } from './IScreen.js';
 
-@injectable(() => [RouterService])
 export class ScreenService {
+  static readonly acquire = Effect.gen(function* acquireApplicationScreens() {
+    const router = yield* ApplicationRouter;
+    const scope = yield* Effect.scope;
+
+    return yield* Effect.cached(
+      Effect.acquireRelease(
+        Effect.map(router.service, service => new ScreenService(service)),
+        screens => Effect.sync(() => screens.releaseListeners()),
+      ).pipe(Scope.provide(scope)),
+    );
+  });
+
   get screen(): IScreen<any> | undefined {
     return this.getScreenByRoute(this.routerService.route);
   }
@@ -24,13 +35,15 @@ export class ScreenService {
 
   private readonly screens: Map<string, IScreen<any>>;
   private readonly routeScreenMap: Map<string, string>;
+  private readonly routeSubscription: ReturnType<RouterService['subscribe']>;
+  private readonly onRouteTransition = this.routeTransition.bind(this);
 
   constructor(readonly routerService: RouterService) {
     this.routeChange = new Executor();
     this.screens = new Map<string, IScreen<any>>();
     this.routeScreenMap = new Map<string, string>();
-    this.routerService.subscribe(this.onRouteChange.bind(this));
-    this.routerService.transitionTask.addHandler(this.routeTransition.bind(this));
+    this.routeSubscription = this.routerService.subscribe(this.onRouteChange.bind(this));
+    this.routerService.transitionTask.addHandler(this.onRouteTransition);
 
     this.navigateToRoot = this.navigateToRoot.bind(this);
 
@@ -98,6 +111,16 @@ export class ScreenService {
     return this.screens.get(screen);
   }
 
+  private releaseListeners(): void {
+    this.routerService.transitionTask.removeHandler(this.onRouteTransition);
+
+    if (typeof this.routeSubscription === 'function') {
+      this.routeSubscription();
+    } else {
+      this.routeSubscription.unsubscribe();
+    }
+  }
+
   private async routeTransition(data: RouterTransitionData, contexts: IExecutionContextProvider<RouterTransitionData>): Promise<void> {
     if (!data.fromState) {
       return;
@@ -123,4 +146,10 @@ export class ScreenService {
 
     await this.getScreenByRoute(state.route.name)?.onActivate?.(state.route, state.previousRoute);
   }
+}
+
+export class ApplicationScreens extends Context.Service<ApplicationScreens, { readonly service: Effect.Effect<ScreenService> }>()(
+  '@cloudbeaver/core-routing/ApplicationScreens',
+) {
+  static readonly layer = Layer.effect(ApplicationScreens, Effect.map(ScreenService.acquire, service => ApplicationScreens.of({ service })));
 }

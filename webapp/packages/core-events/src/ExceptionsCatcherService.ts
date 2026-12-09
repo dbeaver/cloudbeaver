@@ -5,11 +5,12 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Context, Effect, Layer, Scope } from 'effect';
 
-import { NotificationService } from './NotificationService.js';
+import { Bootstrap } from '@cloudbeaver/core-di';
 
-@injectable(() => [NotificationService])
+import { Notifications, type NotificationService } from './NotificationService.js';
+
 export class ExceptionsCatcherService extends Bootstrap {
   baseCatcher: OnErrorEventHandler | null = null;
 
@@ -26,7 +27,9 @@ export class ExceptionsCatcherService extends Bootstrap {
   }
 
   unsubscribe() {
-    window.onerror = this.baseCatcher;
+    if (window.onerror === this.catcher) {
+      window.onerror = this.baseCatcher;
+    }
   }
 
   ignore(message: string) {
@@ -54,4 +57,23 @@ export class ExceptionsCatcherService extends Bootstrap {
 
     return true;
   };
+}
+
+export class ExceptionCapture extends Context.Service<ExceptionCapture, Effect.Effect<ExceptionsCatcherService>>()(
+  '@cloudbeaver/core-events/ExceptionCapture',
+) {
+  static readonly layer = Layer.effect(
+    ExceptionCapture,
+    Effect.gen(function* makeExceptionCapture() {
+      const notifications = yield* Notifications;
+      const scope = yield* Effect.scope;
+
+      return yield* Effect.cached(
+        Effect.acquireRelease(
+          Effect.map(notifications.service, service => new ExceptionsCatcherService(service)),
+          catcher => Effect.sync(() => catcher.unsubscribe()),
+        ).pipe(Scope.provide(scope)),
+      );
+    }),
+  );
 }

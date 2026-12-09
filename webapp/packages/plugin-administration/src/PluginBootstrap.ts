@@ -9,15 +9,15 @@ import { lazy } from 'react';
 
 import { AdministrationScreenService } from '@cloudbeaver/core-administration';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { EAdminPermission, PermissionsService } from '@cloudbeaver/core-root';
-import { ScreenService } from '@cloudbeaver/core-routing';
-import { MenuBaseItem, menuExtractItems, MenuService } from '@cloudbeaver/core-view';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import { EAdminPermission, type PermissionsService } from '@cloudbeaver/core-root';
+import type { ScreenService } from '@cloudbeaver/core-routing';
+import { MenuBaseItem, menuExtractItems, type MenuService } from '@cloudbeaver/core-view';
 import { TOP_NAV_BAR_SETTINGS_MENU } from '@cloudbeaver/plugin-settings-menu';
 
-import { AdministrationTopAppBarService } from './AdministrationScreen/AdministrationTopAppBar/AdministrationTopAppBarService.js';
-import { ServerConfigurationConfigurationService } from './ConfigurationWizard/ServerConfiguration/ServerConfigurationConfigurationService.js';
-import { ServerConfigurationFormService } from './ConfigurationWizard/ServerConfiguration/ServerConfigurationFormService.js';
+import type { AdministrationTopAppBarService } from './AdministrationScreen/AdministrationTopAppBar/AdministrationTopAppBarService.js';
+import type { ServerConfigurationConfigurationService } from './ConfigurationWizard/ServerConfiguration/ServerConfigurationConfigurationService.js';
+import type { ServerConfigurationFormService } from './ConfigurationWizard/ServerConfiguration/ServerConfigurationFormService.js';
 
 const AdministrationMenu = lazy(() => import('./AdministrationMenu/AdministrationMenu.js').then(m => ({ default: m.AdministrationMenu })));
 const AdministrationTopAppBarHeader = lazy(() =>
@@ -58,15 +58,6 @@ const ServerConfigurationUngroupedFeatures = importLazyComponent(() =>
   ),
 );
 
-@injectable(() => [
-  PermissionsService,
-  ScreenService,
-  AdministrationScreenService,
-  AdministrationTopAppBarService,
-  MenuService,
-  ServerConfigurationFormService,
-  ServerConfigurationConfigurationService,
-])
 export class PluginBootstrap extends Bootstrap {
   constructor(
     private readonly permissionsService: PermissionsService,

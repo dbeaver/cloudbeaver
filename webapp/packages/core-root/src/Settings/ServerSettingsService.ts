@@ -5,22 +5,32 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import { action, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { PRODUCT_SETTINGS_LAYER } from '@cloudbeaver/core-product';
 import { createSettingsLayer, EditableSettingsSource } from '@cloudbeaver/core-settings';
 
 import { EAdminPermission } from '../EAdminPermission.js';
-import { ServerConfigResource } from '../ServerConfigResource.js';
-import { SessionPermissionsResource } from '../SessionPermissionsResource.js';
+import { type ServerConfigResource, ServerConfiguration } from '../ServerConfigResource.js';
+import { SessionPermissions, type SessionPermissionsResource } from '../SessionPermissionsResource.js';
 
 export const SERVER_SETTINGS_LAYER = createSettingsLayer(PRODUCT_SETTINGS_LAYER, 'server');
 
-@injectable(() => [ServerConfigResource, SessionPermissionsResource])
 export class ServerSettingsService extends EditableSettingsSource {
+  static readonly acquire = Effect.gen(function* acquireServerSettings() {
+    const config = yield* ServerConfiguration;
+    const permissions = yield* SessionPermissions;
+
+    return yield* Effect.acquireRelease(
+      Effect.sync(() => new ServerSettingsService(config, permissions)),
+      settings => Effect.sync(() => config.onDataUpdate.removeHandler(settings.onConfigUpdated)),
+    );
+  });
+
   private readonly settings: Map<string, any>;
   private lastConfig: any;
+  private readonly onConfigUpdated = () => this.refreshConfig();
 
   constructor(
     readonly serverConfigResource: ServerConfigResource,
@@ -29,12 +39,12 @@ export class ServerSettingsService extends EditableSettingsSource {
     super();
     this.lastConfig = null;
     this.settings = new Map();
-    this.serverConfigResource.onDataUpdate.addHandler(this.refreshConfig.bind(this));
-
     makeObservable<this, 'settings' | 'refreshConfig'>(this, {
       refreshConfig: action,
       settings: observable.shallow,
     });
+
+    this.serverConfigResource.onDataUpdate.addHandler(this.onConfigUpdated);
   }
 
   override has(key: any): boolean {
@@ -96,4 +106,10 @@ export class ServerSettingsService extends EditableSettingsSource {
       }
     });
   }
+}
+
+export class ServerSettingsOverrides extends Context.Service<ServerSettingsOverrides, ServerSettingsService>()(
+  '@cloudbeaver/core-root/ServerSettingsOverrides',
+) {
+  static readonly layer = Layer.effect(ServerSettingsOverrides, ServerSettingsService.acquire);
 }

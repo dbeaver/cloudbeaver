@@ -5,23 +5,24 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Effect } from 'effect';
 import { makeObservable, observable } from 'mobx';
 
-import { QuotasService, ServerResourceQuotasResource } from '@cloudbeaver/core-root';
-import { GraphQLService, ResultDataFormat } from '@cloudbeaver/core-sdk';
+import { ServerQuotas } from '@cloudbeaver/core-root';
+import { type GraphQLService, GraphQLTransport, ResultDataFormat } from '@cloudbeaver/core-sdk';
 import { isResultSetContentValue } from '@dbeaver/result-set-api';
 import { bytesToSize, downloadFromURL, GlobalConstants } from '@cloudbeaver/core-utils';
 import { download, isNotNullDefined } from '@dbeaver/js-helpers';
 
 import { DatabaseDataAction } from '../../DatabaseDataAction.js';
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
+import type { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import type { IDatabaseResultSet } from '../../IDatabaseResultSet.js';
 import type { IResultSetDataContentAction } from './IResultSetDataContentAction.js';
 import { ResultSetCacheAction } from './ResultSetCacheAction.js';
 import { ResultSetDataAction } from './ResultSetDataAction.js';
 import { type IResultSetValue, ResultSetFormatAction } from './ResultSetFormatAction.js';
-import { injectable } from '@cloudbeaver/core-di';
-import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
+import type { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
+import { resultAction, resultActionLayerFrom } from '../../ResultActionFactory.js';
 import { IDatabaseDataCacheAction } from '../IDatabaseDataCacheAction.js';
 import { IDatabaseDataFormatAction } from '../IDatabaseDataFormatAction.js';
 import { IDatabaseDataResultAction } from '../IDatabaseDataResultAction.js';
@@ -37,19 +38,33 @@ interface ICacheEntry {
   loading?: boolean;
 }
 
-@injectable(() => [
-  IDatabaseDataSource,
-  IDatabaseDataResult,
-  IDatabaseDataResultAction,
-  IDatabaseDataFormatAction,
-  GraphQLService,
-  ServerResourceQuotasResource,
-  QuotasService,
-  IDatabaseDataCacheAction,
-])
 export class ResultSetDataContentAction extends DatabaseDataAction<any, IDatabaseResultSet> implements IResultSetDataContentAction {
   static dataFormat = [ResultDataFormat.Resultset];
-  private subscriptionDispose?: () => void;
+  static readonly layer = resultActionLayerFrom(
+    Effect.gen(function* makeContentActionFactory() {
+      const transport = yield* GraphQLTransport;
+      const quotas = yield* ServerQuotas;
+
+      return [
+        resultAction(
+          ResultSetDataContentAction,
+          ({ source, result, getAction }) =>
+            new ResultSetDataContentAction(
+              source,
+              result,
+              getAction(IDatabaseDataResultAction),
+              getAction(IDatabaseDataFormatAction),
+              transport,
+              quotas,
+              getAction(IDatabaseDataCacheAction),
+            ),
+        ),
+      ];
+    }),
+  );
+
+  private readonly subscriptionDispose: () => void;
+  private quotaLoadTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly data: ResultSetDataAction;
   private readonly format: ResultSetFormatAction;
   private readonly cache: ResultSetCacheAction;
@@ -60,8 +75,7 @@ export class ResultSetDataContentAction extends DatabaseDataAction<any, IDatabas
     data: IDatabaseDataResultAction,
     format: IDatabaseDataFormatAction,
     private readonly graphQLService: GraphQLService,
-    private readonly serverResourceQuotasResource: ServerResourceQuotasResource,
-    private readonly quotasService: QuotasService,
+    private readonly quotas: ServerQuotas['Service'],
     cache: IDatabaseDataCacheAction,
   ) {
     super(source as unknown as IDatabaseDataSource<unknown, IDatabaseResultSet>, result as IDatabaseResultSet);
@@ -69,24 +83,26 @@ export class ResultSetDataContentAction extends DatabaseDataAction<any, IDatabas
     this.format = format as any as ResultSetFormatAction;
     this.cache = cache as any as ResultSetCacheAction;
 
-    function loadQuotas() {
-      setTimeout(() => serverResourceQuotasResource.load(), 0);
-    }
+    const loadQuotas = () => {
+      if (this.quotaLoadTimer !== undefined) {
+        return;
+      }
 
-    this.serverResourceQuotasResource.onDataOutdated.addHandler(loadQuotas);
-
-    loadQuotas();
-
-    this.subscriptionDispose = () => {
-      this.serverResourceQuotasResource.onDataOutdated.removeHandler(loadQuotas);
+      this.quotaLoadTimer = setTimeout(() => {
+        this.quotaLoadTimer = undefined;
+        void Effect.runPromise(this.quotas.load).catch(error => console.error(error));
+      }, 0);
     };
+
+    this.subscriptionDispose = this.quotas.onOutdated(loadQuotas);
+    loadQuotas();
 
     makeObservable<this, 'cache'>(this, {
       cache: observable,
     });
   }
 
-  getLimitInfo(holder: IDatabaseValueHolder<IGridDataKey, IResultSetValue>) {
+  getLimitInfo(holder: IDatabaseValueHolder<IGridDataKey, IResultSetValue>): { limit: number | undefined; limitWithSize: string | undefined } {
     const isTextColumn = this.format.isText(holder);
     const isBlob = this.format.isBinary(holder);
     const result = {
@@ -95,11 +111,11 @@ export class ResultSetDataContentAction extends DatabaseDataAction<any, IDatabas
     };
 
     if (isTextColumn) {
-      result.limit = this.quotasService.getQuota('sqlTextPreviewMaxLength');
+      result.limit = Effect.runSync(this.quotas.getQuota('sqlTextPreviewMaxLength'));
     }
 
     if (isBlob) {
-      result.limit = this.quotasService.getQuota('sqlBinaryPreviewMaxLength');
+      result.limit = Effect.runSync(this.quotas.getQuota('sqlBinaryPreviewMaxLength'));
     }
 
     if (result.limit) {
@@ -204,7 +220,9 @@ export class ResultSetDataContentAction extends DatabaseDataAction<any, IDatabas
   }
 
   override dispose(): void {
-    this.subscriptionDispose?.();
+    this.subscriptionDispose();
+    clearTimeout(this.quotaLoadTimer);
+    super.dispose();
     this.clearCache();
   }
 

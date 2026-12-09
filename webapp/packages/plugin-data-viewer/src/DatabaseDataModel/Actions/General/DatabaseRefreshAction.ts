@@ -10,9 +10,8 @@ import { observable } from 'mobx';
 import type { ResultDataFormat } from '@cloudbeaver/core-sdk';
 
 import { DatabaseDataAction } from '../../DatabaseDataAction.js';
-import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
-import { injectable } from '@cloudbeaver/core-di';
+import type { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
+import type { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 
 export interface IDatabaseRefreshState {
   interval: number;
@@ -20,7 +19,6 @@ export interface IDatabaseRefreshState {
   stopOnError: boolean;
 }
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult])
 export class DatabaseRefreshAction<TResult extends IDatabaseDataResult> extends DatabaseDataAction<any, TResult> {
   static dataFormat: ResultDataFormat[] | null = null;
 

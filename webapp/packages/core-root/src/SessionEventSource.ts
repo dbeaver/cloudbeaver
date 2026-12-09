@@ -5,6 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
+
 import {
   catchError,
   concatMap,
@@ -19,28 +21,30 @@ import {
   type Observer,
   of,
   repeat,
+  ReplaySubject,
   retry,
   share,
   shareReplay,
   Subject,
   switchMap,
+  takeUntil,
   throwError,
   timer,
 } from 'rxjs';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor, type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 import {
   CbClientEventId as ClientEventId,
-  EnvironmentService,
+  type EnvironmentService,
   CbServerEventId as ServerEventId,
   ServiceError,
   CbEventTopic as SessionEventTopic,
+  ServerEndpoints,
 } from '@cloudbeaver/core-sdk';
 
 import { isNetworkFetchError, NetworkError } from './NetworkError.js';
 import type { IBaseServerEvent, IServerEventCallback, IServerEventEmitter, Unsubscribe } from './ServerEventEmitter/IServerEventEmitter.js';
-import { SessionExpireService } from './SessionExpireService.js';
+import { SessionExpiration, type SessionExpireService } from './SessionExpireService.js';
 import { TransportSubject } from './TransportSubject.js';
 
 export { ServerEventId, SessionEventTopic, ClientEventId };
@@ -61,7 +65,6 @@ export interface ITopicSubEvent extends ISessionEvent {
 const RETRY_INTERVALS = [1000, 5000, 30000, 60000]; // 1s, 5s, 30s, 1m
 const MAX_RETRY_ATTEMPTS = 4;
 
-@injectable(() => [SessionExpireService, EnvironmentService])
 export class SessionEventSource implements IServerEventEmitter<ISessionEvent, ISessionEvent, SessionEventId, SessionEventTopic> {
   readonly eventsSubject: Observable<ISessionEvent>;
   readonly onActivate: IExecutor;
@@ -72,6 +75,7 @@ export class SessionEventSource implements IServerEventEmitter<ISessionEvent, IS
   private readonly oldEventsSubject: Subject<ISessionEvent>;
   private readonly emitSubject: Subject<ISessionEvent>;
   private readonly disconnectSubject: Subject<boolean>;
+  private readonly shutdown = new ReplaySubject<void>(1);
   private disconnected: boolean;
 
   constructor(
@@ -94,16 +98,17 @@ export class SessionEventSource implements IServerEventEmitter<ISessionEvent, IS
       .pipe(
         this.handleDisconnected(),
         concatMap(value => ready$.pipe(concatMap(() => from([value])))),
+        takeUntil(this.shutdown),
       )
       .subscribe(this.subject);
 
-    this.subject.ready$.subscribe(() => {
+    this.subject.ready$.pipe(takeUntil(this.shutdown)).subscribe(() => {
       this.onInit.execute();
     });
 
-    this.eventsSubject = merge(this.oldEventsSubject, ready$.pipe(switchMap(() => this.subject))).pipe(this.handleErrors());
+    this.eventsSubject = merge(this.oldEventsSubject, ready$.pipe(switchMap(() => this.subject))).pipe(this.handleErrors(), takeUntil(this.shutdown));
 
-    this.errorSubject.pipe(debounceTime(1000)).subscribe(error => {
+    this.errorSubject.pipe(debounceTime(1000), takeUntil(this.shutdown)).subscribe(error => {
       console.error('Transport:', error);
     });
 
@@ -184,6 +189,22 @@ export class SessionEventSource implements IServerEventEmitter<ISessionEvent, IS
     this.disconnectSubject.next(this.disconnected);
   }
 
+  static readonly acquire = Effect.gen(function* acquireSessionEvents() {
+    const expiration = yield* SessionExpiration;
+    const endpoints = yield* ServerEndpoints;
+
+    return yield* Effect.acquireRelease(
+      Effect.sync(() => new SessionEventSource(expiration, endpoints)),
+      source => Effect.sync(() => source.close()),
+    );
+  });
+
+  private close(): void {
+    this.shutdown.next();
+    this.shutdown.complete();
+    this.subject.unsubscribe();
+  }
+
   private handleDisconnected() {
     return delayWhen<ISessionEvent>(() => {
       if (this.disconnected) {
@@ -232,4 +253,8 @@ export class SessionEventSource implements IServerEventEmitter<ISessionEvent, IS
 
     return throwError(() => error);
   }
+}
+
+export class SessionEvents extends Context.Service<SessionEvents, SessionEventSource>()('@cloudbeaver/core-root/SessionEvents') {
+  static readonly layer = Layer.effect(SessionEvents, SessionEventSource.acquire);
 }

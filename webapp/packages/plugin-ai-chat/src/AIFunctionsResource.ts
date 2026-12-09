@@ -6,19 +6,18 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedDataResource } from '@cloudbeaver/core-resource';
 import { ServerConfigResource } from '@cloudbeaver/core-root';
 import { type AiFunction, GraphQLService } from '@cloudbeaver/core-sdk';
 
-@injectable(() => [GraphQLService, ServerConfigResource])
 export class AIFunctionsResource extends CachedDataResource<AiFunction[]> {
+  readonly releaseListeners: () => void;
   constructor(
     private readonly graphQLService: GraphQLService,
     serverConfigResource: ServerConfigResource,
   ) {
     super(() => []);
-    this.sync(serverConfigResource);
+    this.releaseListeners = this.sync(serverConfigResource);
   }
 
   protected async loader(): Promise<AiFunction[]> {

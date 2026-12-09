@@ -5,22 +5,29 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { Context, Effect, Layer } from 'effect';
+
 import {
   FEATURE_GIT_ID,
   HIGHEST_SETTINGS_LAYER,
-  ServerConfigResource,
-  ServerSettingsManagerService,
-  SettingsTransformationService,
+  type ServerConfigResource,
+  ServerConfiguration,
+  ServerSettingsCatalog,
+  type ServerSettingsManagerService,
+  SettingsTransformation,
+  type SettingsTransformationService,
 } from '@cloudbeaver/core-root';
 import {
+  CoreSettingsResolver,
   createSettingsOverrideResolver,
   ESettingsValueType,
   type ISettingDescription,
-  SettingsManagerService,
-  SettingsProvider,
-  SettingsProviderService,
-  SettingsResolverService,
+  SettingsCatalog,
+  type SettingsManagerService,
+  type SettingsProvider,
+  SettingsProviders,
+  type SettingsProviderService,
+  type SettingsResolverService,
 } from '@cloudbeaver/core-settings';
 import { schema, schemaExtra } from '@cloudbeaver/core-utils';
 
@@ -97,14 +104,6 @@ const defaultSettings = schema.object({
 type SqlEditorSettingsSchema = typeof defaultSettings;
 export type SqlEditorSettings = schema.infer<SqlEditorSettingsSchema>;
 
-@injectable(() => [
-  SettingsProviderService,
-  SettingsManagerService,
-  SettingsResolverService,
-  SettingsTransformationService,
-  ServerSettingsManagerService,
-  ServerConfigResource,
-])
 export class SqlEditorSettingsService {
   get scriptExecutionEnabled(): boolean {
     return this.settings.getValue('plugin.sql-editor.script.executionEnabled');
@@ -294,4 +293,25 @@ export class SqlEditorSettingsService {
       return settings;
     });
   }
+}
+
+export class SqlEditorPreferences extends Context.Service<SqlEditorPreferences, { readonly service: Effect.Effect<SqlEditorSettingsService> }>()(
+  '@cloudbeaver/plugin-sql-editor/SqlEditorPreferences',
+) {
+  static readonly layer = Layer.effect(
+    SqlEditorPreferences,
+    Effect.gen(function* makeSqlEditorPreferences() {
+      const providers = yield* SettingsProviders;
+      const catalog = yield* SettingsCatalog;
+      const resolver = yield* CoreSettingsResolver;
+      const transformation = yield* SettingsTransformation;
+      const serverCatalog = yield* ServerSettingsCatalog;
+      const config = yield* ServerConfiguration;
+      const service = yield* Effect.cached(
+        Effect.sync(() => new SqlEditorSettingsService(providers, catalog, resolver, transformation, serverCatalog, config)),
+      );
+
+      return SqlEditorPreferences.of({ service });
+    }),
+  );
 }

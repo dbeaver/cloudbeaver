@@ -5,17 +5,30 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer, Scope } from 'effect';
 import { makeObservable, observable, runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type IExecutionContext, type IExecutor, type IExecutorHandler } from '@cloudbeaver/core-executor';
 
-import { NavigationService } from './NavigationService.js';
+import { AppNavigation, type NavigationService } from './NavigationService.js';
 
 export type OptionsPanelCloseEventData = 'before' | 'after';
 
-@injectable(() => [NavigationService])
 export class OptionsPanelService {
+  static readonly acquire = Effect.gen(function* acquireAppOptionsPanel() {
+    const navigation = yield* AppNavigation;
+    const scope = yield* Effect.scope;
+
+    return yield* Effect.cached(
+      Effect.flatMap(navigation.service, service =>
+        Effect.acquireRelease(
+          Effect.sync(() => new OptionsPanelService(service)),
+          panel => Effect.sync(() => service.navigationTask.removeHandler(panel.navigationHandler)),
+        ),
+      ).pipe(Scope.provide(scope)),
+    );
+  });
+
   active: boolean;
   readonly closeTask: IExecutor<OptionsPanelCloseEventData>;
 
@@ -91,4 +104,10 @@ export class OptionsPanelService {
       ExecutorInterrupter.interrupt(contexts);
     }
   };
+}
+
+export class AppOptionsPanel extends Context.Service<AppOptionsPanel, { readonly service: Effect.Effect<OptionsPanelService> }>()(
+  '@cloudbeaver/core-ui/AppOptionsPanel',
+) {
+  static readonly layer = Layer.effect(AppOptionsPanel, Effect.map(OptionsPanelService.acquire, service => AppOptionsPanel.of({ service })));
 }

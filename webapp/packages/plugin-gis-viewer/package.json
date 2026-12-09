@@ -27,6 +27,7 @@
     "@cloudbeaver/core-sdk": "workspace:*",
     "@cloudbeaver/core-ui": "workspace:*",
     "@cloudbeaver/plugin-data-viewer": "workspace:*",
+    "effect": "^4.2.0",
     "leaflet": "^1",
     "mobx": "^6",
     "mobx-react-lite": "^4",

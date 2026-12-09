@@ -5,20 +5,19 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { UserInfoResource } from '@cloudbeaver/core-authentication';
+import type { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { ExecutionContext, type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
-import { BaseOptionsPanelService, OptionsPanelService } from '@cloudbeaver/core-ui';
+import { BaseOptionsPanelService, type OptionsPanelService } from '@cloudbeaver/core-ui';
 
 import { userProfileContext } from './userProfileContext.js';
 
 const UserProfileOptionsPanel = importLazyComponent(() => import('./UserProfileOptionsPanel.js').then(m => m.UserProfileOptionsPanel));
 const panelGetter = () => UserProfileOptionsPanel;
 
-@injectable(() => [OptionsPanelService, UserInfoResource])
 export class UserProfileOptionsPanelService extends BaseOptionsPanelService<void> {
   readonly onOpen: ISyncExecutor;
+  private readonly onUserUpdated = this.userUpdateHandler.bind(this);
 
   constructor(
     optionsPanelService: OptionsPanelService,
@@ -27,7 +26,12 @@ export class UserProfileOptionsPanelService extends BaseOptionsPanelService<void
     super(optionsPanelService, panelGetter);
 
     this.onOpen = new SyncExecutor();
-    this.userInfoResource.onDataUpdate.addHandler(this.userUpdateHandler.bind(this));
+    this.userInfoResource.onDataUpdate.addHandler(this.onUserUpdated);
+  }
+
+  releaseListeners(): void {
+    this.userInfoResource.onDataUpdate.removeHandler(this.onUserUpdated);
+    this.optionsPanelService.closeTask.removeNext(this.onClose);
   }
 
   override async open(): Promise<boolean> {

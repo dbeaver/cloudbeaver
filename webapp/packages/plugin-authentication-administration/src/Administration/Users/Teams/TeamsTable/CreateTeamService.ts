@@ -8,24 +8,20 @@
 import { action, makeObservable, observable } from 'mobx';
 
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { ExecutorInterrupter, type IExecutorHandler } from '@cloudbeaver/core-executor';
 import { OptionsPanelService, type OptionsPanelCloseEventData } from '@cloudbeaver/core-ui';
 
-import { TeamsAdministrationFormService } from '../TeamsForm/TeamsAdministrationFormService.js';
-import { TeamsAdministrationFormState } from '../TeamsForm/TeamsAdministrationFormState.js';
+import type { TeamsAdministrationFormState } from '../TeamsForm/TeamsAdministrationFormState.js';
 
 const CreateTeam = importLazyComponent(() => import('./CreateTeam.js').then(m => m.CreateTeam));
 const panelGetter = () => CreateTeam;
 
-@injectable(() => [IServiceProvider, TeamsAdministrationFormService, OptionsPanelService, CommonDialogService])
 export class CreateTeamService {
   formState: TeamsAdministrationFormState | null;
 
   constructor(
-    private readonly serviceProvider: IServiceProvider,
-    private readonly teamsAdministrationFormService: TeamsAdministrationFormService,
+    private readonly createFormState: () => TeamsAdministrationFormState,
     private readonly optionsPanelService: OptionsPanelService,
     private readonly commonDialogService: CommonDialogService,
   ) {
@@ -53,15 +49,18 @@ export class CreateTeamService {
 
     if (opened) {
       await this.dispose();
-      this.formState = new TeamsAdministrationFormState(this.serviceProvider, this.teamsAdministrationFormService, {
-        teamId: null,
-      });
+      this.formState = this.createFormState();
     }
   }
 
   async dispose(): Promise<void> {
     await this.formState?.dispose();
     this.formState = null;
+  }
+
+  async release(): Promise<void> {
+    this.optionsPanelService.closeTask.removeHandler(this.closeHandler);
+    await this.dispose();
   }
 
   private readonly closeHandler: IExecutorHandler<OptionsPanelCloseEventData> = async (data, contexts) => {

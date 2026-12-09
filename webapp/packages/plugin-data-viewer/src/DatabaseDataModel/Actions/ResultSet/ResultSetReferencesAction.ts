@@ -6,24 +6,29 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { Effect } from 'effect';
 import { makeObservable, observable } from 'mobx';
 
-import { GraphQLService, ResultDataFormat, type SqlResultAssociation } from '@cloudbeaver/core-sdk';
-import { injectable } from '@cloudbeaver/core-di';
+import { type GraphQLService, GraphQLTransport, ResultDataFormat, type SqlResultAssociation } from '@cloudbeaver/core-sdk';
 
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
+import type { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import type { IDatabaseResultSet } from '../../IDatabaseResultSet.js';
-import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
+import type { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 import { DatabaseDataAction } from '../../DatabaseDataAction.js';
+import { resultAction, resultActionLayerFrom } from '../../ResultActionFactory.js';
 import type { IDatabaseReferencesAction } from '../IDatabaseReferencesAction.js';
 
 export interface ISqlResultAssociation extends SqlResultAssociation {
   id: string;
 }
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, GraphQLService])
 export class ResultSetReferencesAction extends DatabaseDataAction<any, IDatabaseResultSet> implements IDatabaseReferencesAction<IDatabaseResultSet> {
   static dataFormat = [ResultDataFormat.Resultset];
+  static readonly layer = resultActionLayerFrom(
+    Effect.map(GraphQLTransport, transport => [
+      resultAction(ResultSetReferencesAction, ({ source, result }) => new ResultSetReferencesAction(source, result, transport)),
+    ]),
+  );
 
   associations: ISqlResultAssociation[];
 
