@@ -510,10 +510,14 @@ public class WebConnectionInfo {
     }
 
     @Property
+    @NotNull
     public Map<String, Object> getExpertSettingsValues() {
         Map<String, Object> expertSettings = new LinkedHashMap<>();
+        DBPConnectionConfiguration configuration = dataSourceContainer.getConnectionConfiguration();
         expertSettings.put(WebExpertSettingsProperties.PROP_AUTO_COMMIT_MODE, AutoCommitMode.fromValue(isAutocommit()));
         expertSettings.put(WebExpertSettingsProperties.PROP_KEEP_ALIVE_INTERVAL, getKeepAliveInterval());
+        expertSettings.put(WebExpertSettingsProperties.PROP_CLOSE_IDLE_CONNECTION, configuration.isCloseIdleConnection());
+        expertSettings.put(WebExpertSettingsProperties.PROP_CLOSE_IDLE_INTERVAL, configuration.getCloseIdleInterval());
         expertSettings.put(WebExpertSettingsProperties.PROP_READ_ONLY, isReadOnly());
         expertSettings.put(WebExpertSettingsProperties.PROP_DEFAULT_CATALOG, getDefaultCatalogName());
         expertSettings.put(WebExpertSettingsProperties.PROP_DEFAULT_SCHEMA, getDefaultSchemaName());

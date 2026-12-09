@@ -18,6 +18,7 @@ export default [
   ['plugin_ai_chat_generate_response_error', '応答の生成に失敗しました'],
   ['plugin_ai_chat_send_message', 'メッセージを送信'],
   ['plugin_ai_chat_send_message_error', 'メッセージの送信に失敗しました'],
+  ['plugin_ai_chat_sending_message', 'メッセージを送信中…'],
   ['plugin_ai_chat_attachment_load_error', 'ファイルの添付に失敗しました'],
   ['plugin_ai_chat_attachment_add', 'ファイルを追加'],
   ['plugin_ai_chat_attachment_remove', '{arg:name} を削除'],
