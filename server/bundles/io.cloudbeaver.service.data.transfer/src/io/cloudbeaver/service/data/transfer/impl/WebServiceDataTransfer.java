@@ -19,6 +19,7 @@ package io.cloudbeaver.service.data.transfer.impl;
 import io.cloudbeaver.DBWConstants;
 import io.cloudbeaver.DBWebException;
 import io.cloudbeaver.model.WebAsyncTaskInfo;
+import io.cloudbeaver.model.WebConnectionInfo;
 import io.cloudbeaver.model.session.WebAsyncTaskProcessor;
 import io.cloudbeaver.model.session.WebSession;
 import io.cloudbeaver.server.CBConstants;
@@ -28,6 +29,7 @@ import io.cloudbeaver.service.data.transfer.DBWServiceDataTransfer;
 import io.cloudbeaver.service.sql.WebSQLContextInfo;
 import io.cloudbeaver.service.sql.WebSQLProcessor;
 import io.cloudbeaver.service.sql.WebSQLResultsInfo;
+import io.cloudbeaver.service.sql.WebServiceBindingSQL;
 import org.jkiss.code.NotNull;
 import org.jkiss.code.Nullable;
 import org.jkiss.dbeaver.DBException;
@@ -105,13 +107,14 @@ public class WebServiceDataTransfer implements DBWServiceDataTransfer {
     @NotNull
     @Override
     public WebAsyncTaskInfo dataTransferExportDataFromContainer(
-        @NotNull WebSQLProcessor sqlProcessor,
+        @NotNull WebConnectionInfo connectionInfo,
         @NotNull String containerNodePath,
         @NotNull WebDataTransferParameters parameters
     ) throws DBWebException {
-        if (!validateExportPermission(sqlProcessor.getWebSession())) {
+        if (!validateExportPermission(connectionInfo.getSession())) {
             throw new DBWebException("Data export was disabled by administrator");
         }
+        WebSQLProcessor sqlProcessor = WebServiceBindingSQL.getSQLProcessor(connectionInfo);
         DBSDataContainer dataContainer;
         try {
             dataContainer = sqlProcessor.getDataContainerByNodePath(sqlProcessor.getWebSession().getProgressMonitor(), containerNodePath, DBSDataContainer.class);

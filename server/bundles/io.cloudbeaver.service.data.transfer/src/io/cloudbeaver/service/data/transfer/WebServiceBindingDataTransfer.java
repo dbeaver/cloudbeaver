@@ -44,7 +44,7 @@ public class WebServiceBindingDataTransfer extends WebServiceBindingBase<DBWServ
             .dataFetcher("dataTransferAvailableImportStreamProcessors",
                 env -> getService(env).getAvailableImportStreamProcessors(getWebSession(env)))
             .dataFetcher("dataTransferExportDataFromContainer", env -> getService(env).dataTransferExportDataFromContainer(
-                WebServiceBindingSQL.getSQLProcessor(env),
+                getWebConnection(env),
                 getArgumentVal(env, "containerNodePath"),
                 new WebDataTransferParameters(getArgument(env, "parameters"))
             ))

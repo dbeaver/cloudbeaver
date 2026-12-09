@@ -17,38 +17,55 @@
 package io.cloudbeaver.test.platform.sql;
 
 import io.cloudbeaver.DBWConstants;
-import io.cloudbeaver.DBWebException;
+import io.cloudbeaver.app.CEAppStarter;
 import io.cloudbeaver.model.session.WebSession;
-import io.cloudbeaver.service.sql.WebSQLContextInfo;
-import io.cloudbeaver.service.sql.WebSQLDataFilter;
-import io.cloudbeaver.service.sql.WebSQLProcessor;
-import org.jkiss.dbeaver.model.runtime.DBRProgressMonitor;
-import org.jkiss.dbeaver.model.struct.DBSDataContainer;
+import io.cloudbeaver.service.sql.WebServiceBindingSQL;
+import io.cloudbeaver.test.platform.CloudbeaverDBTest;
+import org.jkiss.dbeaver.DBException;
+import org.jkiss.dbeaver.model.auth.SMObjectType;
+import org.jkiss.dbeaver.model.security.SMConstants;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
+import java.util.ArrayList;
 import java.util.Set;
 
-public class DirectDataReadPermissionTest {
+public class DirectDataReadPermissionTest extends CloudbeaverDBTest {
     private final WebSession session = Mockito.mock(WebSession.class);
 
     @Test
-    public void rejectsDirectReadBeforeOpeningDatabaseContext() throws Exception {
-        var processor = Mockito.mock(WebSQLProcessor.class);
-        var context = Mockito.mock(WebSQLContextInfo.class);
-        var monitor = Mockito.mock(DBRProgressMonitor.class);
-        var container = Mockito.mock(DBSDataContainer.class);
-        var filter = new WebSQLDataFilter();
-        Mockito.when(processor.getWebSession()).thenReturn(session);
-        Mockito.doCallRealMethod().when(processor).readDataFromContainer(context, monitor, container, null, filter, null);
-
-        Assertions.assertThrows(
-            DBWebException.class,
-            () -> processor.readDataFromContainer(context, monitor, container, null, filter, null)
+    public void deniesDirectSqlInSameContextAfterRevocation() throws Exception {
+        var app = CEAppStarter.getTestApp();
+        var controller = app.getSecurityController();
+        String team = app.getAppConfiguration().getAnonymousUserTeam();
+        var original = new ArrayList<>(controller.getSubjectPermissions(team));
+        var restricted = new ArrayList<>(original);
+        restricted.remove(DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION);
+        controller.setObjectPermissions(
+            Set.of(databaseContainer.getId()), SMObjectType.datasource, Set.of(team),
+            Set.of(SMConstants.DATA_SOURCE_ACCESS_PERMISSION), "test"
         );
-        Mockito.verify(session).hasPermission(DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION);
-        Mockito.verifyNoInteractions(container);
+
+        var processor = WebServiceBindingSQL.getSQLProcessor(webConnectionInfo);
+        var context = processor.createContext(null, "PUBLIC", globalProject.getId());
+        String taskId = clientWrapper.asyncSqlExecute(globalProject, context, databaseContainer.getId(), "SELECT 1");
+        clientWrapper.waitTaskCompleted(taskId);
+        Assertions.assertNotNull(clientWrapper.readTaskResultId(taskId));
+
+        try {
+            controller.setSubjectPermissions(team, restricted, "test");
+            webSession.refreshUserPermissions();
+            Assertions.assertFalse(webSession.hasPermission(DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION));
+
+            DBException denied = Assertions.assertThrows(DBException.class, () ->
+                clientWrapper.asyncSqlExecute(globalProject, context, databaseContainer.getId(), "SELECT 1"));
+            Assertions.assertEquals("Access denied", denied.getMessage());
+        } finally {
+            controller.setSubjectPermissions(team, original, "test");
+            controller.deleteAllObjectPermissions(databaseContainer.getId(), SMObjectType.datasource);
+            webSession.refreshUserPermissions();
+        }
     }
 
     @Test
