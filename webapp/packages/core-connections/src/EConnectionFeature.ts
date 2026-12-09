@@ -11,6 +11,7 @@ export enum EConnectionFeature {
   userPasswordChange = 'userPasswordChange',
   virtual = 'virtual',
   temporary = 'temporary',
+  flat = 'flat',
   readOnly = 'readOnly',
   provided = 'provided',
   manageable = 'manageable',

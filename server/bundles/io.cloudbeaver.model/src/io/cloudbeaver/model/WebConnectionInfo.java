@@ -73,6 +73,7 @@ public class WebConnectionInfo {
     private static final String FEATURE_USER_PASSWORD_CHANGE = "userPasswordChange";
     private static final String FEATURE_VIRTUAL = "virtual";
     private static final String FEATURE_TEMPORARY = "temporary";
+    private static final String FEATURE_FLAT = "flat";
     private static final String FEATURE_READ_ONLY = "readOnly";
     private static final String FEATURE_PROVIDED = "provided";
     private static final String FEATURE_MANAGEABLE = "manageable";
@@ -82,6 +83,7 @@ public class WebConnectionInfo {
     private static final String FEATURE_RESTRICT_DATA_IMPORT = "restrictDataImport";
     private static final String FEATURE_RESTRICT_METADATA_EDIT = "restrictMetadataEdit";
 
+    private static final String FLAT_FILE_PROVIDER_ID = "jdbc-files-ee";
     private static final String TOOL_SESSION_MANAGER = "sessionManager";
 
     private final WebSession session;
@@ -287,6 +289,9 @@ public class WebConnectionInfo {
         }
         if (dataSourceContainer.isTemporary()) {
             features.add(FEATURE_TEMPORARY);
+        }
+        if (FLAT_FILE_PROVIDER_ID.equals(dataSourceContainer.getDriver().getProviderId())) {
+            features.add(FEATURE_FLAT);
         }
         if (dataSourceContainer.isConnectionReadOnly()) {
             features.add(FEATURE_READ_ONLY);
