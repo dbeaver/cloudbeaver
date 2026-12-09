@@ -6,10 +6,7 @@
     "tsBuildInfoFile": "lib/tsconfig.tsbuildinfo",
     "composite": true
   },
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ],
+  "exclude": ["**/node_modules", "lib/**/*"],
   "references": [
     {
       "path": "../core-cli"
@@ -24,10 +21,5 @@
       "path": "../plugin-settings-administration"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"]
 }

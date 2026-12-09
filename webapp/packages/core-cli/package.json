@@ -25,14 +25,13 @@
   "bin": {
     "core-cli-add-plugin": "./bin/add-plugin.js",
     "core-cli-analyzer": "./bin/analyzer.js",
-    "core-cli-check-license": "./lib/cli/license-check.js",
+    "core-cli-check-license": "./bin/license-check.js",
     "core-cli-dependency-graph": "./bin/dependency-graph.js",
     "core-cli-set-version": "./bin/set-version.js",
-    "core-cli-validate-dependencies": "./lib/cli/validate-dependencies.js"
+    "core-cli-validate-dependencies": "./bin/validate-dependencies.js"
   },
   "scripts": {
-    "build": "tsc -b",
-    "postinstall": "yarn build"
+    "build": "tsc -b"
   },
   "engines": {
     "node": ">=22.0.0"

@@ -10,8 +10,9 @@ import React from 'react';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 
 import { ConnectionFormService } from '../ConnectionFormService.js';
+import type { OptionsPanel } from './OptionsPanel.js';
 
-export const Options = React.lazy(async () => {
+export const Options: React.LazyExoticComponent<typeof OptionsPanel> = React.lazy(async () => {
   const { OptionsPanel } = await import('./OptionsPanel.js');
   return { default: OptionsPanel };
 });
