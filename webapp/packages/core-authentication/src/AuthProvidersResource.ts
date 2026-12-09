@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import { computed, makeObservable, runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import {
   CachedMapAllKey,
   CachedMapResource,
@@ -16,18 +16,32 @@ import {
   type ResourceKeySimple,
   ResourceKeyUtils,
 } from '@cloudbeaver/core-resource';
-import { ServerConfigResource } from '@cloudbeaver/core-root';
-import { type AuthProviderConfigurationInfoFragment, type AuthProviderInfoFragment, GraphQLService } from '@cloudbeaver/core-sdk';
+import { type ServerConfigResource, ServerConfiguration } from '@cloudbeaver/core-root';
+import { type AuthProviderConfigurationInfoFragment, type AuthProviderInfoFragment, type GraphQLService, GraphQLTransport } from '@cloudbeaver/core-sdk';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 
 import { AUTH_PROVIDER_LOCAL_ID } from './AUTH_PROVIDER_LOCAL_ID.js';
-import { AuthConfigurationsResource } from './AuthConfigurationsResource.js';
+import { AuthConfigurationCatalog, type AuthConfigurationsResource } from './AuthConfigurationsResource.js';
 
 export type AuthProvider = NonNullable<AuthProviderInfoFragment>;
 export type AuthProviderConfiguration = NonNullable<AuthProviderConfigurationInfoFragment>;
 
-@injectable(() => [GraphQLService, ServerConfigResource, AuthConfigurationsResource])
 export class AuthProvidersResource extends CachedMapResource<string, AuthProvider> {
+  static readonly acquire = Effect.gen(function* acquireAuthProviderCatalog() {
+    const graphQL = yield* GraphQLTransport;
+    const config = yield* ServerConfiguration;
+    const configurations = yield* AuthConfigurationCatalog;
+
+    return yield* Effect.acquireRelease(
+      Effect.sync(() => new AuthProvidersResource(graphQL, config, configurations)),
+      providers => Effect.sync(providers.releaseListeners),
+    );
+  });
+
+  private readonly onConfigurationUpdated = (key: ResourceKeySimple<string>) => this.updateConfigurations(key);
+  private readonly onConfigurationDeleted = (key: ResourceKeySimple<string>) => this.deleteConfigurations(key);
+  private readonly releaseListeners: () => void;
+
   get configurable(): AuthProvider[] {
     return this.values.filter(provider => provider.configurable);
   }
@@ -45,14 +59,19 @@ export class AuthProvidersResource extends CachedMapResource<string, AuthProvide
   ) {
     super();
 
-    this.sync(
+    const stopSync = this.sync(
       serverConfigResource,
       () => {},
       () => CachedMapAllKey,
     );
 
-    this.authConfigurationsResource.onItemUpdate.addHandler(this.updateConfigurations.bind(this));
-    this.authConfigurationsResource.onItemDelete.addHandler(this.deleteConfigurations.bind(this));
+    this.authConfigurationsResource.onItemUpdate.addHandler(this.onConfigurationUpdated);
+    this.authConfigurationsResource.onItemDelete.addHandler(this.onConfigurationDeleted);
+    this.releaseListeners = () => {
+      this.authConfigurationsResource.onItemDelete.removeHandler(this.onConfigurationDeleted);
+      this.authConfigurationsResource.onItemUpdate.removeHandler(this.onConfigurationUpdated);
+      stopSync();
+    };
 
     makeObservable(this, {
       configurable: computed,
@@ -136,6 +155,10 @@ export class AuthProvidersResource extends CachedMapResource<string, AuthProvide
   protected validateKey(key: string): boolean {
     return typeof key === 'string';
   }
+}
+
+export class AuthProviderCatalog extends Context.Service<AuthProviderCatalog, AuthProvidersResource>()('@cloudbeaver/core-authentication/AuthProviderCatalog') {
+  static readonly layer = Layer.effect(AuthProviderCatalog, AuthProvidersResource.acquire);
 }
 
 export function sortProvider(a: AuthProvider, b: AuthProvider): number {

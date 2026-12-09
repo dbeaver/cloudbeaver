@@ -28,7 +28,7 @@ import {
   objectSchemaProvider,
   objectSchemaSetter,
 } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { Executor, ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
@@ -44,7 +44,6 @@ import {
   type ISqlEditorTabState,
   SQL_EDITOR_TAB_STATE_SCHEMA,
   SqlDataSourceService,
-  SqlEditorModelService,
   SqlEditorService,
   SqlResultTabsService,
 } from '@cloudbeaver/plugin-sql-editor';
@@ -55,21 +54,6 @@ import { sqlEditorTabHandlerKey } from './sqlEditorTabHandlerKey.js';
 const SqlEditorPanel = importLazyComponent(() => import('./SqlEditorPanel.js').then(m => m.SqlEditorPanel));
 const SqlEditorTab = importLazyComponent(() => import('./SqlEditorTab.js').then(m => m.SqlEditorTab));
 
-@injectable(() => [
-  NavigationTabsService,
-  NotificationService,
-  SqlEditorService,
-  SqlResultTabsService,
-  ConnectionExecutionContextService,
-  ConnectionExecutionContextResource,
-  ConnectionInfoResource,
-  NavNodeInfoResource,
-  SqlDataSourceService,
-  ConnectionsManagerService,
-  ContainerResource,
-  CommonDialogService,
-  SqlEditorModelService,
-])
 export class SqlEditorTabService extends Bootstrap {
   get sqlEditorTabs(): ITab<ISqlEditorTabState>[] {
     return Array.from(this.navigationTabsService.findTabs<ISqlEditorTabState>(isSQLEditorTab));
@@ -77,6 +61,11 @@ export class SqlEditorTabService extends Bootstrap {
 
   readonly tabHandler: TabHandler<ISqlEditorTabState>;
   readonly onCanClose: Executor<ITab<ISqlEditorTabState>>;
+  private readonly onSourceUpdated = this.syncDatasourceUpdate.bind(this);
+  private readonly onDisconnect = this.disconnectHandler.bind(this);
+  private readonly onConnectionDeleted = this.handleConnectionDelete.bind(this);
+  private readonly onExecutionContextUpdated = this.handleExecutionContextUpdate.bind(this);
+  private readonly onExecutionContextDeleted = this.handleExecutionContextDelete.bind(this);
 
   constructor(
     private readonly navigationTabsService: NavigationTabsService,
@@ -91,7 +80,7 @@ export class SqlEditorTabService extends Bootstrap {
     private readonly connectionsManagerService: ConnectionsManagerService,
     private readonly containerResource: ContainerResource,
     private readonly commonDialogService: CommonDialogService,
-    private readonly sqlEditorModelService: SqlEditorModelService,
+    private readonly destroyEditorModel: (editorId: string) => Promise<void>,
   ) {
     super();
 
@@ -130,11 +119,19 @@ export class SqlEditorTabService extends Bootstrap {
   }
 
   override register(): void {
-    this.sqlDataSourceService.onUpdate.addHandler(this.syncDatasourceUpdate.bind(this));
-    this.connectionsManagerService.onDisconnect.addHandler(this.disconnectHandler.bind(this));
-    this.connectionInfoResource.onItemDelete.addHandler(this.handleConnectionDelete.bind(this));
-    this.connectionExecutionContextResource.onItemUpdate.addHandler(this.handleExecutionContextUpdate.bind(this));
-    this.connectionExecutionContextResource.onItemDelete.addHandler(this.handleExecutionContextDelete.bind(this));
+    this.sqlDataSourceService.onUpdate.addHandler(this.onSourceUpdated);
+    this.connectionsManagerService.onDisconnect.addHandler(this.onDisconnect);
+    this.connectionInfoResource.onItemDelete.addHandler(this.onConnectionDeleted);
+    this.connectionExecutionContextResource.onItemUpdate.addHandler(this.onExecutionContextUpdated);
+    this.connectionExecutionContextResource.onItemDelete.addHandler(this.onExecutionContextDeleted);
+  }
+
+  releaseListeners(): void {
+    this.sqlDataSourceService.onUpdate.removeHandler(this.onSourceUpdated);
+    this.connectionsManagerService.onDisconnect.removeHandler(this.onDisconnect);
+    this.connectionInfoResource.onItemDelete.removeHandler(this.onConnectionDeleted);
+    this.connectionExecutionContextResource.onItemUpdate.removeHandler(this.onExecutionContextUpdated);
+    this.connectionExecutionContextResource.onItemDelete.removeHandler(this.onExecutionContextDeleted);
   }
 
   createNewEditor(
@@ -310,7 +307,7 @@ export class SqlEditorTabService extends Bootstrap {
 
   private async handleTabRestore(tab: ITab<ISqlEditorTabState>): Promise<boolean> {
     if (!SQL_EDITOR_TAB_STATE_SCHEMA.safeParse(tab.handlerState).success) {
-      await this.sqlEditorModelService.destroy(tab.handlerState.editorId);
+      await this.destroyEditorModel(tab.handlerState.editorId);
       await this.sqlDataSourceService.destroy(tab.handlerState.editorId);
 
       return false;
@@ -545,14 +542,14 @@ export class SqlEditorTabService extends Bootstrap {
   }
 
   private async handleTabUnload(editorTab: ITab<ISqlEditorTabState>) {
-    await this.sqlEditorModelService.unload(editorTab.handlerState.editorId);
+    await this.destroyEditorModel(editorTab.handlerState.editorId);
     await this.sqlDataSourceService.unload(editorTab.handlerState.editorId);
 
     this.sqlResultTabsService.removeResultTabs(editorTab.handlerState);
   }
 
   private async handleTabCloseSilent(editorTab: ITab<ISqlEditorTabState>) {
-    await this.sqlEditorModelService.destroySilent(editorTab.handlerState.editorId);
+    await this.destroyEditorModel(editorTab.handlerState.editorId);
     const dataSource = this.sqlDataSourceService.get(editorTab.handlerState.editorId);
 
     if (dataSource?.executionContext) {
@@ -564,7 +561,7 @@ export class SqlEditorTabService extends Bootstrap {
   }
 
   private async handleTabClose(editorTab: ITab<ISqlEditorTabState>) {
-    await this.sqlEditorModelService.destroy(editorTab.handlerState.editorId);
+    await this.destroyEditorModel(editorTab.handlerState.editorId);
 
     const dataSource = this.sqlDataSourceService.get(editorTab.handlerState.editorId);
 

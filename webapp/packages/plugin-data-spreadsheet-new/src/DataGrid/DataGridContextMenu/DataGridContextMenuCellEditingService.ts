@@ -5,14 +5,13 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 import {
   ACTION_EDIT,
-  ActionService,
+  type ActionService,
   getBindingLabel,
   KEY_BINDING_ADD,
   KEY_BINDING_DUPLICATE,
-  MenuService,
+  type MenuService,
   type IAction,
 } from '@cloudbeaver/core-view';
 import {
@@ -37,7 +36,7 @@ import {
   type IResultSetValue,
 } from '@cloudbeaver/plugin-data-viewer';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { LocalizationService } from '@cloudbeaver/core-localization';
+import type { LocalizationService } from '@cloudbeaver/core-localization';
 
 import { ACTION_DATA_GRID_EDITING_ADD_ROW } from '../Actions/Editing/ACTION_DATA_GRID_EDITING_ADD_ROW.js';
 import { ACTION_DATA_GRID_EDITING_DELETE_ROW } from '../Actions/Editing/ACTION_DATA_GRID_EDITING_DELETE_ROW.js';
@@ -47,7 +46,6 @@ import { ACTION_DATA_GRID_EDITING_SET_TO_NULL } from '../Actions/Editing/ACTION_
 import { MENU_DATA_GRID_EDITING } from './MENU_DATA_GRID_EDITING.js';
 import type { SqlResultColumn } from '@cloudbeaver/core-sdk';
 
-@injectable(() => [ActionService, LocalizationService, MenuService])
 export class DataGridContextMenuCellEditingService {
   constructor(
     private readonly actionService: ActionService,

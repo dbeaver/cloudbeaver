@@ -19,7 +19,7 @@ import {
   EConnectionFeature,
   isConnectionNode,
 } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { NotificationService } from '@cloudbeaver/core-events';
@@ -54,23 +54,9 @@ const ChangeDatabasePasswordDialog = React.lazy(async () => {
   return { default: ChangeDatabasePasswordDialog };
 });
 
-@injectable(() => [
-  NotificationService,
-  ConnectionInfoResource,
-  DBDriverResource,
-  ConnectionInfoAuthPropertiesResource,
-  ConnectionsManagerService,
-  ActionService,
-  MenuService,
-  PublicConnectionFormService,
-  ConnectionsSettingsService,
-  ServerConfigResource,
-  LocalizationService,
-  CommonDialogService,
-  NodeDeletionService,
-  NavTreeResource,
-])
 export class ConnectionMenuBootstrap extends Bootstrap {
+  private releaseDeletion?: () => void;
+
   constructor(
     private readonly notificationService: NotificationService,
     private readonly connectionInfoResource: ConnectionInfoResource,
@@ -88,6 +74,10 @@ export class ConnectionMenuBootstrap extends Bootstrap {
     private readonly navTreeResource: NavTreeResource,
   ) {
     super();
+  }
+
+  releaseListeners(): void {
+    this.releaseDeletion?.();
   }
 
   override register(): void {
@@ -113,7 +103,7 @@ export class ConnectionMenuBootstrap extends Bootstrap {
       handler: context => this.nodeDeletionService.deleteSelection(context),
     });
 
-    this.nodeDeletionService.prepareDeletion.addHandler(async (nodes, contexts) => {
+    const prepareDeletion: Parameters<NodeDeletionService['prepareDeletion']['addHandler']>[0] = async (nodes, contexts) => {
       const plan = contexts.getContext(nodeDeletionPlanContext);
 
       for (const node of nodes.filter(isConnectionNode)) {
@@ -169,7 +159,9 @@ export class ConnectionMenuBootstrap extends Bootstrap {
           },
         });
       }
-    });
+    };
+    this.nodeDeletionService.prepareDeletion.addHandler(prepareDeletion);
+    this.releaseDeletion = () => this.nodeDeletionService.prepareDeletion.removeHandler(prepareDeletion);
 
     this.addConnectionsMenuToTopAppBar();
 

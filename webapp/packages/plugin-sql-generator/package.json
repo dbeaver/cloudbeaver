@@ -42,6 +42,7 @@
     "@cloudbeaver/plugin-sql-editor-codemirror": "workspace:*",
     "@cloudbeaver/plugin-sql-editor-navigation-tab": "workspace:*",
     "@dbeaver/js-helpers": "workspace:*",
+    "effect": "^4.2.0",
     "mobx": "^6",
     "mobx-react-lite": "^4",
     "react": "^19",

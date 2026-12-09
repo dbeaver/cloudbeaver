@@ -5,19 +5,20 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer, Scope } from 'effect';
 import { computed, makeObservable } from 'mobx';
 
-import { AppAuthService } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
+import { AppAuthentication, type AppAuthService } from '@cloudbeaver/core-authentication';
 import { CachedMapAllKey, CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { ServerConfigResource, WorkspaceConfigEventHandler } from '@cloudbeaver/core-root';
+import { type ServerConfigResource, ServerConfiguration, type WorkspaceConfigEventHandler, WorkspaceConfigurationEvents } from '@cloudbeaver/core-root';
 import {
   CbServerEventId,
   type DatabaseDriverFragment,
   DriverConfigurationType,
   type DriverListQueryVariables,
   type DriverPropertyInfoFragment,
-  GraphQLService,
+  type GraphQLService,
+  GraphQLTransport,
 } from '@cloudbeaver/core-sdk';
 import { isArraysEqual } from '@cloudbeaver/core-utils';
 
@@ -30,8 +31,24 @@ export type DBDriverResourceIncludes = Omit<DriverListQueryVariables, 'driverId'
 
 export type DriverPropertyInfo = DriverPropertyInfoFragment;
 
-@injectable(() => [ServerConfigResource, GraphQLService, WorkspaceConfigEventHandler, AppAuthService])
 export class DBDriverResource extends CachedMapResource<string, DBDriver, DBDriverResourceIncludes> {
+  static readonly acquire = Effect.gen(function* acquireDatabaseDrivers() {
+    const config = yield* ServerConfiguration;
+    const graphQL = yield* GraphQLTransport;
+    const events = yield* WorkspaceConfigurationEvents;
+    const authentication = yield* AppAuthentication;
+    const scope = yield* Effect.scope;
+
+    return yield* Effect.cached(
+      Effect.acquireRelease(
+        Effect.sync(() => new DBDriverResource(config, graphQL, events, authentication)),
+        resource => Effect.sync(resource.releaseListeners),
+      ).pipe(Effect.provideService(Scope.Scope, scope)),
+    );
+  });
+
+  private readonly releaseListeners: () => void;
+
   get enabledDrivers() {
     return this.values.filter(driver => driver.enabled).sort(this.compare);
   }
@@ -43,15 +60,15 @@ export class DBDriverResource extends CachedMapResource<string, DBDriver, DBDriv
     appAuthService: AppAuthService,
   ) {
     super();
-    appAuthService.requireAuthentication(this);
+    const stopAuthentication = appAuthService.subscribeAuthentication(this);
 
-    this.sync(
+    const stopSync = this.sync(
       this.serverConfigResource,
       () => {},
       () => CachedMapAllKey,
     );
 
-    this.workspaceConfigEventHandler.onEvent(
+    const unsubscribeWorkspaceEvents = this.workspaceConfigEventHandler.onEvent(
       CbServerEventId.CbWorkspaceConfigChanged,
       () => {
         this.markOutdated(CachedMapAllKey);
@@ -59,6 +76,12 @@ export class DBDriverResource extends CachedMapResource<string, DBDriver, DBDriv
       undefined,
       this,
     );
+
+    this.releaseListeners = () => {
+      unsubscribeWorkspaceEvents();
+      stopSync();
+      stopAuthentication();
+    };
 
     makeObservable(this, {
       enabledDrivers: computed<DBDriver[]>({
@@ -141,6 +164,15 @@ export class DBDriverResource extends CachedMapResource<string, DBDriver, DBDriv
   protected validateKey(key: string): boolean {
     return typeof key === 'string';
   }
+}
+
+export class DatabaseDrivers extends Context.Service<DatabaseDrivers, { readonly resource: Effect.Effect<DBDriverResource> }>()(
+  '@cloudbeaver/core-connections/DatabaseDrivers',
+) {
+  static readonly layer = Layer.effect(
+    DatabaseDrivers,
+    Effect.map(DBDriverResource.acquire, resource => DatabaseDrivers.of({ resource })),
+  );
 }
 
 function isNewDriver(driver: DBDriver | NewDBDriver): driver is NewDBDriver {

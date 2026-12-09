@@ -5,15 +5,18 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer, Scope } from 'effect';
 import { action, makeObservable, runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { ExecutorInterrupter, type IAsyncContextLoader, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import {
   type INodeNavigationData,
-  NavNodeInfoResource,
-  NavNodeManagerService,
-  NavTreeResource,
+  NavigationTreeCache,
+  NavNodeCatalog,
+  type NavNodeInfoResource,
+  NavNodeManagement,
+  type NavNodeManagerService,
+  type NavTreeResource,
   NODE_DATASOURCES_SEGMENT,
   NodeManagerUtils,
 } from '@cloudbeaver/core-navigation-tree';
@@ -21,31 +24,60 @@ import { getProjectNodeId } from '@cloudbeaver/core-projects';
 import { isResourceAlias, type ResourceKey, resourceKeyList, type ResourceKeySimple, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { ServerEventId } from '@cloudbeaver/core-root';
 import {
-  ConnectionInfoResource,
-  ContainerResource,
-  ConnectionsManagerService,
+  ConnectionContainers,
+  ConnectionInfo,
+  type ConnectionInfoResource,
+  ConnectionManagement,
+  type ContainerResource,
+  type ConnectionsManagerService,
   type Connection,
   ConnectionInfoActiveProjectKey,
   type IConnectionInfoParams,
   getConnectionParentId,
   createConnectionParam,
-  ConnectionFolderEventHandler,
+  type ConnectionFolderEventHandler,
+  ConnectionFolderEvents,
   type IConnectionFolderEvent,
 } from '@cloudbeaver/core-connections';
-import { NavigationTreeService } from '@cloudbeaver/plugin-navigation-tree';
+import { type NavigationTreeService, NavigationTreeView } from '@cloudbeaver/plugin-navigation-tree';
 import { getPathParent, getPathParts } from '@cloudbeaver/core-utils';
 
-@injectable(() => [
-  ConnectionInfoResource,
-  NavTreeResource,
-  ContainerResource,
-  NavNodeInfoResource,
-  NavNodeManagerService,
-  NavigationTreeService,
-  ConnectionsManagerService,
-  ConnectionFolderEventHandler,
-])
 export class ConnectionNavNodeService {
+  static readonly acquire = Effect.gen(function* acquireConnectionNavigationNodes() {
+    const connections = yield* ConnectionInfo;
+    const navigationTree = yield* NavigationTreeCache;
+    const containers = yield* ConnectionContainers;
+    const nodes = yield* NavNodeCatalog;
+    const navigation = yield* NavNodeManagement;
+    const view = yield* NavigationTreeView;
+    const management = yield* ConnectionManagement;
+    const folderEvents = yield* ConnectionFolderEvents;
+    const scope = yield* Effect.scope;
+
+    return yield* Effect.cached(
+      Effect.acquireRelease(
+        Effect.gen(function* makeConnectionNavNodeService() {
+          const connectionInfo = yield* connections.resource;
+          const tree = yield* navigationTree.resource;
+          const containerResource = yield* containers.resource;
+          const nodeManager = yield* navigation;
+          const treeView = yield* view;
+          const connectionManager = yield* management.service;
+          const folderHandler = yield* folderEvents;
+
+          return new ConnectionNavNodeService(connectionInfo, tree, containerResource, nodes, nodeManager, treeView, connectionManager, folderHandler);
+        }),
+        nodes => Effect.sync(() => nodes.releaseListeners()),
+      ).pipe(Scope.provide(scope)),
+    );
+  });
+
+  private readonly onNodeOutdated = this.navNodeOutdateHandler.bind(this);
+  private readonly beforeTreeLoad = this.preloadConnectionInfo.bind(this);
+  private readonly onNavigate = this.navigateHandler.bind(this);
+  private readonly folderSubscriptions: Array<() => void> = [];
+  private readonly releaseCacheLinks: () => void;
+
   constructor(
     private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly navTreeResource: NavTreeResource,
@@ -66,15 +98,19 @@ export class ConnectionNavNodeService {
     this.connectionInfoResource.onItemUpdate.addHandler(this.connectionUpdateHandler);
     this.connectionInfoResource.onItemDelete.addHandler(this.connectionRemoveHandler);
     this.connectionInfoResource.onConnectionCreate.addHandler(this.connectionCreateHandler);
-    this.navNodeInfoResource.onDataOutdated.addHandler(this.navNodeOutdateHandler.bind(this));
+    this.navNodeInfoResource.onDataOutdated.addHandler(this.onNodeOutdated);
 
-    this.navTreeResource.before(this.preloadConnectionInfo.bind(this));
+    const stopPreload = this.navTreeResource.subscribeBeforeLoad(this.beforeTreeLoad);
 
-    this.navNodeManagerService.navigator.addHandler(this.navigateHandler.bind(this));
+    this.navNodeManagerService.navigator.addHandler(this.onNavigate);
 
-    this.connectionInfoResource.connect(this.navTreeResource);
+    const disconnect = this.connectionInfoResource.connect(this.navTreeResource);
+    this.releaseCacheLinks = () => {
+      disconnect();
+      stopPreload();
+    };
 
-    this.connectionFolderEventHandler.onEvent<IConnectionFolderEvent>(
+    const created = this.connectionFolderEventHandler.onEvent<IConnectionFolderEvent>(
       ServerEventId.CbDatasourceFolderCreated,
       data => {
         const parents = data.nodePaths.map(nodeId => this.resolveParent(nodeId));
@@ -85,7 +121,7 @@ export class ConnectionNavNodeService {
       this.navTreeResource,
     );
 
-    this.connectionFolderEventHandler.onEvent<IConnectionFolderEvent>(
+    const deleted = this.connectionFolderEventHandler.onEvent<IConnectionFolderEvent>(
       ServerEventId.CbDatasourceFolderDeleted,
       data => {
         const parents = data.nodePaths.map(nodeId => this.resolveParent(nodeId));
@@ -99,7 +135,7 @@ export class ConnectionNavNodeService {
       this.navTreeResource,
     );
 
-    this.connectionFolderEventHandler.onEvent<IConnectionFolderEvent>(
+    const updated = this.connectionFolderEventHandler.onEvent<IConnectionFolderEvent>(
       ServerEventId.CbDatasourceFolderUpdated,
       data => {
         this.navTreeResource.markOutdated(resourceKeyList(data.nodePaths));
@@ -107,6 +143,22 @@ export class ConnectionNavNodeService {
       undefined,
       this.navTreeResource,
     );
+
+    this.folderSubscriptions.push(created, deleted, updated);
+  }
+
+  private releaseListeners(): void {
+    this.connectionInfoResource.onDataOutdated.removeHandler(this.connectionUpdateHandler);
+    this.connectionInfoResource.onItemUpdate.removeHandler(this.connectionUpdateHandler);
+    this.connectionInfoResource.onItemDelete.removeHandler(this.connectionRemoveHandler);
+    this.connectionInfoResource.onConnectionCreate.removeHandler(this.connectionCreateHandler);
+    this.navNodeInfoResource.onDataOutdated.removeHandler(this.onNodeOutdated);
+    this.releaseCacheLinks();
+    this.navNodeManagerService.navigator.removeHandler(this.onNavigate);
+
+    for (const unsubscribe of this.folderSubscriptions) {
+      unsubscribe();
+    }
   }
 
   navigationNavNodeConnectionContext: IAsyncContextLoader<Connection | undefined, INodeNavigationData> = async (context, { nodeId }) => {
@@ -327,4 +379,10 @@ export class ConnectionNavNodeService {
 
     return parent;
   }
+}
+
+export class ConnectionNavigationNodes extends Context.Service<ConnectionNavigationNodes, Effect.Effect<ConnectionNavNodeService>>()(
+  '@cloudbeaver/plugin-connections/ConnectionNavigationNodes',
+) {
+  static readonly layer = Layer.effect(ConnectionNavigationNodes, ConnectionNavNodeService.acquire);
 }

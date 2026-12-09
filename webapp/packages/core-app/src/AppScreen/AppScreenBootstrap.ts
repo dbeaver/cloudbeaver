@@ -5,17 +5,18 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Context, Effect, Layer } from 'effect';
+
+import { importLazyComponent } from '@cloudbeaver/core-blocks';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
-import { ScreenService } from '@cloudbeaver/core-routing';
+import { ApplicationScreens, type ScreenService } from '@cloudbeaver/core-routing';
 
 import { AppScreenService } from './AppScreenService.js';
-import { SkipNavService } from './SkipNavService.js';
-import { importLazyComponent } from '@cloudbeaver/core-blocks';
+import { SkipNavigation, type SkipNavService } from './SkipNavService.js';
 
 const AppScreen = importLazyComponent(() => import('./AppScreen.js').then(m => m.AppScreen));
 
-@injectable(() => [ScreenService, SkipNavService])
 export class AppScreenBootstrap extends Bootstrap {
   readonly activation: IExecutor;
 
@@ -40,4 +41,16 @@ export class AppScreenBootstrap extends Bootstrap {
 
     this.skipNavService.registerLinks();
   }
+}
+
+export class AppScreenStartup extends Context.Service<AppScreenStartup, Effect.Effect<AppScreenBootstrap>>()('@cloudbeaver/core-app/AppScreenStartup') {
+  static readonly layer = Layer.effect(
+    AppScreenStartup,
+    Effect.gen(function* makeAppScreenStartup() {
+      const screens = yield* ApplicationScreens;
+      const skipNavigation = yield* SkipNavigation;
+
+      return yield* Effect.cached(Effect.map(screens.service, service => new AppScreenBootstrap(service, skipNavigation)));
+    }),
+  );
 }

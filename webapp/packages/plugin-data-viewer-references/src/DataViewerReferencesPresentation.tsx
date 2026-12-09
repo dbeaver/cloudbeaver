@@ -50,6 +50,9 @@ export const DataViewerReferencesPresentation: DataPresentationComponent = obser
       presentationId: '',
       valuePresentationId: null,
       modelId: '',
+      setModelId(id: string) {
+        this.modelId = id;
+      },
       associationId: '',
     }),
   );

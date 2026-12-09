@@ -5,8 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
-import { ProjectsService } from '@cloudbeaver/core-projects';
+import type { ProjectsService } from '@cloudbeaver/core-projects';
 import {
   type CachedResourceIncludeArgs,
   CachedTreeChildrenKey,
@@ -18,17 +17,23 @@ import {
   resourceKeyList,
   ResourceKeyUtils,
 } from '@cloudbeaver/core-resource';
-import { DataSynchronizationService, ServerEventId } from '@cloudbeaver/core-root';
-import { DetailsError, type GetResourceListQueryVariables, GraphQLService, type RmResource } from '@cloudbeaver/core-sdk';
+import { type DataSynchronizationService, ServerEventId } from '@cloudbeaver/core-root';
+import { DetailsError, type GetResourceListQueryVariables, type GraphQLService, type RmResource } from '@cloudbeaver/core-sdk';
 import { createPath, getPathParent, getPathParts } from '@cloudbeaver/core-utils';
 
-import { ResourceManagerEventHandler } from './ResourceManagerEventHandler.js';
+import type { ResourceManagerEventHandler } from './ResourceManagerEventHandler.js';
 
 export type ResourceInfoIncludes = Omit<GetResourceListQueryVariables, 'projectId'>;
 export type RmResourceInfo = RmResource;
 
-@injectable(() => [GraphQLService, ProjectsService, ResourceManagerEventHandler, DataSynchronizationService])
 export class ResourceManagerResource extends CachedTreeResource<RmResourceInfo, ResourceInfoIncludes> {
+  private readonly eventSubscriptions: Array<() => void>;
+  private readonly onProjectChanged: Parameters<ProjectsService['onActiveProjectChange']['addHandler']>[0] = data => {
+    if (data.type === 'after') {
+      this.markOutdated(resourceKeyList(data.projects));
+    }
+  };
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly projectsService: ProjectsService,
@@ -37,13 +42,9 @@ export class ResourceManagerResource extends CachedTreeResource<RmResourceInfo, 
   ) {
     super();
 
-    this.projectsService.onActiveProjectChange.addHandler(data => {
-      if (data.type === 'after') {
-        this.markOutdated(resourceKeyList(data.projects));
-      }
-    });
+    this.projectsService.onActiveProjectChange.addHandler(this.onProjectChanged);
 
-    resourceManagerEventHandler.onEvent<string>(
+    const created = resourceManagerEventHandler.onEvent<string>(
       ServerEventId.CbRmResourceCreated,
       async key => {
         const parent = getPathParent(key);
@@ -66,7 +67,7 @@ export class ResourceManagerResource extends CachedTreeResource<RmResourceInfo, 
       this,
     );
 
-    resourceManagerEventHandler.onEvent<string>(
+    const updated = resourceManagerEventHandler.onEvent<string>(
       ServerEventId.CbRmResourceUpdated,
       key => {
         if (this.useTracker.isInUse(key)) {
@@ -85,7 +86,7 @@ export class ResourceManagerResource extends CachedTreeResource<RmResourceInfo, 
       this,
     );
 
-    resourceManagerEventHandler.onEvent<string>(
+    const deleted = resourceManagerEventHandler.onEvent<string>(
       ServerEventId.CbRmResourceDeleted,
       key => {
         if (this.useTracker.isInUse(key)) {
@@ -103,6 +104,15 @@ export class ResourceManagerResource extends CachedTreeResource<RmResourceInfo, 
       data => getRmResourcePath(data.projectId, data.resourcePath),
       this,
     );
+
+    this.eventSubscriptions = [created, updated, deleted];
+  }
+
+  releaseListeners(): void {
+    this.projectsService.onActiveProjectChange.removeHandler(this.onProjectChanged);
+    for (const unsubscribe of this.eventSubscriptions) {
+      unsubscribe();
+    }
   }
 
   async move(from: string, to: string): Promise<void> {

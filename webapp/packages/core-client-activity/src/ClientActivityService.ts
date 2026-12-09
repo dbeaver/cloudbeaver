@@ -1,58 +1,62 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { makeObservable, observable } from 'mobx';
+import { Effect, Scope } from 'effect';
+import { action, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
+import type { AppEffectRuntime } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
 
-export const INACTIVE_PERIOD_TIME = 1000 * 60;
+import type { ClientActivity } from './ClientActivity.js';
 
-@injectable()
+export { INACTIVE_PERIOD_TIME } from './ClientActivity.js';
+
 export class ClientActivityService {
-  private timer: ReturnType<typeof setTimeout> | null;
   public isActive: boolean;
   public onActiveStateChange: IExecutor<boolean>;
+  private disposed = false;
 
-  constructor() {
-    this.setActivity = this.setActivity.bind(this);
-    this.updateActivity = this.updateActivity.bind(this);
-    this.resetActivity = this.resetActivity.bind(this);
-
-    this.timer = null;
-    this.isActive = false;
+  constructor(
+    private readonly runtime: AppEffectRuntime,
+    private readonly activity: ClientActivity['Service'],
+    scope = runtime.scope,
+  ) {
+    this.isActive = runtime.runSync(this.activity.isActive);
     this.onActiveStateChange = new Executor();
 
     makeObservable(this, {
       isActive: observable,
+      resetActivity: action.bound,
+      updateActivity: action.bound,
     });
+
+    const publish = action((active: boolean) => {
+      this.isActive = active;
+      void this.onActiveStateChange.execute(active);
+    });
+
+    const subscription = this.activity.subscribe(active => Effect.sync(() => publish(active)));
+
+    runtime.runSync(Scope.provide(scope)(subscription));
   }
 
-  private setActivity(value: boolean) {
-    this.isActive = value;
-    this.onActiveStateChange.execute(value);
-  }
-
-  resetActivity() {
-    this.setActivity(false);
-
-    if (this.timer) {
-      clearTimeout(this.timer);
-      this.timer = null;
+  resetActivity(): void {
+    if (!this.disposed) {
+      this.runtime.runSync(this.activity.resetActivity());
     }
   }
 
-  updateActivity() {
-    this.setActivity(true);
-
-    if (this.timer) {
-      clearTimeout(this.timer);
+  updateActivity(): void {
+    if (!this.disposed) {
+      this.runtime.runSync(this.activity.updateActivity());
     }
+  }
 
-    this.timer = setTimeout(this.resetActivity, INACTIVE_PERIOD_TIME);
+  [Symbol.dispose](): void {
+    this.disposed = true;
   }
 }

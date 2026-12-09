@@ -5,15 +5,14 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Layer } from 'effect';
 import { makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 import { uuid } from '@cloudbeaver/core-utils';
 
 import type { ITaskDescriptor, ITaskDescriptorOptions } from './ITaskDescriptor.js';
 
-@injectable()
 export class TaskManagerService {
   get pendingTasks(): ITaskDescriptor[] {
     return this.queue.filter(task => !task.fulfilled);
@@ -72,4 +71,8 @@ export class TaskManagerService {
       this.onDataUpdate.execute();
     }
   }
+}
+
+export class TaskQueue extends Context.Service<TaskQueue, TaskManagerService>()('@cloudbeaver/core-task-manager/TaskQueue') {
+  static readonly layer = Layer.sync(TaskQueue, () => new TaskManagerService());
 }

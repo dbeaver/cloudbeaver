@@ -5,9 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer, Scope } from 'effect';
 import { computed, type IReactionDisposer, makeObservable, observable, reaction } from 'mobx';
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { UIError } from '@cloudbeaver/core-events';
 import { type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 
@@ -28,7 +29,7 @@ import './styles/UiColorPicker.css';
 import './styles/UiSwitch.css';
 import './styles/form-controls.css';
 import { FALLBACK_THEME_ID, themes } from './themes.js';
-import { ThemeSettingsService } from './ThemeSettingsService.js';
+import { ThemePreferences, type ThemeSettingsService } from './ThemeSettingsService.js';
 
 export type ThemeType = 'light' | 'dark';
 
@@ -46,7 +47,6 @@ export interface IStyleRegistry {
   styles: Style[];
 }
 
-@injectable(() => [ThemeSettingsService])
 export class ThemeService extends Bootstrap {
   get themes(): ITheme[] {
     return Array.from(this.themeMap.values());
@@ -108,9 +108,8 @@ export class ThemeService extends Bootstrap {
   }
 
   override dispose(): void {
-    if (this.reactionDisposer) {
-      this.reactionDisposer();
-    }
+    this.reactionDisposer?.();
+    this.reactionDisposer = null;
   }
 
   addStyleRegistry<T extends Record<string, string>>(style: Style<T>, mode: 'replace' | 'append', styles: Style<T>[]): void {
@@ -198,4 +197,24 @@ export class ThemeService extends Bootstrap {
       theme.loaded = true;
     }
   }
+}
+
+export class ThemeRuntime extends Context.Service<ThemeRuntime, { readonly service: Effect.Effect<ThemeService> }>()(
+  '@cloudbeaver/core-theming/ThemeRuntime',
+) {
+  static readonly layer = Layer.effect(
+    ThemeRuntime,
+    Effect.gen(function* makeThemeRuntime() {
+      const preferences = yield* ThemePreferences;
+      const scope = yield* Effect.scope;
+      const service = yield* Effect.cached(
+        Effect.acquireRelease(
+          Effect.map(preferences.service, settings => new ThemeService(settings)),
+          theme => Effect.sync(() => theme.dispose()),
+        ).pipe(Effect.provideService(Scope.Scope, scope)),
+      );
+
+      return ThemeRuntime.of({ service });
+    }),
+  );
 }

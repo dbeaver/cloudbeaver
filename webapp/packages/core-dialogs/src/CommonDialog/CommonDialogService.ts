@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import { observable, runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { uuid } from '@cloudbeaver/core-utils';
 
 export interface DialogOptions {
@@ -44,7 +44,6 @@ export interface DialogResult<TResult = void> {
   result?: TResult;
 }
 
-@injectable()
 export class CommonDialogService {
   dialogs: Array<DialogInternal<any>> = observable([], { deep: false });
 
@@ -108,4 +107,14 @@ export class CommonDialogService {
       this.dialogs.splice(index, 1);
     }
   }
+}
+
+export class CommonDialogs extends Context.Service<CommonDialogs, CommonDialogService>()('@cloudbeaver/core-dialogs/CommonDialogs') {
+  static readonly layer = Layer.effect(
+    CommonDialogs,
+    Effect.acquireRelease(
+      Effect.sync(() => new CommonDialogService()),
+      dialogs => Effect.sync(() => dialogs.rejectAll()),
+    ),
+  );
 }

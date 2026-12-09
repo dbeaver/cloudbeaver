@@ -9,17 +9,16 @@ import { ResultDataFormat } from '@cloudbeaver/core-sdk';
 import { isResultSetContentValue, isResultSetComplexValue, type IResultSetComplexValue } from '@dbeaver/result-set-api';
 
 import { DatabaseDataAction } from '../../DatabaseDataAction.js';
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
+import type { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import type { IDatabaseResultSet } from '../../IDatabaseResultSet.js';
-import { DatabaseEditChangeType, IDatabaseDataEditAction } from '../IDatabaseDataEditAction.js';
+import { DatabaseEditChangeType, type IDatabaseDataEditAction } from '../IDatabaseDataEditAction.js';
 import type { IDatabaseDataFormatAction } from '../IDatabaseDataFormatAction.js';
 import { isResultSetFileValue } from './isResultSetFileValue.js';
 import { isResultSetGeometryValue } from './isResultSetGeometryValue.js';
 import { ResultSetEditAction } from './ResultSetEditAction.js';
 import { ResultSetViewAction } from './ResultSetViewAction.js';
-import { injectable } from '@cloudbeaver/core-di';
-import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
-import { IDatabaseDataViewAction } from '../IDatabaseDataViewAction.js';
+import type { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
+import type { IDatabaseDataViewAction } from '../IDatabaseDataViewAction.js';
 import type { IGridColumnKey, IGridDataKey } from '../Grid/IGridDataKey.js';
 import { isNumber } from '@cloudbeaver/core-utils';
 import type { IDatabaseValueHolder } from '../IDatabaseValueHolder.js';
@@ -34,7 +33,6 @@ export type IResultSetValue =
 
 const DISPLAY_STRING_LENGTH = 200;
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, IDatabaseDataViewAction, IDatabaseDataEditAction])
 export class ResultSetFormatAction
   extends DatabaseDataAction<any, IDatabaseResultSet>
   implements IDatabaseDataFormatAction<IGridDataKey, IResultSetValue, IDatabaseResultSet>

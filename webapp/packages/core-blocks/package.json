@@ -36,6 +36,7 @@
     "@cloudbeaver/core-utils": "workspace:*",
     "@dbeaver/js-helpers": "workspace:*",
     "@dbeaver/ui-kit": "workspace:*",
+    "effect": "^4.2.0",
     "go-split": "^3",
     "minisearch": "^7",
     "mobx": "^6",

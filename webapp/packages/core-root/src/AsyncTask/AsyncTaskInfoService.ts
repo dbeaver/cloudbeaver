@@ -5,15 +5,16 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import type { Subscription } from 'rxjs';
 
-import { Disposable, injectable } from '@cloudbeaver/core-di';
-import { type AsyncTaskInfo, GraphQLService, type WsAsyncTaskInfo } from '@cloudbeaver/core-sdk';
+import { Disposable } from '@cloudbeaver/core-di';
+import { type AsyncTaskInfo, type GraphQLService, GraphQLTransport, type WsAsyncTaskInfo } from '@cloudbeaver/core-sdk';
 
 import type { Unsubscribe } from '../ServerEventEmitter/IServerEventEmitter.js';
 import { ServerEventId } from '../SessionEventSource.js';
 import { AsyncTask } from './AsyncTask.js';
-import { AsyncTaskInfoEventHandler } from './AsyncTaskInfoEventHandler.js';
+import { type AsyncTaskInfoEventHandler, AsyncTaskEvents } from './AsyncTaskInfoEventHandler.js';
 import { Executor, SyncExecutor, type IExecutor, type ISyncExecutor } from '@cloudbeaver/core-executor';
 
 export interface IBaseAsyncTaskEvent {
@@ -21,7 +22,6 @@ export interface IBaseAsyncTaskEvent {
   taskId: string;
 }
 
-@injectable(() => [GraphQLService, AsyncTaskInfoEventHandler])
 export class AsyncTaskInfoService extends Disposable {
   readonly onExecuteEvent: IExecutor<IBaseAsyncTaskEvent>;
   readonly onTaskUpdated: ISyncExecutor<AsyncTask>;
@@ -83,7 +83,9 @@ export class AsyncTaskInfoService extends Disposable {
 
   override dispose(): void {
     this.connection?.unsubscribe();
+    this.connection = null;
     this.onEventUnsubscribe?.();
+    this.onEventUnsubscribe = null;
   }
 
   create(getter: () => Promise<AsyncTaskInfo>): AsyncTask {
@@ -192,4 +194,31 @@ export class AsyncTaskInfoService extends Disposable {
       taskId: id,
     });
   }
+}
+
+export class AsyncTasks extends Context.Service<
+  AsyncTasks,
+  {
+    readonly legacy: AsyncTaskInfoService;
+    readonly run: (task: AsyncTask) => Effect.Effect<AsyncTaskInfo, unknown>;
+    readonly cancel: (taskId: string) => Effect.Effect<void, unknown>;
+  }
+>()('@cloudbeaver/core-root/AsyncTasks') {
+  static readonly layer = Layer.effect(
+    AsyncTasks,
+    Effect.gen(function* makeAsyncTasks() {
+      const graphQL = yield* GraphQLTransport;
+      const events = yield* AsyncTaskEvents;
+      const legacy = yield* Effect.acquireRelease(
+        Effect.sync(() => new AsyncTaskInfoService(graphQL, events)),
+        tasks => Effect.sync(() => tasks.dispose()),
+      );
+
+      return AsyncTasks.of({
+        legacy,
+        run: task => Effect.tryPromise(() => legacy.run(task)),
+        cancel: taskId => Effect.tryPromise(() => legacy.cancel(taskId)),
+      });
+    }),
+  );
 }

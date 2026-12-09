@@ -5,20 +5,19 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { DATA_CONTEXT_NAV_NODE, NavNodeInfoResource, type NavNode } from '@cloudbeaver/core-navigation-tree';
+import { DATA_CONTEXT_NAV_NODE, type NavNodeInfoResource, type NavNode } from '@cloudbeaver/core-navigation-tree';
 import { getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
-import { MenuBaseItem, MenuService } from '@cloudbeaver/core-view';
+import { MenuBaseItem, type MenuService } from '@cloudbeaver/core-view';
 import { DATA_CONTEXT_ELEMENTS_TREE } from '@cloudbeaver/plugin-navigation-tree';
 
-import { SqlGeneratorsResource } from './SqlGeneratorsResource.js';
+import type { SqlGeneratorsResource } from './SqlGeneratorsResource.js';
 import { getSqlGenerationActions } from './getSqlGenerationActions.js';
 import { MENU_SQL_GENERATORS } from './MENU_SQL_GENERATORS.js';
 import { getSqlGenerationNodes, isSqlGenerationNode } from './sqlGenerationSelection.js';
-import { SqlGenerationService } from './SqlGenerationService.js';
+import type { SqlGenerationService } from './SqlGenerationService.js';
 
-@injectable(() => [SqlGeneratorsResource, SqlGenerationService, MenuService, NavNodeInfoResource])
 export class SqlGeneratorsBootstrap extends Bootstrap {
   constructor(
     private readonly sqlGeneratorsResource: SqlGeneratorsResource,

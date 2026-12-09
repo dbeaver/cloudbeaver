@@ -8,13 +8,12 @@
 
 import { computed, makeObservable, observable } from 'mobx';
 
-import { UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
+import type { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
-import { SettingsProviderService, type SettingsProvider } from '@cloudbeaver/core-settings';
+import type { SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema } from '@cloudbeaver/core-utils';
 
-import { AIProfilesResource, type AIProfile } from './AIProfilesResource.js';
+import type { AIProfile, AIProfilesResource } from './AIProfilesResource.js';
 
 // Keep this key in sync with AIConstants.AI_DEFAULT_CONFIGURATION in Desktop.
 const DEFAULT_PROFILE_KEY = 'ai.default.configuration';
@@ -24,10 +23,12 @@ const settingsSchema = schema.object({
   [LEGACY_DEFAULT_PROFILE_KEY]: schema.string().nullable().default(null),
 });
 
-@injectable(() => [AIProfilesResource, UserInfoResource, SettingsProviderService])
 export class AIDefaultProfileService {
   private readonly settings: SettingsProvider<typeof settingsSchema>;
   private savingPromise: Promise<void> | null = null;
+  private readonly preloadUser = async () => {
+    await this.userInfoResource.load();
+  };
 
   constructor(
     private readonly aiProfilesResource: AIProfilesResource,
@@ -42,9 +43,11 @@ export class AIDefaultProfileService {
       defaultProfile: computed,
     });
 
-    this.aiProfilesResource.beforeLoad.addHandler(async () => {
-      await this.userInfoResource.load();
-    });
+    this.aiProfilesResource.beforeLoad.addHandler(this.preloadUser);
+  }
+
+  releaseListeners(): void {
+    this.aiProfilesResource.beforeLoad.removeHandler(this.preloadUser);
   }
 
   get saving(): boolean {

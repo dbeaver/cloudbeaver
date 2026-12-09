@@ -9,12 +9,11 @@
 import { action, makeObservable, observable } from 'mobx';
 
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { type CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import type { NotificationService } from '@cloudbeaver/core-events';
 import { ExecutorInterrupter, type IExecutorHandler } from '@cloudbeaver/core-executor';
-import { LocalizationService } from '@cloudbeaver/core-localization';
-import { FormBaseService, FormMode, FormState, OptionsPanelService, type OptionsPanelCloseEventData } from '@cloudbeaver/core-ui';
+import type { LocalizationService } from '@cloudbeaver/core-localization';
+import { FormBaseService, FormMode, type FormState, type OptionsPanelService, type OptionsPanelCloseEventData } from '@cloudbeaver/core-ui';
 import { uuid } from '@cloudbeaver/core-utils';
 
 import type { IAIProfileFormState } from './IAIProfileFormState.js';
@@ -23,7 +22,6 @@ const AIProfileForm = importLazyComponent(() => import('./AIProfileForm.js').the
 
 const formGetter = () => AIProfileForm;
 
-@injectable(() => [LocalizationService, NotificationService, OptionsPanelService, IServiceProvider, CommonDialogService])
 export class AIProfileFormService extends FormBaseService<IAIProfileFormState> {
   formState: FormState<IAIProfileFormState> | null;
 
@@ -31,7 +29,7 @@ export class AIProfileFormService extends FormBaseService<IAIProfileFormState> {
     localizationService: LocalizationService,
     notificationService: NotificationService,
     private readonly optionsPanelService: OptionsPanelService,
-    private readonly serviceProvider: IServiceProvider,
+    private readonly createFormState: (form: AIProfileFormService, data: IAIProfileFormState) => FormState<IAIProfileFormState>,
     private readonly commonDialogService: CommonDialogService,
   ) {
     super(localizationService, notificationService, 'AIProfileForm');
@@ -55,7 +53,7 @@ export class AIProfileFormService extends FormBaseService<IAIProfileFormState> {
 
     if (opened) {
       this.formState?.dispose();
-      this.formState = new FormState<IAIProfileFormState>(this.serviceProvider, this, {
+      this.formState = this.createFormState(this, {
         profileId: profileId ?? uuid(),
         name: profileName ?? '',
       }).setMode(profileId ? FormMode.Edit : FormMode.Create);
@@ -66,6 +64,13 @@ export class AIProfileFormService extends FormBaseService<IAIProfileFormState> {
 
   async close(): Promise<void> {
     await this.optionsPanelService.close();
+  }
+
+  async release(): Promise<void> {
+    this.optionsPanelService.closeTask.removeHandler(this.closeHandler);
+    const form = this.formState;
+    this.formState = null;
+    await form?.dispose();
   }
 
   private readonly closeHandler: IExecutorHandler<OptionsPanelCloseEventData> = async (data, contexts) => {

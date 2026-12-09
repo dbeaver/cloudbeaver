@@ -8,24 +8,24 @@
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
 import {
   ConnectionExecutionContext,
-  ConnectionExecutionContextResource,
-  ConnectionExecutionContextService,
-  ConnectionInfoResource,
-  ConnectionsManagerService,
+  type ConnectionExecutionContextResource,
+  type ConnectionExecutionContextService,
+  type ConnectionInfoResource,
+  type ConnectionsManagerService,
   createConnectionParam,
   type IConnectionExecutionContextUpdateTaskInfo,
   type IConnectionExecutorData,
   isConnectionInfoParamEqual,
 } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import { type CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import type { NotificationService } from '@cloudbeaver/core-events';
 import { ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
-import { LocalizationService } from '@cloudbeaver/core-localization';
-import { OptionsPanelService } from '@cloudbeaver/core-ui';
+import type { LocalizationService } from '@cloudbeaver/core-localization';
+import type { OptionsPanelService } from '@cloudbeaver/core-ui';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
-import { ActionService, MenuCustomItem, menuItemsPlaceAfter, MenuService } from '@cloudbeaver/core-view';
-import { ConnectionSchemaManagerService } from '@cloudbeaver/plugin-datasource-context-switch';
+import { type ActionService, MenuCustomItem, menuItemsPlaceAfter, type MenuService } from '@cloudbeaver/core-view';
+import type { ConnectionSchemaManagerService } from '@cloudbeaver/plugin-datasource-context-switch';
 import { MENU_APP_ACTIONS } from '@cloudbeaver/plugin-top-app-bar';
 import { MENU_TOOLS } from '@cloudbeaver/plugin-tools-panel';
 
@@ -33,8 +33,8 @@ import { ACTION_DATASOURCE_TRANSACTION_COMMIT } from './actions/ACTION_DATASOURC
 import { ACTION_DATASOURCE_TRANSACTION_COMMIT_MODE_TOGGLE } from './actions/ACTION_DATASOURCE_TRANSACTION_COMMIT_MODE_TOGGLE.js';
 import { ACTION_DATASOURCE_TRANSACTION_ROLLBACK } from './actions/ACTION_DATASOURCE_TRANSACTION_ROLLBACK.js';
 import { createTransactionInfoParam } from './TransactionLog/TRANSACTION_INFO_PARAM_SCHEMA.js';
-import { TransactionLogCountResource } from './TransactionLog/TransactionLogCountResource.js';
-import { TransactionManagerSettingsService } from './TransactionManagerSettingsService.js';
+import type { TransactionLogCountResource } from './TransactionLog/TransactionLogCountResource.js';
+import type { TransactionManagerSettingsService } from './TransactionManagerSettingsService.js';
 
 const TransactionInfoAction = importLazyComponent(() =>
   import('./TransactionLog/TransactionInfoAction.js').then(module => module.TransactionInfoAction),
@@ -44,22 +44,9 @@ const TransactionLogDialog = importLazyComponent(() =>
   import('./TransactionLog/TransactionLogDialog.js').then(module => module.TransactionLogDialog),
 );
 
-@injectable(() => [
-  MenuService,
-  ActionService,
-  ConnectionSchemaManagerService,
-  ConnectionExecutionContextService,
-  ConnectionExecutionContextResource,
-  ConnectionInfoResource,
-  ConnectionsManagerService,
-  OptionsPanelService,
-  NotificationService,
-  CommonDialogService,
-  LocalizationService,
-  TransactionManagerSettingsService,
-  TransactionLogCountResource,
-])
 export class TransactionManagerBootstrap extends Bootstrap {
+  private readonly onDisconnect = this.disconnectHandler.bind(this);
+
   constructor(
     private readonly menuService: MenuService,
     private readonly actionService: ActionService,
@@ -78,8 +65,12 @@ export class TransactionManagerBootstrap extends Bootstrap {
     super();
   }
 
+  releaseListeners(): void {
+    this.connectionsManagerService.onDisconnect.removeHandler(this.onDisconnect);
+  }
+
   override register() {
-    this.connectionsManagerService.onDisconnect.addHandler(this.disconnectHandler.bind(this));
+    this.connectionsManagerService.onDisconnect.addHandler(this.onDisconnect);
 
     const TRANSACTION_INFO_ITEM = new MenuCustomItem(
       {

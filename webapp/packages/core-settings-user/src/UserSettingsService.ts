@@ -7,14 +7,13 @@
  */
 import { makeObservable, observable } from 'mobx';
 
-import { UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
+import type { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { EditableSettingsSource } from '@cloudbeaver/core-settings';
-import { StorageService } from '@cloudbeaver/core-storage';
+import type { StorageService } from '@cloudbeaver/core-storage';
 import { isNull } from '@cloudbeaver/core-utils';
 
-@injectable(() => [UserInfoResource, StorageService])
 export class UserSettingsService extends EditableSettingsSource {
+  private readonly onUserUpdated = this.refreshConfig.bind(this);
   private readonly settings: Map<string, any>;
   private lastConfig: any;
   private localSettings: Map<string, any>;
@@ -28,8 +27,8 @@ export class UserSettingsService extends EditableSettingsSource {
     this.settings = new Map();
     this.localSettings = new Map();
 
-    this.userInfoResource.onDataUpdate.addHandler(this.refreshConfig.bind(this));
-    this.userInfoResource.onUserChange.addHandler(this.refreshConfig.bind(this));
+    this.userInfoResource.onDataUpdate.addHandler(this.onUserUpdated);
+    this.userInfoResource.onUserChange.addHandler(this.onUserUpdated);
 
     makeObservable<this, 'settings' | 'localSettings'>(this, {
       settings: observable.shallow,
@@ -43,6 +42,11 @@ export class UserSettingsService extends EditableSettingsSource {
       undefined,
       () => this.refreshConfig(),
     );
+  }
+
+  releaseListeners(): void {
+    this.userInfoResource.onDataUpdate.removeHandler(this.onUserUpdated);
+    this.userInfoResource.onUserChange.removeHandler(this.onUserUpdated);
   }
 
   override has(key: any): boolean {

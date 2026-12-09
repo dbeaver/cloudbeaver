@@ -11,12 +11,11 @@ import { type DataTypeLogicalOperation, ResultDataFormat, type SqlDataFilterCons
 
 import { DatabaseDataAction } from '../DatabaseDataAction.js';
 import type { IDatabaseDataOptions } from '../IDatabaseDataOptions.js';
-import { IDatabaseDataSource } from '../IDatabaseDataSource.js';
+import type { IDatabaseDataSource } from '../IDatabaseDataSource.js';
 import type { IDatabaseResultSet } from '../IDatabaseResultSet.js';
 import { EOrder, type Order } from '../Order.js';
 import type { IDatabaseDataConstraintAction } from './IDatabaseDataConstraintAction.js';
-import { injectable } from '@cloudbeaver/core-di';
-import { IDatabaseDataResult } from '../IDatabaseDataResult.js';
+import type { IDatabaseDataResult } from '../IDatabaseDataResult.js';
 
 export const IS_NULL_ID = 'IS_NULL';
 export const IS_NOT_NULL_ID = 'IS_NOT_NULL';
@@ -57,7 +56,6 @@ export function applyPersistedDataFilterConstraints<TOptions extends IDatabaseDa
   });
 }
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult])
 export class DatabaseDataConstraintAction
   extends DatabaseDataAction<IDatabaseDataOptions, IDatabaseResultSet>
   implements IDatabaseDataConstraintAction<IDatabaseResultSet>

@@ -30,6 +30,7 @@
     "@cloudbeaver/core-version-update": "workspace:*",
     "@cloudbeaver/plugin-data-editor-public-settings": "workspace:*",
     "@cloudbeaver/plugin-set-common": "workspace:*",
+    "effect": "^4.2.0",
     "react": "^19",
     "tslib": "^2"
   },

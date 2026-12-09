@@ -1,15 +1,15 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { LocalStorageSaveService, type LocalStorageType } from '@cloudbeaver/core-browser';
-import { injectable } from '@cloudbeaver/core-di';
+import { Context, Effect, Layer } from 'effect';
+
+import { BrowserStorage, type LocalStorageSaveService, type LocalStorageType } from '@cloudbeaver/core-browser';
 import type { ISyncExecutor } from '@cloudbeaver/core-executor';
 
-@injectable(() => [LocalStorageSaveService])
 export class StorageService {
   readonly onStorageChange: ISyncExecutor<LocalStorageType>;
   constructor(private readonly localStorageSaveService: LocalStorageSaveService) {
@@ -31,4 +31,16 @@ export class StorageService {
   ): void {
     this.localStorageSaveService.withAutoSave(storeId, store, defaultValue, remap, onUpdate, storageType);
   }
+}
+
+export class AppStorage extends Context.Service<AppStorage, { readonly service: Effect.Effect<StorageService> }>()('@cloudbeaver/core-storage/AppStorage') {
+  static readonly layer = Layer.effect(
+    AppStorage,
+    Effect.gen(function* makeAppStorage() {
+      const browser = yield* BrowserStorage;
+      const service = yield* Effect.cached(Effect.map(browser.service, storage => new StorageService(storage)));
+
+      return AppStorage.of({ service });
+    }),
+  );
 }

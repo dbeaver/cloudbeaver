@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import { runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import {
   CachedMapAllKey,
   CachedMapResource,
@@ -17,8 +17,8 @@ import {
   type ResourceKeySimple,
   ResourceKeyUtils,
 } from '@cloudbeaver/core-resource';
-import { EAdminPermission, SessionPermissionsResource } from '@cloudbeaver/core-root';
-import { type AdminAuthProviderConfiguration, type GetAuthProviderConfigurationsQueryVariables, GraphQLService } from '@cloudbeaver/core-sdk';
+import { EAdminPermission, SessionPermissions, type SessionPermissionsResource } from '@cloudbeaver/core-root';
+import { type AdminAuthProviderConfiguration, type GetAuthProviderConfigurationsQueryVariables, type GraphQLService, GraphQLTransport } from '@cloudbeaver/core-sdk';
 
 import type { AuthProviderConfiguration } from './AuthProvidersResource.js';
 
@@ -28,15 +28,20 @@ export type AuthConfiguration = AdminAuthProviderConfiguration;
 
 type NewConfiguration = AuthConfiguration & { [NEW_CONFIGURATION_SYMBOL]: boolean; timestamp: number };
 
-@injectable(() => [GraphQLService, SessionPermissionsResource])
 export class AuthConfigurationsResource extends CachedMapResource<string, AuthConfiguration, GetAuthProviderConfigurationsQueryVariables> {
+  readonly releaseListeners: () => void;
   constructor(
     private readonly graphQLService: GraphQLService,
     sessionPermissionsResource: SessionPermissionsResource,
   ) {
     super(() => new Map(), []);
 
-    sessionPermissionsResource.require(this, EAdminPermission.admin).outdateResource(this);
+    const stopRequirement = sessionPermissionsResource.subscribeRequirement(this, EAdminPermission.admin);
+    const stopOutdate = sessionPermissionsResource.subscribeOutdate(this);
+    this.releaseListeners = () => {
+      stopOutdate();
+      stopRequirement();
+    };
   }
 
   async saveConfiguration(config: AuthConfiguration): Promise<AuthConfiguration> {
@@ -115,6 +120,23 @@ export class AuthConfigurationsResource extends CachedMapResource<string, AuthCo
   protected validateKey(key: string): boolean {
     return typeof key === 'string';
   }
+}
+
+export class AuthConfigurationCatalog extends Context.Service<AuthConfigurationCatalog, AuthConfigurationsResource>()(
+  '@cloudbeaver/core-authentication/AuthConfigurationCatalog',
+) {
+  static readonly layer = Layer.effect(
+    AuthConfigurationCatalog,
+    Effect.gen(function* makeAuthConfigurationCatalog() {
+      const graphQL = yield* GraphQLTransport;
+      const permissions = yield* SessionPermissions;
+
+      return yield* Effect.acquireRelease(
+        Effect.sync(() => new AuthConfigurationsResource(graphQL, permissions)),
+        resource => Effect.sync(resource.releaseListeners),
+      );
+    }),
+  );
 }
 
 function isNewConfiguration(configuration: AuthConfiguration | NewConfiguration): configuration is NewConfiguration {

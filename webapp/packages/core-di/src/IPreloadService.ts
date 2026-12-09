@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { createService } from '@wroud/di';
+import { createService } from './injectable.js';
 
 export interface IPreloadService {
   register?(): void | Promise<void>;

@@ -5,11 +5,11 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer, Scope } from 'effect';
 import { computed, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapResource, resourceKeyList } from '@cloudbeaver/core-resource';
-import { ProductInfoResource } from '@cloudbeaver/core-root';
+import { type ProductInfoResource, ServerProductInfo } from '@cloudbeaver/core-root';
 
 import { getLatestVersion, getVersionReleaseNotes, normalizeVersions } from './versionMetadata.js';
 
@@ -25,7 +25,6 @@ interface IVersions {
   versions?: IVersion[];
 }
 
-@injectable(() => [ProductInfoResource])
 export class VersionResource extends CachedMapResource<string, IVersion> {
   private latestVersionNumber: string | null;
 
@@ -37,13 +36,15 @@ export class VersionResource extends CachedMapResource<string, IVersion> {
     super();
 
     this.latestVersionNumber = null;
-    this.preloadResource(this.productInfoResource, () => {});
+    this.releaseListeners = this.subscribePreload(this.productInfoResource, () => undefined);
 
     makeObservable<this, 'latestVersionNumber'>(this, {
       latestVersionNumber: observable.ref,
       latest: computed,
     });
   }
+
+  readonly releaseListeners: () => void;
 
   getReleaseNotes(number: string): IVersion[] {
     return getVersionReleaseNotes(this.values, number);
@@ -83,4 +84,19 @@ export class VersionResource extends CachedMapResource<string, IVersion> {
   protected validateKey(key: string): boolean {
     return typeof key === 'string';
   }
+}
+
+export class VersionCatalog extends Context.Service<VersionCatalog, Effect.Effect<VersionResource>>()('@cloudbeaver/core-version/VersionCatalog') {
+  static readonly layer = Layer.effect(
+    VersionCatalog,
+    Effect.gen(function* makeVersionCatalog() {
+      const product = yield* ServerProductInfo;
+
+      const scope = yield* Effect.scope;
+      return yield* Effect.cached(Effect.acquireRelease(
+        Effect.sync(() => new VersionResource(product)),
+        resource => Effect.sync(resource.releaseListeners),
+      ).pipe(Scope.provide(scope)));
+    }),
+  );
 }

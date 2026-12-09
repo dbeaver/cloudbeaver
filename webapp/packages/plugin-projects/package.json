@@ -28,6 +28,7 @@
     "@cloudbeaver/core-projects": "workspace:*",
     "@cloudbeaver/core-resource": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
+    "effect": "^4.2.0",
     "mobx": "^6",
     "mobx-react-lite": "^4",
     "react": "^19",

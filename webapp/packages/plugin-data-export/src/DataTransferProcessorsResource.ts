@@ -1,27 +1,27 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapAllKey, CachedMapResource, resourceKeyList } from '@cloudbeaver/core-resource';
-import { ServerConfigResource } from '@cloudbeaver/core-root';
-import { type DataTransferProcessorInfo, GraphQLService, type IObjectPropertyInfo } from '@cloudbeaver/core-sdk';
+import type { ServerConfigResource } from '@cloudbeaver/core-root';
+import type { DataTransferProcessorInfo, GraphQLService, IObjectPropertyInfo } from '@cloudbeaver/core-sdk';
 
 export interface IDataTransferProcessorInfo extends DataTransferProcessorInfo {
   properties?: IObjectPropertyInfo[];
 }
 
-@injectable(() => [GraphQLService, ServerConfigResource])
 export class DataTransferProcessorsResource extends CachedMapResource<string, IDataTransferProcessorInfo> {
+  readonly releaseListeners: () => void;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     serverConfigResource: ServerConfigResource,
   ) {
     super(() => new Map());
-    this.sync(
+    this.releaseListeners = this.sync(
       serverConfigResource,
       () => {},
       () => CachedMapAllKey,

@@ -8,7 +8,6 @@
 
 import { runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { ConfirmationDialog } from '@cloudbeaver/core-blocks';
 import { DialogueStateResult, CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { LocalizationService } from '@cloudbeaver/core-localization';
@@ -45,7 +44,6 @@ interface IMessageSendExecutorAfterData {
 
 export type MessageSendExecutorData = IMessageSendExecutorBeforeData | IMessageSendExecutorAfterData;
 
-@injectable(() => [AIChatMessagesResource, AIChatConversationsResource, CommonDialogService, LocalizationService, ConnectionsManagerService])
 export class AIChatMessageService {
   onMessageSend: Executor<MessageSendExecutorData>;
 

@@ -1,15 +1,16 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { Context, Effect, Layer } from 'effect';
+
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
 import { md5, uuid } from '@cloudbeaver/core-utils';
 
-import { type AuthProvider, AuthProvidersResource } from './AuthProvidersResource.js';
+import { type AuthProvider, AuthProviderCatalog, type AuthProvidersResource } from './AuthProvidersResource.js';
 import type { IAuthCredentials } from './IAuthCredentials.js';
 
 interface IServiceDescriptionProps {
@@ -32,7 +33,6 @@ export interface RequestedProvider {
   configurationId?: string;
 }
 
-@injectable(() => [AuthProvidersResource])
 export class AuthProviderService {
   readonly requestAuthProvider: IExecutor<RequestedProvider>;
 
@@ -91,6 +91,13 @@ export class AuthProviderService {
 
     return credentialsProcessed;
   }
+}
+
+export class AuthProviderRegistry extends Context.Service<AuthProviderRegistry, AuthProviderService>()('@cloudbeaver/core-authentication/AuthProviderRegistry') {
+  static readonly layer = Layer.effect(
+    AuthProviderRegistry,
+    Effect.map(AuthProviderCatalog, providers => new AuthProviderService(providers)),
+  );
 }
 
 interface IAuthProviderContext {

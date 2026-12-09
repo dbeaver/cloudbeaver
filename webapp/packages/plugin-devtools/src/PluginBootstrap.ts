@@ -5,10 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable, IServiceProvider } from '@cloudbeaver/core-di';
-import { CachedResource } from '@cloudbeaver/core-resource';
-import { EAdminPermission, PermissionsService } from '@cloudbeaver/core-root';
-import { ActionService, DATA_CONTEXT_SUBMENU_ITEM, MenuBaseItem, MenuService } from '@cloudbeaver/core-view';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import { EAdminPermission, type PermissionsService } from '@cloudbeaver/core-root';
+import { type ActionService, DATA_CONTEXT_SUBMENU_ITEM, MenuBaseItem, type MenuService } from '@cloudbeaver/core-view';
 import { TOP_NAV_BAR_SETTINGS_MENU } from '@cloudbeaver/plugin-settings-menu';
 import { MENU_USER_PROFILE } from '@cloudbeaver/plugin-user-profile';
 
@@ -16,16 +15,15 @@ import { ACTION_DEVTOOLS } from './actions/ACTION_DEVTOOLS.js';
 import { ACTION_DEVTOOLS_MODE_CONFIGURATION } from './actions/ACTION_DEVTOOLS_MODE_CONFIGURATION.js';
 import { ACTION_DEVTOOLS_MODE_DISTRIBUTED } from './actions/ACTION_DEVTOOLS_MODE_DISTRIBUTED.js';
 import { ACTION_DEVTOOLS_OVERRIDE } from './actions/ACTION_DEVTOOLS_OVERRIDE.js';
-import { DevToolsService } from './DevToolsService.js';
+import type { DevToolsService } from './DevToolsService.js';
 import { MENU_DEVTOOLS } from './menu/MENU_DEVTOOLS.js';
 import { MENU_PLUGINS } from './menu/MENU_PLUGINS.js';
 import { MENU_RESOURCE } from './menu/MENU_RESOURCE.js';
 import { ResourceSubMenuItem } from './menu/ResourceSubMenuItem.js';
 
-@injectable(() => [IServiceProvider, MenuService, ActionService, DevToolsService, PermissionsService])
 export class PluginBootstrap extends Bootstrap {
   constructor(
-    private readonly serviceProvider: IServiceProvider,
+    private readonly markResourceOutdated: (resource: ResourceSubMenuItem['resource']) => void,
     private readonly menuService: MenuService,
     private readonly actionService: ActionService,
     private readonly devToolsService: DevToolsService,
@@ -189,10 +187,7 @@ export class PluginBootstrap extends Bootstrap {
               tooltip: 'Outdate resource',
             },
             {
-              onSelect: () => {
-                const instance = this.serviceProvider.getService<CachedResource<any, any, any, any, any>>(item.resource);
-                instance.markOutdated(undefined);
-              },
+              onSelect: () => this.markResourceOutdated(item.resource),
             },
           ),
           ...items,

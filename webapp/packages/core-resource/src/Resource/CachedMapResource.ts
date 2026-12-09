@@ -90,7 +90,12 @@ export abstract class CachedMapResource<
   }
 
   deleteInResource<T = TKey>(resource: CachedMapResource<T, any, any>, map?: (key: ResourceKey<TKey>) => ResourceKey<T>): this {
-    this.onItemDelete.addHandler(param => {
+    this.subscribeDelete(resource, map);
+    return this;
+  }
+
+  subscribeDelete<T>(resource: CachedMapResource<T, any, any>, map?: (key: ResourceKey<TKey>) => ResourceKey<T>): () => void {
+    const handler: Parameters<typeof this.onItemDelete.addHandler>[0] = param => {
       try {
         this.logger.group('outdate - ' + resource.logger.getName());
 
@@ -102,9 +107,9 @@ export abstract class CachedMapResource<
       } finally {
         this.logger.groupEnd();
       }
-    });
-
-    return this;
+    };
+    this.onItemDelete.addHandler(handler);
+    return () => this.onItemDelete.removeHandler(handler);
   }
 
   has(key: ResourceKey<TKey>): boolean {

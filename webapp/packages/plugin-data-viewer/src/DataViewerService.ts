@@ -5,14 +5,14 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import { reaction } from 'mobx';
 
-import { ConnectionInfoResource, EConnectionFeature, type Connection } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
-import { EAdminPermission, SessionPermissionsResource } from '@cloudbeaver/core-root';
 import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
+import { type Connection, ConnectionInfo, type ConnectionInfoResource, EConnectionFeature } from '@cloudbeaver/core-connections';
+import { EAdminPermission, SessionPermissions, type SessionPermissionsResource } from '@cloudbeaver/core-root';
 
-import { DataViewerSettingsService } from './DataViewerSettingsService.js';
+import { DataViewerPreferences, type DataViewerSettingsService } from './DataViewerSettingsService.js';
 import type { IDatabaseDataModel } from './DatabaseDataModel/IDatabaseDataModel.js';
 import { DatabaseDataAccessMode } from './DatabaseDataModel/IDatabaseDataSource.js';
 import type { ResultSetDataSource } from './ResultSet/ResultSetDataSource.js';
@@ -21,7 +21,6 @@ export interface IErrorActionsContainerData {
   model: IDatabaseDataModel<any>;
 }
 
-@injectable(() => [DataViewerSettingsService, SessionPermissionsResource, ConnectionInfoResource])
 export class DataViewerService {
   readonly errorActionsContainer: PlaceholderContainer<IErrorActionsContainerData>;
 
@@ -66,4 +65,27 @@ export class DataViewerService {
 
     return isAdmin || !disabled;
   }
+}
+
+export class DataViewerAccess extends Context.Service<DataViewerAccess, { readonly service: Effect.Effect<DataViewerService> }>()(
+  '@cloudbeaver/plugin-data-viewer/DataViewerAccess',
+) {
+  static readonly layer = Layer.effect(
+    DataViewerAccess,
+    Effect.gen(function* makeDataViewerAccess() {
+      const preferences = yield* DataViewerPreferences;
+      const permissions = yield* SessionPermissions;
+      const connections = yield* ConnectionInfo;
+      const service = yield* Effect.cached(
+        Effect.gen(function* acquireDataViewerService() {
+          const settings = yield* preferences.service;
+          const connectionInfo = yield* connections.resource;
+
+          return new DataViewerService(settings, permissions, connectionInfo);
+        }),
+      );
+
+      return DataViewerAccess.of({ service });
+    }),
+  );
 }

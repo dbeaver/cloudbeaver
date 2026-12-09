@@ -5,11 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { Context, Layer } from 'effect';
 
 import { TabsContainer } from '../Tabs/TabsContainer/TabsContainer.js';
 
-@injectable()
 export class BottomPanelService {
   readonly tabsContainer: TabsContainer;
   isDisabled: () => boolean = () => false;
@@ -17,4 +16,8 @@ export class BottomPanelService {
   constructor() {
     this.tabsContainer = new TabsContainer('Bottom Panel');
   }
+}
+
+export class AppBottomPanel extends Context.Service<AppBottomPanel, BottomPanelService>()('@cloudbeaver/core-ui/AppBottomPanel') {
+  static readonly layer = Layer.sync(AppBottomPanel, () => new BottomPanelService());
 }

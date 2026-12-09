@@ -6,24 +6,29 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { SqlResultTabsService } from '@cloudbeaver/plugin-sql-editor';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import type { SqlResultTabsService } from '@cloudbeaver/plugin-sql-editor';
 
-import { SqlExecutionPlanService } from './SqlExecutionPlanService.js';
+import type { SqlExecutionPlanService } from './SqlExecutionPlanService.js';
 
 const SqlExecutionPlanPanel = importLazyComponent(() => import('./SqlExecutionPlanPanel.js').then(module => module.SqlExecutionPlanPanel));
 
-@injectable(() => [SqlResultTabsService, SqlExecutionPlanService])
 export class SqlExecutionPlanResultBootstrap extends Bootstrap {
+  private readonly onResultTabClosed: Parameters<SqlResultTabsService['onResultTabClose']['addHandler']>[0] = ({ state, tabId }) => {
+    this.sqlExecutionPlanService.removeExecutionPlanTab(state, tabId);
+  };
+
   constructor(
     private readonly sqlResultTabsService: SqlResultTabsService,
     private readonly sqlExecutionPlanService: SqlExecutionPlanService,
   ) {
     super();
 
-    this.sqlResultTabsService.onResultTabClose.addHandler(({ state, tabId }) => {
-      this.sqlExecutionPlanService.removeExecutionPlanTab(state, tabId);
-    });
+    this.sqlResultTabsService.onResultTabClose.addHandler(this.onResultTabClosed);
+  }
+
+  releaseListeners(): void {
+    this.sqlResultTabsService.onResultTabClose.removeHandler(this.onResultTabClosed);
   }
 
   override register(): void {

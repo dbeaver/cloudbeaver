@@ -6,16 +6,16 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { CommonDialogService } from '@cloudbeaver/core-dialogs';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import type { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { ResultDataFormat, type SqlResultColumn } from '@cloudbeaver/core-sdk';
-import { ActionService, MenuService } from '@cloudbeaver/core-view';
+import type { ActionService, MenuService } from '@cloudbeaver/core-view';
 import {
   DATA_CONTEXT_DV_DDM,
   DATA_CONTEXT_DV_DDM_RESULT_INDEX,
   DATA_CONTEXT_DV_PRESENTATION,
   DATA_VIEWER_DATA_MODEL_ACTIONS_MENU,
-  DataPresentationService,
+  type DataPresentationService,
   DataPresentationType,
   DataViewerPresentationType,
   GridDataResultAction,
@@ -40,7 +40,6 @@ const DVResultSetGroupingPresentation = importLazyComponent(() =>
   import('./DVResultSetGroupingPresentation.js').then(module => module.DVResultSetGroupingPresentation),
 );
 
-@injectable(() => [DataPresentationService, MenuService, ActionService, CommonDialogService])
 export class DVResultSetGroupingPluginBootstrap extends Bootstrap {
   constructor(
     private readonly dataPresentationService: DataPresentationService,

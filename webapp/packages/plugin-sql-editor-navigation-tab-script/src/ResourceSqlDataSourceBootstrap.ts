@@ -9,7 +9,7 @@ import { action, makeObservable, observable } from 'mobx';
 
 import { ConfirmationDialog } from '@cloudbeaver/core-blocks';
 import { ConnectionInfoResource, type IConnectionExecutionContextInfo } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { ProjectInfoResource, ProjectsService } from '@cloudbeaver/core-projects';
@@ -31,26 +31,10 @@ import { SqlEditorTabResourceService } from './SqlEditorTabResourceService.js';
 
 const RESOURCE_TAB_STATE = 'sql_editor_resource_tab_state';
 
-@injectable(() => [
-  ConnectionInfoResource,
-  NetworkStateService,
-  SqlDataSourceService,
-  CommonDialogService,
-  NavResourceNodeService,
-  NotificationService,
-  ResourceManagerService,
-  SqlEditorTabService,
-  NavigationTabsService,
-  ResourceManagerResource,
-  ResourceManagerScriptsService,
-  ProjectInfoResource,
-  SqlEditorTabResourceService,
-  SqlEditorService,
-  ProjectsService,
-  StorageService,
-])
 export class ResourceSqlDataSourceBootstrap extends Bootstrap {
   private readonly dataSourceStateState = new Map<string, IResourceSqlDataSourceState>();
+  private readonly onResourceDeleted = this.resourceDeleteHandler.bind(this);
+  private readonly onResourceMoved = this.resourceMoveHandler.bind(this);
 
   constructor(
     private readonly connectionInfoResource: ConnectionInfoResource,
@@ -102,9 +86,14 @@ export class ResourceSqlDataSourceBootstrap extends Bootstrap {
     );
   }
 
+  releaseListeners(): void {
+    this.resourceManagerResource.onItemDelete.removeHandler(this.onResourceDeleted);
+    this.resourceManagerResource.onMove.removeHandler(this.onResourceMoved);
+  }
+
   override register(): void | Promise<void> {
-    this.resourceManagerResource.onItemDelete.addHandler(this.resourceDeleteHandler.bind(this));
-    this.resourceManagerResource.onMove.addHandler(this.resourceMoveHandler.bind(this));
+    this.resourceManagerResource.onItemDelete.addHandler(this.onResourceDeleted);
+    this.resourceManagerResource.onMove.addHandler(this.onResourceMoved);
 
     this.sqlDataSourceService.register({
       key: ResourceSqlDataSource.key,

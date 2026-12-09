@@ -6,15 +6,36 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
+import { Context, Effect, Layer } from 'effect';
+
+import { App, Bootstrap, factory, ModuleRegistry } from '@cloudbeaver/core-di';
+import { Localization } from '@cloudbeaver/core-localization';
+import { WizardTopAppBar } from '@cloudbeaver/plugin-administration';
 
 import { LocaleService } from './LocaleService.js';
 import { LocalizationAdministrationPluginBootstrap } from './PluginBootstrap.js';
 
+class AdministrationLocaleStartup extends Context.Service<
+  AdministrationLocaleStartup,
+  { readonly locale: LocaleService; readonly selector: LocalizationAdministrationPluginBootstrap }
+>()('@cloudbeaver/plugin-localization-administration/AdministrationLocaleStartup') {
+  static readonly layer = Layer.effect(
+    AdministrationLocaleStartup,
+    Effect.gen(function* () {
+      const localization = yield* Localization;
+      const topBar = yield* WizardTopAppBar;
+      return AdministrationLocaleStartup.of({ locale: new LocaleService(localization), selector: new LocalizationAdministrationPluginBootstrap(topBar) });
+    }),
+  );
+}
+
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-localization-administration',
+  effectLayer: AdministrationLocaleStartup.layer.pipe(Layer.provide(Layer.merge(Localization.layer, WizardTopAppBar.layer))),
 
   configure: serviceCollection => {
-    serviceCollection.addSingleton(Bootstrap, LocaleService).addSingleton(Bootstrap, LocalizationAdministrationPluginBootstrap);
+    serviceCollection
+      .addSingleton(Bootstrap, factory(app => app.getEffectService(AdministrationLocaleStartup).locale, App))
+      .addSingleton(Bootstrap, factory(app => app.getEffectService(AdministrationLocaleStartup).selector, App));
   },
 });

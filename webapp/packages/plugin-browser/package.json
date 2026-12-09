@@ -24,6 +24,7 @@
     "@cloudbeaver/core-browser": "workspace:*",
     "@cloudbeaver/core-di": "workspace:*",
     "@cloudbeaver/core-localization": "workspace:*",
+    "effect": "^4.2.0",
     "tslib": "^2"
   },
   "devDependencies": {

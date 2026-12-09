@@ -5,12 +5,13 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer, Scope } from 'effect';
 import { makeObservable, observable, runInAction } from 'mobx';
 import { createRouter, type Router, type State, type SubscribeFn, type SubscribeState } from 'router5';
 import browserPlugin from 'router5-plugin-browser';
 import type { DoneFn } from 'router5/dist/types/base.js';
 
-import { App, Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { AppRestart, Bootstrap } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type IExecutor } from '@cloudbeaver/core-executor';
 import { GlobalConstants } from '@cloudbeaver/core-utils';
 
@@ -22,8 +23,19 @@ export interface RouterTransitionData {
   done: DoneFn;
 }
 
-@injectable(() => [App])
 export class RouterService extends Bootstrap {
+  static readonly acquire = Effect.gen(function* acquireApplicationRouter() {
+    const restart = yield* AppRestart;
+    const scope = yield* Effect.scope;
+
+    return yield* Effect.cached(
+      Effect.acquireRelease(
+        Effect.sync(() => new RouterService(restart)),
+        router => Effect.sync(() => router.releaseRouter()),
+      ).pipe(Scope.provide(scope)),
+    );
+  });
+
   get state(): RouterState {
     return this.currentState;
   }
@@ -42,15 +54,16 @@ export class RouterService extends Bootstrap {
   private currentState: RouterState;
   private currentRoute = '';
   private currentParams: Record<string, any> = {};
+  private readonly routeSubscription: ReturnType<Router['subscribe']>;
 
-  constructor(private readonly app: App) {
+  constructor(private readonly app: AppRestart['Service']) {
     super();
 
     this.transitionTask = new Executor();
     this.router = createRouter();
     this.currentState = this.router.getState();
 
-    this.configure();
+    this.routeSubscription = this.configure();
 
     makeObservable<RouterService, 'currentState' | 'currentRoute' | 'currentParams'>(this, {
       currentState: observable,
@@ -96,7 +109,7 @@ export class RouterService extends Bootstrap {
       }),
     );
 
-    this.router.subscribe(this.onRouteChange.bind(this));
+    const subscription = this.router.subscribe(this.onRouteChange.bind(this));
     this.router.useMiddleware(() => async (fromState, toState, done) => {
       const contexts = await this.transitionTask.execute({ fromState: toState, toState: fromState, done });
 
@@ -106,6 +119,19 @@ export class RouterService extends Bootstrap {
 
       return Promise.resolve();
     });
+
+    return subscription;
+  }
+
+  private releaseRouter(): void {
+    if (typeof this.routeSubscription === 'function') {
+      this.routeSubscription();
+    } else {
+      this.routeSubscription.unsubscribe();
+    }
+
+    this.router.cancel();
+    this.router.stop();
   }
 
   private onRouteChange(state: SubscribeState) {
@@ -115,4 +141,10 @@ export class RouterService extends Bootstrap {
       this.currentParams = state.route.params;
     });
   }
+}
+
+export class ApplicationRouter extends Context.Service<ApplicationRouter, { readonly service: Effect.Effect<RouterService> }>()(
+  '@cloudbeaver/core-routing/ApplicationRouter',
+) {
+  static readonly layer = Layer.effect(ApplicationRouter, Effect.map(RouterService.acquire, service => ApplicationRouter.of({ service })));
 }

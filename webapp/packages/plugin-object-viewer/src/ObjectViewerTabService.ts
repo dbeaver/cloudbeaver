@@ -5,62 +5,93 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer, Scope } from 'effect';
 import { action, makeObservable, runInAction } from 'mobx';
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import {
-  ConnectionExecutionContextResource,
+  type ConnectionExecutionContextResource,
+  ConnectionInfo,
   ConnectionInfoActiveProjectKey,
-  ConnectionInfoResource,
+  type ConnectionInfoResource,
   connectionProvider,
   createConnectionParam,
   executionContextProvider,
+  ExecutionContextCache,
   type IConnectionInfoParams,
   isConnectionInfoParamEqual,
   objectCatalogProvider,
   objectSchemaProvider,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { Notifications, type NotificationService } from '@cloudbeaver/core-events';
 import type { IExecutionContextProvider, ISyncContextLoader } from '@cloudbeaver/core-executor';
 import {
   type INavNodeRenameData,
   type INodeNavigationData,
   isConnectionFolder,
-  NavNodeInfoResource,
-  NavNodeManagerService,
-  NavTreeResource,
+  NavigationTreeCache,
+  NavNodeCatalog,
+  type NavNodeInfoResource,
+  NavNodeManagement,
+  type NavNodeManagerService,
+  type NavTreeResource,
   NODE_PATH_PREFIX,
   NodeManagerUtils,
   objectNavNodeProvider,
 } from '@cloudbeaver/core-navigation-tree';
 import { projectProvider } from '@cloudbeaver/core-projects';
 import { type ResourceKey, resourceKeyList, type ResourceKeySimple, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { type ITab, NavigationTabsService, TabHandler } from '@cloudbeaver/plugin-navigation-tabs';
-import { ConnectionNavNodeService } from '@cloudbeaver/plugin-connections';
+import { type ITab, NavigationTabRegistry, type NavigationTabsService, type TabHandler } from '@cloudbeaver/plugin-navigation-tabs';
+import { ConnectionNavigationNodes, type ConnectionNavNodeService } from '@cloudbeaver/plugin-connections';
 
 import type { IObjectViewerTabContext } from './IObjectViewerTabContext.js';
 import type { IObjectViewerTabState } from './IObjectViewerTabState.js';
-import { DBObjectPageService } from './ObjectPage/DBObjectPageService.js';
+import { DatabaseObjectPages, type DBObjectPageService } from './ObjectPage/DBObjectPageService.js';
 import type { ObjectPage } from './ObjectPage/ObjectPage.js';
 import { objectViewerTabHandlerKey } from './objectViewerTabHandlerKey.js';
 
 const ObjectViewerPanel = importLazyComponent(() => import('./ObjectViewerPanel/ObjectViewerPanel.js').then(m => m.ObjectViewerPanel));
 const ObjectViewerTab = importLazyComponent(() => import('./ObjectViewerTab.js').then(m => m.ObjectViewerTab));
 
-@injectable(() => [
-  NavNodeManagerService,
-  DBObjectPageService,
-  NotificationService,
-  NavigationTabsService,
-  ConnectionInfoResource,
-  ConnectionNavNodeService,
-  NavTreeResource,
-  ConnectionExecutionContextResource,
-  NavNodeInfoResource,
-])
 export class ObjectViewerTabService {
+  static readonly acquire = Effect.gen(function* acquireObjectViewerTabs() {
+    const navigation = yield* NavNodeManagement;
+    const pages = yield* DatabaseObjectPages;
+    const notifications = yield* Notifications;
+    const navigationTabs = yield* NavigationTabRegistry;
+    const connectionInfo = yield* ConnectionInfo;
+    const connectionNavigation = yield* ConnectionNavigationNodes;
+    const navigationTree = yield* NavigationTreeCache;
+    const executionContextCache = yield* ExecutionContextCache;
+    const nodes = yield* NavNodeCatalog;
+    const scope = yield* Effect.scope;
+
+    return yield* Effect.cached(
+      Effect.acquireRelease(
+        Effect.gen(function* makeObjectViewerTabService() {
+          const manager = yield* navigation;
+          const notificationService = yield* notifications.service;
+          const tabs = yield* navigationTabs;
+          const connections = yield* connectionInfo.resource;
+          const connectionNodes = yield* connectionNavigation;
+          const tree = yield* navigationTree.resource;
+          const contexts = yield* executionContextCache.resource;
+
+          return new ObjectViewerTabService(manager, pages, notificationService, tabs, connections, connectionNodes, tree, contexts, nodes);
+        }),
+        tabs => Effect.sync(() => tabs.releaseListeners()),
+      ).pipe(Scope.provide(scope)),
+    );
+  });
+
   readonly tabHandler: TabHandler<IObjectViewerTabState>;
+  private readonly onCanOpen = this.canOpenHandler.bind(this);
+  private readonly onNavigate = this.navigationHandler.bind(this);
+  private readonly afterNavigate = this.navigationPostHandler.bind(this);
+  private readonly onConnectionUpdated = (key: ResourceKeySimple<IConnectionInfoParams>) => this.updateConnectionTabs(key);
+  private readonly onConnectionDeleted = this.closeConnectionTabs.bind(this);
+  private readonly onNodeDeleted = this.removeTabs.bind(this);
+  private readonly onNodeRenamed = this.handleNodeRename.bind(this);
 
   constructor(
     private readonly navNodeManagerService: NavNodeManagerService,
@@ -100,13 +131,23 @@ export class ObjectViewerTabService {
   }
 
   registerTabHandler(): void {
-    this.navNodeManagerService.onCanOpen.addHandler(this.canOpenHandler.bind(this));
-    this.navNodeManagerService.navigator.addHandler(this.navigationHandler.bind(this));
-    this.navNodeManagerService.navigator.addPostHandler(this.navigationPostHandler.bind(this));
-    this.connectionInfoResource.onItemUpdate.addHandler(this.updateConnectionTabs.bind(this));
-    this.connectionInfoResource.onItemDelete.addHandler(this.closeConnectionTabs.bind(this));
-    this.navTreeResource.onItemDelete.addHandler(this.removeTabs.bind(this));
-    this.navTreeResource.onNodeRename.addHandler(this.handleNodeRename.bind(this));
+    this.navNodeManagerService.onCanOpen.addHandler(this.onCanOpen);
+    this.navNodeManagerService.navigator.addHandler(this.onNavigate);
+    this.navNodeManagerService.navigator.addPostHandler(this.afterNavigate);
+    this.connectionInfoResource.onItemUpdate.addHandler(this.onConnectionUpdated);
+    this.connectionInfoResource.onItemDelete.addHandler(this.onConnectionDeleted);
+    this.navTreeResource.onItemDelete.addHandler(this.onNodeDeleted);
+    this.navTreeResource.onNodeRename.addHandler(this.onNodeRenamed);
+  }
+
+  private releaseListeners(): void {
+    this.navNodeManagerService.onCanOpen.removeHandler(this.onCanOpen);
+    this.navNodeManagerService.navigator.removeHandler(this.onNavigate);
+    this.navNodeManagerService.navigator.removePostHandler(this.afterNavigate);
+    this.connectionInfoResource.onItemUpdate.removeHandler(this.onConnectionUpdated);
+    this.connectionInfoResource.onItemDelete.removeHandler(this.onConnectionDeleted);
+    this.navTreeResource.onItemDelete.removeHandler(this.onNodeDeleted);
+    this.navTreeResource.onNodeRename.removeHandler(this.onNodeRenamed);
   }
 
   private handleNodeRename(data: INavNodeRenameData, contexts: IExecutionContextProvider<INavNodeRenameData>) {
@@ -460,6 +501,12 @@ export class ObjectViewerTabService {
       this.notificationService.logException(exception, 'Object Viewer Error', 'Error in Object Viewer while processing action with database node');
     }
   }
+}
+
+export class ObjectViewerTabs extends Context.Service<ObjectViewerTabs, Effect.Effect<ObjectViewerTabService>>()(
+  '@cloudbeaver/plugin-object-viewer/ObjectViewerTabs',
+) {
+  static readonly layer = Layer.effect(ObjectViewerTabs, ObjectViewerTabService.acquire);
 }
 
 export function isObjectViewerTab(tab: ITab): tab is ITab<IObjectViewerTabState>;

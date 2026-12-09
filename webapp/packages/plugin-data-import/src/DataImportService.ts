@@ -9,15 +9,13 @@ import { computed, makeObservable } from 'mobx';
 
 import { ProcessSnackbar } from '@cloudbeaver/core-blocks';
 import type { IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
-import { AsyncTaskInfoService, EAdminPermission, SessionPermissionsResource } from '@cloudbeaver/core-root';
-import { type DataTransferImportSettings, GraphQLService } from '@cloudbeaver/core-sdk';
+import type { NotificationService } from '@cloudbeaver/core-events';
+import { type AsyncTaskInfoService, EAdminPermission, type SessionPermissionsResource } from '@cloudbeaver/core-root';
+import type { DataTransferImportSettings, GraphQLService } from '@cloudbeaver/core-sdk';
 import { getProgressPercent } from '@cloudbeaver/core-utils';
 
-import { DataImportSettingsService } from './DataImportSettingsService.js';
+import type { DataImportSettingsService } from './DataImportSettingsService.js';
 
-@injectable(() => [DataImportSettingsService, NotificationService, GraphQLService, AsyncTaskInfoService, SessionPermissionsResource])
 export class DataImportService {
   get disabled(): boolean {
     if (this.sessionPermissionsResource.has(EAdminPermission.admin)) {

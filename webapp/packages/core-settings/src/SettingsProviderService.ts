@@ -5,17 +5,16 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import { makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { schema } from '@cloudbeaver/core-utils';
 
 import { SettingsProvider } from './SettingsProvider.js';
-import { SettingsResolverService } from './SettingsResolverService.js';
-import { UserSettingsResolverService } from './UserSettingsResolverService.js';
+import { CoreSettingsResolver, type SettingsResolverService } from './SettingsResolverService.js';
+import { UserSettingsResolver, type UserSettingsResolverService } from './UserSettingsResolverService.js';
 import { SettingsResolverSource } from './SettingsResolverSource.js';
 
-@injectable(() => [SettingsResolverService, UserSettingsResolverService])
 export class SettingsProviderService {
   get schema(): schema.ZodObject {
     return this.mergedSchema;
@@ -42,4 +41,22 @@ export class SettingsProviderService {
 
     return settings;
   }
+}
+
+export class SettingsProviders extends Context.Service<SettingsProviders, SettingsProviderService>()('@cloudbeaver/core-settings/SettingsProviders') {
+  static readonly layer = Layer.effect(
+    SettingsProviders,
+    Effect.gen(function* makeSettingsProviders() {
+      const settings = yield* CoreSettingsResolver;
+      const userSettings = yield* UserSettingsResolver;
+
+      return yield* Effect.acquireRelease(
+        Effect.sync(() => new SettingsProviderService(settings, userSettings)),
+        provider => Effect.sync(() => {
+          settings.onChange.removeNext(provider.settingsResolver.onChange);
+          userSettings.onChange.removeNext(provider.settingsResolver.onChange);
+        }),
+      );
+    }),
+  );
 }

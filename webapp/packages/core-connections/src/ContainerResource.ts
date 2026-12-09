@@ -5,16 +5,17 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { AppAuthService } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
+import { Context, Effect, Layer, Scope } from 'effect';
+
+import { AppAuthentication, type AppAuthService } from '@cloudbeaver/core-authentication';
 import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
-import { NavTreeResource } from '@cloudbeaver/core-navigation-tree';
-import { CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { GraphQLService, type NavNodeInfoFragment } from '@cloudbeaver/core-sdk';
+import { NavigationTreeCache, type NavTreeResource } from '@cloudbeaver/core-navigation-tree';
+import { CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, type ResourceKeySimple, ResourceKeyUtils } from '@cloudbeaver/core-resource';
+import { type GraphQLService, GraphQLTransport, type NavNodeInfoFragment } from '@cloudbeaver/core-sdk';
 import { isNull } from '@cloudbeaver/core-utils';
 
 import type { IConnectionInfoParams } from './CONNECTION_INFO_PARAM_SCHEMA.js';
-import { ConnectionInfoActiveProjectKey, ConnectionInfoResource, createConnectionParam } from './ConnectionInfoResource.js';
+import { ConnectionInfo, ConnectionInfoActiveProjectKey, type ConnectionInfoResource, createConnectionParam } from './ConnectionInfoResource.js';
 
 export type ObjectContainer = NavNodeInfoFragment;
 
@@ -40,8 +41,27 @@ interface ObjectContainerParams {
   catalogId?: string;
 }
 
-@injectable(() => [GraphQLService, NavTreeResource, ConnectionInfoResource, AppAuthService])
 export class ContainerResource extends CachedMapResource<ObjectContainerParams, IStructContainers> {
+  static readonly acquire = Effect.gen(function* acquireConnectionContainers() {
+    const graphQL = yield* GraphQLTransport;
+    const navigationTree = yield* NavigationTreeCache;
+    const connections = yield* ConnectionInfo;
+    const authentication = yield* AppAuthentication;
+    const scope = yield* Effect.scope;
+
+    return yield* Effect.cached(
+      Effect.acquireRelease(
+        Effect.gen(function* makeContainerResource() {
+          const tree = yield* navigationTree.resource;
+          const info = yield* connections.resource;
+
+          return new ContainerResource(graphQL, tree, info, authentication);
+        }),
+        resource => Effect.sync(() => resource.releaseListeners()),
+      ).pipe(Effect.provideService(Scope.Scope, scope)),
+    );
+  });
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly navTreeResource: NavTreeResource,
@@ -50,8 +70,8 @@ export class ContainerResource extends CachedMapResource<ObjectContainerParams, 
   ) {
     super();
 
-    appAuthService.requireAuthentication(this);
-    this.preloadResource(navTreeResource, key => {
+    const stopAuthentication = appAuthService.subscribeAuthentication(this);
+    const stopTreePreload = this.subscribePreload(navTreeResource, key => {
       if (isResourceAlias(key)) {
         return '';
       }
@@ -62,24 +82,10 @@ export class ContainerResource extends CachedMapResource<ObjectContainerParams, 
       );
     });
 
-    this.navTreeResource.onDataOutdated.addHandler(key => {
-      ResourceKeyUtils.forEach(key, key => {
-        if (isResourceAlias(key)) {
-          return;
-        }
+    this.navTreeResource.onDataOutdated.addHandler(this.onTreeOutdated);
 
-        const connection = this.connectionInfoResource.getConnectionForNode(key);
-
-        if (!connection) {
-          return;
-        }
-
-        this.markOutdated(resourceKeyList(this.keys.filter(key => key.projectId === connection.projectId && key.connectionId === connection.id)));
-      });
-    });
-
-    this.preloadResource(connectionInfoResource, () => ConnectionInfoActiveProjectKey);
-    this.before(
+    const stopConnectionPreload = this.subscribePreload(connectionInfoResource, () => ConnectionInfoActiveProjectKey);
+    const stopGuard = this.subscribeBeforeLoad(
       ExecutorInterrupter.interrupter(key => {
         if (isResourceAlias(key)) {
           return false;
@@ -89,19 +95,51 @@ export class ContainerResource extends CachedMapResource<ObjectContainerParams, 
       }),
     );
 
-    this.connectionInfoResource.onItemDelete.addHandler(key =>
-      ResourceKeyUtils.forEach(key, key => this.delete({ projectId: key.projectId, connectionId: key.connectionId })),
-    );
+    this.connectionInfoResource.onItemDelete.addHandler(this.onConnectionDeleted);
+    this.connectionInfoResource.onItemUpdate.addHandler(this.onConnectionUpdated);
+    this.connectionInfoResource.onClear.addHandler(this.onConnectionsCleared);
+    this.releaseCacheLinks = () => {
+      stopGuard();
+      stopConnectionPreload();
+      stopTreePreload();
+      stopAuthentication();
+    };
+  }
 
-    this.connectionInfoResource.onItemUpdate.addHandler(key =>
-      ResourceKeyUtils.forEach(key, key => {
-        if (!this.connectionInfoResource.isConnected(key)) {
-          this.delete({ projectId: key.projectId, connectionId: key.connectionId });
-        }
-      }),
-    );
+  private readonly releaseCacheLinks: () => void;
 
-    this.connectionInfoResource.onClear.addHandler(() => this.clear());
+  private readonly onTreeOutdated = (key: ResourceKey<string>) => {
+    ResourceKeyUtils.forEach(key, key => {
+      if (isResourceAlias(key)) {
+        return;
+      }
+
+      const connection = this.connectionInfoResource.getConnectionForNode(key);
+
+      if (connection) {
+        this.markOutdated(resourceKeyList(this.keys.filter(key => key.projectId === connection.projectId && key.connectionId === connection.id)));
+      }
+    });
+  };
+
+  private readonly onConnectionDeleted = (key: ResourceKeySimple<IConnectionInfoParams>) =>
+    ResourceKeyUtils.forEach(key, key => this.delete({ projectId: key.projectId, connectionId: key.connectionId }));
+
+  private readonly onConnectionUpdated = (key: ResourceKeySimple<IConnectionInfoParams>) =>
+    ResourceKeyUtils.forEach(key, key => {
+      if (!this.connectionInfoResource.isConnected(key)) {
+        this.delete({ projectId: key.projectId, connectionId: key.connectionId });
+      }
+    });
+
+  private readonly onConnectionsCleared = () => this.clear();
+
+  private releaseListeners(): void {
+    this.connectionInfoResource.onClear.removeHandler(this.onConnectionsCleared);
+    this.connectionInfoResource.onItemUpdate.removeHandler(this.onConnectionUpdated);
+    this.connectionInfoResource.onItemDelete.removeHandler(this.onConnectionDeleted);
+    this.navTreeResource.onDataOutdated.removeHandler(this.onTreeOutdated);
+    this.releaseCacheLinks();
   }
 
   getSchema(connectionKey: IConnectionInfoParams, schemaId: string): ObjectContainer | undefined {
@@ -165,4 +203,13 @@ export class ContainerResource extends CachedMapResource<ObjectContainerParams, 
       (['string', 'undefined'].includes(typeof key.catalogId) || isNull(key.catalogId))
     );
   }
+}
+
+export class ConnectionContainers extends Context.Service<ConnectionContainers, { readonly resource: Effect.Effect<ContainerResource> }>()(
+  '@cloudbeaver/core-connections/ConnectionContainers',
+) {
+  static readonly layer = Layer.effect(
+    ConnectionContainers,
+    Effect.map(ContainerResource.acquire, resource => ConnectionContainers.of({ resource })),
+  );
 }

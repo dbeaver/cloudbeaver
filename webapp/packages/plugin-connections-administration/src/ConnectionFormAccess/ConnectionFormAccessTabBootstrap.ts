@@ -6,18 +6,17 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { AdministrationScreenService } from '@cloudbeaver/core-administration';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { isGlobalProject, ProjectInfoResource } from '@cloudbeaver/core-projects';
-import { EAdminPermission, PermissionsService, SessionPermissionsResource } from '@cloudbeaver/core-root';
-import { ConnectionFormService, getConnectionFormOptionsPart } from '@cloudbeaver/plugin-connections';
+import type { AdministrationScreenService } from '@cloudbeaver/core-administration';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import { isGlobalProject, type ProjectInfoResource } from '@cloudbeaver/core-projects';
+import { EAdminPermission, type PermissionsService, type SessionPermissionsResource } from '@cloudbeaver/core-root';
+import { type ConnectionFormService, getConnectionFormOptionsPart } from '@cloudbeaver/plugin-connections';
 import { getConnectionFormAccessPart } from './getConnectionFormAccessPart.js';
 import { getCachedDataResourceLoaderState, getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 
 const ConnectionAccessTable = importLazyComponent(() => import('./ConnectionAccessTable.js').then(m => m.ConnectionAccessTable));
 
-@injectable(() => [ConnectionFormService, AdministrationScreenService, SessionPermissionsResource, PermissionsService, ProjectInfoResource])
 export class ConnectionFormAccessTabBootstrap extends Bootstrap {
   private readonly key: string;
 

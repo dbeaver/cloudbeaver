@@ -30,6 +30,7 @@
     "@cloudbeaver/core-utils": "workspace:*",
     "@cloudbeaver/plugin-data-viewer": "workspace:*",
     "@dbeaver/ui-kit": "workspace:^",
+    "effect": "^4.2.0",
     "mobx": "^6",
     "mobx-react-lite": "^4",
     "react": "^19",

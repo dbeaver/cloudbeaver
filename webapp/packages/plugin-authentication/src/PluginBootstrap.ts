@@ -5,15 +5,14 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { UserInfoResource } from '@cloudbeaver/core-authentication';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { ServerConfigResource } from '@cloudbeaver/core-root';
-import { MenuBaseItem, menuExtractItems, MenuService } from '@cloudbeaver/core-view';
+import type { UserInfoResource } from '@cloudbeaver/core-authentication';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import type { ServerConfigResource } from '@cloudbeaver/core-root';
+import { MenuBaseItem, menuExtractItems, type MenuService } from '@cloudbeaver/core-view';
 import { TOP_NAV_BAR_SETTINGS_MENU } from '@cloudbeaver/plugin-settings-menu';
 
-import { AuthenticationService } from './AuthenticationService.js';
+import type { AuthenticationService } from './AuthenticationService.js';
 
-@injectable(() => [ServerConfigResource, AuthenticationService, UserInfoResource, MenuService])
 export class PluginBootstrap extends Bootstrap {
   constructor(
     private readonly serverConfigResource: ServerConfigResource,

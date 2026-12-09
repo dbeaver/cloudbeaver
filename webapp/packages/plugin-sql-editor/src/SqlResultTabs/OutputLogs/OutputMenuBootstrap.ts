@@ -5,24 +5,25 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { ActionService, KeyBindingService, MenuCheckboxItem, MenuService } from '@cloudbeaver/core-view';
+import { Context, Effect, Layer } from 'effect';
+
+import { Bootstrap } from '@cloudbeaver/core-di';
+import { Actions, type ActionService, type KeyBindingService, KeyBindings, MenuCheckboxItem, Menus, type MenuService } from '@cloudbeaver/core-view';
 
 import { ACTION_SQL_EDITOR_SHOW_OUTPUT } from '../../actions/ACTION_SQL_EDITOR_SHOW_OUTPUT.js';
 import { KEY_BINDING_SQL_EDITOR_SHOW_OUTPUT } from '../../actions/bindings/KEY_BINDING_SQL_EDITOR_SHOW_OUTPUT.js';
 import { DATA_CONTEXT_SQL_EDITOR_STATE } from '../../DATA_CONTEXT_SQL_EDITOR_STATE.js';
 import { ESqlDataSourceFeatures } from '../../SqlDataSource/ESqlDataSourceFeatures.js';
-import { SqlDataSourceService } from '../../SqlDataSource/SqlDataSourceService.js';
+import { SqlDataSources, type SqlDataSourceService } from '../../SqlDataSource/SqlDataSourceService.js';
 import { OUTPUT_LOG_TYPES } from './IOutputLogTypes.js';
 import { OUTPUT_LOGS_FILTER_MENU } from './OUTPUT_LOGS_FILTER_MENU.js';
 import { OUTPUT_LOGS_MENU } from './OUTPUT_LOGS_MENU.js';
 import { OUTPUT_LOGS_SETTINGS_MENU } from './OUTPUT_LOGS_SETTINGS_MENU.js';
-import { OutputLogsService } from './OutputLogsService.js';
+import { type OutputLogsService, SqlOutputLogControls } from './OutputLogsService.js';
 import { ACTION_SQL_EDITOR_CLEAR_OUTPUT_LOGS } from './ACTION_SQL_EDITOR_CLEAR_OUTPUT_LOGS.js';
 import { DATA_CONTEXT_SQL_EDITOR_DATA } from '../../SqlEditor/DATA_CONTEXT_SQL_EDITOR_DATA.js';
 import { SQL_EDITOR_ACTIONS_MENU } from '../../SqlEditor/SQL_EDITOR_ACTIONS_MENU.js';
 
-@injectable(() => [ActionService, MenuService, OutputLogsService, SqlDataSourceService, KeyBindingService])
 export class OutputMenuBootstrap extends Bootstrap {
   constructor(
     private readonly actionService: ActionService,
@@ -165,4 +166,21 @@ export class OutputMenuBootstrap extends Bootstrap {
       },
     });
   }
+}
+
+export class SqlOutputMenuStartup extends Context.Service<SqlOutputMenuStartup, Effect.Effect<OutputMenuBootstrap>>()(
+  '@cloudbeaver/plugin-sql-editor/SqlOutputMenuStartup',
+) {
+  static readonly layer = Layer.effect(
+    SqlOutputMenuStartup,
+    Effect.gen(function* makeSqlOutputMenuStartup() {
+      const actions = yield* Actions;
+      const menus = yield* Menus;
+      const logs = yield* SqlOutputLogControls;
+      const dataSources = yield* SqlDataSources;
+      const bindings = yield* KeyBindings;
+
+      return yield* Effect.cached(Effect.map(logs.service, service => new OutputMenuBootstrap(actions, menus, service, dataSources, bindings)));
+    }),
+  );
 }

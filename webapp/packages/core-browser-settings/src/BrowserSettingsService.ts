@@ -5,8 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
-import { SettingsManagerService, SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
+import { Context, Effect, Layer } from 'effect';
+
+import { SettingsCatalog, type SettingsManagerService, type SettingsProvider, SettingsProviders, type SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema, schemaExtra } from '@cloudbeaver/core-utils';
 
 const settingsSchema = schema.object({
@@ -16,7 +17,6 @@ const settingsSchema = schema.object({
 export type BrowserSettingsSchema = typeof settingsSchema;
 export type CookiesSettings = schema.infer<BrowserSettingsSchema>;
 
-@injectable(() => [SettingsProviderService, SettingsManagerService])
 export class BrowserSettingsService {
   get disabled(): boolean {
     return this.settings.getValue('core.browser.cookies.disabled');
@@ -41,4 +41,18 @@ export class BrowserSettingsService {
       // },
     ]);
   }
+}
+
+export class BrowserPreferences extends Context.Service<BrowserPreferences, Effect.Effect<BrowserSettingsService>>()(
+  '@cloudbeaver/core-browser-settings/BrowserPreferences',
+) {
+  static readonly layer = Layer.effect(
+    BrowserPreferences,
+    Effect.gen(function* makeBrowserPreferences() {
+      const settings = yield* SettingsProviders;
+      const catalog = yield* SettingsCatalog;
+
+      return yield* Effect.cached(Effect.sync(() => new BrowserSettingsService(settings, catalog)));
+    }),
+  );
 }

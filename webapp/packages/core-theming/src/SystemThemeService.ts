@@ -6,16 +6,15 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { makeObservable, observable } from 'mobx';
-import { ThemeService, type ITheme } from './ThemeService.js';
-import { ROOT_SETTINGS_LAYER, SettingsResolverService } from '@cloudbeaver/core-settings';
+import type { ThemeService, ITheme } from './ThemeService.js';
+import { ROOT_SETTINGS_LAYER, type SettingsResolverService } from '@cloudbeaver/core-settings';
 import { SyncExecutor } from '@cloudbeaver/core-executor';
 import type { IThemeSettingsKey } from './ThemeSettingsService.js';
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
-@injectable(() => [ThemeService, SettingsResolverService])
 export class SystemThemeService extends Bootstrap {
   private dynamicTheme: ITheme | null;
   private readonly mediaQueryList: MediaQueryList;
@@ -82,7 +81,7 @@ export class SystemThemeService extends Bootstrap {
     });
   }
 
-  override dispose(): void {
+  releaseListeners(): void {
     this.unsubscribeSystemThemeChange();
   }
 

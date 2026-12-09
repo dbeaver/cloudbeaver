@@ -5,52 +5,76 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { Context, Effect, Layer } from 'effect';
+
 import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
-import { CachedDataResource, CachedResource } from '@cloudbeaver/core-resource';
-import { GraphQLService } from '@cloudbeaver/core-sdk';
+import { CachedDataResource, type CachedResource } from '@cloudbeaver/core-resource';
+import { type GraphQLService, GraphQLTransport } from '@cloudbeaver/core-sdk';
 
-import { DataSynchronizationService } from './DataSynchronization/DataSynchronizationService.js';
-import { SessionDataResource } from './SessionDataResource.js';
-import { ServerEventId } from './SessionEventSource.js';
-import { type ISessionPermissionEvent, SessionPermissionEventHandler } from './SessionPermissionEventHandler.js';
-import { SessionResource } from './SessionResource.js';
+import { DataSynchronization, type DataSynchronizationService } from './DataSynchronization/DataSynchronizationService.js';
+import { SessionData, type SessionDataResource } from './SessionDataResource.js';
+import { SessionEvents } from './SessionEventSource.js';
+import { SessionPermissionEventHandler } from './SessionPermissionEventHandler.js';
+import { type SessionResource, SessionStateResource } from './SessionResource.js';
 
-@injectable(() => [GraphQLService, DataSynchronizationService, SessionDataResource, SessionResource, SessionPermissionEventHandler])
+const PERMISSIONS_SYNC_LABEL = 'permissions';
+const PERMISSIONS_SYNC_MESSAGE = 'app_root_event_permissions_changed_message';
+
 export class SessionPermissionsResource extends CachedDataResource<Set<string>> {
+  readonly releaseListeners: () => void;
   constructor(
     private readonly graphQLService: GraphQLService,
-    private readonly dataSynchronizationService: DataSynchronizationService,
-    sessionDataResource: SessionDataResource,
-    sessionResource: SessionResource,
-    sessionPermissionEventHandler: SessionPermissionEventHandler,
+    ...dependencies:
+      | [sessionData: SessionDataResource]
+      | [
+          synchronization: DataSynchronizationService,
+          sessionData: SessionDataResource,
+          session: SessionResource,
+          events: SessionPermissionEventHandler,
+        ]
   ) {
     super(() => new Set());
 
-    this.sync(
-      sessionDataResource,
+    const sessionData = dependencies.length === 1 ? dependencies[0] : dependencies[1];
+
+    const stopSync = this.sync(
+      sessionData,
       () => {},
       () => {},
     );
 
-    sessionPermissionEventHandler.onEvent<ISessionPermissionEvent>(
-      ServerEventId.CbSubjectPermissionsUpdated,
-      () => {
-        this.dataSynchronizationService.requestSynchronization('permissions', 'app_root_event_permissions_changed_message').then(state => {
-          if (state) {
-            sessionResource.markOutdated();
+    let unsubscribe: (() => void) | undefined;
+    if (dependencies.length === 4) {
+      // Compatibility for direct construction; the application uses the scoped layer below.
+      const [synchronization, , session, events] = dependencies;
+
+      unsubscribe = events.onPermissionsUpdated(session, () => {
+        synchronization.requestSynchronization(PERMISSIONS_SYNC_LABEL, PERMISSIONS_SYNC_MESSAGE).then(accepted => {
+          if (accepted) {
+            session.markOutdated();
           }
         });
-      },
-      undefined,
-      sessionResource,
-    );
+      });
+    }
+    this.releaseListeners = () => {
+      unsubscribe?.();
+      stopSync();
+    };
   }
 
   require(resource: CachedResource<any, any, any, any, any>, ...permissions: string[]): this {
-    resource.preloadResource(this, () => undefined).before(ExecutorInterrupter.interrupter(() => !this.has(...permissions)));
-
+    this.subscribeRequirement(resource, ...permissions);
     return this;
+  }
+
+  subscribeRequirement(resource: CachedResource<any, any, any, any, any>, ...permissions: string[]): () => void {
+    const stopPreload = resource.subscribePreload(this, () => undefined);
+    const stopGuard = resource.subscribeBeforeLoad(ExecutorInterrupter.interrupter(() => !this.has(...permissions)));
+
+    return () => {
+      stopGuard();
+      stopPreload();
+    };
   }
 
   has(...permissions: string[]): boolean {
@@ -73,4 +97,46 @@ export class SessionPermissionsResource extends CachedDataResource<Set<string>> 
 
     return this.data;
   }
+}
+
+export class SessionPermissions extends Context.Service<SessionPermissions, SessionPermissionsResource>()(
+  '@cloudbeaver/core-root/SessionPermissions',
+) {
+  static readonly layer = Layer.effect(
+    SessionPermissions,
+    Effect.gen(function* makeSessionPermissions() {
+      const graphQL = yield* GraphQLTransport;
+      const session = yield* SessionStateResource;
+      const sessionData = yield* SessionData;
+      const source = yield* SessionEvents;
+      const synchronization = yield* DataSynchronization;
+      const scope = yield* Effect.scope;
+      const resource = yield* Effect.acquireRelease(
+        Effect.sync(() => new SessionPermissionsResource(graphQL, sessionData)),
+        resource => Effect.sync(resource.releaseListeners),
+      );
+      const handler = yield* Effect.acquireRelease(
+        Effect.sync(() => new SessionPermissionEventHandler(source)),
+        handler => Effect.sync(() => source.onInit.removeNext(handler.onInit)),
+      );
+
+      const synchronizePermissions = Effect.gen(function* synchronizePermissions() {
+        const message = yield* synchronization.request(PERMISSIONS_SYNC_LABEL, PERMISSIONS_SYNC_MESSAGE);
+        const accepted = yield* Effect.promise(() => message.resolver);
+
+        if (accepted) {
+          yield* Effect.sync(() => session.markOutdated());
+        }
+      });
+
+      const synchronizeInScope = Effect.forkIn(synchronizePermissions, scope, { startImmediately: true });
+
+      yield* Effect.acquireRelease(
+        Effect.sync(() => handler.onPermissionsUpdated(session, () => Effect.runSync(synchronizeInScope))),
+        unsubscribe => Effect.sync(unsubscribe),
+      );
+
+      return resource;
+    }),
+  );
 }

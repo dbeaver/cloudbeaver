@@ -22,6 +22,7 @@
   },
   "dependencies": {
     "@cloudbeaver/core-di": "workspace:*",
+    "effect": "^4.2.0",
     "tslib": "^2"
   },
   "devDependencies": {

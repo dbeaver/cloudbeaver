@@ -10,18 +10,17 @@ import { action, computed, makeObservable } from 'mobx';
 import { isArraysEqual } from '@cloudbeaver/core-utils';
 import { isDefined } from '@dbeaver/js-helpers';
 import { DatabaseDataAction } from '../../DatabaseDataAction.js';
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
+import type { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import type { IGridColumnKey, IGridDataKey, IGridRowKey } from './IGridDataKey.js';
-import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
+import type { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 import { compareGridRowKeys } from './compareGridRowKeys.js';
 import { GridDataResultAction } from './GridDataResultAction.js';
 import { GridEditAction } from './GridEditAction.js';
 import { GridDataKeysUtils } from './GridDataKeysUtils.js';
 import type { ResultDataFormat } from '@cloudbeaver/core-sdk';
-import { injectable } from '@cloudbeaver/core-di';
 import type { IDatabaseDataViewAction } from '../IDatabaseDataViewAction.js';
-import { IDatabaseDataResultAction } from '../IDatabaseDataResultAction.js';
-import { IDatabaseDataEditAction } from '../IDatabaseDataEditAction.js';
+import type { IDatabaseDataResultAction } from '../IDatabaseDataResultAction.js';
+import type { IDatabaseDataEditAction } from '../IDatabaseDataEditAction.js';
 import type { IDatabaseValueHolder } from '../IDatabaseValueHolder.js';
 
 const PINNED_COLUMNS_KEY = 'pinnedColumns';
@@ -52,7 +51,6 @@ function refKey(ref: IColumnRef): string {
   return `${ref.name}\0${ref.position}`;
 }
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, IDatabaseDataResultAction, IDatabaseDataEditAction])
 export class GridViewAction<
   TColumn = unknown,
   TRow = unknown,

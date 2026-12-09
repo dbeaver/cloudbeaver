@@ -5,13 +5,12 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 
-import { HolidaysService } from '../HolidaysService.js';
+import type { HolidaysService } from '../HolidaysService.js';
 import type { IHoliday } from '../IHoliday.js';
 import { Christmas } from './Christmas.js';
 
-@injectable(() => [HolidaysService])
 export class ChristmasService extends Bootstrap implements IHoliday {
   private readonly christmas: Christmas;
   public name = 'Merry Christmas';

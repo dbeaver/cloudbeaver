@@ -12,23 +12,23 @@ import {
   CONNECTION_INFO_PARAM_SCHEMA,
   ConnectionInfoActiveProjectKey,
   ConnectionInfoProjectKey,
-  ConnectionInfoResource,
+  type ConnectionInfoResource,
   createConnectionParam,
   type IConnectionInfoParams,
   isConnectionInfoParamEqual,
   parseConnectionKey,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
+import type { ProjectsService } from '@cloudbeaver/core-projects';
 import { CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { schemaValidationError } from '@cloudbeaver/core-utils';
-import { GraphQLService, type DatabaseConnectionNavigatorViewSettingsFragment } from '@cloudbeaver/core-sdk';
-import { ProjectsService } from '@cloudbeaver/core-projects';
 import { DEFAULT_NAVIGATOR_VIEW_SETTINGS, type NavigatorViewSettings } from '@cloudbeaver/core-root';
+import type { DatabaseConnectionNavigatorViewSettingsFragment, GraphQLService } from '@cloudbeaver/core-sdk';
+import { schemaValidationError } from '@cloudbeaver/core-utils';
 
 type NavigatorViewSettingsInfo = DatabaseConnectionNavigatorViewSettingsFragment;
 
-@injectable(() => [GraphQLService, ConnectionInfoResource, ProjectsService])
 export class ConnectionViewResource extends CachedMapResource<IConnectionInfoParams, NavigatorViewSettingsInfo> {
+  private readonly onConnectionDeleted = this.delete.bind(this);
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly connectionInfoResource: ConnectionInfoResource,
@@ -42,8 +42,15 @@ export class ConnectionViewResource extends CachedMapResource<IConnectionInfoPar
       resourceKeyList(this.keys.filter(key => projectsService.activeProjects.some(({ id }) => id === key.projectId))),
     );
 
-    this.sync(this.connectionInfoResource);
-    this.connectionInfoResource.onItemDelete.addHandler(this.delete.bind(this));
+    this.stopSync = this.sync(this.connectionInfoResource);
+    this.connectionInfoResource.onItemDelete.addHandler(this.onConnectionDeleted);
+  }
+
+  private readonly stopSync: () => void;
+
+  releaseListeners(): void {
+    this.connectionInfoResource.onItemDelete.removeHandler(this.onConnectionDeleted);
+    this.stopSync();
   }
 
   async changeConnectionView(key: IConnectionInfoParams, settings: NavigatorViewSettings): Promise<NavigatorViewSettingsInfo> {

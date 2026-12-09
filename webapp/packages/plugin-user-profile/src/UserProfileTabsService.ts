@@ -7,33 +7,36 @@
  */
 import { action, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type IExecutor } from '@cloudbeaver/core-executor';
 import { TabsContainer } from '@cloudbeaver/core-ui';
 
-import { UserProfileOptionsPanelService } from './UserProfileOptionsPanelService.js';
+import type { UserProfileOptionsPanelService } from './UserProfileOptionsPanelService.js';
 
-@injectable(() => [UserProfileOptionsPanelService])
 export class UserProfileTabsService {
   selectedTabId: string | null;
   readonly tabContainer: TabsContainer;
   readonly onBeforeTabChange: IExecutor<string>;
+  private readonly onPanelClosed: Parameters<UserProfileOptionsPanelService['onClose']['addHandler']>[0] = data => {
+    if (data === 'after') {
+      this.selectedTabId = null;
+    }
+  };
 
   constructor(private readonly userProfileOptionsPanelService: UserProfileOptionsPanelService) {
     this.selectedTabId = null;
     this.tabContainer = new TabsContainer('User Profile');
     this.onBeforeTabChange = new Executor();
 
-    this.userProfileOptionsPanelService.onClose.addHandler(data => {
-      if (data === 'after') {
-        this.selectedTabId = null;
-      }
-    });
+    this.userProfileOptionsPanelService.onClose.addHandler(this.onPanelClosed);
 
     makeObservable(this, {
       selectedTabId: observable.ref,
       open: action,
     });
+  }
+
+  releaseListeners(): void {
+    this.userProfileOptionsPanelService.onClose.removeHandler(this.onPanelClosed);
   }
 
   async open(tabId?: string): Promise<boolean> {

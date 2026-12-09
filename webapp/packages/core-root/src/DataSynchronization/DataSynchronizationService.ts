@@ -1,19 +1,18 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import { makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 
 import type { ISynchronizationMessage, ISynchronizationMessageResolveCallback } from './ISynchronizationMessage.js';
 import { SynchronizationMessage } from './SynchronizationMessage.js';
 
-@injectable()
 export class DataSynchronizationService {
   readonly queue: Map<string, ISynchronizationMessage>;
   readonly onSynchronizationRequest: ISyncExecutor;
@@ -46,7 +45,7 @@ export class DataSynchronizationService {
     return synchronizationMessage;
   }
 
-  resolve(id: string, state: boolean) {
+  resolve(id: string, state: boolean): void {
     const synchronizationMessage = this.queue.get(id);
 
     if (synchronizationMessage) {
@@ -55,7 +54,7 @@ export class DataSynchronizationService {
     }
   }
 
-  resolveAll(state: boolean) {
+  resolveAll(state: boolean): void {
     const messages = Array.from(this.queue.values());
 
     for (const message of messages) {
@@ -63,4 +62,27 @@ export class DataSynchronizationService {
       message.resolve(state);
     }
   }
+}
+
+export class DataSynchronization extends Context.Service<
+  DataSynchronization,
+  {
+    readonly legacy: DataSynchronizationService;
+    readonly request: (label: string, message: string) => Effect.Effect<ISynchronizationMessage>;
+  }
+>()('@cloudbeaver/core-root/DataSynchronization') {
+  static readonly layer = Layer.effect(
+    DataSynchronization,
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const legacy = new DataSynchronizationService();
+
+        return DataSynchronization.of({
+          legacy,
+          request: (label, message) => Effect.sync(() => legacy.requestSynchronization(label, message)),
+        });
+      }),
+      ({ legacy }) => Effect.sync(() => legacy.resolveAll(false)),
+    ),
+  );
 }

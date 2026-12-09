@@ -5,17 +5,17 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { AdministrationItemService, AdministrationItemType, ConfigurationWizardService } from '@cloudbeaver/core-administration';
+import { type AdministrationItemService, AdministrationItemType, type ConfigurationWizardService } from '@cloudbeaver/core-administration';
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { SessionDataResource } from '@cloudbeaver/core-root';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import { type CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import type { SessionDataResource } from '@cloudbeaver/core-root';
 import { formValidationContext } from '@cloudbeaver/core-ui';
 import { getFirstException } from '@cloudbeaver/core-utils';
 
 import { ADMINISTRATION_SERVER_CONFIGURATION_ITEM } from './ServerConfiguration/ADMINISTRATION_SERVER_CONFIGURATION_ITEM.js';
-import { ServerConfigurationFormStateManager } from './ServerConfiguration/ServerConfigurationFormStateManager.js';
-import { ServerConfigurationService } from './ServerConfiguration/ServerConfigurationService.js';
+import type { ServerConfigurationFormStateManager } from './ServerConfiguration/ServerConfigurationFormStateManager.js';
+import type { ServerConfigurationService } from './ServerConfiguration/ServerConfigurationService.js';
 
 const FinishPage = importLazyComponent(() => import('./Finish/FinishPage.js').then(m => m.FinishPage));
 const FinishPageDrawerItem = importLazyComponent(() => import('./Finish/FinishPageDrawerItem.js').then(m => m.FinishPageDrawerItem));
@@ -32,14 +32,6 @@ const WelcomePage = importLazyComponent(() => import('./Welcome/WelcomePage.js')
 
 export const WELCOME_WIZARD_PAGE_NAME = 'welcome';
 
-@injectable(() => [
-  AdministrationItemService,
-  ConfigurationWizardService,
-  ServerConfigurationFormStateManager,
-  CommonDialogService,
-  ServerConfigurationService,
-  SessionDataResource,
-])
 export class ConfigurationWizardPagesBootstrapService extends Bootstrap {
   constructor(
     private readonly administrationItemService: AdministrationItemService,

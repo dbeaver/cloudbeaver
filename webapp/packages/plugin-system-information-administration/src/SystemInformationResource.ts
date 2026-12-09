@@ -1,24 +1,28 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedDataResource } from '@cloudbeaver/core-resource';
-import { GraphQLService, type IObjectPropertyInfo } from '@cloudbeaver/core-sdk';
-import { SessionPermissionsResource, EAdminPermission } from '@cloudbeaver/core-root';
+import { EAdminPermission, type SessionPermissionsResource } from '@cloudbeaver/core-root';
+import type { GraphQLService, IObjectPropertyInfo } from '@cloudbeaver/core-sdk';
 
-@injectable(() => [GraphQLService, SessionPermissionsResource])
 export class SystemInformationResource extends CachedDataResource<IObjectPropertyInfo[]> {
+  readonly releaseListeners: () => void;
   constructor(
     private readonly graphQLService: GraphQLService,
-    private readonly sessionPermissionsResource: SessionPermissionsResource,
+    sessionPermissionsResource: SessionPermissionsResource,
   ) {
     super(() => []);
-    this.sessionPermissionsResource.require(this, EAdminPermission.admin).outdateResource(this);
+    const stopRequirement = sessionPermissionsResource.subscribeRequirement(this, EAdminPermission.admin);
+    const stopOutdate = sessionPermissionsResource.subscribeOutdate(this);
+    this.releaseListeners = () => {
+      stopOutdate();
+      stopRequirement();
+    };
   }
 
   protected async loader(): Promise<IObjectPropertyInfo[]> {

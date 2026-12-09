@@ -5,40 +5,63 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer, Scope } from 'effect';
+
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { ConnectionInfoResource, ConnectionsManagerService, type IConnectionExecutorData } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { ConnectionInfo, type ConnectionInfoResource, ConnectionManagement, type ConnectionsManagerService, type IConnectionExecutorData } from '@cloudbeaver/core-connections';
+import { Notifications, type NotificationService } from '@cloudbeaver/core-events';
 import { ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
-import { type INodeNavigationData, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
+import { type INodeNavigationData, NavNodeManagement, type NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
 import { resourceKeyList } from '@cloudbeaver/core-resource';
-import { type ITab, NavigationTabsService } from '@cloudbeaver/plugin-navigation-tabs';
+import { type ITab, NavigationTabRegistry, type NavigationTabsService } from '@cloudbeaver/plugin-navigation-tabs';
 import {
-  DBObjectPageService,
+  DatabaseObjectPages,
+  type DBObjectPageService,
   type IObjectViewerTabState,
   isObjectViewerTab,
-  ObjectPage,
-  ObjectViewerTabService,
+  type ObjectPage,
+  ObjectViewerTabs,
+  type ObjectViewerTabService,
 } from '@cloudbeaver/plugin-object-viewer';
 
 import type { IDataViewerPageState } from './IDataViewerPageState.js';
-import { TableViewerStorageService } from './TableViewer/TableViewerStorageService.js';
+import { TableViewerStorage, type TableViewerStorageService } from './TableViewer/TableViewerStorageService.js';
 
 const DataViewerTab = importLazyComponent(() => import('./DataViewerPage/DataViewerTab.js').then(module => module.DataViewerTab));
 const DataViewerPanel = importLazyComponent(() => import('./DataViewerPage/DataViewerPanel.js').then(module => module.DataViewerPanel));
 
-@injectable(() => [
-  NavNodeManagerService,
-  ObjectViewerTabService,
-  DBObjectPageService,
-  NotificationService,
-  ConnectionsManagerService,
-  NavigationTabsService,
-  ConnectionInfoResource,
-  TableViewerStorageService,
-])
 export class DataViewerTabService {
+  static readonly acquire = Effect.gen(function* acquireDataViewerTabs() {
+    const navigation = yield* NavNodeManagement;
+    const objects = yield* ObjectViewerTabs;
+    const pages = yield* DatabaseObjectPages;
+    const notifications = yield* Notifications;
+    const management = yield* ConnectionManagement;
+    const navigationTabs = yield* NavigationTabRegistry;
+    const connectionInfo = yield* ConnectionInfo;
+    const storage = yield* TableViewerStorage;
+    const scope = yield* Effect.scope;
+
+    return yield* Effect.cached(
+      Effect.acquireRelease(
+        Effect.gen(function* makeDataViewerTabService() {
+          const manager = yield* navigation;
+          const objectTabs = yield* objects;
+          const notificationService = yield* notifications.service;
+          const connectionManager = yield* management.service;
+          const tabs = yield* navigationTabs;
+          const connections = yield* connectionInfo.resource;
+
+          return new DataViewerTabService(manager, objectTabs, pages, notificationService, connectionManager, tabs, connections, storage);
+        }),
+        tabs => Effect.sync(() => tabs.releaseListeners()),
+      ).pipe(Scope.provide(scope)),
+    );
+  });
+
   readonly page: ObjectPage<IDataViewerPageState>;
+  private readonly onDisconnect = this.disconnectHandler.bind(this);
+  private readonly onNavigate = this.navigationHandler.bind(this);
 
   constructor(
     private readonly navNodeManagerService: NavNodeManagerService,
@@ -64,11 +87,16 @@ export class DataViewerTabService {
   }
 
   register() {
-    this.connectionsManagerService.onDisconnect.addHandler(this.disconnectHandler.bind(this));
+    this.connectionsManagerService.onDisconnect.addHandler(this.onDisconnect);
   }
 
   registerTabHandler(): void {
-    this.navNodeManagerService.navigator.addHandler(this.navigationHandler.bind(this));
+    this.navNodeManagerService.navigator.addHandler(this.onNavigate);
+  }
+
+  private releaseListeners(): void {
+    this.navNodeManagerService.navigator.removeHandler(this.onNavigate);
+    this.connectionsManagerService.onDisconnect.removeHandler(this.onDisconnect);
   }
 
   private async disconnectHandler(data: IConnectionExecutorData, contexts: IExecutionContextProvider<IConnectionExecutorData>) {
@@ -154,4 +182,8 @@ export class DataViewerTabService {
       }
     }
   }
+}
+
+export class DataViewerTabs extends Context.Service<DataViewerTabs, Effect.Effect<DataViewerTabService>>()('@cloudbeaver/plugin-data-viewer/DataViewerTabs') {
+  static readonly layer = Layer.effect(DataViewerTabs, DataViewerTabService.acquire);
 }

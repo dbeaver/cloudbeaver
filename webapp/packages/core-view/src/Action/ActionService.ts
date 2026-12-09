@@ -5,8 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
+
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { injectable } from '@cloudbeaver/core-di';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 
 import { DATA_CONTEXT_MENU } from '../Menu/DATA_CONTEXT_MENU.js';
@@ -14,9 +15,8 @@ import { ActionItem } from './ActionItem.js';
 import type { IAction } from './IAction.js';
 import type { IActionHandler, IActionHandlerOptions } from './IActionHandler.js';
 import type { IActionItem } from './IActionItem.js';
-import { KeyBindingService } from './KeyBinding/KeyBindingService.js';
+import { type KeyBindingService, KeyBindings } from './KeyBinding/KeyBindingService.js';
 
-@injectable(() => [KeyBindingService])
 export class ActionService {
   private readonly handlers: Map<string, IActionHandler>;
 
@@ -84,4 +84,8 @@ export class ActionService {
 
     return null;
   }
+}
+
+export class Actions extends Context.Service<Actions, ActionService>()('@cloudbeaver/core-view/Actions') {
+  static readonly layer = Layer.effect(Actions, Effect.map(KeyBindings, bindings => new ActionService(bindings)));
 }

@@ -5,13 +5,13 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
-import { StorageService } from '@cloudbeaver/core-storage';
+import { Context, Effect, Layer } from 'effect';
+
+import { AppStorage, type StorageService } from '@cloudbeaver/core-storage';
 
 import type { IUserDataStorage } from './IUserDataStorage.js';
 import { UserDataStore } from './UserDataStore.js';
 
-@injectable(() => [StorageService])
 export class LocalUserDataStorage implements IUserDataStorage {
   constructor(private readonly storageService: StorageService) {}
 
@@ -25,4 +25,18 @@ export class LocalUserDataStorage implements IUserDataStorage {
 
     return store;
   }
+}
+
+export class LocalUserStorage extends Context.Service<LocalUserStorage, { readonly service: Effect.Effect<LocalUserDataStorage> }>()(
+  '@cloudbeaver/core-authentication/LocalUserStorage',
+) {
+  static readonly layer = Layer.effect(
+    LocalUserStorage,
+    Effect.gen(function* makeLocalUserStorage() {
+      const storage = yield* AppStorage;
+      const service = yield* Effect.cached(Effect.map(storage.service, service => new LocalUserDataStorage(service)));
+
+      return LocalUserStorage.of({ service });
+    }),
+  );
 }

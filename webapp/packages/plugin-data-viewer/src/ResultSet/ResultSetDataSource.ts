@@ -8,12 +8,11 @@
 import { autorun, type IReactionDisposer, makeObservable, observable } from 'mobx';
 
 import type { IConnectionExecutionContext, IConnectionExecutionContextInfo } from '@cloudbeaver/core-connections';
-import type { IServiceProvider } from '@cloudbeaver/core-di';
 import type { ITask } from '@cloudbeaver/core-executor';
 import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
 import type { GraphQLService, SqlRowIdentifier, SqlRowIdentifierState } from '@cloudbeaver/core-sdk';
 
-import { DatabaseDataSource } from '../DatabaseDataModel/DatabaseDataSource.js';
+import { DatabaseDataSource, type DatabaseDataSourceDependencies } from '../DatabaseDataModel/DatabaseDataSource.js';
 import { type IDatabaseDataOptions } from '../DatabaseDataModel/IDatabaseDataOptions.js';
 import type { IDatabaseResultSet } from '../DatabaseDataModel/IDatabaseResultSet.js';
 import {
@@ -56,11 +55,11 @@ export abstract class ResultSetDataSource<TOptions extends IDatabaseDataOptions 
   private readonly persistConstraintsDisposer: IReactionDisposer;
 
   constructor(
-    override readonly serviceProvider: IServiceProvider,
+    dependencies: DatabaseDataSourceDependencies,
     protected graphQLService: GraphQLService,
     protected asyncTaskInfoService: AsyncTaskInfoService,
   ) {
-    super(serviceProvider);
+    super(dependencies);
     this.totalCountRequestTask = null;
     this.executionContext = null;
     this.keepExecutionContextOnDispose = false;

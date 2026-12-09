@@ -1,18 +1,19 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { UserDataService } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
+import { Context, Effect, Layer } from 'effect';
+
+import { UserDataRegistry, type UserDataService } from '@cloudbeaver/core-authentication';
 
 import type { ISqlEditorTabState } from '../../ISqlEditorTabState.js';
-import { SqlDataSourceService } from '../../SqlDataSource/SqlDataSourceService.js';
+import { SqlDataSources, type SqlDataSourceService } from '../../SqlDataSource/SqlDataSourceService.js';
 import { OUTPUT_LOG_TYPES } from './IOutputLogTypes.js';
 import { OUTPUT_LOGS_TAB_ID } from './OUTPUT_LOGS_TAB_ID.js';
-import { type IOutputLog, OutputLogsResource } from './OutputLogsResource.js';
+import { type IOutputLog, type OutputLogsResource, SqlOutputLogs } from './OutputLogsResource.js';
 
 const OUTPUT_LOGS_KEY = 'output_logs';
 
@@ -20,7 +21,6 @@ interface ISettings {
   wrapMode: boolean;
 }
 
-@injectable(() => [SqlDataSourceService, UserDataService, OutputLogsResource])
 export class OutputLogsService {
   get settings(): ISettings {
     return this.userDataService.getUserData(OUTPUT_LOGS_KEY, getOutputLogsDefaultSettings);
@@ -81,6 +81,29 @@ export class OutputLogsService {
 
     this.outputLogsResource.deleteLogsByContextId(contextId);
   }
+}
+
+export class SqlOutputLogControls extends Context.Service<SqlOutputLogControls, { readonly service: Effect.Effect<OutputLogsService> }>()(
+  '@cloudbeaver/plugin-sql-editor/SqlOutputLogControls',
+) {
+  static readonly layer = Layer.effect(
+    SqlOutputLogControls,
+    Effect.gen(function* makeSqlOutputLogControls() {
+      const dataSources = yield* SqlDataSources;
+      const registry = yield* UserDataRegistry;
+      const logs = yield* SqlOutputLogs;
+      const service = yield* Effect.cached(
+        Effect.gen(function* makeOutputLogsService() {
+          const userData = yield* registry.service;
+          const resource = yield* logs.resource;
+
+          return new OutputLogsService(dataSources, userData, resource);
+        }),
+      );
+
+      return SqlOutputLogControls.of({ service });
+    }),
+  );
 }
 
 function getOutputLogsDefaultSettings(): ISettings {

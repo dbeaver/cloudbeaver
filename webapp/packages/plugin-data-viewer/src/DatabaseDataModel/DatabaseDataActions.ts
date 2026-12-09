@@ -5,29 +5,30 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Effect, Exit, Scope } from 'effect';
 import { action, makeObservable, observable, untracked } from 'mobx';
 
+import type { AppEffectRuntime, SingleServiceType } from '@cloudbeaver/core-di';
 import type { ResultDataFormat } from '@cloudbeaver/core-sdk';
 
 import type { IDatabaseDataAction, IDatabaseDataActionClass } from './IDatabaseDataAction.js';
 import type { IDatabaseDataActions } from './IDatabaseDataActions.js';
-import { IDatabaseDataResult } from './IDatabaseDataResult.js';
-import { IDatabaseDataSource } from './IDatabaseDataSource.js';
-import { Disposable, injectable, IServiceProvider, withExternal, type IServiceScope, type SingleServiceType } from '@cloudbeaver/core-di';
+import type { IDatabaseDataResult } from './IDatabaseDataResult.js';
+import type { IDatabaseDataSource } from './IDatabaseDataSource.js';
+import type { ResultActionFactories } from './ResultActionFactory.js';
+import { ResultActionScope } from './ResultActionScopes.js';
 
-@injectable(() => [IDatabaseDataSource, IServiceProvider])
-export class DatabaseDataActions<TOptions, TResult extends IDatabaseDataResult>
-  extends Disposable
-  implements IDatabaseDataActions<TOptions, TResult>
-{
+export class DatabaseDataActions<TOptions, TResult extends IDatabaseDataResult> implements IDatabaseDataActions<TOptions, TResult> {
   readonly registeredActions: Map<SingleServiceType<unknown>, SingleServiceType<unknown>[]>;
-  private resultScopes: Map<string, IServiceScope>;
+  private readonly resultScopes: Map<string, ResultActionScope>;
+  private disposed = false;
 
   constructor(
     private readonly source: IDatabaseDataSource<TOptions, TResult>,
-    private readonly serviceProvider: IServiceProvider,
+    private readonly factories: ResultActionFactories['Service'],
+    private readonly runtime: Pick<AppEffectRuntime, 'runSync'>,
+    private readonly sourceScope: Scope.Closeable,
   ) {
-    super();
     this.registeredActions = new Map();
     this.resultScopes = new Map();
 
@@ -35,6 +36,18 @@ export class DatabaseDataActions<TOptions, TResult extends IDatabaseDataResult>
       updateResults: action,
       resultScopes: observable.shallow,
     });
+
+    runtime.runSync(
+      Scope.addFinalizer(
+        sourceScope,
+        Effect.sync(
+          action(() => {
+            this.disposed = true;
+            this.resultScopes.clear();
+          }),
+        ),
+      ),
+    );
   }
 
   registerAction<T>(service: SingleServiceType<any>, implementation: SingleServiceType<T>): this {
@@ -98,11 +111,25 @@ export class DatabaseDataActions<TOptions, TResult extends IDatabaseDataResult>
       throw new Error(`Result ${result.uniqueResultId} not found in the source`);
     }
 
+    const key = this.registeredActions.has(Action)
+      ? this.getConstructor(Action as SingleServiceType<IDatabaseDataAction<TOptions, TResult>>)
+      : Action;
+
+    const create = this.factories.get(key);
+
+    if (!create) {
+      throw new Error(`Action ${Action.name} not found for format ${this.source.dataFormat}`);
+    }
+
     const value = untracked(() =>
-      scope.serviceProvider.getService(
-        withExternal(Action)
-          .set(IDatabaseDataResult, result)
-          .set(IDatabaseDataSource, this.source as unknown),
+      this.runtime.runSync(
+        scope.getOrCreate(key, () =>
+          create({
+            source: this.source,
+            result,
+            getAction: action => this.get(result, action),
+          }),
+        ),
       ),
     );
 
@@ -110,32 +137,38 @@ export class DatabaseDataActions<TOptions, TResult extends IDatabaseDataResult>
       throw new Error(`Action ${Action.name} not found for format ${this.source.dataFormat}`);
     }
 
-    return value;
+    return value as T;
   }
 
   updateResults(results: TResult[]): this {
+    if (this.disposed) {
+      return this;
+    }
+
     const scopes = Array.from(this.resultScopes.entries()).filter(([key]) => !results.find(result => result.uniqueResultId === key));
 
     for (const [key, scope] of scopes) {
-      scope[Symbol.dispose]?.();
       this.resultScopes.delete(key);
+      Effect.runSync(scope.close());
     }
 
     for (const result of results) {
       if (!this.resultScopes.has(result.uniqueResultId)) {
-        this.resultScopes.set(result.uniqueResultId, this.serviceProvider.createScope());
+        this.resultScopes.set(result.uniqueResultId, this.runtime.runSync(ResultActionScope.open(this.sourceScope)));
       }
     }
 
     return this;
   }
 
-  protected override dispose(): Promise<void> | void {
-    for (const scope of this.resultScopes.values()) {
-      scope[Symbol.dispose]?.();
+  async dispose(): Promise<void> {
+    if (this.disposed) {
+      return;
     }
 
-    this.resultScopes.clear();
+    this.disposed = true;
+    // Closing a scope does not require the runtime context (it may already be shut down).
+    await Effect.runPromise(Scope.close(this.sourceScope, Exit.void));
   }
 }
 

@@ -5,16 +5,26 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
-import { HIGHEST_SETTINGS_LAYER, ServerSettingsManagerService, SettingsTransformationService } from '@cloudbeaver/core-root';
+import { Context, Effect, Layer } from 'effect';
+
 import {
+  HIGHEST_SETTINGS_LAYER,
+  ServerSettingsCatalog,
+  type ServerSettingsManagerService,
+  SettingsTransformation,
+  type SettingsTransformationService,
+} from '@cloudbeaver/core-root';
+import {
+  CoreSettingsResolver,
   createSettingsOverrideResolver,
   ESettingsValueType,
   type ISettingDescription,
-  SettingsManagerService,
-  SettingsProvider,
-  SettingsProviderService,
-  SettingsResolverService,
+  SettingsCatalog,
+  type SettingsManagerService,
+  type SettingsProvider,
+  SettingsProviders,
+  type SettingsProviderService,
+  type SettingsResolverService,
 } from '@cloudbeaver/core-settings';
 import { schema, schemaExtra } from '@cloudbeaver/core-utils';
 import { DATA_EDITOR_SETTINGS_GROUP } from './DATA_EDITOR_SETTINGS_GROUP.js';
@@ -34,13 +44,6 @@ const defaultSettings = schema.object({
 export type DataViewerSettingsSchema = typeof defaultSettings;
 export type DataViewerSettings = schema.infer<DataViewerSettingsSchema>;
 
-@injectable(() => [
-  SettingsProviderService,
-  SettingsManagerService,
-  SettingsResolverService,
-  SettingsTransformationService,
-  ServerSettingsManagerService,
-])
 export class DataViewerSettingsService {
   get disableEdit(): boolean {
     return this.settings.getValue('plugin.data-viewer.disableEdit');
@@ -149,4 +152,22 @@ export class DataViewerSettingsService {
       return settings;
     });
   }
+}
+
+export class DataViewerPreferences extends Context.Service<DataViewerPreferences, { readonly service: Effect.Effect<DataViewerSettingsService> }>()(
+  '@cloudbeaver/plugin-data-viewer/DataViewerPreferences',
+) {
+  static readonly layer = Layer.effect(
+    DataViewerPreferences,
+    Effect.gen(function* makeDataViewerPreferences() {
+      const providers = yield* SettingsProviders;
+      const catalog = yield* SettingsCatalog;
+      const resolver = yield* CoreSettingsResolver;
+      const transformation = yield* SettingsTransformation;
+      const serverCatalog = yield* ServerSettingsCatalog;
+      const service = yield* Effect.cached(Effect.sync(() => new DataViewerSettingsService(providers, catalog, resolver, transformation, serverCatalog)));
+
+      return DataViewerPreferences.of({ service });
+    }),
+  );
 }

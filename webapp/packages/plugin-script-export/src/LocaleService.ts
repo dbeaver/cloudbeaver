@@ -6,10 +6,11 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { LocalizationService } from '@cloudbeaver/core-localization';
+import { Context, Effect, Layer } from 'effect';
 
-@injectable(() => [LocalizationService])
+import { Bootstrap } from '@cloudbeaver/core-di';
+import { Localization, type LocalizationService } from '@cloudbeaver/core-localization';
+
 export class LocaleService extends Bootstrap {
   constructor(private readonly localizationService: LocalizationService) {
     super();
@@ -54,4 +55,18 @@ export class LocaleService extends Bootstrap {
         return (await import('./locales/en.js')).default;
     }
   }
+}
+
+export class ScriptExportLocale extends Context.Service<ScriptExportLocale, Effect.Effect<LocaleService>>()(
+  '@cloudbeaver/plugin-script-export/ScriptExportLocale',
+) {
+  static readonly layer = Layer.effect(
+    ScriptExportLocale,
+    Effect.gen(function* makeScriptExportLocale() {
+      const localization = yield* Localization;
+
+      // This constructor adds a provider, so defer it to bootstrap resolution.
+      return yield* Effect.cached(Effect.sync(() => new LocaleService(localization)));
+    }),
+  );
 }

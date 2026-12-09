@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
 import { ConnectionInfoResource } from '@cloudbeaver/core-connections';
 import { ConnectionFormService } from '@cloudbeaver/plugin-connections';
@@ -22,15 +21,6 @@ import { ConnectionInfoAiResource } from '../ConnectionInfoAiResource.js';
 
 const ConnectionAiForm = importLazyComponent(() => import('./ConnectionAiForm.js').then(m => m.ConnectionAiForm));
 
-@injectable(() => [
-  ConnectionFormService,
-  ServerConfigResource,
-  ConnectionInfoAiResource,
-  AIChatMessageService,
-  ConnectionInfoResource,
-  CommonDialogService,
-  LocalizationService,
-])
 export class ConnectionAiSettingsService {
   private readonly key: string;
   constructor(
@@ -46,7 +36,26 @@ export class ConnectionAiSettingsService {
   }
 
   register(): void {
-    this.aiChatMessageService.onMessageSend.addHandler(async (data, contexts) => {
+    this.aiChatMessageService.onMessageSend.addHandler(this.onMessageSend);
+
+    this.connectionFormService.parts.add({
+      key: this.key,
+      name: 'plugin_connection_form_ai_name',
+      title: 'plugin_connection_form_ai_name',
+      icon: '/icons/core_blocks_sparkles.svg',
+      order: 7,
+      stateGetter: context => () => getConnectionAiPart(context.formState),
+      getLoader: () => [getCachedDataResourceLoaderState(this.serverConfigResource, () => undefined)],
+      isHidden: (_, context) => !context || !this.isAiEnabled(),
+      panel: () => ConnectionAiForm,
+    });
+  }
+
+  releaseListeners(): void {
+    this.aiChatMessageService.onMessageSend.removeHandler(this.onMessageSend);
+  }
+
+  private readonly onMessageSend: Parameters<AIChatMessageService['onMessageSend']['addHandler']>[0] = async (data, contexts) => {
       if (data.stage === 'before' && this.isAiEnabled() && data.data.connectionKey) {
         const connection = await this.connectionInfoResource.load(data.data.connectionKey);
 
@@ -78,20 +87,7 @@ export class ConnectionAiSettingsService {
           }
         }
       }
-    });
-
-    this.connectionFormService.parts.add({
-      key: this.key,
-      name: 'plugin_connection_form_ai_name',
-      title: 'plugin_connection_form_ai_name',
-      icon: '/icons/core_blocks_sparkles.svg',
-      order: 7,
-      stateGetter: context => () => getConnectionAiPart(context.formState),
-      getLoader: () => [getCachedDataResourceLoaderState(this.serverConfigResource, () => undefined)],
-      isHidden: (_, context) => !context || !this.isAiEnabled(),
-      panel: () => ConnectionAiForm,
-    });
-  }
+  };
 
   private isAiEnabled(): boolean {
     return this.serverConfigResource.isFeatureEnabled(FEATURE_AI_ID);

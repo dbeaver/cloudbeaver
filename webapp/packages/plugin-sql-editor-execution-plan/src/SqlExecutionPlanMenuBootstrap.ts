@@ -6,21 +6,20 @@
  * you may not use this file except in compliance with the License.
  */
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { ActionService, KeyBindingService, menuExtractItems, MenuService } from '@cloudbeaver/core-view';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import { type ActionService, type KeyBindingService, menuExtractItems, type MenuService } from '@cloudbeaver/core-view';
 import {
   ACTION_SQL_EDITOR_SHOW_OUTPUT,
   DATA_CONTEXT_SQL_EDITOR_DATA,
   ESqlDataSourceFeatures,
   SQL_EDITOR_ACTIONS_MENU,
-  SqlEditorView,
+  type SqlEditorView,
 } from '@cloudbeaver/plugin-sql-editor';
 
 import { ACTION_SQL_EDITOR_SHOW_EXECUTION_PLAN } from './actions/ACTION_SQL_EDITOR_SHOW_EXECUTION_PLAN.js';
 import { KEY_BINDING_SQL_EDITOR_SHOW_EXECUTION_PLAN } from './actions/bindings/KEY_BINDING_SQL_EDITOR_SHOW_EXECUTION_PLAN.js';
-import { SqlExecutionPlanService } from './SqlExecutionPlanService.js';
+import type { SqlExecutionPlanService } from './SqlExecutionPlanService.js';
 
-@injectable(() => [MenuService, ActionService, KeyBindingService, SqlEditorView, SqlExecutionPlanService])
 export class SqlExecutionPlanMenuBootstrap extends Bootstrap {
   constructor(
     private readonly menuService: MenuService,

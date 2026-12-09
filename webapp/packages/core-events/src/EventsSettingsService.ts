@@ -5,8 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
-import { SettingsManagerService, SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
+import { Context, Effect, Layer } from 'effect';
+
+import { SettingsCatalog, type SettingsManagerService, type SettingsProvider, SettingsProviders, type SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema } from '@cloudbeaver/core-utils';
 
 const settingsSchema = schema.object({
@@ -17,7 +18,6 @@ const settingsSchema = schema.object({
 export type EventsSettingsSchema = typeof settingsSchema;
 export type EventsSettings = schema.infer<EventsSettingsSchema>;
 
-@injectable(() => [SettingsProviderService, SettingsManagerService])
 export class EventsSettingsService {
   get maxPersistentAllow(): number {
     return this.settings.getValue('plugin.notifications.maxPersistentAllow');
@@ -58,4 +58,19 @@ export class EventsSettingsService {
       // },
     ]);
   }
+}
+
+export class EventPreferences extends Context.Service<EventPreferences, { readonly service: Effect.Effect<EventsSettingsService> }>()(
+  '@cloudbeaver/core-events/EventPreferences',
+) {
+  static readonly layer = Layer.effect(
+    EventPreferences,
+    Effect.gen(function* makeEventPreferences() {
+      const providers = yield* SettingsProviders;
+      const catalog = yield* SettingsCatalog;
+      const service = yield* Effect.cached(Effect.sync(() => new EventsSettingsService(providers, catalog)));
+
+      return EventPreferences.of({ service });
+    }),
+  );
 }

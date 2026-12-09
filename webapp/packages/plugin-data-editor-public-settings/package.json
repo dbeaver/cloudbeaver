@@ -26,7 +26,8 @@
     "@cloudbeaver/core-localization": "workspace:*",
     "@cloudbeaver/core-settings": "workspace:*",
     "@cloudbeaver/plugin-data-import": "workspace:*",
-    "@cloudbeaver/plugin-data-viewer": "workspace:*"
+    "@cloudbeaver/plugin-data-viewer": "workspace:*",
+    "effect": "^4.2.0"
   },
   "devDependencies": {
     "@cloudbeaver/core-cli": "workspace:*",

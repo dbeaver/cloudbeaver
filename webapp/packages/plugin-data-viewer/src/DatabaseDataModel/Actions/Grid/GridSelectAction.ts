@@ -9,25 +9,23 @@ import { action, computed, type IReactionDisposer, makeObservable, observable, r
 
 import { ResultDataFormat } from '@cloudbeaver/core-sdk';
 
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
+import type { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import { DatabaseSelectAction } from '../DatabaseSelectAction.js';
 import {
   DatabaseEditChangeType,
-  IDatabaseDataEditAction,
+  type IDatabaseDataEditAction,
   type IDatabaseDataEditActionData,
   type IDatabaseDataEditApplyActionData,
 } from '../IDatabaseDataEditAction.js';
-import { injectable } from '@cloudbeaver/core-di';
 import { GridDataKeysUtils } from '../Grid/GridDataKeysUtils.js';
-import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
+import type { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 import type { IGridColumnKey, IGridDataKey, IGridRowKey } from './IGridDataKey.js';
-import { IDatabaseDataViewAction } from '../IDatabaseDataViewAction.js';
-import { IDatabaseDataResultAction } from '../IDatabaseDataResultAction.js';
+import type { IDatabaseDataViewAction } from '../IDatabaseDataViewAction.js';
+import type { IDatabaseDataResultAction } from '../IDatabaseDataResultAction.js';
 import type { GridViewAction } from './GridViewAction.js';
 import type { GridEditAction, IGridEditApplyActionData } from './GridEditAction.js';
 import type { GridDataResultAction } from './GridDataResultAction.js';
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, IDatabaseDataResultAction, IDatabaseDataViewAction, IDatabaseDataEditAction])
 export class GridSelectAction<
   TColumn = unknown,
   TRow = unknown,

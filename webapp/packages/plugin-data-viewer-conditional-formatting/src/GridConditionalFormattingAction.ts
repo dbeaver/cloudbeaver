@@ -6,16 +6,15 @@
  * you may not use this file except in compliance with the License.
  */
 import type { ResultDataFormat } from '@cloudbeaver/core-sdk';
-import { injectable } from '@cloudbeaver/core-di';
 import {
   DatabaseDataAction,
   GridDataKeysUtils,
   GridViewAction,
-  IDatabaseDataFormatAction,
-  IDatabaseDataMetadataAction,
-  IDatabaseDataResult,
-  IDatabaseDataSource,
-  IDatabaseDataViewAction,
+  type IDatabaseDataFormatAction,
+  type IDatabaseDataMetadataAction,
+  type IDatabaseDataResult,
+  type IDatabaseDataSource,
+  type IDatabaseDataViewAction,
   type IGridDataKey,
 } from '@cloudbeaver/plugin-data-viewer';
 import type { IFormatRuleState } from './formatting/IFormatRuleState.js';
@@ -28,19 +27,11 @@ import type { IFormatRuleMatchValueGetter } from './formatting/IFormatRule.js';
 import { getColorMix } from './utils/getColorMix.js';
 import { uuid } from '@cloudbeaver/core-utils';
 import { getSurfaceColor } from './getSurfaceColor.js';
-import { ThemeService } from '@cloudbeaver/core-theming';
+import type { ThemeService } from '@cloudbeaver/core-theming';
 import { normalize } from './utils/normalize.js';
 import { resolveStopValue } from './utils/resolveStopValue.js';
 import { clamp } from './utils/clamp.js';
 
-@injectable(() => [
-  IDatabaseDataSource,
-  IDatabaseDataResult,
-  IDatabaseDataViewAction,
-  IDatabaseDataFormatAction,
-  IDatabaseDataMetadataAction,
-  ThemeService,
-])
 export class GridConditionalFormattingAction<
   TColumn = unknown,
   TRow = unknown,

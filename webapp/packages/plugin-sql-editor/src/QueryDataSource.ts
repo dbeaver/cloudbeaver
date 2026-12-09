@@ -8,7 +8,6 @@
 import { makeObservable, observable } from 'mobx';
 
 import { createConnectionParam, type IConnectionExecutionContextInfo } from '@cloudbeaver/core-connections';
-import type { IServiceProvider } from '@cloudbeaver/core-di';
 import { executorHandlerFilter, type IExecutorHandler, type ITask } from '@cloudbeaver/core-executor';
 import {
   AsyncTask,
@@ -31,6 +30,7 @@ import {
 import { isArraysEqual, uuid } from '@cloudbeaver/core-utils';
 import {
   DatabaseDataFeature,
+  type DatabaseDataSourceDependencies,
   DocumentEditAction,
   type IDatabaseDataOptions,
   type IDatabaseResultSet,
@@ -68,13 +68,13 @@ export class QueryDataSource<TOptions extends IDataQueryOptions = IDataQueryOpti
   private currentQueryAsyncTask: AsyncTask | null;
   private queryParamsEventHandler: IExecutorHandler<IBaseAsyncTaskEvent, any>;
   constructor(
-    override readonly serviceProvider: IServiceProvider,
+    dependencies: DatabaseDataSourceDependencies,
     private readonly commonDialogService: CommonDialogService,
     private readonly asyncTaskInfoEventHandler: AsyncTaskInfoEventHandler,
     graphQLService: GraphQLService,
     asyncTaskInfoService: AsyncTaskInfoService,
   ) {
-    super(serviceProvider, graphQLService, asyncTaskInfoService);
+    super(dependencies, graphQLService, asyncTaskInfoService);
 
     this.previousQueryParameters = null;
     this.currentQueryParameters = null;

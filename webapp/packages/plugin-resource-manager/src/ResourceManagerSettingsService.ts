@@ -5,8 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
-import { SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
+import type { SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema, schemaExtra } from '@cloudbeaver/core-utils';
 
 const defaultSettings = schema.object({
@@ -16,7 +15,6 @@ const defaultSettings = schema.object({
 export type ResourceManagerSettingsSchema = typeof defaultSettings;
 export type ResourceManagerSettings = schema.infer<ResourceManagerSettingsSchema>;
 
-@injectable(() => [SettingsProviderService])
 export class ResourceManagerSettingsService {
   get disabled(): boolean {
     return this.settings.getValue('plugin.resource-manager.disabled');

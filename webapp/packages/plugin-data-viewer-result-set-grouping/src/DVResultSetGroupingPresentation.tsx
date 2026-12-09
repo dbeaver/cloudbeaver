@@ -44,6 +44,9 @@ export const DVResultSetGroupingPresentation: DataPresentationComponent = observ
       functions: [DEFAULT_GROUPING_QUERY_OPERATION],
       showDuplicatesOnly: false,
       modelId: '',
+      setModelId(id: string) {
+        this.modelId = id;
+      },
     }),
   );
 

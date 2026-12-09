@@ -6,19 +6,18 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { getCachedDataResourceLoaderState } from '@cloudbeaver/core-resource';
-import { UserInfoResource } from '@cloudbeaver/core-authentication';
-import { SideBarPanelService } from '@cloudbeaver/core-ui';
-import { ActionService, menuExtractItems, MenuService } from '@cloudbeaver/core-view';
+import type { UserInfoResource } from '@cloudbeaver/core-authentication';
+import type { SideBarPanelService } from '@cloudbeaver/core-ui';
+import { type ActionService, menuExtractItems, type MenuService } from '@cloudbeaver/core-view';
 import { MENU_TOOLS } from '@cloudbeaver/plugin-tools-panel';
 
 import { ACTION_RESOURCE_MANAGER_SCRIPTS } from './Actions/ACTION_RESOURCE_MANAGER_SCRIPTS.js';
-import { ResourceManagerScriptsService, SCRIPTS_TAB_ID } from './ResourceManagerScriptsService.js';
+import { type ResourceManagerScriptsService, SCRIPTS_TAB_ID } from './ResourceManagerScriptsService.js';
 
 const ResourceManagerScripts = importLazyComponent(() => import('./ResourceManagerScripts.js').then(m => m.ResourceManagerScripts));
 
-@injectable(() => [UserInfoResource, SideBarPanelService, ResourceManagerScriptsService, MenuService, ActionService])
 export class PluginBootstrap extends Bootstrap {
   constructor(
     private readonly userInfoResource: UserInfoResource,

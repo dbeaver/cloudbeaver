@@ -8,7 +8,7 @@
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { CONNECTION_FOLDER_NAME_VALIDATION } from '@cloudbeaver/core-connections';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
@@ -57,23 +57,20 @@ import { getResourceKeyFromNodeId } from './getResourceKeyFromNodeId.js';
 import { getResourceNodeId } from './getResourceNodeId.js';
 import { getRmProjectNodeId } from './getRmProjectNodeId.js';
 
-@injectable(() => [
-  LocalizationService,
-  NavTreeResource,
-  NotificationService,
-  UserInfoResource,
-  NavNodeManagerService,
-  ResourceManagerResource,
-  ResourceManagerService,
-  ProjectInfoResource,
-  CommonDialogService,
-  ActionService,
-  MenuService,
-  NavResourceNodeService,
-  TreeSelectionService,
-  ProjectsNavNodeService,
-])
 export class ResourceFoldersBootstrap extends Bootstrap {
+  private readonly onMove = this.moveResourceToFolder.bind(this);
+  private readonly onResourceUpdated: Parameters<ResourceManagerResource['onItemUpdate']['addHandler']>[0] = key => {
+    const updated = resourceKeyList([...new Set(ResourceKeyUtils.mapArray(key, getResourceNodeId).map(getPathParent))]);
+
+    if (!this.navTreeResource.isOutdated(updated)) {
+      this.navTreeResource.markTreeOutdated(updated);
+    }
+  };
+  private readonly onResourceDeleted: Parameters<ResourceManagerResource['onItemDelete']['addHandler']>[0] = key => {
+    const updated = resourceKeyList([...new Set(ResourceKeyUtils.mapArray(key, getResourceNodeId).map(getPathParent))]);
+    this.navTreeResource.deleteInNode(updated, ResourceKeyUtils.toArray(key).map(value => [value]));
+  };
+
   constructor(
     private readonly localizationService: LocalizationService,
     private readonly navTreeResource: NavTreeResource,
@@ -289,22 +286,14 @@ export class ResourceFoldersBootstrap extends Bootstrap {
   }
 
   private syncNavTree() {
-    this.navNodeManagerService.onMove.addHandler(this.moveResourceToFolder.bind(this));
+    this.navNodeManagerService.onMove.addHandler(this.onMove);
+    this.resourceManagerResource.onItemUpdate.addHandler(this.onResourceUpdated);
+    this.resourceManagerResource.onItemDelete.addHandler(this.onResourceDeleted);
+  }
 
-    this.resourceManagerResource.onItemUpdate.addHandler(key => {
-      const updated = resourceKeyList([...new Set(ResourceKeyUtils.mapArray(key, getResourceNodeId).map(getPathParent))]);
-
-      if (!this.navTreeResource.isOutdated(updated)) {
-        this.navTreeResource.markTreeOutdated(updated);
-      }
-    });
-
-    this.resourceManagerResource.onItemDelete.addHandler(key => {
-      const updated = resourceKeyList([...new Set(ResourceKeyUtils.mapArray(key, getResourceNodeId).map(getPathParent))]);
-      this.navTreeResource.deleteInNode(
-        updated,
-        ResourceKeyUtils.toArray(key).map(value => [value]),
-      );
-    });
+  releaseListeners(): void {
+    this.navNodeManagerService.onMove.removeHandler(this.onMove);
+    this.resourceManagerResource.onItemUpdate.removeHandler(this.onResourceUpdated);
+    this.resourceManagerResource.onItemDelete.removeHandler(this.onResourceDeleted);
   }
 }

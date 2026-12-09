@@ -5,23 +5,22 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import { action, makeObservable } from 'mobx';
 
 import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { SyncExecutor } from '@cloudbeaver/core-executor';
 
 import type { ISqlEditorResultTab, ISqlEditorTabState } from '../ISqlEditorTabState.js';
-import { OutputLogsService } from './OutputLogs/OutputLogsService.js';
-import { SqlQueryResultService } from './SqlQueryResultService.js';
-import { SqlQueryService } from './SqlQueryService.js';
+import { type OutputLogsService, SqlOutputLogControls } from './OutputLogs/OutputLogsService.js';
+import { SqlQueryResults, type SqlQueryResultService } from './SqlQueryResultService.js';
+import { SqlQueries, type SqlQueryService } from './SqlQueryService.js';
 
 export interface ISqlResultPanelProps {
   state: ISqlEditorTabState;
   tabId: string;
 }
 
-@injectable(() => [SqlQueryService, SqlQueryResultService, OutputLogsService])
 export class SqlResultTabsService {
   readonly onResultTabClose: SyncExecutor<{ state: ISqlEditorTabState; tabId: string }>;
   readonly resultPanels: PlaceholderContainer<ISqlResultPanelProps>;
@@ -107,4 +106,27 @@ export class SqlResultTabsService {
       }
     }
   }
+}
+
+export class SqlResultTabRegistry extends Context.Service<SqlResultTabRegistry, { readonly service: Effect.Effect<SqlResultTabsService> }>()(
+  '@cloudbeaver/plugin-sql-editor/SqlResultTabRegistry',
+) {
+  static readonly layer = Layer.effect(
+    SqlResultTabRegistry,
+    Effect.gen(function* makeSqlResultTabRegistry() {
+      const queries = yield* SqlQueries;
+      const results = yield* SqlQueryResults;
+      const logs = yield* SqlOutputLogControls;
+      const service = yield* Effect.cached(
+        Effect.gen(function* makeSqlResultTabsService() {
+          const queryService = yield* queries.service;
+          const outputLogs = yield* logs.service;
+
+          return new SqlResultTabsService(queryService, results, outputLogs);
+        }),
+      );
+
+      return SqlResultTabRegistry.of({ service });
+    }),
+  );
 }

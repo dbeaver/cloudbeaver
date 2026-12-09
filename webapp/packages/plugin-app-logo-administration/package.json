@@ -24,6 +24,7 @@
     "@cloudbeaver/core-di": "workspace:*",
     "@cloudbeaver/plugin-administration": "workspace:*",
     "@cloudbeaver/plugin-app-logo": "workspace:*",
+    "effect": "^4.2.0",
     "tslib": "^2"
   },
   "devDependencies": {

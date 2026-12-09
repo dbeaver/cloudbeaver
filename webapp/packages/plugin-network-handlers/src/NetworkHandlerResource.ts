@@ -5,15 +5,15 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { Context, Effect, Layer, Scope } from 'effect';
+
+import { Notifications, type NotificationService } from '@cloudbeaver/core-events';
 import { CachedMapAllKey, CachedMapResource, resourceKeyList } from '@cloudbeaver/core-resource';
-import { ServerConfigResource } from '@cloudbeaver/core-root';
-import { GraphQLService, type NetworkHandlerConfigInput, type NetworkHandlerDescriptor } from '@cloudbeaver/core-sdk';
+import { type ServerConfigResource, ServerConfiguration } from '@cloudbeaver/core-root';
+import { type GraphQLService, GraphQLTransport, type NetworkHandlerConfigInput, type NetworkHandlerDescriptor } from '@cloudbeaver/core-sdk';
 
 export const SSH_TUNNEL_ID = 'ssh_tunnel';
 
-@injectable(() => [GraphQLService, NotificationService, ServerConfigResource])
 export class NetworkHandlerResource extends CachedMapResource<string, NetworkHandlerDescriptor> {
   constructor(
     private readonly graphQLService: GraphQLService,
@@ -21,12 +21,14 @@ export class NetworkHandlerResource extends CachedMapResource<string, NetworkHan
     serverConfigResource: ServerConfigResource,
   ) {
     super();
-    this.sync(
+    this.releaseListeners = this.sync(
       serverConfigResource,
       () => {},
       () => CachedMapAllKey,
     );
   }
+
+  readonly releaseListeners: () => void;
 
   async test(config: NetworkHandlerConfigInput, projectId?: string, connectionId?: string): Promise<void> {
     try {
@@ -51,4 +53,23 @@ export class NetworkHandlerResource extends CachedMapResource<string, NetworkHan
   protected validateKey(key: string): boolean {
     return typeof key === 'string';
   }
+}
+
+export class NetworkHandlers extends Context.Service<NetworkHandlers, Effect.Effect<NetworkHandlerResource>>()(
+  '@cloudbeaver/plugin-network-handlers/NetworkHandlers',
+) {
+  static readonly layer = Layer.effect(
+    NetworkHandlers,
+    Effect.gen(function* makeNetworkHandlers() {
+      const graphQL = yield* GraphQLTransport;
+      const notifications = yield* Notifications;
+      const configuration = yield* ServerConfiguration;
+
+      const scope = yield* Effect.scope;
+      return yield* Effect.cached(Effect.acquireRelease(
+        Effect.map(notifications.service, service => new NetworkHandlerResource(graphQL, service, configuration)),
+        resource => Effect.sync(resource.releaseListeners),
+      ).pipe(Scope.provide(scope)));
+    }),
+  );
 }

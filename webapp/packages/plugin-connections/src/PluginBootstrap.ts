@@ -6,13 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { ServerConfigurationFeatureGroupsService } from '@cloudbeaver/core-administration';
-import { ConnectionTypeResource, FEATURE_GROUP_CONNECTIONS_ID } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import type { ServerConfigurationFeatureGroupsService } from '@cloudbeaver/core-administration';
+import { FEATURE_GROUP_CONNECTIONS_ID } from '@cloudbeaver/core-connections';
+import { Bootstrap } from '@cloudbeaver/core-di';
 
 import { FEATURE_RESET_CREDENTIALS_ON_TARGET_CHANGE_ID } from './FEATURE_RESET_CREDENTIALS_ON_TARGET_CHANGE_ID.js';
 
-@injectable(() => [ServerConfigurationFeatureGroupsService, ConnectionTypeResource])
 export class PluginBootstrap extends Bootstrap {
   constructor(private readonly serverConfigurationFeatureGroupsService: ServerConfigurationFeatureGroupsService) {
     super();

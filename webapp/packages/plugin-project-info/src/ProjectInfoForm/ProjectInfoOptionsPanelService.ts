@@ -7,13 +7,11 @@
  */
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
-import { BaseOptionsPanelService, OptionsPanelService } from '@cloudbeaver/core-ui';
+import { BaseOptionsPanelService, type OptionsPanelService } from '@cloudbeaver/core-ui';
 
 const ProjectInfoForm = importLazyComponent(() => import('./ProjectInfoForm.js').then(m => m.ProjectInfoForm));
 const panelGetter = () => ProjectInfoForm;
 
-@injectable(() => [OptionsPanelService])
 export class ProjectInfoOptionsPanelService extends BaseOptionsPanelService<string | undefined> {
   constructor(optionsPanelService: OptionsPanelService) {
     super(optionsPanelService, panelGetter);
@@ -21,5 +19,9 @@ export class ProjectInfoOptionsPanelService extends BaseOptionsPanelService<stri
 
   override open(tabId?: string): Promise<boolean> {
     return super.open(tabId);
+  }
+
+  releaseListeners(): void {
+    this.optionsPanelService.closeTask.removeNext(this.onClose);
   }
 }

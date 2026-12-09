@@ -9,28 +9,34 @@ import { toJS } from 'mobx';
 
 import {
   CONNECTION_INFO_PARAM_SCHEMA,
-  ConnectionInfoResource,
+  type ConnectionInfoResource,
   createConnectionParam,
   type IConnectionInfoParams,
   isConnectionInfoParamEqual,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { type DriverConfigurationFragment, type GetConnectionImportDriverConfigurationQuery, GraphQLService } from '@cloudbeaver/core-sdk';
+import type { DriverConfigurationFragment, GetConnectionImportDriverConfigurationQuery, GraphQLService } from '@cloudbeaver/core-sdk';
 import { schemaValidationError } from '@cloudbeaver/core-utils';
 
 export type IDataImportDriverConfiguration = DriverConfigurationFragment;
 
-@injectable(() => [GraphQLService, ConnectionInfoResource])
 export class DataImportDriverConfigurationResource extends CachedMapResource<IConnectionInfoParams, IDataImportDriverConfiguration> {
+  private readonly stopSync: () => void;
+  private readonly onConnectionDeleted = this.delete.bind(this);
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly connectionInfoResource: ConnectionInfoResource,
   ) {
     super();
 
-    this.sync(connectionInfoResource);
-    connectionInfoResource.onItemDelete.addHandler(this.delete.bind(this));
+    this.stopSync = this.sync(connectionInfoResource);
+    connectionInfoResource.onItemDelete.addHandler(this.onConnectionDeleted);
+  }
+
+  releaseListeners(): void {
+    this.connectionInfoResource.onItemDelete.removeHandler(this.onConnectionDeleted);
+    this.stopSync();
   }
 
   override isKeyEqual(param: IConnectionInfoParams, second: IConnectionInfoParams): boolean {

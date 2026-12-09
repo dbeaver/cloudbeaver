@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapResource, isResourceAlias, resourceKeyList, ResourceKeyUtils, type ResourceKey } from '@cloudbeaver/core-resource';
 import { type AiDatabaseScope, GraphQLService } from '@cloudbeaver/core-sdk';
 
@@ -17,16 +16,22 @@ export interface IAIChatConversationScope {
   scope: AiDatabaseScope | null;
 }
 
-@injectable(() => [GraphQLService, AIChatConversationsResource])
 export class AIChatConversationScopeResource extends CachedMapResource<string, IAIChatConversationScope> {
+  readonly releaseListeners: () => void;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly aiChatConversationsResource: AIChatConversationsResource,
   ) {
     super();
 
-    this.sync(this.aiChatConversationsResource);
-    this.aiChatConversationsResource.onItemDelete.addHandler(this.delete.bind(this));
+    const stopSync = this.sync(this.aiChatConversationsResource);
+    const onDeleted = this.delete.bind(this);
+    this.aiChatConversationsResource.onItemDelete.addHandler(onDeleted);
+    this.releaseListeners = () => {
+      this.aiChatConversationsResource.onItemDelete.removeHandler(onDeleted);
+      stopSync();
+    };
   }
 
   async updateScope(conversationId: string, scope: AiDatabaseScope): Promise<IAIChatConversationScope> {

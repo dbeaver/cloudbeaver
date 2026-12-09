@@ -5,18 +5,17 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import { computed, makeObservable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { Notifications, type NotificationService } from '@cloudbeaver/core-events';
 
-import { AdministrationItemService, filterHiddenAdministrationItem } from '../../AdministrationItem/AdministrationItemService.js';
+import { AdministrationItems, type AdministrationItemService, filterHiddenAdministrationItem } from '../../AdministrationItem/AdministrationItemService.js';
 import { filterConfigurationWizard } from '../../AdministrationItem/filterConfigurationWizard.js';
 import type { IAdministrationItem } from '../../AdministrationItem/IAdministrationItem.js';
 import { orderAdministrationItems } from '../../AdministrationItem/orderAdministrationItems.js';
-import { AdministrationScreenService } from '../AdministrationScreenService.js';
+import { AdministrationScreen, type AdministrationScreenService } from '../AdministrationScreenService.js';
 
-@injectable(() => [AdministrationItemService, AdministrationScreenService, NotificationService])
 export class ConfigurationWizardService {
   get steps(): IAdministrationItem[] {
     return this.administrationItemService
@@ -176,4 +175,26 @@ export class ConfigurationWizardService {
       this.notificationService.logException(exception, 'core_administration_configuration_wizard_finish_fail_title');
     }
   }
+}
+
+export class ConfigurationWizard extends Context.Service<ConfigurationWizard, Effect.Effect<ConfigurationWizardService>>()(
+  '@cloudbeaver/core-administration/ConfigurationWizard',
+) {
+  static readonly layer = Layer.effect(
+    ConfigurationWizard,
+    Effect.gen(function* makeConfigurationWizard() {
+      const items = yield* AdministrationItems;
+      const administration = yield* AdministrationScreen;
+      const notifications = yield* Notifications;
+
+      return yield* Effect.cached(
+        Effect.gen(function* makeConfigurationWizardService() {
+          const screen = yield* administration;
+          const notificationService = yield* notifications.service;
+
+          return new ConfigurationWizardService(items, screen, notificationService);
+        }),
+      );
+    }),
+  );
 }

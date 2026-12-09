@@ -1,15 +1,15 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import { computed, makeObservable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
-import { LocalizationService } from '@cloudbeaver/core-localization';
-import { PasswordPolicyResource } from '@cloudbeaver/core-root';
+import { Localization, type LocalizationService } from '@cloudbeaver/core-localization';
+import { type PasswordPolicyResource, ServerPasswordPolicy } from '@cloudbeaver/core-root';
 import type { PasswordPolicyConfig } from '@cloudbeaver/core-sdk';
 
 const DEFAULT_PASSWORD_POLICY: PasswordPolicyConfig = {
@@ -21,7 +21,6 @@ const DEFAULT_PASSWORD_POLICY: PasswordPolicyConfig = {
 
 type ValidationResult = { isValid: true; errorMessage: null } | { isValid: false; errorMessage: string };
 
-@injectable(() => [PasswordPolicyResource, LocalizationService])
 export class PasswordPolicyService {
   get config(): PasswordPolicyConfig {
     return {
@@ -78,4 +77,18 @@ export class PasswordPolicyService {
 
     return { isValid: true, errorMessage: null };
   }
+}
+
+export class PasswordPolicyValidation extends Context.Service<PasswordPolicyValidation, PasswordPolicyService>()(
+  '@cloudbeaver/core-authentication/PasswordPolicyValidation',
+) {
+  static readonly layer = Layer.effect(
+    PasswordPolicyValidation,
+    Effect.gen(function* makePasswordPolicyValidation() {
+      const policy = yield* ServerPasswordPolicy;
+      const localization = yield* Localization;
+
+      return new PasswordPolicyService(policy, localization);
+    }),
+  );
 }

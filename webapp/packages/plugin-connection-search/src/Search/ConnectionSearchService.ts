@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -9,28 +9,18 @@
 import { action, makeObservable, observable } from 'mobx';
 
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { ConnectionInfoResource, ConnectionsManagerService, createConnectionParam } from '@cloudbeaver/core-connections';
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { type ConnectionInfoResource, type ConnectionsManagerService, createConnectionParam } from '@cloudbeaver/core-connections';
+import { type CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import type { NotificationService } from '@cloudbeaver/core-events';
 import { ExecutorInterrupter, type IExecutorHandler } from '@cloudbeaver/core-executor';
 import type { AdminConnectionSearchInfo } from '@cloudbeaver/core-sdk';
-import { OptionsPanelService, type OptionsPanelCloseEventData } from '@cloudbeaver/core-ui';
-import { ConnectionFormService, ConnectionFormState, getConnectionFormOptionsPart } from '@cloudbeaver/plugin-connections';
+import type { OptionsPanelService, OptionsPanelCloseEventData } from '@cloudbeaver/core-ui';
+import { type ConnectionFormState, getConnectionFormOptionsPart, type IConnectionFormState } from '@cloudbeaver/plugin-connections';
 
 const SearchDatabase = importLazyComponent(() => import('./SearchDatabase.js').then(module => module.SearchDatabase));
 
 const formGetter = () => SearchDatabase;
 
-@injectable(() => [
-  NotificationService,
-  ConnectionInfoResource,
-  IServiceProvider,
-  OptionsPanelService,
-  ConnectionFormService,
-  CommonDialogService,
-  ConnectionsManagerService,
-])
 export class ConnectionSearchService {
   hosts = 'localhost';
   databases: AdminConnectionSearchInfo[];
@@ -42,9 +32,8 @@ export class ConnectionSearchService {
   constructor(
     private readonly notificationService: NotificationService,
     private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly serviceProvider: IServiceProvider,
     private readonly optionsPanelService: OptionsPanelService,
-    private readonly connectionFormService: ConnectionFormService,
+    private readonly createFormState: (config: IConnectionFormState) => ConnectionFormState,
     private readonly commonDialogService: CommonDialogService,
     private readonly connectionsManagerService: ConnectionsManagerService,
   ) {
@@ -66,6 +55,13 @@ export class ConnectionSearchService {
 
   open(): void {
     this.optionsPanelService.open(formGetter);
+  }
+
+  async release(): Promise<void> {
+    this.optionsPanelService.closeTask.removeHandler(this.closeHandler);
+    const form = this.formState;
+    this.formState = null;
+    await form?.dispose();
   }
 
   close(): void {
@@ -164,7 +160,7 @@ export class ConnectionSearchService {
     }
 
     this.formState?.dispose();
-    this.formState = new ConnectionFormState(this.serviceProvider, this.connectionFormService, {
+    this.formState = this.createFormState({
       projectId: projects[0]!.id,
       availableDrivers: database.possibleDrivers,
       type: 'public',

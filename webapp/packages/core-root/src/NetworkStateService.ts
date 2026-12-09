@@ -5,16 +5,16 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import { makeObservable, observable } from 'mobx';
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
-import { GraphQLService } from '@cloudbeaver/core-sdk';
+import { type GraphQLService, GraphQLTransport } from '@cloudbeaver/core-sdk';
 import { errorOf } from '@cloudbeaver/core-utils';
 
 import { isNetworkFetchError, NetworkError } from './NetworkError.js';
 
-@injectable(() => [GraphQLService])
 export class NetworkStateService extends Bootstrap {
   get state(): boolean {
     return this.networkState;
@@ -22,6 +22,10 @@ export class NetworkStateService extends Bootstrap {
 
   readonly networkStateExecutor: IExecutor<boolean>;
   private networkState: boolean;
+  private registered = false;
+  private readonly onOnline = () => this.setState(true);
+  private readonly onOffline = () => this.setState(false);
+  private readonly interceptor = this.networkIssuesInterceptor.bind(this);
 
   constructor(private readonly graphQLService: GraphQLService) {
     super();
@@ -36,12 +40,26 @@ export class NetworkStateService extends Bootstrap {
   }
 
   override register(): void {
+    if (this.registered) {
+      return;
+    }
+
     this.networkState = window.navigator.onLine;
+    window.addEventListener('online', this.onOnline);
+    window.addEventListener('offline', this.onOffline);
+    this.graphQLService.registerInterceptor(this.interceptor);
+    this.registered = true;
+  }
 
-    window.addEventListener('online', () => this.setState(true));
-    window.addEventListener('offline', () => this.setState(false));
+  override dispose(): void {
+    if (!this.registered) {
+      return;
+    }
 
-    this.graphQLService.registerInterceptor(this.networkIssuesInterceptor.bind(this));
+    window.removeEventListener('online', this.onOnline);
+    window.removeEventListener('offline', this.onOffline);
+    this.graphQLService.unregisterInterceptor(this.interceptor);
+    this.registered = false;
   }
 
   private setState(state: boolean) {
@@ -72,4 +90,18 @@ export class NetworkStateService extends Bootstrap {
       throw exception;
     }
   }
+}
+
+export class NetworkState extends Context.Service<NetworkState, NetworkStateService>()('@cloudbeaver/core-root/NetworkState') {
+  static readonly layer = Layer.effect(
+    NetworkState,
+    Effect.gen(function* makeNetworkState() {
+      const graphQL = yield* GraphQLTransport;
+
+      return yield* Effect.acquireRelease(
+        Effect.sync(() => new NetworkStateService(graphQL)),
+        network => Effect.sync(() => network.dispose()),
+      );
+    }),
+  );
 }

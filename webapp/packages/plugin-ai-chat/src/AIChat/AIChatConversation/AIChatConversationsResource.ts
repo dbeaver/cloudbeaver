@@ -8,7 +8,6 @@
 
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { isConnectionInfoParamEqual, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import {
   CachedMapResource,
   isResourceAlias,
@@ -32,17 +31,16 @@ export const ChatConversationConnectionKey = resourceKeyListAliasFactory(
   }),
 );
 
-@injectable(() => [GraphQLService, UserInfoResource])
 export class AIChatConversationsResource extends CachedMapResource<string, AIChatConversationInfo> {
+  private readonly onUserChanged = () => this.clear();
+
   constructor(
     private readonly graphQLService: GraphQLService,
-    userInfoResource: UserInfoResource,
+    private readonly userInfoResource: UserInfoResource,
   ) {
     super();
 
-    userInfoResource.onUserChange.addHandler(() => {
-      this.clear();
-    });
+    userInfoResource.onUserChange.addHandler(this.onUserChanged);
 
     this.aliases.add(ChatConversationConnectionKey, param =>
       resourceKeyList(
@@ -57,6 +55,10 @@ export class AIChatConversationsResource extends CachedMapResource<string, AICha
           .map(c => c.id),
       ),
     );
+  }
+
+  releaseListeners(): void {
+    this.userInfoResource.onUserChange.removeHandler(this.onUserChanged);
   }
 
   async createConversation(

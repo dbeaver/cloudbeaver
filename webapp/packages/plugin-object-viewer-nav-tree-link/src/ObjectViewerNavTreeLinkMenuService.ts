@@ -6,15 +6,14 @@
  * you may not use this file except in compliance with the License.
  */
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { NavigationTreeService, DATA_CONTEXT_ELEMENTS_TREE, MENU_ELEMENTS_TREE_TOOLS } from '@cloudbeaver/plugin-navigation-tree';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { ActionService, type IAction, KeyBindingService, MenuService } from '@cloudbeaver/core-view';
-import { ConnectionSchemaManagerService } from '@cloudbeaver/plugin-datasource-context-switch';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import type { ActionService, IAction, KeyBindingService, MenuService } from '@cloudbeaver/core-view';
+import type { ConnectionSchemaManagerService } from '@cloudbeaver/plugin-datasource-context-switch';
+import { DATA_CONTEXT_ELEMENTS_TREE, MENU_ELEMENTS_TREE_TOOLS, type NavigationTreeService } from '@cloudbeaver/plugin-navigation-tree';
 
 import { ACTION_LINK_OBJECT } from './ACTION_LINK_OBJECT.js';
 import { KEY_BINDING_LINK_OBJECT } from './KEY_BINDING_LINK_OBJECT.js';
 
-@injectable(() => [ActionService, KeyBindingService, NavigationTreeService, ConnectionSchemaManagerService, MenuService])
 export class ObjectViewerNavTreeLinkMenuService extends Bootstrap {
   constructor(
     private readonly actionService: ActionService,

@@ -25,6 +25,7 @@
     "@cloudbeaver/core-di": "workspace:*",
     "@cloudbeaver/plugin-administration": "workspace:*",
     "@cloudbeaver/plugin-top-app-bar": "workspace:*",
+    "effect": "^4.2.0",
     "react": "^19",
     "tslib": "^2"
   },

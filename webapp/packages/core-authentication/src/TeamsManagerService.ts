@@ -5,11 +5,24 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { Context, Effect, Layer } from 'effect';
 
-import { TeamsResource } from './TeamsResource.js';
+import { TeamsCatalog, type TeamsResource } from './TeamsResource.js';
 
-@injectable(() => [TeamsResource])
 export class TeamsManagerService {
   constructor(readonly teamsResource: TeamsResource) {}
+}
+
+export class TeamsManagement extends Context.Service<TeamsManagement, { readonly service: Effect.Effect<TeamsManagerService> }>()(
+  '@cloudbeaver/core-authentication/TeamsManagement',
+) {
+  static readonly layer = Layer.effect(
+    TeamsManagement,
+    Effect.gen(function* makeTeamsManagement() {
+      const teams = yield* TeamsCatalog;
+      const service = yield* Effect.cached(Effect.map(teams.resource, resource => new TeamsManagerService(resource)));
+
+      return TeamsManagement.of({ service });
+    }),
+  );
 }

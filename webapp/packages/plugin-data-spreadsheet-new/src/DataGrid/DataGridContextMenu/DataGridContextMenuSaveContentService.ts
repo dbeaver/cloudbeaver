@@ -6,9 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 import { promptForFiles } from '@cloudbeaver/core-browser';
-import { injectable } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
-import { ACTION_DOWNLOAD, ACTION_UPLOAD, ActionService, MenuService } from '@cloudbeaver/core-view';
+import type { NotificationService } from '@cloudbeaver/core-events';
+import { ACTION_DOWNLOAD, ACTION_UPLOAD, type ActionService, type MenuService } from '@cloudbeaver/core-view';
 import {
   createResultSetBlobValue,
   DATA_CONTEXT_DV_DDM,
@@ -16,14 +15,13 @@ import {
   DATA_CONTEXT_DV_RESULT_KEY,
   DatabaseDataFeature,
   DatabaseEditChangeType,
-  DataViewerService,
+  type DataViewerService,
   IDatabaseDataEditAction,
   IDatabaseDataFormatAction,
   IDatabaseDataSelectAction,
   ResultSetDataContentAction,
 } from '@cloudbeaver/plugin-data-viewer';
 
-@injectable(() => [NotificationService, DataViewerService, ActionService, MenuService])
 export class DataGridContextMenuSaveContentService {
   constructor(
     private readonly notificationService: NotificationService,

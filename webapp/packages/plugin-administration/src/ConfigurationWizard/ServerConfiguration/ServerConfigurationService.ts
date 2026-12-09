@@ -8,11 +8,10 @@
 import { makeObservable, observable } from 'mobx';
 
 import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { formValidationContext, type IFormState } from '@cloudbeaver/core-ui';
 
 import type { IServerConfigurationFormPartState } from './IServerConfigurationFormPartState.js';
-import { ServerConfigurationFormService } from './ServerConfigurationFormService.js';
+import type { ServerConfigurationFormService } from './ServerConfigurationFormService.js';
 
 export interface IConfigurationPlaceholderProps {
   configurationWizard: boolean;
@@ -23,26 +22,30 @@ export interface IServerInfoPlaceholderProps extends IConfigurationPlaceholderPr
   formState: IFormState<null>;
 }
 
-@injectable(() => [ServerConfigurationFormService])
 export class ServerConfigurationService {
   isDone: boolean;
 
   readonly securitySettingsContainer: PlaceholderContainer<IConfigurationPlaceholderProps>;
   readonly serverInfoContainer: PlaceholderContainer<IServerInfoPlaceholderProps>;
+  private readonly onValidate: Parameters<ServerConfigurationFormService['onValidate']['addHandler']>[0] = (_, contexts) => {
+    const validation = contexts.getContext(formValidationContext);
+    this.setDone(validation.valid);
+  };
 
   constructor(private readonly serverConfigurationFormService: ServerConfigurationFormService) {
     this.isDone = false;
     this.securitySettingsContainer = new PlaceholderContainer();
     this.serverInfoContainer = new PlaceholderContainer();
 
-    this.serverConfigurationFormService.onValidate.addHandler((data, contexts) => {
-      const validation = contexts.getContext(formValidationContext);
-      this.setDone(validation.valid);
-    });
+    this.serverConfigurationFormService.onValidate.addHandler(this.onValidate);
 
     makeObservable(this, {
       isDone: observable.ref,
     });
+  }
+
+  releaseListeners(): void {
+    this.serverConfigurationFormService.onValidate.removeHandler(this.onValidate);
   }
 
   setDone(value: boolean): void {

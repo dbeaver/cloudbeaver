@@ -32,6 +32,7 @@
     "@cloudbeaver/core-settings": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
     "@dbeaver/js-helpers": "workspace:*",
+    "effect": "^4.2.0",
     "mobx": "^6",
     "rxjs": "^7",
     "tslib": "^2"
@@ -43,6 +44,7 @@
     "@cloudbeaver/tests-runner": "workspace:*",
     "@cloudbeaver/tsconfig": "workspace:*",
     "@dbeaver/react-tests": "workspace:*",
+    "effect": "^4.2.0",
     "msw": "^2",
     "rimraf": "^6",
     "typescript": "^5",

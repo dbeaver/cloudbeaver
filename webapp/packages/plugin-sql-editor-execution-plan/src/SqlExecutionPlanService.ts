@@ -7,14 +7,13 @@
  */
 import { makeObservable, observable } from 'mobx';
 
-import { ConnectionExecutionContextService } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
+import type { ConnectionExecutionContextService } from '@cloudbeaver/core-connections';
+import type { NotificationService } from '@cloudbeaver/core-events';
 import type { ITask } from '@cloudbeaver/core-executor';
-import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
-import { GraphQLService, type SqlExecutionPlan } from '@cloudbeaver/core-sdk';
+import type { AsyncTaskInfoService } from '@cloudbeaver/core-root';
+import type { GraphQLService, SqlExecutionPlan } from '@cloudbeaver/core-sdk';
 import { MetadataMap, uuid } from '@cloudbeaver/core-utils';
-import { type ISqlEditorTabState, SqlDataSourceService } from '@cloudbeaver/plugin-sql-editor';
+import type { ISqlEditorTabState, SqlDataSourceService } from '@cloudbeaver/plugin-sql-editor';
 
 import type { IExecutionPlanTab } from './IExecutionPlanTab.js';
 
@@ -28,7 +27,6 @@ export interface IExecutionPlanData {
   selectedNode: string | null;
 }
 
-@injectable(() => [GraphQLService, NotificationService, AsyncTaskInfoService, ConnectionExecutionContextService, SqlDataSourceService])
 export class SqlExecutionPlanService {
   data: Map<string, IExecutionPlanData>;
 

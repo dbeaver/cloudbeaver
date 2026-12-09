@@ -5,28 +5,28 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { AppAuthService } from '@cloudbeaver/core-authentication';
+import type { AppAuthService } from '@cloudbeaver/core-authentication';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import {
   compareConnectionsInfo,
   ConnectionInfoActiveProjectKey,
-  ConnectionInfoResource,
-  ConnectionsManagerService,
-  ConnectionsSettingsService,
-  ContainerResource,
+  type ConnectionInfoResource,
+  type ConnectionsManagerService,
+  type ConnectionsSettingsService,
+  type ContainerResource,
   createConnectionParam,
   serializeConnectionParam,
 } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { LocalizationService } from '@cloudbeaver/core-localization';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import type { LocalizationService } from '@cloudbeaver/core-localization';
 import { EObjectFeature, NodeManagerUtils } from '@cloudbeaver/core-navigation-tree';
-import { ProjectsService } from '@cloudbeaver/core-projects';
+import type { ProjectsService } from '@cloudbeaver/core-projects';
 import { getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
-import { ContextMenuSearchItem, DATA_CONTEXT_MENU_SEARCH, OptionsPanelService } from '@cloudbeaver/core-ui';
-import { getMenuLabelClipped, MenuBaseItem, menuExtractItems, MenuSeparatorItem, MenuService } from '@cloudbeaver/core-view';
+import { ContextMenuSearchItem, DATA_CONTEXT_MENU_SEARCH, type OptionsPanelService } from '@cloudbeaver/core-ui';
+import { getMenuLabelClipped, MenuBaseItem, menuExtractItems, MenuSeparatorItem, type MenuService } from '@cloudbeaver/core-view';
 import { MENU_APP_ACTIONS } from '@cloudbeaver/plugin-top-app-bar';
 
-import { ConnectionSchemaManagerService } from './ConnectionSchemaManagerService.js';
+import type { ConnectionSchemaManagerService } from './ConnectionSchemaManagerService.js';
 import type { IConnectionSelectorExtraProps } from './ConnectionSelector/IConnectionSelectorExtraProps.js';
 import { MENU_CONNECTION_DATA_CONTAINER_SELECTOR } from './MENU_CONNECTION_DATA_CONTAINER_SELECTOR.js';
 import { MENU_CONNECTION_SELECTOR } from './MENU_CONNECTION_SELECTOR.js';
@@ -36,19 +36,9 @@ const ConnectionIconSmall = importLazyComponent(() =>
   import('./ConnectionSelector/ConnectionIconSmall.js').then(module => module.ConnectionIconSmall),
 );
 
-@injectable(() => [
-  ConnectionInfoResource,
-  ConnectionSchemaManagerService,
-  ConnectionsManagerService,
-  OptionsPanelService,
-  AppAuthService,
-  ContainerResource,
-  MenuService,
-  ConnectionsSettingsService,
-  LocalizationService,
-  ProjectsService,
-])
 export class ConnectionSchemaManagerBootstrap extends Bootstrap {
+  private readonly onConnectionUpdated = () => this.connectionSchemaManagerService.onConnectionUpdate();
+
   get connectionSelectorLoading(): boolean {
     return this.connectionSchemaManagerService.isChangingConnection || this.connectionsManagerService.containerResource.isLoading();
   }
@@ -68,12 +58,14 @@ export class ConnectionSchemaManagerBootstrap extends Bootstrap {
     super();
   }
 
+  releaseListeners(): void {
+    this.connectionInfoResource.onDataUpdate.removeHandler(this.onConnectionUpdated);
+  }
+
   override register(): void {
     this.addTopAppMenuItems();
 
-    this.connectionInfoResource.onDataUpdate.addHandler(
-      this.connectionSchemaManagerService.onConnectionUpdate.bind(this.connectionSchemaManagerService),
-    );
+    this.connectionInfoResource.onDataUpdate.addHandler(this.onConnectionUpdated);
 
     this.menuService.setHandler<IConnectionSelectorExtraProps>({
       id: 'connection-selector-base',

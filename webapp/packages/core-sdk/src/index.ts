@@ -19,6 +19,7 @@ export * from './GQLError.js';
 export * from './PlainGQLError.js';
 export * from './GQLErrorCatcher.js';
 export * from './GraphQLService.js';
+export { GraphQLTransport } from './GraphQLTransport.js';
 export * from './sdk.js';
 export * from './SDKGraphQLErrorExtensions.js';
 export * from './ServerInternalError.js';

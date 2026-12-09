@@ -5,15 +5,16 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer } from 'effect';
 import { observable } from 'mobx';
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { type IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { LocalizationService } from '@cloudbeaver/core-localization';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import { CommonDialogs, type CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import { Localization, type LocalizationService } from '@cloudbeaver/core-localization';
 import { declensionOfNumber } from '@cloudbeaver/core-utils';
-import { ACTION_REFRESH, ActionService, MenuBaseItem, menuExtractItems, MenuSeparatorItem, MenuService } from '@cloudbeaver/core-view';
+import { ACTION_REFRESH, Actions, type ActionService, MenuBaseItem, menuExtractItems, Menus, MenuSeparatorItem, type MenuService } from '@cloudbeaver/core-view';
 
 import { type IDatabaseRefreshState } from '../../../../DatabaseDataModel/Actions/General/DatabaseRefreshAction.js';
 import { DATA_CONTEXT_DV_DDM } from '../../../../DatabaseDataModel/DataContext/DATA_CONTEXT_DV_DDM.js';
@@ -28,7 +29,6 @@ const AutoRefreshSettingsDialog = importLazyComponent(() =>
 
 const AUTO_REFRESH_INTERVALS = [5, 10, 15, 30, 60];
 
-@injectable(() => [ActionService, MenuService, LocalizationService, CommonDialogService])
 export class TableRefreshActionBootstrap extends Bootstrap {
   constructor(
     private readonly actionService: ActionService,
@@ -207,4 +207,20 @@ export class TableRefreshActionBootstrap extends Bootstrap {
 
     return this.localizationService.translate(declensionOfNumber(interval, message), undefined, { interval });
   }
+}
+
+export class TableRefreshStartup extends Context.Service<TableRefreshStartup, TableRefreshActionBootstrap>()(
+  '@cloudbeaver/plugin-data-viewer/TableRefreshStartup',
+) {
+  static readonly layer = Layer.effect(
+    TableRefreshStartup,
+    Effect.gen(function* makeTableRefreshStartup() {
+      const actions = yield* Actions;
+      const menus = yield* Menus;
+      const localization = yield* Localization;
+      const dialogs = yield* CommonDialogs;
+
+      return new TableRefreshActionBootstrap(actions, menus, localization, dialogs);
+    }),
+  );
 }

@@ -5,19 +5,36 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { AppAuthService, UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
+import { Context, Effect, Layer } from 'effect';
+
+import { ActiveUser, AppAuthentication, type AppAuthService, type UserInfoResource } from '@cloudbeaver/core-authentication';
 import { CachedMapAllKey, CachedMapResource, resourceKeyList } from '@cloudbeaver/core-resource';
-import { PermissionsService } from '@cloudbeaver/core-root';
-import { GraphQLService, type RmResourceType, type ProjectInfo as SchemaProjectInfo } from '@cloudbeaver/core-sdk';
+import { ApplicationPermissions, type PermissionsService } from '@cloudbeaver/core-root';
+import { type GraphQLService, GraphQLTransport, type RmResourceType, type ProjectInfo as SchemaProjectInfo } from '@cloudbeaver/core-sdk';
 
 import { createResourceOfType } from './createResourceOfType.js';
 
 export type ProjectInfo = SchemaProjectInfo;
 export type ProjectInfoResourceType = RmResourceType;
 
-@injectable(() => [GraphQLService, UserInfoResource, PermissionsService, AppAuthService])
 export class ProjectInfoResource extends CachedMapResource<string, ProjectInfo> {
+  static readonly acquire = Effect.gen(function* acquireProjectCatalog() {
+    const graphQL = yield* GraphQLTransport;
+    const user = yield* ActiveUser;
+    const permissions = yield* ApplicationPermissions;
+    const authentication = yield* AppAuthentication;
+
+    return yield* Effect.acquireRelease(
+      Effect.sync(() => new ProjectInfoResource(graphQL, user, permissions.legacy, authentication)),
+      projects => Effect.sync(projects.releaseListeners),
+    );
+  });
+
+  private readonly onUserChanged = () => {
+    this.clear();
+  };
+  private readonly releaseListeners: () => void;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly userInfoResource: UserInfoResource,
@@ -26,17 +43,21 @@ export class ProjectInfoResource extends CachedMapResource<string, ProjectInfo> 
   ) {
     super(() => new Map(), []);
 
-    this.sync(
+    const stopSync = this.sync(
       this.userInfoResource,
       () => {},
       () => CachedMapAllKey,
     );
 
-    appAuthService.requireAuthentication(this);
-    permissionsService.requirePublic(this);
-    this.userInfoResource.onUserChange.addPostHandler(() => {
-      this.clear();
-    });
+    const stopAuthentication = appAuthService.subscribeAuthentication(this);
+    const stopPublicRequirement = permissionsService.subscribePublicRequirement(this);
+    this.userInfoResource.onUserChange.addPostHandler(this.onUserChanged);
+    this.releaseListeners = () => {
+      this.userInfoResource.onUserChange.removePostHandler(this.onUserChanged);
+      stopPublicRequirement();
+      stopAuthentication();
+      stopSync();
+    };
   }
 
   getNameWithoutExtension(projectId: string, resourceTypeId: string, fileName: string): string {
@@ -106,6 +127,10 @@ export class ProjectInfoResource extends CachedMapResource<string, ProjectInfo> 
   protected validateKey(key: string): boolean {
     return typeof key === 'string';
   }
+}
+
+export class ProjectCatalog extends Context.Service<ProjectCatalog, ProjectInfoResource>()('@cloudbeaver/core-projects/ProjectCatalog') {
+  static readonly layer = Layer.effect(ProjectCatalog, ProjectInfoResource.acquire);
 }
 
 export function projectInfoSortByName(a: ProjectInfo, b: ProjectInfo) {

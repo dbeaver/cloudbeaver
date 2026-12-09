@@ -6,13 +6,13 @@
  * you may not use this file except in compliance with the License.
  */
 import { ProcessSnackbar, type ProcessSnackbarProps } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { type IProcessNotificationContainer, NotificationService } from '@cloudbeaver/core-events';
-import { type ITaskDescriptor, TaskManagerService } from '@cloudbeaver/core-task-manager';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import type { IProcessNotificationContainer, NotificationService } from '@cloudbeaver/core-events';
+import type { ITaskDescriptor, TaskManagerService } from '@cloudbeaver/core-task-manager';
 
-@injectable(() => [TaskManagerService, NotificationService])
 export class TaskManagerPluginBootstrap extends Bootstrap {
   private notification: IProcessNotificationContainer<ProcessSnackbarProps> | null;
+  private readonly onTasksUpdated = this.updateNotification.bind(this);
   constructor(
     private readonly taskManagerService: TaskManagerService,
     private readonly notificationService: NotificationService,
@@ -22,7 +22,13 @@ export class TaskManagerPluginBootstrap extends Bootstrap {
   }
 
   override register(): void {
-    this.taskManagerService.onDataUpdate.addHandler(this.updateNotification.bind(this));
+    this.taskManagerService.onDataUpdate.addHandler(this.onTasksUpdated);
+  }
+
+  releaseListeners(): void {
+    this.taskManagerService.onDataUpdate.removeHandler(this.onTasksUpdated);
+    this.notification?.notification.close();
+    this.notification = null;
   }
 
   private updateNotification(): void {

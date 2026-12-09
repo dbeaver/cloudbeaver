@@ -6,26 +6,26 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapAllKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { AIDefaultProfileService, AIProfilesResource, type AIProfile } from '@cloudbeaver/plugin-ai-profiles';
+import type { AIDefaultProfileService, AIProfilesResource, AIProfile } from '@cloudbeaver/plugin-ai-profiles';
 
 import {
-  AIChatConversationsService,
-  AIChatConversationsResource,
+  type AIChatConversationsService,
+  type AIChatConversationsResource,
   conversationConfigContext,
   type AIChatConversationInfo,
 } from '@cloudbeaver/plugin-ai-chat';
 
-@injectable(() => [AIChatConversationsService, AIChatConversationsResource, AIDefaultProfileService, AIProfilesResource])
 export class AIChatConversationProfileService {
+  readonly releaseListeners: () => void;
+
   constructor(
     aiChatConversationsService: AIChatConversationsService,
     private readonly aiChatConversationsResource: AIChatConversationsResource,
     private readonly aiDefaultProfileService: AIDefaultProfileService,
     private readonly aiProfilesResource: AIProfilesResource,
   ) {
-    this.aiChatConversationsResource.sync(
+    const stopSync = this.aiChatConversationsResource.sync(
       aiProfilesResource,
       () => CachedMapAllKey,
       key => {
@@ -38,7 +38,7 @@ export class AIChatConversationProfileService {
       },
     );
 
-    aiChatConversationsService.onCreateConversation.addHandler(async ({ stage }, contexts) => {
+    const onCreate: Parameters<AIChatConversationsService['onCreateConversation']['addHandler']>[0] = async ({ stage }, contexts) => {
       if (stage !== 'before') {
         return;
       }
@@ -54,9 +54,9 @@ export class AIChatConversationProfileService {
       if (profile) {
         config.settings = { ...config.settings, profile: profile.id };
       }
-    });
+    };
 
-    aiChatConversationsService.onNewConversation.addHandler(async ({ stage, data }) => {
+    const onNew: Parameters<AIChatConversationsService['onNewConversation']['addHandler']>[0] = async ({ stage, data }) => {
       if (stage !== 'after') {
         return;
       }
@@ -66,7 +66,14 @@ export class AIChatConversationProfileService {
       if (profile && data.profile !== profile.id) {
         await this.aiChatConversationsResource.updateConversation(data.id, { settings: { profile: profile.id } });
       }
-    });
+    };
+    aiChatConversationsService.onCreateConversation.addHandler(onCreate);
+    aiChatConversationsService.onNewConversation.addHandler(onNew);
+    this.releaseListeners = () => {
+      aiChatConversationsService.onNewConversation.removeHandler(onNew);
+      aiChatConversationsService.onCreateConversation.removeHandler(onCreate);
+      stopSync();
+    };
   }
 
   async restoreConversationProfile(conversationId: string): Promise<AIProfile | undefined> {

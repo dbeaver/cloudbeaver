@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapResource, isResourceAlias, resourceKeyList, ResourceKeyUtils, type ResourceKey } from '@cloudbeaver/core-resource';
 import { type AiChatConversationMetricsFragment, GraphQLService } from '@cloudbeaver/core-sdk';
 
@@ -15,8 +14,9 @@ import { AIChatConversationsResource } from './AIChatConversationsResource.js';
 
 type AIChatConversationMetrics = AiChatConversationMetricsFragment;
 
-@injectable(() => [GraphQLService, AIChatMessagesResource, AIChatConversationsResource])
 export class AIChatConversationMetricsResource extends CachedMapResource<string, AIChatConversationMetrics> {
+  readonly releaseListeners: () => void;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     aiChatMessagesResource: AIChatMessagesResource,
@@ -24,13 +24,18 @@ export class AIChatConversationMetricsResource extends CachedMapResource<string,
   ) {
     super();
 
-    this.sync(aiChatConversationsResource);
+    const stopSync = this.sync(aiChatConversationsResource);
 
-    aiChatMessagesResource.onMessageStream.addHandler(({ param: { conversationId }, state }) => {
+    const onMessageStream: Parameters<AIChatMessagesResource['onMessageStream']['addHandler']>[0] = ({ param: { conversationId }, state }) => {
       if (state === 'end') {
         this.markOutdated(conversationId);
       }
-    });
+    };
+    aiChatMessagesResource.onMessageStream.addHandler(onMessageStream);
+    this.releaseListeners = () => {
+      aiChatMessagesResource.onMessageStream.removeHandler(onMessageStream);
+      stopSync();
+    };
   }
 
   protected async loader(originalKey: ResourceKey<string>): Promise<Map<string, AIChatConversationMetrics>> {

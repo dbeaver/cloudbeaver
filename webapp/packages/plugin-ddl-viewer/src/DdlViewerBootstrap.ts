@@ -6,11 +6,11 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { EObjectFeature, NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
-import { NavNodeViewService } from '@cloudbeaver/plugin-navigation-tree';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import { EObjectFeature, type NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
+import type { NavNodeViewService } from '@cloudbeaver/plugin-navigation-tree';
 
-import { DDLViewerFooterService } from './DdlViewer/DDLViewerFooterService.js';
+import type { DDLViewerFooterService } from './DdlViewer/DDLViewerFooterService.js';
 import { NAV_NODE_DDL_ID } from './NAV_NODE_DDL_ID.js';
 import { NAV_NODE_EXTENDED_DDL_ID } from './NAV_NODE_EXTENDED_DDL_ID.js';
 
@@ -20,7 +20,6 @@ const ExtendedDDLViewerTabPanel = importLazyComponent(() =>
   import('./ExtendedDDLViewer/ExtendedDDLViewerTabPanel.js').then(m => m.ExtendedDDLViewerTabPanel),
 );
 
-@injectable(() => [NavNodeViewService, NavNodeInfoResource, DDLViewerFooterService])
 export class DdlViewerBootstrap extends Bootstrap {
   constructor(
     private readonly navNodeViewService: NavNodeViewService,

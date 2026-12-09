@@ -521,6 +521,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -609,6 +612,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -682,6 +688,9 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -758,6 +767,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       go-split:
         specifier: ^3
         version: 3.4.7(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -901,6 +913,9 @@ importers:
       dexie:
         specifier: ^4
         version: 4.4.7
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -956,6 +971,9 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       tslib:
         specifier: ^2
         version: 2.8.1
@@ -990,6 +1008,9 @@ importers:
       '@cloudbeaver/core-utils':
         specifier: workspace:*
         version: link:../core-utils
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       tslib:
         specifier: ^2
         version: 2.8.1
@@ -1058,6 +1079,9 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -1143,6 +1167,9 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -1220,12 +1247,9 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
-      '@wroud/di':
-        specifier: ^0
-        version: 0.20.1
-      '@wroud/di-react':
-        specifier: ^0
-        version: 0.6.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       react:
         specifier: ^19
         version: 19.3.1
@@ -1266,6 +1290,9 @@ importers:
       '@cloudbeaver/core-utils':
         specifier: workspace:*
         version: link:../core-utils
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -1309,6 +1336,9 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -1412,6 +1442,9 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -1485,6 +1518,9 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -1571,6 +1607,9 @@ importers:
       '@cloudbeaver/core-settings':
         specifier: workspace:*
         version: link:../core-settings
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -1623,6 +1662,9 @@ importers:
       '@cloudbeaver/core-utils':
         specifier: workspace:*
         version: link:../core-utils
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -1651,6 +1693,9 @@ importers:
       '@cloudbeaver/core-utils':
         specifier: workspace:*
         version: link:../core-utils
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -1709,6 +1754,9 @@ importers:
       '@cloudbeaver/core-utils':
         specifier: workspace:*
         version: link:../core-utils
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       tslib:
         specifier: ^2
         version: 2.8.1
@@ -1758,6 +1806,9 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -1807,6 +1858,9 @@ importers:
       '@cloudbeaver/core-utils':
         specifier: workspace:*
         version: link:../core-utils
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -1847,6 +1901,9 @@ importers:
       axios:
         specifier: '>=1.20.0'
         version: 1.20.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       graphql:
         specifier: ^16
         version: 16.14.2
@@ -1914,6 +1971,9 @@ importers:
       '@cloudbeaver/core-root':
         specifier: workspace:*
         version: link:../core-root
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       tslib:
         specifier: ^2
         version: 2.8.1
@@ -1948,6 +2008,9 @@ importers:
       '@cloudbeaver/core-sdk':
         specifier: workspace:*
         version: link:../core-sdk
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
     devDependencies:
       '@cloudbeaver/core-cli':
         specifier: workspace:*
@@ -1997,6 +2060,9 @@ importers:
       '@cloudbeaver/core-sdk':
         specifier: workspace:*
         version: link:../core-sdk
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       react:
         specifier: ^19
         version: 19.3.1
@@ -2046,6 +2112,9 @@ importers:
       '@cloudbeaver/core-settings-localization':
         specifier: workspace:*
         version: link:../core-settings-localization
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       tslib:
         specifier: ^2
         version: 2.8.1
@@ -2083,6 +2152,9 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -2126,6 +2198,9 @@ importers:
       '@cloudbeaver/core-utils':
         specifier: workspace:*
         version: link:../core-utils
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -2178,6 +2253,9 @@ importers:
       '@cloudbeaver/core-utils':
         specifier: workspace:*
         version: link:../core-utils
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -2212,6 +2290,9 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       tslib:
         specifier: ^2
         version: 2.8.1
@@ -2243,6 +2324,9 @@ importers:
       '@cloudbeaver/core-localization':
         specifier: workspace:*
         version: link:../core-localization
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       react:
         specifier: ^19
         version: 19.3.1
@@ -2280,6 +2364,9 @@ importers:
       '@cloudbeaver/core-utils':
         specifier: workspace:*
         version: link:../core-utils
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -2323,6 +2410,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:^
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -2399,6 +2489,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -2542,6 +2635,9 @@ importers:
       compare-versions:
         specifier: ^6
         version: 6.1.1
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -2591,6 +2687,9 @@ importers:
       '@cloudbeaver/core-version':
         specifier: workspace:*
         version: link:../core-version
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -2643,6 +2742,9 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -2806,6 +2908,9 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -2855,6 +2960,9 @@ importers:
       '@cloudbeaver/core-sdk':
         specifier: workspace:*
         version: link:../core-sdk
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       tslib:
         specifier: ^2
         version: 2.8.1
@@ -2925,6 +3033,9 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -3043,6 +3154,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       marked:
         specifier: ^18
         version: 18.1.1
@@ -3128,6 +3242,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -3219,6 +3336,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -3310,6 +3430,9 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -3392,6 +3515,9 @@ importers:
       '@cloudbeaver/plugin-user-profile':
         specifier: workspace:*
         version: link:../plugin-user-profile
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -3447,6 +3573,9 @@ importers:
       '@cloudbeaver/plugin-top-app-bar':
         specifier: workspace:*
         version: link:../plugin-top-app-bar
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -3490,6 +3619,9 @@ importers:
       '@cloudbeaver/plugin-app-logo':
         specifier: workspace:*
         version: link:../plugin-app-logo
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       tslib:
         specifier: ^2
         version: 2.8.1
@@ -3533,6 +3665,9 @@ importers:
       '@cloudbeaver/core-sdk':
         specifier: workspace:*
         version: link:../core-sdk
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -3618,6 +3753,9 @@ importers:
       '@cloudbeaver/plugin-settings-menu':
         specifier: workspace:*
         version: link:../plugin-settings-menu
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -3721,6 +3859,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -3770,6 +3911,9 @@ importers:
       '@cloudbeaver/core-localization':
         specifier: workspace:*
         version: link:../core-localization
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       tslib:
         specifier: ^2
         version: 2.8.1
@@ -3855,6 +3999,9 @@ importers:
       '@lezer/highlight':
         specifier: ^1
         version: 1.2.3
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -3910,6 +4057,9 @@ importers:
       '@cloudbeaver/core-ui':
         specifier: workspace:*
         version: link:../core-ui
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx-react-lite:
         specifier: ^4
         version: 4.1.1(mobx@6.16.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -4001,6 +4151,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -4098,6 +4251,9 @@ importers:
       '@cloudbeaver/plugin-navigation-tree':
         specifier: workspace:*
         version: link:../plugin-navigation-tree
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -4186,6 +4342,9 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -4277,6 +4436,9 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -4362,6 +4524,9 @@ importers:
       '@cloudbeaver/plugin-connections':
         specifier: workspace:*
         version: link:../plugin-connections
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -4447,6 +4612,9 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -4574,6 +4742,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -4659,6 +4830,9 @@ importers:
       '@cloudbeaver/plugin-data-grid':
         specifier: workspace:*
         version: link:../plugin-data-grid
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -4745,6 +4919,9 @@ importers:
       '@cloudbeaver/plugin-data-viewer':
         specifier: workspace:*
         version: link:../plugin-data-viewer
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
     devDependencies:
       '@cloudbeaver/core-cli':
         specifier: workspace:*
@@ -4818,6 +4995,9 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -4879,6 +5059,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -4964,6 +5147,9 @@ importers:
       '@cloudbeaver/plugin-data-viewer':
         specifier: workspace:*
         version: link:../plugin-data-viewer
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -5067,6 +5253,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -5188,6 +5377,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -5261,6 +5453,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:^
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -5349,6 +5544,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -5431,6 +5629,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -5519,6 +5720,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -5577,6 +5781,9 @@ importers:
       '@cloudbeaver/plugin-data-viewer':
         specifier: workspace:*
         version: link:../plugin-data-viewer
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -5662,6 +5869,9 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -5762,6 +5972,9 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -5856,6 +6069,9 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -5923,6 +6139,9 @@ importers:
       '@cloudbeaver/plugin-user-profile':
         specifier: workspace:*
         version: link:../plugin-user-profile
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -5981,6 +6200,9 @@ importers:
       '@cloudbeaver/plugin-data-viewer':
         specifier: workspace:*
         version: link:../plugin-data-viewer
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       leaflet:
         specifier: ^1
         version: 1.9.4
@@ -6099,6 +6321,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:^
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -6163,6 +6388,9 @@ importers:
       '@cloudbeaver/plugin-top-app-bar':
         specifier: workspace:*
         version: link:../plugin-top-app-bar
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -6209,6 +6437,9 @@ importers:
       '@cloudbeaver/plugin-holidays':
         specifier: workspace:*
         version: link:../plugin-holidays
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       tslib:
         specifier: ^2
         version: 2.8.1
@@ -6237,6 +6468,9 @@ importers:
       '@cloudbeaver/core-utils':
         specifier: workspace:*
         version: link:../core-utils
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -6271,6 +6505,9 @@ importers:
       '@cloudbeaver/plugin-administration':
         specifier: workspace:*
         version: link:../plugin-administration
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -6344,6 +6581,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:^
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -6447,6 +6687,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -6541,6 +6784,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:^
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -6614,6 +6860,9 @@ importers:
       '@cloudbeaver/core-view':
         specifier: workspace:*
         version: link:../core-view
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -6711,6 +6960,9 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -6778,6 +7030,9 @@ importers:
       '@cloudbeaver/core-utils':
         specifier: workspace:*
         version: link:../core-utils
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -6881,6 +7136,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -6936,6 +7194,9 @@ importers:
       '@cloudbeaver/plugin-navigation-tree':
         specifier: workspace:*
         version: link:../plugin-navigation-tree
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       tslib:
         specifier: ^2
         version: 2.8.1
@@ -6988,6 +7249,9 @@ importers:
       '@cloudbeaver/plugin-settings-menu':
         specifier: workspace:*
         version: link:../plugin-settings-menu
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -7052,6 +7316,9 @@ importers:
       '@cloudbeaver/core-version-update':
         specifier: workspace:*
         version: link:../core-version-update
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -7125,6 +7392,9 @@ importers:
       '@cloudbeaver/plugin-navigation-tree':
         specifier: workspace:*
         version: link:../plugin-navigation-tree
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -7186,6 +7456,9 @@ importers:
       '@cloudbeaver/core-utils':
         specifier: workspace:*
         version: link:../core-utils
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -7250,6 +7523,9 @@ importers:
       '@cloudbeaver/core-utils':
         specifier: workspace:*
         version: link:../core-utils
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -7293,6 +7569,9 @@ importers:
       '@cloudbeaver/plugin-administration':
         specifier: workspace:*
         version: link:../plugin-administration
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -7381,6 +7660,9 @@ importers:
       '@cloudbeaver/plugin-tools-panel':
         specifier: workspace:*
         version: link:../plugin-tools-panel
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -7439,6 +7721,9 @@ importers:
       '@cloudbeaver/core-utils':
         specifier: workspace:*
         version: link:../core-utils
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -7491,6 +7776,9 @@ importers:
       '@cloudbeaver/core-ui':
         specifier: workspace:*
         version: link:../core-ui
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -7561,6 +7849,9 @@ importers:
       '@cloudbeaver/plugin-root':
         specifier: workspace:*
         version: link:../plugin-root
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -8004,6 +8295,9 @@ importers:
       '@cloudbeaver/plugin-settings-panel':
         specifier: workspace:*
         version: link:../plugin-settings-panel
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -8053,6 +8347,9 @@ importers:
       '@cloudbeaver/plugin-settings-administration':
         specifier: workspace:*
         version: link:../plugin-settings-administration
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       tslib:
         specifier: ^2
         version: 2.8.1
@@ -8087,6 +8384,9 @@ importers:
       '@cloudbeaver/plugin-top-app-bar':
         specifier: workspace:*
         version: link:../plugin-top-app-bar
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -8124,6 +8424,9 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       tslib:
         specifier: ^2
         version: 2.8.1
@@ -8170,6 +8473,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -8240,6 +8546,9 @@ importers:
       '@cloudbeaver/plugin-sql-editor-codemirror':
         specifier: workspace:*
         version: link:../plugin-sql-editor-codemirror
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -8352,6 +8661,9 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -8486,6 +8798,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -8589,6 +8904,9 @@ importers:
       '@cloudbeaver/plugin-top-app-bar':
         specifier: workspace:*
         version: link:../plugin-top-app-bar
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -8698,6 +9016,9 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -8753,6 +9074,9 @@ importers:
       '@cloudbeaver/plugin-sql-editor-codemirror':
         specifier: workspace:*
         version: link:../plugin-sql-editor-codemirror
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -8835,6 +9159,9 @@ importers:
       '@cloudbeaver/plugin-sql-editor-navigation-tab':
         specifier: workspace:*
         version: link:../plugin-sql-editor-navigation-tab
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -8929,6 +9256,9 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -9015,6 +9345,9 @@ importers:
       '@cloudbeaver/plugin-product-information-administration':
         specifier: workspace:*
         version: link:../plugin-product-information-administration
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -9095,6 +9428,9 @@ importers:
       '@cloudbeaver/core-task-manager':
         specifier: workspace:*
         version: link:../core-task-manager
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       tslib:
         specifier: ^2
         version: 2.8.1
@@ -9117,6 +9453,9 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       tslib:
         specifier: ^2
         version: 2.8.1
@@ -9157,6 +9496,9 @@ importers:
       '@cloudbeaver/plugin-top-app-bar':
         specifier: workspace:*
         version: link:../plugin-top-app-bar
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -9197,6 +9539,9 @@ importers:
       '@cloudbeaver/core-view':
         specifier: workspace:*
         version: link:../core-view
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -9246,6 +9591,9 @@ importers:
       '@cloudbeaver/plugin-top-app-bar':
         specifier: workspace:*
         version: link:../plugin-top-app-bar
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       react:
         specifier: ^19
         version: 19.3.1
@@ -9322,6 +9670,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -9368,6 +9719,9 @@ importers:
       '@cloudbeaver/plugin-user-profile':
         specifier: workspace:*
         version: link:../plugin-user-profile
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       tslib:
         specifier: ^2
         version: 2.8.1
@@ -9423,6 +9777,9 @@ importers:
       '@cloudbeaver/plugin-user-profile':
         specifier: workspace:*
         version: link:../plugin-user-profile
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -9460,6 +9817,9 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       tslib:
         specifier: ^2
         version: 2.8.1
@@ -9518,6 +9878,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -9695,6 +10058,9 @@ importers:
       '@cloudbeaver/plugin-set-common':
         specifier: workspace:*
         version: link:../plugin-set-common
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
       react:
         specifier: ^19
         version: 19.3.1
@@ -12776,15 +13142,6 @@ packages:
     resolution: {integrity: sha512-/i9CS0Z96o+cPwaYoAyVxAThDiUX1wV3tDmNWPJbn+vtdR+JftuCDg1NGCXBrzIYVDGkJ8uT6ctwmrBOUzOpKQ==}
     engines: {node: '>=22.15.0'}
 
-  '@wroud/di-react@0.6.1':
-    resolution: {integrity: sha512-q4o9oBsScgVcY5mPHW4ioJQcyYwdH2/lYSqZWGR+fdbUN+f5+L8Tqq24j9kJyn9ahVrT1wW3WEM+BeMJJxoV8w==}
-    peerDependencies:
-      react: '>=18.0.0 || >=19.0.0'
-      react-dom: '>=18.0.0 || >=19.0.0'
-
-  '@wroud/di@0.20.1':
-    resolution: {integrity: sha512-5fa+UYTFRtmqpfYsVAayINjXV12d1CRVDy6IvsMWkCpoQr/xzolLP2HvmtYm9JtOBUDdcCzDpv8/qUqZMHdIBQ==}
-
   '@wroud/ts-template@0.5.5':
     resolution: {integrity: sha512-bCnD50JlYFPQzn+pjexNSzLkaE4X6rD7YFj6q+EmQYupUTnyOfHHltCXWaAAPqLVWON9zKijUZ1ZXEMzRIil0A==}
     hasBin: true
@@ -13661,6 +14018,9 @@ packages:
 
   ee-first@1.1.1:
     resolution: {integrity: sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow==}
+
+  effect@4.2.0:
+    resolution: {integrity: sha512-F5lnrhVrAME4UWzeguo4Wi7PEKzWB9hLWa23FU1ZN5j3mY0EgJkLw0Oi+7Xu06IS+ek6Lyhop1lT3mN0+f6yvQ==}
 
   ejs@3.1.10:
     resolution: {integrity: sha512-UeJmFfOrAQS8OJWPZ4qtgHyWExa088/MtK5UEyoJGFH67cDEXkZSviOiKRCZ4Xij0zxI3JECgYs3oKx+AizQBA==}
@@ -20121,14 +20481,6 @@ snapshots:
     dependencies:
       tslib: 2.8.1
 
-  '@wroud/di-react@0.6.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
-    dependencies:
-      '@wroud/di': 0.20.1
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-
-  '@wroud/di@0.20.1': {}
-
   '@wroud/ts-template@0.5.5':
     dependencies:
       execa: 9.6.1
@@ -21073,6 +21425,8 @@ snapshots:
       gopd: 1.2.0
 
   ee-first@1.1.1: {}
+
+  effect@4.2.0: {}
 
   ejs@3.1.10:
     dependencies:

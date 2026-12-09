@@ -5,15 +5,16 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Context, Effect, Layer } from 'effect';
+
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
-import { EServerErrorCode, GQLError, GraphQLService, SessionError } from '@cloudbeaver/core-sdk';
+import { EServerErrorCode, GQLError, type GraphQLService, GraphQLTransport, SessionError } from '@cloudbeaver/core-sdk';
 import { errorOf } from '@cloudbeaver/core-utils';
 import { makeObservable, observable } from 'mobx';
 
 export const SESSION_EXPIRE_MIN_TIME = 5 * 1000 * 60;
 
-@injectable(() => [GraphQLService])
 export class SessionExpireService extends Bootstrap {
   private isExpired = false;
 
@@ -62,4 +63,11 @@ export class SessionExpireService extends Bootstrap {
       throw exception;
     }
   }
+}
+
+export class SessionExpiration extends Context.Service<SessionExpiration, SessionExpireService>()('@cloudbeaver/core-root/SessionExpiration') {
+  static readonly layer = Layer.effect(
+    SessionExpiration,
+    Effect.map(GraphQLTransport, transport => new SessionExpireService(transport)),
+  );
 }

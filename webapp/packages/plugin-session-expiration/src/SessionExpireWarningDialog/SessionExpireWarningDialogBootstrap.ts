@@ -5,17 +5,21 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { UserInfoResource } from '@cloudbeaver/core-authentication';
+import type { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { CommonDialogService, type DialogResult } from '@cloudbeaver/core-dialogs';
-import { ServerConfigResource, SESSION_EXPIRE_MIN_TIME, SessionExpireService, SessionResource } from '@cloudbeaver/core-root';
-import { GraphQLService } from '@cloudbeaver/core-sdk';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import type { CommonDialogService, DialogResult } from '@cloudbeaver/core-dialogs';
+import { type ServerConfigResource, SESSION_EXPIRE_MIN_TIME, type SessionExpireService, type SessionResource } from '@cloudbeaver/core-root';
+import type { GraphQLService } from '@cloudbeaver/core-sdk';
 
 const SessionExpireWarningDialog = importLazyComponent(() => import('./SessionExpireWarningDialog.js').then(m => m.SessionExpireWarningDialog));
-@injectable(() => [CommonDialogService, SessionExpireService, ServerConfigResource, SessionResource, UserInfoResource, GraphQLService])
 export class SessionExpireWarningDialogBootstrap extends Bootstrap {
   private dialogInternalPromise: Promise<DialogResult> | null;
+  private readonly onSessionExpired = this.close.bind(this);
+  private readonly onSessionUpdated = () => {
+    const { valid, remainingTime } = this.sessionResource.data || {};
+    this.handleSessionResourceDataUpdate(valid, remainingTime);
+  };
   constructor(
     private readonly commonDialogService: CommonDialogService,
     private readonly sessionExpireService: SessionExpireService,
@@ -29,12 +33,13 @@ export class SessionExpireWarningDialogBootstrap extends Bootstrap {
   }
 
   override register(): void {
-    this.sessionExpireService.onSessionExpire.addHandler(this.close.bind(this));
-    this.sessionResource.onDataUpdate.addHandler(() => {
-      const { valid, remainingTime } = this.sessionResource.data || {};
+    this.sessionExpireService.onSessionExpire.addHandler(this.onSessionExpired);
+    this.sessionResource.onDataUpdate.addHandler(this.onSessionUpdated);
+  }
 
-      this.handleSessionResourceDataUpdate(valid, remainingTime);
-    });
+  releaseListeners(): void {
+    this.sessionExpireService.onSessionExpire.removeHandler(this.onSessionExpired);
+    this.sessionResource.onDataUpdate.removeHandler(this.onSessionUpdated);
   }
 
   private handleSessionResourceDataUpdate(isValid?: boolean, remainingTime?: number) {

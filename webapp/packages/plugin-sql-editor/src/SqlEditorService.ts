@@ -5,33 +5,37 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer, Scope } from 'effect';
 import { observable } from 'mobx';
 
 import {
   type Connection,
   ConnectionExecutionContextProjectKey,
-  ConnectionExecutionContextResource,
-  ConnectionExecutionContextService,
-  ConnectionInfoResource,
-  ConnectionsManagerService,
+  type ConnectionExecutionContextResource,
+  ConnectionExecutionContexts,
+  type ConnectionExecutionContextService,
+  ConnectionInfo,
+  type ConnectionInfoResource,
+  ConnectionManagement,
+  type ConnectionsManagerService,
   createConnectionParam,
+  ExecutionContextCache,
   type IConnectionExecutionContext,
   type IConnectionExecutionContextInfo,
   type IConnectionInfoParams,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { Notifications, type NotificationService } from '@cloudbeaver/core-events';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
-import { FEATURE_GIT_ID, ServerConfigResource } from '@cloudbeaver/core-root';
-import { GraphQLService, type SqlCompletionProposal, type SqlScriptInfoFragment } from '@cloudbeaver/core-sdk';
+import { FEATURE_GIT_ID, type ServerConfigResource, ServerConfiguration } from '@cloudbeaver/core-root';
+import { type GraphQLService, GraphQLTransport, type SqlCompletionProposal, type SqlScriptInfoFragment } from '@cloudbeaver/core-sdk';
 
 import { getSqlEditorName } from './getSqlEditorName.js';
 import type { ISqlEditorTabState } from './ISqlEditorTabState.js';
 import { ESqlDataSourceFeatures } from './SqlDataSource/ESqlDataSourceFeatures.js';
-import { SqlDataSourceService } from './SqlDataSource/SqlDataSourceService.js';
-import { SqlEditorSettingsService } from './SqlEditorSettingsService.js';
+import { SqlDataSources, type SqlDataSourceService } from './SqlDataSource/SqlDataSourceService.js';
+import { SqlEditorPreferences, type SqlEditorSettingsService } from './SqlEditorSettingsService.js';
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
-import { SqlQueryService } from './SqlResultTabs/SqlQueryService.js';
+import { SqlQueries, type SqlQueryService } from './SqlResultTabs/SqlQueryService.js';
 
 export type SQLProposal = SqlCompletionProposal;
 
@@ -43,19 +47,50 @@ export interface ISqlEditorActiveQueryUpdateData {
   };
 }
 
-@injectable(() => [
-  GraphQLService,
-  ConnectionsManagerService,
-  NotificationService,
-  ConnectionExecutionContextService,
-  ConnectionExecutionContextResource,
-  ConnectionInfoResource,
-  SqlDataSourceService,
-  SqlEditorSettingsService,
-  ServerConfigResource,
-  SqlQueryService,
-])
 export class SqlEditorService {
+  static readonly acquire = Effect.gen(function* acquireSqlEditor() {
+    const graphQL = yield* GraphQLTransport;
+    const connectionInfo = yield* ConnectionInfo;
+    const connectionManagement = yield* ConnectionManagement;
+    const dataSources = yield* SqlDataSources;
+    const preferences = yield* SqlEditorPreferences;
+    const config = yield* ServerConfiguration;
+    const notifications = yield* Notifications;
+    const executionContexts = yield* ConnectionExecutionContexts;
+    const executionContextCache = yield* ExecutionContextCache;
+    const queries = yield* SqlQueries;
+    const scope = yield* Effect.scope;
+
+    // Keep query listener registration at first use.
+    return yield* Effect.cached(
+      Effect.acquireRelease(
+        Effect.gen(function* makeSqlEditorService() {
+          const connectionsManager = yield* connectionManagement.service;
+          const queryService = yield* queries.service;
+          const notificationService = yield* notifications.service;
+          const executionContextService = yield* executionContexts.service;
+          const executionContextResource = yield* executionContextCache.resource;
+          const connections = yield* connectionInfo.resource;
+          const settings = yield* preferences.service;
+
+          return new SqlEditorService(
+            graphQL,
+            connectionsManager,
+            notificationService,
+            executionContextService,
+            executionContextResource,
+            connections,
+            dataSources,
+            settings,
+            config,
+            queryService,
+          );
+        }),
+        editor => Effect.sync(() => editor.sqlQueryService.onQueryExecution.removeHandler(editor.onQueryExecution)),
+      ).pipe(Effect.provideService(Scope.Scope, scope)),
+    );
+  });
+
   get autoSave(): boolean {
     return this.sqlEditorSettingsService.autoSave && !this.serverConfigResource.isFeatureEnabled(FEATURE_GIT_ID, true);
   }
@@ -69,6 +104,7 @@ export class SqlEditorService {
    * It will work only when editor is mounted in the dom.
    */
   readonly updateActiveQuery: IExecutor<ISqlEditorActiveQueryUpdateData>;
+  private readonly onQueryExecution = (editorState: ISqlEditorTabState) => this.initEditorConnection(editorState);
 
   constructor(
     private readonly graphQLService: GraphQLService,
@@ -84,7 +120,7 @@ export class SqlEditorService {
   ) {
     this.updateActiveQuery = new Executor();
 
-    this.sqlQueryService.onQueryExecution.addHandler(editorState => this.initEditorConnection(editorState));
+    this.sqlQueryService.onQueryExecution.addHandler(this.onQueryExecution);
   }
 
   getState(editorId: string, datasourceKey: string, order: number, source?: string, metadata?: Record<string, any>): ISqlEditorTabState {
@@ -294,4 +330,13 @@ export class SqlEditorService {
       }
     }
   }
+}
+
+export class SqlEditorOperations extends Context.Service<SqlEditorOperations, { readonly service: Effect.Effect<SqlEditorService> }>()(
+  '@cloudbeaver/plugin-sql-editor/SqlEditorOperations',
+) {
+  static readonly layer = Layer.effect(
+    SqlEditorOperations,
+    Effect.map(SqlEditorService.acquire, service => SqlEditorOperations.of({ service })),
+  );
 }

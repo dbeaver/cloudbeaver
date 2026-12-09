@@ -1,27 +1,57 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
-import { CachedMapAllKey, CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { GraphQLService } from '@cloudbeaver/core-sdk';
+import { Context, Effect, Layer, Scope } from 'effect';
+
+import {
+  CachedMapAllKey,
+  CachedMapResource,
+  isResourceAlias,
+  type ResourceKey,
+  resourceKeyList,
+  type ResourceKeySimple,
+  ResourceKeyUtils,
+} from '@cloudbeaver/core-resource';
+import { type GraphQLService, GraphQLTransport } from '@cloudbeaver/core-sdk';
 
 import type { UserMetaParameter } from './UserMetaParametersResource.js';
-import { UsersResource } from './UsersResource.js';
+import { UsersCatalog, type UsersResource } from './UsersResource.js';
 
-@injectable(() => [GraphQLService, UsersResource])
 export class UsersMetaParametersResource extends CachedMapResource<string, UserMetaParameter> {
+  static readonly acquire = Effect.gen(function* acquireUsersMetaParameters() {
+    const graphQL = yield* GraphQLTransport;
+    const users = yield* UsersCatalog;
+    const scope = yield* Effect.scope;
+
+    return yield* Effect.cached(
+      Effect.flatMap(users.resource, resource =>
+        Effect.acquireRelease(
+          Effect.sync(() => new UsersMetaParametersResource(graphQL, resource)),
+          parameters => Effect.sync(parameters.releaseListeners),
+        ),
+      ).pipe(Scope.provide(scope)),
+    );
+  });
+
+  private readonly onUserDeleted = (key: ResourceKeySimple<string>) => this.delete(key);
+  private readonly releaseListeners: () => void;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly usersResource: UsersResource,
   ) {
     super();
 
-    this.sync(this.usersResource);
-    this.usersResource.onItemDelete.addHandler(this.delete.bind(this));
+    const stopSync = this.sync(this.usersResource);
+    this.usersResource.onItemDelete.addHandler(this.onUserDeleted);
+    this.releaseListeners = () => {
+      this.usersResource.onItemDelete.removeHandler(this.onUserDeleted);
+      stopSync();
+    };
   }
 
   async setMetaParameters(userId: string, parameters: Record<string, any>): Promise<void> {
@@ -69,4 +99,13 @@ export class UsersMetaParametersResource extends CachedMapResource<string, UserM
   protected validateKey(key: string): boolean {
     return typeof key === 'string';
   }
+}
+
+export class UsersMetaParameters extends Context.Service<UsersMetaParameters, { readonly resource: Effect.Effect<UsersMetaParametersResource> }>()(
+  '@cloudbeaver/core-authentication/UsersMetaParameters',
+) {
+  static readonly layer = Layer.effect(
+    UsersMetaParameters,
+    Effect.map(UsersMetaParametersResource.acquire, resource => UsersMetaParameters.of({ resource })),
+  );
 }

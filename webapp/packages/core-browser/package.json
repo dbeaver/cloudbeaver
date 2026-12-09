@@ -28,6 +28,7 @@
     "@cloudbeaver/core-executor": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
     "dexie": "^4",
+    "effect": "^4.2.0",
     "mobx": "^6",
     "tslib": "^2",
     "workbox-cacheable-response": "^7",

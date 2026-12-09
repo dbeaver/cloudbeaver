@@ -14,4 +14,5 @@ export interface IDataViewerReferencesPresentationState extends IDataViewerRefer
   presentationId: string;
   valuePresentationId: string | null;
   modelId: string;
+  setModelId(id: string): void;
 }

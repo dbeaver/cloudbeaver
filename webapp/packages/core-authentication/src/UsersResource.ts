@@ -5,9 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer, Scope } from 'effect';
 import { runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
+import { Executor } from '@cloudbeaver/core-executor';
 import {
   CachedMapAllKey,
   CachedMapResource,
@@ -22,19 +23,25 @@ import {
   type ResourceKeySimple,
   ResourceKeyUtils,
 } from '@cloudbeaver/core-resource';
-import { EAdminPermission, ServerConfigResource, SessionPermissionsResource } from '@cloudbeaver/core-root';
+import {
+  EAdminPermission,
+  type ServerConfigResource,
+  ServerConfiguration,
+  SessionPermissions,
+  type SessionPermissionsResource,
+} from '@cloudbeaver/core-root';
 import {
   type AdminConnectionGrantInfo,
   type AdminUserInfo,
   type AdminUserInfoFragment,
   type GetUsersListQueryVariables,
-  GraphQLService,
+  type GraphQLService,
+  GraphQLTransport,
 } from '@cloudbeaver/core-sdk';
-import { Executor } from '@cloudbeaver/core-executor';
 
 import { AUTH_PROVIDER_LOCAL_ID } from './AUTH_PROVIDER_LOCAL_ID.js';
-import { AuthInfoService } from './AuthInfoService.js';
-import { AuthProviderService } from './AuthProviderService.js';
+import { AuthInfo, type AuthInfoService } from './AuthInfoService.js';
+import { AuthProviderRegistry, type AuthProviderService } from './AuthProviderService.js';
 import { compareUsersById, isNewUser, NEW_USER_SYMBOL, type AdminUserNew } from './compareUser.js';
 import type { IAuthCredentials } from './IAuthCredentials.js';
 
@@ -62,9 +69,26 @@ interface UserCreateOptions {
   enabled?: boolean;
 }
 
-@injectable(() => [GraphQLService, ServerConfigResource, AuthProviderService, AuthInfoService, SessionPermissionsResource])
 export class UsersResource extends CachedMapResource<string, AdminUser, UserResourceIncludes> {
+  static readonly acquire = Effect.gen(function* acquireUsersCatalog() {
+    const graphQL = yield* GraphQLTransport;
+    const configuration = yield* ServerConfiguration;
+    const providers = yield* AuthProviderRegistry;
+    const auth = yield* AuthInfo;
+    const permissions = yield* SessionPermissions;
+    const scope = yield* Effect.scope;
+
+    return yield* Effect.cached(
+      Effect.acquireRelease(
+        Effect.sync(() => new UsersResource(graphQL, configuration, providers, auth, permissions)),
+        users => Effect.sync(users.releaseListeners),
+      ).pipe(Scope.provide(scope)),
+    );
+  });
+
   readonly onUserCreate: Executor<AdminUser>;
+  private readonly onPermissionsOutdated = () => this.markOutdated();
+  private readonly releaseListeners: () => void;
 
   constructor(
     private readonly graphQLService: GraphQLService,
@@ -77,8 +101,12 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
 
     this.onUserCreate = new Executor();
 
-    sessionPermissionsResource.require(this, EAdminPermission.admin);
-    sessionPermissionsResource.onDataOutdated.addHandler(() => this.markOutdated());
+    const stopRequirement = sessionPermissionsResource.subscribeRequirement(this, EAdminPermission.admin);
+    sessionPermissionsResource.onDataOutdated.addHandler(this.onPermissionsOutdated);
+    this.releaseListeners = () => {
+      sessionPermissionsResource.onDataOutdated.removeHandler(this.onPermissionsOutdated);
+      stopRequirement();
+    };
     this.aliases.add(UsersResourceFilterKey, key =>
       resourceKeyList(
         this.entries
@@ -330,4 +358,10 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
   protected validateKey(key: string): boolean {
     return typeof key === 'string';
   }
+}
+
+export class UsersCatalog extends Context.Service<UsersCatalog, { readonly resource: Effect.Effect<UsersResource> }>()(
+  '@cloudbeaver/core-authentication/UsersCatalog',
+) {
+  static readonly layer = Layer.effect(UsersCatalog, Effect.map(UsersResource.acquire, resource => UsersCatalog.of({ resource })));
 }

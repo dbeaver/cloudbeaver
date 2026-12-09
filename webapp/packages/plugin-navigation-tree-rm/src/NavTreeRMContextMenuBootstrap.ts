@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { RenameDialog } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { DATA_CONTEXT_NAV_NODE, ENodeFeature, type NavNode } from '@cloudbeaver/core-navigation-tree';
@@ -33,17 +33,9 @@ import { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
 import { getResourceKeyFromNodeId } from './NavNodes/getResourceKeyFromNodeId.js';
 import { NavResourceNodeService } from './NavResourceNodeService.js';
 
-@injectable(() => [
-  ActionService,
-  ProjectInfoResource,
-  CommonDialogService,
-  NotificationService,
-  NavResourceNodeService,
-  NodeDeletionService,
-  ResourceManagerResource,
-  ResourceManagerService,
-])
 export class NavTreeRMContextMenuBootstrap extends Bootstrap {
+  private releaseDeletion?: () => void;
+
   constructor(
     private readonly actionService: ActionService,
     private readonly projectInfoResource: ProjectInfoResource,
@@ -55,6 +47,10 @@ export class NavTreeRMContextMenuBootstrap extends Bootstrap {
     private readonly resourceManagerService: ResourceManagerService,
   ) {
     super();
+  }
+
+  releaseListeners(): void {
+    this.releaseDeletion?.();
   }
 
   override register(): void {
@@ -69,7 +65,7 @@ export class NavTreeRMContextMenuBootstrap extends Bootstrap {
       handler: context => this.nodeDeletionService.deleteSelection(context),
     });
 
-    this.nodeDeletionService.prepareDeletion.addHandler((nodes, contexts) => {
+    const prepareDeletion: Parameters<NodeDeletionService['prepareDeletion']['addHandler']>[0] = (nodes, contexts) => {
       const plan = contexts.getContext(nodeDeletionPlanContext);
 
       for (const node of nodes.filter(node => this.isResource(node))) {
@@ -96,7 +92,9 @@ export class NavTreeRMContextMenuBootstrap extends Bootstrap {
           },
         });
       }
-    });
+    };
+    this.nodeDeletionService.prepareDeletion.addHandler(prepareDeletion);
+    this.releaseDeletion = () => this.nodeDeletionService.prepareDeletion.removeHandler(prepareDeletion);
 
     this.actionService.addHandler({
       id: 'nav-node-rm-handler',

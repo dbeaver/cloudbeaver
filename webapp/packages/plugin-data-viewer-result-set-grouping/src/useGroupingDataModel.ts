@@ -10,7 +10,7 @@ import { useEffect, useRef } from 'react';
 
 import { useObjectRef, useResource } from '@cloudbeaver/core-blocks';
 import { ConnectionInfoResource, createConnectionParam } from '@cloudbeaver/core-connections';
-import { IServiceProvider, useService } from '@cloudbeaver/core-di';
+import { App, useService } from '@cloudbeaver/core-di';
 import { AsyncTaskInfoEventHandler, AsyncTaskInfoService } from '@cloudbeaver/core-root';
 import { GraphQLService } from '@cloudbeaver/core-sdk';
 import { isObjectsEqual } from '@cloudbeaver/core-utils';
@@ -20,6 +20,7 @@ import {
   DataViewerSettingsService,
   type IDatabaseDataModel,
   ResultSetDataSource,
+  ResultSourceActions,
   TableViewerStorageService,
 } from '@cloudbeaver/plugin-data-viewer';
 
@@ -38,7 +39,7 @@ export function useGroupingDataModel(
   state: IGroupingQueryState & IDVResultSetGroupingPresentationState,
 ): IGroupingDataModel {
   const tableViewerStorageService = useService(TableViewerStorageService);
-  const serviceProvider = useService(IServiceProvider);
+  const resultActions = useService(App).getEffectService(ResultSourceActions);
   const graphQLService = useService(GraphQLService);
   const asyncTaskInfoService = useService(AsyncTaskInfoService);
   const dataViewerSettingsService = useService(DataViewerSettingsService);
@@ -66,11 +67,11 @@ export function useGroupingDataModel(
         };
       }
 
-      const source = new GroupingDataSource(serviceProvider, commonDialogService, asyncTaskInfoEventHandler, graphQLService, asyncTaskInfoService);
+      const source = new GroupingDataSource(resultActions, commonDialogService, asyncTaskInfoEventHandler, graphQLService, asyncTaskInfoService);
 
       source.setKeepExecutionContextOnDispose(true);
       const model = tableViewerStorageService.add(new DatabaseDataModel(source));
-      state.modelId = model.id;
+      state.setModelId(model.id);
 
       model.setAccess(DatabaseDataAccessMode.Readonly).setCountGain(dataViewerSettingsService.getDefaultRowsCount()).setSlice(0);
 

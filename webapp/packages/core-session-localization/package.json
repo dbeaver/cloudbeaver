@@ -27,6 +27,7 @@
     "@cloudbeaver/core-root": "workspace:*",
     "@cloudbeaver/core-settings": "workspace:*",
     "@cloudbeaver/core-settings-localization": "workspace:*",
+    "effect": "^4.2.0",
     "tslib": "^2"
   },
   "devDependencies": {

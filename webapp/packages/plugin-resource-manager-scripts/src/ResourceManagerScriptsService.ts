@@ -7,16 +7,15 @@
  */
 import { computed, makeObservable } from 'mobx';
 
-import { UserConfigurationStorage, UserDataService } from '@cloudbeaver/core-authentication';
+import type { UserConfigurationStorage, UserDataService } from '@cloudbeaver/core-authentication';
 import { type IConnectionExecutionContextInfo, NOT_INITIALIZED_CONTEXT_ID } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import type { ProjectInfo } from '@cloudbeaver/core-projects';
-import { getRmResourceKey, ResourceManagerResource } from '@cloudbeaver/core-resource-manager';
-import { ServerConfigResource } from '@cloudbeaver/core-root';
-import { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
-import { SideBarPanelService } from '@cloudbeaver/core-ui';
+import { getRmResourceKey, type ResourceManagerResource } from '@cloudbeaver/core-resource-manager';
+import type { ServerConfigResource } from '@cloudbeaver/core-root';
+import type { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
+import type { SideBarPanelService } from '@cloudbeaver/core-ui';
 
-import { ResourceManagerScriptsSettingsService } from './ResourceManagerScriptsSettingsService.js';
+import type { ResourceManagerScriptsSettingsService } from './ResourceManagerScriptsSettingsService.js';
 import { SCRIPTS_TYPE_ID } from './SCRIPTS_TYPE_ID.js';
 
 const queryResourceManagerScriptsSettingsKey = 'resource-manager-scripts';
@@ -34,15 +33,6 @@ interface IResourceProperties {
 
 export const SCRIPTS_TAB_ID = 'resource-manager-scripts-tab';
 
-@injectable(() => [
-  UserDataService,
-  ServerConfigResource,
-  ResourceManagerService,
-  ResourceManagerResource,
-  ResourceManagerScriptsSettingsService,
-  SideBarPanelService,
-  UserConfigurationStorage,
-])
 export class ResourceManagerScriptsService {
   get active() {
     return this.enabled && this.settings.active;

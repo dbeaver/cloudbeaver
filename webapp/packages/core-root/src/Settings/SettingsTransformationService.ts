@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Layer } from 'effect';
 import { makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { getObjectPropertyOptionName, getObjectPropertyOptionValue, getObjectPropertyType, type IObjectPropertyInfo } from '@cloudbeaver/core-sdk';
 import {
   ESettingsValueType,
@@ -17,7 +17,6 @@ import {
   type SettingsGroup,
 } from '@cloudbeaver/core-settings';
 
-@injectable()
 export class SettingsTransformationService {
   private overrideGroups: Map<string, SettingsGroup>;
   private settingTransformers: Map<string, SettingDescriptionTransformer>;
@@ -99,6 +98,12 @@ export class SettingsTransformationService {
       }
     });
   }
+}
+
+export class SettingsTransformation extends Context.Service<SettingsTransformation, SettingsTransformationService>()(
+  '@cloudbeaver/core-root/SettingsTransformation',
+) {
+  static readonly layer = Layer.sync(SettingsTransformation, () => new SettingsTransformationService());
 }
 
 function convertObjectPropertyInfoType(property: IObjectPropertyInfo): ESettingsValueType {

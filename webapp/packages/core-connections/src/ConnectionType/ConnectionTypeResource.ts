@@ -6,21 +6,20 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapAllKey, CachedMapResource, resourceKeyList, type ResourceKey } from '@cloudbeaver/core-resource';
-import { ServerConfigResource } from '@cloudbeaver/core-root';
-import { GraphQLService, type ConnectionType as ConnectionTypeFragment } from '@cloudbeaver/core-sdk';
+import type { ServerConfigResource } from '@cloudbeaver/core-root';
+import type { GraphQLService, ConnectionType as ConnectionTypeFragment } from '@cloudbeaver/core-sdk';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 
-import { ConnectionInfoResource, createConnectionParam } from '../ConnectionInfoResource.js';
+import { type ConnectionInfoResource, createConnectionParam } from '../ConnectionInfoResource.js';
 
 export type ConnectionType = ConnectionTypeFragment;
 
 export const NEW_CONNECTION_TYPE_SYMBOL = Symbol('new-connection-type');
 export type NewConnectionType = ConnectionType & { [NEW_CONNECTION_TYPE_SYMBOL]: boolean; timestamp: number };
 
-@injectable(() => [GraphQLService, ConnectionInfoResource, ServerConfigResource])
 export class ConnectionTypeResource extends CachedMapResource<string, ConnectionType> {
+  readonly releaseListeners: () => void;
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly connectionInfoResource: ConnectionInfoResource,
@@ -28,15 +27,22 @@ export class ConnectionTypeResource extends CachedMapResource<string, Connection
   ) {
     super();
 
-    this.onItemDelete.addHandler(this.handleTypeChanges.bind(this));
-    this.onItemUpdate.addHandler(this.handleTypeChanges.bind(this));
-    this.onDataOutdated.addHandler(this.handleTypeChanges.bind(this));
+    const onTypeChanged = this.handleTypeChanges.bind(this);
+    this.onItemDelete.addHandler(onTypeChanged);
+    this.onItemUpdate.addHandler(onTypeChanged);
+    this.onDataOutdated.addHandler(onTypeChanged);
 
-    this.sync(
+    const stopSync = this.sync(
       serverConfigResource,
       () => {},
       () => CachedMapAllKey,
     );
+    this.releaseListeners = () => {
+      stopSync();
+      this.onDataOutdated.removeHandler(onTypeChanged);
+      this.onItemUpdate.removeHandler(onTypeChanged);
+      this.onItemDelete.removeHandler(onTypeChanged);
+    };
   }
 
   protected async loader(originalKey: ResourceKey<string>): Promise<Map<string, ConnectionType>> {

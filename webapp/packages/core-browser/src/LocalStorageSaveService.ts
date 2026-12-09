@@ -5,13 +5,13 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer, Scope } from 'effect';
 import { entries, type IReactionDisposer, keys, observable, ObservableMap, reaction, remove, runInAction, set, toJS } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 
 import { IndexedDB, type IndexedDBTable } from './IndexedDB/IndexedDB.js';
-import { IndexedDBService } from './IndexedDB/IndexedDBService.js';
+import { IndexedDBRegistry, type IndexedDBService } from './IndexedDB/IndexedDBService.js';
 
 interface ILocalStorageElement<T extends Record<any, any> | Map<any, any>> {
   storeId: string;
@@ -20,6 +20,7 @@ interface ILocalStorageElement<T extends Record<any, any> | Map<any, any>> {
   remap?: (savedStore: T) => T;
   onUpdate?: () => void;
   setStorage(storage: Storage | LocalStorageIndexedDB): void;
+  dispose(): Promise<void>;
 }
 
 export type LocalStorageType = 'local' | 'session' | 'indexed';
@@ -28,8 +29,19 @@ interface IMessage {
   type: 'init' | 'respond';
 }
 
-@injectable(() => [IndexedDBService])
 export class LocalStorageSaveService {
+  static readonly acquire = Effect.gen(function* acquireBrowserStorage() {
+    const indexedDB = yield* IndexedDBRegistry;
+    const scope = yield* Effect.scope;
+
+    return yield* Effect.cached(
+      Effect.acquireRelease(
+        Effect.sync(() => new LocalStorageSaveService(indexedDB)),
+        storage => Effect.promise(() => storage.releaseStorage()),
+      ).pipe(Scope.provide(scope)),
+    );
+  });
+
   get storage(): LocalStorageType {
     return this.storageType;
   }
@@ -40,6 +52,7 @@ export class LocalStorageSaveService {
   private readonly storages: Map<string, ILocalStorageElement<any>>;
   private storageType: LocalStorageType;
   private readonly indexedDBStore: LocalStorageIndexedDB;
+  private closed = false;
 
   constructor(private readonly indexedDBService: IndexedDBService) {
     this.storageType = 'local';
@@ -94,7 +107,7 @@ export class LocalStorageSaveService {
     onUpdate?: () => void,
     storageType?: LocalStorageType,
   ): void {
-    if (this.storages.has(storeId)) {
+    if (this.closed || this.storages.has(storeId)) {
       return;
     }
 
@@ -102,7 +115,7 @@ export class LocalStorageSaveService {
   }
 
   updateStorage(storageType: LocalStorageType): void {
-    if (this.storageType === storageType) {
+    if (this.closed || this.storageType === storageType) {
       return;
     }
 
@@ -121,6 +134,18 @@ export class LocalStorageSaveService {
     this.onStorageChange.execute(this.storageType);
   }
 
+  private async releaseStorage(): Promise<void> {
+    this.closed = true;
+
+    try {
+      await Promise.all([...this.storages.values()].map(storage => storage.dispose()));
+    } finally {
+      this.storages.clear();
+      this.broadcastChannel.close();
+      this.indexedDBStore.close();
+    }
+  }
+
   private getStorage(storageType?: LocalStorageType): Storage | LocalStorageIndexedDB {
     const type = storageType ?? this.storageType;
 
@@ -137,6 +162,12 @@ export class LocalStorageSaveService {
   private sendMessage(message: IMessage) {
     this.broadcastChannel.postMessage(message);
   }
+}
+
+export class BrowserStorage extends Context.Service<BrowserStorage, { readonly service: Effect.Effect<LocalStorageSaveService> }>()(
+  '@cloudbeaver/core-browser/BrowserStorage',
+) {
+  static readonly layer = Layer.effect(BrowserStorage, Effect.map(LocalStorageSaveService.acquire, service => BrowserStorage.of({ service })));
 }
 
 interface ILocalStorageIndexedRecord {
@@ -180,6 +211,9 @@ class LocalStorageIndexedDB extends IndexedDB {
 class DataStorage<T extends Record<any, any> | Map<any, any>> implements ILocalStorageElement<T> {
   private firstRun: boolean;
   private mobxSub: IReactionDisposer | undefined;
+  private closed = false;
+  private scheduledReaction?: { readonly run: () => void; readonly timer: ReturnType<typeof setTimeout> };
+  private readonly pendingSaves = new Set<Promise<void>>();
 
   constructor(
     private storage: Storage | LocalStorageIndexedDB,
@@ -198,12 +232,36 @@ class DataStorage<T extends Record<any, any> | Map<any, any>> implements ILocalS
   setStorage(storage: Storage | LocalStorageIndexedDB): void {
     this.storage = storage;
     this.firstRun = true;
-    this.saveState(toJS(this.store), this.firstRun);
+    this.queueSave(toJS(this.store), this.firstRun);
+  }
+
+  async dispose(): Promise<void> {
+    const scheduled = this.scheduledReaction;
+    this.cancelScheduledReaction();
+
+    // Flush debounced edits, but never overwrite persisted data before the initial read completes.
+    if (scheduled && !this.firstRun) {
+      scheduled.run();
+    }
+
+    this.closed = true;
+    this.unsubscribe();
+    await Promise.all(this.pendingSaves);
+  }
+
+  private queueSave(store: T, firstRun: boolean): void {
+    const pending = this.saveState(store, firstRun);
+    this.pendingSaves.add(pending);
+    void pending.finally(() => this.pendingSaves.delete(pending));
   }
 
   private async readState(reset: boolean) {
     try {
       const state = await this.storage.getItem(this.storeId);
+
+      if (this.closed) {
+        return;
+      }
 
       let nextState: T;
 
@@ -264,17 +322,31 @@ class DataStorage<T extends Record<any, any> | Map<any, any>> implements ILocalS
     this.unsubscribe();
     this.mobxSub = reaction(
       () => [toJS(this.store), this.firstRun] as const,
-      ([store, firstRun]) => this.saveState(store, firstRun),
+      ([store, firstRun]) => this.queueSave(store, firstRun),
       {
         fireImmediately: true,
-        delay: 500,
+        scheduler: run => {
+          const timer = setTimeout(() => {
+            this.scheduledReaction = undefined;
+            run();
+          }, 500);
+          this.scheduledReaction = { run, timer };
+        },
       },
     );
   }
 
   private unsubscribe() {
+    this.cancelScheduledReaction();
     this.mobxSub?.();
     this.mobxSub = undefined;
+  }
+
+  private cancelScheduledReaction(): void {
+    if (this.scheduledReaction) {
+      clearTimeout(this.scheduledReaction.timer);
+      this.scheduledReaction = undefined;
+    }
   }
 
   private deserializeData(store: any, data: any, remap?: (savedStore: any) => any): any {

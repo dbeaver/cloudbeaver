@@ -5,9 +5,11 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Effect, Layer, Scope } from 'effect';
+
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { WindowEventsService } from '@cloudbeaver/core-root';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import { type WindowEventsService, WindowFocusEvents } from '@cloudbeaver/core-root';
 import { getTextFileReadingProcess, throttle } from '@cloudbeaver/core-utils';
 import { withTimestamp } from '@dbeaver/js-helpers';
 import {
@@ -16,22 +18,25 @@ import {
   ACTION_SAVE,
   ACTION_UNDO,
   ACTION_UPLOAD,
-  ActionService,
+  Actions,
+  type ActionService,
   type IAction,
   KEY_BINDING_REDO,
   KEY_BINDING_SAVE,
   KEY_BINDING_UNDO,
-  KeyBindingService,
+  type KeyBindingService,
+  KeyBindings,
   menuExtractItems,
-  MenuService,
+  Menus,
+  type MenuService,
 } from '@cloudbeaver/core-view';
-import { ConnectionInfoResource, createConnectionParam, type Connection } from '@cloudbeaver/core-connections';
+import { ConnectionInfo, type ConnectionInfoResource, createConnectionParam, type Connection } from '@cloudbeaver/core-connections';
 import { promptForFiles } from '@cloudbeaver/core-browser';
-import { NotificationService } from '@cloudbeaver/core-events';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import { Notifications, type NotificationService } from '@cloudbeaver/core-events';
+import { CommonDialogs, type CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
 
-import { ScriptExportService } from '@cloudbeaver/plugin-script-export';
+import { type ScriptExportService, ScriptExports } from '@cloudbeaver/plugin-script-export';
 
 import { ACTION_SQL_EDITOR_EXECUTE } from './actions/ACTION_SQL_EDITOR_EXECUTE.js';
 import { ACTION_SQL_EDITOR_EXECUTE_NEW } from './actions/ACTION_SQL_EDITOR_EXECUTE_NEW.js';
@@ -43,14 +48,14 @@ import { KEY_BINDING_SQL_EDITOR_EXECUTE_SCRIPT } from './actions/bindings/KEY_BI
 import { KEY_BINDING_SQL_EDITOR_FORMAT } from './actions/bindings/KEY_BINDING_SQL_EDITOR_FORMAT.js';
 import { DATA_CONTEXT_SQL_EDITOR_STATE } from './DATA_CONTEXT_SQL_EDITOR_STATE.js';
 import { ESqlDataSourceFeatures } from './SqlDataSource/ESqlDataSourceFeatures.js';
-import { SqlDataSourceService } from './SqlDataSource/SqlDataSourceService.js';
+import { SqlDataSources, type SqlDataSourceService } from './SqlDataSource/SqlDataSourceService.js';
 import { DATA_CONTEXT_SQL_EDITOR_DATA } from './SqlEditor/DATA_CONTEXT_SQL_EDITOR_DATA.js';
 import { SQL_EDITOR_TOOLS_MENU } from './SqlEditor/SQL_EDITOR_TOOLS_MENU.js';
 import { SQL_EDITOR_TOOLS_MORE_MENU } from './SqlEditor/SQL_EDITOR_TOOLS_MORE_MENU.js';
 import { SQL_EDITOR_ACTIONS_MENU } from './SqlEditor/SQL_EDITOR_ACTIONS_MENU.js';
 import { getSqlEditorName } from './getSqlEditorName.js';
 import type { ISqlEditorTabState } from './ISqlEditorTabState.js';
-import { SqlEditorSettingsService } from './SqlEditorSettingsService.js';
+import { SqlEditorPreferences, type SqlEditorSettingsService } from './SqlEditorSettingsService.js';
 import { downloadSql } from './downloadSql.js';
 
 const SYNC_DELAY = 5 * 60 * 1000;
@@ -60,19 +65,36 @@ const EXECUTIONS_ACTIONS = [ACTION_SQL_EDITOR_EXECUTE, ACTION_SQL_EDITOR_EXECUTE
 const LOCAL_EXPORT_TAB_ID = 'sql-editor-local-export-tab';
 const LocalExportPanel = importLazyComponent(() => import('./LocalExport/LocalExportPanel.js').then(module => module.LocalExportPanel));
 
-@injectable(() => [
-  MenuService,
-  ActionService,
-  KeyBindingService,
-  SqlDataSourceService,
-  WindowEventsService,
-  ConnectionInfoResource,
-  SqlEditorSettingsService,
-  NotificationService,
-  CommonDialogService,
-  ScriptExportService,
-])
 export class MenuBootstrap extends Bootstrap {
+  static readonly acquire = Effect.gen(function* acquireSqlEditorMenu() {
+    const menus = yield* Menus;
+    const actions = yield* Actions;
+    const bindings = yield* KeyBindings;
+    const sources = yield* SqlDataSources;
+    const windowEvents = yield* WindowFocusEvents;
+    const connections = yield* ConnectionInfo;
+    const preferences = yield* SqlEditorPreferences;
+    const notifications = yield* Notifications;
+    const dialogs = yield* CommonDialogs;
+    const scriptExports = yield* ScriptExports;
+    const scope = yield* Effect.scope;
+
+    return yield* Effect.cached(
+      Effect.acquireRelease(
+        Effect.gen(function* makeMenuBootstrap() {
+          const connectionInfo = yield* connections.resource;
+          const settings = yield* preferences.service;
+          const notificationService = yield* notifications.service;
+
+          return new MenuBootstrap(menus, actions, bindings, sources, windowEvents, connectionInfo, settings, notificationService, dialogs, scriptExports);
+        }),
+        menu => Effect.sync(() => windowEvents.onFocusChange.removeHandler(menu.onFocusChanged)),
+      ).pipe(Scope.provide(scope)),
+    );
+  });
+
+  private readonly onFocusChanged = throttle(this.focusChangeHandler.bind(this), SYNC_DELAY, false);
+
   constructor(
     private readonly menuService: MenuService,
     private readonly actionService: ActionService,
@@ -89,7 +111,7 @@ export class MenuBootstrap extends Bootstrap {
   }
 
   override register(): void {
-    this.windowEventsService.onFocusChange.addHandler(throttle(this.focusChangeHandler.bind(this), SYNC_DELAY, false));
+    this.windowEventsService.onFocusChange.addHandler(this.onFocusChanged);
     this.actionService.addHandler({
       id: 'sql-editor-base-handler',
       contexts: [DATA_CONTEXT_SQL_EDITOR_STATE],
@@ -507,4 +529,10 @@ export class MenuBootstrap extends Bootstrap {
       this.notificationService.logException(exception, 'Uploading script error');
     }
   }
+}
+
+export class SqlEditorMenuStartup extends Context.Service<SqlEditorMenuStartup, Effect.Effect<MenuBootstrap>>()(
+  '@cloudbeaver/plugin-sql-editor/SqlEditorMenuStartup',
+) {
+  static readonly layer = Layer.effect(SqlEditorMenuStartup, MenuBootstrap.acquire);
 }

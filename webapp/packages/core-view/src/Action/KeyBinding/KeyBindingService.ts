@@ -5,13 +5,13 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Context, Layer } from 'effect';
+
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { injectable } from '@cloudbeaver/core-di';
 
 import type { IAction } from '../../Action/IAction.js';
 import type { IKeyBindingHandler, IKeyBindingHandlerOptions } from './IKeyBindingHandler.js';
 
-@injectable()
 export class KeyBindingService {
   private readonly handlers: Map<string, IKeyBindingHandler>;
 
@@ -52,4 +52,8 @@ export class KeyBindingService {
 
     return null;
   }
+}
+
+export class KeyBindings extends Context.Service<KeyBindings, KeyBindingService>()('@cloudbeaver/core-view/KeyBindings') {
+  static readonly layer = Layer.sync(KeyBindings, () => new KeyBindingService());
 }

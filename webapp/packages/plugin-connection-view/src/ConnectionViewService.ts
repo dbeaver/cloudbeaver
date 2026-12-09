@@ -6,14 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { ConnectionInfoResource, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
-import { NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
-import { type NavigatorViewSettings } from '@cloudbeaver/core-root';
+import type { ConnectionInfoResource, IConnectionInfoParams } from '@cloudbeaver/core-connections';
+import type { NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
+import type { NavigatorViewSettings } from '@cloudbeaver/core-root';
 
-import { ConnectionViewResource } from './ConnectionViewResource.js';
+import type { ConnectionViewResource } from './ConnectionViewResource.js';
 
-@injectable(() => [ConnectionInfoResource, NavNodeManagerService, ConnectionViewResource])
 export class ConnectionViewService {
   constructor(
     private readonly connectionInfoResource: ConnectionInfoResource,

@@ -1,17 +1,16 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { LocalizationService } from '@cloudbeaver/core-localization';
-import { SessionResource } from '@cloudbeaver/core-root';
-import { SettingsLocalizationService, type ILocalizationSettings } from '@cloudbeaver/core-settings-localization';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import type { LocalizationService } from '@cloudbeaver/core-localization';
+import type { SessionResource } from '@cloudbeaver/core-root';
+import type { ILocalizationSettings, SettingsLocalizationService } from '@cloudbeaver/core-settings-localization';
 import type { ISettingChangeData } from '@cloudbeaver/core-settings';
 
-@injectable(() => [SessionResource, LocalizationService, SettingsLocalizationService])
 export class SessionLocalizationBootstrap extends Bootstrap {
   constructor(
     private readonly sessionResource: SessionResource,
@@ -24,12 +23,12 @@ export class SessionLocalizationBootstrap extends Bootstrap {
   }
 
   override register(): void | Promise<void> {
-    this.sessionResource.onDataUpdate.addHandler(this.syncSessionLanguage.bind(this));
+    this.sessionResource.onDataUpdate.addHandler(this.syncSessionLanguage);
     this.settingsLocalizationService.settingsProvider.onChange.addHandler(this.syncSessionLanguageWithSettings);
   }
 
-  protected override dispose(): Promise<void> | void {
-    this.sessionResource.onDataUpdate.removeHandler(this.syncSessionLanguage.bind(this));
+  releaseListeners(): void {
+    this.sessionResource.onDataUpdate.removeHandler(this.syncSessionLanguage);
     this.settingsLocalizationService.settingsProvider.onChange.removeHandler(this.syncSessionLanguageWithSettings);
   }
 

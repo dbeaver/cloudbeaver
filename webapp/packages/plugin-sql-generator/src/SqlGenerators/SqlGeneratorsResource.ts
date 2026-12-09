@@ -5,15 +5,14 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
-import { NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
+import type { NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
 import { CachedMapResource, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
-import {
+import type { AsyncTaskInfoService } from '@cloudbeaver/core-root';
+import type {
   GraphQLService,
-  type SqlGenerateResultSetQueryQueryVariables,
-  type SqlQueryGenerator,
-  type SqlQueryGeneratorOptions,
+  SqlGenerateResultSetQueryQueryVariables,
+  SqlQueryGenerator,
+  SqlQueryGeneratorOptions,
 } from '@cloudbeaver/core-sdk';
 import { AutoRunningTask, type ITask } from '@cloudbeaver/core-executor';
 import { isArraysEqual } from '@cloudbeaver/core-utils';
@@ -31,8 +30,8 @@ export const getDefaultQueryGeneratorOptions = (): SqlQueryGeneratorOptions => (
 
 export const DDL_GENERATOR_ID = 'tableDDL';
 
-@injectable(() => [GraphQLService, AsyncTaskInfoService, NavNodeInfoResource])
 export class SqlGeneratorsResource extends CachedMapResource<ISqlGeneratorsKey, SqlQueryGenerator[]> {
+  readonly releaseListeners: () => void;
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly asyncTaskInfoService: AsyncTaskInfoService,
@@ -45,8 +44,12 @@ export class SqlGeneratorsResource extends CachedMapResource<ISqlGeneratorsKey, 
       return resourceKeyList(this.keys.filter(selection => selection.nodeIds.some(id => nodeIds.has(id))));
     };
 
-    navNodeInfoResource.outdateResource(this, mapKeys);
-    navNodeInfoResource.deleteInResource(this, mapKeys);
+    const stopOutdate = navNodeInfoResource.subscribeOutdate(this, mapKeys);
+    const stopDelete = navNodeInfoResource.subscribeDelete(this, mapKeys);
+    this.releaseListeners = () => {
+      stopDelete();
+      stopOutdate();
+    };
   }
 
   generateEntityQuery(generatorId: string, nodePathList: string | string[], options?: SqlQueryGeneratorOptions): ITask<string> {

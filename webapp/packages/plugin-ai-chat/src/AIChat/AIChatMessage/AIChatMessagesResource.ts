@@ -8,7 +8,6 @@
 
 import { runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
@@ -58,16 +57,9 @@ interface IMessageStreamData {
 
 const BLOCKING_ROLES = [AiMessageType.Assistant, AiMessageType.Confirmation];
 
-@injectable(() => [
-  GraphQLService,
-  LocalizationService,
-  AIChatMessageEventHandler,
-  AIChatFunctionRegistryService,
-  AIChatConversationsResource,
-  UserInfoResource,
-])
 export class AIChatMessagesResource extends CachedMapResource<string, AiMessage[]> {
   onMessageStream: SyncExecutor<IMessageStreamData>;
+  readonly releaseListeners: () => void;
 
   constructor(
     private readonly graphQLService: GraphQLService,
@@ -81,14 +73,15 @@ export class AIChatMessagesResource extends CachedMapResource<string, AiMessage[
 
     this.onMessageStream = new SyncExecutor();
 
-    userInfoResource.onUserChange.addHandler(() => {
-      this.clear();
-    });
+    const onUserChanged = () => this.clear();
+    const onConversationDeleted = this.delete.bind(this);
+    const onConversationOutdated = this.markOutdated.bind(this);
+    userInfoResource.onUserChange.addHandler(onUserChanged);
 
-    aiChatConversationsResource.onItemDelete.addHandler(this.delete.bind(this));
-    aiChatConversationsResource.onDataOutdated.addHandler(this.markOutdated.bind(this));
+    aiChatConversationsResource.onItemDelete.addHandler(onConversationDeleted);
+    aiChatConversationsResource.onDataOutdated.addHandler(onConversationOutdated);
 
-    aiChatMessageEventHandler.onEvent<IAiChatMessageEvent>(
+    const unsubscribeMessage = aiChatMessageEventHandler.onEvent<IAiChatMessageEvent>(
       CbServerEventId.CbAiChatMessage,
       data => {
         const param = createMessageParam(data.messageId, data.conversationId);
@@ -128,7 +121,7 @@ export class AIChatMessagesResource extends CachedMapResource<string, AiMessage[
       this,
     );
 
-    aiChatMessageEventHandler.onEvent<IAiChatMessageChunkEvent>(
+    const unsubscribeChunk = aiChatMessageEventHandler.onEvent<IAiChatMessageChunkEvent>(
       CbServerEventId.CbAiChatMessageChunk,
       data => {
         const param = createMessageParam(data.messageId, data.conversationId);
@@ -153,7 +146,7 @@ export class AIChatMessagesResource extends CachedMapResource<string, AiMessage[
       this,
     );
 
-    aiChatMessageEventHandler.onEvent<WsaiChatMessageErrorEvent>(
+    const unsubscribeError = aiChatMessageEventHandler.onEvent<WsaiChatMessageErrorEvent>(
       CbServerEventId.CbAiChatMessageError,
       data => {
         const param = createMessageParam(data.messageId, data.conversationId);
@@ -172,7 +165,7 @@ export class AIChatMessagesResource extends CachedMapResource<string, AiMessage[
       this,
     );
 
-    this.onMessageStream.addHandler(data => {
+    const finishMessage: Parameters<AIChatMessagesResource['onMessageStream']['addHandler']>[0] = data => {
       if (data.state === 'end') {
         const message = this.getMessage(data.param);
         const conversation = aiChatConversationsResource.get(data.param.conversationId);
@@ -185,7 +178,17 @@ export class AIChatMessagesResource extends CachedMapResource<string, AiMessage[
           this.markOutdated(data.param.conversationId);
         }
       }
-    });
+    };
+    this.onMessageStream.addHandler(finishMessage);
+    this.releaseListeners = () => {
+      this.onMessageStream.removeHandler(finishMessage);
+      unsubscribeError();
+      unsubscribeChunk();
+      unsubscribeMessage();
+      aiChatConversationsResource.onDataOutdated.removeHandler(onConversationOutdated);
+      aiChatConversationsResource.onItemDelete.removeHandler(onConversationDeleted);
+      userInfoResource.onUserChange.removeHandler(onUserChanged);
+    };
   }
 
   processFunctionCall(param: IMessageParam, confirmed: boolean): void {

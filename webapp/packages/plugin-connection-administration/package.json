@@ -27,6 +27,7 @@
     "@cloudbeaver/core-di": "workspace:*",
     "@cloudbeaver/core-localization": "workspace:*",
     "@cloudbeaver/core-ui": "workspace:*",
+    "effect": "^4.2.0",
     "mobx-react-lite": "^4",
     "react": "^19",
     "react-dom": "^19",

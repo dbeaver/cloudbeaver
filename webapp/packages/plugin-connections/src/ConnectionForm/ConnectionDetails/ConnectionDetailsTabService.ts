@@ -7,15 +7,14 @@
  */
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 
-import { ConnectionFormService } from '../ConnectionFormService.js';
+import type { ConnectionFormService } from '../ConnectionFormService.js';
 import { CONNECTION_FORM_CONNECTION_DETAILS_TAB_ID } from './CONNECTION_FORM_CONNECTION_DETAILS_TAB_ID.js';
 
 const ConnectionDetails = importLazyComponent(() => import('./ConnectionDetails.js').then(m => m.ConnectionDetails));
 const ConnectionDetailsTab = importLazyComponent(() => import('./ConnectionDetailsTab.js').then(m => m.ConnectionDetailsTab));
 
-@injectable(() => [ConnectionFormService])
 export class ConnectionDetailsTabService extends Bootstrap {
   constructor(private readonly connectionFormService: ConnectionFormService) {
     super();

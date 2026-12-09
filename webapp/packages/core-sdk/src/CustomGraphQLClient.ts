@@ -62,6 +62,14 @@ export class CustomGraphQLClient extends GraphQLClient {
     this.interceptors.push(interceptor);
   }
 
+  unregisterInterceptor(interceptor: IResponseInterceptor): void {
+    const index = this.interceptors.indexOf(interceptor);
+
+    if (index >= 0) {
+      this.interceptors.splice(index, 1);
+    }
+  }
+
   override request<T, V extends Variables = Variables>(
     document: RequestDocument | TypedDocumentNode<T, V>,
     ...variablesAndRequestHeaders: VariablesAndRequestHeadersArgs<V>

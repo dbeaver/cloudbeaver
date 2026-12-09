@@ -6,49 +6,25 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Disposable, injectable, IServiceProvider } from '@cloudbeaver/core-di';
-import type { ISqlEditorModel } from './ISqlEditorModel.js';
-import { makeObservable, observable } from 'mobx';
+import type { AppEffectRuntime } from '@cloudbeaver/core-di';
+
 import type { ISqlEditorTabState } from '../ISqlEditorTabState.js';
-import { SqlEditorModel } from './SqlEditorModel.js';
 import type { QueryDataSource } from '../QueryDataSource.js';
+import type { ISqlEditorModel } from './ISqlEditorModel.js';
+import type { SqlEditorModels } from './SqlEditorModels.js';
 
-@injectable(() => [IServiceProvider])
-export class SqlEditorModelService extends Disposable {
-  private readonly models: Map<string, ISqlEditorModel<any>>;
-
-  constructor(private readonly serviceProvider: IServiceProvider) {
-    super();
-    this.models = new Map();
-
-    makeObservable<this, 'models'>(this, {
-      models: observable.shallow,
-    });
-  }
+export class SqlEditorModelService {
+  constructor(
+    private readonly runtime: AppEffectRuntime,
+    private readonly models: SqlEditorModels['Service'],
+  ) {}
 
   getOrCreate<TDataSource extends QueryDataSource>(state: ISqlEditorTabState): ISqlEditorModel<TDataSource> {
-    let model = this.models.get(state.editorId);
-
-    if (!model) {
-      model = this.serviceProvider.getService(SqlEditorModel);
-
-      model.setState(state);
-      this.models.set(state.editorId, model);
-    }
-
-    return model;
+    return this.runtime.runSync(this.models.getOrCreate<TDataSource>(state));
   }
 
-  async destroy(editorId: string): Promise<void> {
-    const model = this.models.get(editorId);
-
-    if (model) {
-      await model[Symbol.asyncDispose]?.().catch(e => {
-        console.error(e);
-      });
-    }
-
-    this.models.delete(editorId);
+  destroy(editorId: string): Promise<void> {
+    return this.runtime.runPromise(this.models.destroy(editorId));
   }
 
   async destroySilent(editorId: string): Promise<void> {
@@ -57,15 +33,5 @@ export class SqlEditorModelService extends Disposable {
 
   async unload(editorId: string): Promise<void> {
     await this.destroy(editorId);
-  }
-
-  protected override async dispose(): Promise<void> {
-    for (const model of this.models.values()) {
-      await model[Symbol.asyncDispose]?.().catch(e => {
-        console.error(e);
-      });
-    }
-
-    this.models.clear();
   }
 }

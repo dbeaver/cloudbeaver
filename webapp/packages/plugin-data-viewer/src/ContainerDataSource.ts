@@ -8,7 +8,6 @@
 import { computed, makeObservable, observable } from 'mobx';
 
 import type { ConnectionExecutionContextService, IConnectionExecutionContext, IConnectionExecutionContextInfo } from '@cloudbeaver/core-connections';
-import type { IServiceProvider } from '@cloudbeaver/core-di';
 import type { ITask } from '@cloudbeaver/core-executor';
 import type { AsyncTask, AsyncTaskInfoService } from '@cloudbeaver/core-root';
 import {
@@ -23,6 +22,7 @@ import { uuid } from '@cloudbeaver/core-utils';
 import { DocumentEditAction } from './DatabaseDataModel/Actions/Document/DocumentEditAction.js';
 import type { IResultSetBlobValue } from './DatabaseDataModel/Actions/ResultSet/IResultSetBlobValue.js';
 import { ResultSetEditAction } from './DatabaseDataModel/Actions/ResultSet/ResultSetEditAction.js';
+import type { DatabaseDataSourceDependencies } from './DatabaseDataModel/DatabaseDataSource.js';
 import type { IDatabaseDataOptions } from './DatabaseDataModel/IDatabaseDataOptions.js';
 import type { IDatabaseResultSet } from './DatabaseDataModel/IDatabaseResultSet.js';
 import { ResultSetDataSource } from './ResultSet/ResultSetDataSource.js';
@@ -44,12 +44,12 @@ export class ContainerDataSource<TOptions extends IDataContainerOptions = IDataC
   }
 
   constructor(
-    serviceProvider: IServiceProvider,
+    dependencies: DatabaseDataSourceDependencies,
     graphQLService: GraphQLService,
     asyncTaskInfoService: AsyncTaskInfoService,
     protected connectionExecutionContextService: ConnectionExecutionContextService,
   ) {
-    super(serviceProvider, graphQLService, asyncTaskInfoService);
+    super(dependencies, graphQLService, asyncTaskInfoService);
 
     this.currentTask = null;
     this.executionContext = null;

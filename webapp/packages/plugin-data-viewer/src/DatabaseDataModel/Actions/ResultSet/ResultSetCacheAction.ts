@@ -10,17 +10,15 @@ import { action, makeObservable, observable } from 'mobx';
 import { ResultDataFormat } from '@cloudbeaver/core-sdk';
 
 import { DatabaseDataAction } from '../../DatabaseDataAction.js';
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
+import type { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import type { IDatabaseResultSet } from '../../IDatabaseResultSet.js';
 import type { IDatabaseDataCacheAction } from '../IDatabaseDataCacheAction.js';
 import { ResultSetDataAction } from './ResultSetDataAction.js';
-import { injectable } from '@cloudbeaver/core-di';
-import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
+import type { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 import type { IGridColumnKey, IGridDataKey, IGridRowKey } from '../Grid/IGridDataKey.js';
 
 const SHARED_CACHE_KEY = 'shared';
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, ResultSetDataAction])
 export class ResultSetCacheAction
   extends DatabaseDataAction<any, IDatabaseResultSet>
   implements IDatabaseDataCacheAction<IGridDataKey, IDatabaseResultSet>

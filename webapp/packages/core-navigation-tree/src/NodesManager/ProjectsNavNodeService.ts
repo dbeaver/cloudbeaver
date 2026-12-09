@@ -1,17 +1,17 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
-import { NAV_NODE_TYPE_PROJECT, type ProjectInfo, ProjectInfoResource } from '@cloudbeaver/core-projects';
+import { Context, Effect, Layer } from 'effect';
+
+import { NAV_NODE_TYPE_PROJECT, ProjectCatalog, type ProjectInfo, type ProjectInfoResource } from '@cloudbeaver/core-projects';
 import { resourceKeyList } from '@cloudbeaver/core-resource';
 
-import { NavNodeInfoResource } from './NavNodeInfoResource.js';
+import { NavNodeCatalog, type NavNodeInfoResource } from './NavNodeInfoResource.js';
 
-@injectable(() => [NavNodeInfoResource, ProjectInfoResource])
 export class ProjectsNavNodeService {
   projectTypes: string[];
   projectPrefixes: string[];
@@ -48,4 +48,16 @@ export class ProjectsNavNodeService {
   getByNodeId(nodeId: string): ProjectInfo | undefined {
     return this.projectInfoResource.get(this.projectPrefixes.reduce((nodeId, prefix) => nodeId.replace(prefix, ''), nodeId));
   }
+}
+
+export class ProjectNavNodes extends Context.Service<ProjectNavNodes, ProjectsNavNodeService>()('@cloudbeaver/core-navigation-tree/ProjectNavNodes') {
+  static readonly layer = Layer.effect(
+    ProjectNavNodes,
+    Effect.gen(function* makeProjectNavNodes() {
+      const nodes = yield* NavNodeCatalog;
+      const projects = yield* ProjectCatalog;
+
+      return new ProjectsNavNodeService(nodes, projects);
+    }),
+  );
 }

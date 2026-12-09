@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -9,10 +9,8 @@ import type { IExecutorHandlersCollection, ISyncContextLoader } from '@cloudbeav
 
 import { dependencyInjectorContext } from './dependencyInjectorContext.js';
 import type { IServiceConstructor } from './IApp.js';
-import { injectable } from './injectable.js';
-import { IServiceProvider } from '@wroud/di';
+import type { IServiceProvider } from './IServiceProvider.js';
 
-@injectable(() => [IServiceProvider])
 export class DIService {
   constructor(private readonly serviceProvider: IServiceProvider) {}
 
