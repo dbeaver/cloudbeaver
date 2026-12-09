@@ -18,6 +18,7 @@ export default [
   ['plugin_ai_chat_generate_response_error', 'تعذر توليد الرد'],
   ['plugin_ai_chat_send_message', 'إرسال رسالة'],
   ['plugin_ai_chat_send_message_error', 'تعذر إرسال الرسالة'],
+  ['plugin_ai_chat_sending_message', 'جارٍ إرسال الرسالة…'],
   ['plugin_ai_chat_attachment_load_error', 'تعذر إرفاق الملف'],
   ['plugin_ai_chat_attachment_add', 'إضافة ملفات'],
   ['plugin_ai_chat_attachment_remove', 'إزالة {arg:name}'],

@@ -228,6 +228,8 @@ public class WebSQLProcessor implements WebSessionProvider {
         if (context == null) {
             throw new DBWebException("SQL execution context is not available");
         }
+        var metadataRefresh = contextInfo.metadataRefresh();
+        Set<String> metadataPaths = new LinkedHashSet<>();
 
         QueryExecutionLock queryLock = retainQueryExecutionLock(context);
         boolean acquired = false;
@@ -356,6 +358,7 @@ public class WebSQLProcessor implements WebSessionProvider {
                                 }
                                 try {
                                     boolean hasResultSet = dbStat.executeStatement();
+                                    metadataRefresh.statementSucceeded(session, syntaxManager, sqlQuery, metadataPaths);
                                     // Wait SqlLogStateJob, if its starts
                                     if (sqlOutputLogReaderJob != null) {
                                         sqlOutputLogReaderJob.join();
@@ -425,6 +428,7 @@ public class WebSQLProcessor implements WebSessionProvider {
                 queryLock.lock.unlock();
             }
             releaseQueryExecutionLock(context, queryLock);
+            metadataRefresh.publish(metadataPaths);
         }
 
         executeInfo.setDuration(System.currentTimeMillis() - startTime);
