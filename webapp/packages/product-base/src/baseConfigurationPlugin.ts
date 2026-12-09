@@ -32,7 +32,7 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
         enableOverlay: true,
         prebuild: true,
       }) as Plugin),
-      // Production bundles already compile project references in `yarn build`.
+      // Production bundles already compile project references in `pnpm build`.
       apply: 'serve',
     },
     manualChunks(),
