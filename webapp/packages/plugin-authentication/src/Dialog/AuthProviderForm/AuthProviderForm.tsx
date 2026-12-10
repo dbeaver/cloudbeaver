@@ -22,6 +22,14 @@ const LOCAL_CREDENTIAL_AUTOCOMPLETE: Record<string, string> = {
   password: 'current-password',
 };
 
+function getCredentialAutoComplete(providerId: string, parameterId: string): string {
+  if (providerId !== AUTH_PROVIDER_LOCAL_ID) {
+    return 'on';
+  }
+
+  return LOCAL_CREDENTIAL_AUTOCOMPLETE[parameterId] ?? 'on';
+}
+
 export const AuthProviderForm = observer<Props>(function AuthProviderForm({ provider, configuration, credentials, authenticate }) {
   const [elementRef] = useFocus<HTMLDivElement>({ focusFirstChild: true });
 
@@ -58,7 +66,7 @@ export const AuthProviderForm = observer<Props>(function AuthProviderForm({ prov
               state={credentials.credentials}
               readOnly={authenticate}
               canShowPassword={false}
-              autoComplete={provider.id === AUTH_PROVIDER_LOCAL_ID ? (LOCAL_CREDENTIAL_AUTOCOMPLETE[parameter.id] ?? 'on') : 'on'}
+              autoComplete={getCredentialAutoComplete(provider.id, parameter.id)}
             >
               {parameter.displayName}
             </InputField>
