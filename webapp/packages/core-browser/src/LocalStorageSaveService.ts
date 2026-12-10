@@ -7,7 +7,6 @@
  */
 import { entries, type IReactionDisposer, keys, observable, ObservableMap, reaction, remove, runInAction, set, toJS } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 
 import { IndexedDB, type IndexedDBTable } from './IndexedDB/IndexedDB.js';
@@ -28,8 +27,9 @@ interface IMessage {
   type: 'init' | 'respond';
 }
 
-@injectable(() => [IndexedDBService])
 export class LocalStorageSaveService {
+  static readonly inject = [IndexedDBService] as const;
+
   get storage(): LocalStorageType {
     return this.storageType;
   }

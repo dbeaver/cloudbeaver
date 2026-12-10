@@ -7,18 +7,19 @@
  */
 import { makeObservable, observable } from 'mobx';
 
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
+import { Container } from '@cloudbeaver/core-di';
 import type { IFormState } from '@cloudbeaver/core-ui';
 
 import { ServerConfigurationFormService } from './ServerConfigurationFormService.js';
 import { ServerConfigurationFormState } from './ServerConfigurationFormState.js';
 
-@injectable(() => [IServiceProvider, ServerConfigurationFormService])
 export class ServerConfigurationFormStateManager {
+  static readonly inject = [Container, ServerConfigurationFormService] as const;
+
   formState: ServerConfigurationFormState | null;
 
   constructor(
-    private readonly serviceProvider: IServiceProvider,
+    private readonly serviceProvider: Container<any>,
     private readonly serverConfigurationFormService: ServerConfigurationFormService,
   ) {
     this.formState = null;

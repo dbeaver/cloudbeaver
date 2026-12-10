@@ -8,7 +8,6 @@
 import { computed, makeObservable } from 'mobx';
 
 import { ProcessSnackbar } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { Executor, ExecutorInterrupter, type IExecutor } from '@cloudbeaver/core-executor';
 import { type ProjectInfo, projectInfoSortByName, ProjectsService } from '@cloudbeaver/core-projects';
@@ -28,8 +27,14 @@ export interface IConnectionExecutorData {
   state: 'before' | 'after';
 }
 
-@injectable(() => [ConnectionInfoResource, ContainerResource, NotificationService, ProjectsService])
 export class ConnectionsManagerService {
+  static readonly inject = [
+    ConnectionInfoResource,
+    ContainerResource,
+    NotificationService,
+    ProjectsService,
+  ] as const;
+
   get projectConnections(): Connection[] {
     return this.connectionInfoResource.values.filter(connection =>
       this.projectsService.activeProjects.some(project => project.id === connection.projectId),

@@ -7,14 +7,14 @@
  */
 
 import { ConnectionInfoResource, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
 import { type NavigatorViewSettings } from '@cloudbeaver/core-root';
 
 import { ConnectionViewResource } from './ConnectionViewResource.js';
 
-@injectable(() => [ConnectionInfoResource, NavNodeManagerService, ConnectionViewResource])
 export class ConnectionViewService {
+  static readonly inject = [ConnectionInfoResource, NavNodeManagerService, ConnectionViewResource] as const;
+
   constructor(
     private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly navNodeManagerService: NavNodeManagerService,

@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { BottomPanelService } from '@cloudbeaver/core-ui';
 import { ActionService, menuExtractItems, MenuService } from '@cloudbeaver/core-view';
 import { MENU_TOOLS } from '@cloudbeaver/plugin-tools-panel';
@@ -16,8 +16,14 @@ import { LOG_VIEWER_TAB_ID, LogViewerService } from './LogViewerService.js';
 
 const LogViewer = importLazyComponent(() => import('./LogViewer.js').then(m => m.LogViewer));
 
-@injectable(() => [BottomPanelService, MenuService, ActionService, LogViewerService])
 export class LogViewerBootstrap extends Bootstrap {
+  static readonly inject = [
+    BottomPanelService,
+    MenuService,
+    ActionService,
+    LogViewerService,
+  ] as const;
+
   constructor(
     private readonly bottomPanelService: BottomPanelService,
     private readonly menuService: MenuService,

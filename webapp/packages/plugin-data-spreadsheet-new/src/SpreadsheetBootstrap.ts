@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { ExceptionsCatcherService } from '@cloudbeaver/core-events';
 import { ResultDataFormat } from '@cloudbeaver/core-sdk';
 import { ACTION_OPEN, ActionService, MenuService } from '@cloudbeaver/core-view';
@@ -42,19 +42,20 @@ const VALUE_TEXT_PRESENTATION_ID = 'value-text-presentation';
 
 const SpreadsheetGrid = importLazyComponent(() => import('./SpreadsheetGrid.js').then(m => m.SpreadsheetGrid));
 
-@injectable(() => [
-  DataPresentationService,
-  DataGridSettingsService,
-  DataGridContextMenuOrderService,
-  DataGridContextMenuFilterService,
-  DataGridContextMenuCellEditingService,
-  DataGridContextMenuSaveContentService,
-  DataGridContextMenuGenerateSqlService,
-  ActionService,
-  MenuService,
-  ExceptionsCatcherService,
-])
 export class SpreadsheetBootstrap extends Bootstrap {
+  static readonly inject = [
+    DataPresentationService,
+    DataGridSettingsService,
+    DataGridContextMenuOrderService,
+    DataGridContextMenuFilterService,
+    DataGridContextMenuCellEditingService,
+    DataGridContextMenuSaveContentService,
+    DataGridContextMenuGenerateSqlService,
+    ActionService,
+    MenuService,
+    ExceptionsCatcherService,
+  ] as const;
+
   constructor(
     private readonly dataPresentationService: DataPresentationService,
     private readonly dataGridSettingsService: DataGridSettingsService,

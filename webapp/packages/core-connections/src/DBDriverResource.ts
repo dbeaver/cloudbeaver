@@ -8,7 +8,6 @@
 import { computed, makeObservable } from 'mobx';
 
 import { AppAuthService } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapAllKey, CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { ServerConfigResource, WorkspaceConfigEventHandler } from '@cloudbeaver/core-root';
 import {
@@ -30,8 +29,14 @@ export type DBDriverResourceIncludes = Omit<DriverListQueryVariables, 'driverId'
 
 export type DriverPropertyInfo = DriverPropertyInfoFragment;
 
-@injectable(() => [ServerConfigResource, GraphQLService, WorkspaceConfigEventHandler, AppAuthService])
 export class DBDriverResource extends CachedMapResource<string, DBDriver, DBDriverResourceIncludes> {
+  static readonly inject = [
+    ServerConfigResource,
+    GraphQLService,
+    WorkspaceConfigEventHandler,
+    AppAuthService,
+  ] as const;
+
   get enabledDrivers() {
     return this.values.filter(driver => driver.enabled).sort(this.compare);
   }

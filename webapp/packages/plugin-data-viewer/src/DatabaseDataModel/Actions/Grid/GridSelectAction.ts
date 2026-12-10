@@ -17,7 +17,6 @@ import {
   type IDatabaseDataEditActionData,
   type IDatabaseDataEditApplyActionData,
 } from '../IDatabaseDataEditAction.js';
-import { injectable } from '@cloudbeaver/core-di';
 import { GridDataKeysUtils } from '../Grid/GridDataKeysUtils.js';
 import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 import type { IGridColumnKey, IGridDataKey, IGridRowKey } from './IGridDataKey.js';
@@ -27,7 +26,6 @@ import type { GridViewAction } from './GridViewAction.js';
 import type { GridEditAction, IGridEditApplyActionData } from './GridEditAction.js';
 import type { GridDataResultAction } from './GridDataResultAction.js';
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, IDatabaseDataResultAction, IDatabaseDataViewAction, IDatabaseDataEditAction])
 export class GridSelectAction<
   TColumn = unknown,
   TRow = unknown,
@@ -35,6 +33,14 @@ export class GridSelectAction<
   TKey extends IGridDataKey = IGridDataKey,
   TResult extends IDatabaseDataResult = IDatabaseDataResult,
 > extends DatabaseSelectAction<Partial<TKey>, TResult> {
+  static readonly inject = [
+    IDatabaseDataSource,
+    IDatabaseDataResult,
+    IDatabaseDataResultAction,
+    IDatabaseDataViewAction,
+    IDatabaseDataEditAction,
+  ] as const;
+
   static override dataFormat = [ResultDataFormat.Resultset];
 
   get elements(): TKey[] {

@@ -7,15 +7,16 @@
  */
 import { makeObservable, observable } from 'mobx';
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
 import { GraphQLService } from '@cloudbeaver/core-sdk';
 import { errorOf } from '@cloudbeaver/core-utils';
 
 import { isNetworkFetchError, NetworkError } from './NetworkError.js';
 
-@injectable(() => [GraphQLService])
 export class NetworkStateService extends Bootstrap {
+  static readonly inject = [GraphQLService] as const;
+
   get state(): boolean {
     return this.networkState;
   }

@@ -13,7 +13,7 @@ import {
   type IAdministrationItem,
   ServerConfigurationFeatureGroupsService,
 } from '@cloudbeaver/core-administration';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { FEATURE_AI_ID, ServerConfigResource } from '@cloudbeaver/core-root';
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
 import { getCachedDataResourceLoaderState } from '@cloudbeaver/core-resource';
@@ -39,15 +39,16 @@ const AIDrawerItem = React.lazy(async () => {
   return { default: AIDrawerItem };
 });
 
-@injectable(() => [
-  AdministrationItemService,
-  ServerConfigResource,
-  AISettingsService,
-  CommonDialogService,
-  ServerConfigurationConfigurationService,
-  ServerConfigurationFeatureGroupsService,
-])
 export class AIAdministrationBootstrap extends Bootstrap {
+  static readonly inject = [
+    AdministrationItemService,
+    ServerConfigResource,
+    AISettingsService,
+    CommonDialogService,
+    ServerConfigurationConfigurationService,
+    ServerConfigurationFeatureGroupsService,
+  ] as const;
+
   administrationItem!: IAdministrationItem;
 
   constructor(

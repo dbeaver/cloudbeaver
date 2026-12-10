@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { ClipboardService } from '@cloudbeaver/core-ui';
 import { ActionService, getMenuLabelClipped, MenuBaseItem, MenuService } from '@cloudbeaver/core-view';
@@ -44,8 +43,15 @@ import { LocalizationService } from '@cloudbeaver/core-localization';
 
 const FilterCustomValueDialog = importLazyComponent(() => import('./FilterCustomValueDialog.js').then(m => m.FilterCustomValueDialog));
 
-@injectable(() => [CommonDialogService, ClipboardService, ActionService, MenuService, LocalizationService])
 export class DataGridContextMenuFilterService {
+  static readonly inject = [
+    CommonDialogService,
+    ClipboardService,
+    ActionService,
+    MenuService,
+    LocalizationService,
+  ] as const;
+
   constructor(
     private readonly commonDialogService: CommonDialogService,
     private readonly clipboardService: ClipboardService,

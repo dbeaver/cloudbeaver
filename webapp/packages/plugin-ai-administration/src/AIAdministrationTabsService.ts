@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { TabsContainer } from '@cloudbeaver/core-ui';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { EAIAdministrationSub } from './AIAdministrationNavigationService.js';
@@ -15,8 +15,9 @@ const AIAdministrationMainTabPanel = importLazyComponent(() =>
   import('./AIAdministrationMainTabPanel.js').then(module => module.AIAdministrationMainTabPanel),
 );
 
-@injectable(() => [AIAdministrationBootstrap])
 export class AIAdministrationTabsService extends Bootstrap {
+  static readonly inject = [AIAdministrationBootstrap] as const;
+
   readonly tabsContainer: TabsContainer;
 
   constructor(private readonly aiAdministrationBootstrap: AIAdministrationBootstrap) {

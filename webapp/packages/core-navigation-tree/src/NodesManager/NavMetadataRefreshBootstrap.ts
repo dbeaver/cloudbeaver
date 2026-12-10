@@ -6,14 +6,15 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { ServerEventId, SessionResource, type Unsubscribe } from '@cloudbeaver/core-root';
 
 import { NavMetadataEventHandler } from './NavMetadataEventHandler.js';
 import { NavNodeManagerService } from './NavNodeManagerService.js';
 
-@injectable(() => [NavMetadataEventHandler, NavNodeManagerService, SessionResource])
 export class NavMetadataRefreshBootstrap extends Bootstrap {
+  static readonly inject = [NavMetadataEventHandler, NavNodeManagerService, SessionResource] as const;
+
   private readonly unsubscribe: Unsubscribe;
 
   constructor(
@@ -31,7 +32,7 @@ export class NavMetadataRefreshBootstrap extends Bootstrap {
     );
   }
 
-  protected override dispose(): void {
+  override dispose(): void {
     this.unsubscribe();
     super.dispose();
   }

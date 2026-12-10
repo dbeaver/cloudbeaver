@@ -19,7 +19,7 @@ import {
   EConnectionFeature,
   isConnectionNode,
 } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { NotificationService } from '@cloudbeaver/core-events';
@@ -54,23 +54,24 @@ const ChangeDatabasePasswordDialog = React.lazy(async () => {
   return { default: ChangeDatabasePasswordDialog };
 });
 
-@injectable(() => [
-  NotificationService,
-  ConnectionInfoResource,
-  DBDriverResource,
-  ConnectionInfoAuthPropertiesResource,
-  ConnectionsManagerService,
-  ActionService,
-  MenuService,
-  PublicConnectionFormService,
-  ConnectionsSettingsService,
-  ServerConfigResource,
-  LocalizationService,
-  CommonDialogService,
-  NodeDeletionService,
-  NavTreeResource,
-])
 export class ConnectionMenuBootstrap extends Bootstrap {
+  static readonly inject = [
+    NotificationService,
+    ConnectionInfoResource,
+    DBDriverResource,
+    ConnectionInfoAuthPropertiesResource,
+    ConnectionsManagerService,
+    ActionService,
+    MenuService,
+    PublicConnectionFormService,
+    ConnectionsSettingsService,
+    ServerConfigResource,
+    LocalizationService,
+    CommonDialogService,
+    NodeDeletionService,
+    NavTreeResource,
+  ] as const;
+
   constructor(
     private readonly notificationService: NotificationService,
     private readonly connectionInfoResource: ConnectionInfoResource,

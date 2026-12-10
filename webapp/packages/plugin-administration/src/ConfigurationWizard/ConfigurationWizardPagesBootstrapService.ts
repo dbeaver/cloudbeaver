@@ -7,7 +7,7 @@
  */
 import { AdministrationItemService, AdministrationItemType, ConfigurationWizardService } from '@cloudbeaver/core-administration';
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { SessionDataResource } from '@cloudbeaver/core-root';
 import { formValidationContext } from '@cloudbeaver/core-ui';
@@ -32,15 +32,16 @@ const WelcomePage = importLazyComponent(() => import('./Welcome/WelcomePage.js')
 
 export const WELCOME_WIZARD_PAGE_NAME = 'welcome';
 
-@injectable(() => [
-  AdministrationItemService,
-  ConfigurationWizardService,
-  ServerConfigurationFormStateManager,
-  CommonDialogService,
-  ServerConfigurationService,
-  SessionDataResource,
-])
 export class ConfigurationWizardPagesBootstrapService extends Bootstrap {
+  static readonly inject = [
+    AdministrationItemService,
+    ConfigurationWizardService,
+    ServerConfigurationFormStateManager,
+    CommonDialogService,
+    ServerConfigurationService,
+    SessionDataResource,
+  ] as const;
+
   constructor(
     private readonly administrationItemService: AdministrationItemService,
     private readonly configurationWizardService: ConfigurationWizardService,

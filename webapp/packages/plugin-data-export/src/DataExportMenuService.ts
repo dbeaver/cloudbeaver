@@ -7,7 +7,6 @@
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { ConnectionInfoResource, DATA_CONTEXT_CONNECTION } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { DATA_CONTEXT_NAV_NODE, EObjectFeature } from '@cloudbeaver/core-navigation-tree';
@@ -27,8 +26,16 @@ import type { IDataQueryOptions } from '@cloudbeaver/plugin-sql-editor';
 
 const DataExportDialog = importLazyComponent(() => import('./Dialog/DataExportDialog.js').then(module => module.DataExportDialog));
 
-@injectable(() => [CommonDialogService, ActionService, MenuService, LocalizationService, DataViewerService, ConnectionInfoResource])
 export class DataExportMenuService {
+  static readonly inject = [
+    CommonDialogService,
+    ActionService,
+    MenuService,
+    LocalizationService,
+    DataViewerService,
+    ConnectionInfoResource,
+  ] as const;
+
   constructor(
     private readonly commonDialogService: CommonDialogService,
     private readonly actionService: ActionService,

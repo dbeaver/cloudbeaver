@@ -5,7 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 import { ACTION_REDO, ACTION_SAVE, ACTION_UNDO, type IActiveView, View } from '@cloudbeaver/core-view';
 import { type ITab, NavigationTabsService } from '@cloudbeaver/plugin-navigation-tabs';
 
@@ -15,8 +14,9 @@ import { ACTION_SQL_EDITOR_EXECUTE_SCRIPT } from './actions/ACTION_SQL_EDITOR_EX
 import { ACTION_SQL_EDITOR_FORMAT } from './actions/ACTION_SQL_EDITOR_FORMAT.js';
 import { ACTION_SQL_EDITOR_SHOW_OUTPUT } from './actions/ACTION_SQL_EDITOR_SHOW_OUTPUT.js';
 
-@injectable(() => [NavigationTabsService])
 export class SqlEditorView extends View<ITab> {
+  static readonly inject = [NavigationTabsService] as const;
+
   constructor(private readonly navigationTabsService: NavigationTabsService) {
     super();
     this.registerAction(

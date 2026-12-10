@@ -6,13 +6,11 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
 
 import type { IConnectionInfoParams } from './CONNECTION_INFO_PARAM_SCHEMA.js';
 
 export type ConnectionInfoExternalNetworkHandlersProvider = (key: IConnectionInfoParams) => Promise<readonly string[]>;
 
-@injectable()
 export class ConnectionInfoExternalNetworkHandlersService {
   private readonly providerRegistry = new Map<string, ConnectionInfoExternalNetworkHandlersProvider>();
 

@@ -7,12 +7,12 @@
  */
 
 import { EConnectionFeature, ConnectionInfoResource, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 
 import { SqlEditorSettingsService } from './SqlEditorSettingsService.js';
 
-@injectable(() => [ConnectionInfoResource, SqlEditorSettingsService])
 export class SqlEditorPermissionService {
+  static readonly inject = [ConnectionInfoResource, SqlEditorSettingsService] as const;
+
   constructor(
     private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly sqlEditorSettingsService: SqlEditorSettingsService,

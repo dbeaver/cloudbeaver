@@ -8,7 +8,6 @@
 
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { isConnectionInfoParamEqual, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import {
   CachedMapResource,
   isResourceAlias,
@@ -32,8 +31,9 @@ export const ChatConversationConnectionKey = resourceKeyListAliasFactory(
   }),
 );
 
-@injectable(() => [GraphQLService, UserInfoResource])
 export class AIChatConversationsResource extends CachedMapResource<string, AIChatConversationInfo> {
+  static readonly inject = [GraphQLService, UserInfoResource] as const;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     userInfoResource: UserInfoResource,

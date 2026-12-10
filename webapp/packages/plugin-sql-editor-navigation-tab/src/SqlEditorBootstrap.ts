@@ -16,7 +16,7 @@ import {
   isObjectCatalogProvider,
   isObjectSchemaProvider,
 } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import type { IExecutorHandler } from '@cloudbeaver/core-executor';
 import { ExtensionUtils } from '@cloudbeaver/core-extensions';
@@ -53,22 +53,23 @@ interface IActiveConnectionContext {
   schemaId?: string;
 }
 
-@injectable(() => [
-  SqlEditorNavigatorService,
-  NavigationTabsService,
-  ViewService,
-  ActionService,
-  MenuService,
-  SessionActionService,
-  CommonDialogService,
-  SqlEditorTabService,
-  SqlDataSourceService,
-  ConnectionInfoResource,
-  SqlEditorService,
-  LocalizationService,
-  SqlEditorSettingsService,
-])
 export class SqlEditorBootstrap extends Bootstrap {
+  static readonly inject = [
+    SqlEditorNavigatorService,
+    NavigationTabsService,
+    ViewService,
+    ActionService,
+    MenuService,
+    SessionActionService,
+    CommonDialogService,
+    SqlEditorTabService,
+    SqlDataSourceService,
+    ConnectionInfoResource,
+    SqlEditorService,
+    LocalizationService,
+    SqlEditorSettingsService,
+  ] as const;
+
   constructor(
     private readonly sqlEditorNavigatorService: SqlEditorNavigatorService,
     private readonly navigationTabsService: NavigationTabsService,

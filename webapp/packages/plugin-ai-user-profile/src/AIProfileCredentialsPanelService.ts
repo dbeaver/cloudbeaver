@@ -9,7 +9,7 @@
 import { action, makeObservable, observable } from 'mobx';
 
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
+import { Container } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { ExecutorInterrupter, type IExecutorHandler } from '@cloudbeaver/core-executor';
@@ -27,8 +27,16 @@ const AIProfileCredentialsPanel = importLazyComponent(() =>
 
 const panelGetter = () => AIProfileCredentialsPanel;
 
-@injectable(() => [LocalizationService, NotificationService, OptionsPanelService, UserProfileTabsService, IServiceProvider, CommonDialogService])
 export class AIProfileCredentialsPanelService extends FormBaseService<IAIProfileCredentialsFormState, IAIProfileCredentialsFormProps> {
+  static readonly inject = [
+    LocalizationService,
+    NotificationService,
+    OptionsPanelService,
+    UserProfileTabsService,
+    Container,
+    CommonDialogService,
+  ] as const;
+
   formState: FormState<IAIProfileCredentialsFormState> | null = null;
 
   constructor(
@@ -36,7 +44,7 @@ export class AIProfileCredentialsPanelService extends FormBaseService<IAIProfile
     notificationService: NotificationService,
     private readonly optionsPanelService: OptionsPanelService,
     private readonly userProfileTabsService: UserProfileTabsService,
-    private readonly serviceProvider: IServiceProvider,
+    private readonly serviceProvider: Container<any>,
     private readonly commonDialogService: CommonDialogService,
   ) {
     super(localizationService, notificationService, 'AIProfileCredentialsForm');

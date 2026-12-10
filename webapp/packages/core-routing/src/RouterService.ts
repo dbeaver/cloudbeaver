@@ -10,7 +10,7 @@ import { createRouter, type Router, type State, type SubscribeFn, type Subscribe
 import browserPlugin from 'router5-plugin-browser';
 import type { DoneFn } from 'router5/dist/types/base.js';
 
-import { App, Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { App, Bootstrap } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type IExecutor } from '@cloudbeaver/core-executor';
 import { GlobalConstants } from '@cloudbeaver/core-utils';
 
@@ -22,8 +22,9 @@ export interface RouterTransitionData {
   done: DoneFn;
 }
 
-@injectable(() => [App])
 export class RouterService extends Bootstrap {
+  static readonly inject = [App] as const;
+
   get state(): RouterState {
     return this.currentState;
   }
@@ -60,7 +61,9 @@ export class RouterService extends Bootstrap {
   }
 
   start(): void {
-    this.router.start();
+    if (!this.router.isStarted()) {
+      this.router.start();
+    }
   }
 
   subscribe(subscriber: SubscribeFn) {

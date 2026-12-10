@@ -8,7 +8,6 @@
 
 import type { ComponentType } from 'react';
 
-import { injectable } from '@cloudbeaver/core-di';
 import type { TranslateFn } from '@cloudbeaver/core-localization';
 import type { AiFunction, AiFunctionCall } from '@cloudbeaver/core-sdk';
 import { schema } from '@cloudbeaver/core-utils';
@@ -57,8 +56,9 @@ interface IAIChatFunctionInteractionHandler {
 
 type AIFunctionHandler = IAIChatFunctionActionHandler | IAIChatFunctionInteractionHandler;
 
-@injectable(() => [AIFunctionsResource])
 export class AIChatFunctionRegistryService {
+  static readonly inject = [AIFunctionsResource] as const;
+
   private readonly handlers = new Map<string, AIFunctionHandler>();
 
   constructor(private readonly aiFunctionsResource: AIFunctionsResource) {}

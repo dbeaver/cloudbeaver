@@ -14,7 +14,6 @@ import {
   type IAdministrationItem,
 } from '@cloudbeaver/core-administration';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { TabsContainer, type ITabInfoOptions } from '@cloudbeaver/core-ui';
 
 import { ADMINISTRATION_CONNECTIONS_ITEM } from './ADMINISTRATION_CONNECTIONS_ITEM.js';
@@ -30,8 +29,9 @@ export interface IConnectionsTabOptions extends ITabInfoOptions<AdministrationIt
   canDeActivate?: AdministrationItemSubCanActivateEvent;
 }
 
-@injectable(() => [AdministrationItemService])
 export class ConnectionsAdministrationTabService {
+  static readonly inject = [AdministrationItemService] as const;
+
   readonly tabsContainer: TabsContainer<AdministrationItemContentProps>;
 
   private item!: IAdministrationItem;

@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { type Connection, ConnectionExecutionContextService, createConnectionParam } from '@cloudbeaver/core-connections';
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
+import { Container } from '@cloudbeaver/core-di';
 import { EObjectFeature, type NavNode, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
 import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
 import { GraphQLService } from '@cloudbeaver/core-sdk';
@@ -18,19 +18,20 @@ import { DataViewerService } from './DataViewerService.js';
 import { DataViewerSettingsService } from './DataViewerSettingsService.js';
 import { TableViewerStorageService } from './TableViewer/TableViewerStorageService.js';
 
-@injectable(() => [
-  IServiceProvider,
-  NavNodeManagerService,
-  TableViewerStorageService,
-  GraphQLService,
-  AsyncTaskInfoService,
-  ConnectionExecutionContextService,
-  DataViewerService,
-  DataViewerSettingsService,
-])
 export class DataViewerTableService {
+  static readonly inject = [
+    Container,
+    NavNodeManagerService,
+    TableViewerStorageService,
+    GraphQLService,
+    AsyncTaskInfoService,
+    ConnectionExecutionContextService,
+    DataViewerService,
+    DataViewerSettingsService,
+  ] as const;
+
   constructor(
-    private readonly serviceProvider: IServiceProvider,
+    private readonly serviceProvider: Container<any>,
     private readonly navNodeManagerService: NavNodeManagerService,
     private readonly tableViewerStorageService: TableViewerStorageService,
     private readonly graphQLService: GraphQLService,

@@ -6,11 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { ConnectionsAdministrationTabService } from './ConnectionsAdministrationTabService.js';
 
-@injectable(() => [ConnectionsAdministrationTabService])
 export class ConnectionsAdministrationServiceBootstrap extends Bootstrap {
+  static readonly inject = [ConnectionsAdministrationTabService] as const;
+
   constructor(private readonly connectionsAdministrationTabService: ConnectionsAdministrationTabService) {
     super();
   }

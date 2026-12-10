@@ -7,14 +7,14 @@
  */
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { BaseOptionsPanelService, OptionsPanelService } from '@cloudbeaver/core-ui';
 
 const ProjectInfoForm = importLazyComponent(() => import('./ProjectInfoForm.js').then(m => m.ProjectInfoForm));
 const panelGetter = () => ProjectInfoForm;
 
-@injectable(() => [OptionsPanelService])
 export class ProjectInfoOptionsPanelService extends BaseOptionsPanelService<string | undefined> {
+  static readonly inject = [OptionsPanelService] as const;
+
   constructor(optionsPanelService: OptionsPanelService) {
     super(optionsPanelService, panelGetter);
   }

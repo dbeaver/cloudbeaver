@@ -8,7 +8,6 @@
 
 import { computed, makeObservable, runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { UserConfigurationStorage, UserDataService } from '@cloudbeaver/core-authentication';
 import { FEATURE_AI_ID, ServerConfigResource } from '@cloudbeaver/core-root';
 
@@ -22,8 +21,15 @@ interface ISettings {
   metrics: boolean;
 }
 
-@injectable(() => [ServerConfigResource, UserDataService, AIChatContextService, AIChatSettingsService, UserConfigurationStorage])
 export class AIChatService {
+  static readonly inject = [
+    ServerConfigResource,
+    UserDataService,
+    AIChatContextService,
+    AIChatSettingsService,
+    UserConfigurationStorage,
+  ] as const;
+
   get settings(): ISettings {
     return this.userDataService.withStorage(this.userConfigurationStorage).getUserData(queryAiChatSettingsKey, getAiChatDefaultSettings);
   }

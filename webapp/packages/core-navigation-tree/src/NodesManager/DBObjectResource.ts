@@ -7,7 +7,6 @@
  */
 import { runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
 import {
   CACHED_RESOURCE_DEFAULT_PAGE_OFFSET,
@@ -30,8 +29,9 @@ import { NavTreeResource } from './NavTreeResource.js';
 
 export const DBObjectParentKey = resourceKeyListAliasFactory('@db-object/parent', (parentId: string) => ({ parentId }));
 
-@injectable(() => [GraphQLService, NavNodeInfoResource, NavTreeResource])
 export class DBObjectResource extends CachedMapResource<string, DBObject> {
+  static readonly inject = [GraphQLService, NavNodeInfoResource, NavTreeResource] as const;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly navNodeInfoResource: NavNodeInfoResource,

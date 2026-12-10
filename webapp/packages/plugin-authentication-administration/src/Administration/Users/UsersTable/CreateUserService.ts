@@ -8,7 +8,7 @@
 import { action, makeObservable, observable } from 'mobx';
 
 import { ConfirmationDialog, importLazyComponent, PlaceholderContainer } from '@cloudbeaver/core-blocks';
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
+import { Container } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { ExecutorInterrupter, type IExecutorHandler } from '@cloudbeaver/core-executor';
 import { OptionsPanelService, type OptionsPanelCloseEventData } from '@cloudbeaver/core-ui';
@@ -23,13 +23,19 @@ export interface IToolsContainerProps {
   param: string | null | undefined;
 }
 
-@injectable(() => [IServiceProvider, AdministrationUserFormService, OptionsPanelService, CommonDialogService])
 export class CreateUserService {
+  static readonly inject = [
+    Container,
+    AdministrationUserFormService,
+    OptionsPanelService,
+    CommonDialogService,
+  ] as const;
+
   formState: AdministrationUserFormState | null;
   readonly toolsContainer: PlaceholderContainer<IToolsContainerProps>;
 
   constructor(
-    private readonly serviceProvider: IServiceProvider,
+    private readonly serviceProvider: Container<any>,
     private readonly administrationUserFormService: AdministrationUserFormService,
     private readonly optionsPanelService: OptionsPanelService,
     private readonly commonDialogService: CommonDialogService,

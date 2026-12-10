@@ -7,7 +7,6 @@
  */
 import { runInAction, toJS } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { ProjectsService } from '@cloudbeaver/core-projects';
 import { CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { type DatabaseConnectionProviderPropertiesFragment, GraphQLService } from '@cloudbeaver/core-sdk';
@@ -25,8 +24,9 @@ import { parseConnectionKey } from './parseConnectionKey.js';
 
 export type ConnectionInfoProviderProperties = DatabaseConnectionProviderPropertiesFragment;
 
-@injectable(() => [ProjectsService, GraphQLService, ConnectionInfoResource])
 export class ConnectionInfoProviderPropertiesResource extends CachedMapResource<IConnectionInfoParams, ConnectionInfoProviderProperties> {
+  static readonly inject = [ProjectsService, GraphQLService, ConnectionInfoResource] as const;
+
   constructor(
     private readonly projectsService: ProjectsService,
     private readonly graphQLService: GraphQLService,

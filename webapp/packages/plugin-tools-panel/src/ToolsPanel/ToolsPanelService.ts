@@ -7,12 +7,12 @@
  */
 import { computed, makeObservable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 
 import { ToolsPanelSettingsService } from '../ToolsPanelSettingsService.js';
 
-@injectable(() => [ToolsPanelSettingsService])
 export class ToolsPanelService {
+  static readonly inject = [ToolsPanelSettingsService] as const;
+
   get disabled(): boolean {
     return this.toolsPanelSettingsService.disabled;
   }

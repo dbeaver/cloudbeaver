@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -12,15 +12,15 @@ import {
   type IAdministrationItem,
 } from '@cloudbeaver/core-administration';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { ServerLicenseStatusResource } from '@cloudbeaver/core-root';
 import { type ITabInfoOptions, TabsContainer } from '@cloudbeaver/core-ui';
 
 const ProductInfoDrawerItem = importLazyComponent(() => import('./ProductInfoDrawerItem.js').then(m => m.ProductInfoDrawerItem));
 const ProductInfoPage = importLazyComponent(() => import('./ProductInfoPage.js').then(m => m.ProductInfoPage));
 
-@injectable(() => [AdministrationItemService, ServerLicenseStatusResource])
 export class ProductInfoService {
+  static readonly inject = [AdministrationItemService, ServerLicenseStatusResource] as const;
+
   static PAGE_NAME = 'product-info';
   readonly tabsContainer: TabsContainer<AdministrationItemContentProps>;
   private readonly administrationItem: IAdministrationItem;

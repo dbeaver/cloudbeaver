@@ -6,15 +6,15 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedDataResource } from '@cloudbeaver/core-resource';
 import { ServerConfigResource, ServerEventId, WorkspaceConfigEventHandler } from '@cloudbeaver/core-root';
 import { type AiSettingsConfig, type AiSettingsInfo, GraphQLService } from '@cloudbeaver/core-sdk';
 
 export type AISettings = AiSettingsInfo;
 
-@injectable(() => [GraphQLService, ServerConfigResource, WorkspaceConfigEventHandler])
 export class AISettingsResource extends CachedDataResource<AISettings | null> {
+  static readonly inject = [GraphQLService, ServerConfigResource, WorkspaceConfigEventHandler] as const;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     serverConfigResource: ServerConfigResource,

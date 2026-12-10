@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { PluginBootstrap } from './PluginBootstrap.js';
 import { LocaleService } from './LocaleService.js';
 import { ServerConfigurationAdministrationNavService } from './ConfigurationWizard/ServerConfigurationAdministrationNavService.js';
@@ -20,25 +20,17 @@ import { WizardTopAppBarService } from './AdministrationScreen/ConfigurationWiza
 import { AdministrationScreenServiceBootstrap } from './AdministrationScreen/AdministrationScreenServiceBootstrap.js';
 import { AdministrationViewService } from './Administration/AdministrationViewService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-administration',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, proxy(AdministrationScreenServiceBootstrap))
-      .addSingleton(Bootstrap, proxy(ConfigurationWizardPagesBootstrapService))
-      .addSingleton(Bootstrap, LocaleService)
-      .addSingleton(Bootstrap, proxy(PluginBootstrap))
-      .addSingleton(AdministrationViewService)
-      .addSingleton(PluginBootstrap)
-      .addSingleton(ServerConfigurationAdministrationNavService)
-      .addSingleton(ServerConfigurationService)
-      .addSingleton(ServerConfigurationFormService)
-      .addSingleton(ServerConfigurationFormStateManager)
-      .addSingleton(ServerConfigurationConfigurationService)
-      .addSingleton(AdministrationTopAppBarService)
-      .addSingleton(ConfigurationWizardPagesBootstrapService)
-      .addSingleton(WizardTopAppBarService)
-      .addSingleton(AdministrationScreenServiceBootstrap);
-  },
-});
+export default Layer.module(
+  AdministrationScreenServiceBootstrap,
+  ConfigurationWizardPagesBootstrapService,
+  LocaleService,
+  PluginBootstrap,
+  AdministrationViewService,
+  ServerConfigurationAdministrationNavService,
+  ServerConfigurationService,
+  ServerConfigurationFormService,
+  ServerConfigurationFormStateManager,
+  ServerConfigurationConfigurationService,
+  AdministrationTopAppBarService,
+  WizardTopAppBarService,
+);

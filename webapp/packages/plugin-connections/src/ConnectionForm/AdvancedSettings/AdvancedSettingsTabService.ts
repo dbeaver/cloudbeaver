@@ -8,7 +8,7 @@
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { DBDriverResource } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
 
 import { ConnectionFormService } from '../ConnectionFormService.js';
@@ -17,8 +17,9 @@ import { isProviderPropertySupported } from './isProviderPropertySupported.js';
 
 const AdvancedSettings = importLazyComponent(() => import('./AdvancedSettings.js').then(m => m.AdvancedSettings));
 
-@injectable(() => [ConnectionFormService, DBDriverResource])
 export class AdvancedSettingsTabService extends Bootstrap {
+  static readonly inject = [ConnectionFormService, DBDriverResource] as const;
+
   constructor(
     private readonly connectionFormService: ConnectionFormService,
     private readonly dbDriverResource: DBDriverResource,

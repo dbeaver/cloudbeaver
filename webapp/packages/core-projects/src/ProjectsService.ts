@@ -8,7 +8,6 @@
 import { computed, makeObservable } from 'mobx';
 
 import { UserDataService, UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type IExecutor, type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 import { CachedMapAllKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { DataSynchronizationService, ServerConfigResource, ServerEventId } from '@cloudbeaver/core-root';
@@ -28,16 +27,17 @@ interface IProjectsUserSettings {
   activeProjectIds: string[];
 }
 
-@injectable(() => [
-  ServerConfigResource,
-  ProjectInfoResource,
-  UserInfoResource,
-  UserDataService,
-  ProjectInfoEventHandler,
-  DataSynchronizationService,
-  NavigationService,
-])
 export class ProjectsService {
+  static readonly inject = [
+    ServerConfigResource,
+    ProjectInfoResource,
+    UserInfoResource,
+    UserDataService,
+    ProjectInfoEventHandler,
+    DataSynchronizationService,
+    NavigationService,
+  ] as const;
+
   get userProject(): ProjectInfo | undefined {
     let project: ProjectInfo | undefined;
 

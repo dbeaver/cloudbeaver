@@ -8,14 +8,14 @@
 import { computed, makeObservable } from 'mobx';
 import type { SubscribeState } from 'router5';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type IExecutionContextProvider, type IExecutor } from '@cloudbeaver/core-executor';
 
 import { RouterService, type RouterTransitionData } from '../RouterService.js';
 import type { IScreen, ScreenRoute } from './IScreen.js';
 
-@injectable(() => [RouterService])
 export class ScreenService {
+  static readonly inject = [RouterService] as const;
+
   get screen(): IScreen<any> | undefined {
     return this.getScreenByRoute(this.routerService.route);
   }

@@ -8,7 +8,6 @@
 import { makeObservable, observable } from 'mobx';
 
 import { ConnectionExecutionContextService } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import type { ITask } from '@cloudbeaver/core-executor';
 import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
@@ -28,8 +27,15 @@ export interface IExecutionPlanData {
   selectedNode: string | null;
 }
 
-@injectable(() => [GraphQLService, NotificationService, AsyncTaskInfoService, ConnectionExecutionContextService, SqlDataSourceService])
 export class SqlExecutionPlanService {
+  static readonly inject = [
+    GraphQLService,
+    NotificationService,
+    AsyncTaskInfoService,
+    ConnectionExecutionContextService,
+    SqlDataSourceService,
+  ] as const;
+
   data: Map<string, IExecutionPlanData>;
 
   constructor(

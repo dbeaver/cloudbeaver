@@ -6,18 +6,19 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Disposable, injectable, IServiceProvider } from '@cloudbeaver/core-di';
+import { Disposable, Container } from '@cloudbeaver/core-di';
 import type { ISqlEditorModel } from './ISqlEditorModel.js';
 import { makeObservable, observable } from 'mobx';
 import type { ISqlEditorTabState } from '../ISqlEditorTabState.js';
 import { SqlEditorModel } from './SqlEditorModel.js';
 import type { QueryDataSource } from '../QueryDataSource.js';
 
-@injectable(() => [IServiceProvider])
 export class SqlEditorModelService extends Disposable {
+  static readonly inject = [Container] as const;
+
   private readonly models: Map<string, ISqlEditorModel<any>>;
 
-  constructor(private readonly serviceProvider: IServiceProvider) {
+  constructor(private readonly serviceProvider: Container<any>) {
     super();
     this.models = new Map();
 
@@ -30,7 +31,7 @@ export class SqlEditorModelService extends Disposable {
     let model = this.models.get(state.editorId);
 
     if (!model) {
-      model = this.serviceProvider.getService(SqlEditorModel);
+      model = this.serviceProvider.getUnsafe(SqlEditorModel);
 
       model.setState(state);
       this.models.set(state.editorId, model);
@@ -59,7 +60,7 @@ export class SqlEditorModelService extends Disposable {
     await this.destroy(editorId);
   }
 
-  protected override async dispose(): Promise<void> {
+  override async dispose(): Promise<void> {
     for (const model of this.models.values()) {
       await model[Symbol.asyncDispose]?.().catch(e => {
         console.error(e);
@@ -67,5 +68,6 @@ export class SqlEditorModelService extends Disposable {
     }
 
     this.models.clear();
+    await super.dispose();
   }
 }

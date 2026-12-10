@@ -8,7 +8,6 @@
 import { reaction } from 'mobx';
 
 import { ConnectionInfoResource, EConnectionFeature, type Connection } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { EAdminPermission, SessionPermissionsResource } from '@cloudbeaver/core-root';
 import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
 
@@ -21,8 +20,9 @@ export interface IErrorActionsContainerData {
   model: IDatabaseDataModel<any>;
 }
 
-@injectable(() => [DataViewerSettingsService, SessionPermissionsResource, ConnectionInfoResource])
 export class DataViewerService {
+  static readonly inject = [DataViewerSettingsService, SessionPermissionsResource, ConnectionInfoResource] as const;
+
   readonly errorActionsContainer: PlaceholderContainer<IErrorActionsContainerData>;
 
   get canCopyData() {

@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { ConfirmationDialog, type ConfirmationDialogResult } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult, type DialogResult } from '@cloudbeaver/core-dialogs';
 import { executorHandlerFilter } from '@cloudbeaver/core-executor';
 import {
@@ -20,8 +20,9 @@ import {
 import type { WsSessionTaskConfirmationEvent, WsSessionTaskQueryConfirmationRequestEvent } from '@cloudbeaver/core-sdk';
 import { renderQueryForConfirmation } from './renderQueryForConfirmation.js';
 
-@injectable(() => [AsyncTaskInfoService, CommonDialogService, AsyncTaskInfoEventHandler])
 export class SqlQueryAsyncTaskConfirmationBootstrap extends Bootstrap {
+  static readonly inject = [AsyncTaskInfoService, CommonDialogService, AsyncTaskInfoEventHandler] as const;
+
   private pendingConfirmations: Map<string, Promise<DialogResult<ConfirmationDialogResult>>> = new Map();
   constructor(
     private readonly asyncTaskInfoService: AsyncTaskInfoService,
@@ -77,8 +78,9 @@ export class SqlQueryAsyncTaskConfirmationBootstrap extends Bootstrap {
     }
   }
 
-  protected override dispose(): Promise<void> | void {
+  override dispose(): Promise<void> | void {
     this.asyncTaskInfoService.onTaskUpdated.removeHandler(this.handleTaskUpdated);
     this.asyncTaskInfoService.onExecuteEvent.removeHandler(this.handleEvent);
+    super.dispose();
   }
 }

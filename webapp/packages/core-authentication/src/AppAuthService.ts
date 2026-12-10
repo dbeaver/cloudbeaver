@@ -5,7 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type IExecutor } from '@cloudbeaver/core-executor';
 import { type CachedDataResourceKey, CachedResource, getCachedDataResourceLoaderState } from '@cloudbeaver/core-resource';
 import { ServerConfigResource } from '@cloudbeaver/core-root';
@@ -13,8 +12,9 @@ import type { ILoadableState } from '@cloudbeaver/core-utils';
 
 import { UserInfoResource } from './UserInfoResource.js';
 
-@injectable(() => [ServerConfigResource, UserInfoResource])
 export class AppAuthService {
+  static readonly inject = [ServerConfigResource, UserInfoResource] as const;
+
   get authenticated(): boolean {
     return this.serverConfigResource.configurationMode || this.userInfoResource.hasAccess();
   }

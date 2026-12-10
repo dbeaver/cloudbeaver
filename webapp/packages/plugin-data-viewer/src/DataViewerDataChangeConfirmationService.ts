@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 import { ConfirmationDialog } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { executorHandlerFilter, ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
@@ -16,8 +15,9 @@ import { DatabaseDataSourceOperation } from './DatabaseDataModel/IDatabaseDataSo
 import { TableViewerStorageService } from './TableViewer/TableViewerStorageService.js';
 import { IDatabaseDataEditAction } from './DatabaseDataModel/Actions/IDatabaseDataEditAction.js';
 
-@injectable(() => [CommonDialogService, TableViewerStorageService, NotificationService])
 export class DataViewerDataChangeConfirmationService {
+  static readonly inject = [CommonDialogService, TableViewerStorageService, NotificationService] as const;
+
   constructor(
     private readonly commonDialogService: CommonDialogService,
     private readonly tableViewerStorageService: TableViewerStorageService,

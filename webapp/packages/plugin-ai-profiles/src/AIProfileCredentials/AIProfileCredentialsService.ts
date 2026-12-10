@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, type DialogResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 
@@ -14,8 +13,14 @@ import { AIProfileCredentialsDialog } from './AIProfileCredentialsDialogLazy.js'
 import { AIProfileCredentialsFormService } from './AIProfileCredentialsFormService.js';
 import { AIProfilesResource, type AIProfile } from '../AIProfilesResource.js';
 
-@injectable(() => [CommonDialogService, NotificationService, AIProfilesResource, AIProfileCredentialsFormService])
 export class AIProfileCredentialsService {
+  static readonly inject = [
+    CommonDialogService,
+    NotificationService,
+    AIProfilesResource,
+    AIProfileCredentialsFormService,
+  ] as const;
+
   constructor(
     private readonly commonDialogService: CommonDialogService,
     private readonly notificationService: NotificationService,

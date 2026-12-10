@@ -25,15 +25,15 @@ const DATA_CONTEXT_SERVER_CONFIGURATION_FORM_PART = createDataContext<ServerConf
 export function getServerConfigurationFormPart(formState: IFormState<null>): ServerConfigurationFormPart {
   return formState.getPart(DATA_CONTEXT_SERVER_CONFIGURATION_FORM_PART, context => {
     const di = context.get(DATA_CONTEXT_DI_PROVIDER)!;
-    const administrationScreenService = di.getService(AdministrationScreenService);
-    const serverConfigResource = di.getService(ServerConfigResource);
-    const defaultNavigatorSettingsResource = di.getService(DefaultNavigatorSettingsResource);
-    const productInfoResource = di.getService(ProductInfoResource);
-    const authProvidersResource = di.getService(AuthProvidersResource);
-    const passwordPolicyResource = di.getService(PasswordPolicyResource);
-    const passwordPolicyService = di.getService(PasswordPolicyService);
-    const localizationService = di.getService(LocalizationService);
-    const serverSettingsService = di.getService(ServerSettingsService);
+    const administrationScreenService = di.getUnsafe(AdministrationScreenService);
+    const serverConfigResource = di.getUnsafe(ServerConfigResource);
+    const defaultNavigatorSettingsResource = di.getUnsafe(DefaultNavigatorSettingsResource);
+    const productInfoResource = di.getUnsafe(ProductInfoResource);
+    const authProvidersResource = di.getUnsafe(AuthProvidersResource);
+    const passwordPolicyResource = di.getUnsafe(PasswordPolicyResource);
+    const passwordPolicyService = di.getUnsafe(PasswordPolicyService);
+    const localizationService = di.getUnsafe(LocalizationService);
+    const serverSettingsService = di.getUnsafe(ServerSettingsService);
 
     return new ServerConfigurationFormPart(
       formState,

@@ -19,7 +19,6 @@ import {
   type IConnectionExecutionContextInfo,
   type IConnectionInfoParams,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import { FEATURE_GIT_ID, ServerConfigResource } from '@cloudbeaver/core-root';
@@ -43,19 +42,20 @@ export interface ISqlEditorActiveQueryUpdateData {
   };
 }
 
-@injectable(() => [
-  GraphQLService,
-  ConnectionsManagerService,
-  NotificationService,
-  ConnectionExecutionContextService,
-  ConnectionExecutionContextResource,
-  ConnectionInfoResource,
-  SqlDataSourceService,
-  SqlEditorSettingsService,
-  ServerConfigResource,
-  SqlQueryService,
-])
 export class SqlEditorService {
+  static readonly inject = [
+    GraphQLService,
+    ConnectionsManagerService,
+    NotificationService,
+    ConnectionExecutionContextService,
+    ConnectionExecutionContextResource,
+    ConnectionInfoResource,
+    SqlDataSourceService,
+    SqlEditorSettingsService,
+    ServerConfigResource,
+    SqlQueryService,
+  ] as const;
+
   get autoSave(): boolean {
     return this.sqlEditorSettingsService.autoSave && !this.serverConfigResource.isFeatureEnabled(FEATURE_GIT_ID, true);
   }

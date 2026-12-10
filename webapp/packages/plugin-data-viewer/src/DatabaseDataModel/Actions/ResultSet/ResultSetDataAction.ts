@@ -13,11 +13,9 @@ import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import type { IDatabaseResultSet } from '../../IDatabaseResultSet.js';
 import type { IResultSetValue } from './ResultSetFormatAction.js';
 import { GridDataResultAction } from '../Grid/GridDataResultAction.js';
-import { injectable } from '@cloudbeaver/core-di';
 import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 import type { IGridColumnKey, IGridDataKey, IGridRowKey } from '../Grid/IGridDataKey.js';
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult])
 export class ResultSetDataAction extends GridDataResultAction<
   SqlResultColumn,
   SqlResultRowMetaData,
@@ -25,6 +23,8 @@ export class ResultSetDataAction extends GridDataResultAction<
   IResultSetValue,
   IDatabaseResultSet
 > {
+  static readonly inject = [IDatabaseDataSource, IDatabaseDataResult] as const;
+
   static override dataFormat = [ResultDataFormat.Resultset];
 
   get rows(): SqlResultRowMetaData[] {

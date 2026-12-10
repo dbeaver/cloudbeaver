@@ -8,7 +8,7 @@
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { CONNECTION_FOLDER_NAME_VALIDATION } from '@cloudbeaver/core-connections';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
@@ -57,23 +57,24 @@ import { getResourceKeyFromNodeId } from './getResourceKeyFromNodeId.js';
 import { getResourceNodeId } from './getResourceNodeId.js';
 import { getRmProjectNodeId } from './getRmProjectNodeId.js';
 
-@injectable(() => [
-  LocalizationService,
-  NavTreeResource,
-  NotificationService,
-  UserInfoResource,
-  NavNodeManagerService,
-  ResourceManagerResource,
-  ResourceManagerService,
-  ProjectInfoResource,
-  CommonDialogService,
-  ActionService,
-  MenuService,
-  NavResourceNodeService,
-  TreeSelectionService,
-  ProjectsNavNodeService,
-])
 export class ResourceFoldersBootstrap extends Bootstrap {
+  static readonly inject = [
+    LocalizationService,
+    NavTreeResource,
+    NotificationService,
+    UserInfoResource,
+    NavNodeManagerService,
+    ResourceManagerResource,
+    ResourceManagerService,
+    ProjectInfoResource,
+    CommonDialogService,
+    ActionService,
+    MenuService,
+    NavResourceNodeService,
+    TreeSelectionService,
+    ProjectsNavNodeService,
+  ] as const;
+
   constructor(
     private readonly localizationService: LocalizationService,
     private readonly navTreeResource: NavTreeResource,

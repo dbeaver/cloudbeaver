@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 
 import { ConnectionPreferencesBootstrap } from './ConnectionPreferencesBootstrap.js';
 import { LocaleService } from './LocaleService.js';
@@ -15,18 +15,11 @@ import { ConnectionPreferencesFormService } from './ConnectionPreferencesForm/Co
 import { ConnectionPreferencesInfoTabService } from './ConnectionPreferencesForm/ConnectionPreferencesFormInfo/ConnectionPreferencesInfoTabService.js';
 import { ConnectionPreferencesInfoResource } from './ConnectionPreferencesForm/ConnectionPreferencesFormInfo/ConnectionPreferencesInfoResource.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-connection-preferences',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, LocaleService)
-      .addSingleton(Bootstrap, proxy(ConnectionPreferencesBootstrap))
-      .addSingleton(Bootstrap, proxy(ConnectionPreferencesInfoTabService))
-      .addSingleton(ConnectionPreferencesInfoTabService)
-      .addSingleton(ConnectionPreferencesBootstrap)
-      .addSingleton(ConnectionPreferencesPanelService)
-      .addSingleton(ConnectionPreferencesFormService)
-      .addSingleton(ConnectionPreferencesInfoResource);
-  },
-});
+export default Layer.module(
+  LocaleService,
+  ConnectionPreferencesBootstrap,
+  ConnectionPreferencesInfoTabService,
+  ConnectionPreferencesPanelService,
+  ConnectionPreferencesFormService,
+  ConnectionPreferencesInfoResource,
+);

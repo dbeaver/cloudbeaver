@@ -7,7 +7,7 @@
  */
 import { computed, type IReactionDisposer, makeObservable, observable, reaction } from 'mobx';
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
 
 import { DEFAULT_LOCALE } from './DEFAULT_LOCALE.js';
@@ -15,7 +15,6 @@ import type { ILocale } from './ILocale.js';
 import type { ILocaleProvider } from './ILocaleProvider.js';
 import type { TLocalizationToken } from './TLocalizationToken.js';
 
-@injectable()
 export class LocalizationService extends Bootstrap {
   get currentLanguage(): string {
     const lang = this.language;

@@ -7,7 +7,6 @@
  */
 import { computed, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
 import { EAdminPermission, PermissionsService, ServerConfigResource, SessionPermissionsResource } from '@cloudbeaver/core-root';
@@ -23,16 +22,17 @@ import { ADMINISTRATION_SCREEN_STATE_SCHEMA, type IAdministrationScreenInfo } fr
 
 const ADMINISTRATION_INFO = 'administration_info';
 
-@injectable(() => [
-  SessionPermissionsResource,
-  PermissionsService,
-  ScreenService,
-  AdministrationItemService,
-  StorageService,
-  ServerConfigResource,
-  NotificationService,
-])
 export class AdministrationScreenService {
+  static readonly inject = [
+    SessionPermissionsResource,
+    PermissionsService,
+    ScreenService,
+    AdministrationItemService,
+    StorageService,
+    ServerConfigResource,
+    NotificationService,
+  ] as const;
+
   static screenName = 'administration';
   static itemRouteName = 'administration.item';
   static itemSubRouteName = 'administration.item.sub';

@@ -7,7 +7,6 @@
  */
 import { makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { schema } from '@cloudbeaver/core-utils';
 
 import { SettingsProvider } from './SettingsProvider.js';
@@ -15,8 +14,9 @@ import { SettingsResolverService } from './SettingsResolverService.js';
 import { UserSettingsResolverService } from './UserSettingsResolverService.js';
 import { SettingsResolverSource } from './SettingsResolverSource.js';
 
-@injectable(() => [SettingsResolverService, UserSettingsResolverService])
 export class SettingsProviderService {
+  static readonly inject = [SettingsResolverService, UserSettingsResolverService] as const;
+
   get schema(): schema.ZodObject {
     return this.mergedSchema;
   }

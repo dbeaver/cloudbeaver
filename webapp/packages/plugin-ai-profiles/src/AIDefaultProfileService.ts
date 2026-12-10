@@ -9,7 +9,6 @@
 import { computed, makeObservable, observable } from 'mobx';
 
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import { SettingsProviderService, type SettingsProvider } from '@cloudbeaver/core-settings';
 import { schema } from '@cloudbeaver/core-utils';
@@ -24,8 +23,9 @@ const settingsSchema = schema.object({
   [LEGACY_DEFAULT_PROFILE_KEY]: schema.string().nullable().default(null),
 });
 
-@injectable(() => [AIProfilesResource, UserInfoResource, SettingsProviderService])
 export class AIDefaultProfileService {
+  static readonly inject = [AIProfilesResource, UserInfoResource, SettingsProviderService] as const;
+
   private readonly settings: SettingsProvider<typeof settingsSchema>;
   private savingPromise: Promise<void> | null = null;
 

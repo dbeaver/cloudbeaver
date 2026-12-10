@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { ResultDataFormat } from '@cloudbeaver/core-sdk';
 
 import { ResultSetSelectAction } from '../../DatabaseDataModel/Actions/ResultSet/ResultSetSelectAction.js';
@@ -17,8 +17,9 @@ import { isImageValuePresentationAvailable } from './isImageValuePresentationAva
 
 const ImageValuePresentation = importLazyComponent(() => import('./ImageValuePresentation.js').then(module => module.ImageValuePresentation));
 
-@injectable(() => [DataValuePanelService])
 export class ImageValuePresentationBootstrap extends Bootstrap {
+  static readonly inject = [DataValuePanelService] as const;
+
   constructor(private readonly dataValuePanelService: DataValuePanelService) {
     super();
   }

@@ -5,7 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { CachedMapAllKey, CachedMapResource, resourceKeyList } from '@cloudbeaver/core-resource';
 import { ServerConfigResource } from '@cloudbeaver/core-root';
@@ -13,8 +12,9 @@ import { GraphQLService, type NetworkHandlerConfigInput, type NetworkHandlerDesc
 
 export const SSH_TUNNEL_ID = 'ssh_tunnel';
 
-@injectable(() => [GraphQLService, NotificationService, ServerConfigResource])
 export class NetworkHandlerResource extends CachedMapResource<string, NetworkHandlerDescriptor> {
+  static readonly inject = [GraphQLService, NotificationService, ServerConfigResource] as const;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly notificationService: NotificationService,

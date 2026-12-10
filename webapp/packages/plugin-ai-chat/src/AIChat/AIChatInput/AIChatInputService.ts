@@ -12,7 +12,6 @@ import { makeObservable, observable, runInAction } from 'mobx';
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
 import type { IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { ExecutionContext, ExecutorInterrupter, SyncExecutor } from '@cloudbeaver/core-executor';
 import type { AiSendChatMessageInfoFragment } from '@cloudbeaver/core-sdk';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
@@ -50,8 +49,14 @@ export interface IAIChatInputSubmission extends IAIChatInputProps {
   prompt: string;
 }
 
-@injectable(() => [AIChatConversationsService, AIChatMessageService, UserInfoResource, AIChatConversationsResource])
 export class AIChatInputService {
+  static readonly inject = [
+    AIChatConversationsService,
+    AIChatMessageService,
+    UserInfoResource,
+    AIChatConversationsResource,
+  ] as const;
+
   readonly onDrag = new SyncExecutor<IAIChatInputDragEvent>();
   readonly onPaste = new SyncExecutor<IAIChatInputPasteEvent>();
   readonly onValidate = new SyncExecutor<IAIChatInputValidation>();

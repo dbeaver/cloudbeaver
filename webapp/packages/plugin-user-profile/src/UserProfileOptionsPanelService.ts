@@ -7,7 +7,6 @@
  */
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { ExecutionContext, type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 import { BaseOptionsPanelService, OptionsPanelService } from '@cloudbeaver/core-ui';
 
@@ -16,8 +15,9 @@ import { userProfileContext } from './userProfileContext.js';
 const UserProfileOptionsPanel = importLazyComponent(() => import('./UserProfileOptionsPanel.js').then(m => m.UserProfileOptionsPanel));
 const panelGetter = () => UserProfileOptionsPanel;
 
-@injectable(() => [OptionsPanelService, UserInfoResource])
 export class UserProfileOptionsPanelService extends BaseOptionsPanelService<void> {
+  static readonly inject = [OptionsPanelService, UserInfoResource] as const;
+
   readonly onOpen: ISyncExecutor;
 
   constructor(

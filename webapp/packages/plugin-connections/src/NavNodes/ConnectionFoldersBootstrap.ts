@@ -21,7 +21,7 @@ import {
   isConnectionNode,
 } from '@cloudbeaver/core-connections';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
@@ -66,25 +66,26 @@ import { FolderDialog } from '@cloudbeaver/plugin-projects';
 
 import { ACTION_TREE_CREATE_FOLDER } from '../Actions/ACTION_TREE_CREATE_FOLDER.js';
 
-@injectable(() => [
-  LocalizationService,
-  UserInfoResource,
-  NavTreeResource,
-  ActionService,
-  MenuService,
-  ConnectionInfoResource,
-  NavNodeManagerService,
-  ConnectionFolderResource,
-  CommonDialogService,
-  NotificationService,
-  NavNodeInfoResource,
-  ProjectInfoResource,
-  ProjectsNavNodeService,
-  NavigationTreeService,
-  TreeSelectionService,
-  NodeDeletionService,
-])
 export class ConnectionFoldersBootstrap extends Bootstrap {
+  static readonly inject = [
+    LocalizationService,
+    UserInfoResource,
+    NavTreeResource,
+    ActionService,
+    MenuService,
+    ConnectionInfoResource,
+    NavNodeManagerService,
+    ConnectionFolderResource,
+    CommonDialogService,
+    NotificationService,
+    NavNodeInfoResource,
+    ProjectInfoResource,
+    ProjectsNavNodeService,
+    NavigationTreeService,
+    TreeSelectionService,
+    NodeDeletionService,
+  ] as const;
+
   constructor(
     private readonly localizationService: LocalizationService,
     private readonly userInfoResource: UserInfoResource,

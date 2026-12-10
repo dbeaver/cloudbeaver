@@ -7,7 +7,6 @@
  */
 import { computed, makeObservable, runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import {
   CachedMapAllKey,
   CachedMapResource,
@@ -26,8 +25,9 @@ import { AuthConfigurationsResource } from './AuthConfigurationsResource.js';
 export type AuthProvider = NonNullable<AuthProviderInfoFragment>;
 export type AuthProviderConfiguration = NonNullable<AuthProviderConfigurationInfoFragment>;
 
-@injectable(() => [GraphQLService, ServerConfigResource, AuthConfigurationsResource])
 export class AuthProvidersResource extends CachedMapResource<string, AuthProvider> {
+  static readonly inject = [GraphQLService, ServerConfigResource, AuthConfigurationsResource] as const;
+
   get configurable(): AuthProvider[] {
     return this.values.filter(provider => provider.configurable);
   }

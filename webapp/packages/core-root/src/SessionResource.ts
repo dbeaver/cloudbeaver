@@ -5,7 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { CachedDataResource } from '@cloudbeaver/core-resource';
 import { GraphQLService, type SessionStateFragment } from '@cloudbeaver/core-sdk';
@@ -21,8 +20,15 @@ export interface ISessionAction {
   [key: string]: any;
 }
 
-@injectable(() => [GraphQLService, SessionEventSource, SessionInfoEventHandler, ServerConfigResource, LocalizationService])
 export class SessionResource extends CachedDataResource<SessionState | null> {
+  static readonly inject = [
+    GraphQLService,
+    SessionEventSource,
+    SessionInfoEventHandler,
+    ServerConfigResource,
+    LocalizationService,
+  ] as const;
+
   private action: ISessionAction | null;
 
   constructor(

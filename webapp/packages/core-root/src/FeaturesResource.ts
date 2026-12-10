@@ -7,7 +7,6 @@
  */
 import { makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedDataResource } from '@cloudbeaver/core-resource';
 import { GraphQLService, type WebFeatureSet } from '@cloudbeaver/core-sdk';
 
@@ -16,8 +15,9 @@ import { SessionPermissionsResource } from './SessionPermissionsResource.js';
 
 export type ApplicationFeature = WebFeatureSet;
 
-@injectable(() => [GraphQLService, SessionPermissionsResource])
 export class FeaturesResource extends CachedDataResource<ApplicationFeature[]> {
+  static readonly inject = [GraphQLService, SessionPermissionsResource] as const;
+
   private baseFeatures: string[];
 
   constructor(

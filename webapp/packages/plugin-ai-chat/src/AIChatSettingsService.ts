@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
 import { SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema, schemaExtra } from '@cloudbeaver/core-utils';
 
@@ -17,8 +16,9 @@ const defaultSettings = schema.object({
 export type AIChatSettingsSchema = typeof defaultSettings;
 export type AIChatSettings = schema.infer<typeof defaultSettings>;
 
-@injectable(() => [SettingsProviderService])
 export class AIChatSettingsService {
+  static readonly inject = [SettingsProviderService] as const;
+
   get disabled(): boolean {
     return this.settings.getValue('plugin.ai-chat.disabled');
   }

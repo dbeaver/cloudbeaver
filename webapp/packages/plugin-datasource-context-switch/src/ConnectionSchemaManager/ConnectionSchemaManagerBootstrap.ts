@@ -17,7 +17,7 @@ import {
   createConnectionParam,
   serializeConnectionParam,
 } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { EObjectFeature, NodeManagerUtils } from '@cloudbeaver/core-navigation-tree';
 import { ProjectsService } from '@cloudbeaver/core-projects';
@@ -36,19 +36,20 @@ const ConnectionIconSmall = importLazyComponent(() =>
   import('./ConnectionSelector/ConnectionIconSmall.js').then(module => module.ConnectionIconSmall),
 );
 
-@injectable(() => [
-  ConnectionInfoResource,
-  ConnectionSchemaManagerService,
-  ConnectionsManagerService,
-  OptionsPanelService,
-  AppAuthService,
-  ContainerResource,
-  MenuService,
-  ConnectionsSettingsService,
-  LocalizationService,
-  ProjectsService,
-])
 export class ConnectionSchemaManagerBootstrap extends Bootstrap {
+  static readonly inject = [
+    ConnectionInfoResource,
+    ConnectionSchemaManagerService,
+    ConnectionsManagerService,
+    OptionsPanelService,
+    AppAuthService,
+    ContainerResource,
+    MenuService,
+    ConnectionsSettingsService,
+    LocalizationService,
+    ProjectsService,
+  ] as const;
+
   get connectionSelectorLoading(): boolean {
     return this.connectionSchemaManagerService.isChangingConnection || this.connectionsManagerService.containerResource.isLoading();
   }

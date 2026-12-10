@@ -28,13 +28,11 @@ import { ResultSetDataAction } from './ResultSetDataAction.js';
 import type { IResultSetValue } from './ResultSetFormatAction.js';
 import { GridEditAction, type IGridEditActionData, type IGridUpdate } from '../Grid/GridEditAction.js';
 import { GridHistoryAction } from '../Grid/GridHistoryAction.js';
-import { injectable } from '@cloudbeaver/core-di';
 import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 import type { IGridDataKey } from '../Grid/IGridDataKey.js';
 
 export type IResultSetEditActionData = IGridEditActionData<IGridDataKey, IResultSetValue>;
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, ResultSetDataAction, GridHistoryAction])
 export class ResultSetEditAction extends GridEditAction<SqlResultColumn, SqlResultRowMetaData, IGridDataKey, IResultSetValue, IDatabaseResultSet> {
   static override dataFormat = [ResultDataFormat.Resultset];
 

@@ -5,7 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 import { TaskScheduler } from '@cloudbeaver/core-executor';
 import { CachedMapAllKey, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
@@ -16,8 +15,9 @@ import type { IConnectionInfoParams } from '../CONNECTION_INFO_PARAM_SCHEMA.js';
 import { ConnectionExecutionContext } from './ConnectionExecutionContext.js';
 import { ConnectionExecutionContextResource } from './ConnectionExecutionContextResource.js';
 
-@injectable(() => [ConnectionExecutionContextResource, AsyncTaskInfoService, GraphQLService])
 export class ConnectionExecutionContextService {
+  static readonly inject = [ConnectionExecutionContextResource, AsyncTaskInfoService, GraphQLService] as const;
+
   private readonly contexts: MetadataMap<string, ConnectionExecutionContext>;
   protected scheduler: TaskScheduler<string>;
 

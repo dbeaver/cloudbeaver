@@ -8,7 +8,6 @@
 import { runInAction } from 'mobx';
 
 import { AppAuthService } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedDataResource } from '@cloudbeaver/core-resource';
 import { ServerEventId, SessionDataResource } from '@cloudbeaver/core-root';
 import { GraphQLService, type LogEntry } from '@cloudbeaver/core-sdk';
@@ -21,8 +20,15 @@ export interface ILogEntry extends LogEntry {
   id: string;
 }
 
-@injectable(() => [GraphQLService, LogViewerSettingsService, SessionDataResource, AppAuthService, SessionLogsEventHandler])
 export class SessionLogsResource extends CachedDataResource<ILogEntry[]> {
+  static readonly inject = [
+    GraphQLService,
+    LogViewerSettingsService,
+    SessionDataResource,
+    AppAuthService,
+    SessionLogsEventHandler,
+  ] as const;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly logViewerSettingsService: LogViewerSettingsService,

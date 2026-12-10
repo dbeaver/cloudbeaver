@@ -9,7 +9,6 @@ import { action, computed, makeObservable, observable, runInAction } from 'mobx'
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { Executor, ExecutorInterrupter } from '@cloudbeaver/core-executor';
@@ -23,8 +22,15 @@ import { nodeDeletionPlanContext } from './nodeDeletionPlanContext.js';
 
 const NodeDeletionDialog = importLazyComponent(() => import('./NodeDeletionDialog.js').then(m => m.NodeDeletionDialog));
 
-@injectable(() => [CommonDialogService, NotificationService, LocalizationService, NavNodeInfoResource, ProjectInfoResource])
 export class NodeDeletionService {
+  static readonly inject = [
+    CommonDialogService,
+    NotificationService,
+    LocalizationService,
+    NavNodeInfoResource,
+    ProjectInfoResource,
+  ] as const;
+
   readonly prepareDeletion = new Executor<NavNode[]>();
   private deleting = false;
 

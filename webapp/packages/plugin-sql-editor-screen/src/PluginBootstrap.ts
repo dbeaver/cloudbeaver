@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { MENU_TAB } from '@cloudbeaver/core-ui';
 import { ACTION_OPEN_IN_TAB, ActionService, type IAction, KEY_BINDING_OPEN_IN_TAB, KeyBindingService, MenuService } from '@cloudbeaver/core-view';
@@ -16,16 +16,17 @@ import { DATA_CONTEXT_SQL_EDITOR_TAB } from '@cloudbeaver/plugin-sql-editor-navi
 import { SqlEditorScreenService } from './Screen/SqlEditorScreenService.js';
 import { SqlEditorScreenSettingsService } from './SqlEditorScreenSettingsService.js';
 
-@injectable(() => [
-  ActionService,
-  KeyBindingService,
-  SqlEditorScreenService,
-  NotificationService,
-  MenuService,
-  SqlDataSourceService,
-  SqlEditorScreenSettingsService,
-])
 export class PluginBootstrap extends Bootstrap {
+  static readonly inject = [
+    ActionService,
+    KeyBindingService,
+    SqlEditorScreenService,
+    NotificationService,
+    MenuService,
+    SqlDataSourceService,
+    SqlEditorScreenSettingsService,
+  ] as const;
+
   constructor(
     private readonly actionService: ActionService,
     private readonly keyBindingService: KeyBindingService,

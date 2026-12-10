@@ -18,7 +18,6 @@ import {
   isConnectionInfoParamEqual,
   parseConnectionKey,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { schemaValidationError } from '@cloudbeaver/core-utils';
 import { GraphQLService, type DatabaseConnectionNavigatorViewSettingsFragment } from '@cloudbeaver/core-sdk';
@@ -27,8 +26,9 @@ import { DEFAULT_NAVIGATOR_VIEW_SETTINGS, type NavigatorViewSettings } from '@cl
 
 type NavigatorViewSettingsInfo = DatabaseConnectionNavigatorViewSettingsFragment;
 
-@injectable(() => [GraphQLService, ConnectionInfoResource, ProjectsService])
 export class ConnectionViewResource extends CachedMapResource<IConnectionInfoParams, NavigatorViewSettingsInfo> {
+  static readonly inject = [GraphQLService, ConnectionInfoResource, ProjectsService] as const;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly connectionInfoResource: ConnectionInfoResource,

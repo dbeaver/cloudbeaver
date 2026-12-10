@@ -19,8 +19,8 @@ const DATA_CONTEXT_ADMINISTRATION_AI_SETTINGS_FORM_INFO_PART = createDataContext
 export function getAdministrationAISettingsFormInfoPart(formState: IFormState<null>): AdministrationAISettingsInfoPart {
   return formState.getPart(DATA_CONTEXT_ADMINISTRATION_AI_SETTINGS_FORM_INFO_PART, context => {
     const di = context.get(DATA_CONTEXT_DI_PROVIDER)!;
-    const aiSettingsResource = di.getService(AISettingsResource);
-    const aiProfilesResource = di.getService(AIProfilesResource);
+    const aiSettingsResource = di.getUnsafe(AISettingsResource);
+    const aiProfilesResource = di.getUnsafe(AIProfilesResource);
 
     return new AdministrationAISettingsInfoPart(formState, aiSettingsResource, aiProfilesResource);
   });

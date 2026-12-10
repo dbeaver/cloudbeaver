@@ -7,7 +7,6 @@
  */
 
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapAllKey, CachedMapResource, resourceKeyList } from '@cloudbeaver/core-resource';
 import { ServerConfigResource, ServerEventId, WorkspaceConfigEventHandler } from '@cloudbeaver/core-root';
 import {
@@ -22,8 +21,15 @@ import { AISettingsResource } from '@cloudbeaver/plugin-ai';
 
 export type AIProfile = AiConfigurationProfileInfo;
 
-@injectable(() => [GraphQLService, ServerConfigResource, WorkspaceConfigEventHandler, UserInfoResource, AISettingsResource])
 export class AIProfilesResource extends CachedMapResource<string, AIProfile> {
+  static readonly inject = [
+    GraphQLService,
+    ServerConfigResource,
+    WorkspaceConfigEventHandler,
+    UserInfoResource,
+    AISettingsResource,
+  ] as const;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     serverConfigResource: ServerConfigResource,

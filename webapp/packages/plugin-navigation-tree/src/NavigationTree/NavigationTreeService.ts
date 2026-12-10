@@ -14,7 +14,6 @@ import {
   type IConnectionInfoParams,
   NavNodeExtensionsService,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor, type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 import { EObjectFeature, NavNodeInfoResource, NavNodeManagerService, NavTreeResource, ROOT_NODE_PATH } from '@cloudbeaver/core-navigation-tree';
 import {
@@ -39,15 +38,16 @@ interface INavigationNodeShowData {
   path: string[];
 }
 
-@injectable(() => [
-  NavNodeManagerService,
-  ConnectionsManagerService,
-  ConnectionInfoResource,
-  NavNodeExtensionsService,
-  NavNodeInfoResource,
-  NavTreeResource,
-])
 export class NavigationTreeService extends View<string> {
+  static readonly inject = [
+    NavNodeManagerService,
+    ConnectionsManagerService,
+    ConnectionInfoResource,
+    NavNodeExtensionsService,
+    NavNodeInfoResource,
+    NavTreeResource,
+  ] as const;
+
   readonly treeState: MetadataMap<string, ITreeNodeState>;
   readonly nodeSelectionTask: ISyncExecutor<INavigationNodeSelectionData>;
   readonly showNodeExecutor: IExecutor<INavigationNodeShowData>;

@@ -8,7 +8,7 @@
 
 import { AdministrationItemService, AdministrationItemType } from '@cloudbeaver/core-administration';
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import type { IEditableSettingsSource } from '@cloudbeaver/core-settings';
 
@@ -17,8 +17,9 @@ import { SettingsAdministrationService } from './SettingsAdministrationService.j
 const SettingsAdministration = importLazyComponent(() => import('./SettingsAdministration.js').then(module => module.SettingsAdministration));
 const SettingsDrawerItem = importLazyComponent(() => import('./SettingsDrawerItem.js').then(module => module.SettingsDrawerItem));
 
-@injectable(() => [AdministrationItemService, SettingsAdministrationService, CommonDialogService])
 export class SettingsAdministrationPluginBootstrap extends Bootstrap {
+  static readonly inject = [AdministrationItemService, SettingsAdministrationService, CommonDialogService] as const;
+
   constructor(
     private readonly administrationItemService: AdministrationItemService,
     private readonly settingsAdministrationService: SettingsAdministrationService,

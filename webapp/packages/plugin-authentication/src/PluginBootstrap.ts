@@ -6,15 +6,21 @@
  * you may not use this file except in compliance with the License.
  */
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { ServerConfigResource } from '@cloudbeaver/core-root';
 import { MenuBaseItem, menuExtractItems, MenuService } from '@cloudbeaver/core-view';
 import { TOP_NAV_BAR_SETTINGS_MENU } from '@cloudbeaver/plugin-settings-menu';
 
 import { AuthenticationService } from './AuthenticationService.js';
 
-@injectable(() => [ServerConfigResource, AuthenticationService, UserInfoResource, MenuService])
 export class PluginBootstrap extends Bootstrap {
+  static readonly inject = [
+    ServerConfigResource,
+    AuthenticationService,
+    UserInfoResource,
+    MenuService,
+  ] as const;
+
   constructor(
     private readonly serverConfigResource: ServerConfigResource,
     private readonly authenticationService: AuthenticationService,

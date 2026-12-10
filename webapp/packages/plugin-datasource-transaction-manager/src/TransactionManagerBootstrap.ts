@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -17,7 +17,7 @@ import {
   type IConnectionExecutorData,
   isConnectionInfoParamEqual,
 } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
@@ -44,22 +44,23 @@ const TransactionLogDialog = importLazyComponent(() =>
   import('./TransactionLog/TransactionLogDialog.js').then(module => module.TransactionLogDialog),
 );
 
-@injectable(() => [
-  MenuService,
-  ActionService,
-  ConnectionSchemaManagerService,
-  ConnectionExecutionContextService,
-  ConnectionExecutionContextResource,
-  ConnectionInfoResource,
-  ConnectionsManagerService,
-  OptionsPanelService,
-  NotificationService,
-  CommonDialogService,
-  LocalizationService,
-  TransactionManagerSettingsService,
-  TransactionLogCountResource,
-])
 export class TransactionManagerBootstrap extends Bootstrap {
+  static readonly inject = [
+    MenuService,
+    ActionService,
+    ConnectionSchemaManagerService,
+    ConnectionExecutionContextService,
+    ConnectionExecutionContextResource,
+    ConnectionInfoResource,
+    ConnectionsManagerService,
+    OptionsPanelService,
+    NotificationService,
+    CommonDialogService,
+    LocalizationService,
+    TransactionManagerSettingsService,
+    TransactionLogCountResource,
+  ] as const;
+
   constructor(
     private readonly menuService: MenuService,
     private readonly actionService: ActionService,

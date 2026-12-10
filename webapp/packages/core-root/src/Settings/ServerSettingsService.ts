@@ -7,7 +7,6 @@
  */
 import { action, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { PRODUCT_SETTINGS_LAYER } from '@cloudbeaver/core-product';
 import { createSettingsLayer, EditableSettingsSource } from '@cloudbeaver/core-settings';
 
@@ -17,8 +16,9 @@ import { SessionPermissionsResource } from '../SessionPermissionsResource.js';
 
 export const SERVER_SETTINGS_LAYER = createSettingsLayer(PRODUCT_SETTINGS_LAYER, 'server');
 
-@injectable(() => [ServerConfigResource, SessionPermissionsResource])
 export class ServerSettingsService extends EditableSettingsSource {
+  static readonly inject = [ServerConfigResource, SessionPermissionsResource] as const;
+
   private readonly settings: Map<string, any>;
   private lastConfig: any;
 

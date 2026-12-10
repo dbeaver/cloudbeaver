@@ -7,7 +7,6 @@
  */
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { blobToBase64, uuid } from '@cloudbeaver/core-utils';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { DetailsError, type AiChatAttachmentInput } from '@cloudbeaver/core-sdk';
@@ -27,8 +26,9 @@ const IMAGE_MEDIA_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'imag
 const MAX_IMAGES = 10;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
-@injectable(() => [AIChatAttachmentsService, LocalizationService])
 export class AIChatAttachmentsImageHandlerService {
+  static readonly inject = [AIChatAttachmentsService, LocalizationService] as const;
+
   constructor(
     private readonly aiChatAttachmentsService: AIChatAttachmentsService,
     private readonly localizationService: LocalizationService,

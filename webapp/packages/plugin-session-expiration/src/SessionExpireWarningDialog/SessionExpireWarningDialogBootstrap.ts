@@ -7,14 +7,22 @@
  */
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService, type DialogResult } from '@cloudbeaver/core-dialogs';
 import { ServerConfigResource, SESSION_EXPIRE_MIN_TIME, SessionExpireService, SessionResource } from '@cloudbeaver/core-root';
 import { GraphQLService } from '@cloudbeaver/core-sdk';
 
 const SessionExpireWarningDialog = importLazyComponent(() => import('./SessionExpireWarningDialog.js').then(m => m.SessionExpireWarningDialog));
-@injectable(() => [CommonDialogService, SessionExpireService, ServerConfigResource, SessionResource, UserInfoResource, GraphQLService])
 export class SessionExpireWarningDialogBootstrap extends Bootstrap {
+  static readonly inject = [
+    CommonDialogService,
+    SessionExpireService,
+    ServerConfigResource,
+    SessionResource,
+    UserInfoResource,
+    GraphQLService,
+  ] as const;
+
   private dialogInternalPromise: Promise<DialogResult> | null;
   constructor(
     private readonly commonDialogService: CommonDialogService,

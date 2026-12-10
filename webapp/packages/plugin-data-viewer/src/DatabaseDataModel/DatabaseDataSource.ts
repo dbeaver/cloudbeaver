@@ -7,7 +7,7 @@
  */
 import { action, makeObservable, observable, toJS } from 'mobx';
 
-import { withExternal, type IServiceProvider, type IServiceScope, type SingleServiceType } from '@cloudbeaver/core-di';
+import { Layer, type Container, type ServiceId } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type IExecutor, type ISyncExecutor, type ITask, SyncExecutor, Task } from '@cloudbeaver/core-executor';
 import { ResultDataFormat } from '@cloudbeaver/core-sdk';
 
@@ -59,7 +59,7 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
     return this._options;
   }
 
-  readonly serviceProvider: IServiceProvider;
+  readonly serviceProvider: Container<any>;
   protected disabled: boolean;
   private lastAction: () => Promise<void>;
   private outdated: boolean;
@@ -70,14 +70,15 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
     return this.activeOperationStack[this.activeOperationStack.length - 1] ?? null;
   }
   private readonly activeOperationStack: Array<Promise<any>>;
-  private readonly dataSourceScope: IServiceScope;
+  private readonly dataSourceScope: Container<any>;
 
-  constructor(serviceProvider: IServiceProvider) {
+  constructor(serviceProvider: Container<any>) {
     this.serviceProvider = serviceProvider;
-    this.dataSourceScope = this.serviceProvider.createScope();
-    this.actions = this.dataSourceScope.serviceProvider.getService(
-      withExternal(IDatabaseDataActions).set(IDatabaseDataSource, this as unknown),
-    ) as unknown as IDatabaseDataActions<TOptions, TResult>;
+    this.dataSourceScope = this.serviceProvider.createChildUnsafe(
+      Layer.succeed(IDatabaseDataSource, this as unknown as IDatabaseDataSource),
+      { lazy: true },
+    );
+    this.actions = this.dataSourceScope.getUnsafe(IDatabaseDataActions) as unknown as IDatabaseDataActions<TOptions, TResult>;
 
     this.access = DatabaseDataAccessMode.Default;
     this.results = [];
@@ -130,11 +131,11 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
     });
   }
 
-  tryGetAction<T>(resultIndex: number, action: SingleServiceType<T, any[]>): T | undefined;
-  tryGetAction<T>(result: TResult, action: SingleServiceType<T, any[]>): T | undefined;
-  tryGetAction<T>(resultIndex: number, action: SingleServiceType<unknown, unknown[]>, implementation: SingleServiceType<T, any[]>): T;
-  tryGetAction<T>(result: TResult, action: SingleServiceType<unknown, unknown[]>, implementation: SingleServiceType<T, any[]>): T;
-  tryGetAction<T>(resultIndex: number | TResult, action: SingleServiceType<T, any[]>, implementation?: SingleServiceType<unknown>): T | undefined {
+  tryGetAction<T>(resultIndex: number, action: ServiceId<T>): T | undefined;
+  tryGetAction<T>(result: TResult, action: ServiceId<T>): T | undefined;
+  tryGetAction<T>(resultIndex: number, action: ServiceId<unknown>, implementation: ServiceId<T>): T;
+  tryGetAction<T>(result: TResult, action: ServiceId<unknown>, implementation: ServiceId<T>): T;
+  tryGetAction<T>(resultIndex: number | TResult, action: ServiceId<T>, implementation?: ServiceId<unknown>): T | undefined {
     if (typeof resultIndex === 'number') {
       if (!this.hasResult(resultIndex)) {
         return undefined;
@@ -146,11 +147,11 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
     return this.actions.tryGet(resultIndex, action, implementation!) as T;
   }
 
-  getAction<T>(resultIndex: number, action: SingleServiceType<T, any[]>): T;
-  getAction<T>(result: TResult, action: SingleServiceType<T, any[]>): T;
-  getAction<T>(resultIndex: number, action: SingleServiceType<unknown, unknown[]>, implementation: SingleServiceType<T, any[]>): T;
-  getAction<T>(result: TResult, action: SingleServiceType<unknown, unknown[]>, implementation: SingleServiceType<T, any[]>): T;
-  getAction<T>(resultIndex: number | TResult, action: SingleServiceType<T, any[]>, implementation?: SingleServiceType<unknown>): T {
+  getAction<T>(resultIndex: number, action: ServiceId<T>): T;
+  getAction<T>(result: TResult, action: ServiceId<T>): T;
+  getAction<T>(resultIndex: number, action: ServiceId<unknown>, implementation: ServiceId<T>): T;
+  getAction<T>(result: TResult, action: ServiceId<unknown>, implementation: ServiceId<T>): T;
+  getAction<T>(resultIndex: number | TResult, action: ServiceId<T>, implementation?: ServiceId<unknown>): T {
     if (typeof resultIndex === 'number') {
       if (!this.hasResult(resultIndex)) {
         throw new Error('Result index out of range');

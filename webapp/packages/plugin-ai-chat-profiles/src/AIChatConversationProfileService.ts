@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapAllKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { AIDefaultProfileService, AIProfilesResource, type AIProfile } from '@cloudbeaver/plugin-ai-profiles';
 
@@ -17,8 +16,14 @@ import {
   type AIChatConversationInfo,
 } from '@cloudbeaver/plugin-ai-chat';
 
-@injectable(() => [AIChatConversationsService, AIChatConversationsResource, AIDefaultProfileService, AIProfilesResource])
 export class AIChatConversationProfileService {
+  static readonly inject = [
+    AIChatConversationsService,
+    AIChatConversationsResource,
+    AIDefaultProfileService,
+    AIProfilesResource,
+  ] as const;
+
   constructor(
     aiChatConversationsService: AIChatConversationsService,
     private readonly aiChatConversationsResource: AIChatConversationsResource,

@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { RenameDialog } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import {
@@ -45,18 +45,19 @@ export interface INodeMenuData {
   actions?: INodeActions;
 }
 
-@injectable(() => [
-  NavNodeManagerService,
-  NotificationService,
-  CommonDialogService,
-  NavTreeResource,
-  ActionService,
-  MenuService,
-  NavNodeInfoResource,
-  NavTreeSettingsService,
-  ConnectionInfoResource,
-])
 export class NavNodeContextMenuService extends Bootstrap {
+  static readonly inject = [
+    NavNodeManagerService,
+    NotificationService,
+    CommonDialogService,
+    NavTreeResource,
+    ActionService,
+    MenuService,
+    NavNodeInfoResource,
+    NavTreeSettingsService,
+    ConnectionInfoResource,
+  ] as const;
+
   constructor(
     private readonly navNodeManagerService: NavNodeManagerService,
     private readonly notificationService: NotificationService,

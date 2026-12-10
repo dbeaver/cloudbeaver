@@ -7,7 +7,6 @@
  */
 import { toJS } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { GraphQLService, type SecretInfo } from '@cloudbeaver/core-sdk';
 import { schemaValidationError } from '@cloudbeaver/core-utils';
@@ -24,8 +23,9 @@ import {
 
 export type PublicSecretInfo = SecretInfo;
 
-@injectable(() => [GraphQLService, ConnectionInfoResource])
 export class ConnectionPublicSecretsResource extends CachedMapResource<IConnectionInfoParams, PublicSecretInfo[]> {
+  static readonly inject = [GraphQLService, ConnectionInfoResource] as const;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private connectionInfoResource: ConnectionInfoResource,

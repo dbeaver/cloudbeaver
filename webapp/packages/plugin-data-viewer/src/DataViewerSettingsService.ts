@@ -5,7 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 import { HIGHEST_SETTINGS_LAYER, ServerSettingsManagerService, SettingsTransformationService } from '@cloudbeaver/core-root';
 import {
   createSettingsOverrideResolver,
@@ -34,14 +33,15 @@ const defaultSettings = schema.object({
 export type DataViewerSettingsSchema = typeof defaultSettings;
 export type DataViewerSettings = schema.infer<DataViewerSettingsSchema>;
 
-@injectable(() => [
-  SettingsProviderService,
-  SettingsManagerService,
-  SettingsResolverService,
-  SettingsTransformationService,
-  ServerSettingsManagerService,
-])
 export class DataViewerSettingsService {
+  static readonly inject = [
+    SettingsProviderService,
+    SettingsManagerService,
+    SettingsResolverService,
+    SettingsTransformationService,
+    ServerSettingsManagerService,
+  ] as const;
+
   get disableEdit(): boolean {
     return this.settings.getValue('plugin.data-viewer.disableEdit');
   }

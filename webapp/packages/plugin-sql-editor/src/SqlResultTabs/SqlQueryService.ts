@@ -8,7 +8,7 @@
 import { makeObservable, observable } from 'mobx';
 
 import { ConnectionExecutionContextService, ConnectionInfoResource, createConnectionParam } from '@cloudbeaver/core-connections';
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
+import { Container } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { AsyncTaskInfoEventHandler, AsyncTaskInfoService } from '@cloudbeaver/core-root';
 import { GraphQLService } from '@cloudbeaver/core-sdk';
@@ -66,30 +66,31 @@ export function SqlScriptErrorContext(): ISqlScriptErrorContext {
   };
 }
 
-@injectable(() => [
-  IServiceProvider,
-  TableViewerStorageService,
-  GraphQLService,
-  NotificationService,
-  ConnectionInfoResource,
-  ConnectionExecutionContextService,
-  SqlQueryResultService,
-  AsyncTaskInfoService,
-  DataViewerDataChangeConfirmationService,
-  DataViewerService,
-  SqlDataSourceService,
-  DataViewerSettingsService,
-  CommonDialogService,
-  AsyncTaskInfoEventHandler,
-  SqlEditorPermissionService,
-])
 export class SqlQueryService {
+  static readonly inject = [
+    Container,
+    TableViewerStorageService,
+    GraphQLService,
+    NotificationService,
+    ConnectionInfoResource,
+    ConnectionExecutionContextService,
+    SqlQueryResultService,
+    AsyncTaskInfoService,
+    DataViewerDataChangeConfirmationService,
+    DataViewerService,
+    SqlDataSourceService,
+    DataViewerSettingsService,
+    CommonDialogService,
+    AsyncTaskInfoEventHandler,
+    SqlEditorPermissionService,
+  ] as const;
+
   private readonly statisticsMap: Map<string, IQueryExecutionStatistics>;
   readonly onQueryExecution: IExecutor<ISqlEditorTabState>;
   readonly onScriptQueryError: IExecutor<ISqlScriptQueryError>;
 
   constructor(
-    private readonly serviceProvider: IServiceProvider,
+    private readonly serviceProvider: Container<any>,
     private readonly tableViewerStorageService: TableViewerStorageService,
     private readonly graphQLService: GraphQLService,
     private readonly notificationService: NotificationService,

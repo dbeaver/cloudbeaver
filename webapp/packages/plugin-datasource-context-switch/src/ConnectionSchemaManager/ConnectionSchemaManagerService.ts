@@ -35,7 +35,6 @@ import {
   type ObjectContainer,
   serializeConnectionParam,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { ExtensionUtils, type IExtension } from '@cloudbeaver/core-extensions';
 import { type IDataContextActiveNode, type IObjectNavNodeProvider, isObjectNavNodeProvider } from '@cloudbeaver/core-navigation-tree';
@@ -74,8 +73,15 @@ interface IActiveItem<T> {
   changeSchemaId?: IObjectSchemaSetter<T>;
 }
 
-@injectable(() => [NavigationTabsService, ConnectionInfoResource, ConnectionsManagerService, DBDriverResource, NotificationService])
 export class ConnectionSchemaManagerService {
+  static readonly inject = [
+    NavigationTabsService,
+    ConnectionInfoResource,
+    ConnectionsManagerService,
+    DBDriverResource,
+    NotificationService,
+  ] as const;
+
   get activeNavNode(): IDataContextActiveNode | null | undefined {
     if (!this.activeItem?.getCurrentNavNode) {
       return null;

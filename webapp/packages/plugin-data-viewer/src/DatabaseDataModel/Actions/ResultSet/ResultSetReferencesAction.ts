@@ -9,7 +9,6 @@
 import { makeObservable, observable } from 'mobx';
 
 import { GraphQLService, ResultDataFormat, type SqlResultAssociation } from '@cloudbeaver/core-sdk';
-import { injectable } from '@cloudbeaver/core-di';
 
 import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import type { IDatabaseResultSet } from '../../IDatabaseResultSet.js';
@@ -21,8 +20,9 @@ export interface ISqlResultAssociation extends SqlResultAssociation {
   id: string;
 }
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, GraphQLService])
 export class ResultSetReferencesAction extends DatabaseDataAction<any, IDatabaseResultSet> implements IDatabaseReferencesAction<IDatabaseResultSet> {
+  static readonly inject = [IDatabaseDataSource, IDatabaseDataResult, GraphQLService] as const;
+
   static dataFormat = [ResultDataFormat.Resultset];
 
   associations: ISqlResultAssociation[];

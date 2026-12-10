@@ -8,7 +8,6 @@
 import { action, makeObservable, observable, runInAction } from 'mobx';
 
 import { AppAuthService } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import {
   CachedMapResource,
   type ICachedResourceMetadata,
@@ -32,8 +31,9 @@ interface INodeMetadata extends ICachedResourceMetadata {
   withDetails: boolean;
 }
 
-@injectable(() => [GraphQLService, AppAuthService])
 export class NavNodeInfoResource extends CachedMapResource<string, NavNode, Record<string, unknown>, INodeMetadata> {
+  static readonly inject = [GraphQLService, AppAuthService] as const;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     appAuthService: AppAuthService,

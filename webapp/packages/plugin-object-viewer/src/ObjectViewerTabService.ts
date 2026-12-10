@@ -20,7 +20,6 @@ import {
   objectCatalogProvider,
   objectSchemaProvider,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import type { IExecutionContextProvider, ISyncContextLoader } from '@cloudbeaver/core-executor';
 import {
@@ -48,18 +47,19 @@ import { objectViewerTabHandlerKey } from './objectViewerTabHandlerKey.js';
 const ObjectViewerPanel = importLazyComponent(() => import('./ObjectViewerPanel/ObjectViewerPanel.js').then(m => m.ObjectViewerPanel));
 const ObjectViewerTab = importLazyComponent(() => import('./ObjectViewerTab.js').then(m => m.ObjectViewerTab));
 
-@injectable(() => [
-  NavNodeManagerService,
-  DBObjectPageService,
-  NotificationService,
-  NavigationTabsService,
-  ConnectionInfoResource,
-  ConnectionNavNodeService,
-  NavTreeResource,
-  ConnectionExecutionContextResource,
-  NavNodeInfoResource,
-])
 export class ObjectViewerTabService {
+  static readonly inject = [
+    NavNodeManagerService,
+    DBObjectPageService,
+    NotificationService,
+    NavigationTabsService,
+    ConnectionInfoResource,
+    ConnectionNavNodeService,
+    NavTreeResource,
+    ConnectionExecutionContextResource,
+    NavNodeInfoResource,
+  ] as const;
+
   readonly tabHandler: TabHandler<IObjectViewerTabState>;
 
   constructor(

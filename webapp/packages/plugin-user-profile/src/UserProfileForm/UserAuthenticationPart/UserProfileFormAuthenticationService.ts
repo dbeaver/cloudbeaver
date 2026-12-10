@@ -7,11 +7,9 @@
  */
 import { action, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 
 import type { IUserProfileFormAuthenticationState } from './IUserProfileFormAuthenticationState.js';
 
-@injectable()
 export class UserProfileFormAuthenticationService {
   readonly state: IUserProfileFormAuthenticationState;
 

@@ -20,7 +20,6 @@ import type { IResultSetDataContentAction } from './IResultSetDataContentAction.
 import { ResultSetCacheAction } from './ResultSetCacheAction.js';
 import { ResultSetDataAction } from './ResultSetDataAction.js';
 import { type IResultSetValue, ResultSetFormatAction } from './ResultSetFormatAction.js';
-import { injectable } from '@cloudbeaver/core-di';
 import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 import { IDatabaseDataCacheAction } from '../IDatabaseDataCacheAction.js';
 import { IDatabaseDataFormatAction } from '../IDatabaseDataFormatAction.js';
@@ -37,17 +36,18 @@ interface ICacheEntry {
   loading?: boolean;
 }
 
-@injectable(() => [
-  IDatabaseDataSource,
-  IDatabaseDataResult,
-  IDatabaseDataResultAction,
-  IDatabaseDataFormatAction,
-  GraphQLService,
-  ServerResourceQuotasResource,
-  QuotasService,
-  IDatabaseDataCacheAction,
-])
 export class ResultSetDataContentAction extends DatabaseDataAction<any, IDatabaseResultSet> implements IResultSetDataContentAction {
+  static readonly inject = [
+    IDatabaseDataSource,
+    IDatabaseDataResult,
+    IDatabaseDataResultAction,
+    IDatabaseDataFormatAction,
+    GraphQLService,
+    ServerResourceQuotasResource,
+    QuotasService,
+    IDatabaseDataCacheAction,
+  ] as const;
+
   static dataFormat = [ResultDataFormat.Resultset];
   private subscriptionDispose?: () => void;
   private readonly data: ResultSetDataAction;

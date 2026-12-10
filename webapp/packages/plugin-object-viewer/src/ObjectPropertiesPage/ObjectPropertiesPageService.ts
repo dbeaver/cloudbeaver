@@ -5,7 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { type INodeNavigationData, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
@@ -18,8 +17,14 @@ import { ObjectViewerTabService } from '../ObjectViewerTabService.js';
 const ObjectPropertiesPagePanel = importLazyComponent(() => import('./ObjectPropertiesPagePanel.js').then(m => m.ObjectPropertiesPagePanel));
 const ObjectPropertiesPageTab = importLazyComponent(() => import('./ObjectPropertiesPageTab.js').then(m => m.ObjectPropertiesPageTab));
 
-@injectable(() => [NavNodeManagerService, NotificationService, ObjectViewerTabService, DBObjectPageService])
 export class ObjectPropertiesPageService {
+  static readonly inject = [
+    NavNodeManagerService,
+    NotificationService,
+    ObjectViewerTabService,
+    DBObjectPageService,
+  ] as const;
+
   page?: ObjectPage;
 
   constructor(

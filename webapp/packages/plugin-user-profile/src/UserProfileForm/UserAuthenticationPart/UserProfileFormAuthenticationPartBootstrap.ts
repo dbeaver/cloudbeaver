@@ -7,7 +7,7 @@
  */
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
 
@@ -18,14 +18,15 @@ import { UserProfileFormAuthenticationService } from './UserProfileFormAuthentic
 
 const ChangePassword = importLazyComponent(() => import('./ChangePassword.js').then(m => m.ChangePassword));
 
-@injectable(() => [
-  UserProfileTabsService,
-  UserInfoResource,
-  UserProfileOptionsPanelService,
-  UserProfileFormAuthenticationService,
-  CommonDialogService,
-])
 export class UserProfileFormAuthenticationPartBootstrap extends Bootstrap {
+  static readonly inject = [
+    UserProfileTabsService,
+    UserInfoResource,
+    UserProfileOptionsPanelService,
+    UserProfileFormAuthenticationService,
+    CommonDialogService,
+  ] as const;
+
   constructor(
     private readonly userProfileTabsService: UserProfileTabsService,
     private readonly userInfoResource: UserInfoResource,

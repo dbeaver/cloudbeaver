@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 import type { IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { type DataTransferParameters, GraphQLService } from '@cloudbeaver/core-sdk';
 import { Deferred, GlobalConstants, OrderedMap } from '@cloudbeaver/core-utils';
@@ -27,8 +26,9 @@ export interface ExportProcess {
   process: Deferred<string>;
 }
 
-@injectable(() => [GraphQLService, NotificationService])
 export class DataExportProcessService {
+  static readonly inject = [GraphQLService, NotificationService] as const;
+
   readonly exportProcesses = new OrderedMap<string, ExportProcess>(value => value.taskId);
 
   constructor(

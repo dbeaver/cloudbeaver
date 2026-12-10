@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
 import { SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema, schemaExtra } from '@cloudbeaver/core-utils';
 
@@ -14,8 +13,9 @@ const defaultSettings = schema.object({
   'ai-profiles.disabled': schemaExtra.stringedBoolean().default(false),
 });
 
-@injectable(() => [SettingsProviderService])
 export class AIProfilesSettingsService {
+  static readonly inject = [SettingsProviderService] as const;
+
   get disabled(): boolean {
     return this.settings.getValue('ai-profiles.disabled');
   }

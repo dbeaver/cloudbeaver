@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 import { AppAuthService, UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapAllKey, CachedMapResource, resourceKeyList } from '@cloudbeaver/core-resource';
 import { PermissionsService } from '@cloudbeaver/core-root';
 import { GraphQLService, type RmResourceType, type ProjectInfo as SchemaProjectInfo } from '@cloudbeaver/core-sdk';
@@ -16,8 +15,14 @@ import { createResourceOfType } from './createResourceOfType.js';
 export type ProjectInfo = SchemaProjectInfo;
 export type ProjectInfoResourceType = RmResourceType;
 
-@injectable(() => [GraphQLService, UserInfoResource, PermissionsService, AppAuthService])
 export class ProjectInfoResource extends CachedMapResource<string, ProjectInfo> {
+  static readonly inject = [
+    GraphQLService,
+    UserInfoResource,
+    PermissionsService,
+    AppAuthService,
+  ] as const;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly userInfoResource: UserInfoResource,

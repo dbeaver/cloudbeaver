@@ -14,17 +14,17 @@ import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import type { IDatabaseResultSet } from '../../IDatabaseResultSet.js';
 import type { IDatabaseDataCacheAction } from '../IDatabaseDataCacheAction.js';
 import { ResultSetDataAction } from './ResultSetDataAction.js';
-import { injectable } from '@cloudbeaver/core-di';
 import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 import type { IGridColumnKey, IGridDataKey, IGridRowKey } from '../Grid/IGridDataKey.js';
 
 const SHARED_CACHE_KEY = 'shared';
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, ResultSetDataAction])
 export class ResultSetCacheAction
   extends DatabaseDataAction<any, IDatabaseResultSet>
   implements IDatabaseDataCacheAction<IGridDataKey, IDatabaseResultSet>
 {
+  static readonly inject = [IDatabaseDataSource, IDatabaseDataResult, ResultSetDataAction] as const;
+
   static dataFormat = [ResultDataFormat.Resultset];
 
   private readonly cache: Map<string, Map<symbol, any>>;

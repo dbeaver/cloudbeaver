@@ -8,7 +8,7 @@
 import { action } from 'mobx';
 
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import {
   Executor,
   type IExecutionContextProvider,
@@ -106,8 +106,14 @@ export interface INavNodeCache {
   canMove: boolean;
 }
 
-@injectable(() => [NavTreeResource, NavNodeInfoResource, ProjectsNavNodeService, NavigationService])
 export class NavNodeManagerService extends Bootstrap {
+  static readonly inject = [
+    NavTreeResource,
+    NavNodeInfoResource,
+    ProjectsNavNodeService,
+    NavigationService,
+  ] as const;
+
   readonly onCanOpen: ISyncExecutor<INodeNavigationData>;
   readonly navigator: IExecutor<INodeNavigationData>;
   readonly onMove: IExecutor<INodeMoveData>;

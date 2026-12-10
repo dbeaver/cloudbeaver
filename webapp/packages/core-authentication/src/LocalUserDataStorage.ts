@@ -5,14 +5,14 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 import { StorageService } from '@cloudbeaver/core-storage';
 
 import type { IUserDataStorage } from './IUserDataStorage.js';
 import { UserDataStore } from './UserDataStore.js';
 
-@injectable(() => [StorageService])
 export class LocalUserDataStorage implements IUserDataStorage {
+  static readonly inject = [StorageService] as const;
+
   constructor(private readonly storageService: StorageService) {}
 
   isAvailable(): boolean {

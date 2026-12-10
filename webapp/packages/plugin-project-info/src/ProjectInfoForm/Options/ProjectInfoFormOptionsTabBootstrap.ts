@@ -6,13 +6,14 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 
 import { ProjectInfoFormService } from '../ProjectInfoFormService.js';
 import { ProjectInfoFormOptions } from './ProjectInfoFormOptions.js';
 
-@injectable(() => [ProjectInfoFormService])
 export class ProjectInfoFormOptionsTabBootstrap extends Bootstrap {
+  static readonly inject = [ProjectInfoFormService] as const;
+
   constructor(private readonly projectInfoFormService: ProjectInfoFormService) {
     super();
   }

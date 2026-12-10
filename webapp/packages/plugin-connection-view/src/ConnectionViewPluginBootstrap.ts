@@ -7,7 +7,7 @@
  */
 
 import { DATA_CONTEXT_CONNECTION, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { ACTION_OPEN, ActionService, menuItemsPlaceAfter, MenuSeparatorItem, MenuService } from '@cloudbeaver/core-view';
 import { DATA_CONTEXT_NAV_NODE, EObjectFeature } from '@cloudbeaver/core-navigation-tree';
@@ -32,17 +32,18 @@ import { ConnectionViewResource } from './ConnectionViewResource.js';
 
 const ConnectionViewForm = importLazyComponent(() => import('./ConnectionViewForm.js').then(m => m.ConnectionViewForm));
 
-@injectable(() => [
-  ActionService,
-  MenuService,
-  PluginConnectionsSettingsService,
-  PermissionsService,
-  ConnectionFormService,
-  ProjectInfoResource,
-  ConnectionViewService,
-  ConnectionViewResource,
-])
 export class ConnectionViewPluginBootstrap extends Bootstrap {
+  static readonly inject = [
+    ActionService,
+    MenuService,
+    PluginConnectionsSettingsService,
+    PermissionsService,
+    ConnectionFormService,
+    ProjectInfoResource,
+    ConnectionViewService,
+    ConnectionViewResource,
+  ] as const;
+
   constructor(
     private readonly actionService: ActionService,
     private readonly menuService: MenuService,

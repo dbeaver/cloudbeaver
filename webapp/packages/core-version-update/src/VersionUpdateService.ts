@@ -7,7 +7,6 @@
  */
 import { computed, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { type IVersion, VersionResource, VersionService } from '@cloudbeaver/core-version';
 
 interface IInstructionProps {
@@ -19,8 +18,9 @@ interface IInstructionProps {
 
 export type InstructionComponent = React.FunctionComponent<IInstructionProps>;
 
-@injectable(() => [VersionService, VersionResource])
 export class VersionUpdateService {
+  static readonly inject = [VersionService, VersionResource] as const;
+
   generalInstructionsGetter: (() => React.FC) | null = null;
   versionInstructionGetter: (() => InstructionComponent) | null;
   instructionLink: string | null;

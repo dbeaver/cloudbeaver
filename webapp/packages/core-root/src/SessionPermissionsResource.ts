@@ -5,7 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
 import { CachedDataResource, CachedResource } from '@cloudbeaver/core-resource';
 import { GraphQLService } from '@cloudbeaver/core-sdk';
@@ -16,8 +15,15 @@ import { ServerEventId } from './SessionEventSource.js';
 import { type ISessionPermissionEvent, SessionPermissionEventHandler } from './SessionPermissionEventHandler.js';
 import { SessionResource } from './SessionResource.js';
 
-@injectable(() => [GraphQLService, DataSynchronizationService, SessionDataResource, SessionResource, SessionPermissionEventHandler])
 export class SessionPermissionsResource extends CachedDataResource<Set<string>> {
+  static readonly inject = [
+    GraphQLService,
+    DataSynchronizationService,
+    SessionDataResource,
+    SessionResource,
+    SessionPermissionEventHandler,
+  ] as const;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly dataSynchronizationService: DataSynchronizationService,

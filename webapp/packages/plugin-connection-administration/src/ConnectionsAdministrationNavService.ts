@@ -7,12 +7,12 @@
  */
 
 import { AdministrationScreenService } from '@cloudbeaver/core-administration';
-import { injectable } from '@cloudbeaver/core-di';
 
 import { ADMINISTRATION_CONNECTIONS_ITEM } from './ADMINISTRATION_CONNECTIONS_ITEM.js';
 
-@injectable(() => [AdministrationScreenService])
 export class ConnectionsAdministrationNavService {
+  static readonly inject = [AdministrationScreenService] as const;
+
   constructor(private readonly administrationScreenService: AdministrationScreenService) {}
 
   navToRoot(): void {
