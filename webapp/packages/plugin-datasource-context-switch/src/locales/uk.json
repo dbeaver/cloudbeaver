@@ -1,0 +1,5 @@
+{
+  "plugin_datasource_context_switch_select_connection": "Виберіть з’єднання",
+  "plugin_datasource_context_switch_select_container": "Виберіть контейнер",
+  "plugin_datasource_context_switch_select_container_tooltip": "Зміни буде застосовано до всіх активних сценаріїв, пов’язаних зі з’єднанням \"{name}\""
+}

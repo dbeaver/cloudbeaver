@@ -24,7 +24,6 @@
     "@cloudbeaver/core-blocks": "workspace:*",
     "@cloudbeaver/core-di": "workspace:*",
     "@cloudbeaver/core-events": "workspace:*",
-    "@cloudbeaver/core-localization": "workspace:*",
     "@cloudbeaver/core-task-manager": "workspace:*",
     "tslib": "^2"
   },

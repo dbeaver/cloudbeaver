@@ -1,0 +1,5 @@
+{
+  "plugin_datasource_context_switch_select_connection": "Wybierz połączenie",
+  "plugin_datasource_context_switch_select_container": "Wybierz kontener",
+  "plugin_datasource_context_switch_select_container_tooltip": "Zmiany zostaną zastosowane do wszystkich aktywnych skryptów powiązanych z połączeniem \"{name}\""
+}

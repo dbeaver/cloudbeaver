@@ -1,0 +1,9 @@
+{
+  "plugin_settings_panel_empty": "沒有可用的設定",
+  "plugin_settings_panel_search": "搜尋設定...",
+  "plugin_settings_panel_no_settings": "找不到設定",
+  "plugin_settings_panel_group_empty": "沒有可用的設定",
+  "plugin_settings_panel_setting_reset": "重設",
+  "plugin_settings_panel_setting_reset_tooltip": "重設為預設值",
+  "plugin_settings_panel_setting_set_in_scope": "此設定已在目前範圍中設定。"
+}

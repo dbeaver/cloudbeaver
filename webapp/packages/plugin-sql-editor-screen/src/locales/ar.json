@@ -1,0 +1,5 @@
+{
+  "sql_editor_screen_no_context_title": "خطأ في الفتح في علامة تبويب جديدة",
+  "sql_editor_screen_no_context_message": "يرجى تحديد اتصال لمحرر SQL الحالي",
+  "sql_editor_screen_context_not_found": "السياق غير موجود"
+}

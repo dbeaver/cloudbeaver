@@ -23,7 +23,6 @@
   "dependencies": {
     "@cloudbeaver/core-blocks": "workspace:*",
     "@cloudbeaver/core-di": "workspace:*",
-    "@cloudbeaver/core-localization": "workspace:*",
     "@cloudbeaver/plugin-administration": "workspace:*",
     "mobx": "^6",
     "mobx-react-lite": "^4",

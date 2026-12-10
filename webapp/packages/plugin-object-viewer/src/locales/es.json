@@ -1,0 +1,8 @@
+{
+  "plugin_object_viewer_properties_tab": "Propiedades",
+  "plugin_object_viewer_object_info_tab": "Información",
+  "plugin_object_viewer_table_name": "Nombre",
+  "plugin_object_viewer_table_no_items": "No hay elementos que mostrar",
+  "plugin_object_viewer_error": "Se produjo un error al cargar la pestaña",
+  "plugin_object_viewer_delete_object_fail": "No se pudo eliminar el objeto"
+}

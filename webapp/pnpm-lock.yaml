@@ -460,9 +460,6 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-resource':
         specifier: workspace:*
         version: link:../core-resource
@@ -548,9 +545,6 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-notifications':
         specifier: workspace:*
         version: link:../core-notifications
@@ -824,6 +818,9 @@ importers:
       '@dbeaver/react-translate':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/react-translate
+      '@lingui/react':
+        specifier: ^6
+        version: 6.9.0(@babel/core@7.29.7(supports-color@10.2.2))(react@19.3.1)
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -953,9 +950,6 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-settings':
         specifier: workspace:*
         version: link:../core-settings
@@ -1085,9 +1079,6 @@ importers:
       '@cloudbeaver/core-extensions':
         specifier: workspace:*
         version: link:../core-extensions
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-navigation-tree':
         specifier: workspace:*
         version: link:../core-navigation-tree
@@ -1266,9 +1257,6 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-sdk':
         specifier: workspace:*
         version: link:../core-sdk
@@ -1384,6 +1372,9 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
+      '@lingui/core':
+        specifier: ^6
+        version: 6.9.0(@babel/core@7.29.7(supports-color@10.2.2))
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -1430,9 +1421,6 @@ importers:
       '@cloudbeaver/core-extensions':
         specifier: workspace:*
         version: link:../core-extensions
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-projects':
         specifier: workspace:*
         version: link:../core-projects
@@ -1577,9 +1565,6 @@ importers:
       '@cloudbeaver/core-extensions':
         specifier: workspace:*
         version: link:../core-extensions
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-resource':
         specifier: workspace:*
         version: link:../core-resource
@@ -1657,9 +1642,6 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-navigation-tree':
         specifier: workspace:*
         version: link:../core-navigation-tree
@@ -1957,9 +1939,6 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-root':
         specifier: workspace:*
         version: link:../core-root
@@ -2135,9 +2114,6 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-root':
         specifier: workspace:*
         version: link:../core-root
@@ -2212,9 +2188,6 @@ importers:
       '@cloudbeaver/core-links':
         specifier: workspace:*
         version: link:../core-links
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       react:
         specifier: ^19
         version: 19.3.1
@@ -2283,9 +2256,6 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-settings':
         specifier: workspace:*
         version: link:../core-settings
@@ -2499,9 +2469,6 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-resource':
         specifier: workspace:*
         version: link:../core-resource
@@ -2557,9 +2524,6 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-version':
         specifier: workspace:*
         version: link:../core-version
@@ -2606,9 +2570,6 @@ importers:
       '@cloudbeaver/core-extensions':
         specifier: workspace:*
         version: link:../core-extensions
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-utils':
         specifier: workspace:*
         version: link:../core-utils
@@ -3034,9 +2995,6 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-resource':
         specifier: workspace:*
         version: link:../core-resource
@@ -3451,9 +3409,6 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-root':
         specifier: workspace:*
         version: link:../core-root
@@ -3518,9 +3473,6 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-resource':
         specifier: workspace:*
         version: link:../core-resource
@@ -3694,9 +3646,6 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       tslib:
         specifier: ^2
         version: 2.8.1
@@ -3722,9 +3671,6 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-theming':
         specifier: workspace:*
         version: link:../core-theming
@@ -3831,9 +3777,6 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-ui':
         specifier: workspace:*
         version: link:../core-ui
@@ -3992,9 +3935,6 @@ importers:
       '@cloudbeaver/core-events':
         specifier: workspace:*
         version: link:../core-events
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-navigation-tree':
         specifier: workspace:*
         version: link:../core-navigation-tree
@@ -4083,9 +4023,6 @@ importers:
       '@cloudbeaver/core-links':
         specifier: workspace:*
         version: link:../core-links
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-projects':
         specifier: workspace:*
         version: link:../core-projects
@@ -4259,9 +4196,6 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-projects':
         specifier: workspace:*
         version: link:../core-projects
@@ -4341,9 +4275,6 @@ importers:
       '@cloudbeaver/core-events':
         specifier: workspace:*
         version: link:../core-events
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-navigation-tree':
         specifier: workspace:*
         version: link:../core-navigation-tree
@@ -4559,9 +4490,6 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-projects':
         specifier: workspace:*
         version: link:../core-projects
@@ -4660,9 +4588,6 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-settings':
         specifier: workspace:*
         version: link:../core-settings
@@ -4861,9 +4786,6 @@ importers:
       '@cloudbeaver/core-events':
         specifier: workspace:*
         version: link:../core-events
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-resource':
         specifier: workspace:*
         version: link:../core-resource
@@ -5243,9 +5165,6 @@ importers:
       '@cloudbeaver/core-events':
         specifier: workspace:*
         version: link:../core-events
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-navigation-tree':
         specifier: workspace:*
         version: link:../core-navigation-tree
@@ -5325,9 +5244,6 @@ importers:
       '@cloudbeaver/core-dialogs':
         specifier: workspace:*
         version: link:../core-dialogs
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-navigation-tree':
         specifier: workspace:*
         version: link:../core-navigation-tree
@@ -5419,9 +5335,6 @@ importers:
       '@cloudbeaver/core-dialogs':
         specifier: workspace:*
         version: link:../core-dialogs
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-root':
         specifier: workspace:*
         version: link:../core-root
@@ -5489,9 +5402,6 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-sdk':
         specifier: workspace:*
         version: link:../core-sdk
@@ -5741,9 +5651,6 @@ importers:
       '@cloudbeaver/core-events':
         specifier: workspace:*
         version: link:../core-events
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-navigation-tree':
         specifier: workspace:*
         version: link:../core-navigation-tree
@@ -5896,9 +5803,6 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-sdk':
         specifier: workspace:*
         version: link:../core-sdk
@@ -6241,9 +6145,6 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-resource':
         specifier: workspace:*
         version: link:../core-resource
@@ -6344,9 +6245,6 @@ importers:
       '@cloudbeaver/core-extensions':
         specifier: workspace:*
         version: link:../core-extensions
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-projects':
         specifier: workspace:*
         version: link:../core-projects
@@ -6766,9 +6664,6 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-navigation-tree':
         specifier: workspace:*
         version: link:../core-navigation-tree
@@ -6851,9 +6746,6 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-view':
         specifier: workspace:*
         version: link:../core-view
@@ -6897,9 +6789,6 @@ importers:
       '@cloudbeaver/core-links':
         specifier: workspace:*
         version: link:../core-links
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-root':
         specifier: workspace:*
         version: link:../core-root
@@ -6961,9 +6850,6 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-resource':
         specifier: workspace:*
         version: link:../core-resource
@@ -7101,9 +6987,6 @@ importers:
       '@cloudbeaver/core-dialogs':
         specifier: workspace:*
         version: link:../core-dialogs
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-projects':
         specifier: workspace:*
         version: link:../core-projects
@@ -7156,9 +7039,6 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-projects':
         specifier: workspace:*
         version: link:../core-projects
@@ -7214,9 +7094,6 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/plugin-administration':
         specifier: workspace:*
         version: link:../plugin-administration
@@ -7269,9 +7146,6 @@ importers:
       '@cloudbeaver/core-dialogs':
         specifier: workspace:*
         version: link:../core-dialogs
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-projects':
         specifier: workspace:*
         version: link:../core-projects
@@ -7354,9 +7228,6 @@ importers:
       '@cloudbeaver/core-events':
         specifier: workspace:*
         version: link:../core-events
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-root':
         specifier: workspace:*
         version: link:../core-root
@@ -7412,9 +7283,6 @@ importers:
       '@cloudbeaver/core-dialogs':
         specifier: workspace:*
         version: link:../core-dialogs
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-ui':
         specifier: workspace:*
         version: link:../core-ui
@@ -7473,9 +7341,6 @@ importers:
       '@cloudbeaver/core-events':
         specifier: workspace:*
         version: link:../core-events
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-root':
         specifier: workspace:*
         version: link:../core-root
@@ -7919,9 +7784,6 @@ importers:
       '@cloudbeaver/core-links':
         specifier: workspace:*
         version: link:../core-links
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-settings':
         specifier: workspace:*
         version: link:../core-settings
@@ -7971,9 +7833,6 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-root':
         specifier: workspace:*
         version: link:../core-root
@@ -8152,9 +8011,6 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-root':
         specifier: workspace:*
         version: link:../core-root
@@ -8389,9 +8245,6 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-root':
         specifier: workspace:*
         version: link:../core-root
@@ -8732,9 +8585,6 @@ importers:
       '@cloudbeaver/core-events':
         specifier: workspace:*
         version: link:../core-events
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-resource':
         specifier: workspace:*
         version: link:../core-resource
@@ -8817,9 +8667,6 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-navigation-tree':
         specifier: workspace:*
         version: link:../core-navigation-tree
@@ -8924,9 +8771,6 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-resource':
         specifier: workspace:*
         version: link:../core-resource
@@ -9016,9 +8860,6 @@ importers:
       '@cloudbeaver/core-events':
         specifier: workspace:*
         version: link:../core-events
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-task-manager':
         specifier: workspace:*
         version: link:../core-task-manager
@@ -9066,9 +8907,6 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-settings':
         specifier: workspace:*
         version: link:../core-settings
@@ -9219,9 +9057,6 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-resource':
         specifier: workspace:*
         version: link:../core-resource
@@ -9329,9 +9164,6 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-settings':
         specifier: workspace:*
         version: link:../core-settings
@@ -9418,9 +9250,6 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-resource':
         specifier: workspace:*
         version: link:../core-resource
@@ -9485,6 +9314,9 @@ importers:
 
   packages/product-base:
     dependencies:
+      '@lingui/message-utils':
+        specifier: ^6
+        version: 6.9.0
       '@tailwindcss/vite':
         specifier: 4.3.5
         version: 4.3.5(vite@8.4.0(@types/node@22.20.5)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass@1.105.2)(stylus@0.62.0(supports-color@10.2.2))(terser@5.51.2)(yaml@2.9.1))
@@ -9497,6 +9329,9 @@ importers:
       '@wroud/vite-plugin-tsc':
         specifier: 0.12.3
         version: 0.12.3(typescript@5.9.3)(vite@8.4.0(@types/node@22.20.5)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass@1.105.2)(stylus@0.62.0(supports-color@10.2.2))(terser@5.51.2)(yaml@2.9.1))
+      esbuild:
+        specifier: 0.28.1
+        version: 0.28.1
       fs-extra:
         specifier: ^11
         version: 11.4.1
@@ -9607,9 +9442,6 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
-      '@cloudbeaver/core-localization':
-        specifier: workspace:*
-        version: link:../core-localization
       '@cloudbeaver/core-support':
         specifier: workspace:*
         version: link:../core-support
@@ -11080,6 +10912,14 @@ packages:
       '@types/node':
         optional: true
 
+  '@jest/schemas@29.6.3':
+    resolution: {integrity: sha512-mo5j5X+jIZmJQveBKeS/clAueipV7KgiX1vMgCxam1RNYiqE1w62n0/tJJnHtjW8ZHcQco5gY85jA3mi0L+nSA==}
+    engines: {node: ^14.15.0 || ^16.10.0 || >=18.0.0}
+
+  '@jest/types@29.6.3':
+    resolution: {integrity: sha512-u3UPsIilWKOM3F9CXtrG8LEJmNxwoCQC/XVj4IKYXvvpx7QIi/Kg1LI5uDmDpKlac62NUtX7eLjRh+jVZcLOzw==}
+    engines: {node: ^14.15.0 || ^16.10.0 || >=18.0.0}
+
   '@joshwooding/vite-plugin-react-docgen-typescript@0.7.0':
     resolution: {integrity: sha512-qvsTEwEFefhdirGOPnu9Wp6ChfIwy2dBCRuETU3uE+4cC+PFoxMSiiEhxk4lOluA34eARHA0OxqsEUYDqRMgeQ==}
     peerDependencies:
@@ -11146,6 +10986,42 @@ packages:
   '@lezer/xml@1.0.6':
     resolution: {integrity: sha512-CdDwirL0OEaStFue/66ZmFSeppuL6Dwjlk8qk153mSQwiSH/Dlri4GNymrNWnUmPl2Um7QfV1FO9KFUyX3Twww==}
 
+  '@lingui/babel-plugin-lingui-macro@6.9.0':
+    resolution: {integrity: sha512-AwbD2JKdy3L0Vppv5X8xPZJzgY4W9Y+DcH5Tzb7oZA6o96N+VVeJU9xsLFbh5UGIQAwLeY7BZKDH88qmWj1gUA==}
+    engines: {node: '>=22.19.0'}
+    peerDependencies:
+      '@babel/core': ^7.20.12 || ^8.0.0
+    peerDependenciesMeta:
+      '@babel/core':
+        optional: true
+
+  '@lingui/conf@6.9.0':
+    resolution: {integrity: sha512-1fwYejoGLeoy5P1/mop0WP35fDRXkB7fUFxyPV5E+vBbgOXtw+QDRt1y9WtyqjI+dz9zQtNYmND3+tBSeAADfw==}
+    engines: {node: '>=22.19.0'}
+
+  '@lingui/core@6.9.0':
+    resolution: {integrity: sha512-woQCOsmbG3LxhqTyECcpxn6t3V5tQOgYOG7LL424a/dmpKttyqtJ1/qq3/U7H+ZG+ewFHh56UvQrXSJVnjCf2g==}
+    engines: {node: '>=22.19.0'}
+    peerDependencies:
+      babel-plugin-macros: 2 || 3
+    peerDependenciesMeta:
+      babel-plugin-macros:
+        optional: true
+
+  '@lingui/message-utils@6.9.0':
+    resolution: {integrity: sha512-LaFvx9Vc/lx4EPbbDaiDtyumDM4aAglRA3yvFQsJkhs1UWrCgDaaUBWhkXKYcmVe9gb7qeGYCqmGWOL84N9xDw==}
+    engines: {node: '>=22.19.0'}
+
+  '@lingui/react@6.9.0':
+    resolution: {integrity: sha512-0oSy/GpQUzMrylviy/IiDg6b0DH4HwGusSD8ht2dsDCdunH+wX8bfJ/njo7qtjyaawTjEbdyLCUzlZc2Gd2kVQ==}
+    engines: {node: '>=22.19.0'}
+    peerDependencies:
+      babel-plugin-macros: 2 || 3
+      react: ^16.14.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      babel-plugin-macros:
+        optional: true
+
   '@marijn/find-cluster-break@1.0.4':
     resolution: {integrity: sha512-Wy0V7+SGUjnF9/TkiM1hKVDPj7jKXduPNboMVtHTA8dySMURWqfg/JZ9E2Sq8JgSJmkl7k7Qe9FLeMSrSraWmQ==}
 
@@ -11157,6 +11033,12 @@ packages:
     peerDependencies:
       '@types/react': '>=16'
       react: '>=16'
+
+  '@messageformat/date-skeleton@1.1.0':
+    resolution: {integrity: sha512-rmGAfB1tIPER+gh3p/RgA+PVeRE/gxuQ2w4snFWPF5xtb5mbWR7Cbw7wCOftcUypbD6HVoxrVdyyghPm3WzP5A==}
+
+  '@messageformat/parser@5.2.0':
+    resolution: {integrity: sha512-sc3hNZ0JtC32GhL5nUgPbh2ilcwji4G+Vmj/vhMd8hZaH//NDOvkfwKK1mFnRWG5h2DpksN8xr/HB5/+vMg3iw==}
 
   '@mswjs/interceptors@0.41.9':
     resolution: {integrity: sha512-VVPPgHyQ6ShqnrmDWuxjmUIsO9gWyOZFmuOfLd9LfBGQJwZfy0gvv9pbHSJuoFNIYC7ZDX9aoFwowjcdSC4E8w==}
@@ -12071,6 +11953,9 @@ packages:
   '@sec-ant/readable-stream@0.4.1':
     resolution: {integrity: sha512-831qok9r2t8AlxLko40y2ebgSDhenenCatLVeW/uBtnHPyhHOvG0C7TvfgecV+wHzIm5KUICgzmVpWS+IMEAeg==}
 
+  '@sinclair/typebox@0.27.12':
+    resolution: {integrity: sha512-hhyNJ+nbR6ZR7pToHvllEFun9TL0sbL+tk/ON75lo+Xas054uez98qRbsuNt7MBCyZKK4+8Yli/OAGZhmfBZ/g==}
+
   '@sindresorhus/merge-streams@2.3.0':
     resolution: {integrity: sha512-LtoMMhxAlorcGhmFYI+LhPgbPZCkgP6ra1YL604EeF6U98pLlQ3iWIGMdWSC+vWmPBWBNgmDBAhnAobLROJmwg==}
     engines: {node: '>=18'}
@@ -12612,6 +12497,15 @@ packages:
   '@types/hast@3.0.5':
     resolution: {integrity: sha512-rp/ezSWaD1m44dPKICGhiskI13nVr7qTloFwDa/IYkhhf5nzwP+zIQcIJh3WIFSBOy/H1PzB40jPjMDksN4F+g==}
 
+  '@types/istanbul-lib-coverage@2.0.6':
+    resolution: {integrity: sha512-2QF/t/auWm0lsy8XtKVPG19v3sSOQlJe/YHZgfjb/KBBHOGSV+J2q/S671rcq9uTBrLAXmZpqJiaQbMT+zNU1w==}
+
+  '@types/istanbul-lib-report@3.0.3':
+    resolution: {integrity: sha512-NQn7AHQnk/RSLOxrBbGyJM/aVQ+pjj5HCgasFxc0K/KhoATfQ/47AyUl15I2yBUpihjmas+a+VJBOqecrFH+uA==}
+
+  '@types/istanbul-reports@3.0.4':
+    resolution: {integrity: sha512-pk2B1NWalF9toCRu6gjBzR69syFjP4Od8WRAX+0mmf9lAjCRicLOWc+ZrxZHx/0XRjotgkF9t6iaMJ+aXcOdZQ==}
+
   '@types/js-yaml@4.0.9':
     resolution: {integrity: sha512-k4MGaQl5TGo/iipqb2UDG2UwjXziSWkh0uysQelTlJpX1qGlpUZYm8PnO4DxG1qBomtJUdYJ6qR6xdIah10JLg==}
 
@@ -12691,6 +12585,12 @@ packages:
 
   '@types/ws@8.18.2':
     resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
+
+  '@types/yargs-parser@21.0.3':
+    resolution: {integrity: sha512-I4q9QU9MQv4oEOz4tAHJtNz1cwuLxn2F3xcc2iV5WdqLPpUnj30aUuxt1mAxYTG+oe8CZMV/+6rU4S4gRDzqtQ==}
+
+  '@types/yargs@17.0.35':
+    resolution: {integrity: sha512-qUHkeCyQFxMXg79wQfTtfndEC+N9ZZg76HJftDJp+qH2tV7Gj4OJi7l+PiWwJ+pWtW8GwSmqsDj/oymhrTWXjg==}
 
   '@ungap/structured-clone@1.4.0':
     resolution: {integrity: sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ==}
@@ -14008,6 +13908,7 @@ packages:
   glob@13.0.6:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   globals@17.13.0:
     resolution: {integrity: sha512-RwMTC61u7hrG3ZJMkZQOK4JLJrKS8QtoTii63EmWvFXHqycY9FObBJQCbsLxSO8kjKhWE5kV1GC+Vb1g3RI0Zg==}
@@ -14504,9 +14405,20 @@ packages:
     engines: {node: '>=10'}
     hasBin: true
 
+  jest-get-type@29.6.3:
+    resolution: {integrity: sha512-zrteXnqYxfQh7l5FHyL38jL39di8H8rHoecLH3JNxH3BwOrBsNeabdap5e0I23lD4HHI8W5VFBZqG4Eaq5LNcw==}
+    engines: {node: ^14.15.0 || ^16.10.0 || >=18.0.0}
+
+  jest-validate@29.7.0:
+    resolution: {integrity: sha512-ZB7wHqaRGVw/9hST/OuFUReG7M8vKeq0/J2egIGLdvjHCmYqGARhzXmtgi+gVeZ5uXFF219aOc3Ls2yLg27tkw==}
+    engines: {node: ^14.15.0 || ^16.10.0 || >=18.0.0}
+
   jiti@2.7.0:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
     hasBin: true
+
+  js-sha256@0.10.1:
+    resolution: {integrity: sha512-5obBtsz9301ULlsgggLg542s/jqtddfOpV5KJc4hajc9JV8GeY2gZHSVpYBn4nWqAUTJ9v+xwtbJ1mIBgIH5Vw==}
 
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
@@ -14649,6 +14561,10 @@ packages:
   lilconfig@2.1.0:
     resolution: {integrity: sha512-utWOt/GHzuUxnLKxB6dk81RoOeoNeHgbrXiuGk4yyF5qlRz+iIVWu56E2fqGHFrXz0QNUhLB/8nKqvRH66JKGQ==}
     engines: {node: '>=10'}
+
+  lilconfig@3.1.5:
+    resolution: {integrity: sha512-aRAOI9Ia43ygL4o1EOmC/sc/0OFxrm7qcQngiIyWaqVnSnz932ybJ07zyCcgMNGSDP8Yxaf88Xj1zHEXmvQ4SA==}
+    engines: {node: '>=14'}
 
   lines-and-columns@1.2.4:
     resolution: {integrity: sha512-7ylylesZQ/PV29jhEDl3Ufjo6ZX7gCqJr5F7PKrqc93v7fzSymt1BpwEU8nAUXs8qzzvqhbjhK5QZg6Mt/HkBg==}
@@ -15002,6 +14918,9 @@ packages:
   modern-screenshot@4.7.0:
     resolution: {integrity: sha512-9YxN+ddPSMMlhylOv25VHzXrl9u67QRxoh7+SEewGtgUw7t6hHTrjptSDJUSne9oG4Xk/h2cwG15nIt4Hc9ujg==}
 
+  moo@0.5.3:
+    resolution: {integrity: sha512-m2fmM2dDm7GZQsY7KK2cme8agi+AAljILjQnof7p1ZMDe6dQ4bdnSMx0cPppudoeNv5hEFQirN6u+O4fDE0IWA==}
+
   ms@2.0.0:
     resolution: {integrity: sha512-Tpp60P6IUJDTuOq/5Z8cdskzJujfwqfOTkrwIwj7IRISpnkJnT6SyJ4PCPnGMoFjC9ddhal5KVIYtAt97ix05A==}
 
@@ -15087,6 +15006,10 @@ packages:
 
   normalize-path@2.1.1:
     resolution: {integrity: sha512-3pKJwH184Xo/lnH6oyP1q2pMd7HcypqqmRs91/6/i2CGtWwIKGCkOOMTm/zXbgTEWHw1uNpNi/igc3ePOYHb6w==}
+    engines: {node: '>=0.10.0'}
+
+  normalize-path@3.0.0:
+    resolution: {integrity: sha512-6eZs5Ls3WtCisHWp9S2GUy8dqkpGi4BVSz3GaqiE6ezub0512ESztXUwUB6C6IKbQkY2Pnb/mD4WYojCRwcwLA==}
     engines: {node: '>=0.10.0'}
 
   npm-run-path@4.0.1:
@@ -15388,6 +15311,10 @@ packages:
     resolution: {integrity: sha512-Qb1gy5OrP5+zDf2Bvnzdl3jsTf1qXVMazbvCoKhtKqVs4/YK4ozX4gKQJJVyNe+cajNPn0KoC0MC3FUmaHWEmQ==}
     engines: {node: ^10.13.0 || ^12.13.0 || ^14.15.0 || >=15.0.0}
 
+  pretty-format@29.7.0:
+    resolution: {integrity: sha512-Pdlw/oPxN+aXdmM9R00JVC9WVFoCLTKJvDVLgmJ+qAffBMxsV85l/Lu7sNx4zSzPyoL2euImuEwHhOXdEgNFZQ==}
+    engines: {node: ^14.15.0 || ^16.10.0 || >=18.0.0}
+
   pretty-ms@9.3.1:
     resolution: {integrity: sha512-HzMy3Geq23nVALD/M2LliU+F+M+gVNsvkQWWqeBZ8HDiCgzo6YPJ/Omrmtq24EFrIsk0a3EkQGEd7bDOo+IhGA==}
     engines: {node: '>=18'}
@@ -15498,6 +15425,9 @@ packages:
 
   react-is@17.0.2:
     resolution: {integrity: sha512-w2GsyukL62IJnlaff/nRegPQR94C/XXamvMWmSHRJ4y7Ts/4ocGRmTHvOs8PSE6pB3dWOrD/nueuU5sduBsQ4w==}
+
+  react-is@18.3.1:
+    resolution: {integrity: sha512-/LLMVyas0ljjAtoYiPqYiL8VWXzUUdThrmU5+n20DZv+a+ClRoevUzw5JxU+Ieh5/c87ytoTBV9G1FiKfNJdmg==}
 
   react-leaflet@5.0.0:
     resolution: {integrity: sha512-CWbTpr5vcHw5bt9i4zSlPEVQdTVcML390TjeDG0cK59z1ylexpqC6M1PJFjV8jD7CF+ACBFsLIDs6DRMoLEofw==}
@@ -18392,6 +18322,19 @@ snapshots:
     optionalDependencies:
       '@types/node': 22.20.5
 
+  '@jest/schemas@29.6.3':
+    dependencies:
+      '@sinclair/typebox': 0.27.12
+
+  '@jest/types@29.6.3':
+    dependencies:
+      '@jest/schemas': 29.6.3
+      '@types/istanbul-lib-coverage': 2.0.6
+      '@types/istanbul-reports': 3.0.4
+      '@types/node': 22.20.5
+      '@types/yargs': 17.0.35
+      chalk: 4.1.2
+
   '@joshwooding/vite-plugin-react-docgen-typescript@0.7.0(typescript@5.9.3)(vite@8.4.0(@types/node@22.20.5)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass@1.105.2)(stylus@0.62.0(supports-color@10.2.2))(terser@5.51.2)(yaml@2.9.1))':
     dependencies:
       glob: 13.0.6
@@ -18529,6 +18472,43 @@ snapshots:
       '@lezer/highlight': 1.2.3
       '@lezer/lr': 1.4.10
 
+  '@lingui/babel-plugin-lingui-macro@6.9.0(@babel/core@7.29.7(supports-color@10.2.2))':
+    dependencies:
+      '@babel/types': 7.29.15
+      '@lingui/conf': 6.9.0
+      '@lingui/message-utils': 6.9.0
+    optionalDependencies:
+      '@babel/core': 7.29.7(supports-color@10.2.2)
+
+  '@lingui/conf@6.9.0':
+    dependencies:
+      jest-validate: 29.7.0
+      jiti: 2.7.0
+      lilconfig: 3.1.5
+      normalize-path: 3.0.0
+
+  '@lingui/core@6.9.0(@babel/core@7.29.7(supports-color@10.2.2))':
+    dependencies:
+      '@lingui/babel-plugin-lingui-macro': 6.9.0(@babel/core@7.29.7(supports-color@10.2.2))
+      '@lingui/message-utils': 6.9.0
+    transitivePeerDependencies:
+      - '@babel/core'
+
+  '@lingui/message-utils@6.9.0':
+    dependencies:
+      '@messageformat/date-skeleton': 1.1.0
+      '@messageformat/parser': 5.2.0
+      js-sha256: 0.10.1
+
+  '@lingui/react@6.9.0(@babel/core@7.29.7(supports-color@10.2.2))(react@19.3.1)':
+    dependencies:
+      '@lingui/babel-plugin-lingui-macro': 6.9.0(@babel/core@7.29.7(supports-color@10.2.2))
+      '@lingui/core': 6.9.0(@babel/core@7.29.7(supports-color@10.2.2))
+      react: 19.3.1
+      use-sync-external-store: 1.7.0(react@19.3.1)
+    transitivePeerDependencies:
+      - '@babel/core'
+
   '@marijn/find-cluster-break@1.0.4': {}
 
   '@mdx-js/mdx@3.1.1(supports-color@10.2.2)':
@@ -18566,6 +18546,12 @@ snapshots:
       '@types/mdx': 2.0.14
       '@types/react': 19.3.0
       react: 19.3.1
+
+  '@messageformat/date-skeleton@1.1.0': {}
+
+  '@messageformat/parser@5.2.0':
+    dependencies:
+      moo: 0.5.3
 
   '@mswjs/interceptors@0.41.9':
     dependencies:
@@ -19101,6 +19087,8 @@ snapshots:
     optional: true
 
   '@sec-ant/readable-stream@0.4.1': {}
+
+  '@sinclair/typebox@0.27.12': {}
 
   '@sindresorhus/merge-streams@2.3.0': {}
 
@@ -19645,6 +19633,16 @@ snapshots:
     dependencies:
       '@types/unist': 3.0.3
 
+  '@types/istanbul-lib-coverage@2.0.6': {}
+
+  '@types/istanbul-lib-report@3.0.3':
+    dependencies:
+      '@types/istanbul-lib-coverage': 2.0.6
+
+  '@types/istanbul-reports@3.0.4':
+    dependencies:
+      '@types/istanbul-lib-report': 3.0.3
+
   '@types/js-yaml@4.0.9': {}
 
   '@types/jsonfile@6.1.4':
@@ -19716,6 +19714,12 @@ snapshots:
   '@types/ws@8.18.2':
     dependencies:
       '@types/node': 22.20.5
+
+  '@types/yargs-parser@21.0.3': {}
+
+  '@types/yargs@17.0.35':
+    dependencies:
+      '@types/yargs-parser': 21.0.3
 
   '@ungap/structured-clone@1.4.0': {}
 
@@ -21818,7 +21822,20 @@ snapshots:
       filelist: 1.0.6
       picocolors: 1.1.1
 
+  jest-get-type@29.6.3: {}
+
+  jest-validate@29.7.0:
+    dependencies:
+      '@jest/types': 29.6.3
+      camelcase: 6.3.0
+      chalk: 4.1.2
+      jest-get-type: 29.6.3
+      leven: 3.1.0
+      pretty-format: 29.7.0
+
   jiti@2.7.0: {}
+
+  js-sha256@0.10.1: {}
 
   js-tokens@4.0.0: {}
 
@@ -21957,6 +21974,8 @@ snapshots:
       lightningcss-win32-x64-msvc: 1.33.0
 
   lilconfig@2.1.0: {}
+
+  lilconfig@3.1.5: {}
 
   lines-and-columns@1.2.4: {}
 
@@ -22552,6 +22571,8 @@ snapshots:
 
   modern-screenshot@4.7.0: {}
 
+  moo@0.5.3: {}
+
   ms@2.0.0:
     optional: true
 
@@ -22638,6 +22659,8 @@ snapshots:
   normalize-path@2.1.1:
     dependencies:
       remove-trailing-separator: 1.1.0
+
+  normalize-path@3.0.0: {}
 
   npm-run-path@4.0.1:
     dependencies:
@@ -22985,6 +23008,12 @@ snapshots:
       ansi-styles: 5.2.0
       react-is: 17.0.2
 
+  pretty-format@29.7.0:
+    dependencies:
+      '@jest/schemas': 29.6.3
+      ansi-styles: 5.2.0
+      react-is: 18.3.1
+
   pretty-ms@9.3.1:
     dependencies:
       parse-ms: 4.0.0
@@ -23100,6 +23129,8 @@ snapshots:
   react-is@16.13.1: {}
 
   react-is@17.0.2: {}
+
+  react-is@18.3.1: {}
 
   react-leaflet@5.0.0(leaflet@1.9.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:

@@ -1,0 +1,5 @@
+{
+  "plugin_connection_search_action_search_label": "Datenbank suchen",
+  "plugin_connection_search_settings_disable": "\"{alias:plugin_connection_search_action_search_label}\" deaktivieren",
+  "plugin_connection_search_settings_disable_description": "Suche nach Verbindungen an einer bestimmten Adresse deaktivieren"
+}

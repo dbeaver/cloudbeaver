@@ -23,7 +23,6 @@
   "dependencies": {
     "@cloudbeaver/core-browser": "workspace:*",
     "@cloudbeaver/core-di": "workspace:*",
-    "@cloudbeaver/core-localization": "workspace:*",
     "tslib": "^2"
   },
   "devDependencies": {

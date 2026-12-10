@@ -23,7 +23,6 @@
   },
   "dependencies": {
     "@cloudbeaver/core-di": "workspace:*",
-    "@cloudbeaver/core-localization": "workspace:*",
     "@cloudbeaver/core-settings": "workspace:*",
     "@cloudbeaver/plugin-data-import": "workspace:*",
     "@cloudbeaver/plugin-data-viewer": "workspace:*"

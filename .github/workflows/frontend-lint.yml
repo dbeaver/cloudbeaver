@@ -49,7 +49,8 @@ jobs:
           git diff --relative --name-only --diff-filter=ACMRT -z "origin/$BASE_REF" "$HEAD_SHA" -- packages/ > "$RUNNER_TEMP/lint-files"
           mapfile -d '' -t files < "$RUNNER_TEMP/lint-files"
           if (( ${#files[@]} )); then
-            pnpm lint --no-error-on-unmatched-pattern -- "${files[@]}"
+            # Run Oxlint directly to keep file paths out of pnpm's lifecycle environment.
+            pnpm exec oxlint --no-error-on-unmatched-pattern -- "${files[@]}"
           else
             echo "No files to lint"
           fi
