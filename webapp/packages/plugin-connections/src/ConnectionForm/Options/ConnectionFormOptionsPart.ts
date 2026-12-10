@@ -468,7 +468,7 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
 
     let properties = authModel.properties;
 
-    if (connectionInfo?.authProperties && connectionInfo.authProperties.length > 0) {
+    if (connectionInfo?.authProperties) {
       properties = connectionInfo.authProperties;
     }
 
