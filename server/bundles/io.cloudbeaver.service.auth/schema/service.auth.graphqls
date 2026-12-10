@@ -5,7 +5,8 @@
 enum AuthCredentialEncryption {
     none,
     plain,
-    hash
+    hash,
+    passwordDigest
 }
 
 enum AuthStatus {

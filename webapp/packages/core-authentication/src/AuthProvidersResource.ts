@@ -20,7 +20,7 @@ import { ServerConfigResource } from '@cloudbeaver/core-root';
 import { type AuthProviderConfigurationInfoFragment, type AuthProviderInfoFragment, GraphQLService } from '@cloudbeaver/core-sdk';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 
-import { AUTH_PROVIDER_LOCAL_ID } from './AUTH_PROVIDER_LOCAL_ID.js';
+import { AUTH_PROVIDER_LOCAL_ID, AUTH_PROVIDER_LOCAL_V2_ID } from './AUTH_PROVIDER_LOCAL_ID.js';
 import { AuthConfigurationsResource } from './AuthConfigurationsResource.js';
 
 export type AuthProvider = NonNullable<AuthProviderInfoFragment>;
@@ -30,6 +30,11 @@ export type AuthProviderConfiguration = NonNullable<AuthProviderConfigurationInf
 export class AuthProvidersResource extends CachedMapResource<string, AuthProvider> {
   get configurable(): AuthProvider[] {
     return this.values.filter(provider => provider.configurable);
+  }
+
+  get localProviderId(): string {
+    // Match the server's effective provider for password writes.
+    return this.isEnabled(AUTH_PROVIDER_LOCAL_V2_ID) ? AUTH_PROVIDER_LOCAL_V2_ID : AUTH_PROVIDER_LOCAL_ID;
   }
 
   get enabledConfigurableAuthProviders(): AuthProvider[] {

@@ -8,7 +8,13 @@
 
 import { action, computed, observable } from 'mobx';
 
-import { AUTH_PROVIDER_LOCAL_ID, type AuthProvider, type AuthProvidersResource, sortProvider } from '@cloudbeaver/core-authentication';
+import {
+  AUTH_PROVIDER_LOCAL_ID,
+  type AuthProvider,
+  type AuthProvidersResource,
+  isLocalAuthProvider,
+  sortProvider,
+} from '@cloudbeaver/core-authentication';
 import { useObservableRef } from '@cloudbeaver/core-blocks';
 import type { IServerConfig } from '@cloudbeaver/plugin-administration';
 
@@ -50,12 +56,13 @@ export function useAuthenticationProviderList(
             );
           })
           .sort((a, b) => {
-            if (a.id === AUTH_PROVIDER_LOCAL_ID) {
-              return -1;
+            const priority = Number(isLocalAuthProvider(b.id)) - Number(isLocalAuthProvider(a.id));
+            if (priority !== 0) {
+              return priority;
             }
 
-            if (b.id === AUTH_PROVIDER_LOCAL_ID) {
-              return 1;
+            if (isLocalAuthProvider(a.id)) {
+              return Number(b.id === AUTH_PROVIDER_LOCAL_ID) - Number(a.id === AUTH_PROVIDER_LOCAL_ID);
             }
 
             return sortProvider(a, b);

@@ -10,6 +10,7 @@ import { useEffect } from 'react';
 
 import { AdministrationScreenService } from '@cloudbeaver/core-administration';
 import {
+  AUTH_PROVIDER_LOCAL_V2_ID,
   AuthInfoService,
   type AuthProvider,
   type AuthProviderConfiguration,
@@ -227,6 +228,8 @@ export function useAuthDialogState(accessRequest: boolean, providerId: string | 
           if (provider.federated && configuration) {
             await this.federatedLogin(provider, configuration);
           } else {
+            const password = state.credentials.credentials['password'];
+
             await authInfoService.login(provider.id, {
               configurationId: configuration?.id,
               credentials: {
@@ -234,7 +237,7 @@ export function useAuthDialogState(accessRequest: boolean, providerId: string | 
                 credentials: {
                   ...state.credentials.credentials,
                   user: state.credentials.credentials['user']?.trim(),
-                  password: state.credentials.credentials['password']?.trim(),
+                  password: provider.id === AUTH_PROVIDER_LOCAL_V2_ID ? password : password?.trim(),
                 },
               },
               forceSessionsLogout: state.forceSessionsLogout,

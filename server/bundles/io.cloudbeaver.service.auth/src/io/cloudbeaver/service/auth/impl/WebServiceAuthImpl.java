@@ -21,6 +21,8 @@ import io.cloudbeaver.DBWebExceptionAccessDenied;
 import io.cloudbeaver.WebServiceUtils;
 import io.cloudbeaver.auth.SMSignOutLinkProvider;
 import io.cloudbeaver.auth.provider.local.LocalAuthProvider;
+import io.cloudbeaver.auth.provider.local.LocalAuthProviderConstants;
+import io.cloudbeaver.auth.provider.local.LocalAuthProviderV2;
 import io.cloudbeaver.model.WebAsyncTaskInfo;
 import io.cloudbeaver.model.WebPropertyInfo;
 import io.cloudbeaver.model.app.ServletApplication;
@@ -236,6 +238,14 @@ public class WebServiceAuthImpl implements DBWServiceAuth {
             throw new DBWebException("User must be logged in");
         }
         try {
+            String providerId = LocalAuthProviderConstants.getEnabledLocalProvider(
+                CBApplication.getInstance().getAuthConfiguration());
+            if (providerId == null) {
+                throw new DBException("Local authentication is disabled");
+            }
+            if (LocalAuthProviderConstants.PROVIDER_V2_ID.equals(providerId)) {
+                return LocalAuthProviderV2.changeUserPassword(webSession, oldPassword, newPassword);
+            }
             return LocalAuthProvider.changeUserPassword(webSession, oldPassword, newPassword);
         } catch (DBException e) {
             throw new DBWebException("Error changing user password", e);

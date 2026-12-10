@@ -9,7 +9,7 @@
 import { observer } from 'mobx-react-lite';
 import { useState } from 'react';
 
-import { AUTH_PROVIDER_LOCAL_ID, AuthProvidersResource, isLocalUser, UsersResource } from '@cloudbeaver/core-authentication';
+import { AuthProvidersResource, isLocalUser, UsersResource } from '@cloudbeaver/core-authentication';
 import {
   Container,
   GroupTitle,
@@ -44,7 +44,7 @@ export const UserFormInfoCredentials = observer<Props>(function UserFormInfoCred
 
   const [repeatedPassword, setRepeatedPassword] = useState('');
 
-  let local = authProvidersResource.resource.isEnabled(AUTH_PROVIDER_LOCAL_ID);
+  let local = authProvidersResource.resource.isEnabled(authProvidersResource.resource.localProviderId);
 
   if (!local) {
     local = !editing || (!!userInfo.data && isLocalUser(userInfo.data));

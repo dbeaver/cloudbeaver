@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { AUTH_PROVIDER_LOCAL_ID } from './AUTH_PROVIDER_LOCAL_ID.js';
+import { isLocalAuthProvider } from './AUTH_PROVIDER_LOCAL_ID.js';
 import type { AdminUser } from './UsersResource.js';
 
 export const NEW_USER_SYMBOL = Symbol('new-user');
@@ -13,7 +13,7 @@ export const NEW_USER_SYMBOL = Symbol('new-user');
 export type AdminUserNew = AdminUser & { [NEW_USER_SYMBOL]: boolean; createdAt: number };
 
 export function isLocalUser(user: AdminUser): boolean {
-  return user.origins.some(origin => origin.type === AUTH_PROVIDER_LOCAL_ID);
+  return user.origins.some(origin => isLocalAuthProvider(origin.type));
 }
 
 export function isNewUser(user: AdminUser | AdminUserNew): user is AdminUserNew {

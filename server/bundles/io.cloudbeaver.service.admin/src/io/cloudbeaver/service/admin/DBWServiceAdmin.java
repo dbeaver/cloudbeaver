@@ -162,7 +162,7 @@ public interface DBWServiceAdmin extends DBWService {
     // Server configuration
 
     @WebAction(requirePermissions = DBWConstants.PERMISSION_ADMIN, configurationModeAllowed = true)
-    boolean configureServer(@NotNull WebSession webSession, @NotNull Map<String, Object> params) throws DBWebException;
+    boolean configureServer(@NotNull WebSession webSession, @WebParameterSecure @NotNull Map<String, Object> params) throws DBWebException;
 
     @WebAction(requirePermissions = DBWConstants.PERMISSION_ADMIN, configurationModeAllowed = true)
     boolean setDefaultNavigatorSettings(@NotNull WebSession webSession, @NotNull DBNBrowseSettings settings) throws DBWebException;

@@ -241,10 +241,7 @@ export class UserInfoResource extends CachedDataResource<UserInfo | null, void> 
 
   async updateLocalPassword(oldPassword: string, newPassword: string): Promise<void> {
     await this.performUpdate(undefined, [], async () => {
-      await this.graphQLService.sdk.authChangeLocalPassword({
-        oldPassword: this.authProviderService.hashValue(oldPassword),
-        newPassword: this.authProviderService.hashValue(newPassword),
-      });
+      await this.graphQLService.sdk.authChangeLocalPassword(this.authProviderService.processLocalPasswordChange(oldPassword, newPassword));
     });
   }
 

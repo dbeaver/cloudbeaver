@@ -21,6 +21,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.Strictness;
 import io.cloudbeaver.auth.provider.local.LocalAuthProviderConstants;
 import io.cloudbeaver.model.app.ServletApplication;
+import io.cloudbeaver.model.app.ServletAuthApplication;
 import io.cloudbeaver.model.config.WebDatabaseConfig;
 import io.cloudbeaver.registry.WebAuthProviderDescriptor;
 import io.cloudbeaver.registry.WebAuthProviderRegistry;
@@ -96,7 +97,7 @@ public class CBDatabase extends InternalDB<WebDatabaseConfig> {
     private static final String V1_DB_NAME = "cb.h2.dat";
     private static final String V2_DB_NAME = "cb.h2v2.dat";
 
-    private final ServletApplication application;
+    private final ServletAuthApplication application;
     private CBDatabaseInitialData initialData;
 
     private transient volatile Connection exclusiveConnection;
@@ -104,12 +105,12 @@ public class CBDatabase extends InternalDB<WebDatabaseConfig> {
     private String instanceId;
     private SMAdminController adminSecurityController;
 
-    public CBDatabase(@NotNull ServletApplication application, @NotNull WebDatabaseConfig databaseConfiguration) {
+    public CBDatabase(@NotNull ServletAuthApplication application, @NotNull WebDatabaseConfig databaseConfiguration) {
         this(application, databaseConfiguration, Collections.emptyList());
     }
 
     public CBDatabase(
-        @NotNull ServletApplication application,
+        @NotNull ServletAuthApplication application,
         @NotNull WebDatabaseConfig databaseConfiguration,
         @NotNull List<SQLSchemaConfig> sqlSchemaConfigList
     ) {
@@ -273,7 +274,7 @@ public class CBDatabase extends InternalDB<WebDatabaseConfig> {
 
         // Associate all auth credentials with admin user
         for (SMAuthConfiguration ai : authInfoList) {
-            if (!ai.getAuthProvider().equals(LocalAuthProviderConstants.PROVIDER_ID)) {
+            if (!LocalAuthProviderConstants.isLocalProvider(ai.getAuthProvider())) {
                 Map<String, Object> userCredentials = ai.getUserCredentials();
                 if (!CommonUtils.isEmpty(userCredentials)) {
                     adminSecurityController.setUserCredentials(adminName, ai.getAuthProvider(), userCredentials);
@@ -315,16 +316,18 @@ public class CBDatabase extends InternalDB<WebDatabaseConfig> {
                 adminUser.getAuthRole());
         }
 
-        if (!CommonUtils.isEmpty(adminPassword)) {
-            // This is how client password will be transmitted from client
-            String clientPassword = SecurityUtils.makeDigest(adminPassword);
-
+        String localProvider = getBootstrapLocalProvider();
+        if (localProvider != null && !CommonUtils.isEmpty(adminPassword)) {
+            // Easy Config and automatic setup supply the original password.
+            String clientPassword = LocalAuthProviderConstants.PROVIDER_V2_ID.equals(localProvider)
+                ? SecurityUtils.sha256Hex(adminPassword).toLowerCase(Locale.ROOT)
+                : SecurityUtils.makeDigest(adminPassword);
             Map<String, Object> credentials = new LinkedHashMap<>();
             credentials.put(LocalAuthProviderConstants.CRED_USER, adminUser.getUserId());
             credentials.put(LocalAuthProviderConstants.CRED_PASSWORD, clientPassword);
 
             WebAuthProviderDescriptor authProvider = WebAuthProviderRegistry.getInstance()
-                .getAuthProvider(LocalAuthProviderConstants.PROVIDER_ID);
+                .getAuthProvider(localProvider);
             if (authProvider != null) {
                 adminSecurityController.setUserCredentials(adminUser.getUserId(), authProvider.getId(), credentials);
             }
@@ -333,6 +336,11 @@ public class CBDatabase extends InternalDB<WebDatabaseConfig> {
         grantAdminPermissionsToUser(adminUser.getUserId());
 
         return adminUser;
+    }
+
+    @Nullable
+    private String getBootstrapLocalProvider() {
+        return LocalAuthProviderConstants.getEnabledLocalProvider(application.getAuthConfiguration());
     }
 
     private void grantAdminPermissionsToUser(String userId) throws DBException {

@@ -160,6 +160,7 @@ public abstract class CBServerConfigurationController<T extends CBServerConfig>
         );
         // App config
         Map<String, Object> appConfig = JSONUtils.getObject(configProps, "app");
+        CBAppConfig.validateLocalAuthProviders(JSONUtils.getStringList(appConfig, "enabledAuthProviders"));
         preValidateAppConfiguration(appConfig);
         gson.fromJson(gson.toJson(appConfig), CBAppConfig.class);
         readProductConfiguration(serverConfig, gson);
@@ -667,7 +668,7 @@ public abstract class CBServerConfigurationController<T extends CBServerConfig>
 
     @Override
     public void validateFinalServerConfiguration() throws DBException {
-
+        appConfiguration.validateLocalAuthProviders();
     }
 
     public String getLocalHostAddress() {

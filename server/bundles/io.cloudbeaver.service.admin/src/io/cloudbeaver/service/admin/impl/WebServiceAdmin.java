@@ -18,8 +18,9 @@ package io.cloudbeaver.service.admin.impl;
 
 import io.cloudbeaver.*;
 import io.cloudbeaver.auth.SMAuthProviderConfigurationValidator;
-import io.cloudbeaver.auth.provider.local.LocalAuthProvider;
+import io.cloudbeaver.auth.provider.local.LocalAuthProviderConstants;
 import io.cloudbeaver.model.WebPropertyInfo;
+import io.cloudbeaver.model.config.CBAppConfig;
 import io.cloudbeaver.model.session.WebAuthInfo;
 import io.cloudbeaver.model.session.WebSession;
 import io.cloudbeaver.model.user.WebUser;
@@ -442,12 +443,16 @@ public class WebServiceAdmin implements DBWServiceAdmin {
         if (authProvider == null) {
             throw new DBWebException("Invalid auth provider '" + providerId + "'");
         }
+        if (LocalAuthProviderConstants.isLocalProvider(providerId)
+            && !CBApplication.getInstance().getAuthConfiguration().isAuthProviderEnabled(providerId)) {
+            throw new DBWebException("The selected local authentication provider is disabled");
+        }
         webSession.addInfoMessage("Set credentials for user - " + userID);
 
         // Check userId credential.
         // FIXME: It is actually a hack. All crdentials must be passed from client
-        if (LocalAuthProvider.PROVIDER_ID.equals(providerId)) {
-            credentials.put(LocalAuthProvider.CRED_USER, userID);
+        if (LocalAuthProviderConstants.isLocalProvider(providerId)) {
+            credentials.put(LocalAuthProviderConstants.CRED_USER, userID);
         }
         try {
             webSession.getAdminSecurityController().setUserCredentials(userID, authProvider.getId(), credentials);
@@ -680,6 +685,7 @@ public class WebServiceAdmin implements DBWServiceAdmin {
             CBServerConfigurationMapper<?, ?> mapper = CBApplication.getInstance()
                 .getServerConfigurationController().createServerConfigurationInputMapper();
             CBServerConfigurations configurations = mapper.loadServerConfigurationsFromParams(params);
+            configurations.appConfig().validateLocalAuthProviders();
             String adminName = configurations.adminName();
             String adminPassword = configurations.adminPassword();
             if (CommonUtils.isEmpty(adminName)) {
@@ -714,21 +720,28 @@ public class WebServiceAdmin implements DBWServiceAdmin {
                 }
             }
 
-            boolean configurationMode = CBApplication.getInstance().isConfigurationMode();
-
-            Map<String, Object> productConfiguration = JSONUtils.getObject(params, CBConstants.PARAM_PRODUCT_CONFIGURATION);
-            if (!productConfiguration.isEmpty()) {
-                CBApplication.getInstance().getServerConfigurationController().saveProductConfiguration(productConfiguration);
+            CBApplication application = CBApplication.getInstance();
+            boolean configurationMode;
+            synchronized (application) {
+                configurationMode = application.isConfigurationMode();
+                if (configurationMode) {
+                    validateLocalProviderBootstrap(application, webSession, configurations.appConfig(), adminPassword);
+                } else {
+                    validateLocalProviderChange(application, webSession, configurations.appConfig());
+                }
+                Map<String, Object> productConfiguration = JSONUtils.getObject(params, CBConstants.PARAM_PRODUCT_CONFIGURATION);
+                if (!productConfiguration.isEmpty()) {
+                    application.getServerConfigurationController().saveProductConfiguration(productConfiguration);
+                }
+                application.finishConfiguration(
+                    adminName,
+                    adminPassword,
+                    authInfos,
+                    configurations.serverConfig(),
+                    configurations.appConfig(),
+                    webSession
+                );
             }
-
-            CBApplication.getInstance().finishConfiguration(
-                adminName,
-                adminPassword,
-                authInfos,
-                configurations.serverConfig(),
-                configurations.appConfig(),
-                webSession
-            );
 
             // Refresh active session
             if (configurationMode) {
@@ -744,6 +757,66 @@ public class WebServiceAdmin implements DBWServiceAdmin {
             throw new DBWebException("Error configuring server", e);
         }
         return true;
+    }
+
+    private static void validateLocalProviderBootstrap(
+        @NotNull CBApplication application,
+        @NotNull WebSession webSession,
+        @NotNull CBAppConfig target,
+        @Nullable String adminPassword
+    ) throws DBException {
+        String localProvider = LocalAuthProviderConstants.getEnabledLocalProvider(application.getAuthConfiguration());
+        if (!Objects.equals(localProvider, LocalAuthProviderConstants.getEnabledLocalProvider(target))) {
+            throw new DBException("Easy Config uses the local authentication provider selected in the server configuration");
+        }
+        if (LocalAuthProviderConstants.PROVIDER_V2_ID.equals(localProvider) && CommonUtils.isEmpty(adminPassword)) {
+            throw new DBException("Easy Config requires a Local v2 administrator password");
+        }
+        if (localProvider == null && !hasExternalSignIn(webSession, target)) {
+            throw new DBException("Sign in through SSO before completing Easy Config without local authentication");
+        }
+    }
+
+    private static void validateLocalProviderChange(
+        @NotNull CBApplication application,
+        @NotNull WebSession webSession,
+        @NotNull CBAppConfig target
+    ) throws DBException {
+        String previousProvider = LocalAuthProviderConstants.getEnabledLocalProvider(application.getAuthConfiguration());
+        String targetProvider = LocalAuthProviderConstants.getEnabledLocalProvider(target);
+        if (Objects.equals(previousProvider, targetProvider)) {
+            return;
+        }
+        if (webSession.getUser() == null) {
+            throw new DBException("An authenticated administrator is required to change local authentication");
+        }
+        if (targetProvider != null) {
+            var credentials = webSession.getSecurityController().getCurrentUserCredentials(targetProvider);
+            if (credentials != null && !CommonUtils.isEmpty(CommonUtils.toString(
+                credentials.get(LocalAuthProviderConstants.CRED_PASSWORD), null))) {
+                return;
+            }
+        }
+        if (!hasExternalSignIn(webSession, target)) {
+            throw new DBException("Changing local authentication would leave no verified administrator sign-in method");
+        }
+    }
+
+    private static boolean hasExternalSignIn(@NotNull WebSession webSession, @NotNull CBAppConfig target) {
+        for (WebAuthInfo authInfo : webSession.getAllAuthInfo()) {
+            var descriptor = authInfo.getAuthProviderDescriptor();
+            if ((descriptor.isFederated() || descriptor.isTrusted()) && target.isAuthProviderEnabled(descriptor.getId())) {
+                String configId = authInfo.getAuthConfiguration();
+                if (configId == null) {
+                    return true;
+                }
+                var config = target.getAuthProviderConfiguration(configId);
+                if (config != null && !config.isDisabled() && descriptor.getId().equals(config.getProvider())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @Override

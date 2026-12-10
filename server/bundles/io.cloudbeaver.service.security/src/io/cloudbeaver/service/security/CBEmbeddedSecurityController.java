@@ -23,6 +23,7 @@ import com.google.gson.ToNumberPolicy;
 import com.google.gson.reflect.TypeToken;
 import io.cloudbeaver.DBWConstants;
 import io.cloudbeaver.auth.*;
+import io.cloudbeaver.auth.provider.local.LocalAuthProviderConstants;
 import io.cloudbeaver.model.app.ServletAuthApplication;
 import io.cloudbeaver.model.app.ServletAuthConfiguration;
 import io.cloudbeaver.model.config.SMControllerConfiguration;
@@ -1534,6 +1535,10 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         @NotNull String authProviderId,
         @NotNull Map<String, Object> credentials
     ) throws DBException, SQLException {
+        if (LocalAuthProviderConstants.PROVIDER_ID.equals(authProviderId)
+            && !application.getAuthConfiguration().isAuthProviderEnabled(authProviderId)) {
+            throw new DBException("Legacy local authentication is disabled");
+        }
         WebAuthProviderDescriptor authProvider = getAuthProvider(authProviderId);
         var existUserByCredentials = findUserByCredentials(dbCon, authProvider, credentials, false);
         if (existUserByCredentials != null && !existUserByCredentials.equals(userId)) {
@@ -1554,6 +1559,10 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                     return null;
                 }
                 String encodedValue = CommonUtils.toString(cred.getValue());
+                if (LocalAuthProviderConstants.PROVIDER_V2_ID.equals(authProviderId)
+                    && LocalAuthProviderConstants.CRED_USER.equals(propertyName)) {
+                    encodedValue = encodedValue.toLowerCase(Locale.ROOT);
+                }
                 encodedValue = property.getEncryption().encrypt(finalUserId, encodedValue);
                 return new String[]{propertyName, encodedValue};
             }).toList();
@@ -1645,13 +1654,16 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                 if (authParameters.get(propId) == null) {
                     throw new DBCException("Authentication parameter '" + prop.getId() + "' is missing");
                 }
-                if (prop.getEncryption() == AuthPropertyEncryption.hash) {
+                if (prop.getEncryption() == AuthPropertyEncryption.hash || prop.getEncryption() == AuthPropertyEncryption.passwordDigest) {
                     throw new DBCException("Hash encryption can't be used in identifying credentials");
                 }
                 String paramValue = CommonUtils.toString(authParameters.get(propId));
                 identCredentials.put(
                     propId,
-                    isCaseInsensitive ? paramValue.toLowerCase() : paramValue
+                    isCaseInsensitive
+                        ? (LocalAuthProviderConstants.PROVIDER_V2_ID.equals(authProvider.getId())
+                            ? paramValue.toLowerCase(Locale.ROOT) : paramValue.toLowerCase())
+                        : paramValue
                 );
             }
         }

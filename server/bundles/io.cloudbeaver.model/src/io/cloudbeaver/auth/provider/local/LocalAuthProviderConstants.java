@@ -17,10 +17,27 @@
 
 package io.cloudbeaver.auth.provider.local;
 
+import io.cloudbeaver.model.app.ServletAuthConfiguration;
+import org.jkiss.code.NotNull;
+import org.jkiss.code.Nullable;
+
 //TODO remove after CBDatabase refactoring
 public class LocalAuthProviderConstants {
     public static final String PROVIDER_ID = "local";
+    public static final String PROVIDER_V2_ID = "local-v2";
     public static final String CRED_USER = "user";
     public static final String CRED_DISPLAY_NAME = "displayName";
     public static final String CRED_PASSWORD = "password";
+
+    public static boolean isLocalProvider(@Nullable String providerId) {
+        return PROVIDER_ID.equals(providerId) || PROVIDER_V2_ID.equals(providerId);
+    }
+
+    @Nullable
+    public static String getEnabledLocalProvider(@NotNull ServletAuthConfiguration configuration) {
+        if (configuration.isAuthProviderEnabled(PROVIDER_V2_ID)) {
+            return PROVIDER_V2_ID;
+        }
+        return configuration.isAuthProviderEnabled(PROVIDER_ID) ? PROVIDER_ID : null;
+    }
 }

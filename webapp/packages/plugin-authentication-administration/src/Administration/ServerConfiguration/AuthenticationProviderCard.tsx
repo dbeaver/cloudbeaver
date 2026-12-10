@@ -9,19 +9,21 @@
 import { observer } from 'mobx-react-lite';
 import { useId, type ReactNode } from 'react';
 
-import { AUTH_PROVIDER_LOCAL_ID, type AuthProvider } from '@cloudbeaver/core-authentication';
+import { type AuthProvider, isLocalAuthProvider } from '@cloudbeaver/core-authentication';
 import { IconOrImage, Switch, useTranslate } from '@cloudbeaver/core-blocks';
 import type { IServerConfig } from '@cloudbeaver/plugin-administration';
 
 import { AuthenticationOptionCard } from './AuthenticationOptionCard.js';
+import { LocalAuthenticationProviderSwitch } from './LocalAuthenticationProviderSwitch.js';
 
 interface Props {
   provider: AuthProvider;
   serverConfig: IServerConfig;
+  readOnly?: boolean;
   actionsSlot?: ReactNode;
 }
 
-export const AuthenticationProviderCard = observer<Props>(function AuthenticationProviderCard({ provider, serverConfig, actionsSlot }) {
+export const AuthenticationProviderCard = observer<Props>(function AuthenticationProviderCard({ provider, serverConfig, readOnly, actionsSlot }) {
   const translate = useTranslate();
   const id = useId();
 
@@ -29,19 +31,23 @@ export const AuthenticationProviderCard = observer<Props>(function Authenticatio
   const descriptionId = `${id}-description`;
 
   const missingFeatures = provider.requiredFeatures.filter(feature => !serverConfig.enabledFeatures?.includes(feature));
-  const disabled = missingFeatures.length > 0;
+  const disabled = !!readOnly || missingFeatures.length > 0;
 
-  const tooltip = disabled
-    ? translate('authentication_administration_providers_required_features', undefined, {
-        serverConfiguration: translate('administration_configuration_wizard_configuration'),
-        featuresTab: translate('administration_configuration_wizard_configuration_plugins'),
-        features: missingFeatures.join(', '),
-      })
-    : undefined;
+  const tooltip =
+    missingFeatures.length > 0
+      ? translate('authentication_administration_providers_required_features', undefined, {
+          serverConfiguration: translate('administration_configuration_wizard_configuration'),
+          featuresTab: translate('administration_configuration_wizard_configuration_plugins'),
+          features: missingFeatures.join(', '),
+        })
+      : undefined;
 
   if (serverConfig.enabledAuthProviders == null) {
     return null;
   }
+
+  const builtIn = isLocalAuthProvider(provider.id);
+  const describedBy = provider.description ? descriptionId : undefined;
 
   return (
     <AuthenticationOptionCard
@@ -51,19 +57,29 @@ export const AuthenticationProviderCard = observer<Props>(function Authenticatio
       disabled={disabled}
       title={tooltip}
       iconSlot={<IconOrImage icon={provider.icon ?? '/icons/user.svg'} width={24} />}
-      typeSlot={provider.id === AUTH_PROVIDER_LOCAL_ID ? translate('authentication_administration_providers_built_in') : provider.id}
+      typeSlot={builtIn ? translate('authentication_administration_providers_built_in') : provider.id}
       controlSlot={
-        <Switch
-          id={id}
-          aria-labelledby={labelId}
-          aria-describedby={provider.description ? descriptionId : undefined}
-          value={provider.id}
-          name="enabledAuthProviders"
-          state={serverConfig}
-          disabled={disabled}
-          small
-          autoHide
-        />
+        builtIn ? (
+          <LocalAuthenticationProviderSwitch
+            providerId={provider.id}
+            controlId={id}
+            serverConfig={serverConfig}
+            describedBy={describedBy}
+            disabled={disabled}
+          />
+        ) : (
+          <Switch
+            id={id}
+            aria-labelledby={labelId}
+            aria-describedby={describedBy}
+            value={provider.id}
+            name="enabledAuthProviders"
+            state={serverConfig}
+            disabled={disabled}
+            small
+            autoHide
+          />
+        )
       }
       actionsSlot={actionsSlot}
     />
