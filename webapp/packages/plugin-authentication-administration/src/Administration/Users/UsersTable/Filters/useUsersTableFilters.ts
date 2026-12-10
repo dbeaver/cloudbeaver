@@ -7,7 +7,6 @@
  */
 import { action, observable } from 'mobx';
 
-import type { AdminUser } from '@cloudbeaver/core-authentication';
 import { useObservableRef } from '@cloudbeaver/core-blocks';
 import type { TLocalizationToken } from '@cloudbeaver/core-localization';
 
@@ -42,29 +41,19 @@ export interface IUserFilters {
   role: string;
   status: EnabledStatusType;
   isSearching: boolean;
-  filterUsers: (users: AdminUser[]) => AdminUser[];
   setSearch: (value: string) => void;
   setRole: (role: string) => void;
   setStatus: (status: EnabledStatusType) => void;
 }
 
 export function useUsersTableFilters(): IUserFilters {
-  const filters: IUserFilters = useObservableRef(
+  return useObservableRef<IUserFilters>(
     () => ({
       search: '',
       role: DEFAULT_USER_ROLE,
       status: DEFAULT_USER_STATUS,
       get isSearching() {
         return this.search.trim() !== '';
-      },
-      filterUsers(users: AdminUser[]) {
-        return users.filter(user => {
-          const matchSearch = user.userId.toLowerCase().includes(this.search.trim().toLowerCase());
-          const matchStatus = String(user.enabled) === this.status || this.status === DEFAULT_USER_STATUS;
-          const matchRole = this.role === DEFAULT_USER_ROLE || this.role === user.authRole;
-
-          return matchSearch && matchStatus && matchRole;
-        });
       },
       setSearch(value: string) {
         this.search = value;
@@ -86,6 +75,4 @@ export function useUsersTableFilters(): IUserFilters {
     },
     false,
   );
-
-  return filters;
 }

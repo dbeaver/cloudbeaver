@@ -8,6 +8,7 @@
 
 import { Bootstrap, ModuleRegistry, proxy, Dependency } from '@cloudbeaver/core-di';
 import { UsersResource } from './UsersResource.js';
+import { UsersQueries } from './UsersQueries.js';
 import { UsersGrantedTeamsResource } from './UsersGrantedTeamsResource.js';
 import { UsersOriginDetailsResource } from './UsersOriginDetailsResource.js';
 import { UsersMetaParametersResource } from './UsersMetaParametersResource.js';
@@ -60,6 +61,7 @@ export default ModuleRegistry.add({
       .addSingleton(Dependency, proxy(AuthConfigurationParametersResource))
       .addSingleton(AppAuthService)
       .addSingleton(UsersResource)
+      .addSingleton(UsersQueries)
       .addSingleton(UsersGrantedTeamsResource)
       .addSingleton(UsersOriginDetailsResource)
       .addSingleton(UsersMetaParametersResource)
