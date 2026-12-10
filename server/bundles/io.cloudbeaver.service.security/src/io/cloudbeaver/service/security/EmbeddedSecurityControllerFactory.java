@@ -17,7 +17,6 @@
 package io.cloudbeaver.service.security;
 
 import io.cloudbeaver.auth.NoAuthCredentialsProvider;
-import io.cloudbeaver.model.app.ServletApplication;
 import io.cloudbeaver.model.app.ServletAuthApplication;
 import io.cloudbeaver.model.config.SMControllerConfiguration;
 import io.cloudbeaver.model.config.WebDatabaseConfig;
@@ -105,7 +104,8 @@ public class EmbeddedSecurityControllerFactory<T extends ServletAuthApplication>
         return new CBEmbeddedSecurityController<T>(application, database, credentialsProvider, smConfig);
     }
 
-    protected CBDatabase makeDatabase(ServletApplication application, WebDatabaseConfig databaseConfig) {
+    @NotNull
+    protected CBDatabase makeDatabase(@NotNull ServletAuthApplication application, @NotNull WebDatabaseConfig databaseConfig) {
         return new CBDatabase(application, databaseConfig);
     }
 }

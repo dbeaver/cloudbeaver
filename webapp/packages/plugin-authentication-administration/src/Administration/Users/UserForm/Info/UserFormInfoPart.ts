@@ -7,8 +7,19 @@
  */
 import { observable, toJS } from 'mobx';
 
-import type { AdminUser, AuthRolesResource, UserMetaParameter, UsersMetaParametersResource, UsersResource } from '@cloudbeaver/core-authentication';
+import {
+  type AdminUser,
+  type AuthProvider,
+  type AuthProvidersResource,
+  type AuthRolesResource,
+  AUTH_PROVIDER_LOCAL_ID,
+  isLocalAuthProvider,
+  type UserMetaParameter,
+  type UsersMetaParametersResource,
+  type UsersResource,
+} from '@cloudbeaver/core-authentication';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
+import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import type { ServerConfigResource } from '@cloudbeaver/core-root';
 import { FormMode, FormPart, formValidationContext, type IFormState } from '@cloudbeaver/core-ui';
 import { isArraysEqual, isObjectsEqual, isValuesEqual } from '@cloudbeaver/core-utils';
@@ -26,6 +37,7 @@ export class UserFormInfoPart extends FormPart<IUserFormInfoState, IUserFormStat
     formState: IFormState<IUserFormState>,
     private readonly usersResource: UsersResource,
     private readonly usersMetaParametersResource: UsersMetaParametersResource,
+    private readonly authProvidersResource: AuthProvidersResource,
   ) {
     super(
       formState,
@@ -33,6 +45,7 @@ export class UserFormInfoPart extends FormPart<IUserFormInfoState, IUserFormStat
         userId: formState.state.userId || '',
         enabled: DEFAULT_ENABLED,
         password: '',
+        passwordProviderId: '',
         metaParameters: {},
         teams: [],
         authRole: '',
@@ -44,27 +57,37 @@ export class UserFormInfoPart extends FormPart<IUserFormInfoState, IUserFormStat
   }
 
   override isOutdated(): boolean {
-    if (this.formState.mode === FormMode.Edit && this.initialState.userId) {
-      return this.usersResource.isOutdated(this.initialState.userId) || this.usersMetaParametersResource.isOutdated(this.initialState.userId);
-    }
-
-    return this.serverConfigResource.isOutdated() || this.authRolesResource.isOutdated();
+    const userId = this.initialState.userId;
+    return (
+      super.isOutdated() ||
+      this.serverConfigResource.isOutdated() ||
+      this.authRolesResource.isOutdated() ||
+      this.authProvidersResource.isOutdated(CachedMapAllKey) ||
+      (this.formState.mode === FormMode.Edit &&
+        !!userId &&
+        (this.usersResource.isOutdated(userId) || this.usersMetaParametersResource.isOutdated(userId)))
+    );
   }
 
   override isLoaded(): boolean {
-    if (
-      this.formState.mode === FormMode.Edit &&
-      this.initialState.userId &&
-      !this.usersResource.isLoaded(this.initialState.userId) &&
-      !this.usersMetaParametersResource.isLoaded(this.initialState.userId)
-    ) {
-      return false;
-    }
-
-    return this.loaded;
+    const userId = this.initialState.userId;
+    return (
+      super.isLoaded() &&
+      this.serverConfigResource.isLoaded() &&
+      this.authRolesResource.isLoaded() &&
+      this.authProvidersResource.isLoaded(CachedMapAllKey) &&
+      (this.formState.mode !== FormMode.Edit || !userId || (this.usersResource.isLoaded(userId) && this.usersMetaParametersResource.isLoaded(userId)))
+    );
   }
 
-  async disableUser() {
+  get passwordProviderSelection(): { providers: AuthProvider[]; selected: AuthProvider | undefined } {
+    const providers = this.authProvidersResource.getEnabledProviders().filter(provider => isLocalAuthProvider(provider.id));
+    const selected = providers.length === 1 ? providers[0] : providers.find(provider => provider.id === this.state.passwordProviderId);
+
+    return { providers, selected };
+  }
+
+  async disableUser(): Promise<void> {
     await this.usersResource.enableUser(this.state.userId, false, true);
     this.state.enabled = false;
     this.initialState.enabled = false;
@@ -81,12 +104,20 @@ export class UserFormInfoPart extends FormPart<IUserFormInfoState, IUserFormStat
       !isValuesEqual(this.state.password, this.initialState.password, null) ||
       !isObjectsEqual(this.state.metaParameters, this.initialState.metaParameters) ||
       !isArraysEqual(this.state.teams, this.initialState.teams) ||
-      !isValuesEqual(this.state.authRole, this.initialState.authRole, '')
+      this.isAuthRoleChanged()
     );
   }
 
   protected override async saveChanges(): Promise<void> {
-    if (this.formState.mode === FormMode.Create) {
+    const creating = this.formState.mode === FormMode.Create;
+    const providerId = this.passwordProviderSelection.selected?.id;
+    const password = getTransformedPassword(this.state.password, providerId);
+
+    if (password && !providerId) {
+      throw new Error('A password provider must be selected before writing credentials');
+    }
+
+    if (creating) {
       const user = await this.usersResource.create({
         userId: this.state.userId,
         authRole: getTransformedAuthRole(this.state.authRole),
@@ -102,37 +133,54 @@ export class UserFormInfoPart extends FormPart<IUserFormInfoState, IUserFormStat
     // load actual data of user to prevent conflicts
     await this.usersResource.refresh(this.state.userId);
 
-    await this.updateCredentials();
-    await this.updateTeams();
-    await this.updateAuthRole(); // we must update role before enabling user to prevent situation when user current role will reach the limit
+    if (password && providerId) {
+      await this.usersResource.updateCredentials(this.state.userId, { profile: '0', credentials: { password } }, providerId);
+    }
 
-    if (this.formState.mode === FormMode.Edit) {
+    if (creating || !isArraysEqual(this.state.teams, this.initialState.teams)) {
+      await this.updateTeams();
+    }
+
+    if (creating || this.isAuthRoleChanged()) {
+      // Update the role before enabling the user so their current role does not reach its limit.
+      await this.updateAuthRole();
+    }
+
+    if (creating || this.state.enabled !== this.initialState.enabled) {
       await this.updateStatus();
     }
 
-    await this.updateMetaParameters();
+    if (creating || !isObjectsEqual(this.state.metaParameters, this.initialState.metaParameters)) {
+      await this.updateMetaParameters();
+    }
 
     this.usersResource.markOutdated(this.state.userId);
   }
 
-  protected override validate(data: IFormState<IUserFormState>, contexts: IExecutionContextProvider<IFormState<IUserFormState>>) {
+  protected override validate(data: IFormState<IUserFormState>, contexts: IExecutionContextProvider<IFormState<IUserFormState>>): void {
     if (!this.loaded) {
       return;
     }
 
     const validation = contexts.getContext(formValidationContext);
+    const { providers, selected } = this.passwordProviderSelection;
+    const password = getTransformedPassword(this.state.password, selected?.id);
 
     if (data.mode === FormMode.Create) {
       if (!this.state.userId) {
         validation.error('authentication_user_login_not_set');
       }
 
-      if (!this.state.password) {
+      if (providers.length > 0 && !password) {
         validation.error('authentication_user_password_not_set');
       }
     }
 
-    if (this.authRolesResource.data.length > 0) {
+    if (this.state.password && !selected) {
+      validation.error('authentication_administration_password_provider_required');
+    }
+
+    if (this.authRolesResource.data.length > 0 && (data.mode === FormMode.Create || this.isAuthRoleChanged())) {
       const authRole = getTransformedAuthRole(this.state.authRole);
 
       if (!authRole || !this.authRolesResource.data.includes(authRole)) {
@@ -141,15 +189,8 @@ export class UserFormInfoPart extends FormPart<IUserFormInfoState, IUserFormStat
     }
   }
 
-  private async updateCredentials() {
-    const password = this.state.password;
-
-    if (password) {
-      await this.usersResource.updateCredentials(this.state.userId, {
-        profile: '0',
-        credentials: { password },
-      });
-    }
+  private isAuthRoleChanged(): boolean {
+    return !isValuesEqual(this.state.authRole, this.initialState.authRole, '');
   }
 
   private async updateAuthRole() {
@@ -212,10 +253,14 @@ export class UserFormInfoPart extends FormPart<IUserFormInfoState, IUserFormStat
     await this.usersMetaParametersResource.setMetaParameters(this.state.userId, metaParameters);
   }
 
-  protected override async loader() {
+  protected override async loader(): Promise<void> {
     let user: AdminUser | null = null;
     let metaParameters: UserMetaParameter | object = {};
-    const [serverConfig] = await Promise.all([this.serverConfigResource.load(), this.authRolesResource.load()]);
+    const [serverConfig] = await Promise.all([
+      this.serverConfigResource.load(),
+      this.authRolesResource.load(),
+      this.authProvidersResource.load(CachedMapAllKey),
+    ]);
 
     if (this.formState.mode === FormMode.Edit && this.initialState.userId) {
       [user, metaParameters] = await Promise.all([
@@ -230,6 +275,7 @@ export class UserFormInfoPart extends FormPart<IUserFormInfoState, IUserFormStat
       metaParameters: observable(metaParameters),
       teams: observable(user?.grantedTeams || [serverConfig?.defaultUserTeam].filter(isDefined)),
       password: '',
+      passwordProviderId: '',
 
       authRole: user?.authRole ?? serverConfig?.defaultAuthRole ?? '',
     });
@@ -238,4 +284,8 @@ export class UserFormInfoPart extends FormPart<IUserFormInfoState, IUserFormStat
 
 function getTransformedAuthRole(authRole: string): string {
   return authRole.trim();
+}
+
+function getTransformedPassword(password: string, providerId?: string): string {
+  return providerId === AUTH_PROVIDER_LOCAL_ID ? password.trim() : password;
 }

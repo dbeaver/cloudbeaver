@@ -7,7 +7,14 @@
  */
 
 import { AdministrationScreenService } from '@cloudbeaver/core-administration';
-import { ADMIN_USERNAME_MIN_LENGTH, AUTH_PROVIDER_LOCAL_ID, AuthProvidersResource, PasswordPolicyService } from '@cloudbeaver/core-authentication';
+import {
+  ADMIN_USERNAME_MIN_LENGTH,
+  AUTH_PROVIDER_LOCAL_ID,
+  AUTH_PROVIDER_LOCAL_V2_ID,
+  AuthProvidersResource,
+  isLocalAuthProvider,
+  PasswordPolicyService,
+} from '@cloudbeaver/core-authentication';
 import { ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import {
@@ -91,19 +98,15 @@ export class ServerConfigurationFormPart extends FormPart<IServerConfigurationFo
       );
     }
 
-    if (this.administrationScreenService.isConfigurationMode) {
-      await this.authProvidersResource.load(CachedMapAllKey);
+    if (this.administrationScreenService.isConfigurationMode && this.state.serverConfig.enabledAuthProviders?.some(isLocalAuthProvider)) {
+      await this.passwordPolicyResource.load();
 
-      if (this.authProvidersResource.has(AUTH_PROVIDER_LOCAL_ID)) {
-        await this.passwordPolicyResource.load();
+      const isNameValid = this.state.serverConfig.adminName && this.state.serverConfig.adminName.length >= ADMIN_USERNAME_MIN_LENGTH;
+      const isPasswordValid = this.passwordPolicyService.validatePassword(this.state.serverConfig.adminPassword ?? '');
+      const isPasswordRepeated = isValuesEqual(this.state.serverConfig.adminPassword, this.state.serverConfig.adminPasswordRepeat, null);
 
-        const isNameValid = this.state.serverConfig.adminName && this.state.serverConfig.adminName.length >= ADMIN_USERNAME_MIN_LENGTH;
-        const isPasswordValid = this.passwordPolicyService.validatePassword(this.state.serverConfig.adminPassword ?? '');
-        const isPasswordRepeated = isValuesEqual(this.state.serverConfig.adminPassword, this.state.serverConfig.adminPasswordRepeat, null);
-
-        if (!isNameValid || !isPasswordValid.isValid || !isPasswordRepeated) {
-          ExecutorInterrupter.interrupt(contexts);
-        }
+      if (!isNameValid || !isPasswordValid.isValid || !isPasswordRepeated) {
+        ExecutorInterrupter.interrupt(contexts);
       }
     }
   }
@@ -124,10 +127,15 @@ export class ServerConfigurationFormPart extends FormPart<IServerConfigurationFo
       await this.defaultNavigatorSettingsResource.save(this.state.navigatorConfig);
     }
 
-    // Exclude adminPasswordRepeat from server payload as it's only for client-side validation
-    const { adminPasswordRepeat, ...serverConfigToSave } = this.state.serverConfig;
+    const { adminName, adminPassword, adminPasswordRepeat, ...serverConfigToSave } = this.state.serverConfig;
+    const credentials =
+      this.administrationScreenService.isConfigurationMode && serverConfigToSave.enabledAuthProviders?.some(isLocalAuthProvider)
+        ? { adminName, adminPassword }
+        : undefined;
+
     await this.serverConfigResource.save({
       ...serverConfigToSave,
+      ...credentials,
       productConfiguration,
       supportedHosts: Array.from(
         new Set(
@@ -153,7 +161,7 @@ export class ServerConfigurationFormPart extends FormPart<IServerConfigurationFo
     if (this.administrationScreenService.isConfigurationMode) {
       await this.authProvidersResource.load(CachedMapAllKey);
 
-      if (this.authProvidersResource.has(AUTH_PROVIDER_LOCAL_ID)) {
+      if (this.authProvidersResource.has(AUTH_PROVIDER_LOCAL_ID) || this.authProvidersResource.has(AUTH_PROVIDER_LOCAL_V2_ID)) {
         adminName = 'cbadmin';
         adminPassword = '';
       }

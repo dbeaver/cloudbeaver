@@ -1,6 +1,6 @@
 /*
  * DBeaver - Universal Database Manager
- * Copyright (C) 2010-2024 DBeaver Corp and others
+ * Copyright (C) 2010-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -71,7 +71,6 @@ public class CBAppConfig extends BaseWebAppConfiguration implements ServletAuthC
     private String[] enabledAuthProviders;
 
     public CBAppConfig() {
-        this.defaultAuthProvider = LocalAuthProviderConstants.PROVIDER_ID;
         this.enabledAuthProviders = null;
         this.authConfigurations = new LinkedHashSet<>();
         this.authConfiguration = new LinkedHashMap<>();
@@ -278,25 +277,42 @@ public class CBAppConfig extends BaseWebAppConfiguration implements ServletAuthC
     }
 
     @Override
+    @Nullable
     public String getDefaultAuthProvider() {
-        return defaultAuthProvider;
+        if (defaultAuthProvider != null && ArrayUtils.contains(getEnabledAuthProviders(), defaultAuthProvider)) {
+            return defaultAuthProvider;
+        }
+        if (enabledAuthProviders != null && ArrayUtils.contains(enabledAuthProviders, LocalAuthProviderConstants.PROVIDER_V2_ID)) {
+            return LocalAuthProviderConstants.PROVIDER_V2_ID;
+        }
+        if (enabledAuthProviders == null || ArrayUtils.contains(enabledAuthProviders, LocalAuthProviderConstants.PROVIDER_ID)) {
+            return LocalAuthProviderConstants.PROVIDER_ID;
+        }
+        return null;
     }
 
-    public void setDefaultAuthProvider(String defaultAuthProvider) {
+    public void setDefaultAuthProvider(@Nullable String defaultAuthProvider) {
         this.defaultAuthProvider = defaultAuthProvider;
     }
 
+    @Nullable
+    public String getConfiguredDefaultAuthProvider() {
+        return defaultAuthProvider;
+    }
+
     @Override
+    @NotNull
     public String[] getEnabledAuthProviders() {
         if (enabledAuthProviders == null) {
-            // No config - enable all providers (+backward compatibility)
-            return WebAuthProviderRegistry.getInstance().getAuthProviders()
-                .stream().map(WebAuthProviderDescriptor::getId).toArray(String[]::new);
+            // No config - keep the pre-v2 provider set.
+            return Arrays.stream(getAllAuthProviders())
+                .filter(id -> !LocalAuthProviderConstants.PROVIDER_V2_ID.equals(id))
+                .toArray(String[]::new);
         }
         return enabledAuthProviders;
     }
 
-    public void setEnabledAuthProviders(String[] enabledAuthProviders) {
+    public void setEnabledAuthProviders(@Nullable String[] enabledAuthProviders) {
         this.enabledAuthProviders = enabledAuthProviders;
     }
 

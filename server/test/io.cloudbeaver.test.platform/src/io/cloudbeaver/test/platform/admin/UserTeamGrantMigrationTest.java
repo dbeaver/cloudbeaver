@@ -19,7 +19,7 @@ package io.cloudbeaver.test.platform.admin;
 import io.cloudbeaver.CloudbeaverMockTest;
 import io.cloudbeaver.DBWConstants;
 import io.cloudbeaver.model.app.ServletAppConfiguration;
-import io.cloudbeaver.model.app.ServletApplication;
+import io.cloudbeaver.model.app.ServletAuthApplication;
 import io.cloudbeaver.model.config.WebDatabaseConfig;
 import io.cloudbeaver.service.security.db.CBDatabase;
 import org.jkiss.code.NotNull;
@@ -338,8 +338,8 @@ public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
         }
 
         @NotNull
-        private static ServletApplication mockApplication(@NotNull String defaultTeam) {
-            ServletApplication application = Mockito.mock(ServletApplication.class);
+        private static ServletAuthApplication mockApplication(@NotNull String defaultTeam) {
+            ServletAuthApplication application = Mockito.mock(ServletAuthApplication.class);
             ServletAppConfiguration config = Mockito.mock(ServletAppConfiguration.class);
             Mockito.when(config.getDefaultUserTeam()).thenReturn(defaultTeam);
             Mockito.when(application.getAppConfiguration()).thenReturn(config);

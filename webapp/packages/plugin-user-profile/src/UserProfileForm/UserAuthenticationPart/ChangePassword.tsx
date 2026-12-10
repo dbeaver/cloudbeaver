@@ -7,7 +7,7 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { UserInfoResource } from '@cloudbeaver/core-authentication';
+import { AUTH_PROVIDER_LOCAL_ID, UserInfoResource } from '@cloudbeaver/core-authentication';
 import {
   ColoredContainer,
   Container,
@@ -64,6 +64,14 @@ export const ChangePassword = observer(function ChangePassword() {
     form.ref?.reset();
   }
 
+  function mapPassword(value?: string) {
+    return (userInfoResource.localPasswordChangeProviderId === AUTH_PROVIDER_LOCAL_ID ? value?.trim() : value) ?? '';
+  }
+
+  if (!userInfoResource.localPasswordChangeProviderId) {
+    return null;
+  }
+
   return (
     <ColoredContainer wrap overflow gap>
       <Container medium gap>
@@ -82,15 +90,7 @@ export const ChangePassword = observer(function ChangePassword() {
 
             <Group form gap>
               <GroupTitle>{translate('plugin_user_profile_authentication_change_password')}</GroupTitle>
-              <InputField
-                type="password"
-                name="oldPassword"
-                state={state}
-                readOnly={disabled}
-                mapValue={(value?: string) => value?.trim() ?? ''}
-                small
-                required
-              >
+              <InputField type="password" name="oldPassword" state={state} readOnly={disabled} mapValue={mapPassword} small required>
                 {translate('plugin_user_profile_authentication_change_password_current_password')}
               </InputField>
               <InputField
@@ -100,7 +100,7 @@ export const ChangePassword = observer(function ChangePassword() {
                 autoComplete="new-password"
                 state={state}
                 readOnly={disabled}
-                mapValue={(value?: string) => value?.trim() ?? ''}
+                mapValue={mapPassword}
                 small
                 required
                 onChange={passwordRepeatValidation.revalidate}
@@ -113,7 +113,7 @@ export const ChangePassword = observer(function ChangePassword() {
                 name="repeatedPassword"
                 state={state}
                 readOnly={disabled}
-                mapValue={(value?: string) => value?.trim() ?? ''}
+                mapValue={mapPassword}
                 small
                 required
               >

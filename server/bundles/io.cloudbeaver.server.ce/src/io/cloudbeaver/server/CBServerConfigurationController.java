@@ -496,6 +496,9 @@ public abstract class CBServerConfigurationController<T extends CBServerConfig>
             if (appConfig.getEnabledAuthProviders() != null) {
                 appConfigProperties.put("enabledAuthProviders", Arrays.asList(appConfig.getEnabledAuthProviders()));
             }
+            if (appConfig.getConfiguredDefaultAuthProvider() != null) {
+                copyConfigValue(oldAppConfig, appConfigProperties, "defaultAuthProvider", appConfig.getConfiguredDefaultAuthProvider());
+            }
             appConfigProperties.put("enabledDrivers", Arrays.asList(appConfig.getEnabledDrivers()));
             appConfigProperties.put("disabledDrivers", Arrays.asList(appConfig.getDisabledDrivers()));
 
@@ -667,7 +670,6 @@ public abstract class CBServerConfigurationController<T extends CBServerConfig>
 
     @Override
     public void validateFinalServerConfiguration() throws DBException {
-
     }
 
     public String getLocalHostAddress() {

@@ -45,7 +45,7 @@ export class UserProfileFormAuthenticationPartBootstrap extends Bootstrap {
       name: 'ui_authentication',
       icon: '/icons/core_blocks_key.svg',
       order: 4,
-      isHidden: () => this.userInfoResource.isAnonymous(),
+      isHidden: () => !this.userInfoResource.localPasswordChangeProviderId,
       panel: () => ChangePassword,
     });
   }

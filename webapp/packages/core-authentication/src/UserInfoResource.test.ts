@@ -9,13 +9,23 @@ import { describe, expect, test } from 'vitest';
 
 import type { UserInfo } from '@cloudbeaver/core-sdk';
 
-import { AUTH_PROVIDER_LOCAL_ID } from './AUTH_PROVIDER_LOCAL_ID.js';
+import { AUTH_PROVIDER_LOCAL_ID, AUTH_PROVIDER_LOCAL_V2_ID } from './AUTH_PROVIDER_LOCAL_ID.js';
 import { UserInfoResource } from './UserInfoResource.js';
 
-function createResource(authTokens: Array<{ authProvider: string; authConfiguration?: string }> | null): UserInfoResource {
+function createResource(
+  authTokens: Array<{ authProvider: string; authConfiguration?: string }> | null,
+  localPasswordChangeProviderId?: string | null,
+): UserInfoResource {
   const resource = Object.create(UserInfoResource.prototype) as UserInfoResource;
   Object.defineProperty(resource, 'data', {
-    value: authTokens === null ? null : ({ authTokens } as unknown as UserInfo),
+    value:
+      authTokens === null
+        ? null
+        : ({
+            authTokens,
+            localPasswordChangeProviderId,
+            linkedAuthProviders: [AUTH_PROVIDER_LOCAL_ID, AUTH_PROVIDER_LOCAL_V2_ID],
+          } as unknown as UserInfo),
   });
 
   return resource;
@@ -41,5 +51,19 @@ describe('UserInfoResource.hasToken', () => {
     expect(resource.hasToken('ldap')).toBe(true);
     expect(unauthorizedResource.hasToken('ldap', 'ldap-1')).toBe(false);
     expect(unauthorizedResource.hasToken(AUTH_PROVIDER_LOCAL_ID, 'local-1')).toBe(true);
+  });
+});
+
+describe('UserInfoResource.localPasswordChangeProviderId', () => {
+  test.each([AUTH_PROVIDER_LOCAL_ID, AUTH_PROVIDER_LOCAL_V2_ID])('uses the session provider %s when both providers are linked', providerId => {
+    const resource = createResource([{ authProvider: providerId }], providerId);
+
+    expect(resource.localPasswordChangeProviderId).toBe(providerId);
+  });
+
+  test('does not fall back to linked providers when the server does not allow password changes', () => {
+    const resource = createResource([{ authProvider: 'ldap' }, { authProvider: AUTH_PROVIDER_LOCAL_ID }], null);
+
+    expect(resource.localPasswordChangeProviderId).toBeUndefined();
   });
 });

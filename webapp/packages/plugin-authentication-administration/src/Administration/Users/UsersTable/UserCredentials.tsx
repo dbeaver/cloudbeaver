@@ -7,7 +7,7 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { AUTH_PROVIDER_LOCAL_ID } from '@cloudbeaver/core-authentication';
+import { isLocalAuthProvider } from '@cloudbeaver/core-authentication';
 import { s, StaticImage, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import type { ObjectOrigin } from '@cloudbeaver/core-sdk';
 
@@ -22,7 +22,7 @@ export const UserCredentials = observer<Props>(function UserCredentials({ origin
   const translate = useTranslate();
   const styles = useS(style);
 
-  const isLocal = origin.type === AUTH_PROVIDER_LOCAL_ID;
+  const isLocal = isLocalAuthProvider(origin.type);
   const icon = isLocal ? '/icons/local_connection.svg' : origin.icon;
   const title = isLocal ? translate('authentication_administration_user_local') : origin.displayName;
 

@@ -8,8 +8,8 @@
 import { observer } from 'mobx-react-lite';
 import { useContext } from 'react';
 
-import { AUTH_PROVIDER_LOCAL_ID, AuthProviderService, AuthProvidersResource, AuthSettingsService } from '@cloudbeaver/core-authentication';
-import { FormContext, type PlaceholderComponent, s, useExecutor, useResource, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { AuthProviderService, AuthProvidersResource, AuthSettingsService, isLocalAuthProvider } from '@cloudbeaver/core-authentication';
+import { FormContext, type PlaceholderComponent, s, Text, useExecutor, useResource, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import type { IConfigurationPlaceholderProps } from '@cloudbeaver/plugin-administration';
@@ -37,18 +37,18 @@ export const AuthenticationProviders: PlaceholderComponent<IConfigurationPlaceho
     throw new Error('Form state should be provided');
   }
 
-  const localProvider = providers.resource.get(AUTH_PROVIDER_LOCAL_ID);
+  const hasLocalProvider = providers.resource.values.some(provider => isLocalAuthProvider(provider.id));
   const externalAuthentication = list.providerList.length === 0;
   const authenticationDisabled = serverConfig.enabledAuthProviders?.length === 0;
   const isAnonymousAccessDisabled = authSettingsService.disableAnonymousAccess;
-  const showAnonymousAccess = !!localProvider && !isAnonymousAccessDisabled && serverConfig.anonymousAccessEnabled != null;
+  const showAnonymousAccess = hasLocalProvider && !isAnonymousAccessDisabled && serverConfig.anonymousAccessEnabled != null;
 
   useExecutor({
     executor: formContext.onChange,
     handlers: [
       function switchControls() {
         if (serverConfig.enabledAuthProviders?.length === 0) {
-          if (localProvider && !isAnonymousAccessDisabled) {
+          if (hasLocalProvider && !isAnonymousAccessDisabled) {
             serverConfig.anonymousAccessEnabled = true;
           }
         }
@@ -56,7 +56,7 @@ export const AuthenticationProviders: PlaceholderComponent<IConfigurationPlaceho
         if (serverConfig.enabledAuthProviders?.length) {
           serverConfig.enabledAuthProviders = serverConfig.enabledAuthProviders.filter(providerId => {
             const provider = providers.resource.get(providerId);
-            return !provider?.requiredFeatures.some(feat => !serverConfig.enabledFeatures?.includes(feat));
+            return isLocalAuthProvider(providerId) || !provider?.requiredFeatures.some(feat => !serverConfig.enabledFeatures?.includes(feat));
           });
         }
       },
@@ -70,6 +70,7 @@ export const AuthenticationProviders: PlaceholderComponent<IConfigurationPlaceho
   return (
     <div className={s(classes, { layout: true })}>
       <AuthenticationProviderFilters list={list} />
+      {configurationWizard && hasLocalProvider && <Text>{translate('authentication_administration_local_provider_startup_configuration')}</Text>}
       {(showAnonymousAccess || list.visibleProviders.length > 0) && (
         <div
           role="list"
@@ -85,6 +86,7 @@ export const AuthenticationProviders: PlaceholderComponent<IConfigurationPlaceho
                 key={provider.id}
                 provider={provider}
                 serverConfig={serverConfig}
+                readOnly={configurationWizard && isLocalAuthProvider(provider.id)}
                 actionsSlot={
                   links.length > 0
                     ? links.map(link => {
@@ -98,7 +100,9 @@ export const AuthenticationProviders: PlaceholderComponent<IConfigurationPlaceho
           })}
         </div>
       )}
-      {configurationWizard && localProvider && <ServerConfigurationAdminForm serverConfig={serverConfig} />}
+      {configurationWizard && list.bootstrapLocalProvider && (
+        <ServerConfigurationAdminForm serverConfig={serverConfig} providerLabel={list.bootstrapLocalProvider.label} />
+      )}
     </div>
   );
 });

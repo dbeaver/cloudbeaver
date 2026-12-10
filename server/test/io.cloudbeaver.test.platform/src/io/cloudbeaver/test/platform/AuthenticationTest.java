@@ -19,6 +19,7 @@ package io.cloudbeaver.test.platform;
 import io.cloudbeaver.CloudbeaverMockTest;
 import io.cloudbeaver.app.CEAppStarter;
 import io.cloudbeaver.auth.provider.local.LocalAuthProvider;
+import io.cloudbeaver.auth.provider.local.LocalAuthProviderConstants;
 import io.cloudbeaver.auth.provider.rp.RPAuthProvider;
 import io.cloudbeaver.model.WebAsyncTaskInfo;
 import io.cloudbeaver.model.config.CBAppConfig;
@@ -27,6 +28,7 @@ import io.cloudbeaver.service.auth.WebAsyncAuthJob;
 import io.cloudbeaver.test.WebGQLClient;
 import org.jkiss.code.NotNull;
 import org.jkiss.dbeaver.DBException;
+import org.jkiss.dbeaver.model.auth.AuthPropertyEncryption;
 import org.jkiss.dbeaver.model.auth.SMAuthStatus;
 import org.jkiss.dbeaver.model.data.json.JSONUtils;
 import org.jkiss.dbeaver.model.security.SMAuthProviderCustomConfiguration;
@@ -91,6 +93,132 @@ public class AuthenticationTest extends CloudbeaverMockTest {
         query setUserCredentials($userId: ID!, $providerId: ID!, $credentials: Object!) {
           result: setUserCredentials(userId: $userId, providerId: $providerId, credentials: $credentials)
         }""";
+
+    @Test
+    public void testLocalV2Verifier() {
+        String digest = SecurityUtils.sha256Hex("test password").toLowerCase(Locale.ROOT);
+        String wrongDigest = SecurityUtils.sha256Hex("wrong password").toLowerCase(Locale.ROOT);
+        AuthPropertyEncryption encryption = AuthPropertyEncryption.passwordDigest;
+        String first = encryption.encrypt("alice", digest);
+        String second = encryption.encrypt("alice", digest);
+
+        Assertions.assertTrue(first.startsWith("$argon2id$v=19$"));
+        Assertions.assertNotEquals(first, second);
+        Assertions.assertTrue(encryption.matches(digest, first));
+        Assertions.assertTrue(encryption.matches(digest, second));
+        Assertions.assertFalse(encryption.matches(wrongDigest, first));
+        Assertions.assertFalse(encryption.matches(digest, SecurityUtils.makeDigest("test password")));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> encryption.encrypt("alice", "test password"));
+    }
+
+    @Test
+    public void testLocalV2LoginAndPasswordChange() throws Exception {
+        WebGQLClient admin = CEAppStarter.createClient();
+        CEAppStarter.authenticateTestUser(admin);
+        CBAppConfig config = CEAppStarter.getTestApp().getAppConfiguration();
+        String[] previousProviders = config.getEnabledAuthProviders();
+        String userId = "local-v2-test";
+        String providerId = LocalAuthProviderConstants.PROVIDER_V2_ID;
+        String first = SecurityUtils.sha256Hex("first password").toLowerCase(Locale.ROOT);
+        String second = SecurityUtils.sha256Hex("second password").toLowerCase(Locale.ROOT);
+        admin.sendQuery(GQL_CREATE_USER, Map.of("userId", userId, "enabled", true, "authRole", "user"));
+        try {
+            config.setEnabledAuthProviders(new String[]{providerId});
+            Assertions.assertThrows(DBException.class, () -> admin.sendQuery(GQL_SET_USER_CREDENTIALS, Map.of(
+                "userId", userId,
+                "providerId", LocalAuthProvider.PROVIDER_ID,
+                "credentials", Map.of(LocalAuthProvider.CRED_PASSWORD, SecurityUtils.makeDigest("test password"))
+            )));
+            admin.sendQuery(GQL_SET_USER_CREDENTIALS, Map.of(
+                "userId", userId,
+                "providerId", providerId,
+                "credentials", Map.of(LocalAuthProvider.CRED_PASSWORD, first)
+            ));
+            WebGQLClient user = CEAppStarter.createClient();
+            Map<String, Object> auth = user.sendQuery(WebGQLClient.GQL_AUTHENTICATE, localV2Login(userId, first));
+            Assertions.assertEquals(SMAuthStatus.SUCCESS.name(), JSONUtils.getString(auth, "authStatus"));
+            changeLocalPassword(user, first, second);
+            Assertions.assertThrows(DBException.class, () -> CEAppStarter.createClient()
+                .sendQuery(WebGQLClient.GQL_AUTHENTICATE, localV2Login(userId, first)));
+            auth = CEAppStarter.createClient().sendQuery(WebGQLClient.GQL_AUTHENTICATE, localV2Login(userId, second));
+            Assertions.assertEquals(SMAuthStatus.SUCCESS.name(), JSONUtils.getString(auth, "authStatus"));
+            Assertions.assertThrows(DBException.class, () -> CEAppStarter.authenticateTestUser(CEAppStarter.createClient()));
+        } finally {
+            config.setEnabledAuthProviders(previousProviders);
+            admin.sendQuery(GQL_DELETE_USER, Map.of("userId", userId));
+        }
+    }
+
+    @Test
+    public void testBothLocalProvidersKeepSeparatePasswords() throws Exception {
+        WebGQLClient admin = CEAppStarter.createClient();
+        CEAppStarter.authenticateTestUser(admin);
+        CBAppConfig config = CEAppStarter.getTestApp().getAppConfiguration();
+        String[] previousProviders = config.getEnabledAuthProviders();
+        String legacyProvider = LocalAuthProviderConstants.PROVIDER_ID;
+        String v2Provider = LocalAuthProviderConstants.PROVIDER_V2_ID;
+        String userId = "both-local-providers-test";
+        String legacyPassword = SecurityUtils.makeDigest("legacy password");
+        String v2Password = SecurityUtils.sha256Hex("local v2 password").toLowerCase(Locale.ROOT);
+        String newLegacyPassword = SecurityUtils.makeDigest("new legacy password");
+        String newV2Password = SecurityUtils.sha256Hex("new local v2 password").toLowerCase(Locale.ROOT);
+        admin.sendQuery(GQL_CREATE_USER, Map.of("userId", userId, "enabled", true, "authRole", "user"));
+        try {
+            config.setEnabledAuthProviders(new String[]{legacyProvider, v2Provider});
+            admin.sendQuery(GQL_SET_USER_CREDENTIALS, Map.of(
+                "userId", userId,
+                "providerId", legacyProvider,
+                "credentials", Map.of(LocalAuthProvider.CRED_PASSWORD, legacyPassword)
+            ));
+            admin.sendQuery(GQL_SET_USER_CREDENTIALS, Map.of(
+                "userId", userId,
+                "providerId", v2Provider,
+                "credentials", Map.of(LocalAuthProvider.CRED_PASSWORD, v2Password)
+            ));
+
+            WebGQLClient legacySession = CEAppStarter.createClient();
+            WebGQLClient v2Session = CEAppStarter.createClient();
+            Map<String, Object> legacyAuth = CEAppStarter.authenticateTestUser(legacySession, Map.of(
+                LocalAuthProvider.CRED_USER, userId, LocalAuthProvider.CRED_PASSWORD, legacyPassword
+            ));
+            Map<String, Object> v2Auth = v2Session.sendQuery(WebGQLClient.GQL_AUTHENTICATE, localV2Login(userId, v2Password));
+            Assertions.assertEquals(SMAuthStatus.SUCCESS.name(), JSONUtils.getString(legacyAuth, "authStatus"));
+            Assertions.assertEquals(SMAuthStatus.SUCCESS.name(), JSONUtils.getString(v2Auth, "authStatus"));
+
+            changeLocalPassword(legacySession, legacyPassword, newLegacyPassword);
+            changeLocalPassword(v2Session, v2Password, newV2Password);
+
+            legacyAuth = CEAppStarter.authenticateTestUser(CEAppStarter.createClient(), Map.of(
+                LocalAuthProvider.CRED_USER, userId, LocalAuthProvider.CRED_PASSWORD, newLegacyPassword
+            ));
+            v2Auth = CEAppStarter.createClient().sendQuery(WebGQLClient.GQL_AUTHENTICATE, localV2Login(userId, newV2Password));
+            Assertions.assertEquals(SMAuthStatus.SUCCESS.name(), JSONUtils.getString(legacyAuth, "authStatus"));
+            Assertions.assertEquals(SMAuthStatus.SUCCESS.name(), JSONUtils.getString(v2Auth, "authStatus"));
+        } finally {
+            config.setEnabledAuthProviders(previousProviders);
+            admin.sendQuery(GQL_DELETE_USER, Map.of("userId", userId));
+        }
+    }
+
+    private static void changeLocalPassword(
+        @NotNull WebGQLClient client,
+        @NotNull String oldPassword,
+        @NotNull String newPassword
+    ) throws Exception {
+        client.sendQuery("""
+            query ($old: String!, $new: String!) {
+              result: authChangeLocalPassword(oldPassword: $old, newPassword: $new)
+            }
+            """, Map.of("old", oldPassword, "new", newPassword));
+    }
+
+    @NotNull
+    private static Map<String, Object> localV2Login(@NotNull String userId, @NotNull String digest) {
+        return Map.of(
+            "provider", LocalAuthProviderConstants.PROVIDER_V2_ID,
+            "credentials", Map.of(LocalAuthProvider.CRED_USER, userId, LocalAuthProvider.CRED_PASSWORD, digest)
+        );
+    }
 
     @Test
     public void testLegacyAuthUpdateStatusIsUnavailable() throws Exception {

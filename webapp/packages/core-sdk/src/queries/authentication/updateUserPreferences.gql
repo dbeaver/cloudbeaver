@@ -4,6 +4,7 @@ mutation updateUserPreferences($preferences: Object!) {
     isAnonymous
     displayName
     authRole
+    localPasswordChangeProviderId
     linkedAuthProviders
     configurationParameters
     teams {

@@ -4,6 +4,7 @@ query getActiveUser {
     isAnonymous
     displayName
     authRole
+    localPasswordChangeProviderId
     linkedAuthProviders
     configurationParameters
     teams {

@@ -51,7 +51,7 @@ export const UserFormInfo: TabContainerPanelComponent<UserFormProps> = observer(
   return (
     <Container overflow>
       <Group small gap vertical overflow>
-        <UserFormInfoCredentials formState={formState} tabState={tabState} tabSelected={tab.selected} disabled={disabled} />
+        <UserFormInfoCredentials formState={formState} tabState={tabState} disabled={disabled} />
       </Group>
       <Group small gap overflow>
         <Placeholder container={userFormInfoPartService.placeholderContainer} formState={formState} />

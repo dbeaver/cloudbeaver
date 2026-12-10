@@ -29,9 +29,10 @@ import styles from './ServerConfigurationAdminForm.module.css';
 
 interface Props {
   serverConfig: IServerConfig;
+  providerLabel: string;
 }
 
-export const ServerConfigurationAdminForm = observer<Props>(function ServerConfigurationAdminForm({ serverConfig }) {
+export const ServerConfigurationAdminForm = observer<Props>(function ServerConfigurationAdminForm({ serverConfig, providerLabel }) {
   const translate = useTranslate();
   const titleId = useId();
   const classes = useS(styles);
@@ -54,6 +55,9 @@ export const ServerConfigurationAdminForm = observer<Props>(function ServerConfi
         <Container gap vertical noWrap>
           <InputField type="text" name="adminName" state={serverConfig} minLength={ADMIN_USERNAME_MIN_LENGTH} required>
             {translate('administration_configuration_wizard_configuration_admin_name')}
+          </InputField>
+          <InputField type="text" value={providerLabel} readOnly>
+            {translate('authentication_administration_password_provider')}
           </InputField>
           <div className={s(classes, { passwords: true })}>
             <InputField ref={passwordValidationRef} type="password" name="adminPassword" state={serverConfig} autoComplete="new-password" required>
