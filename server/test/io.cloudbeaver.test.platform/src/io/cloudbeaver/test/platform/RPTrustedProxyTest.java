@@ -16,9 +16,13 @@
  */
 package io.cloudbeaver.test.platform;
 
+import io.cloudbeaver.auth.provider.rp.RPAuthProvider;
+import io.cloudbeaver.model.config.CBAppConfig;
 import io.cloudbeaver.model.session.WebSession;
+import io.cloudbeaver.server.CBApplication;
 import io.cloudbeaver.service.auth.RPSessionHandler;
 import io.cloudbeaver.service.auth.RPTrustedProxy;
+import io.cloudbeaver.utils.ServletAppUtils;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -42,6 +46,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Set;
 
 public class RPTrustedProxyTest {
 
@@ -81,17 +86,27 @@ public class RPTrustedProxyTest {
     @Test
     public void untrustedRequestIsIgnoredBeforeReadingClaimsOrAccessingSecurityController() throws Exception {
         HttpServletRequest request = Mockito.mock(HttpServletRequest.class);
+        HttpServletResponse response = Mockito.mock(HttpServletResponse.class);
         WebSession session = Mockito.mock(WebSession.class);
-        SMAuthProviderCustomConfiguration configuration = Mockito.mock(SMAuthProviderCustomConfiguration.class);
-        Mockito.when(configuration.getParameter("trusted-proxy-addresses")).thenReturn("127.0.0.1");
-        var authenticate = RPSessionHandler.class.getDeclaredMethod(
-            "reverseProxyAuthentication", HttpServletRequest.class, WebSession.class, SMAuthProviderCustomConfiguration.class
-        );
-        authenticate.setAccessible(true);
+        CBApplication<?> application = Mockito.mock(CBApplication.class);
+        CBAppConfig appConfiguration = Mockito.mock(CBAppConfig.class);
+        SMAuthProviderCustomConfiguration configuration = new SMAuthProviderCustomConfiguration("reverse-proxy-test");
+        configuration.setProvider(RPAuthProvider.AUTH_PROVIDER);
+        configuration.getParameters().put("trusted-proxy-addresses", "127.0.0.1");
+        Mockito.when(application.getAppConfiguration()).thenReturn(appConfiguration);
+        Mockito.when(appConfiguration.isAuthProviderEnabled(RPAuthProvider.AUTH_PROVIDER)).thenReturn(true);
+        Mockito.when(appConfiguration.getAuthCustomConfigurations()).thenReturn(Set.of(configuration));
 
-        authenticate.invoke(new RPSessionHandler(), request, session, configuration);
+        try (var applications = Mockito.mockStatic(CBApplication.class, Mockito.withSettings().mockMaker("mock-maker-inline"));
+             var servletApplications = Mockito.mockStatic(ServletAppUtils.class, Mockito.withSettings().mockMaker("mock-maker-inline"))) {
+            applications.when(CBApplication::getInstance).thenReturn(application);
+            servletApplications.when(ServletAppUtils::getServletApplication).thenReturn(application);
+
+            Assertions.assertFalse(new RPSessionHandler().handleSessionOpen(session, request, response));
+        }
 
         Mockito.verifyNoInteractions(session);
+        Mockito.verifyNoInteractions(response);
         Mockito.verify(request, Mockito.never()).getHeader(Mockito.anyString());
     }
 
