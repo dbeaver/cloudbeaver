@@ -5,16 +5,17 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { I18nProvider } from '@lingui/react';
 import { Suspense } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import { BodyLazy } from '@cloudbeaver/core-app';
 import { DisplayError, ErrorBoundary, Loader, s } from '@cloudbeaver/core-blocks';
+import { LocalizationService } from '@cloudbeaver/core-localization';
 import { App, AppContext, HideAppLoadingScreen, IServiceProvider, ServiceProvider } from '@cloudbeaver/core-di';
 
 import styles from './renderLayout.module.css';
-import { defaultTranslateFn, TranslateContext } from '@dbeaver/react-translate';
-import { LocalizationService } from '@cloudbeaver/core-localization';
+import { WidgetTranslationProvider } from './WidgetTranslationProvider.js';
 
 interface IRender {
   initRoot(): Root;
@@ -49,26 +50,24 @@ export function renderLayout(app: App): IRender {
       }
     },
     renderApp(serviceProvider: IServiceProvider | null) {
-      const translate = serviceProvider?.getService(LocalizationService).translate || defaultTranslateFn;
+      const localization = serviceProvider!.getService(LocalizationService);
 
       this.initRoot().render(
         <AppContext value={app}>
-          <TranslateContext.Provider
-            value={{
-              translate,
-            }}
-          >
-            <ErrorBoundary fallback={<HideAppLoadingScreen />} simple>
-              <ServiceProvider provider={serviceProvider!}>
-                <ErrorBoundary fallback={<HideAppLoadingScreen />} root>
-                  <Suspense fallback={<Loader className={s(styles, { loader: true })} />}>
-                    <BodyLazy />
-                    <HideAppLoadingScreen />
-                  </Suspense>
-                </ErrorBoundary>
-              </ServiceProvider>
-            </ErrorBoundary>
-          </TranslateContext.Provider>
+          <I18nProvider i18n={localization.i18n}>
+            <WidgetTranslationProvider localization={localization}>
+              <ErrorBoundary fallback={<HideAppLoadingScreen />} simple>
+                <ServiceProvider provider={serviceProvider!}>
+                  <ErrorBoundary fallback={<HideAppLoadingScreen />} root>
+                    <Suspense fallback={<Loader className={s(styles, { loader: true })} />}>
+                      <BodyLazy />
+                      <HideAppLoadingScreen />
+                    </Suspense>
+                  </ErrorBoundary>
+                </ServiceProvider>
+              </ErrorBoundary>
+            </WidgetTranslationProvider>
+          </I18nProvider>
         </AppContext>,
       );
     },

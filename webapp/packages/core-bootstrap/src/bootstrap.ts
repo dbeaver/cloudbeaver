@@ -14,6 +14,7 @@ export async function bootstrap(modules: IModule[]): Promise<App> {
   configure({ enforceActions: 'never' });
 
   const app = new App(modules);
+
   (window as any).internalRestartApp = () => app.restart();
   let exception: Error | null = null;
 

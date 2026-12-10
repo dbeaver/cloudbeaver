@@ -11,7 +11,6 @@ import { SqlGeneratorsBootstrap } from './SqlGenerators/SqlGeneratorsBootstrap.j
 import { SqlGeneratorsResource } from './SqlGenerators/SqlGeneratorsResource.js';
 import { SqlGenerationService } from './SqlGenerators/SqlGenerationService.js';
 import { ScriptPreviewService } from './ScriptPreview/ScriptPreviewService.js';
-import { LocaleService } from './LocaleService.js';
 import { GeneratorMenuBootstrap } from './GeneratorMenuBootstrap.js';
 
 export default ModuleRegistry.add({
@@ -22,7 +21,6 @@ export default ModuleRegistry.add({
       .addSingleton(Dependency, proxy(SqlGeneratorsResource))
       .addSingleton(Bootstrap, GeneratorMenuBootstrap)
       .addSingleton(Bootstrap, SqlGeneratorsBootstrap)
-      .addSingleton(Bootstrap, LocaleService)
       .addSingleton(SqlGeneratorsResource)
       .addSingleton(SqlGenerationService)
       .addSingleton(ScriptPreviewService);

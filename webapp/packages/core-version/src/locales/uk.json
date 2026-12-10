@@ -1,0 +1,9 @@
+{
+  "version": "Версія",
+  "versions": "Версії",
+  "version_date": "Дата випуску",
+  "version_tag": "Тег",
+  "version_latest": "Найновіша",
+  "version_current": "Поточна",
+  "versions_load_fail": "Не вдалося отримати інформацію про найновішу версію застосунку"
+}

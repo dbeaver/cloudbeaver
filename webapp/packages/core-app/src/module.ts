@@ -10,16 +10,11 @@ import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
 import { AppScreenService } from './AppScreen/AppScreenService.js';
 import { AppScreenBootstrap } from './AppScreen/AppScreenBootstrap.js';
 import { SkipNavService } from './AppScreen/SkipNavService.js';
-import { AppLocaleService } from './AppLocaleService.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/core-app',
 
   configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, AppLocaleService)
-      .addSingleton(Bootstrap, AppScreenBootstrap)
-      .addSingleton(AppScreenService)
-      .addSingleton(SkipNavService);
+    serviceCollection.addSingleton(Bootstrap, AppScreenBootstrap).addSingleton(AppScreenService).addSingleton(SkipNavService);
   },
 });

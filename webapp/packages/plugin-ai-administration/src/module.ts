@@ -7,7 +7,6 @@
  */
 
 import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
-import { LocaleService } from './LocaleService.js';
 import { AISettingsService } from './AISettingsService.js';
 import { AdministrationAISettingsFormService } from './AISettingsForm/AdministrationAISettingsFormService.js';
 import { AIAdministrationBootstrap } from './AIAdministrationBootstrap.js';
@@ -21,7 +20,6 @@ export default ModuleRegistry.add({
     serviceCollection
       .addSingleton(Bootstrap, proxy(AIAdministrationBootstrap))
       .addSingleton(AIAdministrationBootstrap)
-      .addSingleton(Bootstrap, LocaleService)
       .addSingleton(Bootstrap, proxy(AIAdministrationTabsService))
       .addSingleton(AISettingsService)
       .addSingleton(AIAdministrationTabsService)

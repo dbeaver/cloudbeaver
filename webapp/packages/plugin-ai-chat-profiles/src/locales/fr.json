@@ -1,0 +1,6 @@
+{
+  "plugin_ai_chat_profile_group": "Configuration active",
+  "plugin_ai_chat_profile_change_fail": "Impossible de changer de profil IA",
+  "plugin_ai_chat_profile_edit_credentials": "Modifier les identifiants de {name}",
+  "plugin_ai_chat_profile_credentials_edit_fail": "Échec de la modification des identifiants du profil IA"
+}
