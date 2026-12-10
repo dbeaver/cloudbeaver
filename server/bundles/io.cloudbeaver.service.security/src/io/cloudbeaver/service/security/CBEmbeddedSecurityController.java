@@ -1516,7 +1516,8 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
     @Override
     public void setCurrentUserCredentialsAndInvalidateOtherSessions(
         @NotNull String authProviderId,
-        @NotNull Map<String, Object> credentials
+        @NotNull Map<String, Object> credentials,
+        @NotNull String expectedPasswordHash
     ) throws DBException {
         String userId = getUserIdOrThrow();
         String currentSessionId = getSmSessionId();
@@ -1526,6 +1527,20 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         List<String> revokedSessionIds;
         try (Connection dbCon = database.openConnection(); JDBCTransaction transaction = new JDBCTransaction(dbCon)) {
             try {
+                lockUserAuthentication(dbCon, userId);
+                // The old-password check may have raced another password change while acquiring the lock.
+                Map<String, Object> storedCredentials = getUserCredentials(dbCon, getAuthProvider(authProviderId), userId);
+                if (!expectedPasswordHash.equals(storedCredentials.get(LocalAuthProvider.CRED_PASSWORD))) {
+                    throw new SMException("User credentials changed; retry with the current password");
+                }
+                String currentToken = getCurrentUserCreds().getSmAccessToken();
+                if (JDBCUtils.queryString(
+                    dbCon,
+                    "SELECT TOKEN_ID FROM {table_prefix}CB_AUTH_TOKEN WHERE TOKEN_ID=? AND USER_ID=? AND SESSION_ID=?",
+                    currentToken, userId, currentSessionId
+                ) == null) {
+                    throw new SMException("Session has been revoked");
+                }
                 revokedSessionIds = JDBCUtils.queryStrings(
                     dbCon,
                     "SELECT DISTINCT SESSION_ID FROM {table_prefix}CB_AUTH_TOKEN WHERE USER_ID=? AND SESSION_ID<>?",
@@ -1766,25 +1781,31 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
     @NotNull
     private Map<String, Object> getUserCredentials(WebAuthProviderDescriptor authProvider, String userId) throws DBCException {
         try (Connection dbCon = database.openConnection()) {
-            try (PreparedStatement dbStat = dbCon.prepareStatement(
-                "SELECT CRED_ID,CRED_VALUE FROM {table_prefix}CB_USER_CREDENTIALS\n" +
-                    "WHERE USER_ID=? AND PROVIDER_ID=? AND CRED_ID<>?")) {
-                dbStat.setString(1, userId);
-
-                dbStat.setString(2, authProvider.getId());
-                dbStat.setString(3, CRED_ID_PROVISIONED);
-
-                try (ResultSet dbResult = dbStat.executeQuery()) {
-                    Map<String, Object> credentials = new LinkedHashMap<>();
-                    while (dbResult.next()) {
-                        credentials.put(dbResult.getString(1), dbResult.getString(2));
-                    }
-
-                    return credentials;
-                }
-            }
+            return getUserCredentials(dbCon, authProvider, userId);
         } catch (SQLException e) {
             throw new DBCException("Error reading user credentials", e);
+        }
+    }
+
+    @NotNull
+    private Map<String, Object> getUserCredentials(
+        @NotNull Connection dbCon,
+        @NotNull WebAuthProviderDescriptor authProvider,
+        @NotNull String userId
+    ) throws SQLException {
+        try (PreparedStatement dbStat = dbCon.prepareStatement(
+            "SELECT CRED_ID,CRED_VALUE FROM {table_prefix}CB_USER_CREDENTIALS\n" +
+                "WHERE USER_ID=? AND PROVIDER_ID=? AND CRED_ID<>?")) {
+            dbStat.setString(1, userId);
+            dbStat.setString(2, authProvider.getId());
+            dbStat.setString(3, CRED_ID_PROVISIONED);
+            try (ResultSet dbResult = dbStat.executeQuery()) {
+                Map<String, Object> credentials = new LinkedHashMap<>();
+                while (dbResult.next()) {
+                    credentials.put(dbResult.getString(1), dbResult.getString(2));
+                }
+                return credentials;
+            }
         }
     }
 
@@ -2886,6 +2907,15 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         @NotNull String refreshToken,
         boolean preserveAuthRole
     ) throws SQLException, DBException {
+        // Locate the user without consuming the token. All token validation is repeated after taking the user lock.
+        String tokenUserId = JDBCUtils.queryString(
+            dbCon, "SELECT USER_ID FROM {table_prefix}CB_AUTH_TOKEN WHERE TOKEN_ID=?", accessToken
+        );
+        // Role resolution may use another connection; do it before locking CB_USER to avoid self-deadlock.
+        String updatedAuthRole = preserveAuthRole ? null : updateUserAuthRoleIfNeeded(tokenUserId, null);
+        if (tokenUserId != null) {
+            lockUserAuthentication(dbCon, tokenUserId);
+        }
         String sessionId;
         String userId;
         String authRole;
@@ -2907,6 +2937,9 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                 }
                 sessionId = dbResult.getString(2);
                 userId = dbResult.getString(3);
+                if (!Objects.equals(tokenUserId, userId)) {
+                    throw new SMException("Token user changed");
+                }
                 authRole = dbResult.getString(4);
                 isServiceToken = stringToBoolean(dbResult.getString(6));
             }
@@ -2925,8 +2958,21 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         }
         return generateNewSessionToken(
             sessionId, userId,
-            preserveAuthRole ? authRole : updateUserAuthRoleIfNeeded(userId, null), dbCon, isServiceToken
+            preserveAuthRole ? authRole : updatedAuthRole, dbCon, isServiceToken
         );
+    }
+
+    protected void lockUserAuthentication(@NotNull Connection dbCon, @NotNull String userId) throws SQLException, DBException {
+        // A no-op parent-row update works on all supported databases and serializes across server nodes.
+        // Call before touching token rows, and keep the lock through validation, token issuance/revocation and commit.
+        if (dbCon.getAutoCommit()) {
+            throw new SMException("Authentication locking requires a transaction");
+        }
+        JDBCUtils.executeUpdate(dbCon, "UPDATE {table_prefix}CB_USER SET USER_ID=USER_ID WHERE USER_ID=?", userId);
+        // Some drivers report zero changed rows for a matched no-op update, even though the row is locked.
+        if (JDBCUtils.queryString(dbCon, "SELECT USER_ID FROM {table_prefix}CB_USER WHERE USER_ID=?", userId) == null) {
+            throw new SMException("User not found");
+        }
     }
 
     private void invalidateUserTokens(String smToken) throws DBCException {
@@ -3182,39 +3228,52 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         if (isMainAuthSession) {
             try (Connection dbCon = database.openConnection()) {
                 try (JDBCTransaction txn = new JDBCTransaction(dbCon)) {
-                    String smSessionId;
-                    if (authAttemptSessionInfo.getSmSessionId() == null) {
-                        smSessionId = createSmSession(
-                            authAttemptSessionInfo.getAppSessionId(),
+                    try {
+                        if (activeUserId != null) {
+                            lockUserAuthentication(dbCon, activeUserId);
+                            validateLocalCredentialsForToken(dbCon, activeUserId, authInfo.getAuthData());
+                        }
+                        String smSessionId;
+                        if (authAttemptSessionInfo.getSmSessionId() == null) {
+                            smSessionId = createSmSession(
+                                authAttemptSessionInfo.getAppSessionId(),
+                                activeUserId,
+                                authAttemptSessionInfo.getSessionParams(),
+                                authAttemptSessionInfo.getSessionType(),
+                                dbCon
+                            );
+                        } else {
+                            smSessionId = authAttemptSessionInfo.getSmSessionId();
+                        }
+
+                        if (forceSessionsLogout && CommonUtils.isNotEmpty(activeUserId)) {
+                            killAllExistsUserSessions(activeUserId);
+                        }
+                        smTokens = generateNewSessionToken(
+                            smSessionId,
                             activeUserId,
-                            authAttemptSessionInfo.getSessionParams(),
-                            authAttemptSessionInfo.getSessionType(),
-                            dbCon
+                            tokenAuthRole,
+                            dbCon,
+                            authAttemptSessionInfo.isServiceAuth()
                         );
-                    } else {
-                        smSessionId = authAttemptSessionInfo.getSmSessionId();
-                    }
 
-                    if (forceSessionsLogout && CommonUtils.isNotEmpty(activeUserId) && isMainAuthSession) {
-                        killAllExistsUserSessions(activeUserId);
+                        permissions = new SMAuthPermissions(
+                            activeUserId, smSessionId, getUserPermissions(activeUserId, tokenAuthRole)
+                        );
+                        if (CommonUtils.isNotEmpty(activeUserId)) {
+                            updateUserLastLoginTime(dbCon, activeUserId);
+                        }
+                        txn.commit();
+                    } catch (SQLException | DBException | RuntimeException e) {
+                        try {
+                            txn.rollback();
+                        } catch (SQLException rollbackError) {
+                            e.addSuppressed(rollbackError);
+                        }
+                        throw e;
                     }
-                    smTokens = generateNewSessionToken(
-                        smSessionId,
-                        activeUserId,
-                        tokenAuthRole,
-                        dbCon,
-                        authAttemptSessionInfo.isServiceAuth()
-                    );
-
-                    permissions = new SMAuthPermissions(
-                        activeUserId, smSessionId, getUserPermissions(activeUserId, tokenAuthRole)
-                    );
-                    if (CommonUtils.isNotEmpty(activeUserId)) {
-                        updateUserLastLoginTime(dbCon, activeUserId);
-                    }
-                    txn.commit();
                 }
-            } catch (SQLException e) {
+            } catch (SQLException | DBException e) {
                 var error = "Error during token generation";
                 updateAuthStatus(authId, SMAuthStatus.ERROR, dbStoredUserData, error, null);
                 throw new SMException(error, e);
@@ -3241,6 +3300,34 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                 sentToUserAuthData,
                 authInfo.getAppSessionId()
             );
+        }
+    }
+
+    private void validateLocalCredentialsForToken(
+        @NotNull Connection dbCon,
+        @NotNull String userId,
+        @NotNull Map<SMAuthConfigurationReference, Object> authData
+    ) throws SQLException, DBException {
+        for (var entry : authData.entrySet()) {
+            WebAuthProviderDescriptor provider = getAuthProvider(entry.getKey().getAuthProviderId());
+            if (!(provider.getInstance() instanceof LocalAuthProvider)) {
+                continue;
+            }
+            if (!(entry.getValue() instanceof Map<?, ?> suppliedCredentials)) {
+                throw new SMException("Invalid local credentials");
+            }
+            String userName = CommonUtils.toString(suppliedCredentials.get(LocalAuthProvider.CRED_USER), null);
+            String suppliedPassword = CommonUtils.toString(suppliedCredentials.get(LocalAuthProvider.CRED_PASSWORD), null);
+            String storedHash = CommonUtils.toString(
+                getUserCredentials(dbCon, provider, userId).get(LocalAuthProvider.CRED_PASSWORD), null
+            );
+            // Revalidate against committed credentials under the same lock used by password changes.
+            if (CommonUtils.isEmpty(userName) || CommonUtils.isEmpty(suppliedPassword) || CommonUtils.isEmpty(storedHash) ||
+                (!storedHash.equals(AuthPropertyEncryption.hash.encrypt(userName, suppliedPassword)) &&
+                    !storedHash.equals(AuthPropertyEncryption.hash.encrypt(userName.toLowerCase(), suppliedPassword)))
+            ) {
+                throw new SMException("Invalid user name or password");
+            }
         }
     }
 

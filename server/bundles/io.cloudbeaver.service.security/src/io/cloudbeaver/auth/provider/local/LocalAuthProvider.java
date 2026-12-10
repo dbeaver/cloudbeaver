@@ -42,7 +42,8 @@ public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBr
     public interface UserSessionInvalidator {
         void setCurrentUserCredentialsAndInvalidateOtherSessions(
             @NotNull String authProviderId,
-            @NotNull Map<String, Object> credentials
+            @NotNull Map<String, Object> credentials,
+            @NotNull String expectedPasswordHash
         ) throws DBException;
     }
 
@@ -140,7 +141,9 @@ public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBr
         }
         Map<String, Object> newCredentials = new HashMap<>(storedCredentials);
         newCredentials.put(CRED_PASSWORD, newPassword);
-        sessionInvalidator.setCurrentUserCredentialsAndInvalidateOtherSessions(authProvider.getId(), newCredentials);
+        sessionInvalidator.setCurrentUserCredentialsAndInvalidateOtherSessions(
+            authProvider.getId(), newCredentials, storedPasswordHash
+        );
         return true;
     }
 

@@ -42,6 +42,7 @@ import java.util.stream.Collectors;
 public class AuthenticationTest extends CloudbeaverMockTest {
     private static final String TEST_UI_SETTING = "authenticationTest";
     private static final int MAX_UI_SETTINGS_BYTES = 64000;
+    private static final int TEST_SECRET_LENGTH = 32;
     private static final Duration SESSION_REVOCATION_TIMEOUT = Duration.ofSeconds(10);
     private static final long SESSION_REVOCATION_POLL_MILLIS = 50;
     private static final String GQL_OPEN_SESSION = """
@@ -94,8 +95,8 @@ public class AuthenticationTest extends CloudbeaverMockTest {
         query setUserCredentials($userId: ID!, $providerId: ID!, $credentials: Object!) {
           result: setUserCredentials(userId: $userId, providerId: $providerId, credentials: $credentials)
         }""";
-    private static final String GQL_CHANGE_LOCAL_PASSWORD = """
-        query changeLocalPassword($oldPassword: String!, $newPassword: String!) {
+    private static final String GQL_UPDATE_LOCAL_CREDENTIALS = """
+        query updateLocalCredentials($oldPassword: String!, $newPassword: String!) {
           result: authChangeLocalPassword(oldPassword: $oldPassword, newPassword: $newPassword)
         }""";
 
@@ -104,8 +105,8 @@ public class AuthenticationTest extends CloudbeaverMockTest {
         WebGQLClient admin = CEAppStarter.createClient();
         CEAppStarter.authenticateTestUser(admin);
         String userId = "password-revocation-" + UUID.randomUUID();
-        String oldPassword = SecurityUtils.makeDigest("old-password");
-        String newPassword = SecurityUtils.makeDigest("new-password");
+        String oldPassword = SecurityUtils.makeDigest(SecurityUtils.generatePassword(TEST_SECRET_LENGTH));
+        String newPassword = SecurityUtils.makeDigest(SecurityUtils.generatePassword(TEST_SECRET_LENGTH));
         admin.sendQuery(GQL_CREATE_USER, Map.of("userId", userId, "enabled", true, "authRole", "user"));
         try {
             admin.sendQuery(GQL_SET_USER_CREDENTIALS, Map.of(
@@ -132,15 +133,15 @@ public class AuthenticationTest extends CloudbeaverMockTest {
             var otherController = application.createSecurityController(() -> otherCredentials);
             otherController.getTokenPermissions();
 
-            Assertions.assertThrows(DBException.class, () -> current.sendQuery(GQL_CHANGE_LOCAL_PASSWORD, Map.of(
-                "oldPassword", SecurityUtils.makeDigest("incorrect-password"), "newPassword", newPassword
+            Assertions.assertThrows(DBException.class, () -> current.sendQuery(GQL_UPDATE_LOCAL_CREDENTIALS, Map.of(
+                "oldPassword", SecurityUtils.makeDigest(SecurityUtils.generatePassword(TEST_SECRET_LENGTH)), "newPassword", newPassword
             )));
             // A rejected change must leave both sessions authenticated.
             readUISettings(current);
             readUISettings(other);
             otherController.getTokenPermissions();
 
-            Boolean changed = current.sendQuery(GQL_CHANGE_LOCAL_PASSWORD, Map.of(
+            Boolean changed = current.sendQuery(GQL_UPDATE_LOCAL_CREDENTIALS, Map.of(
                 "oldPassword", oldPassword, "newPassword", newPassword
             ));
             Assertions.assertEquals(Boolean.TRUE, changed);
