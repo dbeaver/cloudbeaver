@@ -92,6 +92,7 @@ import org.junit.platform.suite.api.Suite;
         WebSQLMetadataRefreshTest.class,
         WebSQLQueryDataContainerTest.class,
         WebSQLResultsInfoTest.class,
+        WebSQLCancellationTest.class,
         WebSQLResultServletTest.class,
         RowIdResultSetTest.class,
         GroupingEndpointTest.class,
