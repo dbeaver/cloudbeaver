@@ -1,0 +1,5 @@
+{
+  "core_ui_empty": "Leer",
+  "core_ui_form_save_error": "Beim Speichern des Formulars ist ein Fehler aufgetreten",
+  "core_ui_switch_tab_error": "Während der Formularvalidierung kann der Tab nicht gewechselt werden"
+}
