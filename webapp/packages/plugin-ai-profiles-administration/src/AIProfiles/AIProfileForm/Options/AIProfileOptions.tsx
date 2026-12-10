@@ -28,7 +28,6 @@ import {
   useTranslate,
 } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
 import { AiModelDiscoverySource } from '@cloudbeaver/core-sdk';
 import { FormMode, type TabContainerPanelComponent } from '@cloudbeaver/core-ui';
 import { AiEnginesResource } from '@cloudbeaver/plugin-ai';
@@ -44,9 +43,7 @@ import { useAIProfileModels } from './useAIProfileModels.js';
 export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> = observer(function AIProfileOptions({ formState }) {
   const translate = useTranslate();
   const scopeDescriptionId = useId();
-  const notificationService = useService(NotificationService);
   const aiProfileCredentialsService = useService(AIProfileCredentialsService);
-  const aiEnginePropertiesResource = useService(AIEnginePropertiesResource);
   const enginesLoader = useResource(AIProfileOptions, AiEnginesResource, undefined);
   const part = getAIProfileFormPart(formState);
   const propertiesLoader = useResource(AIProfileOptions, AIEnginePropertiesResource, part.state.engineId || null);
@@ -71,12 +68,7 @@ export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> =
   const canRefreshModels =
     modelDiscoverySource === AiModelDiscoverySource.Catalog || (modelDiscoverySource === AiModelDiscoverySource.Endpoint && isEditMode);
 
-  const modelState = useAIProfileModels(
-    (engineId, profileId, refresh) => aiEnginePropertiesResource.loadModels(engineId, profileId, refresh),
-    error => notificationService.logException(error, 'ai_administration_models_refresh_fail'),
-  );
-
-  const { isLoading, models } = modelState;
+  const models = useAIProfileModels();
 
   useAutoLoad(AIProfileOptions, part);
 
@@ -94,7 +86,7 @@ export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> =
 
   const modelPropertyIndex = configurableProperties.findIndex(property => property.id === MODEL_PROPERTY_ID);
   const modelProperty = configurableProperties[modelPropertyIndex];
-  const chatModels = (models ?? []).filter(model => model.features.map(feature => feature.toLowerCase()).includes('chat'));
+  const chatModels = (models.data ?? []).filter(model => model.features.map(feature => feature.toLowerCase()).includes('chat'));
   const hasModels = !!modelProperty;
   const userCredentialsSupported = aiProfileCredentialsService.isSupported(propertiesInfo);
   const propertiesBeforeModel = hasModels ? configurableProperties.slice(0, modelPropertyIndex) : configurableProperties;
@@ -121,7 +113,7 @@ export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> =
   }
 
   function applyModelToProfile(modelId: string | null): void {
-    const model = models?.find(model => model.id === modelId);
+    const model = models.data?.find(model => model.id === modelId);
     part.state.properties[MODEL_PROPERTY_ID] = modelId;
 
     if (!model || modelDiscoverySource === AiModelDiscoverySource.Endpoint) {
@@ -136,14 +128,14 @@ export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> =
     const source = enginesLoader.data?.find(engine => engine.id === engineId)?.modelDiscoverySource;
     const profileId = formState.mode === FormMode.Edit ? formState.state.profileId : undefined;
 
-    return modelState.load({ engineId, source, profileId, refresh });
+    return models.load({ engineId, source, profileId, refresh });
   }
 
   useExecutor({
     executor: formState.loadedTask,
     handlers: [
       async () => {
-        if (isEditMode && part.state.engineId && models === null) {
+        if (isEditMode && part.state.engineId && models.data === null) {
           await loadModels(false);
         }
       },
@@ -155,9 +147,9 @@ export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> =
   }
 
   async function handleEngineChange(engineId: string): Promise<void> {
-    modelState.reset();
+    models.reset();
     await part.changeEngine(engineId);
-    modelState.reset();
+    models.reset();
     await loadModels(false);
   }
 
@@ -238,7 +230,7 @@ export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> =
             <GroupTitle>{translate('ai_administration_language_model_settings')}</GroupTitle>
             <Container vertical gap>
               <AIProfilePropertiesForm
-                disabled={isLoading || formState.isDisabled}
+                disabled={models.isLoading || formState.isDisabled}
                 state={part.state.properties}
                 properties={propertiesBeforeModel}
               />
@@ -251,7 +243,7 @@ export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> =
                     keySelector={model => model.id}
                     valueSelector={model => model.id}
                     disabled={formState.isDisabled}
-                    loading={isLoading}
+                    loading={models.isLoading}
                     description={getModelDescription()}
                     allowCustomValue
                     required
@@ -265,14 +257,18 @@ export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> =
                       <ActionIconButton
                         name="refresh"
                         title={translate('ai_administration_models_refresh')}
-                        disabled={isLoading || formState.isDisabled}
+                        disabled={models.isLoading || formState.isDisabled}
                         onClick={() => loadModels(true)}
                       />
                     </div>
                   )}
                 </Container>
               )}
-              <AIProfilePropertiesForm disabled={isLoading || formState.isDisabled} state={part.state.properties} properties={propertiesAfterModel} />
+              <AIProfilePropertiesForm
+                disabled={models.isLoading || formState.isDisabled}
+                state={part.state.properties}
+                properties={propertiesAfterModel}
+              />
             </Container>
           </Group>
         )}

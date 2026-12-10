@@ -9,71 +9,70 @@
 import { action, observable, runInAction } from 'mobx';
 
 import { useObservableRef } from '@cloudbeaver/core-blocks';
+import { useService } from '@cloudbeaver/core-di';
+import { NotificationService } from '@cloudbeaver/core-events';
 import { AiModelDiscoverySource } from '@cloudbeaver/core-sdk';
 
-import type { AIEnginePropertiesResource, AIProfileModel } from '../../AIEnginePropertiesResource.js';
+import { AIEnginePropertiesResource, type AIProfileModel } from '../../AIEnginePropertiesResource.js';
 
-type LoadModels = AIEnginePropertiesResource['loadModels'];
-
-interface ModelRequest {
+interface IModelRequest {
   engineId: string;
   profileId?: string;
   source?: AiModelDiscoverySource | null;
   refresh?: boolean;
 }
 
-interface AIProfileModelsState {
-  models: AIProfileModel[] | null;
+interface IAIProfileModelsState {
+  data: AIProfileModel[] | null;
   isLoading: boolean;
   reset(): void;
-  load(request: ModelRequest): Promise<void>;
+  load(request: IModelRequest): Promise<void>;
 }
 
-export function createAIProfileModelsState(loadModels: LoadModels, onError: (error: any) => void): AIProfileModelsState {
-  let generation = 0;
-  return {
-    models: null,
-    isLoading: false,
-    reset() {
-      generation++;
-      this.models = null;
-      this.isLoading = false;
-    },
-    async load({ engineId, profileId, source, refresh = false }: ModelRequest): Promise<void> {
-      if (!engineId || (!refresh && source != null && source !== AiModelDiscoverySource.Catalog)) {
-        return;
-      }
+export function useAIProfileModels(): IAIProfileModelsState {
+  const aiEnginePropertiesResource = useService(AIEnginePropertiesResource);
+  const notificationService = useService(NotificationService);
 
-      const request = ++generation;
-      this.isLoading = true;
-
-      try {
-        const models = await loadModels(engineId, profileId, refresh);
-
-        if (request === generation) {
-          runInAction(() => {
-            this.models = models.toSorted((a, b) => a.id.localeCompare(b.id));
-          });
-        }
-      } catch (error) {
-        if (refresh && request === generation) {
-          onError(error);
-        }
-      } finally {
-        if (request === generation) {
-          runInAction(() => {
-            this.isLoading = false;
-          });
-        }
-      }
-    },
-  };
-}
-
-export function useAIProfileModels(loadModels: LoadModels, onError: (error: any) => void): AIProfileModelsState {
   return useObservableRef(
-    () => createAIProfileModelsState(loadModels, onError),
-    { models: observable.ref, isLoading: observable, reset: action.bound, load: action.bound },
-    false,
+    () => ({
+      data: null as AIProfileModel[] | null,
+      isLoading: false,
+      generation: 0,
+      reset() {
+        this.generation++;
+        this.data = null;
+        this.isLoading = false;
+      },
+      async load({ engineId, profileId, source, refresh = false }: IModelRequest): Promise<void> {
+        if (!engineId || (!refresh && source != null && source !== AiModelDiscoverySource.Catalog)) {
+          return;
+        }
+
+        const request = ++this.generation;
+        this.isLoading = true;
+
+        try {
+          const models = await this.aiEnginePropertiesResource.loadModels(engineId, profileId, refresh);
+
+          if (request === this.generation) {
+            runInAction(() => {
+              this.data = models.toSorted((a, b) => a.id.localeCompare(b.id));
+            });
+          }
+        } catch (error: any) {
+          if (refresh && request === this.generation) {
+            this.notificationService.logException(error, 'ai_administration_models_refresh_fail');
+          }
+        } finally {
+          if (request === this.generation) {
+            runInAction(() => {
+              this.isLoading = false;
+            });
+          }
+        }
+      },
+    }),
+    { data: observable.ref, isLoading: observable.ref, reset: action.bound, load: action.bound },
+    { aiEnginePropertiesResource, notificationService },
   );
 }
