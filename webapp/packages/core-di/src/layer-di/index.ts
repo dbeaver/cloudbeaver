@@ -9,7 +9,6 @@
 export {
   Container,
   createContainer,
-  formatInspection,
   startContainer,
   type ContainerInspection,
   type ContainerOptions,
@@ -22,14 +21,8 @@ export {
   type StartOptions,
 } from './container.js';
 export { inject, injectAll, injectOptional, injectScope } from './context.js';
-export {
-  CircularDependencyError,
-  ContainerDisposedError,
-  DIError,
-  ServiceNotFoundError,
-  UnimplementedMockMethodError,
-} from './errors.js';
-export { formatInspectionMermaid } from './inspect.js';
+export { CircularDependencyError, ContainerDisposedError, DIError, ServiceNotFoundError, UnimplementedMockMethodError } from './errors.js';
+export { formatInspection, formatInspectionMermaid } from './inspect.js';
 export {
   Layer,
   type AnyLayer,

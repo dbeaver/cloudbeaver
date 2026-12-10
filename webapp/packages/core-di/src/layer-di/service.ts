@@ -13,19 +13,15 @@ export const OptionalDepBrand: unique symbol = Symbol('OptionalDep');
 declare const ServiceSlotTypeBrand: unique symbol;
 declare const ServiceSlotIdBrand: unique symbol;
 
-/**
- * Any concrete class constructor.
- */
 export type Constructor<T = any, Args extends readonly any[] = any[]> = new (...args: Args) => T;
 
 /**
- * Any concrete or abstract class constructor.
- * Allows using abstract classes as DI tokens without extra boilerplate.
+ * Lets an abstract class be a service token.
  */
 export type AbstractConstructor<T = any> = abstract new (...args: any[]) => T;
 
 /**
- * Nominal tag token representing a single service contract (interface, function, or config value).
+ * A token for a service that is not a class, such as an interface, a function or a config value.
  */
 export interface IServiceTag<out T, Id = T> {
   readonly [ServiceTagBrand]: true;
@@ -38,8 +34,7 @@ export interface IServiceTag<out T, Id = T> {
 export type ServiceTag<T, Id = T> = IServiceTag<T, Id>;
 
 /**
- * Nominal tag token representing an extensible multi-binding collection (`readonly T[]`).
- * Replaces untyped `getServices(Token)` with compile-time type safety.
+ * A token for a list that any layer can add items to with `Layer.contribute()`.
  */
 export interface IMultiServiceTag<out T, Id = T> {
   readonly [MultiServiceTagBrand]: true;
@@ -54,7 +49,7 @@ export type MultiServiceTag<T, Id = T> = IMultiServiceTag<T, Id>;
 export type AnyMultiServiceTag = IMultiServiceTag<any, any>;
 
 /**
- * Any valid single-service identifier: a `ServiceTag` or a TypeScript class (concrete or abstract).
+ * A `ServiceTag` or a class.
  */
 export type ServiceId<T = any> = IServiceTag<T, any> | AbstractConstructor<T>;
 
@@ -72,8 +67,7 @@ export interface IOptionalDep<S extends AnyServiceId = AnyServiceId> {
 export type OptionalDep<S extends AnyServiceId = AnyServiceId> = IOptionalDep<S>;
 
 /**
- * Any dependency specifier usable in `Layer.fromClass`, `Layer.auto`, `Layer.make`,
- * `Layer.scoped`, `Layer.effect`, or `Layer.contribute`.
+ * A dependency of a value of type `T`: its token, `optional(token)`, or a `MultiServiceTag` for an array.
  */
 export type DepSpec<T = any> =
   | ServiceId<T>
@@ -83,8 +77,8 @@ export type DepSpec<T = any> =
 export type AnyDepSpec = AnyServiceId | AnyMultiServiceTag | IOptionalDep<AnyServiceId>;
 
 /**
- * Type-level slot stored in `Layer<ROut, RIn>` and `Container<RProvided>`.
- * Invariant in `T` so subtypes cannot silently satisfy unrelated service slots.
+ * How a service appears in `Layer<ROut, RIn>` and `Container<RProvided>` types.
+ * Invariant in `T`, so a subtype doesn't satisfy an unrelated service.
  */
 export interface IService<T, Id = T> {
   readonly [ServiceSlotTypeBrand]: (value: T) => T;
@@ -113,14 +107,9 @@ export type ServiceType<S> =
 export type MultiServiceItem<M> = M extends MultiServiceTag<infer Item, any> ? Item : never;
 
 /**
- * Converts a `ServiceId` (class or tag) into its canonical type-level `Service` slot.
+ * The `Service` type for a token.
  */
-export type ServiceKey<S> =
-  S extends ServiceTag<infer T, infer Id>
-    ? Service<T, Id>
-    : S extends AbstractConstructor<infer T>
-      ? Service<T, T>
-      : never;
+export type ServiceKey<S> = S extends ServiceTag<infer T, infer Id> ? Service<T, Id> : S extends AbstractConstructor<infer T> ? Service<T, T> : never;
 
 /**
  * Tuple of `DepSpec`s corresponding element-by-element to `Args`.
@@ -130,23 +119,21 @@ export type DepSpecTuple<Args extends readonly any[]> = {
 };
 
 /**
- * Record mapping arbitrary property names to `DepSpec`s (used by `static readonly deps` and `Layer.make`).
+ * Dependencies by name, as in `static deps` or `Layer.make()`.
  */
 export type DepSpecRecord = Readonly<Record<string, AnyDepSpec>>;
 
 /**
  * Resolves a tuple or record of `DepSpec`s to their runtime instance types.
  */
-export type ResolvedDeps<Deps> =
-  Deps extends readonly AnyDepSpec[]
-    ? { [K in keyof Deps]: ServiceType<Deps[K]> }
-    : Deps extends DepSpecRecord
-      ? { readonly [K in keyof Deps]: ServiceType<Deps[K]> }
-      : never;
+export type ResolvedDeps<Deps> = Deps extends readonly AnyDepSpec[]
+  ? { [K in keyof Deps]: ServiceType<Deps[K]> }
+  : Deps extends DepSpecRecord
+    ? { readonly [K in keyof Deps]: ServiceType<Deps[K]> }
+    : never;
 
 /**
- * Ergonomic alias for typing a class constructor from its `static readonly deps` object
- * (single source of truth for dependencies!).
+ * The constructor argument type for a class that declares `static deps`.
  *
  * @example
  * ```ts
@@ -171,12 +158,11 @@ type SingleDepKey<D> = D extends OptionalDep<any> ? never : D extends AnyMultiSe
  * Extracts the union of required `ServiceKey`s from a tuple or record of `DepSpec`s.
  * `optional(...)` and `MultiServiceTag` dependencies do not add required entries to `RIn`.
  */
-export type DepsKeys<Deps> =
-  Deps extends readonly AnyDepSpec[]
-    ? SingleDepKey<Deps[number]>
-    : Deps extends DepSpecRecord
-      ? SingleDepKey<Deps[keyof Deps]>
-      : never;
+export type DepsKeys<Deps> = Deps extends readonly AnyDepSpec[]
+  ? SingleDepKey<Deps[number]>
+  : Deps extends DepSpecRecord
+    ? SingleDepKey<Deps[keyof Deps]>
+    : never;
 
 /**
  * Creates a `ServiceTag` for an interface or service contract.
@@ -189,8 +175,8 @@ export function createService<T>(id: string): ServiceTag<T, T> {
 }
 
 /**
- * Creates a `ServiceTag` with a literal ID type (ideal for primitives like `string`/`number`
- * or multiple tokens sharing the same structural type).
+ * Creates a `ServiceTag` whose type includes its id, so two tags for the same value type
+ * (for example two `string` settings) are different services.
  */
 export function defineService<const Id extends string>(id: Id): <T>() => ServiceTag<T, Id> {
   return <T>(): ServiceTag<T, Id> =>
@@ -201,7 +187,7 @@ export function defineService<const Id extends string>(id: Id): <T>() => Service
 }
 
 /**
- * Creates a `MultiServiceTag` representing a typed extension point (`readonly T[]`).
+ * Creates a `MultiServiceTag`.
  */
 export function createMultiService<T>(id: string): MultiServiceTag<T, T> {
   return Object.freeze({

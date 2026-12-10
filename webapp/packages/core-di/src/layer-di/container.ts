@@ -6,23 +6,14 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { runInBuildContext } from './context.js';
-import { CircularDependencyError, ContainerDisposedError, DIError, ServiceNotFoundError } from './errors.js';
-import { Layer, LayerNodeSymbol, type LayerNode, type ServiceLifetime } from './layer.js';
-import {
-  Bootstrap,
-  isDisposableLike,
-  isLifecycleService,
-  isPromiseLike,
-  type LifecycleStage,
-  type LifecycleStatus,
-} from './lifecycle.js';
-import { Scope } from './scope.js';
+import { buildTarget, nowMs, trackInstance, type IBuildState, type IEnvResolver, type IInstanceRecord } from './build.js';
+import { compileLayer, type ICompiledLayer, type SingleNode } from './compiler.js';
+import { ContainerDisposedError, DIError, ServiceNotFoundError } from './errors.js';
+import { LayerNodeSymbol, type Layer } from './layer.js';
+import { Bootstrap, isLifecycleService, isPromiseLike, type LifecycleStage, type LifecycleStatus } from './lifecycle.js';
+import { asyncDisposeSymbol, disposeSymbol, Scope } from './scope.js';
 import {
   formatServiceId,
-  isMultiServiceTag,
-  isOptionalDep,
-  type AnyDepSpec,
   type AnyMultiServiceTag,
   type AnyServiceId,
   type MultiServiceItem,
@@ -33,70 +24,16 @@ import {
 
 declare const ContainerProvidedBrand: unique symbol;
 
-type Thunk = () => unknown;
-type SingleNode = Extract<LayerNode, { _tag: 'Single' }>;
-type SingleResolver = (token: AnyServiceId) => Thunk | undefined;
-type MultiResolver = (token: AnyMultiServiceTag) => readonly Thunk[];
-
-interface IEnvResolver {
-  readonly resolveSingle: SingleResolver;
-  readonly resolveMulti: MultiResolver;
-}
-
-interface IServiceBinding {
-  readonly lifetime: ServiceLifetime;
-  readonly lazy: boolean;
-  readonly thunk: Thunk;
-  readonly scopedNode?: SingleNode;
-}
-
-interface ICompiledLayer {
-  readonly services: ReadonlyMap<AnyServiceId, IServiceBinding>;
-  readonly effects: ReadonlyMap<symbol, Thunk>;
-  readonly contributions: ReadonlyMap<AnyMultiServiceTag, Map<symbol, Thunk>>;
-}
-
-interface IStackEntry {
-  readonly id: symbol;
-  readonly token: AnyServiceId | AnyMultiServiceTag;
-  depInstances: unknown[] | null;
-  depNames: string[] | null;
-}
-
-const EMPTY_SERVICES: ReadonlyMap<AnyServiceId, IServiceBinding> = new Map();
-const EMPTY_EFFECTS: ReadonlyMap<symbol, Thunk> = new Map();
-const EMPTY_CONTRIBS: ReadonlyMap<AnyMultiServiceTag, Map<symbol, Thunk>> = new Map();
-const EMPTY_UNKNOWN_ARRAY: readonly unknown[] = Object.freeze([]);
-const EMPTY_STRING_ARRAY: readonly string[] = Object.freeze([]);
-
-interface IInstanceRecord {
-  readonly name: string;
-  readonly instance: unknown;
-  readonly stage: LifecycleStage;
-  readonly depInstances: readonly unknown[];
-  readonly depNames: readonly string[];
-  readonly overridden: boolean;
-  readonly timings: {
-    constructMs: number;
-    registerMs?: number;
-    loadMs?: number;
-    startMs?: number;
-  };
-}
-
 export type LoadStrategy = 'dag' | 'sequential' | 'parallel';
 
 export interface IContainerOptions {
   /**
-   * When `true`, exposed services are instantiated lazily on first `get()` call
-   * instead of eagerly when the container is created.
+   * Build services on first `get()` instead of when the container is created.
    * @default false
    */
   readonly lazy?: boolean;
   /**
-   * When `true`, any instantiated service implementing `dispose()` (including `Disposable`
-   * and `Bootstrap` subclasses) is automatically registered into the container's `Scope`
-   * for LIFO cleanup on container disposal.
+   * Call `dispose()` of every built service when the container is disposed, in reverse build order.
    * @default true
    */
   readonly autoDispose?: boolean;
@@ -106,15 +43,15 @@ export type ContainerOptions = IContainerOptions;
 
 export interface IStartOptions {
   /**
-   * Controls how `load()` hooks execute within each stage (`preload` and `main`):
-   * - `'dag'` (default): runs `load()` concurrently while waiting for each service's direct dependencies
-   * - `'sequential'`: runs `load()` one by one in topological order
-   * - `'parallel'`: runs all `load()` hooks concurrently via `Promise.all`
+   * How `load()` hooks run within a stage:
+   * - `'dag'`: each `load()` starts once the `load()` of its direct dependencies has finished;
+   * - `'sequential'`: one by one, in build order;
+   * - `'parallel'`: all at once.
    * @default 'dag'
    */
   readonly loadStrategy?: LoadStrategy;
   /**
-   * When `true`, automatically disposes the container if `register()`, `load()`, or `start()` throws.
+   * Dispose the container if a lifecycle hook throws.
    * @default true
    */
   readonly disposeOnError?: boolean;
@@ -148,37 +85,21 @@ export interface IContainerInspection {
 
 export type ContainerInspection = IContainerInspection;
 
-interface IRuntimeState {
+interface IRuntimeState extends IBuildState {
   readonly compiled: ICompiledLayer;
+  /** Built singletons and scoped services, by token. */
   readonly resolved: Map<AnyServiceId, unknown>;
-  readonly scope: Scope;
-  readonly records: IInstanceRecord[];
-  readonly stack: IStackEntry[];
-  readonly seenInstances: Set<unknown>;
-  readonly autoDispose: boolean;
   readonly totalConstructMs: number;
 }
 
-const disposeSymbol: typeof Symbol.dispose =
-  typeof Symbol.dispose === 'symbol' ? Symbol.dispose : (Symbol.for('Symbol.dispose') as unknown as typeof Symbol.dispose);
-
-const asyncDisposeSymbol: typeof Symbol.asyncDispose =
-  typeof Symbol.asyncDispose === 'symbol' ? Symbol.asyncDispose : (Symbol.for('Symbol.asyncDispose') as unknown as typeof Symbol.asyncDispose);
-
-function nowMs(): number {
-  return typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
-}
+type LifecycleHook = 'register' | 'load' | 'start';
 
 /**
- * Runtime DI container holding resolved service instances, managing their `Scope`,
- * orchestrating 2-stage (`preload` -> `main`) DAG-parallel lifecycles, and supporting `restart()` & `inspect()`.
+ * Builds services from a `Layer`, runs their lifecycle hooks and disposes them.
  */
 export class Container<in RProvided = never> {
   declare readonly [ContainerProvidedBrand]: (provided: RProvided) => void;
 
-  private readonly sourceLayer: Layer<never, any>;
-  private readonly parent: Container<any> | undefined;
-  private readonly containerOptions: IContainerOptions | undefined;
   private readonly lifecycleListeners = new Set<() => void>();
 
   private state: IRuntimeState;
@@ -189,11 +110,12 @@ export class Container<in RProvided = never> {
   private _generation = 0;
 
   /** @internal */
-  constructor(sourceLayer: Layer<never, any>, parent?: Container<any>, options?: IContainerOptions) {
-    this.sourceLayer = sourceLayer;
-    this.parent = parent;
-    this.containerOptions = options;
-    this.state = buildRuntimeState(this, sourceLayer, parent, options);
+  constructor(
+    private readonly sourceLayer: Layer<never, any>,
+    private readonly parent?: Container<any>,
+    private readonly options?: IContainerOptions,
+  ) {
+    this.state = this.createRuntimeState();
   }
 
   get isDisposed(): boolean {
@@ -209,14 +131,14 @@ export class Container<in RProvided = never> {
   }
 
   /**
-   * Incremented on every `restart()` so React consumers re-read freshly constructed services.
+   * Increases on every `restart()` and `rehydrate()`, when all services are rebuilt.
    */
   get generation(): number {
     return this._generation;
   }
 
   /**
-   * Subscribes to lifecycle phase transitions and restarts (used by React `useLifecycle()` / `<ServiceProvider>`).
+   * Calls `listener` when the lifecycle status or the generation changes.
    */
   subscribeLifecycle(listener: () => void): () => void {
     this.lifecycleListeners.add(listener);
@@ -225,45 +147,14 @@ export class Container<in RProvided = never> {
     };
   }
 
-  private notifyListeners(): void {
-    for (const listener of this.lifecycleListeners) {
-      listener();
-    }
-  }
-
-  private setStatus(next: LifecycleStatus): void {
-    if (this.status === next) {
-      return;
-    }
-
-    this.status = next;
-    this.notifyListeners();
-  }
-
-  private ensureAllConstructed(): void {
-    for (const [token, binding] of this.state.compiled.services) {
-      if (binding.lifetime === 'singleton' && !binding.lazy && !this.state.resolved.has(token)) {
-        this.state.resolved.set(token, binding.thunk());
-      }
-    }
-
-    for (const thunk of this.state.compiled.effects.values()) {
-      thunk();
-    }
-
-    for (const contribMap of this.state.compiled.contributions.values()) {
-      for (const thunk of contribMap.values()) {
-        thunk();
-      }
-    }
-  }
+  // Lifecycle
 
   /**
-   * Runs only the synchronous `register(scope)` phase across all stages in topological order.
-   * Throws `DIError` if any service returns a Promise from `register()`.
+   * Runs `register()` of all services, preload stage first, without awaiting anything.
+   * Throws `DIError` if a `register()` is async.
    */
   registerSync(): this {
-    if (this.state.scope.isDisposed) {
+    if (this.isDisposed) {
       throw new ContainerDisposedError('register services');
     }
 
@@ -271,25 +162,15 @@ export class Container<in RProvided = never> {
       return this;
     }
 
-    this.ensureAllConstructed();
+    constructEagerServices(this.state);
     this.setStatus('registering');
 
     try {
-      const ordered = [
-        ...this.state.records.filter(r => r.stage === 'preload'),
-        ...this.state.records.filter(r => r.stage === 'main'),
-      ];
+      for (const record of [...this.recordsOf('preload'), ...this.recordsOf('main')]) {
+        const register = getHook(record, 'register');
 
-      for (const record of ordered) {
-        if (isLifecycleService(record.instance) && typeof record.instance.register === 'function') {
-          const t0 = nowMs();
-          const result = record.instance.register(this.state.scope);
-
-          if (isPromiseLike(result)) {
-            throw new DIError('registerSync() encountered an async register() hook. Use `await container.start()` instead.');
-          }
-
-          record.timings.registerMs = nowMs() - t0;
+        if (register !== undefined && isPromiseLike(register(this.state.scope))) {
+          throw new DIError('registerSync() encountered an async register() hook. Use `await container.start()` instead.');
         }
       }
 
@@ -303,212 +184,42 @@ export class Container<in RProvided = never> {
     }
   }
 
-  private async runStageInternal(
-    stage: LifecycleStage,
-    loadStrategy: LoadStrategy,
-    alreadyRegistered: boolean,
-    capturedScope: Scope,
-  ): Promise<void> {
-    const stageRecords = this.state.records.filter(r => r.stage === stage);
-
-    if (stageRecords.length === 0) {
-      return;
-    }
-
-    if (stage === 'preload') {
-      this.setStatus('preloading');
-    }
-
-    // Phase 1: register(scope) in topological order
-    if (!alreadyRegistered) {
-      if (stage === 'main') {
-        this.setStatus('registering');
-      }
-
-      for (const record of stageRecords) {
-        if (capturedScope.isDisposed) {
-          return;
-        }
-
-        if (isLifecycleService(record.instance) && typeof record.instance.register === 'function') {
-          const t0 = nowMs();
-          const res = record.instance.register(capturedScope);
-
-          if (isPromiseLike(res)) {
-            await res;
-          }
-
-          record.timings.registerMs = nowMs() - t0;
-        }
-      }
-
-      if (capturedScope.isDisposed) {
-        return;
-      }
-
-      if (stage === 'main') {
-        this.setStatus('registered');
-      }
-    }
-
-    // Phase 2: load(scope) with chosen strategy (default: DAG-parallel)
-    if (stage === 'main') {
-      this.setStatus('loading');
-    }
-
-    if (loadStrategy === 'sequential') {
-      for (const record of stageRecords) {
-        if (capturedScope.isDisposed) {
-          return;
-        }
-
-        if (isLifecycleService(record.instance) && typeof record.instance.load === 'function') {
-          const t0 = nowMs();
-          await record.instance.load(capturedScope);
-          record.timings.loadMs = nowMs() - t0;
-        }
-      }
-    } else if (loadStrategy === 'parallel') {
-      await Promise.all(
-        stageRecords.map(async record => {
-          if (capturedScope.isDisposed) {
-            return;
-          }
-
-          if (isLifecycleService(record.instance) && typeof record.instance.load === 'function') {
-            const t0 = nowMs();
-            await record.instance.load(capturedScope);
-            record.timings.loadMs = nowMs() - t0;
-          }
-        }),
-      );
-    } else {
-      // DAG-parallel: each service awaits ONLY its direct dependencies in the current stage.
-      const recordByInstance = new Map<unknown, IInstanceRecord>();
-
-      for (const record of stageRecords) {
-        recordByInstance.set(record.instance, record);
-      }
-
-      const loadPromises = new Map<unknown, Promise<void>>();
-      const runLoad = (record: IInstanceRecord): Promise<void> => {
-        const existing = loadPromises.get(record.instance);
-
-        if (existing !== undefined) {
-          return existing;
-        }
-
-        const promise = (async () => {
-          const depRecords: IInstanceRecord[] = [];
-
-          for (const dep of record.depInstances) {
-            const depRecord = recordByInstance.get(dep);
-
-            if (depRecord !== undefined && depRecord !== record) {
-              depRecords.push(depRecord);
-            }
-          }
-
-          if (depRecords.length > 0) {
-            await Promise.all(depRecords.map(runLoad));
-          }
-
-          if (capturedScope.isDisposed) {
-            return;
-          }
-
-          if (isLifecycleService(record.instance) && typeof record.instance.load === 'function') {
-            const t0 = nowMs();
-            await record.instance.load(capturedScope);
-            record.timings.loadMs = nowMs() - t0;
-          }
-        })();
-
-        loadPromises.set(record.instance, promise);
-
-        return promise;
-      };
-
-      await Promise.all(stageRecords.map(runLoad));
-    }
-
-    if (capturedScope.isDisposed) {
-      return;
-    }
-
-    // Phase 3: optional start(scope) for non-Bootstrap lifecycle services (e.g. Layer.effect({ start }))
-    const startables = stageRecords.filter(
-      r => isLifecycleService(r.instance) && !(r.instance instanceof Bootstrap) && typeof r.instance.start === 'function',
-    );
-
-    if (startables.length > 0) {
-      if (stage === 'main') {
-        this.setStatus('starting');
-      }
-
-      for (const record of startables) {
-        if (capturedScope.isDisposed) {
-          return;
-        }
-
-        const t0 = nowMs();
-        await (record.instance as { start: (scope: Scope) => void | Promise<void> }).start(capturedScope);
-        record.timings.startMs = nowMs() - t0;
-      }
-    }
-  }
-
   /**
-   * Runs a single lifecycle stage (`'preload'` or `'main'`) on this container.
-   * Useful for orchestrators (such as `App`) that execute hooks between preload and main stages.
+   * Runs one stage. `App` uses it to run its own handlers between the preload and main stages.
    */
   async startStage(stage: LifecycleStage, options?: IStartOptions): Promise<this> {
-    if (this.state.scope.isDisposed) {
+    if (this.isDisposed) {
       throw new ContainerDisposedError('start container');
     }
 
-    const loadStrategy: LoadStrategy = options?.loadStrategy ?? 'dag';
-    const capturedScope = this.state.scope;
-    const startTime = nowMs();
+    const scope = this.state.scope;
+    const startedAt = nowMs();
 
     try {
-      this.ensureAllConstructed();
-      await this.runStageInternal(stage, loadStrategy, false, capturedScope);
+      constructEagerServices(this.state);
+      await this.runStage(stage, options?.loadStrategy ?? 'dag', false, scope);
 
-      if (!capturedScope.isDisposed && stage === 'main') {
-        this.totalStartMs = (this.totalStartMs ?? 0) + (nowMs() - startTime);
+      if (!scope.isDisposed && stage === 'main') {
+        this.totalStartMs = (this.totalStartMs ?? 0) + (nowMs() - startedAt);
         this.setStatus('ready');
-      } else if (!capturedScope.isDisposed && stage === 'preload') {
-        this.totalStartMs = nowMs() - startTime;
+      } else if (!scope.isDisposed && stage === 'preload') {
+        this.totalStartMs = nowMs() - startedAt;
       }
 
       return this;
     } catch (err) {
-      this.error = err;
-      this.startPromise = null;
-      this.setStatus('failed');
-
-      if (options?.disposeOnError !== false && !capturedScope.isDisposed) {
-        try {
-          await capturedScope.disposeAsync();
-        } catch {
-          // Preserve the original startup failure if rollback disposal throws.
-        }
-      }
-
-      throw err;
+      return this.failStart(err, scope, options);
     }
   }
 
   /**
-   * Runs the full 2-stage lifecycle (`preload` -> `main`):
-   * Within each stage: `register(scope)` (topological) -> `load(scope)` (DAG-parallel by default) -> `start(scope)`.
+   * Runs the preload stage, then the main stage. Each stage calls `register()`, then `load()`, then `start()`.
    *
-   * Idempotent: repeated calls return the same startup promise / resolved container.
-   * On failure, automatically rolls back acquired resources (unless `{ disposeOnError: false }`).
+   * Repeated calls return the same promise. If a hook throws, the container is disposed
+   * unless `disposeOnError` is `false`.
    */
   start(options?: IStartOptions): Promise<this> {
-    if (this.state.scope.isDisposed) {
+    if (this.isDisposed) {
       return Promise.reject(new ContainerDisposedError('start container'));
     }
 
@@ -516,98 +227,113 @@ export class Container<in RProvided = never> {
       return Promise.resolve(this);
     }
 
-    if (this.startPromise !== null) {
-      return this.startPromise;
-    }
-
-    const loadStrategy: LoadStrategy = options?.loadStrategy ?? 'dag';
-    const capturedScope = this.state.scope;
-
-    const run = async (): Promise<this> => {
-      const startTime = nowMs();
-      const alreadyRegistered = this.status === 'registered';
-
-      try {
-        this.ensureAllConstructed();
-
-        await this.runStageInternal('preload', loadStrategy, alreadyRegistered, capturedScope);
-
-        if (capturedScope.isDisposed) {
-          return this;
-        }
-
-        await this.runStageInternal('main', loadStrategy, alreadyRegistered, capturedScope);
-
-        if (capturedScope.isDisposed) {
-          return this;
-        }
-
-        this.totalStartMs = nowMs() - startTime;
-        this.setStatus('ready');
-
-        return this;
-      } catch (err) {
-        this.error = err;
-        this.startPromise = null;
-        this.setStatus('failed');
-
-        if (options?.disposeOnError !== false && !capturedScope.isDisposed) {
-          try {
-            await capturedScope.disposeAsync();
-          } catch {
-            // Preserve the original startup failure if rollback disposal throws.
-          }
-        }
-
-        throw err;
-      }
-    };
-
-    this.startPromise = run();
+    this.startPromise ??= this.runStart(options);
 
     return this.startPromise;
   }
 
   /**
-   * Synchronously rebuilds a fresh runtime state after disposal (used for StrictMode recovery
-   * or resetting a non-started container without running async `start()`).
+   * Disposes all services, builds them again from the same layer, and starts the container.
+   */
+  async restart(options?: IStartOptions): Promise<this> {
+    this.startPromise = null;
+
+    if (!this.isDisposed) {
+      await this.state.scope.disposeAsync();
+    }
+
+    this.resetState();
+
+    return this.start(options);
+  }
+
+  /**
+   * Synchronous `restart()` without starting. `<ServiceProvider>` uses it to recover
+   * after the simulated unmount of React StrictMode.
    */
   rehydrate(): this {
-    if (!this.state.scope.isDisposed) {
+    if (!this.isDisposed) {
       this.state.scope.dispose();
     }
 
-    this.state = buildRuntimeState(this, this.sourceLayer, this.parent, this.containerOptions);
-    this._generation += 1;
-    this.error = undefined;
-    this.totalStartMs = undefined;
-    this.startPromise = null;
-    this.status = 'idle';
-    this.notifyListeners();
+    this.resetState();
 
     return this;
   }
 
-  /**
-   * Unloads/disposes all current services, rebuilds a fresh dependency graph from the
-   * original `Layer` recipe, and runs `start(options)` again (replaces CloudBeaver's `App.restart()`).
-   */
-  async restart(options?: IStartOptions): Promise<this> {
-    const oldScope = this.state.scope;
-    this.startPromise = null;
+  // Resolution
 
-    if (!oldScope.isDisposed) {
-      await oldScope.disposeAsync();
+  /**
+   * Returns a service of this container or its parents.
+   * Only accepts services that the container's type says it provides.
+   */
+  get<S extends AnyServiceId>(service: [ServiceKey<S>] extends [RProvided] ? S : never): ServiceType<S> {
+    return this.resolveToken(service, true) as ServiceType<S>;
+  }
+
+  /**
+   * `get()` without the compile-time check.
+   */
+  getUnsafe<T>(service: ServiceId<T>): T {
+    return this.resolveToken(service, true) as T;
+  }
+
+  /**
+   * Returns `undefined` instead of throwing when the service is not provided.
+   */
+  tryGet<T>(service: ServiceId<T>): T | undefined {
+    return this.resolveToken(service, false) as T | undefined;
+  }
+
+  /**
+   * Returns all items contributed to `multiService` in this container and its parents, parents first.
+   */
+  getAll<M extends AnyMultiServiceTag>(multiService: M): readonly MultiServiceItem<M>[] {
+    if (this.isDisposed) {
+      throw new ContainerDisposedError('resolve services');
     }
 
-    this.state = buildRuntimeState(this, this.sourceLayer, this.parent, this.containerOptions);
-    this._generation += 1;
-    this.error = undefined;
-    this.totalStartMs = undefined;
-    this.status = 'idle';
-    this.notifyListeners();
+    const items: MultiServiceItem<M>[] = [];
 
-    return this.start(options);
+    if (this.parent !== undefined) {
+      items.push(...this.parent.getAll(multiService));
+    }
+
+    for (const thunk of this.state.compiled.contributions.get(multiService)?.values() ?? []) {
+      items.push(thunk() as MultiServiceItem<M>);
+    }
+
+    return Object.freeze(items);
+  }
+
+  has(service: AnyServiceId): boolean {
+    if (service === Container || this.state.compiled.services.has(service)) {
+      return true;
+    }
+
+    return this.parent?.has(service) ?? false;
+  }
+
+  /**
+   * Creates a container with the services of `childLayer` on top of this one.
+   *
+   * - `childLayer` can depend on services of this container.
+   * - Its services replace this container's services of the same token, for the child only.
+   * - The child has its own scope and lifecycle: starting or disposing it doesn't affect this container.
+   * - Scoped services of this container get a separate instance in each child.
+   */
+  createChild<ROutChild, RInChild extends RProvided>(
+    childLayer: Layer<ROutChild, RInChild>,
+    options?: IContainerOptions,
+  ): Container<RProvided | ROutChild> {
+    return new Container<RProvided | ROutChild>(childLayer, this, options);
+  }
+
+  /**
+   * `createChild()` without the compile-time check of the child's dependencies.
+   */
+  createChildUnsafe<ROutChild>(childLayer: Layer<ROutChild, any>, options?: IContainerOptions): Container<RProvided | ROutChild> {
+    return new Container<RProvided | ROutChild>(childLayer, this, options);
   }
 
   /** @internal */
@@ -621,227 +347,16 @@ export class Container<in RProvided = never> {
     return this.parent?.findScopedNode(service);
   }
 
-  private instantiateScoped(node: SingleNode): unknown {
-    const cached = this.state.resolved.get(node.token);
-
-    if (cached !== undefined || this.state.resolved.has(node.token)) {
-      return cached;
-    }
-
-    const cycleIndex = this.state.stack.findIndex(entry => entry.id === node.id);
-
-    if (cycleIndex !== -1) {
-      throw new CircularDependencyError([...this.state.stack.slice(cycleIndex).map(entry => entry.token), node.token]);
-    }
-
-    const ownerName = formatServiceId(node.token);
-    const frame: IStackEntry = {
-      id: node.id,
-      token: node.token,
-      depInstances: null,
-      depNames: null,
-    };
-
-    const scopedEnv: IEnvResolver = {
-      resolveSingle: token => {
-        if (token === Container) {
-          return () => this;
-        }
-
-        if (this.has(token)) {
-          return () => this.getUnsafe(token);
-        }
-
-        return undefined;
-      },
-      resolveMulti: token => [() => this.getAll(token)],
-    };
-
-    this.state.stack.push(frame);
-
-    try {
-      const t0 = nowMs();
-      const buildCtx = {
-        scope: this.state.scope,
-        resolve: makeDepResolver(scopedEnv, ownerName, frame),
-      };
-      const instance = runInBuildContext(buildCtx, () => node.build(buildCtx));
-
-      const constructMs = nowMs() - t0;
-
-      this.state.resolved.set(node.token, instance);
-
-      if (instance !== null && (typeof instance === 'object' || typeof instance === 'function') && !this.state.seenInstances.has(instance)) {
-        this.state.seenInstances.add(instance);
-        const stage: LifecycleStage = isLifecycleService(instance) && instance.lifecycleStage === 'preload' ? 'preload' : 'main';
-
-        this.state.records.push({
-          name: ownerName,
-          instance,
-          stage,
-          depInstances: frame.depInstances ?? EMPTY_UNKNOWN_ARRAY,
-          depNames: frame.depNames ?? EMPTY_STRING_ARRAY,
-          overridden: false,
-          timings: { constructMs },
-        });
-
-        if (this.state.autoDispose && isDisposableLike(instance)) {
-          this.state.scope.onDispose(() => instance.dispose());
-        }
-      }
-
-      return instance;
-    } finally {
-      this.state.stack.pop();
-    }
-  }
-
-  private resolveToken(service: AnyServiceId, throwIfMissing: boolean): unknown {
-    if (this.state.scope.isDisposed) {
-      throw new ContainerDisposedError('resolve services');
-    }
-
-    if (service === Container) {
-      return this;
-    }
-
-    const cached = this.state.resolved.get(service);
-
-    if (cached !== undefined || this.state.resolved.has(service)) {
-      return cached;
-    }
-
-    const binding = this.state.compiled.services.get(service);
-
-    if (binding !== undefined) {
-      if (binding.lifetime === 'transient') {
-        return binding.thunk();
-      }
-
-      if (binding.lifetime === 'scoped') {
-        return this.instantiateScoped(binding.scopedNode!);
-      }
-
-      const value = binding.thunk();
-      this.state.resolved.set(service, value);
-
-      return value;
-    }
-
-    const scopedNode = this.parent?.findScopedNode(service);
-
-    if (scopedNode !== undefined) {
-      return this.instantiateScoped(scopedNode);
-    }
-
-    if (this.parent !== undefined) {
-      return throwIfMissing ? this.parent.getUnsafe(service) : this.parent.tryGet(service);
-    }
-
-    if (throwIfMissing) {
-      throw new ServiceNotFoundError(service);
-    }
-
-    return undefined;
-  }
+  // Inspection and disposal
 
   /**
-   * Resolves a service from this container (or its parent chain).
-   * Compile-time checked against `RProvided`!
-   */
-  get<S extends AnyServiceId>(service: [ServiceKey<S>] extends [RProvided] ? S : never): ServiceType<S> {
-    return this.resolveToken(service, true) as ServiceType<S>;
-  }
-
-  /**
-   * Untyped runtime lookup (used internally by React hooks and dynamic lookups).
-   */
-  getUnsafe<T>(service: ServiceId<T>): T {
-    return this.resolveToken(service, true) as T;
-  }
-
-  /**
-   * Resolves a service if provided, or returns `undefined` if not present.
-   */
-  tryGet<T>(service: ServiceId<T>): T | undefined {
-    return this.resolveToken(service, false) as T | undefined;
-  }
-
-  /**
-   * Resolves all items contributed to a `MultiServiceTag` across this container and its parent chain.
-   * Returns an empty frozen array if nothing was contributed.
-   */
-  getAll<M extends AnyMultiServiceTag>(multiService: M): readonly MultiServiceItem<M>[] {
-    if (this.state.scope.isDisposed) {
-      throw new ContainerDisposedError('resolve services');
-    }
-
-    const items: MultiServiceItem<M>[] = [];
-
-    if (this.parent !== undefined) {
-      items.push(...this.parent.getAll(multiService));
-    }
-
-    const contribMap = this.state.compiled.contributions.get(multiService);
-
-    if (contribMap !== undefined) {
-      for (const thunk of contribMap.values()) {
-        items.push(thunk() as MultiServiceItem<M>);
-      }
-    }
-
-    return Object.freeze(items);
-  }
-
-  /**
-   * Returns `true` if the service is registered in this container or any parent container.
-   */
-  has(service: AnyServiceId): boolean {
-    if (service === Container) {
-      return true;
-    }
-
-    if (this.state.compiled.services.has(service)) {
-      return true;
-    }
-
-    return this.parent?.has(service) ?? false;
-  }
-
-  /**
-   * Creates a child container extending this container with `childLayer`.
-   *
-   * - `childLayer` may depend on services already provided by this parent container (`RIn` satisfied by `RProvided`).
-   * - Services in `childLayer` override parent services for the child container.
-   * - The child container has its own `Scope` and lifecycle — starting/disposing it does not affect the parent.
-   */
-  createChild<ROutChild, RInChild extends RProvided>(
-    childLayer: Layer<ROutChild, RInChild>,
-    options?: IContainerOptions,
-  ): Container<RProvided | ROutChild> {
-    return buildContainer<RProvided | ROutChild>(childLayer, this, options);
-  }
-
-  /**
-   * Runtime version of `createChild` without compile-time `RIn` check
-   * (useful for nested React `<ServiceProvider layer={...}>`).
-   */
-  createChildUnsafe<ROutChild>(
-    childLayer: Layer<ROutChild, any>,
-    options?: IContainerOptions,
-  ): Container<RProvided | ROutChild> {
-    return buildContainer<RProvided | ROutChild>(childLayer, this, options);
-  }
-
-  /**
-   * Returns a deterministic snapshot of the container's dependency graph, override status,
-   * multi-service contribution counts, and per-phase startup timings (useful for debugging and AI agents).
+   * Returns the built services with their dependencies and hook timings. See `formatInspection()`.
    */
   inspect(): IContainerInspection {
     const multiServices: Record<string, number> = {};
 
-    for (const [token, map] of this.state.compiled.contributions) {
-      multiServices[token.id] = map.size;
+    for (const [token, items] of this.state.compiled.contributions) {
+      multiServices[token.id] = items.size;
     }
 
     return {
@@ -849,23 +364,22 @@ export class Container<in RProvided = never> {
       generation: this._generation,
       totalConstructMs: this.state.totalConstructMs,
       totalStartMs: this.totalStartMs,
-      services: this.state.records.map(r => ({
-        name: r.name,
-        stage: r.stage,
-        dependencies: r.depNames,
-        overridden: r.overridden,
-        timings: { ...r.timings },
+      services: this.state.records.map(record => ({
+        name: record.name,
+        stage: record.stage,
+        dependencies: record.depNames,
+        overridden: record.overridden,
+        timings: { ...record.timings },
       })),
       multiServices,
     };
   }
 
   /**
-   * Disposes all scoped resources and `Disposable` / `Bootstrap` services
-   * owned by this container in LIFO order.
+   * Runs the scope's disposers, including `dispose()` of built services, in reverse order.
    */
   dispose(): void {
-    if (this.state.scope.isDisposed) {
+    if (this.isDisposed) {
       return;
     }
 
@@ -879,11 +393,10 @@ export class Container<in RProvided = never> {
   }
 
   /**
-   * Asynchronously disposes all scoped resources and `Disposable` / `Bootstrap` services
-   * owned by this container in LIFO order.
+   * Like `dispose()`, but waits for async disposers.
    */
   async disposeAsync(): Promise<void> {
-    if (this.state.scope.isDisposed) {
+    if (this.isDisposed) {
       return;
     }
 
@@ -903,792 +416,405 @@ export class Container<in RProvided = never> {
   async [asyncDisposeSymbol](): Promise<void> {
     await this.disposeAsync();
   }
+
+  // Private
+
+  private notifyListeners(): void {
+    for (const listener of this.lifecycleListeners) {
+      listener();
+    }
+  }
+
+  private setStatus(next: LifecycleStatus): void {
+    if (this.status === next) {
+      return;
+    }
+
+    this.status = next;
+    this.notifyListeners();
+  }
+
+  private recordsOf(stage: LifecycleStage): IInstanceRecord[] {
+    return this.state.records.filter(record => record.stage === stage);
+  }
+
+  private async runStart(options: IStartOptions | undefined): Promise<this> {
+    const scope = this.state.scope;
+    const loadStrategy = options?.loadStrategy ?? 'dag';
+    const startedAt = nowMs();
+    const alreadyRegistered = this.status === 'registered';
+
+    try {
+      constructEagerServices(this.state);
+
+      for (const stage of ['preload', 'main'] as const) {
+        await this.runStage(stage, loadStrategy, alreadyRegistered, scope);
+
+        if (scope.isDisposed) {
+          return this;
+        }
+      }
+
+      this.totalStartMs = nowMs() - startedAt;
+      this.setStatus('ready');
+
+      return this;
+    } catch (err) {
+      return this.failStart(err, scope, options);
+    }
+  }
+
+  /**
+   * Runs `register()`, `load()` and `start()` for one stage. Stops when `scope` is disposed,
+   * which happens when the container is disposed or restarted during startup.
+   * The preload stage only reports `'preloading'`; the main stage reports each step.
+   */
+  private async runStage(stage: LifecycleStage, loadStrategy: LoadStrategy, alreadyRegistered: boolean, scope: Scope): Promise<void> {
+    const records = this.recordsOf(stage);
+
+    if (records.length === 0) {
+      return;
+    }
+
+    const reportMain = (status: LifecycleStatus) => {
+      if (stage === 'main') {
+        this.setStatus(status);
+      }
+    };
+
+    if (stage === 'preload') {
+      this.setStatus('preloading');
+    }
+
+    if (!alreadyRegistered) {
+      reportMain('registering');
+
+      for (const record of records) {
+        if (scope.isDisposed) {
+          return;
+        }
+
+        const result = getHook(record, 'register')?.(scope);
+
+        if (isPromiseLike(result)) {
+          await result;
+        }
+      }
+
+      if (scope.isDisposed) {
+        return;
+      }
+
+      reportMain('registered');
+    }
+
+    reportMain('loading');
+    await runLoadHooks(records, loadStrategy, scope);
+
+    if (scope.isDisposed) {
+      return;
+    }
+
+    // `Bootstrap` subclasses can have a `start()` method of their own (for example `RouterService`),
+    // so only other lifecycle services, such as `Layer.effect()`, get the start hook.
+    const startable = records.filter(record => !(record.instance instanceof Bootstrap) && getHook(record, 'start') !== undefined);
+
+    if (startable.length === 0) {
+      return;
+    }
+
+    reportMain('starting');
+
+    for (const record of startable) {
+      if (scope.isDisposed) {
+        return;
+      }
+
+      await getHook(record, 'start')?.(scope);
+    }
+  }
+
+  private async failStart(error: unknown, scope: Scope, options: IStartOptions | undefined): Promise<never> {
+    this.error = error;
+    this.startPromise = null;
+    this.setStatus('failed');
+
+    if (options?.disposeOnError !== false && !scope.isDisposed) {
+      try {
+        await scope.disposeAsync();
+      } catch {
+        // Report the startup error, not the error of the cleanup after it.
+      }
+    }
+
+    throw error;
+  }
+
+  private resetState(): void {
+    this.state = this.createRuntimeState();
+    this._generation += 1;
+    this.error = undefined;
+    this.totalStartMs = undefined;
+    this.startPromise = null;
+    this.status = 'idle';
+    this.notifyListeners();
+  }
+
+  private resolveToken(service: AnyServiceId, throwIfMissing: boolean): unknown {
+    if (this.isDisposed) {
+      throw new ContainerDisposedError('resolve services');
+    }
+
+    if (service === Container) {
+      return this;
+    }
+
+    if (this.state.resolved.has(service)) {
+      return this.state.resolved.get(service);
+    }
+
+    const binding = this.state.compiled.services.get(service);
+
+    if (binding !== undefined) {
+      switch (binding.lifetime) {
+        case 'transient':
+          return binding.thunk();
+        case 'scoped':
+          return this.buildScoped(binding.scopedNode!);
+        case 'singleton': {
+          const value = binding.thunk();
+          this.state.resolved.set(service, value);
+
+          return value;
+        }
+      }
+    }
+
+    // A scoped service declared by a parent is built in this container.
+    const scopedNode = this.parent?.findScopedNode(service);
+
+    if (scopedNode !== undefined) {
+      return this.buildScoped(scopedNode);
+    }
+
+    if (this.parent !== undefined) {
+      return throwIfMissing ? this.parent.getUnsafe(service) : this.parent.tryGet(service);
+    }
+
+    if (throwIfMissing) {
+      throw new ServiceNotFoundError(service);
+    }
+
+    return undefined;
+  }
+
+  /**
+   * Builds a scoped service once per container. Its dependencies come from this container,
+   * so it sees services that a child container replaced.
+   */
+  private buildScoped(node: SingleNode): unknown {
+    if (this.state.resolved.has(node.token)) {
+      return this.state.resolved.get(node.token);
+    }
+
+    const env: IEnvResolver = {
+      resolveSingle: token => {
+        if (token === Container) {
+          return () => this;
+        }
+
+        return this.has(token) ? () => this.getUnsafe(token) : undefined;
+      },
+      resolveMulti: token => [() => this.getAll(token)],
+    };
+
+    const name = formatServiceId(node.token);
+    const built = buildTarget(this.state, { id: node.id, token: node.token, name, build: node.build }, env);
+
+    this.state.resolved.set(node.token, built.instance);
+    trackInstance(this.state, built, { name, overridden: false });
+
+    return built.instance;
+  }
+
+  private createRuntimeState(): IRuntimeState {
+    const parent = this.parent;
+    const buildState: IBuildState = {
+      scope: new Scope(),
+      stack: [],
+      records: [],
+      seenInstances: new Set(),
+      autoDispose: this.options?.autoDispose ?? true,
+    };
+
+    const parentEnv: IEnvResolver = {
+      resolveSingle: token => {
+        if (token === Container) {
+          return () => this;
+        }
+
+        if (parent === undefined || !parent.has(token)) {
+          return undefined;
+        }
+
+        // A parent's scoped service gets its own instance in this container.
+        return parent.findScopedNode(token) !== undefined ? () => this.getUnsafe(token) : () => parent.getUnsafe(token);
+      },
+      resolveMulti: token => (parent === undefined ? [] : [() => parent.getAll(token)]),
+    };
+
+    const startedAt = nowMs();
+    const compiled = compileLayer(this.sourceLayer[LayerNodeSymbol], parentEnv, {
+      ...buildState,
+      resolveScoped: token => this.getUnsafe(token),
+    });
+
+    const state: IRuntimeState = { ...buildState, compiled, resolved: new Map(), totalConstructMs: 0 };
+
+    if (!this.options?.lazy) {
+      try {
+        constructEagerServices(state);
+      } catch (error) {
+        try {
+          state.scope.dispose();
+        } catch {
+          // Report the build error, not the error of the cleanup after it.
+        }
+
+        throw error;
+      }
+    }
+
+    return { ...state, totalConstructMs: nowMs() - startedAt };
+  }
 }
 
 /**
- * Formats a `ContainerInspection` snapshot into a concise, readable summary (for logs, diagnostics, or agents).
- */
-export function formatInspection(inspection: ContainerInspection): string {
-  const lines: string[] = [
-    `Container [${inspection.status}] gen=${inspection.generation} construct=${inspection.totalConstructMs.toFixed(2)}ms${
-      inspection.totalStartMs !== undefined ? ` start=${inspection.totalStartMs.toFixed(2)}ms` : ''
-    }`,
-  ];
-
-  for (const svc of inspection.services) {
-    const deps = svc.dependencies.length > 0 ? ` -> [${svc.dependencies.join(', ')}]` : '';
-    const overrideTag = svc.overridden ? ' (overridden)' : '';
-    const timingParts = [`construct=${svc.timings.constructMs.toFixed(2)}ms`];
-
-    if (svc.timings.registerMs !== undefined) {
-      timingParts.push(`reg=${svc.timings.registerMs.toFixed(2)}ms`);
-    }
-
-    if (svc.timings.loadMs !== undefined) {
-      timingParts.push(`load=${svc.timings.loadMs.toFixed(2)}ms`);
-    }
-
-    if (svc.timings.startMs !== undefined) {
-      timingParts.push(`start=${svc.timings.startMs.toFixed(2)}ms`);
-    }
-
-    lines.push(`  [${svc.stage}] ${svc.name}${overrideTag}${deps} (${timingParts.join(', ')})`);
-  }
-
-  const multiEntries = Object.entries(inspection.multiServices);
-
-  if (multiEntries.length > 0) {
-    lines.push(`  Multi-services: ${multiEntries.map(([id, count]) => `${id}(${count})`).join(', ')}`);
-  }
-
-  return lines.join('\n');
-}
-
-/**
- * Builds a self-contained `Container` from a `Layer`.
- *
- * Only compiles when all required dependencies of `layer` are satisfied (`RIn` is `never`)!
+ * Creates a container from a layer. Only compiles when the layer has no unmet dependencies.
  */
 export function createContainer<ROut>(layer: Layer<ROut, never>, options?: IContainerOptions): Container<ROut> {
-  return buildContainer(layer, undefined, options);
+  return new Container<ROut>(layer, undefined, options);
 }
 
 /**
- * Builds a `Container` from a `Layer` and immediately runs its full 2-stage DAG-parallel lifecycle
- * (`preload` -> `main`: `register()` -> `load()` -> `start()`).
+ * Creates a container and runs `start()`.
  */
-export function startContainer<ROut>(
-  layer: Layer<ROut, never>,
-  options?: IContainerOptions & IStartOptions,
-): Promise<Container<ROut>> {
-  const container = createContainer(layer, options);
-  return container.start(options);
+export function startContainer<ROut>(layer: Layer<ROut, never>, options?: IContainerOptions & IStartOptions): Promise<Container<ROut>> {
+  return createContainer(layer, options).start(options);
 }
 
-interface ICompileContext {
-  readonly selfContainer: Container<any>;
-  readonly scope: Scope;
-  readonly stack: IStackEntry[];
-  readonly records: IInstanceRecord[];
-  readonly seenInstances: Set<unknown>;
-  readonly autoDispose: boolean;
-}
-
-function buildContainer<ROut>(
-  layer: Layer<never, any>,
-  parent: Container<any> | undefined,
-  options?: IContainerOptions,
-): Container<ROut> {
-  return new Container<ROut>(layer, parent, options);
-}
-
-function buildRuntimeState(
-  selfContainer: Container<any>,
-  layer: Layer<never, any>,
-  parent: Container<any> | undefined,
-  options?: IContainerOptions,
-): IRuntimeState {
-  const scope = new Scope();
-  const memo = new Map<symbol, unknown>();
-  const activeOverrides = new Map<AnyServiceId, IServiceBinding>();
-
-  const ctx: ICompileContext = {
-    selfContainer,
-    scope,
-    stack: [],
-    records: [],
-    seenInstances: new Set(),
-    autoDispose: options?.autoDispose ?? true,
-  };
-
-  const rootEnv: IEnvResolver = {
-    resolveSingle: token => {
-      if (token === Container) {
-        return () => selfContainer;
-      }
-
-      if (parent !== undefined && parent.has(token)) {
-        if (parent.findScopedNode(token) !== undefined) {
-          return () => selfContainer.getUnsafe(token);
-        }
-
-        return () => parent.getUnsafe(token);
-      }
-
-      return undefined;
-    },
-    resolveMulti: token => {
-      if (parent !== undefined) {
-        return [() => parent.getAll(token)];
-      }
-
-      return [];
-    },
-  };
-
-  const t0 = nowMs();
-  const compiled = compileNode(layer[LayerNodeSymbol], rootEnv, activeOverrides, memo, ctx, false);
-  const resolved = new Map<AnyServiceId, unknown>();
-
-  if (!options?.lazy) {
-    try {
-      for (const [token, binding] of compiled.services) {
-        if (binding.lifetime === 'singleton' && !binding.lazy) {
-          resolved.set(token, binding.thunk());
-        }
-      }
-
-      for (const thunk of compiled.effects.values()) {
-        thunk();
-      }
-
-      for (const contribMap of compiled.contributions.values()) {
-        for (const thunk of contribMap.values()) {
-          thunk();
-        }
-      }
-    } catch (error) {
-      try {
-        scope.dispose();
-      } catch {
-        // Preserve the original build error if rollback disposal also throws.
-      }
-
-      throw error;
+/** Builds every non-lazy singleton, effect and contribution that is not built yet. */
+function constructEagerServices(state: IRuntimeState): void {
+  for (const [token, binding] of state.compiled.services) {
+    if (binding.lifetime === 'singleton' && !binding.lazy && !state.resolved.has(token)) {
+      state.resolved.set(token, binding.thunk());
     }
   }
 
-  return {
-    compiled,
-    resolved,
-    scope,
-    records: ctx.records,
-    stack: ctx.stack,
-    seenInstances: ctx.seenInstances,
-    autoDispose: ctx.autoDispose,
-    totalConstructMs: nowMs() - t0,
-  };
-}
+  for (const thunk of state.compiled.effects.values()) {
+    thunk();
+  }
 
-function collectProvidedTokens(node: LayerNode, target = new Set<AnyServiceId>()): Set<AnyServiceId> {
-  switch (node._tag) {
-    case 'Empty':
-    case 'Effect':
-    case 'Contribute':
-      return target;
-    case 'Single':
-      target.add(node.token);
-      return target;
-    case 'Merge':
-      collectProvidedTokens(node.left, target);
-      collectProvidedTokens(node.right, target);
-
-      return target;
-    case 'Wire':
-      for (const child of node.layers) {
-        collectProvidedTokens(child, target);
-      }
-
-      return target;
-    case 'Provide':
-      if (node.mergeOutput) {
-        collectProvidedTokens(node.provider, target);
-      }
-
-      collectProvidedTokens(node.target, target);
-
-      return target;
-    case 'Override':
-      collectProvidedTokens(node.base, target);
-      collectProvidedTokens(node.overrides, target);
-
-      return target;
-    case 'Fresh':
-      return collectProvidedTokens(node.inner, target);
+  for (const items of state.compiled.contributions.values()) {
+    for (const thunk of items.values()) {
+      thunk();
+    }
   }
 }
 
-function mergeContributions(
-  left: ReadonlyMap<AnyMultiServiceTag, Map<symbol, Thunk>>,
-  right: ReadonlyMap<AnyMultiServiceTag, Map<symbol, Thunk>>,
-): ReadonlyMap<AnyMultiServiceTag, Map<symbol, Thunk>> {
-  if (left.size === 0) {
-    return right;
+const TIMING_KEY = { register: 'registerMs', load: 'loadMs', start: 'startMs' } as const;
+
+/**
+ * Returns the service's lifecycle hook, wrapped to store its duration in `record.timings`.
+ * The wrapper returns the hook's own result: a synchronous hook stays synchronous, and awaiting
+ * an async one takes no extra microtask, so dependents start `load()` as soon as possible.
+ */
+function getHook(record: IInstanceRecord, hook: LifecycleHook): ((scope: Scope) => void | PromiseLike<void>) | undefined {
+  const { instance } = record;
+
+  if (!isLifecycleService(instance) || typeof instance[hook] !== 'function') {
+    return undefined;
   }
 
-  if (right.size === 0) {
-    return left;
-  }
-
-  const merged = new Map<AnyMultiServiceTag, Map<symbol, Thunk>>();
-
-  for (const [token, map] of left) {
-    merged.set(token, new Map(map));
-  }
-
-  for (const [token, map] of right) {
-    let bucket = merged.get(token);
-
-    if (bucket === undefined) {
-      bucket = new Map();
-      merged.set(token, bucket);
-    }
-
-    for (const [id, thunk] of map) {
-      bucket.set(id, thunk);
-    }
-  }
-
-  return merged;
-}
-
-function recordDep(frame: IStackEntry, instance: unknown, name: string): void {
-  if (frame.depInstances === null) {
-    frame.depInstances = [instance];
-  } else if (!frame.depInstances.includes(instance)) {
-    frame.depInstances.push(instance);
-  }
-
-  if (frame.depNames === null) {
-    frame.depNames = [name];
-  } else if (!frame.depNames.includes(name)) {
-    frame.depNames.push(name);
-  }
-}
-
-function makeDepResolver(env: IEnvResolver, ownerName: string, currentFrame: IStackEntry): <D extends AnyDepSpec>(dep: D) => ServiceType<D> {
-  return <D extends AnyDepSpec>(dep: D): ServiceType<D> => {
-    if (isOptionalDep(dep)) {
-      const depThunk = env.resolveSingle(dep.service);
-
-      if (depThunk === undefined) {
-        return undefined as ServiceType<D>;
-      }
-
-      const value = depThunk();
-      recordDep(currentFrame, value, formatServiceId(dep.service));
-
-      return value as ServiceType<D>;
-    }
-
-    if (isMultiServiceTag(dep)) {
-      const thunks = env.resolveMulti(dep);
-      const items: unknown[] = [];
-
-      for (const thunk of thunks) {
-        const val = thunk();
-
-        if (Array.isArray(val) && Object.isFrozen(val)) {
-          // Parent container's getAll() result
-          for (const item of val) {
-            items.push(item);
-
-            if (currentFrame.depInstances === null) {
-              currentFrame.depInstances = [item];
-            } else if (!currentFrame.depInstances.includes(item)) {
-              currentFrame.depInstances.push(item);
-            }
-          }
-        } else {
-          items.push(val);
-
-          if (currentFrame.depInstances === null) {
-            currentFrame.depInstances = [val];
-          } else if (!currentFrame.depInstances.includes(val)) {
-            currentFrame.depInstances.push(val);
-          }
-        }
-      }
-
-      if (currentFrame.depNames === null) {
-        currentFrame.depNames = [dep.id];
-      } else if (!currentFrame.depNames.includes(dep.id)) {
-        currentFrame.depNames.push(dep.id);
-      }
-
-      return Object.freeze(items) as ServiceType<D>;
-    }
-
-    const depThunk = env.resolveSingle(dep);
-
-    if (depThunk === undefined) {
-      throw new ServiceNotFoundError(dep, `required while building "${ownerName}"`);
-    }
-
-    const value = depThunk();
-    recordDep(currentFrame, value, formatServiceId(dep));
-
-    return value as ServiceType<D>;
-  };
-}
-
-function createSingleBinding(
-  node: SingleNode,
-  env: IEnvResolver,
-  memo: Map<symbol, unknown>,
-  ctx: ICompileContext,
-  isOverriddenBranch: boolean,
-): IServiceBinding {
-  const lifetime: ServiceLifetime = node.lifetime ?? 'singleton';
-  const lazy = node.lazy ?? false;
-
-  if (lifetime === 'transient') {
-    const thunk: Thunk = () => {
-      const cycleIndex = ctx.stack.findIndex(entry => entry.id === node.id);
-
-      if (cycleIndex !== -1) {
-        throw new CircularDependencyError([...ctx.stack.slice(cycleIndex).map(entry => entry.token), node.token]);
-      }
-
-      const ownerName = formatServiceId(node.token);
-      const frame: IStackEntry = {
-        id: node.id,
-        token: node.token,
-        depInstances: null,
-        depNames: null,
-      };
-
-      ctx.stack.push(frame);
-
-      try {
-        const buildCtx = {
-          scope: ctx.scope,
-          resolve: makeDepResolver(env, ownerName, frame),
-        };
-
-        return runInBuildContext(buildCtx, () => node.build(buildCtx));
-      } finally {
-        ctx.stack.pop();
-      }
+  return scope => {
+    const startedAt = nowMs();
+    const saveTiming = () => {
+      record.timings[TIMING_KEY[hook]] = nowMs() - startedAt;
     };
 
-    return { lifetime, lazy: true, thunk };
-  }
+    const result = instance[hook]!(scope);
 
-  if (lifetime === 'scoped') {
-    return {
-      lifetime,
-      lazy: true,
-      thunk: () => ctx.selfContainer.getUnsafe(node.token),
-      scopedNode: node,
-    };
-  }
-
-  const thunk: Thunk = () => {
-    if (memo.has(node.id)) {
-      return memo.get(node.id);
+    if (isPromiseLike(result)) {
+      // The caller awaits `result` and handles its rejection.
+      result.then(saveTiming, () => {});
+    } else {
+      saveTiming();
     }
 
-    const cycleIndex = ctx.stack.findIndex(entry => entry.id === node.id);
-
-    if (cycleIndex !== -1) {
-      throw new CircularDependencyError([...ctx.stack.slice(cycleIndex).map(entry => entry.token), node.token]);
-    }
-
-    const ownerName = formatServiceId(node.token);
-    const frame: IStackEntry = {
-      id: node.id,
-      token: node.token,
-      depInstances: null,
-      depNames: null,
-    };
-
-    ctx.stack.push(frame);
-
-    try {
-      const t0 = nowMs();
-      const buildCtx = {
-        scope: ctx.scope,
-        resolve: makeDepResolver(env, ownerName, frame),
-      };
-      const instance = runInBuildContext(buildCtx, () => node.build(buildCtx));
-
-      const constructMs = nowMs() - t0;
-      memo.set(node.id, instance);
-
-      if (instance !== null && (typeof instance === 'object' || typeof instance === 'function') && !ctx.seenInstances.has(instance)) {
-        ctx.seenInstances.add(instance);
-        const stage: LifecycleStage = isLifecycleService(instance) && instance.lifecycleStage === 'preload' ? 'preload' : 'main';
-
-        ctx.records.push({
-          name: ownerName,
-          instance,
-          stage,
-          depInstances: frame.depInstances ?? EMPTY_UNKNOWN_ARRAY,
-          depNames: frame.depNames ?? EMPTY_STRING_ARRAY,
-          overridden: isOverriddenBranch,
-          timings: { constructMs },
-        });
-
-        if (ctx.autoDispose && isDisposableLike(instance)) {
-          ctx.scope.onDispose(() => instance.dispose());
-        }
-      }
-
-      return instance;
-    } finally {
-      ctx.stack.pop();
-    }
+    return result;
   };
-
-  return { lifetime, lazy, thunk };
 }
 
-function compileNode(
-  node: LayerNode,
-  env: IEnvResolver,
-  activeOverrides: Map<AnyServiceId, IServiceBinding>,
-  memo: Map<symbol, unknown>,
-  ctx: ICompileContext,
-  isOverriddenBranch: boolean,
-): ICompiledLayer {
-  switch (node._tag) {
-    case 'Empty':
-      return {
-        services: EMPTY_SERVICES,
-        effects: EMPTY_EFFECTS,
-        contributions: EMPTY_CONTRIBS,
-      };
-
-    case 'Single': {
-      const binding = createSingleBinding(node, env, memo, ctx, isOverriddenBranch);
-
-      return {
-        services: new Map([[node.token, binding]]),
-        effects: EMPTY_EFFECTS,
-        contributions: EMPTY_CONTRIBS,
-      };
-    }
-
-    case 'Effect': {
-      const thunk: Thunk = () => {
-        if (memo.has(node.id)) {
-          return memo.get(node.id);
+async function runLoadHooks(records: readonly IInstanceRecord[], strategy: LoadStrategy, scope: Scope): Promise<void> {
+  switch (strategy) {
+    case 'sequential':
+      for (const record of records) {
+        if (scope.isDisposed) {
+          return;
         }
 
-        const frame: IStackEntry = {
-          id: node.id,
-          token: { id: node.name } as unknown as AnyServiceId,
-          depInstances: null,
-          depNames: null,
-        };
+        const load = getHook(record, 'load');
 
-        ctx.stack.push(frame);
-
-        try {
-          const t0 = nowMs();
-          const buildCtx = {
-            scope: ctx.scope,
-            resolve: makeDepResolver(env, node.name, frame),
-          };
-          const lifecycle = runInBuildContext(buildCtx, () => node.build(buildCtx));
-
-          const constructMs = nowMs() - t0;
-          memo.set(node.id, lifecycle);
-
-          if (!ctx.seenInstances.has(lifecycle)) {
-            ctx.seenInstances.add(lifecycle);
-            ctx.records.push({
-              name: `effect:${node.name}`,
-              instance: lifecycle,
-              stage: node.stage,
-              depInstances: frame.depInstances ?? EMPTY_UNKNOWN_ARRAY,
-              depNames: frame.depNames ?? EMPTY_STRING_ARRAY,
-              overridden: isOverriddenBranch,
-              timings: { constructMs },
-            });
-          }
-
-          return lifecycle;
-        } finally {
-          ctx.stack.pop();
-        }
-      };
-
-      return {
-        services: EMPTY_SERVICES,
-        effects: new Map([[node.id, thunk]]),
-        contributions: EMPTY_CONTRIBS,
-      };
-    }
-
-    case 'Contribute': {
-      const ownerName = `contribute:${node.token.id}`;
-      const thunk: Thunk = () => {
-        if (memo.has(node.id)) {
-          return memo.get(node.id);
-        }
-
-        const cycleIndex = ctx.stack.findIndex(entry => entry.id === node.id);
-
-        if (cycleIndex !== -1) {
-          throw new CircularDependencyError([...ctx.stack.slice(cycleIndex).map(entry => entry.token), node.token]);
-        }
-
-        const frame: IStackEntry = {
-          id: node.id,
-          token: node.token,
-          depInstances: null,
-          depNames: null,
-        };
-
-        ctx.stack.push(frame);
-
-        try {
-          const t0 = nowMs();
-          const buildCtx = {
-            scope: ctx.scope,
-            resolve: makeDepResolver(env, ownerName, frame),
-          };
-          const item = runInBuildContext(buildCtx, () => node.build(buildCtx));
-
-          const constructMs = nowMs() - t0;
-          memo.set(node.id, item);
-
-          if (item !== null && (typeof item === 'object' || typeof item === 'function') && !ctx.seenInstances.has(item)) {
-            ctx.seenInstances.add(item);
-
-            if (isLifecycleService(item) || isDisposableLike(item)) {
-              const stage: LifecycleStage = isLifecycleService(item) && item.lifecycleStage === 'preload' ? 'preload' : 'main';
-
-              ctx.records.push({
-                name: ownerName,
-                instance: item,
-                stage,
-                depInstances: frame.depInstances ?? EMPTY_UNKNOWN_ARRAY,
-                depNames: frame.depNames ?? EMPTY_STRING_ARRAY,
-                overridden: isOverriddenBranch,
-                timings: { constructMs },
-              });
-            }
-
-            if (ctx.autoDispose && isDisposableLike(item)) {
-              ctx.scope.onDispose(() => item.dispose());
-            }
-          }
-
-          return item;
-        } finally {
-          ctx.stack.pop();
-        }
-      };
-
-      return {
-        services: EMPTY_SERVICES,
-        effects: EMPTY_EFFECTS,
-        contributions: new Map([[node.token, new Map([[node.id, thunk]])]]),
-      };
-    }
-
-    case 'Merge': {
-      const left = compileNode(node.left, env, activeOverrides, memo, ctx, isOverriddenBranch);
-      const right = compileNode(node.right, env, activeOverrides, memo, ctx, isOverriddenBranch);
-
-      const services = new Map(left.services);
-
-      for (const [k, v] of right.services) {
-        services.set(k, v);
-      }
-
-      const effects = new Map(left.effects);
-
-      for (const [k, v] of right.effects) {
-        effects.set(k, v);
-      }
-
-      return {
-        services,
-        effects,
-        contributions: mergeContributions(left.contributions, right.contributions),
-      };
-    }
-
-    case 'Wire': {
-      const combinedServices = new Map<AnyServiceId, IServiceBinding>();
-      const combinedEffects = new Map<symbol, Thunk>();
-      const combinedContributions = new Map<AnyMultiServiceTag, Map<symbol, Thunk>>();
-
-      const wireEnv: IEnvResolver = {
-        resolveSingle: token => activeOverrides.get(token)?.thunk ?? combinedServices.get(token)?.thunk ?? env.resolveSingle(token),
-        resolveMulti: token => {
-          const fromParent = env.resolveMulti(token);
-          const localBucket = combinedContributions.get(token);
-
-          if (localBucket === undefined) {
-            return fromParent;
-          }
-
-          return [...fromParent, ...localBucket.values()];
-        },
-      };
-
-      for (const child of node.layers) {
-        if (child._tag === 'Single') {
-          combinedServices.set(child.token, createSingleBinding(child, wireEnv, memo, ctx, isOverriddenBranch));
-          continue;
-        }
-
-        const compiled = compileNode(child, wireEnv, activeOverrides, memo, ctx, isOverriddenBranch);
-
-        for (const [k, v] of compiled.services) {
-          combinedServices.set(k, v);
-        }
-
-        for (const [k, v] of compiled.effects) {
-          combinedEffects.set(k, v);
-        }
-
-        for (const [token, map] of compiled.contributions) {
-          let bucket = combinedContributions.get(token);
-
-          if (bucket === undefined) {
-            bucket = new Map();
-            combinedContributions.set(token, bucket);
-          }
-
-          for (const [id, thunk] of map) {
-            bucket.set(id, thunk);
-          }
+        if (load !== undefined) {
+          await load(scope);
         }
       }
 
-      return {
-        services: combinedServices,
-        effects: combinedEffects,
-        contributions: combinedContributions,
-      };
-    }
+      return;
 
-    case 'Provide': {
-      const provider = compileNode(node.provider, env, activeOverrides, memo, ctx, isOverriddenBranch);
-      const targetEnv: IEnvResolver = {
-        resolveSingle: token => activeOverrides.get(token)?.thunk ?? provider.services.get(token)?.thunk ?? env.resolveSingle(token),
-        resolveMulti: token => {
-          const fromEnv = env.resolveMulti(token);
-          const fromProvider = provider.contributions.get(token);
+    case 'parallel':
+      await Promise.all(records.map(record => (scope.isDisposed ? undefined : getHook(record, 'load')?.(scope))));
+      return;
 
-          if (fromProvider === undefined) {
-            return fromEnv;
-          }
-
-          return [...fromEnv, ...fromProvider.values()];
-        },
-      };
-
-      const target = compileNode(node.target, targetEnv, activeOverrides, memo, ctx, isOverriddenBranch);
-
-      const effects = new Map(provider.effects);
-
-      for (const [k, v] of target.effects) {
-        effects.set(k, v);
-      }
-
-      if (node.mergeOutput) {
-        const services = new Map(provider.services);
-
-        for (const [k, v] of target.services) {
-          services.set(k, v);
-        }
-
-        return {
-          services,
-          effects,
-          contributions: mergeContributions(provider.contributions, target.contributions),
-        };
-      }
-
-      return {
-        services: target.services,
-        effects,
-        contributions: target.contributions,
-      };
-    }
-
-    case 'Override': {
-      let baseCompiled: ICompiledLayer = {
-        services: new Map(),
-        effects: new Map(),
-        contributions: new Map(),
-      };
-
-      const overrideTokens = collectProvidedTokens(node.overrides);
-
-      const overrideEnv: IEnvResolver = {
-        resolveSingle: token => {
-          if (!overrideTokens.has(token)) {
-            const outer = activeOverrides.get(token);
-
-            if (outer !== undefined) {
-              return outer.thunk;
-            }
-          }
-
-          const fromBase = baseCompiled.services.get(token);
-
-          if (fromBase !== undefined) {
-            return fromBase.thunk;
-          }
-
-          return env.resolveSingle(token);
-        },
-        resolveMulti: token => {
-          const fromEnv = env.resolveMulti(token);
-          const fromBase = baseCompiled.contributions.get(token);
-
-          if (fromBase === undefined) {
-            return fromEnv;
-          }
-
-          return [...fromEnv, ...fromBase.values()];
-        },
-      };
-
-      const overrideCompiled = compileNode(node.overrides, overrideEnv, activeOverrides, memo, ctx, true);
-
-      const nextOverrides = new Map<AnyServiceId, IServiceBinding>(overrideCompiled.services);
-
-      for (const [k, v] of activeOverrides) {
-        nextOverrides.set(k, v);
-      }
-
-      const baseEnv: IEnvResolver = {
-        resolveSingle: token => nextOverrides.get(token)?.thunk ?? env.resolveSingle(token),
-        resolveMulti: token => {
-          const fromEnv = env.resolveMulti(token);
-          const fromOverrides = overrideCompiled.contributions.get(token);
-
-          if (fromOverrides === undefined) {
-            return fromEnv;
-          }
-
-          return [...fromEnv, ...fromOverrides.values()];
-        },
-      };
-
-      baseCompiled = compileNode(node.base, baseEnv, nextOverrides, memo, ctx, isOverriddenBranch);
-
-      const services = new Map(baseCompiled.services);
-
-      for (const [k, v] of overrideCompiled.services) {
-        services.set(k, v);
-      }
-
-      const effects = new Map(baseCompiled.effects);
-
-      for (const [k, v] of overrideCompiled.effects) {
-        effects.set(k, v);
-      }
-
-      return {
-        services,
-        effects,
-        contributions: mergeContributions(baseCompiled.contributions, overrideCompiled.contributions),
-      };
-    }
-
-    case 'Fresh': {
-      const freshMemo = new Map<symbol, unknown>();
-      return compileNode(node.inner, env, activeOverrides, freshMemo, ctx, isOverriddenBranch);
-    }
+    case 'dag':
+      await loadInDependencyOrder(records, scope);
+      return;
   }
+}
+
+/**
+ * Starts each `load()` once the `load()` of its direct dependencies in the same stage has finished,
+ * so independent services load in parallel.
+ */
+async function loadInDependencyOrder(records: readonly IInstanceRecord[], scope: Scope): Promise<void> {
+  const recordByInstance = new Map(records.map(record => [record.instance, record]));
+  const loads = new Map<IInstanceRecord, Promise<void>>();
+
+  const loadAfterDeps = (record: IInstanceRecord): Promise<void> => {
+    let promise = loads.get(record);
+
+    if (promise === undefined) {
+      promise = (async () => {
+        const deps = record.depInstances
+          .map(instance => recordByInstance.get(instance))
+          .filter((dep): dep is IInstanceRecord => dep !== undefined && dep !== record);
+
+        if (deps.length > 0) {
+          await Promise.all(deps.map(loadAfterDeps));
+        }
+
+        const load = getHook(record, 'load');
+
+        if (load !== undefined && !scope.isDisposed) {
+          await load(scope);
+        }
+      })();
+
+      loads.set(record, promise);
+    }
+
+    return promise;
+  };
+
+  await Promise.all(records.map(loadAfterDeps));
 }
