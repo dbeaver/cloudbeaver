@@ -19,6 +19,7 @@ package io.cloudbeaver.test.platform;
 import io.cloudbeaver.CloudbeaverMockTest;
 import io.cloudbeaver.app.CEAppStarter;
 import io.cloudbeaver.auth.provider.local.LocalAuthProvider;
+import io.cloudbeaver.auth.provider.local.LocalV2AuthProvider;
 import io.cloudbeaver.auth.provider.rp.RPAuthProvider;
 import io.cloudbeaver.model.WebAsyncTaskInfo;
 import io.cloudbeaver.model.config.CBAppConfig;
@@ -91,6 +92,22 @@ public class AuthenticationTest extends CloudbeaverMockTest {
         query setUserCredentials($userId: ID!, $providerId: ID!, $credentials: Object!) {
           result: setUserCredentials(userId: $userId, providerId: $providerId, credentials: $credentials)
         }""";
+
+    @Test
+    public void testLocalV2PasswordHash() throws DBException {
+        String password = "test password";
+        String prehash = LocalV2AuthProvider.prehashPassword(password);
+        String storedHash = LocalV2AuthProvider.hashPassword(prehash);
+
+        Assertions.assertTrue(storedHash.startsWith("$argon2id$"));
+        Assertions.assertNotEquals(storedHash, LocalV2AuthProvider.hashPassword(prehash));
+        Assertions.assertTrue(LocalV2AuthProvider.verifyPassword(prehash, storedHash));
+        Assertions.assertFalse(LocalV2AuthProvider.verifyPassword(LocalV2AuthProvider.prehashPassword("wrong"), storedHash));
+        Assertions.assertFalse(LocalV2AuthProvider.verifyPassword(prehash, storedHash.replace("m=19456", "m=999999999")));
+        String legacyPrehash = SecurityUtils.makeDigest(password);
+        Assertions.assertThrows(DBException.class, () -> LocalV2AuthProvider.hashPassword(legacyPrehash));
+        Assertions.assertFalse(LocalV2AuthProvider.verifyPassword(legacyPrehash, storedHash));
+    }
 
     @Test
     public void testLegacyAuthUpdateStatusIsUnavailable() throws Exception {

@@ -32,7 +32,6 @@ import {
 } from '@cloudbeaver/core-sdk';
 import { Executor } from '@cloudbeaver/core-executor';
 
-import { AUTH_PROVIDER_LOCAL_ID } from './AUTH_PROVIDER_LOCAL_ID.js';
 import { AuthInfoService } from './AuthInfoService.js';
 import { AuthProviderService } from './AuthProviderService.js';
 import { compareUsersById, isNewUser, NEW_USER_SYMBOL, type AdminUserNew } from './compareUser.js';
@@ -102,6 +101,7 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
   }
 
   getEmptyUser(): AdminUserInfo {
+    const providerId = this.authProviderService.getLocalProviderId();
     return {
       userId: '',
       grantedTeams: [],
@@ -109,13 +109,8 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
       grantedConnections: [],
       configurationParameters: {},
       metaParameters: {},
-      origins: [
-        {
-          type: AUTH_PROVIDER_LOCAL_ID,
-          displayName: 'Local',
-        },
-      ],
-      linkedAuthProviders: [AUTH_PROVIDER_LOCAL_ID],
+      origins: providerId === undefined ? [] : [{ type: providerId, displayName: 'Local' }],
+      linkedAuthProviders: providerId === undefined ? [] : [providerId],
       enabled: true,
       authRole: this.serverConfigResource.data?.defaultAuthRole ?? undefined,
     };
@@ -222,10 +217,16 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
   }
 
   async updateCredentials(userId: string, credentials: IAuthCredentials): Promise<void> {
-    const processedCredentials = await this.authProviderService.processCredentials(AUTH_PROVIDER_LOCAL_ID, credentials);
+    const providerId = this.authProviderService.getLocalProviderId();
+
+    if (providerId === undefined) {
+      throw new Error('Local authentication is disabled');
+    }
+
+    const processedCredentials = await this.authProviderService.processCredentials(providerId, credentials);
 
     await this.graphQLService.sdk.setUserCredentials({
-      providerId: AUTH_PROVIDER_LOCAL_ID,
+      providerId,
       userId,
       credentials: processedCredentials.credentials,
     });
