@@ -1,0 +1,9 @@
+{
+  "plugin_settings_panel_empty": "Немає доступних налаштувань",
+  "plugin_settings_panel_search": "Пошук налаштувань...",
+  "plugin_settings_panel_no_settings": "Налаштувань не знайдено",
+  "plugin_settings_panel_group_empty": "Немає доступних налаштувань",
+  "plugin_settings_panel_setting_reset": "Скинути",
+  "plugin_settings_panel_setting_reset_tooltip": "Відновити типові значення",
+  "plugin_settings_panel_setting_set_in_scope": "Налаштування задано в поточній області."
+}
