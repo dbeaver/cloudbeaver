@@ -30,7 +30,7 @@ import { FEDERATED_AUTH } from './FEDERATED_AUTH.js';
 
 interface IData {
   state: IState;
-  exception: Error | null;
+  readonly exception: Error | null;
   authenticating: boolean;
   authTask: ITask<UserInfo | null> | null;
   destroyed: boolean;
@@ -50,10 +50,12 @@ interface IState {
   activeConfiguration: AuthProviderConfiguration | null;
   credentials: IAuthCredentials;
   tabIds: string[];
+  exception: Error | null;
   isTooManySessions: boolean;
   forceSessionsLogout: boolean;
   switchAuthMode: (tabId: string | null, resetError?: boolean) => void;
   setActiveProvider: (provider: AuthProvider | null, configuration: AuthProviderConfiguration | null) => void;
+  setTabIds: (tabIds: string[]) => void;
   resetErrorState: VoidFunction;
 }
 
@@ -117,6 +119,7 @@ export function useAuthDialogState(accessRequest: boolean, providerId: string | 
       activeProvider: null,
       activeConfiguration: null,
       tabIds,
+      exception: null,
       credentials: {
         profile: '0',
         credentials: {},
@@ -128,10 +131,10 @@ export function useAuthDialogState(accessRequest: boolean, providerId: string | 
           return;
         }
 
-        if (tabIds.includes(tabId as any)) {
+        if (tabId !== null && this.tabIds.includes(tabId)) {
           this.tabId = tabId;
         } else {
-          this.tabId = tabIds[0] ?? null;
+          this.tabId = this.tabIds[0] ?? null;
         }
 
         if (resetError) {
@@ -141,7 +144,12 @@ export function useAuthDialogState(accessRequest: boolean, providerId: string | 
       resetErrorState(): void {
         this.isTooManySessions = false;
         this.forceSessionsLogout = false;
-        data.exception = null;
+        this.exception = null;
+      },
+      setTabIds(tabIds: string[]): void {
+        if (!isArraysEqual(this.tabIds, tabIds, undefined, true)) {
+          this.tabIds = tabIds;
+        }
       },
       setActiveProvider(provider: AuthProvider | null, configuration: AuthProviderConfiguration | null): void {
         const providerChanged = this.activeProvider?.id !== provider?.id;
@@ -171,24 +179,24 @@ export function useAuthDialogState(accessRequest: boolean, providerId: string | 
       activeProvider: observable.ref,
       activeConfiguration: observable.ref,
       credentials: observable,
+      exception: observable.ref,
       isTooManySessions: observable.ref,
       forceSessionsLogout: observable.ref,
       switchAuthMode: action.bound,
       setActiveProvider: action.bound,
+      setTabIds: action.bound,
       resetErrorState: action.bound,
     },
     false,
   );
 
-  untracked(() => {
-    if (!isArraysEqual(state.tabIds, tabIds, undefined, true)) {
-      state.tabIds = tabIds;
-    }
-  });
+  untracked(() => state.setTabIds(tabIds));
 
   const data = useObservableRef<IData>(
     () => ({
-      exception: null,
+      get exception(): Error | null {
+        return this.state.exception;
+      },
       authenticating: false,
       authTask: null,
       destroyed: false,
@@ -254,7 +262,7 @@ export function useAuthDialogState(accessRequest: boolean, providerId: string | 
           if (this.destroyed) {
             notificationService.logException(exception, 'Login failed');
           } else {
-            this.exception = exception;
+            this.state.exception = exception;
           }
 
           throw exception;
@@ -282,7 +290,7 @@ export function useAuthDialogState(accessRequest: boolean, providerId: string | 
     }),
     {
       state: observable.ref,
-      exception: observable.ref,
+      exception: computed,
       authenticating: observable.ref,
       authTask: observable.ref,
       tabIds: observable.ref,
