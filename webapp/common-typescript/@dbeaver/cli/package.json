@@ -7,7 +7,7 @@
     "./*": "./lib/*.js"
   },
   "bin": {
-    "dbeaver-test": "./lib/test.js"
+    "dbeaver-test": "./bin/test.js"
   },
   "scripts": {
     "clear": "rimraf lib"
@@ -17,6 +17,7 @@
     "LICENSE",
     "README.md",
     "CHANGELOG.md",
+    "bin",
     "lib",
     "!lib/**/*.d.ts.map",
     "!lib/**/*.test.js",
@@ -26,7 +27,6 @@
     "!lib/tests",
     "!.tsbuildinfo"
   ],
-  "packageManager": "yarn@4.14.1",
   "devDependencies": {
     "@dbeaver/tsconfig": "workspace:^",
     "@types/node": "^24",

@@ -1,9 +1,6 @@
 {
   "extends": "@cloudbeaver/tsconfig/tsconfig.json",
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ],
+  "exclude": ["**/node_modules", "lib/**/*"],
   "compilerOptions": {
     "rootDir": "src",
     "outDir": "lib",
@@ -24,9 +21,6 @@
       "path": "../core-di"
     },
     {
-      "path": "../core-localization"
-    },
-    {
       "path": "../core-root"
     },
     {
@@ -39,10 +33,5 @@
       "path": "../core-utils"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"]
 }

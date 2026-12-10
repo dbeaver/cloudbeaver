@@ -1,0 +1,6 @@
+{
+  "plugin_sql_editor_new_merge_conflict_keep_current_label": "Aktuelle behalten",
+  "plugin_sql_editor_new_merge_conflict_keep_current_tooltip": "Aktuelle Änderungen behalten",
+  "plugin_sql_editor_new_merge_conflict_accept_incoming_label": "Eingehende übernehmen",
+  "plugin_sql_editor_new_merge_conflict_accept_incoming_tooltip": "Eingehende Änderungen übernehmen"
+}

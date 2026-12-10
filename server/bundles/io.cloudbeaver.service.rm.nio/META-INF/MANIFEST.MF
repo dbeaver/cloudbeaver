@@ -5,7 +5,7 @@ Bundle-Name: Cloudbeaver Resource manager NIO implementation
 Bundle-SymbolicName: io.cloudbeaver.service.rm.nio;singleton:=true
 Bundle-Version: 1.0.77.qualifier
 Bundle-Release-Date: 20261221
-Bundle-RequiredExecutionEnvironment: JavaSE-21
+Bundle-RequiredExecutionEnvironment: JavaSE-25
 Bundle-ActivationPolicy: lazy
 Require-Bundle: io.cloudbeaver.model;visibility:=reexport
 Export-Package: io.cloudbeaver.service.rm.nio,
