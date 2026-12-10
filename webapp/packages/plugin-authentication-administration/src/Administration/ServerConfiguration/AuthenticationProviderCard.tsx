@@ -14,7 +14,6 @@ import { IconOrImage, Switch, useTranslate } from '@cloudbeaver/core-blocks';
 import type { IServerConfig } from '@cloudbeaver/plugin-administration';
 
 import { AuthenticationOptionCard } from './AuthenticationOptionCard.js';
-import { LocalAuthenticationProviderSwitch } from './LocalAuthenticationProviderSwitch.js';
 
 interface Props {
   provider: AuthProvider;
@@ -59,27 +58,17 @@ export const AuthenticationProviderCard = observer<Props>(function Authenticatio
       iconSlot={<IconOrImage icon={provider.icon ?? '/icons/user.svg'} width={24} />}
       typeSlot={builtIn ? translate('authentication_administration_providers_built_in') : provider.id}
       controlSlot={
-        builtIn ? (
-          <LocalAuthenticationProviderSwitch
-            providerId={provider.id}
-            controlId={id}
-            serverConfig={serverConfig}
-            describedBy={describedBy}
-            disabled={disabled}
-          />
-        ) : (
-          <Switch
-            id={id}
-            aria-labelledby={labelId}
-            aria-describedby={describedBy}
-            value={provider.id}
-            name="enabledAuthProviders"
-            state={serverConfig}
-            disabled={disabled}
-            small
-            autoHide
-          />
-        )
+        <Switch
+          id={id}
+          aria-labelledby={labelId}
+          aria-describedby={describedBy}
+          value={provider.id}
+          name="enabledAuthProviders"
+          state={serverConfig}
+          disabled={disabled}
+          small
+          autoHide
+        />
       }
       actionsSlot={actionsSlot}
     />

@@ -8,7 +8,7 @@
     </extension>
 
     <extension point="org.jkiss.dbeaver.auth.provider">
-        <authProvider id="local" label="Local"
+        <authProvider id="local" label="Local (legacy)"
                 caseInsensitive="true"
                 description="Local name/password based authentication"
                 class="io.cloudbeaver.auth.provider.local.LocalAuthProvider"

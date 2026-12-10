@@ -340,7 +340,7 @@ public class CBDatabase extends InternalDB<WebDatabaseConfig> {
 
     @Nullable
     private String getBootstrapLocalProvider() {
-        return LocalAuthProviderConstants.getEnabledLocalProvider(application.getAuthConfiguration());
+        return LocalAuthProviderConstants.getBootstrapLocalProvider(application.getAuthConfiguration());
     }
 
     private void grantAdminPermissionsToUser(String userId) throws DBException {

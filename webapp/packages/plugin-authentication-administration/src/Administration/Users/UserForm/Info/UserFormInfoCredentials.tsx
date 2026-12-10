@@ -9,15 +9,15 @@
 import { observer } from 'mobx-react-lite';
 import { useState } from 'react';
 
-import { AuthProvidersResource, isLocalUser, UsersResource } from '@cloudbeaver/core-authentication';
 import {
   Container,
   GroupTitle,
   InputField,
+  Radio,
+  RadioGroup,
   useExecutor,
   useFormCustomInputValidation,
   usePasswordValidation,
-  useResource,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
 import { FormMode } from '@cloudbeaver/core-ui';
@@ -31,24 +31,17 @@ const PASSWORD_PLACEHOLDER = '••••••';
 
 interface Props extends UserFormProps {
   tabState: UserFormInfoPart;
-  tabSelected: boolean;
   disabled: boolean;
 }
 
-export const UserFormInfoCredentials = observer<Props>(function UserFormInfoCredentials({ formState, tabState, tabSelected, disabled }) {
+export const UserFormInfoCredentials = observer<Props>(function UserFormInfoCredentials({ formState, tabState, disabled }) {
   const translate = useTranslate();
   const editing = formState.mode === FormMode.Edit;
-  const userInfo = useResource(UserFormInfoCredentials, UsersResource, tabState.initialState.userId, { active: tabSelected && editing });
-  const authProvidersResource = useResource(UserFormInfoCredentials, AuthProvidersResource, null);
   const passwordValidationRef = usePasswordValidation();
+  const { providers, selected } = tabState.passwordProviderSelection;
+  const providerRequired = !editing || !!tabState.state.password;
 
   const [repeatedPassword, setRepeatedPassword] = useState('');
-
-  let local = authProvidersResource.resource.isEnabled(authProvidersResource.resource.localProviderId);
-
-  if (!local) {
-    local = !editing || (!!userInfo.data && isLocalUser(userInfo.data));
-  }
 
   const { ref: usernameValidationRef } = useFormCustomInputValidation<string>(value => {
     const v = value.trim();
@@ -75,7 +68,7 @@ export const UserFormInfoCredentials = observer<Props>(function UserFormInfoCred
   useExecutor({
     executor: formState.submitTask,
     handlers: [
-      function handleSubmit(data) {
+      function handleSubmit() {
         setRepeatedPassword('');
       },
     ],
@@ -97,8 +90,32 @@ export const UserFormInfoCredentials = observer<Props>(function UserFormInfoCred
       >
         {translate('authentication_user_name')}
       </InputField>
-      {local && (
+      {providers.length > 0 && (
         <>
+          {providers.length === 1 ? (
+            <InputField type="text" value={selected?.label ?? ''} readOnly keepSize tiny>
+              {translate('authentication_administration_password_provider')}
+            </InputField>
+          ) : (
+            <RadioGroup
+              label={translate('authentication_administration_password_provider')}
+              name="passwordProviderId"
+              state={tabState.state}
+              required={providerRequired}
+            >
+              {providers.map(provider => (
+                <Radio
+                  key={provider.id}
+                  name={`${formState.id}_passwordProviderId`}
+                  value={provider.id}
+                  disabled={disabled}
+                  required={providerRequired}
+                >
+                  {provider.label}
+                </Radio>
+              ))}
+            </RadioGroup>
+          )}
           <InputField
             ref={passwordValidationRef}
             type="password"

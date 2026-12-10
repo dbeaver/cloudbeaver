@@ -25,7 +25,6 @@ import io.cloudbeaver.registry.WebAuthProviderDescriptor;
 import io.cloudbeaver.registry.WebAuthProviderRegistry;
 import org.jkiss.code.NotNull;
 import org.jkiss.code.Nullable;
-import org.jkiss.dbeaver.DBException;
 import org.jkiss.dbeaver.Log;
 import org.jkiss.dbeaver.model.navigator.DBNBrowseSettings;
 import org.jkiss.dbeaver.model.security.SMAuthProviderCustomConfiguration;
@@ -283,17 +282,22 @@ public class CBAppConfig extends BaseWebAppConfiguration implements ServletAuthC
         if (defaultAuthProvider != null && ArrayUtils.contains(getEnabledAuthProviders(), defaultAuthProvider)) {
             return defaultAuthProvider;
         }
+        if (enabledAuthProviders != null && ArrayUtils.contains(enabledAuthProviders, LocalAuthProviderConstants.PROVIDER_V2_ID)) {
+            return LocalAuthProviderConstants.PROVIDER_V2_ID;
+        }
         if (enabledAuthProviders == null || ArrayUtils.contains(enabledAuthProviders, LocalAuthProviderConstants.PROVIDER_ID)) {
             return LocalAuthProviderConstants.PROVIDER_ID;
-        }
-        if (ArrayUtils.contains(enabledAuthProviders, LocalAuthProviderConstants.PROVIDER_V2_ID)) {
-            return LocalAuthProviderConstants.PROVIDER_V2_ID;
         }
         return null;
     }
 
     public void setDefaultAuthProvider(@Nullable String defaultAuthProvider) {
         this.defaultAuthProvider = defaultAuthProvider;
+    }
+
+    @Nullable
+    public String getConfiguredDefaultAuthProvider() {
+        return defaultAuthProvider;
     }
 
     @Override
@@ -310,19 +314,6 @@ public class CBAppConfig extends BaseWebAppConfiguration implements ServletAuthC
 
     public void setEnabledAuthProviders(@Nullable String[] enabledAuthProviders) {
         this.enabledAuthProviders = enabledAuthProviders;
-    }
-
-    public void validateLocalAuthProviders() throws DBException {
-        if (enabledAuthProviders != null) {
-            validateLocalAuthProviders(Arrays.asList(enabledAuthProviders));
-        }
-    }
-
-    public static void validateLocalAuthProviders(@NotNull List<String> providers) throws DBException {
-        if (providers.contains(LocalAuthProviderConstants.PROVIDER_ID) && providers.contains(LocalAuthProviderConstants.PROVIDER_V2_ID)) {
-            throw new DBException("Only one local authentication provider can be enabled: "
-                + LocalAuthProviderConstants.PROVIDER_ID + " or " + LocalAuthProviderConstants.PROVIDER_V2_ID);
-        }
     }
 
     @Override

@@ -160,7 +160,6 @@ public abstract class CBServerConfigurationController<T extends CBServerConfig>
         );
         // App config
         Map<String, Object> appConfig = JSONUtils.getObject(configProps, "app");
-        CBAppConfig.validateLocalAuthProviders(JSONUtils.getStringList(appConfig, "enabledAuthProviders"));
         preValidateAppConfiguration(appConfig);
         gson.fromJson(gson.toJson(appConfig), CBAppConfig.class);
         readProductConfiguration(serverConfig, gson);
@@ -497,6 +496,9 @@ public abstract class CBServerConfigurationController<T extends CBServerConfig>
             if (appConfig.getEnabledAuthProviders() != null) {
                 appConfigProperties.put("enabledAuthProviders", Arrays.asList(appConfig.getEnabledAuthProviders()));
             }
+            if (appConfig.getConfiguredDefaultAuthProvider() != null) {
+                copyConfigValue(oldAppConfig, appConfigProperties, "defaultAuthProvider", appConfig.getConfiguredDefaultAuthProvider());
+            }
             appConfigProperties.put("enabledDrivers", Arrays.asList(appConfig.getEnabledDrivers()));
             appConfigProperties.put("disabledDrivers", Arrays.asList(appConfig.getDisabledDrivers()));
 
@@ -668,7 +670,6 @@ public abstract class CBServerConfigurationController<T extends CBServerConfig>
 
     @Override
     public void validateFinalServerConfiguration() throws DBException {
-        appConfiguration.validateLocalAuthProviders();
     }
 
     public String getLocalHostAddress() {

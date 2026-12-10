@@ -10,7 +10,7 @@ import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
 import { AuthCredentialEncryption } from '@cloudbeaver/core-sdk';
 import { uuid } from '@cloudbeaver/core-utils';
 
-import { AUTH_PROVIDER_LOCAL_V2_ID } from './AUTH_PROVIDER_LOCAL_ID.js';
+import { AUTH_PROVIDER_LOCAL_ID, AUTH_PROVIDER_LOCAL_V2_ID } from './AUTH_PROVIDER_LOCAL_ID.js';
 import { type AuthProvider, AuthProvidersResource } from './AuthProvidersResource.js';
 import { hashCredential } from './hashCredential.js';
 import type { IAuthCredentials } from './IAuthCredentials.js';
@@ -41,10 +41,6 @@ export class AuthProviderService {
 
   private readonly serviceDescriptionLinker: IServiceDescriptionLink[]; // TODO: probably should be replaced by PlaceholderContainer
 
-  get localProviderId(): string {
-    return this.authProvidersResource.localProviderId;
-  }
-
   constructor(private readonly authProvidersResource: AuthProvidersResource) {
     this.requestAuthProvider = new Executor();
     this.serviceDescriptionLinker = [];
@@ -72,8 +68,12 @@ export class AuthProviderService {
     return hashCredential(value, 'hash');
   }
 
-  processLocalPasswordChange(oldPassword: string, newPassword: string): { oldPassword: string; newPassword: string } {
-    const encryption = this.localProviderId === AUTH_PROVIDER_LOCAL_V2_ID ? 'passwordDigest' : 'hash';
+  processLocalPasswordChange(
+    providerId: typeof AUTH_PROVIDER_LOCAL_ID | typeof AUTH_PROVIDER_LOCAL_V2_ID,
+    oldPassword: string,
+    newPassword: string,
+  ): { oldPassword: string; newPassword: string } {
+    const encryption = providerId === AUTH_PROVIDER_LOCAL_V2_ID ? 'passwordDigest' : 'hash';
 
     return {
       oldPassword: hashCredential(oldPassword, encryption),

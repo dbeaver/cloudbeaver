@@ -18,9 +18,13 @@ package io.cloudbeaver.service.auth;
 
 import io.cloudbeaver.DBWebException;
 import io.cloudbeaver.DBWebExceptionAccessDenied;
+import io.cloudbeaver.auth.provider.local.LocalAuthProviderConstants;
+import io.cloudbeaver.model.app.ServletAuthApplication;
+import io.cloudbeaver.model.session.WebAuthInfo;
 import io.cloudbeaver.model.session.WebSession;
 import io.cloudbeaver.model.user.WebUser;
 import org.jkiss.code.NotNull;
+import org.jkiss.code.Nullable;
 import org.jkiss.dbeaver.DBException;
 import org.jkiss.dbeaver.Log;
 import org.jkiss.dbeaver.model.meta.Property;
@@ -66,6 +70,32 @@ public class WebUserInfo {
         return session.getAllAuthInfo().stream()
             .map(ai -> new WebUserAuthToken(session, user, ai))
             .collect(Collectors.toList());
+    }
+
+    @Nullable
+    @Property
+    public String getLocalPasswordChangeProviderId() {
+        return findLocalPasswordChangeProviderId(session);
+    }
+
+    @Nullable
+    public static String findLocalPasswordChangeProviderId(@NotNull WebSession session) {
+        if (session.getUser() == null) {
+            return null;
+        }
+        WebAuthInfo principal = session.getAuthInfo(null);
+        if (principal == null || !LocalAuthProviderConstants.isLocalProvider(principal.getAuthProvider())) {
+            return null;
+        }
+        // A restored session can merge several providers without preserving the original primary provider.
+        if (!principal.getAuthInfo().isMainAuth() || principal.getAuthInfo().getAuthData().size() != 1) {
+            return null;
+        }
+        String providerId = principal.getAuthProvider();
+        return session.getApplication() instanceof ServletAuthApplication application
+            && application.getAuthConfiguration().isAuthProviderEnabled(providerId)
+            ? providerId
+            : null;
     }
 
     @Property

@@ -38,7 +38,6 @@ export const AuthenticationProviders: PlaceholderComponent<IConfigurationPlaceho
   }
 
   const hasLocalProvider = providers.resource.values.some(provider => isLocalAuthProvider(provider.id));
-  const localAuthenticationEnabled = serverConfig.enabledAuthProviders?.some(isLocalAuthProvider);
   const externalAuthentication = list.providerList.length === 0;
   const authenticationDisabled = serverConfig.enabledAuthProviders?.length === 0;
   const isAnonymousAccessDisabled = authSettingsService.disableAnonymousAccess;
@@ -101,7 +100,9 @@ export const AuthenticationProviders: PlaceholderComponent<IConfigurationPlaceho
           })}
         </div>
       )}
-      {configurationWizard && hasLocalProvider && localAuthenticationEnabled && <ServerConfigurationAdminForm serverConfig={serverConfig} />}
+      {configurationWizard && list.bootstrapLocalProvider && (
+        <ServerConfigurationAdminForm serverConfig={serverConfig} providerLabel={list.bootstrapLocalProvider.label} />
+      )}
     </div>
   );
 });

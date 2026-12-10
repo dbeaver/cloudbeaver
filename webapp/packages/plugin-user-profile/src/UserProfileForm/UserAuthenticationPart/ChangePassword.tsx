@@ -7,7 +7,7 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { AUTH_PROVIDER_LOCAL_V2_ID, AuthProvidersResource, UserInfoResource } from '@cloudbeaver/core-authentication';
+import { AUTH_PROVIDER_LOCAL_ID, UserInfoResource } from '@cloudbeaver/core-authentication';
 import {
   ColoredContainer,
   Container,
@@ -32,7 +32,6 @@ export const ChangePassword = observer(function ChangePassword() {
   const translate = useTranslate();
   const notificationService = useService(NotificationService);
   const userProfileFormAuthenticationService = useService(UserProfileFormAuthenticationService);
-  const authProvidersResource = useService(AuthProvidersResource);
   const userInfoResource = useService(UserInfoResource);
   const state = userProfileFormAuthenticationService.state;
   const disabled = userInfoResource.isLoading();
@@ -66,7 +65,11 @@ export const ChangePassword = observer(function ChangePassword() {
   }
 
   function mapPassword(value?: string) {
-    return (authProvidersResource.localProviderId === AUTH_PROVIDER_LOCAL_V2_ID ? value : value?.trim()) ?? '';
+    return (userInfoResource.localPasswordChangeProviderId === AUTH_PROVIDER_LOCAL_ID ? value?.trim() : value) ?? '';
+  }
+
+  if (!userInfoResource.localPasswordChangeProviderId) {
+    return null;
   }
 
   return (

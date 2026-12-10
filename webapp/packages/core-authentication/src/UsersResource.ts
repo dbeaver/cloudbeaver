@@ -221,8 +221,7 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
     }
   }
 
-  async updateCredentials(userId: string, credentials: IAuthCredentials): Promise<void> {
-    const providerId = this.authProviderService.localProviderId;
+  async updateCredentials(userId: string, credentials: IAuthCredentials, providerId: string): Promise<void> {
     const processedCredentials = await this.authProviderService.processCredentials(providerId, credentials);
 
     await this.graphQLService.sdk.setUserCredentials({

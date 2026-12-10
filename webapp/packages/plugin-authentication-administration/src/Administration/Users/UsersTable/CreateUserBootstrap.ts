@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { AuthProvidersResource } from '@cloudbeaver/core-authentication';
+import { AuthProvidersResource, isLocalAuthProvider } from '@cloudbeaver/core-authentication';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { CachedMapAllKey, getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
@@ -31,7 +31,7 @@ export class CreateUserBootstrap extends Bootstrap {
       2,
       () =>
         this.administrationUsersManagementService.externalUserProviderEnabled ||
-        !this.authProvidersResource.has(this.authProvidersResource.localProviderId),
+        !this.authProvidersResource.values.some(provider => isLocalAuthProvider(provider.id)),
       () => [
         getCachedMapResourceLoaderState(this.authProvidersResource, () => CachedMapAllKey),
         ...this.administrationUsersManagementService.loaders,

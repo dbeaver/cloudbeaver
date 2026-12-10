@@ -21,6 +21,8 @@ import io.cloudbeaver.model.app.ServletAuthConfiguration;
 import org.jkiss.code.NotNull;
 import org.jkiss.code.Nullable;
 
+import java.util.List;
+
 //TODO remove after CBDatabase refactoring
 public class LocalAuthProviderConstants {
     public static final String PROVIDER_ID = "local";
@@ -34,10 +36,17 @@ public class LocalAuthProviderConstants {
     }
 
     @Nullable
-    public static String getEnabledLocalProvider(@NotNull ServletAuthConfiguration configuration) {
-        if (configuration.isAuthProviderEnabled(PROVIDER_V2_ID)) {
-            return PROVIDER_V2_ID;
+    public static String getBootstrapLocalProvider(@NotNull ServletAuthConfiguration configuration) {
+        List<String> enabledProviders = getEnabledLocalProviders(configuration);
+        String defaultProvider = configuration.getDefaultAuthProvider();
+        if (defaultProvider != null && enabledProviders.contains(defaultProvider)) {
+            return defaultProvider;
         }
-        return configuration.isAuthProviderEnabled(PROVIDER_ID) ? PROVIDER_ID : null;
+        return enabledProviders.isEmpty() ? null : enabledProviders.getFirst();
+    }
+
+    @NotNull
+    public static List<String> getEnabledLocalProviders(@NotNull ServletAuthConfiguration configuration) {
+        return List.of(PROVIDER_V2_ID, PROVIDER_ID).stream().filter(configuration::isAuthProviderEnabled).toList();
     }
 }

@@ -8,15 +8,8 @@ export default [
   ['authentication_administration_providers_empty', 'No providers match your filters'],
   ['authentication_administration_providers_built_in', 'Built-in'],
   ['authentication_administration_local_provider_startup_configuration', 'Local sign-in options are set in the server’s startup configuration.'],
-  ['authentication_administration_local_provider_change_title', 'Change local sign-in'],
-  [
-    'authentication_administration_local_provider_enable_v2',
-    'To switch, sign in through SSO or use an administrator account that already has a Local v2 password. After saving, users with legacy local passwords will need a new Local v2 password.',
-  ],
-  [
-    'authentication_administration_local_provider_enable_legacy',
-    'After you save, any retained legacy local passwords will work again. Local v2 passwords will no longer work. SSO sign-in is unchanged.',
-  ],
+  ['authentication_administration_password_provider', 'Password provider'],
+  ['authentication_administration_password_provider_required', 'Select a provider for the password.'],
   [
     'authentication_administration_providers_required_features',
     'To use this provider, enable the following under {arg:serverConfiguration} → {arg:featuresTab}: {arg:features}',

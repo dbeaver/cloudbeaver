@@ -10,6 +10,7 @@ import { action, computed, observable } from 'mobx';
 
 import {
   AUTH_PROVIDER_LOCAL_ID,
+  AUTH_PROVIDER_LOCAL_V2_ID,
   type AuthProvider,
   type AuthProvidersResource,
   isLocalAuthProvider,
@@ -25,6 +26,7 @@ export interface IAuthenticationProviderList {
   filter: AuthenticationProviderFilter;
   readonly providerList: AuthProvider[];
   readonly activeProviders: AuthProvider[];
+  readonly bootstrapLocalProvider: AuthProvider | undefined;
   readonly availableProviders: AuthProvider[];
   readonly counts: Record<AuthenticationProviderFilter, number>;
   readonly visibleProviders: AuthProvider[];
@@ -57,6 +59,7 @@ export function useAuthenticationProviderList(
           })
           .sort((a, b) => {
             const priority = Number(isLocalAuthProvider(b.id)) - Number(isLocalAuthProvider(a.id));
+
             if (priority !== 0) {
               return priority;
             }
@@ -70,6 +73,13 @@ export function useAuthenticationProviderList(
       },
       get activeProviders(): AuthProvider[] {
         return this.providerList.filter(provider => this.serverConfig.enabledAuthProviders?.includes(provider.id));
+      },
+      get bootstrapLocalProvider(): AuthProvider | undefined {
+        const providers = this.activeProviders.filter(provider => isLocalAuthProvider(provider.id));
+
+        const defaultProvider = providers.find(provider => provider.defaultProvider);
+
+        return defaultProvider ?? providers.find(provider => provider.id === AUTH_PROVIDER_LOCAL_V2_ID) ?? providers[0];
       },
       get availableProviders(): AuthProvider[] {
         return this.providerList.filter(
@@ -113,6 +123,7 @@ export function useAuthenticationProviderList(
       configurationWizard: observable.ref,
       providerList: computed,
       activeProviders: computed,
+      bootstrapLocalProvider: computed,
       availableProviders: computed,
       counts: computed,
       visibleProviders: computed,

@@ -234,15 +234,11 @@ public class WebServiceAuthImpl implements DBWServiceAuth {
 
     @Override
     public boolean changeLocalPassword(@NotNull WebSession webSession, @NotNull String oldPassword, @NotNull String newPassword) throws DBWebException {
-        if (webSession.getUser() == null) {
-            throw new DBWebException("User must be logged in");
+        String providerId = WebUserInfo.findLocalPasswordChangeProviderId(webSession);
+        if (providerId == null) {
+            throw new DBWebExceptionAccessDenied("Sign in with an enabled local authentication provider to change your password");
         }
         try {
-            String providerId = LocalAuthProviderConstants.getEnabledLocalProvider(
-                CBApplication.getInstance().getAuthConfiguration());
-            if (providerId == null) {
-                throw new DBException("Local authentication is disabled");
-            }
             if (LocalAuthProviderConstants.PROVIDER_V2_ID.equals(providerId)) {
                 return LocalAuthProviderV2.changeUserPassword(webSession, oldPassword, newPassword);
             }

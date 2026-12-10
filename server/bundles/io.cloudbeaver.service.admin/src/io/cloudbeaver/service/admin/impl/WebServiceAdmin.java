@@ -685,7 +685,6 @@ public class WebServiceAdmin implements DBWServiceAdmin {
             CBServerConfigurationMapper<?, ?> mapper = CBApplication.getInstance()
                 .getServerConfigurationController().createServerConfigurationInputMapper();
             CBServerConfigurations configurations = mapper.loadServerConfigurationsFromParams(params);
-            configurations.appConfig().validateLocalAuthProviders();
             String adminName = configurations.adminName();
             String adminPassword = configurations.adminPassword();
             if (CommonUtils.isEmpty(adminName)) {
@@ -765,9 +764,11 @@ public class WebServiceAdmin implements DBWServiceAdmin {
         @NotNull CBAppConfig target,
         @Nullable String adminPassword
     ) throws DBException {
-        String localProvider = LocalAuthProviderConstants.getEnabledLocalProvider(application.getAuthConfiguration());
-        if (!Objects.equals(localProvider, LocalAuthProviderConstants.getEnabledLocalProvider(target))) {
-            throw new DBException("Easy Config uses the local authentication provider selected in the server configuration");
+        var current = application.getAuthConfiguration();
+        String localProvider = LocalAuthProviderConstants.getBootstrapLocalProvider(current);
+        if (!LocalAuthProviderConstants.getEnabledLocalProviders(current).equals(LocalAuthProviderConstants.getEnabledLocalProviders(target))
+            || !Objects.equals(localProvider, LocalAuthProviderConstants.getBootstrapLocalProvider(target))) {
+            throw new DBException("Easy Config uses the local authentication providers selected in the server configuration");
         }
         if (LocalAuthProviderConstants.PROVIDER_V2_ID.equals(localProvider) && CommonUtils.isEmpty(adminPassword)) {
             throw new DBException("Easy Config requires a Local v2 administrator password");
@@ -782,15 +783,15 @@ public class WebServiceAdmin implements DBWServiceAdmin {
         @NotNull WebSession webSession,
         @NotNull CBAppConfig target
     ) throws DBException {
-        String previousProvider = LocalAuthProviderConstants.getEnabledLocalProvider(application.getAuthConfiguration());
-        String targetProvider = LocalAuthProviderConstants.getEnabledLocalProvider(target);
-        if (Objects.equals(previousProvider, targetProvider)) {
+        var previousProviders = LocalAuthProviderConstants.getEnabledLocalProviders(application.getAuthConfiguration());
+        var targetProviders = LocalAuthProviderConstants.getEnabledLocalProviders(target);
+        if (targetProviders.containsAll(previousProviders)) {
             return;
         }
         if (webSession.getUser() == null) {
             throw new DBException("An authenticated administrator is required to change local authentication");
         }
-        if (targetProvider != null) {
+        for (String targetProvider : targetProviders) {
             var credentials = webSession.getSecurityController().getCurrentUserCredentials(targetProvider);
             if (credentials != null && !CommonUtils.isEmpty(CommonUtils.toString(
                 credentials.get(LocalAuthProviderConstants.CRED_PASSWORD), null))) {

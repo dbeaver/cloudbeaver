@@ -22,7 +22,7 @@ import {
   type UserInfo,
 } from '@cloudbeaver/core-sdk';
 
-import { AUTH_PROVIDER_LOCAL_ID } from './AUTH_PROVIDER_LOCAL_ID.js';
+import { AUTH_PROVIDER_LOCAL_ID, AUTH_PROVIDER_LOCAL_V2_ID } from './AUTH_PROVIDER_LOCAL_ID.js';
 import { AuthProviderService } from './AuthProviderService.js';
 import type { ELMRole } from './ELMRole.js';
 import type { IAuthCredentials } from './IAuthCredentials.js';
@@ -56,6 +56,11 @@ export class UserInfoResource extends CachedDataResource<UserInfo | null, void> 
 
   get parametersAvailable() {
     return this.data !== null;
+  }
+
+  get localPasswordChangeProviderId(): typeof AUTH_PROVIDER_LOCAL_ID | typeof AUTH_PROVIDER_LOCAL_V2_ID | undefined {
+    const providerId = this.data?.localPasswordChangeProviderId;
+    return providerId === AUTH_PROVIDER_LOCAL_ID || providerId === AUTH_PROVIDER_LOCAL_V2_ID ? providerId : undefined;
   }
 
   constructor(
@@ -241,7 +246,15 @@ export class UserInfoResource extends CachedDataResource<UserInfo | null, void> 
 
   async updateLocalPassword(oldPassword: string, newPassword: string): Promise<void> {
     await this.performUpdate(undefined, [], async () => {
-      await this.graphQLService.sdk.authChangeLocalPassword(this.authProviderService.processLocalPasswordChange(oldPassword, newPassword));
+      const providerId = this.localPasswordChangeProviderId;
+
+      if (!providerId) {
+        throw new Error('Local password change is unavailable for the current session');
+      }
+
+      await this.graphQLService.sdk.authChangeLocalPassword(
+        this.authProviderService.processLocalPasswordChange(providerId, oldPassword, newPassword),
+      );
     });
   }
 
