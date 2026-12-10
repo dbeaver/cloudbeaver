@@ -137,12 +137,11 @@ public class CBJettyServer {
 
                 String eventsPathSpec = serverConfiguration.getServicesURI() + EVENTS_ENDPOINT + "/*";
                 String webSocketPath = serverConfiguration.getServicesURI() + WEB_SOCKET_ENDPOINT;
+                String webSocketTicketPath = serverConfiguration.getServicesURI() + WEB_SOCKET_TICKET_ENDPOINT;
                 ServletHolder eventsServletHolder = new ServletHolder(EVENTS_ENDPOINT, new CBEventsLongPollingServlet());
                 servletContextHandler.addServlet(eventsServletHolder, eventsPathSpec);
-                servletContextHandler.addServlet(
-                    new ServletHolder("websocket-ticket", new CBWebSocketTicketServlet()),
-                    serverConfiguration.getServicesURI() + WEB_SOCKET_TICKET_ENDPOINT
-                );
+                var webSocketTicketServlet = new CBWebSocketTicketServlet();
+                servletContextHandler.addServlet(new ServletHolder("websocket-ticket", webSocketTicketServlet), webSocketTicketPath);
 
                 GraphQLEndpoint endpoint = application.createGraphQLEndpoint(new ServerConfigurationTimeLimitFilter(application));
                 application.addApplicationContextValue(GraphQL.class.getName(), endpoint.getGraphQL());
@@ -203,6 +202,13 @@ public class CBJettyServer {
                 eventOriginMapping.setDispatcherTypes(EnumSet.of(DispatcherType.REQUEST));
                 servletContextHandler.getServletHandler().prependFilter(eventOriginFilter);
                 servletContextHandler.getServletHandler().prependFilterMapping(eventOriginMapping);
+
+                // Reject ticket preflights before the host filter can redirect them.
+                servletContextHandler.addFilter(
+                    new FilterHolder(webSocketTicketServlet::rejectPreflight),
+                    webSocketTicketPath,
+                    EnumSet.of(DispatcherType.REQUEST)
+                );
 
                 FilterHolder hostsFilter = new FilterHolder(new RequestHostFilter(
                     application,

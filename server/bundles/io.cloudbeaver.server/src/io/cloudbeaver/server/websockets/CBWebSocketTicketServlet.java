@@ -16,10 +16,15 @@
  */
 package io.cloudbeaver.server.websockets;
 
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import org.eclipse.jetty.http.HttpMethod;
 import org.jkiss.code.NotNull;
 import org.jkiss.utils.HttpConstants;
 
@@ -27,6 +32,21 @@ import java.io.IOException;
 import java.time.Clock;
 
 public class CBWebSocketTicketServlet extends HttpServlet {
+    public void rejectPreflight(
+        @NotNull ServletRequest request,
+        @NotNull ServletResponse response,
+        @NotNull FilterChain chain
+    ) throws IOException, ServletException {
+        if (request instanceof HttpServletRequest httpRequest
+            && response instanceof HttpServletResponse httpResponse
+            && HttpMethod.OPTIONS.is(httpRequest.getMethod())
+        ) {
+            doOptions(httpRequest, httpResponse);
+            return;
+        }
+        chain.doFilter(request, response);
+    }
+
     @Override
     protected void doPost(@NotNull HttpServletRequest request, @NotNull HttpServletResponse response) throws IOException {
         response.setHeader(HttpConstants.HEADER_CACHE_CONTROL, HttpConstants.CACHE_CONTROL_NO_STORE);
