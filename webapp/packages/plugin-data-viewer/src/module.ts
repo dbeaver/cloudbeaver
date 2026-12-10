@@ -55,7 +55,7 @@ import { ResultSetCacheAction } from './DatabaseDataModel/Actions/ResultSet/Resu
 import { IDatabaseDataConstraintAction } from './DatabaseDataModel/Actions/IDatabaseDataConstraintAction.js';
 import { DatabaseDataConstraintAction } from './DatabaseDataModel/Actions/DatabaseDataConstraintAction.js';
 
-const moduleLayer: AnyLayer = Layer.wire(
+const module: AnyLayer = Layer.wire(
   Layer.classes(
     BooleanValuePresentationBootstrap,
     DataValuePanelBootstrap,
@@ -125,4 +125,4 @@ const moduleLayer: AnyLayer = Layer.wire(
   ),
 );
 
-export default moduleLayer;
+export default module;

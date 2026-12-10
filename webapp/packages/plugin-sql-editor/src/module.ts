@@ -28,7 +28,7 @@ import { SqlEditorModel } from './SqlEditorModel/SqlEditorModel.js';
 import { SqlEditorModelService } from './SqlEditorModel/SqlEditorModelService.js';
 import { SqlEditorPermissionService } from './SqlEditorPermissionService.js';
 
-const moduleLayer: AnyLayer = Layer.wire(
+const module: AnyLayer = Layer.wire(
   Layer.transient(SqlEditorModel),
   Layer.classes(
     LocalStorageSqlDataSourceBootstrap,
@@ -53,4 +53,4 @@ const moduleLayer: AnyLayer = Layer.wire(
   ),
 );
 
-export default moduleLayer;
+export default module;

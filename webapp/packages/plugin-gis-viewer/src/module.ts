@@ -10,6 +10,6 @@ import { Layer, type AnyLayer } from '@cloudbeaver/core-di';
 import { GISViewerBootstrap } from './GISViewerBootstrap.js';
 import { ResultSetGISAction } from './ResultSetGISAction.js';
 
-const moduleLayer: AnyLayer = Layer.wire(Layer.classes(GISViewerBootstrap), Layer.scopedService(ResultSetGISAction));
+const module: AnyLayer = Layer.wire(Layer.classes(GISViewerBootstrap), Layer.scopedService(ResultSetGISAction));
 
-export default moduleLayer;
+export default module;

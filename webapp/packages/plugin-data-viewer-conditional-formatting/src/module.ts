@@ -10,6 +10,6 @@ import { Layer, type AnyLayer } from '@cloudbeaver/core-di';
 import { DVConditionalFormattingPluginBootstrap } from './DVConditionalFormattingPluginBootstrap.js';
 import { GridConditionalFormattingAction } from './GridConditionalFormattingAction.js';
 
-const moduleLayer: AnyLayer = Layer.wire(Layer.classes(DVConditionalFormattingPluginBootstrap), Layer.scopedService(GridConditionalFormattingAction));
+const module: AnyLayer = Layer.wire(Layer.classes(DVConditionalFormattingPluginBootstrap), Layer.scopedService(GridConditionalFormattingAction));
 
-export default moduleLayer;
+export default module;
