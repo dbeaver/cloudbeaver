@@ -28,10 +28,14 @@ declare const LayerOutBrand: unique symbol;
 declare const LayerInBrand: unique symbol;
 export const LayerNodeSymbol: unique symbol = Symbol('LayerNode');
 
-export interface BuildContext {
+export interface IBuildContext {
   readonly resolve: <D extends AnyDepSpec>(dep: D) => ServiceType<D>;
   readonly scope: Scope;
 }
+
+export type BuildContext = IBuildContext;
+
+export type ServiceLifetime = 'singleton' | 'scoped' | 'transient';
 
 export type LayerNode =
   | { readonly _tag: 'Empty' }
@@ -39,20 +43,22 @@ export type LayerNode =
       readonly _tag: 'Single';
       readonly id: symbol;
       readonly token: AnyServiceId;
-      readonly build: (ctx: BuildContext) => unknown;
+      readonly lifetime?: ServiceLifetime;
+      readonly lazy?: boolean;
+      readonly build: (ctx: IBuildContext) => unknown;
     }
   | {
       readonly _tag: 'Effect';
       readonly id: symbol;
       readonly name: string;
       readonly stage: LifecycleStage;
-      readonly build: (ctx: BuildContext) => LifecycleService;
+      readonly build: (ctx: IBuildContext) => LifecycleService;
     }
   | {
       readonly _tag: 'Contribute';
       readonly id: symbol;
       readonly token: AnyMultiServiceTag;
-      readonly build: (ctx: BuildContext) => unknown;
+      readonly build: (ctx: IBuildContext) => unknown;
     }
   | {
       readonly _tag: 'Merge';
@@ -96,19 +102,23 @@ export type LayerIn<L> = L extends Layer<any, infer RIn> ? RIn : never;
 
 type DepsArg = readonly AnyDepSpec[] | DepSpecRecord;
 
+interface IInvalidDepsError {
+  readonly __invalidDeps__: 'static deps or static inject does not match constructor parameters';
+}
+
 type AutoInjectable<Ctor extends Constructor<any, any>> = Ctor extends { readonly deps: infer D extends DepSpecRecord }
   ? ConstructorParameters<Ctor> extends [infer Param]
     ? ResolvedDeps<D> extends Param
       ? Ctor
-      : never
-    : never
+      : IInvalidDepsError
+    : IInvalidDepsError
   : Ctor extends { readonly inject: infer I extends readonly AnyDepSpec[] }
     ? I extends DepSpecTuple<ConstructorParameters<Ctor>>
       ? Ctor
-      : never
+      : IInvalidDepsError
     : ConstructorParameters<Ctor> extends []
       ? Ctor
-      : never;
+      : IInvalidDepsError;
 
 type AutoDeps<Ctor extends Constructor<any, any>> = Ctor extends { readonly deps: infer D extends DepSpecRecord }
   ? D
@@ -119,13 +129,15 @@ type AutoDeps<Ctor extends Constructor<any, any>> = Ctor extends { readonly deps
 type RecordDepsForCtor<Ctor extends Constructor<any, any>, Deps extends DepSpecRecord> =
   ConstructorParameters<Ctor> extends [infer Param] ? (ResolvedDeps<Deps> extends Param ? Deps : never) : never;
 
-export interface EffectLifecycleHooks<Deps> {
+export interface IEffectLifecycleHooks<Deps> {
   readonly name?: string;
   readonly stage?: LifecycleStage;
   readonly register?: (deps: Deps, scope: Scope) => void | Disposer | Promise<void>;
   readonly load?: (deps: Deps, scope: Scope) => void | Disposer | Promise<void>;
   readonly start?: (deps: Deps, scope: Scope) => void | Disposer | Promise<void>;
 }
+
+export type EffectLifecycleHooks<Deps> = IEffectLifecycleHooks<Deps>;
 
 const SAFE_MOCK_PROPS: ReadonlySet<string> = new Set([
   'then',
@@ -381,11 +393,11 @@ export class Layer<in ROut = never, out RIn = never> {
    * Compile-time verifies that `deps` / `inject` matches the constructor signature!
    */
   static auto<Ctor extends Constructor<any, any>>(
-    ctor: AutoInjectable<Ctor>,
+    ctor: Ctor & NoInfer<AutoInjectable<Ctor>>,
   ): Layer<ServiceKey<Ctor>, DepsKeys<AutoDeps<Ctor>>>;
   static auto<S extends AnyServiceId, Impl extends Constructor<ServiceType<S>, any>>(
     service: S,
-    impl: AutoInjectable<Impl>,
+    impl: Impl & NoInfer<AutoInjectable<Impl>>,
   ): Layer<ServiceKey<S>, DepsKeys<AutoDeps<Impl>>>;
   static auto(
     serviceOrCtor: AnyServiceId,
@@ -407,6 +419,176 @@ export class Layer<in ROut = never, out RIn = never> {
       id: Symbol(`auto:${formatServiceId(token)}`),
       token,
       build: ({ resolve }) => instantiateClass(Ctor, deps, resolve),
+    });
+  }
+
+  /**
+   * Shorthand that registers and wires multiple auto-injectable classes in a single call.
+   * Equivalent to `Layer.wire(...ctors.map(c => Layer.auto(c)))` with full compile-time checks.
+   */
+  static classes<const Ctors extends readonly Constructor<any, any>[]>(
+    ...ctors: Ctors & { readonly [K in keyof Ctors]: NoInfer<AutoInjectable<Ctors[K]>> }
+  ): Layer<ServiceKey<Ctors[number]>, Exclude<DepsKeys<AutoDeps<Ctors[number]>>, ServiceKey<Ctors[number]>>> {
+    if (ctors.length === 0) {
+      return Layer.empty as unknown as Layer<
+        ServiceKey<Ctors[number]>,
+        Exclude<DepsKeys<AutoDeps<Ctors[number]>>, ServiceKey<Ctors[number]>>
+      >;
+    }
+
+    const nodes: LayerNode[] = (ctors as readonly Constructor<any, any>[]).map(ctor => {
+      const Ctor = ctor as Constructor<any, any> & {
+        readonly deps?: DepSpecRecord;
+        readonly inject?: readonly AnyDepSpec[];
+      };
+
+      const deps: DepsArg | undefined = Ctor.deps ?? Ctor.inject;
+
+      return {
+        _tag: 'Single',
+        id: Symbol(`auto:${formatServiceId(Ctor)}`),
+        token: Ctor,
+        build: ({ resolve }) => instantiateClass(Ctor, deps, resolve),
+      };
+    });
+
+    return new Layer({
+      _tag: 'Wire',
+      layers: nodes,
+    });
+  }
+
+  /**
+   * Declares a package module layer from auto-injectable classes (and/or nested layers).
+   * Compile-time checks every class's `static readonly deps` / `static readonly inject`
+   * against its constructor while returning portable `AnyLayer` for fast, clean `.d.ts` emit.
+   */
+  static module<const Ctors extends readonly Constructor<any, any>[]>(
+    ...ctors: Ctors & { readonly [K in keyof Ctors]: NoInfer<AutoInjectable<Ctors[K]>> }
+  ): AnyLayer {
+    return Layer.classes(...ctors);
+  }
+
+  /**
+   * Registers a lazy singleton service that is NOT constructed eagerly during container startup,
+   * and is instantiated once on first `get()` call.
+   */
+  static lazy<S extends AnyServiceId>(service: S, factory: (ctx: IBuildContext) => ServiceType<S>): Layer<ServiceKey<S>, never> {
+    return new Layer({
+      _tag: 'Single',
+      id: Symbol(`lazy:${formatServiceId(service)}`),
+      token: service,
+      lifetime: 'singleton',
+      lazy: true,
+      build: factory,
+    });
+  }
+
+  /**
+   * Registers a transient auto-injectable class: never eagerly constructed;
+   * every `container.get()` / `container.getUnsafe()` creates a fresh instance.
+   */
+  static transient<Ctor extends Constructor<any, any>>(
+    ctor: Ctor & NoInfer<AutoInjectable<Ctor>>,
+  ): Layer<ServiceKey<Ctor>, DepsKeys<AutoDeps<Ctor>>>;
+  static transient<S extends AnyServiceId, Impl extends Constructor<ServiceType<S>, any>>(
+    service: S,
+    impl: Impl & NoInfer<AutoInjectable<Impl>>,
+  ): Layer<ServiceKey<S>, DepsKeys<AutoDeps<Impl>>>;
+  static transient(
+    serviceOrCtor: AnyServiceId,
+    maybeImpl?: Constructor<any, any> & {
+      readonly deps?: DepSpecRecord;
+      readonly inject?: readonly AnyDepSpec[];
+    },
+  ): Layer<any, any> {
+    const token = serviceOrCtor;
+    const Ctor = (maybeImpl ?? serviceOrCtor) as Constructor<any, any> & {
+      readonly deps?: DepSpecRecord;
+      readonly inject?: readonly AnyDepSpec[];
+    };
+
+    const deps: DepsArg | undefined = Ctor.deps ?? Ctor.inject;
+
+    return new Layer({
+      _tag: 'Single',
+      id: Symbol(`transient:${formatServiceId(token)}`),
+      token,
+      lifetime: 'transient',
+      build: ({ resolve }) => instantiateClass(Ctor, deps, resolve),
+    });
+  }
+
+  /**
+   * Registers a per-container-scope service class template:
+   * NOT eagerly constructed in the root container; instantiated, cached, and disposed
+   * within each child container (created via `container.createChild(...)`) that resolves it.
+   */
+  static scopedService<Ctor extends Constructor<any, any>>(ctor: Ctor & NoInfer<AutoInjectable<Ctor>>): Layer<ServiceKey<Ctor>, never>;
+  static scopedService<Ctor extends Constructor<any, any>, const Deps extends DepSpecTuple<ConstructorParameters<Ctor>>>(
+    ctor: Ctor,
+    deps: Deps,
+  ): Layer<ServiceKey<Ctor>, never>;
+  static scopedService<S extends AnyServiceId, Impl extends Constructor<ServiceType<S>, any>>(
+    service: S,
+    impl: Impl & NoInfer<AutoInjectable<Impl>>,
+  ): Layer<ServiceKey<S>, never>;
+  static scopedService<
+    S extends AnyServiceId,
+    Impl extends Constructor<ServiceType<S>, any>,
+    const Deps extends DepSpecTuple<ConstructorParameters<Impl>>,
+  >(service: S, impl: Impl, deps: Deps): Layer<ServiceKey<S>, never>;
+  static scopedService(
+    serviceOrCtor: AnyServiceId,
+    implOrDeps?:
+      | (Constructor<any, any> & {
+          readonly deps?: DepSpecRecord;
+          readonly inject?: readonly AnyDepSpec[];
+        })
+      | DepsArg,
+    maybeDeps?: DepsArg,
+  ): Layer<any, never> {
+    let token: AnyServiceId;
+    let Ctor: Constructor<any, any> & {
+      readonly deps?: DepSpecRecord;
+      readonly inject?: readonly AnyDepSpec[];
+    };
+    let deps: DepsArg | undefined;
+
+    if (typeof implOrDeps === 'function') {
+      token = serviceOrCtor;
+      Ctor = implOrDeps;
+      deps = maybeDeps ?? Ctor.deps ?? Ctor.inject;
+    } else {
+      token = serviceOrCtor;
+      Ctor = serviceOrCtor as Constructor<any, any> & {
+        readonly deps?: DepSpecRecord;
+        readonly inject?: readonly AnyDepSpec[];
+      };
+      deps = implOrDeps ?? Ctor.deps ?? Ctor.inject;
+    }
+
+    return new Layer({
+      _tag: 'Single',
+      id: Symbol(`scopedService:${formatServiceId(token)}`),
+      token,
+      lifetime: 'scoped',
+      build: ({ resolve }) => instantiateClass(Ctor, deps, resolve),
+    });
+  }
+
+  /**
+   * Registers a per-container-scope factory template:
+   * NOT eagerly constructed in the root container; evaluated inside each child container
+   * that resolves it (with access to child-container-provided services and scope).
+   */
+  static scopedFactory<S extends AnyServiceId>(service: S, factory: (ctx: IBuildContext) => ServiceType<S>): Layer<ServiceKey<S>, never> {
+    return new Layer({
+      _tag: 'Single',
+      id: Symbol(`scopedFactory:${formatServiceId(service)}`),
+      token: service,
+      lifetime: 'scoped',
+      build: factory,
     });
   }
 
@@ -666,6 +848,20 @@ export class Layer<in ROut = never, out RIn = never> {
   ): Layer<LayerOut<Layers[number]>, Exclude<LayerIn<Layers[number]>, LayerOut<Layers[number]>>> {
     if (layers.length === 0) {
       return Layer.empty as unknown as Layer<LayerOut<Layers[number]>, Exclude<LayerIn<Layers[number]>, LayerOut<Layers[number]>>>;
+    }
+
+    return new Layer({
+      _tag: 'Wire',
+      layers: layers.map(l => l[LayerNodeSymbol]),
+    });
+  }
+
+  /**
+   * Wires a dynamic array of layers together (ideal for plugin sets and app composition).
+   */
+  static wireAll(layers: readonly AnyLayer[]): Layer<any, never> {
+    if (layers.length === 0) {
+      return Layer.empty as Layer<any, never>;
     }
 
     return new Layer({

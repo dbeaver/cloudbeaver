@@ -58,6 +58,7 @@ class UnregisteredService {
 describe('Layer DI compile-time type safety', () => {
   it('excludes optional() and MultiServiceTag from RIn while requiring mandatory deps', () => {
     const svcLayer = Layer.auto(NamedDepsService);
+    void svcLayer;
     expectTypeOf<LayerOut<typeof svcLayer>>().toEqualTypeOf<Service<NamedDepsService, NamedDepsService>>();
     // Analytics (optional) and Extensions (MultiServiceTag) are NOT in RIn — only ApiClient is!
     expectTypeOf<LayerIn<typeof svcLayer>>().toEqualTypeOf<Service<ApiClient, ApiClient>>();
