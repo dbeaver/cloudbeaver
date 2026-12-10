@@ -73,7 +73,7 @@ export interface ILayerServiceProviderProps extends ILifecycleProviderOptions {
    * @default false
    */
   readonly lazy?: boolean;
-  readonly children: ReactNode;
+  readonly children?: ReactNode;
 }
 
 export interface IContainerServiceProviderProps extends ILifecycleProviderOptions {
@@ -85,7 +85,7 @@ export interface IContainerServiceProviderProps extends ILifecycleProviderOption
   readonly layer?: never;
   readonly isolated?: never;
   readonly lazy?: never;
-  readonly children: ReactNode;
+  readonly children?: ReactNode;
 }
 
 export type ServiceProviderProps = ILayerServiceProviderProps | IContainerServiceProviderProps;

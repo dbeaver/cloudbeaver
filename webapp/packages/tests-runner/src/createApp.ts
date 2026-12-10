@@ -8,23 +8,24 @@
 import { afterAll, beforeAll } from 'vitest';
 import { configure } from 'mobx';
 
-import { App, IServiceProvider } from '@cloudbeaver/core-di';
+import { App, Container, Layer, type AnyLayer } from '@cloudbeaver/core-di';
 
 import './__custom_mocks__/mockKnownConsoleMessages.js';
 
 export interface IApplication {
   app: App;
-  serviceProvider: IServiceProvider;
+  container: Container<any>;
   init(): Promise<void>;
   dispose(): void;
 }
 
-export function createApp(): IApplication {
+export function createApp(layers: readonly AnyLayer[] = [], overrides: readonly AnyLayer[] = []): IApplication {
   (globalThis as any)._ROOT_URI_ = '{ROOT_URI}';
   (globalThis as any)._VERSION_ = '00.0.0';
   configure({ enforceActions: 'never' });
 
-  const app = new App();
+  const combinedLayer = overrides.length > 0 ? Layer.wireAll(layers).override(...overrides) : Layer.wireAll(layers);
+  const app = new App([combinedLayer]);
 
   beforeAll(async () => {
     await app.start();
@@ -36,8 +37,8 @@ export function createApp(): IApplication {
 
   return {
     app,
-    get serviceProvider() {
-      return app.getServiceProvider()!;
+    get container() {
+      return app.getContainer()!;
     },
     async init() {
       await app.start();

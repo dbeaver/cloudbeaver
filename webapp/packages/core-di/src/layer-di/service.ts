@@ -27,32 +27,36 @@ export type AbstractConstructor<T = any> = abstract new (...args: any[]) => T;
 /**
  * Nominal tag token representing a single service contract (interface, function, or config value).
  */
-export interface ServiceTag<T, Id = T> {
+export interface IServiceTag<out T, Id = T> {
   readonly [ServiceTagBrand]: true;
   readonly id: string;
   /** Phantom type carriers — never exist at runtime. */
-  readonly _type?: (value: T) => T;
+  readonly _type?: () => T;
   readonly _id?: Id;
 }
+
+export type ServiceTag<T, Id = T> = IServiceTag<T, Id>;
 
 /**
  * Nominal tag token representing an extensible multi-binding collection (`readonly T[]`).
  * Replaces untyped `getServices(Token)` with compile-time type safety.
  */
-export interface MultiServiceTag<T, Id = T> {
+export interface IMultiServiceTag<out T, Id = T> {
   readonly [MultiServiceTagBrand]: true;
   readonly id: string;
   /** Phantom type carriers — never exist at runtime. */
-  readonly _item?: (value: T) => T;
+  readonly _item?: () => T;
   readonly _id?: Id;
 }
 
-export type AnyMultiServiceTag = MultiServiceTag<any, any>;
+export type MultiServiceTag<T, Id = T> = IMultiServiceTag<T, Id>;
+
+export type AnyMultiServiceTag = IMultiServiceTag<any, any>;
 
 /**
  * Any valid single-service identifier: a `ServiceTag` or a TypeScript class (concrete or abstract).
  */
-export type ServiceId<T = any> = ServiceTag<T, any> | AbstractConstructor<T>;
+export type ServiceId<T = any> = IServiceTag<T, any> | AbstractConstructor<T>;
 
 export type AnyServiceId = ServiceId<any>;
 
@@ -60,10 +64,12 @@ export type AnyServiceId = ServiceId<any>;
  * Marks a dependency as optional: resolves to `ServiceType<S> | undefined`
  * and does NOT add `S` to a layer's required dependencies (`RIn`).
  */
-export interface OptionalDep<S extends AnyServiceId = AnyServiceId> {
+export interface IOptionalDep<S extends AnyServiceId = AnyServiceId> {
   readonly [OptionalDepBrand]: true;
   readonly service: S;
 }
+
+export type OptionalDep<S extends AnyServiceId = AnyServiceId> = IOptionalDep<S>;
 
 /**
  * Any dependency specifier usable in `Layer.fromClass`, `Layer.auto`, `Layer.make`,
@@ -71,19 +77,21 @@ export interface OptionalDep<S extends AnyServiceId = AnyServiceId> {
  */
 export type DepSpec<T = any> =
   | ServiceId<T>
-  | (T extends readonly (infer Item)[] ? MultiServiceTag<Item, any> : never)
-  | (undefined extends T ? OptionalDep<ServiceId<Exclude<T, undefined>>> : never);
+  | (T extends readonly (infer Item)[] ? IMultiServiceTag<Item, any> : never)
+  | (undefined extends T ? ServiceId<Exclude<T, undefined>> | IOptionalDep<ServiceId<Exclude<T, undefined>>> : never);
 
-export type AnyDepSpec = AnyServiceId | AnyMultiServiceTag | OptionalDep<AnyServiceId>;
+export type AnyDepSpec = AnyServiceId | AnyMultiServiceTag | IOptionalDep<AnyServiceId>;
 
 /**
  * Type-level slot stored in `Layer<ROut, RIn>` and `Container<RProvided>`.
  * Invariant in `T` so subtypes cannot silently satisfy unrelated service slots.
  */
-export interface Service<T, Id = T> {
+export interface IService<T, Id = T> {
   readonly [ServiceSlotTypeBrand]: (value: T) => T;
   readonly [ServiceSlotIdBrand]: Id;
 }
+
+export type Service<T, Id = T> = IService<T, Id>;
 
 /**
  * Extracts the runtime value type `T` from a `ServiceId`, `MultiServiceTag`, or `OptionalDep`.

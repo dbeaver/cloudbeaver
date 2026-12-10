@@ -24,8 +24,6 @@
   },
   "dependencies": {
     "@cloudbeaver/core-executor": "workspace:*",
-    "@wroud/di": "^0",
-    "@wroud/di-react": "^0",
     "react": "^19",
     "tslib": "^2"
   },
@@ -37,7 +35,6 @@
     "@testing-library/jest-dom": "^7",
     "@testing-library/react": "^16",
     "@types/react": "^19",
-    "@wroud/di": "^0",
     "react": "^19",
     "react-dom": "^19",
     "rimraf": "^6",

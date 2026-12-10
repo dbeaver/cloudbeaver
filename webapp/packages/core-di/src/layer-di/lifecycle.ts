@@ -8,6 +8,12 @@
 
 import type { Disposer, Scope } from './scope.js';
 
+const disposeSymbol: typeof Symbol.dispose =
+  typeof Symbol.dispose === 'symbol' ? Symbol.dispose : (Symbol.for('Symbol.dispose') as unknown as typeof Symbol.dispose);
+
+const asyncDisposeSymbol: typeof Symbol.asyncDispose =
+  typeof Symbol.asyncDispose === 'symbol' ? Symbol.asyncDispose : (Symbol.for('Symbol.asyncDispose') as unknown as typeof Symbol.asyncDispose);
+
 /**
  * Execution stage for lifecycle services:
  * - `'preload'` runs completely (`register` -> `load` -> `start`) before `'main'` starts
@@ -34,17 +40,20 @@ export type LifecycleStatus =
 /**
  * Duck-typed interface for any service that cleans up resources on container teardown.
  */
-export interface DisposableLike {
+export interface IDisposableLike {
   dispose(): void | Promise<void>;
 }
 
+export type DisposableLike = IDisposableLike;
+
 /**
- * Duck-typed interface for CloudBeaver-style lifecycle services.
- * Classes do not have to extend `Bootstrap` — implementing any subset of these methods is enough.
- * `register`, `load`, and `start` all receive the container's `Scope` for co-located cleanup.
+ * Interface for CloudBeaver-style lifecycle services.
+ * Services participate in container lifecycle (`register` -> `load` -> `start`) when
+ * they extend `Bootstrap` / `PreloadBootstrap`, are created with `Layer.effect`,
+ * or explicitly declare `lifecycleStage: 'preload' | 'main'`.
  */
-export interface LifecycleService extends Partial<DisposableLike> {
-  readonly lifecycleStage?: LifecycleStage;
+export interface ILifecycleService extends Partial<IDisposableLike> {
+  readonly lifecycleStage: LifecycleStage;
   /** Phase 1: early registration of handlers, menus, actions, routes, or settings. */
   register?(scope: Scope): void | Promise<void>;
   /** Phase 2: async initialization (runs DAG-parallel by default after all `register()` finish). */
@@ -53,10 +62,12 @@ export interface LifecycleService extends Partial<DisposableLike> {
   start?(scope: Scope): void | Promise<void>;
 }
 
+export type LifecycleService = ILifecycleService;
+
 /**
  * Base class for services holding subscriptions, reactions, timers, or event listeners.
  */
-export abstract class Disposable implements DisposableLike {
+export abstract class Disposable implements IDisposableLike {
   private readonly _disposers: Disposer[] = [];
   private _disposed = false;
 
@@ -123,6 +134,14 @@ export abstract class Disposable implements DisposableLike {
 
     rethrowDisposeErrors(errors);
   }
+
+  [disposeSymbol](): void {
+    void this.dispose();
+  }
+
+  async [asyncDisposeSymbol](): Promise<void> {
+    await this.dispose();
+  }
 }
 
 /**
@@ -152,12 +171,17 @@ export function isDisposableLike(value: unknown): value is DisposableLike {
   return typeof value === 'object' && value !== null && typeof (value as Record<string, unknown>)['dispose'] === 'function';
 }
 
-export function isLifecycleService(value: unknown): value is LifecycleService {
+export function isLifecycleService(value: unknown): value is ILifecycleService {
   if (typeof value !== 'object' || value === null) {
     return false;
   }
 
   const obj = value as Record<string, unknown>;
+  const stage = obj['lifecycleStage'];
+
+  if (stage !== 'preload' && stage !== 'main') {
+    return false;
+  }
 
   return typeof obj['register'] === 'function' || typeof obj['load'] === 'function' || typeof obj['start'] === 'function';
 }

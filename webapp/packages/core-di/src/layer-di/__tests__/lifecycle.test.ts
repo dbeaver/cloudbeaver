@@ -58,7 +58,7 @@ describe('2-stage CloudBeaver Lifecycle, DAG-parallel load, and restart()', () =
         scope.onDispose(() => events.push('main:scope-dispose'));
       }
 
-      override async load(): Promise<void> {
+      override load(): void {
         events.push('main:load');
       }
 
@@ -142,7 +142,7 @@ describe('2-stage CloudBeaver Lifecycle, DAG-parallel load, and restart()', () =
       constructor(readonly deps: Inject<typeof FeatureCBootstrap.deps>) {
         super();
       }
-      override async load(): Promise<void> {
+      override load(): void {
         events.push('load:FeatureC');
       }
     }
@@ -201,7 +201,7 @@ describe('2-stage CloudBeaver Lifecycle, DAG-parallel load, and restart()', () =
         this.id = instanceCounter;
       }
 
-      override async load(): Promise<void> {
+      override load(): void {
         this.loaded = true;
       }
 
@@ -244,8 +244,8 @@ describe('2-stage CloudBeaver Lifecycle, DAG-parallel load, and restart()', () =
       constructor(readonly deps: Inject<typeof Failing.deps>) {
         super();
       }
-      override async load(): Promise<void> {
-        throw new Error('startup failed');
+      override load(): Promise<void> {
+        return Promise.reject(new Error('startup failed'));
       }
     }
 
@@ -285,7 +285,7 @@ describe('2-stage CloudBeaver Lifecycle, DAG-parallel load, and restart()', () =
       override register(): void {
         events.push('plugin:reg');
       }
-      override async load(): Promise<void> {
+      override load(): void {
         events.push('plugin:load');
       }
       override dispose(): void {
