@@ -43,6 +43,7 @@ public class WebSQLQueryResultSet {
     private boolean hasRowIdentifier;
     private WebSQLResultSetRowIdentifierState rowIdentifierState;
     private WebSQLResultSetRowIdentifier rowIdentifier;
+    private Integer sourceRowCount;
 
     private boolean hasChildrenCollection;
     private boolean isSupportsDataFilter;
@@ -88,6 +89,22 @@ public class WebSQLQueryResultSet {
 
     public void setRows(List<WebSQLQueryResultSetRow> rows) {
         this.rows = rows;
+    }
+
+    public void setPresentationData(@NotNull Object presentationData, int sourceRowCount) {
+        setColumns(new WebSQLQueryResultColumn[0]);
+        setRows(List.of(new WebSQLQueryResultSetRow(new Object[] {presentationData}, null)));
+        setSourceRowCount(sourceRowCount);
+    }
+
+    @Property
+    @Nullable
+    public Integer getSourceRowCount() {
+        return sourceRowCount;
+    }
+
+    public void setSourceRowCount(int sourceRowCount) {
+        this.sourceRowCount = sourceRowCount;
     }
 
     @Property

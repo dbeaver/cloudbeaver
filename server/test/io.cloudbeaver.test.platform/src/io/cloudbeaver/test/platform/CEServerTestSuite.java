@@ -31,6 +31,7 @@ import io.cloudbeaver.server.events.WSEventHandlerWorkspaceConfigUpdateTest;
 import io.cloudbeaver.service.ai.AIProfileCopyTest;
 import io.cloudbeaver.service.ai.WebAIConfigurationProfileTest;
 import io.cloudbeaver.service.ai.WebAIProfileUtilsTest;
+import io.cloudbeaver.service.sql.WebSQLQueryResultSetPresentationTest;
 import io.cloudbeaver.test.platform.admin.AdminAuthProviderConfigurationTest;
 import io.cloudbeaver.test.platform.admin.AdminCreateUserTest;
 import io.cloudbeaver.test.platform.admin.AdminImportUsersTest;
@@ -91,6 +92,7 @@ import org.junit.platform.suite.api.Suite;
         WebSQLDataUpdateTest.class,
         WebSQLMetadataRefreshTest.class,
         WebSQLQueryDataContainerTest.class,
+        WebSQLQueryResultSetPresentationTest.class,
         WebSQLResultsInfoTest.class,
         WebSQLResultServletTest.class,
         RowIdResultSetTest.class,
