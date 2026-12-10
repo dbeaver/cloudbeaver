@@ -7,36 +7,60 @@
  */
 import { describe, expect, test } from 'vitest';
 
-import { ServerConfigResource } from '@cloudbeaver/core-root';
-import { createGQLEndpoint } from '@cloudbeaver/core-root/__custom_mocks__/createGQLEndpoint.js';
-import '@cloudbeaver/core-root/__custom_mocks__/expectWebsocketClosedMessage.js';
-import { mockAppInit } from '@cloudbeaver/core-root/__custom_mocks__/mockAppInit.js';
-import { mockGraphQL } from '@cloudbeaver/core-root/__custom_mocks__/mockGraphQL.js';
-import { mockServerConfig } from '@cloudbeaver/core-root/__custom_mocks__/resolvers/mockServerConfig.js';
-import { createApp, initKnownConsoleMessages } from '@cloudbeaver/tests-runner';
+import { createContainer, Layer } from '@cloudbeaver/core-di';
+import { ROOT_SETTINGS_LAYER, SettingsResolverService, SettingsSource } from '@cloudbeaver/core-settings';
+import coreSettingsModule from '@cloudbeaver/core-settings/module';
 
-import { mockAuthentication } from './__custom_mocks__/mockAuthentication.js';
 import { AuthSettingsService } from './AuthSettingsService.js';
-import coreAuthenticationModule from './module.js';
 
-describe.skip(() => {
-  const endpoint = createGQLEndpoint();
-  const server = mockGraphQL(...mockAppInit(endpoint), ...mockAuthentication(endpoint));
-  const app = createApp([coreAuthenticationModule]);
+class TestSettingsSource extends SettingsSource {
+  private readonly values = new Map<string, unknown>();
 
-  const equalConfig = {
-    'core.authentication.disableAnonymousAccess': true,
-  };
+  set(key: string, value: unknown): void {
+    this.update(() => this.values.set(key, value));
+  }
 
-  initKnownConsoleMessages();
+  has(key: string): boolean {
+    return this.values.has(key);
+  }
 
-  test('Read settings', async () => {
-    const settings = app.container.getUnsafe(AuthSettingsService);
-    const config = app.container.getUnsafe(ServerConfigResource);
+  getValue(key: string): unknown {
+    return this.values.get(key);
+  }
 
-    server.use(endpoint.query('serverConfig', mockServerConfig(equalConfig)));
+  protected getSnapshot(): Record<string, unknown> {
+    return Object.fromEntries(this.values);
+  }
+}
 
-    await config.refresh();
+function setup() {
+  const container = createContainer(Layer.wireAll([coreSettingsModule, Layer.classes(AuthSettingsService)]));
+  const source = new TestSettingsSource();
+
+  container.getUnsafe(SettingsResolverService).addResolver(ROOT_SETTINGS_LAYER, source);
+
+  return { settings: container.getUnsafe(AuthSettingsService), source };
+}
+
+describe('AuthSettingsService', () => {
+  test('anonymous access is allowed by default', () => {
+    const { settings } = setup();
+
+    expect(settings.disableAnonymousAccess).toBe(false);
+  });
+
+  test('reads the value from settings', () => {
+    const { settings, source } = setup();
+
+    source.set('core.authentication.disableAnonymousAccess', true);
+
+    expect(settings.disableAnonymousAccess).toBe(true);
+  });
+
+  test('accepts the string form the server sends', () => {
+    const { settings, source } = setup();
+
+    source.set('core.authentication.disableAnonymousAccess', 'true');
 
     expect(settings.disableAnonymousAccess).toBe(true);
   });
