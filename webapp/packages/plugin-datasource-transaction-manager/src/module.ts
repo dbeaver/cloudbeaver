@@ -6,24 +6,17 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { TransactionManagerBootstrap } from './TransactionManagerBootstrap.js';
 import { TransactionManagerSettingsService } from './TransactionManagerSettingsService.js';
 import { TransactionManagerService } from './TransactionManagerService.js';
 import { TransactionLogCountResource } from './TransactionLog/TransactionLogCountResource.js';
 import { TransactionLogCountEventHandler } from './TransactionLog/TransactionLogCountEventHandler.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-datasource-transaction-manager',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Dependency, proxy(TransactionManagerSettingsService))
-      .addSingleton(Dependency, proxy(TransactionLogCountResource))
-      .addSingleton(Bootstrap, TransactionManagerBootstrap)
-      .addSingleton(TransactionLogCountEventHandler)
-      .addSingleton(TransactionManagerSettingsService)
-      .addSingleton(TransactionManagerService)
-      .addSingleton(TransactionLogCountResource);
-  },
-});
+export default Layer.module(
+  TransactionManagerSettingsService,
+  TransactionLogCountResource,
+  TransactionManagerBootstrap,
+  TransactionLogCountEventHandler,
+  TransactionManagerService,
+);

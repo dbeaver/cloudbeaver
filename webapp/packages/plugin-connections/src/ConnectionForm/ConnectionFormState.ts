@@ -5,14 +5,14 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import type { IServiceProvider } from '@cloudbeaver/core-di';
+import type { Container } from '@cloudbeaver/core-di';
 import { FormState } from '@cloudbeaver/core-ui';
 
 import { ConnectionFormService } from './ConnectionFormService.js';
 import type { IConnectionFormState } from './IConnectionFormState.js';
 
 export class ConnectionFormState extends FormState<IConnectionFormState> {
-  constructor(serviceProvider: IServiceProvider, connectionFormService: ConnectionFormService, config: IConnectionFormState) {
+  constructor(serviceProvider: Container<any>, connectionFormService: ConnectionFormService, config: IConnectionFormState) {
     super(serviceProvider, connectionFormService, config);
   }
 }

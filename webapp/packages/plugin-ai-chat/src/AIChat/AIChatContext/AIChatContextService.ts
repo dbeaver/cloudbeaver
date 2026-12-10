@@ -8,7 +8,7 @@
 
 import { comparer, computed, makeObservable, reaction, type IReactionDisposer } from 'mobx';
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { ProjectsService } from '@cloudbeaver/core-projects';
 import { ConnectionSchemaManagerService } from '@cloudbeaver/plugin-datasource-context-switch';
 import {
@@ -34,17 +34,16 @@ interface ISettings {
   context?: IAIChatContextInfo | null;
 }
 
-@injectable(() => [
-  ConnectionSchemaManagerService,
-  UserInfoResource,
-  ProjectsService,
-  UserDataService,
-  UserConfigurationStorage,
-  ConnectionInfoResource,
-  NavigationTabsService,
-  SqlDataSourceService,
-])
 export class AIChatContextService extends Bootstrap {
+  private readonly connectionSchemaManagerService = inject(ConnectionSchemaManagerService);
+  private readonly userInfoResource = inject(UserInfoResource);
+  private readonly projectsService = inject(ProjectsService);
+  private readonly userDataService = inject(UserDataService);
+  private readonly userConfigurationStorage = inject(UserConfigurationStorage);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly navigationTabsService = inject(NavigationTabsService);
+  private readonly sqlDataSourceService = inject(SqlDataSourceService);
+
   onContextChange: SyncExecutor<IAIChatContextInfo | null>;
 
   get currentContext(): IAIChatContextInfo | null {
@@ -80,16 +79,7 @@ export class AIChatContextService extends Bootstrap {
   private reactionDisposer: IReactionDisposer | null;
   private editorDisposer: IReactionDisposer | null;
 
-  constructor(
-    private readonly connectionSchemaManagerService: ConnectionSchemaManagerService,
-    private readonly userInfoResource: UserInfoResource,
-    private readonly projectsService: ProjectsService,
-    private readonly userDataService: UserDataService,
-    private readonly userConfigurationStorage: UserConfigurationStorage,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly navigationTabsService: NavigationTabsService,
-    private readonly sqlDataSourceService: SqlDataSourceService,
-  ) {
+  constructor() {
     super();
 
     this.onContextChange = new SyncExecutor<IAIChatContextInfo | null>();

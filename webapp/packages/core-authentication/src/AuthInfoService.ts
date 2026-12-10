@@ -1,11 +1,11 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { AutoRunningTask, type ITask } from '@cloudbeaver/core-executor';
 import { WindowsService } from '@cloudbeaver/core-routing';
 import { type UserInfo } from '@cloudbeaver/core-sdk';
@@ -20,17 +20,14 @@ export interface IUserAuthConfiguration {
   configuration: AuthProviderConfiguration;
 }
 
-@injectable(() => [UserInfoResource, WindowsService, AsyncTaskInfoService])
 export class AuthInfoService {
+  private readonly userInfoResource = inject(UserInfoResource);
+  private readonly windowsService = inject(WindowsService);
+  private readonly asyncTaskInfoService = inject(AsyncTaskInfoService);
+
   get userInfo(): UserInfo | null {
     return this.userInfoResource.data;
   }
-
-  constructor(
-    private readonly userInfoResource: UserInfoResource,
-    private readonly windowsService: WindowsService,
-    private readonly asyncTaskInfoService: AsyncTaskInfoService,
-  ) {}
 
   async login(providerId: string, options: ILoginOptions): Promise<UserInfo | null> {
     await this.userInfoResource.login(providerId, options);

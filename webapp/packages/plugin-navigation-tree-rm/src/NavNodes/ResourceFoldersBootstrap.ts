@@ -8,7 +8,7 @@
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { CONNECTION_FOLDER_NAME_VALIDATION } from '@cloudbeaver/core-connections';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
@@ -57,41 +57,21 @@ import { getResourceKeyFromNodeId } from './getResourceKeyFromNodeId.js';
 import { getResourceNodeId } from './getResourceNodeId.js';
 import { getRmProjectNodeId } from './getRmProjectNodeId.js';
 
-@injectable(() => [
-  LocalizationService,
-  NavTreeResource,
-  NotificationService,
-  UserInfoResource,
-  NavNodeManagerService,
-  ResourceManagerResource,
-  ResourceManagerService,
-  ProjectInfoResource,
-  CommonDialogService,
-  ActionService,
-  MenuService,
-  NavResourceNodeService,
-  TreeSelectionService,
-  ProjectsNavNodeService,
-])
 export class ResourceFoldersBootstrap extends Bootstrap {
-  constructor(
-    private readonly localizationService: LocalizationService,
-    private readonly navTreeResource: NavTreeResource,
-    private readonly notificationService: NotificationService,
-    private readonly userInfoResource: UserInfoResource,
-    private readonly navNodeManagerService: NavNodeManagerService,
-    private readonly resourceManagerResource: ResourceManagerResource,
-    private readonly resourceManagerService: ResourceManagerService,
-    private readonly projectInfoResource: ProjectInfoResource,
-    private readonly commonDialogService: CommonDialogService,
-    private readonly actionService: ActionService,
-    private readonly menuService: MenuService,
-    private readonly navResourceNodeService: NavResourceNodeService,
-    private readonly treeSelectionService: TreeSelectionService,
-    private readonly projectsNavNodeService: ProjectsNavNodeService,
-  ) {
-    super();
-  }
+  private readonly localizationService = inject(LocalizationService);
+  private readonly navTreeResource = inject(NavTreeResource);
+  private readonly notificationService = inject(NotificationService);
+  private readonly userInfoResource = inject(UserInfoResource);
+  private readonly navNodeManagerService = inject(NavNodeManagerService);
+  private readonly resourceManagerResource = inject(ResourceManagerResource);
+  private readonly resourceManagerService = inject(ResourceManagerService);
+  private readonly projectInfoResource = inject(ProjectInfoResource);
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly actionService = inject(ActionService);
+  private readonly menuService = inject(MenuService);
+  private readonly navResourceNodeService = inject(NavResourceNodeService);
+  private readonly treeSelectionService = inject(TreeSelectionService);
+  private readonly projectsNavNodeService = inject(ProjectsNavNodeService);
 
   override register(): void {
     this.syncNavTree();

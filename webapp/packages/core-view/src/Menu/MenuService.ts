@@ -5,8 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { injectable } from '@cloudbeaver/core-di';
 import { flat, type ILoadableState } from '@cloudbeaver/core-utils';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 
@@ -24,12 +24,13 @@ import { MenuActionItem } from './MenuItem/MenuActionItem.js';
 import { MenuSeparatorItem } from './MenuItem/MenuSeparatorItem.js';
 import { MenuSubMenuItem } from './MenuItem/MenuSubMenuItem.js';
 
-@injectable(() => [ActionService])
 export class MenuService {
+  private readonly actionService = inject(ActionService);
+
   private readonly handlers: Map<string, IMenuHandler<any>>;
   private readonly creators: IMenuItemsCreator[];
 
-  constructor(private readonly actionService: ActionService) {
+  constructor() {
     this.creators = [];
     this.handlers = new Map();
   }

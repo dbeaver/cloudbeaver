@@ -1,24 +1,24 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { SessionResource } from '@cloudbeaver/core-root';
 import { SettingsLocalizationService, type ILocalizationSettings } from '@cloudbeaver/core-settings-localization';
 import type { ISettingChangeData } from '@cloudbeaver/core-settings';
 
-@injectable(() => [SessionResource, LocalizationService, SettingsLocalizationService])
 export class SessionLocalizationBootstrap extends Bootstrap {
-  constructor(
-    private readonly sessionResource: SessionResource,
-    private readonly localizationService: LocalizationService,
-    private readonly settingsLocalizationService: SettingsLocalizationService,
-  ) {
+  private readonly sessionResource = inject(SessionResource);
+  private readonly localizationService = inject(LocalizationService);
+  private readonly settingsLocalizationService = inject(SettingsLocalizationService);
+
+  constructor() {
     super();
+
     this.syncSessionLanguage = this.syncSessionLanguage.bind(this);
     this.syncSessionLanguageWithSettings = this.syncSessionLanguageWithSettings.bind(this);
   }
@@ -28,9 +28,10 @@ export class SessionLocalizationBootstrap extends Bootstrap {
     this.settingsLocalizationService.settingsProvider.onChange.addHandler(this.syncSessionLanguageWithSettings);
   }
 
-  protected override dispose(): Promise<void> | void {
+  override dispose(): Promise<void> | void {
     this.sessionResource.onDataUpdate.removeHandler(this.syncSessionLanguage.bind(this));
     this.settingsLocalizationService.settingsProvider.onChange.removeHandler(this.syncSessionLanguageWithSettings);
+    super.dispose();
   }
 
   private syncSessionLanguageWithSettings(data: ISettingChangeData<keyof ILocalizationSettings>) {

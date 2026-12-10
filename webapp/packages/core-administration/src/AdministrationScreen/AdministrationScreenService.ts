@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { computed, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
 import { EAdminPermission, PermissionsService, ServerConfigResource, SessionPermissionsResource } from '@cloudbeaver/core-root';
@@ -23,16 +23,15 @@ import { ADMINISTRATION_SCREEN_STATE_SCHEMA, type IAdministrationScreenInfo } fr
 
 const ADMINISTRATION_INFO = 'administration_info';
 
-@injectable(() => [
-  SessionPermissionsResource,
-  PermissionsService,
-  ScreenService,
-  AdministrationItemService,
-  StorageService,
-  ServerConfigResource,
-  NotificationService,
-])
 export class AdministrationScreenService {
+  private readonly sessionPermissionsResource = inject(SessionPermissionsResource);
+  private readonly permissionsService = inject(PermissionsService);
+  private readonly screenService = inject(ScreenService);
+  private readonly administrationItemService = inject(AdministrationItemService);
+  private readonly storageService = inject(StorageService);
+  private readonly serverConfigResource = inject(ServerConfigResource);
+  private readonly notificationService = inject(NotificationService);
+
   static screenName = 'administration';
   static itemRouteName = 'administration.item';
   static itemSubRouteName = 'administration.item.sub';
@@ -67,15 +66,7 @@ export class AdministrationScreenService {
 
   private itemsStateSync: Array<[string, any]>;
 
-  constructor(
-    private readonly sessionPermissionsResource: SessionPermissionsResource,
-    private readonly permissionsService: PermissionsService,
-    private readonly screenService: ScreenService,
-    private readonly administrationItemService: AdministrationItemService,
-    private readonly storageService: StorageService,
-    private readonly serverConfigResource: ServerConfigResource,
-    private readonly notificationService: NotificationService,
-  ) {
+  constructor() {
     this.info = getDefaultAdministrationScreenInfo();
     this.itemState = new MetadataMap();
     this.activationEvent = new Executor();

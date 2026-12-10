@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { action, makeObservable, runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { ExecutorInterrupter, type IAsyncContextLoader, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import {
   type INodeNavigationData,
@@ -35,27 +35,17 @@ import {
 import { NavigationTreeService } from '@cloudbeaver/plugin-navigation-tree';
 import { getPathParent, getPathParts } from '@cloudbeaver/core-utils';
 
-@injectable(() => [
-  ConnectionInfoResource,
-  NavTreeResource,
-  ContainerResource,
-  NavNodeInfoResource,
-  NavNodeManagerService,
-  NavigationTreeService,
-  ConnectionsManagerService,
-  ConnectionFolderEventHandler,
-])
 export class ConnectionNavNodeService {
-  constructor(
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly navTreeResource: NavTreeResource,
-    private readonly containerResource: ContainerResource,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
-    private readonly navNodeManagerService: NavNodeManagerService,
-    private readonly navigationTreeService: NavigationTreeService,
-    private readonly connectionsManagerService: ConnectionsManagerService,
-    private readonly connectionFolderEventHandler: ConnectionFolderEventHandler,
-  ) {
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly navTreeResource = inject(NavTreeResource);
+  private readonly containerResource = inject(ContainerResource);
+  private readonly navNodeInfoResource = inject(NavNodeInfoResource);
+  private readonly navNodeManagerService = inject(NavNodeManagerService);
+  private readonly navigationTreeService = inject(NavigationTreeService);
+  private readonly connectionsManagerService = inject(ConnectionsManagerService);
+  private readonly connectionFolderEventHandler = inject(ConnectionFolderEventHandler);
+
+  constructor() {
     makeObservable<this, 'connectionUpdateHandler' | 'connectionRemoveHandler' | 'connectionCreateHandler'>(this, {
       connectionUpdateHandler: action.bound,
       connectionRemoveHandler: action.bound,

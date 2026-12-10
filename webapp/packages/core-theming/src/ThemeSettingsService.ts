@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema } from '@cloudbeaver/core-utils';
 
@@ -19,14 +19,15 @@ export type IThemeSettingsSchema = typeof settingsSchema;
 export type IThemeSettings = schema.infer<IThemeSettingsSchema>;
 export type IThemeSettingsKey = keyof IThemeSettings;
 
-@injectable(() => [SettingsProviderService])
 export class ThemeSettingsService {
+  private readonly settingsProviderService = inject(SettingsProviderService);
+
   get theme(): string {
     return this.settings.getValue('core.theming.theme');
   }
   readonly settings: SettingsProvider<IThemeSettingsSchema>;
 
-  constructor(private readonly settingsProviderService: SettingsProviderService) {
+  constructor() {
     this.settings = this.settingsProviderService.createSettings(settingsSchema);
   }
 }

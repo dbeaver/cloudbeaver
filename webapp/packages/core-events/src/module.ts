@@ -6,20 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { NotificationService } from './NotificationService.js';
 import { ExceptionsCatcherService } from './ExceptionsCatcherService.js';
 import { EventsSettingsService } from './EventsSettingsService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/core-events',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, proxy(ExceptionsCatcherService))
-      .addSingleton(Dependency, proxy(EventsSettingsService))
-      .addSingleton(EventsSettingsService)
-      .addSingleton(NotificationService)
-      .addSingleton(ExceptionsCatcherService);
-  },
-});
+export default Layer.module(ExceptionsCatcherService, EventsSettingsService, NotificationService);

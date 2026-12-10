@@ -6,19 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { ResourceManagerScriptsSettingsService } from './ResourceManagerScriptsSettingsService.js';
 import { PluginBootstrap } from './PluginBootstrap.js';
 import { ResourceManagerScriptsService } from './ResourceManagerScriptsService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-resource-manager-scripts',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Dependency, proxy(ResourceManagerScriptsSettingsService))
-      .addSingleton(Bootstrap, PluginBootstrap)
-      .addSingleton(ResourceManagerScriptsService)
-      .addSingleton(ResourceManagerScriptsSettingsService);
-  },
-});
+export default Layer.module(ResourceManagerScriptsSettingsService, PluginBootstrap, ResourceManagerScriptsService);

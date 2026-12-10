@@ -13,7 +13,7 @@ import {
   type IAdministrationItem,
   ServerConfigurationFeatureGroupsService,
 } from '@cloudbeaver/core-administration';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { FEATURE_AI_ID, ServerConfigResource } from '@cloudbeaver/core-root';
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
 import { getCachedDataResourceLoaderState } from '@cloudbeaver/core-resource';
@@ -39,27 +39,15 @@ const AIDrawerItem = React.lazy(async () => {
   return { default: AIDrawerItem };
 });
 
-@injectable(() => [
-  AdministrationItemService,
-  ServerConfigResource,
-  AISettingsService,
-  CommonDialogService,
-  ServerConfigurationConfigurationService,
-  ServerConfigurationFeatureGroupsService,
-])
 export class AIAdministrationBootstrap extends Bootstrap {
-  administrationItem!: IAdministrationItem;
+  private readonly administrationItemService = inject(AdministrationItemService);
+  private readonly serverConfigResource = inject(ServerConfigResource);
+  private readonly aiSettingsService = inject(AISettingsService);
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly serverConfigurationConfigurationService = inject(ServerConfigurationConfigurationService);
+  private readonly serverConfigurationFeatureGroupsService = inject(ServerConfigurationFeatureGroupsService);
 
-  constructor(
-    private readonly administrationItemService: AdministrationItemService,
-    private readonly serverConfigResource: ServerConfigResource,
-    private readonly aiSettingsService: AISettingsService,
-    private readonly commonDialogService: CommonDialogService,
-    private readonly serverConfigurationConfigurationService: ServerConfigurationConfigurationService,
-    private readonly serverConfigurationFeatureGroupsService: ServerConfigurationFeatureGroupsService,
-  ) {
-    super();
-  }
+  administrationItem!: IAdministrationItem;
 
   override register(): void {
     this.serverConfigurationFeatureGroupsService.assignFeaturesToGroup(FEATURE_GROUP_AI_ID, [FEATURE_AI_ID]);

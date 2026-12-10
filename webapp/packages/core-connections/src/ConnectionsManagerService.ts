@@ -5,10 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { computed, makeObservable } from 'mobx';
 
 import { ProcessSnackbar } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { Executor, ExecutorInterrupter, type IExecutor } from '@cloudbeaver/core-executor';
 import { type ProjectInfo, projectInfoSortByName, ProjectsService } from '@cloudbeaver/core-projects';
@@ -28,8 +28,12 @@ export interface IConnectionExecutorData {
   state: 'before' | 'after';
 }
 
-@injectable(() => [ConnectionInfoResource, ContainerResource, NotificationService, ProjectsService])
 export class ConnectionsManagerService {
+  readonly connectionInfoResource = inject(ConnectionInfoResource);
+  readonly containerResource = inject(ContainerResource);
+  private readonly notificationService = inject(NotificationService);
+  private readonly projectsService = inject(ProjectsService);
+
   get projectConnections(): Connection[] {
     return this.connectionInfoResource.values.filter(connection =>
       this.projectsService.activeProjects.some(project => project.id === connection.projectId),
@@ -44,19 +48,14 @@ export class ConnectionsManagerService {
 
   private disconnecting: boolean;
 
-  constructor(
-    readonly connectionInfoResource: ConnectionInfoResource,
-    readonly containerResource: ContainerResource,
-    private readonly notificationService: NotificationService,
-    private readonly projectsService: ProjectsService,
-  ) {
+  constructor() {
     this.disconnecting = false;
 
     this.connectionExecutor = new Executor<IRequireConnectionExecutorData>(null, (a, b) => isConnectionInfoParamEqual(a.key, b.key));
     this.onDisconnect = new Executor();
     this.onDelete = new Executor();
 
-    this.connectionExecutor.addHandler(data => connectionInfoResource.load(data.key));
+    this.connectionExecutor.addHandler(data => this.connectionInfoResource.load(data.key));
     this.onDelete.before(this.onDisconnect);
     this.connectionInfoResource.onConnectionClose.next(this.onDisconnect, key => ({
       connections: [key],

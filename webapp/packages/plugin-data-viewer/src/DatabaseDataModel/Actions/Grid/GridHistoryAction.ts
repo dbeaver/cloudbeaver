@@ -8,11 +8,9 @@
 import { action, makeObservable, observable } from 'mobx';
 
 import { type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
-import { injectable } from '@cloudbeaver/core-di';
 import { isNumber } from '@cloudbeaver/core-utils';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import { DatabaseDataAction } from '../../DatabaseDataAction.js';
 import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 
@@ -28,7 +26,6 @@ export type CompressedEntryFactory<TData> = (entries: IHistoryEntry<TData>[]) =>
 
 const MAX_HISTORY_SIZE = 50;
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult])
 export class GridHistoryAction<TData = unknown, TResult extends IDatabaseDataResult = IDatabaseDataResult> extends DatabaseDataAction<any, TResult> {
   readonly onAdd: ISyncExecutor<IHistoryEntry<TData>>;
   readonly onUndo: ISyncExecutor<IHistoryEntry<TData>>;
@@ -37,8 +34,9 @@ export class GridHistoryAction<TData = unknown, TResult extends IDatabaseDataRes
   private readonly history: IHistoryEntry<TData>[];
   private currentIndex: number;
 
-  constructor(source: IDatabaseDataSource<any, TResult>, result: TResult) {
-    super(source, result);
+  constructor() {
+    super();
+
     this.onAdd = new SyncExecutor();
     this.onUndo = new SyncExecutor();
     this.onRedo = new SyncExecutor();

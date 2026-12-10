@@ -6,13 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { ModuleRegistry, Bootstrap } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { ProductBootstrap } from './ProductBootstrap.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/product-default-impl',
-
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(Bootstrap, ProductBootstrap);
-  },
-});
+export default Layer.module(ProductBootstrap);

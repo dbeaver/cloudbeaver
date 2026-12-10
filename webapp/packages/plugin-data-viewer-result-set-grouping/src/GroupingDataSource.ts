@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import type { IConnectionExecutionContextInfo } from '@cloudbeaver/core-connections';
-import type { IServiceProvider } from '@cloudbeaver/core-di';
+import type { Container } from '@cloudbeaver/core-di';
 import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { AsyncTaskInfoEventHandler, AsyncTaskInfoService } from '@cloudbeaver/core-root';
 import { type AsyncTaskInfo, GraphQLService } from '@cloudbeaver/core-sdk';
@@ -23,7 +23,7 @@ export interface IDataGroupingOptions extends IDataQueryOptions {
 
 export class GroupingDataSource extends QueryDataSource<IDataGroupingOptions> {
   constructor(
-    serviceProvider: IServiceProvider,
+    serviceProvider: Container<any>,
     commonDialogService: CommonDialogService,
     asyncTaskInfoEventHandler: AsyncTaskInfoEventHandler,
     graphQLService: GraphQLService,

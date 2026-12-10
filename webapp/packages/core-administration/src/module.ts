@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { PermissionsResource } from './PermissionsResource.js';
 import { ConfigurationWizardService } from './AdministrationScreen/ConfigurationWizard/ConfigurationWizardService.js';
 import { ConfigurationWizardScreenService } from './AdministrationScreen/ConfigurationWizard/ConfigurationWizardScreenService.js';
@@ -14,18 +14,11 @@ import { AdministrationScreenService } from './AdministrationScreen/Administrati
 import { AdministrationItemService } from './AdministrationItem/AdministrationItemService.js';
 import { ServerConfigurationFeatureGroupsService } from './ServerConfigurationFeatureGroupsService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/core-administration',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Dependency, proxy(ConfigurationWizardScreenService))
-      .addSingleton(Dependency, proxy(PermissionsResource))
-      .addSingleton(AdministrationItemService)
-      .addSingleton(ServerConfigurationFeatureGroupsService)
-      .addSingleton(PermissionsResource)
-      .addSingleton(ConfigurationWizardService)
-      .addSingleton(ConfigurationWizardScreenService)
-      .addSingleton(AdministrationScreenService);
-  },
-});
+export default Layer.module(
+  ConfigurationWizardScreenService,
+  PermissionsResource,
+  AdministrationItemService,
+  ServerConfigurationFeatureGroupsService,
+  ConfigurationWizardService,
+  AdministrationScreenService,
+);

@@ -6,22 +6,10 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { ThemeSettingsService } from './ThemeSettingsService.js';
 import { ThemeSettingsManagementService } from './ThemeSettingsManagementService.js';
 import { ThemeService } from './ThemeService.js';
 import { SystemThemeService } from './SystemThemeService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/core-theming',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, proxy(ThemeService))
-      .addSingleton(Bootstrap, proxy(SystemThemeService))
-      .addSingleton(Dependency, ThemeSettingsManagementService)
-      .addSingleton(SystemThemeService)
-      .addSingleton(ThemeSettingsService)
-      .addSingleton(ThemeService);
-  },
-});
+export default Layer.module(ThemeService, SystemThemeService, ThemeSettingsManagementService, ThemeSettingsService);

@@ -6,9 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 /// <reference types="vite/client" />
+import { inject } from '@cloudbeaver/core-di';
 import { makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { ServerConfigResource } from '@cloudbeaver/core-root';
 import { StorageService } from '@cloudbeaver/core-storage';
 
@@ -21,8 +21,10 @@ interface IDevToolsSettings {
 
 const DEVTOOLS = 'devtools';
 
-@injectable(() => [ServerConfigResource, StorageService])
 export class DevToolsService {
+  private readonly serverConfigResource = inject(ServerConfigResource);
+  private readonly storageService = inject(StorageService);
+
   get isEnabled(): boolean {
     return this.settings.enabled;
   }
@@ -49,10 +51,7 @@ export class DevToolsService {
 
   private readonly settings: IDevToolsSettings;
 
-  constructor(
-    private readonly serverConfigResource: ServerConfigResource,
-    private readonly storageService: StorageService,
-  ) {
+  constructor() {
     this.settings = getDefaultDevToolsSettings();
 
     makeObservable<this, 'settings'>(this, {

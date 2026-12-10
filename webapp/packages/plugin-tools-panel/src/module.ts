@@ -6,19 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { ToolsPanelSettingsService } from './ToolsPanelSettingsService.js';
 import { PluginBootstrap } from './PluginBootstrap.js';
 import { ToolsPanelService } from './ToolsPanel/ToolsPanelService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-tools-panel',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Dependency, proxy(ToolsPanelSettingsService))
-      .addSingleton(Bootstrap, PluginBootstrap)
-      .addSingleton(ToolsPanelSettingsService)
-      .addSingleton(ToolsPanelService);
-  },
-});
+export default Layer.module(ToolsPanelSettingsService, PluginBootstrap, ToolsPanelService);

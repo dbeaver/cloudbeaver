@@ -1,12 +1,12 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { UserDataService } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 
 import type { ISqlEditorTabState } from '../../ISqlEditorTabState.js';
 import { SqlDataSourceService } from '../../SqlDataSource/SqlDataSourceService.js';
@@ -20,17 +20,14 @@ interface ISettings {
   wrapMode: boolean;
 }
 
-@injectable(() => [SqlDataSourceService, UserDataService, OutputLogsResource])
 export class OutputLogsService {
+  private readonly sqlDataSourceService = inject(SqlDataSourceService);
+  private readonly userDataService = inject(UserDataService);
+  private readonly outputLogsResource = inject(OutputLogsResource);
+
   get settings(): ISettings {
     return this.userDataService.getUserData(OUTPUT_LOGS_KEY, getOutputLogsDefaultSettings);
   }
-
-  constructor(
-    private readonly sqlDataSourceService: SqlDataSourceService,
-    private readonly userDataService: UserDataService,
-    private readonly outputLogsResource: OutputLogsResource,
-  ) {}
 
   showOutputLogs(editorState: ISqlEditorTabState): void {
     this.createOutputLogsTab(editorState);

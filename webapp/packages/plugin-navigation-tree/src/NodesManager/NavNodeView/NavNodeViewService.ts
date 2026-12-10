@@ -1,13 +1,13 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { untracked } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 
 import type { INavNodeFolderTransform, NavNodeFolderTransformFn, NavNodeTransformView } from './IFolderTransform.js';
@@ -22,8 +22,9 @@ export interface INodeLimitedList {
   truncated: number;
 }
 
-@injectable(() => [NotificationService])
 export class NavNodeViewService {
+  private readonly notificationService = inject(NotificationService);
+
   get tabs(): NavNodeTransformView[] {
     return this.transformers
       .filter(transform => transform.tab)
@@ -45,7 +46,7 @@ export class NavNodeViewService {
   private readonly transformers: INavNodeFolderTransform[];
   private readonly duplicationNotify: Set<string>;
 
-  constructor(private readonly notificationService: NotificationService) {
+  constructor() {
     this.transformers = [];
     this.duplicationNotify = new Set();
 

@@ -9,7 +9,7 @@ import { observable } from 'mobx';
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { type IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { declensionOfNumber } from '@cloudbeaver/core-utils';
@@ -28,16 +28,11 @@ const AutoRefreshSettingsDialog = importLazyComponent(() =>
 
 const AUTO_REFRESH_INTERVALS = [5, 10, 15, 30, 60];
 
-@injectable(() => [ActionService, MenuService, LocalizationService, CommonDialogService])
 export class TableRefreshActionBootstrap extends Bootstrap {
-  constructor(
-    private readonly actionService: ActionService,
-    private readonly menuService: MenuService,
-    private readonly localizationService: LocalizationService,
-    private readonly commonDialogService: CommonDialogService,
-  ) {
-    super();
-  }
+  private readonly actionService = inject(ActionService);
+  private readonly menuService = inject(MenuService);
+  private readonly localizationService = inject(LocalizationService);
+  private readonly commonDialogService = inject(CommonDialogService);
 
   override register() {
     this.registerGeneralActions();

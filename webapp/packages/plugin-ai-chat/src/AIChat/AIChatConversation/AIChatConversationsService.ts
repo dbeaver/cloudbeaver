@@ -8,7 +8,7 @@
 
 import { comparer, computed, makeObservable, observable, reaction, toJS, type IReactionDisposer } from 'mobx';
 
-import { Disposable, injectable } from '@cloudbeaver/core-di';
+import { Disposable, inject } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
 import { isDefined } from '@dbeaver/js-helpers';
@@ -40,8 +40,13 @@ export interface IAIChatConversationMenuProps {
   conversation: AIChatConversationInfo;
 }
 
-@injectable(() => [AIChatContextService, AIChatConversationsResource, AIChatMessagesResource, AIChatService, NotificationService])
 export class AIChatConversationsService extends Disposable {
+  private readonly aiChatContextService = inject(AIChatContextService);
+  private readonly aiChatConversationsResource = inject(AIChatConversationsResource);
+  private readonly aiChatMessagesResource = inject(AIChatMessagesResource);
+  private readonly aiChatService = inject(AIChatService);
+  private readonly notificationService = inject(NotificationService);
+
   readonly menuSections = new PlaceholderContainer<IAIChatConversationMenuProps>();
   readonly onNewConversation: Executor<NewConversationExecutorData>;
   readonly onCancelConversation: Executor<CancelConversationExecutorData>;
@@ -73,13 +78,7 @@ export class AIChatConversationsService extends Disposable {
   private conversationId: string | null;
   private reactionDisposer: IReactionDisposer | null = null;
 
-  constructor(
-    private readonly aiChatContextService: AIChatContextService,
-    private readonly aiChatConversationsResource: AIChatConversationsResource,
-    private readonly aiChatMessagesResource: AIChatMessagesResource,
-    private readonly aiChatService: AIChatService,
-    private readonly notificationService: NotificationService,
-  ) {
+  constructor() {
     super();
 
     this.onNewConversation = new Executor();

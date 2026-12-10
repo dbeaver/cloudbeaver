@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { HIGHEST_SETTINGS_LAYER, ServerSettingsManagerService, SettingsTransformationService } from '@cloudbeaver/core-root';
 import {
   createSettingsOverrideResolver,
@@ -34,14 +34,13 @@ const defaultSettings = schema.object({
 export type DataViewerSettingsSchema = typeof defaultSettings;
 export type DataViewerSettings = schema.infer<DataViewerSettingsSchema>;
 
-@injectable(() => [
-  SettingsProviderService,
-  SettingsManagerService,
-  SettingsResolverService,
-  SettingsTransformationService,
-  ServerSettingsManagerService,
-])
 export class DataViewerSettingsService {
+  private readonly settingsProviderService = inject(SettingsProviderService);
+  private readonly settingsManagerService = inject(SettingsManagerService);
+  private readonly settingsResolverService = inject(SettingsResolverService);
+  private readonly settingsTransformationService = inject(SettingsTransformationService);
+  private readonly serverSettingsManagerService = inject(ServerSettingsManagerService);
+
   get disableEdit(): boolean {
     return this.settings.getValue('plugin.data-viewer.disableEdit');
   }
@@ -68,13 +67,7 @@ export class DataViewerSettingsService {
 
   readonly settings: SettingsProvider<DataViewerSettingsSchema>;
 
-  constructor(
-    private readonly settingsProviderService: SettingsProviderService,
-    private readonly settingsManagerService: SettingsManagerService,
-    private readonly settingsResolverService: SettingsResolverService,
-    private readonly settingsTransformationService: SettingsTransformationService,
-    private readonly serverSettingsManagerService: ServerSettingsManagerService,
-  ) {
+  constructor() {
     // Some settings registered in plugin-data-editor-public-settings & permissions
     this.settings = this.settingsProviderService.createSettings(defaultSettings);
 

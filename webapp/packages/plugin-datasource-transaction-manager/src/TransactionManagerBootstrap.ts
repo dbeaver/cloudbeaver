@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -17,7 +17,7 @@ import {
   type IConnectionExecutorData,
   isConnectionInfoParamEqual,
 } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
@@ -44,39 +44,20 @@ const TransactionLogDialog = importLazyComponent(() =>
   import('./TransactionLog/TransactionLogDialog.js').then(module => module.TransactionLogDialog),
 );
 
-@injectable(() => [
-  MenuService,
-  ActionService,
-  ConnectionSchemaManagerService,
-  ConnectionExecutionContextService,
-  ConnectionExecutionContextResource,
-  ConnectionInfoResource,
-  ConnectionsManagerService,
-  OptionsPanelService,
-  NotificationService,
-  CommonDialogService,
-  LocalizationService,
-  TransactionManagerSettingsService,
-  TransactionLogCountResource,
-])
 export class TransactionManagerBootstrap extends Bootstrap {
-  constructor(
-    private readonly menuService: MenuService,
-    private readonly actionService: ActionService,
-    private readonly connectionSchemaManagerService: ConnectionSchemaManagerService,
-    private readonly connectionExecutionContextService: ConnectionExecutionContextService,
-    private readonly connectionExecutionContextResource: ConnectionExecutionContextResource,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly connectionsManagerService: ConnectionsManagerService,
-    private readonly optionsPanelService: OptionsPanelService,
-    private readonly notificationService: NotificationService,
-    private readonly commonDialogService: CommonDialogService,
-    private readonly localizationService: LocalizationService,
-    private readonly transactionManagerSettingsService: TransactionManagerSettingsService,
-    private readonly transactionLogCountResource: TransactionLogCountResource,
-  ) {
-    super();
-  }
+  private readonly menuService = inject(MenuService);
+  private readonly actionService = inject(ActionService);
+  private readonly connectionSchemaManagerService = inject(ConnectionSchemaManagerService);
+  private readonly connectionExecutionContextService = inject(ConnectionExecutionContextService);
+  private readonly connectionExecutionContextResource = inject(ConnectionExecutionContextResource);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly connectionsManagerService = inject(ConnectionsManagerService);
+  private readonly optionsPanelService = inject(OptionsPanelService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly localizationService = inject(LocalizationService);
+  private readonly transactionManagerSettingsService = inject(TransactionManagerSettingsService);
+  private readonly transactionLogCountResource = inject(TransactionLogCountResource);
 
   override register() {
     this.connectionsManagerService.onDisconnect.addHandler(this.disconnectHandler.bind(this));

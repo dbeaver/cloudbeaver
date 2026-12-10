@@ -6,27 +6,27 @@
  * you may not use this file except in compliance with the License.
  */
 import { ConfirmationDialog, type ConfirmationDialogResult } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult, type DialogResult } from '@cloudbeaver/core-dialogs';
 import { executorHandlerFilter } from '@cloudbeaver/core-executor';
 import { AsyncTask, AsyncTaskInfoService, ClientEventId, ServerEventId, type IBaseAsyncTaskEvent } from '@cloudbeaver/core-root';
 import { AsyncTaskInfoEventHandler } from '@cloudbeaver/core-root/AsyncTask/AsyncTaskInfoEventHandler.js';
 import type { WsSessionTaskConfirmationEvent, WsSessionTaskConfirmationRequestEvent } from '@cloudbeaver/core-sdk';
 
-@injectable(() => [AsyncTaskInfoService, CommonDialogService, AsyncTaskInfoEventHandler])
 export class AsyncTaskConfirmationBootstrap extends Bootstrap {
+  private readonly asyncTaskInfoService = inject(AsyncTaskInfoService);
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly asyncTaskInfoEventHandler = inject(AsyncTaskInfoEventHandler);
+
   private pendingConfirmations: Map<string, Promise<DialogResult<ConfirmationDialogResult>>> = new Map();
-  constructor(
-    private readonly asyncTaskInfoService: AsyncTaskInfoService,
-    private readonly commonDialogService: CommonDialogService,
-    private readonly asyncTaskInfoEventHandler: AsyncTaskInfoEventHandler,
-  ) {
+  constructor() {
     super();
+
     this.pendingConfirmations = new Map();
     this.handleEvent = this.handleEvent.bind(this);
     this.handleTaskUpdated = this.handleTaskUpdated.bind(this);
     this.asyncTaskInfoService.onTaskUpdated.addHandler(this.handleTaskUpdated);
-    asyncTaskInfoService.onExecuteEvent.addHandler(
+    this.asyncTaskInfoService.onExecuteEvent.addHandler(
       executorHandlerFilter(event => event.id === ServerEventId.CbSessionTaskConfirmationRequest, this.handleEvent),
     );
   }
@@ -69,8 +69,9 @@ export class AsyncTaskConfirmationBootstrap extends Bootstrap {
     }
   }
 
-  protected override dispose(): Promise<void> | void {
+  override dispose(): Promise<void> | void {
     this.asyncTaskInfoService.onTaskUpdated.removeHandler(this.handleTaskUpdated);
     this.asyncTaskInfoService.onExecuteEvent.removeHandler(this.handleEvent);
+    super.dispose();
   }
 }

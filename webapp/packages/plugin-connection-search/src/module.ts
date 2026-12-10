@@ -6,19 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { ConnectionSearchService } from './Search/ConnectionSearchService.js';
 import { SearchConnectionPluginBootstrap } from './SearchConnectionPluginBootstrap.js';
 import { ConnectionSearchSettingsService } from './ConnectionSearchSettingsService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-connection-search',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Dependency, proxy(ConnectionSearchSettingsService))
-      .addSingleton(ConnectionSearchSettingsService)
-      .addSingleton(ConnectionSearchService)
-      .addSingleton(Bootstrap, SearchConnectionPluginBootstrap);
-  },
-});
+export default Layer.module(ConnectionSearchSettingsService, ConnectionSearchService, SearchConnectionPluginBootstrap);

@@ -5,14 +5,15 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { ENotificationType, NotificationService } from '@cloudbeaver/core-events';
 import { copyToClipboard } from '@cloudbeaver/core-utils';
 
-@injectable(() => [NotificationService])
 export class ClipboardService {
+  private readonly notificationService = inject(NotificationService);
+
   private readPermission: PermissionStatus | null;
   private permissionUpdate: number;
   clipboardAvailable: boolean;
@@ -26,7 +27,7 @@ export class ClipboardService {
     return 'prompt';
   }
 
-  constructor(private readonly notificationService: NotificationService) {
+  constructor() {
     this.permissionUpdate = 1;
     this.readPermission = null;
     this.clipboardValue = null;

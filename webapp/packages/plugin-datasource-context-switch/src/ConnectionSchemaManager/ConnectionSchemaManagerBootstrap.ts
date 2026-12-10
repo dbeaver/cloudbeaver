@@ -17,7 +17,7 @@ import {
   createConnectionParam,
   serializeConnectionParam,
 } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { EObjectFeature, NodeManagerUtils } from '@cloudbeaver/core-navigation-tree';
 import { ProjectsService } from '@cloudbeaver/core-projects';
@@ -36,36 +36,20 @@ const ConnectionIconSmall = importLazyComponent(() =>
   import('./ConnectionSelector/ConnectionIconSmall.js').then(module => module.ConnectionIconSmall),
 );
 
-@injectable(() => [
-  ConnectionInfoResource,
-  ConnectionSchemaManagerService,
-  ConnectionsManagerService,
-  OptionsPanelService,
-  AppAuthService,
-  ContainerResource,
-  MenuService,
-  ConnectionsSettingsService,
-  LocalizationService,
-  ProjectsService,
-])
 export class ConnectionSchemaManagerBootstrap extends Bootstrap {
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly connectionSchemaManagerService = inject(ConnectionSchemaManagerService);
+  private readonly connectionsManagerService = inject(ConnectionsManagerService);
+  private readonly optionsPanelService = inject(OptionsPanelService);
+  private readonly appAuthService = inject(AppAuthService);
+  private readonly containerResource = inject(ContainerResource);
+  private readonly menuService = inject(MenuService);
+  private readonly connectionsSettingsService = inject(ConnectionsSettingsService);
+  private readonly localizationService = inject(LocalizationService);
+  private readonly projectsService = inject(ProjectsService);
+
   get connectionSelectorLoading(): boolean {
     return this.connectionSchemaManagerService.isChangingConnection || this.connectionsManagerService.containerResource.isLoading();
-  }
-
-  constructor(
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly connectionSchemaManagerService: ConnectionSchemaManagerService,
-    private readonly connectionsManagerService: ConnectionsManagerService,
-    private readonly optionsPanelService: OptionsPanelService,
-    private readonly appAuthService: AppAuthService,
-    private readonly containerResource: ContainerResource,
-    private readonly menuService: MenuService,
-    private readonly connectionsSettingsService: ConnectionsSettingsService,
-    private readonly localizationService: LocalizationService,
-    private readonly projectsService: ProjectsService,
-  ) {
-    super();
   }
 
   override register(): void {

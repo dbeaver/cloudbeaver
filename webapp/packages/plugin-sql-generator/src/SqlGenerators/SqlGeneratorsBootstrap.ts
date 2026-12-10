@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
 import { DATA_CONTEXT_NAV_NODE, NavNodeInfoResource, type NavNode } from '@cloudbeaver/core-navigation-tree';
 import { getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
@@ -18,16 +18,11 @@ import { MENU_SQL_GENERATORS } from './MENU_SQL_GENERATORS.js';
 import { getSqlGenerationNodes, isSqlGenerationNode } from './sqlGenerationSelection.js';
 import { SqlGenerationService } from './SqlGenerationService.js';
 
-@injectable(() => [SqlGeneratorsResource, SqlGenerationService, MenuService, NavNodeInfoResource])
 export class SqlGeneratorsBootstrap extends Bootstrap {
-  constructor(
-    private readonly sqlGeneratorsResource: SqlGeneratorsResource,
-    private readonly sqlGenerationService: SqlGenerationService,
-    private readonly menuService: MenuService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
-  ) {
-    super();
-  }
+  private readonly sqlGeneratorsResource = inject(SqlGeneratorsResource);
+  private readonly sqlGenerationService = inject(SqlGenerationService);
+  private readonly menuService = inject(MenuService);
+  private readonly navNodeInfoResource = inject(NavNodeInfoResource);
 
   override register(): void {
     this.menuService.setHandler({

@@ -7,7 +7,7 @@
  */
 import type { Subscription } from 'rxjs';
 
-import { Disposable, injectable } from '@cloudbeaver/core-di';
+import { Disposable, inject } from '@cloudbeaver/core-di';
 import { type AsyncTaskInfo, GraphQLService, type WsAsyncTaskInfo } from '@cloudbeaver/core-sdk';
 
 import type { Unsubscribe } from '../ServerEventEmitter/IServerEventEmitter.js';
@@ -21,8 +21,10 @@ export interface IBaseAsyncTaskEvent {
   taskId: string;
 }
 
-@injectable(() => [GraphQLService, AsyncTaskInfoEventHandler])
 export class AsyncTaskInfoService extends Disposable {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly asyncTaskInfoEventHandler = inject(AsyncTaskInfoEventHandler);
+
   readonly onExecuteEvent: IExecutor<IBaseAsyncTaskEvent>;
   readonly onTaskUpdated: ISyncExecutor<AsyncTask>;
 
@@ -32,11 +34,9 @@ export class AsyncTaskInfoService extends Disposable {
   private connection: Subscription | null;
   private onEventUnsubscribe: Unsubscribe | null;
 
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly asyncTaskInfoEventHandler: AsyncTaskInfoEventHandler,
-  ) {
+  constructor() {
     super();
+
     this.tasks = new Map();
     this.taskIdAliases = new Map();
     this.pendingEvents = new Map();
@@ -45,7 +45,7 @@ export class AsyncTaskInfoService extends Disposable {
     this.onTaskUpdated = new SyncExecutor();
     this.handleEvent = this.handleEvent.bind(this);
 
-    this.onEventUnsubscribe = asyncTaskInfoEventHandler.on<IBaseAsyncTaskEvent>(this.handleEvent);
+    this.onEventUnsubscribe = this.asyncTaskInfoEventHandler.on<IBaseAsyncTaskEvent>(this.handleEvent);
   }
 
   private async updateTask(task: AsyncTask, data: WsAsyncTaskInfo) {
