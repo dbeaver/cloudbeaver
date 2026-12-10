@@ -6,18 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 
 import { DataViewerRequestQueryViewerBootstrap } from './DataViewerRequestQueryViewerBootstrap.js';
 import { DataViewerRequestQueryViewerSettingsService } from './DataViewerRequestQueryViewerSettingsService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-data-viewer-request-query-viewer',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, proxy(DataViewerRequestQueryViewerBootstrap))
-      .addSingleton(DataViewerRequestQueryViewerBootstrap)
-      .addSingleton(DataViewerRequestQueryViewerSettingsService);
-  },
-});
+export default Layer.module(DataViewerRequestQueryViewerBootstrap, DataViewerRequestQueryViewerSettingsService);

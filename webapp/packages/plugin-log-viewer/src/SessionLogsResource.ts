@@ -5,10 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { runInAction } from 'mobx';
 
 import { AppAuthService } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedDataResource } from '@cloudbeaver/core-resource';
 import { ServerEventId, SessionDataResource } from '@cloudbeaver/core-root';
 import { GraphQLService, type LogEntry } from '@cloudbeaver/core-sdk';
@@ -21,16 +21,16 @@ export interface ILogEntry extends LogEntry {
   id: string;
 }
 
-@injectable(() => [GraphQLService, LogViewerSettingsService, SessionDataResource, AppAuthService, SessionLogsEventHandler])
 export class SessionLogsResource extends CachedDataResource<ILogEntry[]> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly logViewerSettingsService: LogViewerSettingsService,
-    sessionDataResource: SessionDataResource,
-    appAuthService: AppAuthService,
-    sessionLogsEventHandler: SessionLogsEventHandler,
-  ) {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly logViewerSettingsService = inject(LogViewerSettingsService);
+
+  constructor() {
     super(() => []);
+    const sessionDataResource = inject(SessionDataResource);
+    const appAuthService = inject(AppAuthService);
+    const sessionLogsEventHandler = inject(SessionLogsEventHandler);
+
     this.sync(
       sessionDataResource,
       () => {},

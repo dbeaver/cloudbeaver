@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { type INodeNavigationData, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
@@ -18,16 +18,13 @@ import { ObjectViewerTabService } from '../ObjectViewerTabService.js';
 const ObjectPropertiesPagePanel = importLazyComponent(() => import('./ObjectPropertiesPagePanel.js').then(m => m.ObjectPropertiesPagePanel));
 const ObjectPropertiesPageTab = importLazyComponent(() => import('./ObjectPropertiesPageTab.js').then(m => m.ObjectPropertiesPageTab));
 
-@injectable(() => [NavNodeManagerService, NotificationService, ObjectViewerTabService, DBObjectPageService])
 export class ObjectPropertiesPageService {
-  page?: ObjectPage;
+  private readonly navNodeManagerService = inject(NavNodeManagerService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly objectViewerTabService = inject(ObjectViewerTabService);
+  private readonly dbObjectPageService = inject(DBObjectPageService);
 
-  constructor(
-    private readonly navNodeManagerService: NavNodeManagerService,
-    private readonly notificationService: NotificationService,
-    private readonly objectViewerTabService: ObjectViewerTabService,
-    private readonly dbObjectPageService: DBObjectPageService,
-  ) {}
+  page?: ObjectPage;
 
   registerDBObjectPage(): void {
     this.page = this.dbObjectPageService.register({

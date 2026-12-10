@@ -9,7 +9,7 @@ import { action, makeObservable, observable } from 'mobx';
 
 import { ConfirmationDialog } from '@cloudbeaver/core-blocks';
 import { ConnectionInfoResource, type IConnectionExecutionContextInfo } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { ProjectInfoResource, ProjectsService } from '@cloudbeaver/core-projects';
@@ -31,46 +31,29 @@ import { SqlEditorTabResourceService } from './SqlEditorTabResourceService.js';
 
 const RESOURCE_TAB_STATE = 'sql_editor_resource_tab_state';
 
-@injectable(() => [
-  ConnectionInfoResource,
-  NetworkStateService,
-  SqlDataSourceService,
-  CommonDialogService,
-  NavResourceNodeService,
-  NotificationService,
-  ResourceManagerService,
-  SqlEditorTabService,
-  NavigationTabsService,
-  ResourceManagerResource,
-  ResourceManagerScriptsService,
-  ProjectInfoResource,
-  SqlEditorTabResourceService,
-  SqlEditorService,
-  ProjectsService,
-  StorageService,
-])
 export class ResourceSqlDataSourceBootstrap extends Bootstrap {
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly networkStateService = inject(NetworkStateService);
+  private readonly sqlDataSourceService = inject(SqlDataSourceService);
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly navResourceNodeService = inject(NavResourceNodeService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly resourceManagerService = inject(ResourceManagerService);
+  private readonly sqlEditorTabService = inject(SqlEditorTabService);
+  private readonly navigationTabsService = inject(NavigationTabsService);
+  private readonly resourceManagerResource = inject(ResourceManagerResource);
+  private readonly resourceManagerScriptsService = inject(ResourceManagerScriptsService);
+  private readonly projectInfoResource = inject(ProjectInfoResource);
+  private readonly sqlEditorTabResourceService = inject(SqlEditorTabResourceService);
+  private readonly sqlEditorService = inject(SqlEditorService);
+  private readonly projectsService = inject(ProjectsService);
+
   private readonly dataSourceStateState = new Map<string, IResourceSqlDataSourceState>();
 
-  constructor(
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly networkStateService: NetworkStateService,
-    private readonly sqlDataSourceService: SqlDataSourceService,
-    private readonly commonDialogService: CommonDialogService,
-    private readonly navResourceNodeService: NavResourceNodeService,
-    private readonly notificationService: NotificationService,
-    private readonly resourceManagerService: ResourceManagerService,
-    private readonly sqlEditorTabService: SqlEditorTabService,
-    private readonly navigationTabsService: NavigationTabsService,
-    private readonly resourceManagerResource: ResourceManagerResource,
-    private readonly resourceManagerScriptsService: ResourceManagerScriptsService,
-    private readonly projectInfoResource: ProjectInfoResource,
-    private readonly sqlEditorTabResourceService: SqlEditorTabResourceService,
-    private readonly sqlEditorService: SqlEditorService,
-    private readonly projectsService: ProjectsService,
-    storageService: StorageService,
-  ) {
+  constructor() {
     super();
+    const storageService = inject(StorageService);
+
     this.dataSourceStateState = new Map();
 
     makeObservable<this, 'dataSourceStateState' | 'createState'>(this, {

@@ -10,7 +10,6 @@ import type { ResultDataFormat } from '@cloudbeaver/core-sdk';
 
 import { DatabaseDataAction } from '../DatabaseDataAction.js';
 import type { IDatabaseDataResult } from '../IDatabaseDataResult.js';
-import { IDatabaseDataSource } from '../IDatabaseDataSource.js';
 import type { DatabaseDataSelectActionsData, IDatabaseDataSelectAction } from './IDatabaseDataSelectAction.js';
 
 export abstract class DatabaseSelectAction<TKey = unknown, TResult extends IDatabaseDataResult = IDatabaseDataResult>
@@ -20,8 +19,8 @@ export abstract class DatabaseSelectAction<TKey = unknown, TResult extends IData
   static dataFormat: ResultDataFormat[] | null = null;
   readonly actions: ISyncExecutor<DatabaseDataSelectActionsData<TKey>>;
 
-  constructor(source: IDatabaseDataSource<any, TResult>, result: TResult) {
-    super(source, result);
+  constructor() {
+    super();
     this.actions = new SyncExecutor();
   }
 

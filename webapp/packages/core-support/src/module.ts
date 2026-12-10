@@ -6,14 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { ModuleRegistry } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 
 import { SupportService } from './SupportService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/core-support',
-
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(SupportService);
-  },
-});
+export default Layer.module(SupportService);

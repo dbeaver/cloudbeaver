@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { ActionService, DATA_CONTEXT_MENU, MenuService } from '@cloudbeaver/core-view';
 import { getCachedDataResourceLoaderState } from '@cloudbeaver/core-resource';
@@ -25,35 +25,18 @@ import { AIChatAttachmentsImageHandlerService } from './AIChatAttachmentsHandler
 
 const WelcomeAIChat = importLazyComponent(() => import('./WelcomeAIChat.js').then(m => m.WelcomeAIChat));
 
-@injectable(() => [
-  MenuService,
-  ActionService,
-  AIChatService,
-  UserInfoResource,
-  SqlDataSourceService,
-  NavigationTabsService,
-  AIChatTabService,
-  AIChatFunctionsService,
-  AIChatAttachmentsService,
-  AIChatAttachmentsPasteService,
-  AIChatAttachmentsImageHandlerService,
-])
 export class AIChatServiceBootstrap extends Bootstrap {
-  constructor(
-    private readonly menuService: MenuService,
-    private readonly actionService: ActionService,
-    private readonly aiChatService: AIChatService,
-    private readonly userInfoResource: UserInfoResource,
-    private readonly sqlDataSourceService: SqlDataSourceService,
-    private readonly navigationTabsService: NavigationTabsService,
-    private readonly aiChatTabService: AIChatTabService,
-    private readonly aiChatFunctionsService: AIChatFunctionsService,
-    private readonly aiChatAttachmentsService: AIChatAttachmentsService,
-    private readonly aiChatAttachmentsPasteService: AIChatAttachmentsPasteService,
-    private readonly aiChatAttachmentsImageHandlerService: AIChatAttachmentsImageHandlerService,
-  ) {
-    super();
-  }
+  private readonly menuService = inject(MenuService);
+  private readonly actionService = inject(ActionService);
+  private readonly aiChatService = inject(AIChatService);
+  private readonly userInfoResource = inject(UserInfoResource);
+  private readonly sqlDataSourceService = inject(SqlDataSourceService);
+  private readonly navigationTabsService = inject(NavigationTabsService);
+  private readonly aiChatTabService = inject(AIChatTabService);
+  private readonly aiChatFunctionsService = inject(AIChatFunctionsService);
+  private readonly aiChatAttachmentsService = inject(AIChatAttachmentsService);
+  private readonly aiChatAttachmentsPasteService = inject(AIChatAttachmentsPasteService);
+  private readonly aiChatAttachmentsImageHandlerService = inject(AIChatAttachmentsImageHandlerService);
 
   override register(): void {
     this.aiChatFunctionsService.register();

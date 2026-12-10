@@ -1222,12 +1222,6 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
-      '@wroud/di':
-        specifier: ^0
-        version: 0.20.1
-      '@wroud/di-react':
-        specifier: ^0
-        version: 0.6.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: ^19
         version: 19.3.1
@@ -1247,9 +1241,18 @@ importers:
       '@dbeaver/react-tests':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/react-tests
+      '@testing-library/jest-dom':
+        specifier: ^8
+        version: 8.0.0(@testing-library/dom@10.4.2)(vitest@5.1.2(@types/node@24.19.4)(happy-dom@21.0.4)(msw@3.0.10(@types/node@24.19.4)(graphql@16.15.0)(supports-color@11.0.0)(typescript@5.9.3)(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@11.0.0))(sass@1.109.0)(stylus@0.62.0(supports-color@11.0.0))(terser@5.51.4)(yaml@2.9.1)))(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@11.0.0))(sass@1.109.0)(stylus@0.62.0(supports-color@11.0.0))(terser@5.51.4)(yaml@2.9.1)))
+      '@testing-library/react':
+        specifier: ^16
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/react':
         specifier: ^19
         version: 19.3.3
+      react-dom:
+        specifier: ^19
+        version: 19.3.1(react@19.3.1)
       rimraf:
         specifier: ^6
         version: 6.1.4
@@ -13044,15 +13047,6 @@ packages:
     resolution: {integrity: sha512-RKVGTBAuYfObHxUFjlTFmlDndmuXBxkN56yj3z6EQpNpT55R/xaMhTi4+9yXZ5UoDXbKLAsZHCP8ycoWHM/Vdg==}
     engines: {node: '>=22.15.0'}
 
-  '@wroud/di-react@0.6.1':
-    resolution: {integrity: sha512-q4o9oBsScgVcY5mPHW4ioJQcyYwdH2/lYSqZWGR+fdbUN+f5+L8Tqq24j9kJyn9ahVrT1wW3WEM+BeMJJxoV8w==}
-    peerDependencies:
-      react: '>=18.0.0 || >=19.0.0'
-      react-dom: '>=18.0.0 || >=19.0.0'
-
-  '@wroud/di@0.20.1':
-    resolution: {integrity: sha512-5fa+UYTFRtmqpfYsVAayINjXV12d1CRVDy6IvsMWkCpoQr/xzolLP2HvmtYm9JtOBUDdcCzDpv8/qUqZMHdIBQ==}
-
   '@wroud/ts-template@0.5.5':
     resolution: {integrity: sha512-bCnD50JlYFPQzn+pjexNSzLkaE4X6rD7YFj6q+EmQYupUTnyOfHHltCXWaAAPqLVWON9zKijUZ1ZXEMzRIil0A==}
     hasBin: true
@@ -20202,14 +20196,6 @@ snapshots:
   '@whatwg-node/promise-helpers@2.0.2':
     dependencies:
       tslib: 2.9.1
-
-  '@wroud/di-react@0.6.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
-    dependencies:
-      '@wroud/di': 0.20.1
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-
-  '@wroud/di@0.20.1': {}
 
   '@wroud/ts-template@0.5.5':
     dependencies:

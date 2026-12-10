@@ -7,7 +7,7 @@
  */
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { Executor, ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { AIChatConversationsService, AIChatMessageService, type MessageSendExecutorData } from '@cloudbeaver/plugin-ai-chat';
@@ -18,25 +18,14 @@ import { AIChatConversationProfileService } from './AIChatConversationProfileSer
 
 const AIChatConversationProfile = importLazyComponent(() => import('./AIChatConversationProfile.js').then(m => m.AIChatConversationProfile));
 
-@injectable(() => [
-  AIChatConversationsService,
-  AIChatConversationProfileService,
-  AIChatMessageService,
-  AIProfileCredentialsService,
-  AIProfilesResource,
-])
 export class PluginBootstrap extends Bootstrap {
-  private readonly checkCredentials = new Executor<MessageSendExecutorData>();
+  private readonly aiChatConversationsService = inject(AIChatConversationsService);
+  private readonly aiChatConversationProfileService = inject(AIChatConversationProfileService);
+  private readonly aiChatMessageService = inject(AIChatMessageService);
+  private readonly aiProfileCredentialsService = inject(AIProfileCredentialsService);
+  private readonly aiProfilesResource = inject(AIProfilesResource);
 
-  constructor(
-    private readonly aiChatConversationsService: AIChatConversationsService,
-    private readonly aiChatConversationProfileService: AIChatConversationProfileService,
-    private readonly aiChatMessageService: AIChatMessageService,
-    private readonly aiProfileCredentialsService: AIProfileCredentialsService,
-    private readonly aiProfilesResource: AIProfilesResource,
-  ) {
-    super();
-  }
+  private readonly checkCredentials = new Executor<MessageSendExecutorData>();
 
   override register(): void {
     this.aiChatConversationsService.menuSections.add(

@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { ENodeFeature, NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
 import { NavNodeViewService } from '@cloudbeaver/plugin-navigation-tree';
 
@@ -16,14 +16,9 @@ const NavNodeMetadataTab = importLazyComponent(() => import('./NavNodeMetadataTa
 
 const navNodeMetadataId = 'object-viewer://metadata';
 
-@injectable(() => [NavNodeViewService, NavNodeInfoResource])
 export class NavNodeMetadataViewBootstrap extends Bootstrap {
-  constructor(
-    private readonly navNodeViewService: NavNodeViewService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
-  ) {
-    super();
-  }
+  private readonly navNodeViewService = inject(NavNodeViewService);
+  private readonly navNodeInfoResource = inject(NavNodeInfoResource);
 
   override register(): void {
     this.navNodeViewService.addTransform({

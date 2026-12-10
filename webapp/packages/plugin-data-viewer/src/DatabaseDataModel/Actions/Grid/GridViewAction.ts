@@ -5,12 +5,12 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { action, computed, makeObservable } from 'mobx';
 
 import { isArraysEqual } from '@cloudbeaver/core-utils';
 import { isDefined } from '@dbeaver/js-helpers';
 import { DatabaseDataAction } from '../../DatabaseDataAction.js';
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import type { IGridColumnKey, IGridDataKey, IGridRowKey } from './IGridDataKey.js';
 import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 import { compareGridRowKeys } from './compareGridRowKeys.js';
@@ -18,7 +18,6 @@ import { GridDataResultAction } from './GridDataResultAction.js';
 import { GridEditAction } from './GridEditAction.js';
 import { GridDataKeysUtils } from './GridDataKeysUtils.js';
 import type { ResultDataFormat } from '@cloudbeaver/core-sdk';
-import { injectable } from '@cloudbeaver/core-di';
 import type { IDatabaseDataViewAction } from '../IDatabaseDataViewAction.js';
 import { IDatabaseDataResultAction } from '../IDatabaseDataResultAction.js';
 import { IDatabaseDataEditAction } from '../IDatabaseDataEditAction.js';
@@ -52,7 +51,6 @@ function refKey(ref: IColumnRef): string {
   return `${ref.name}\0${ref.position}`;
 }
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, IDatabaseDataResultAction, IDatabaseDataEditAction])
 export class GridViewAction<
   TColumn = unknown,
   TRow = unknown,
@@ -121,18 +119,17 @@ export class GridViewAction<
     return pinned;
   }
 
-  protected readonly data: GridDataResultAction<TColumn, TRow, TKey, TCell, TResult>;
-  protected readonly editor?: GridEditAction<TColumn, TRow, TKey, TCell, TResult>;
+  protected readonly data = inject(IDatabaseDataResultAction) as unknown as GridDataResultAction<TColumn, TRow, TKey, TCell, TResult>;
+  protected readonly editor?: GridEditAction<TColumn, TRow, TKey, TCell, TResult> = inject(IDatabaseDataEditAction) as unknown as GridEditAction<
+    TColumn,
+    TRow,
+    TKey,
+    TCell,
+    TResult
+  >;
 
-  constructor(
-    source: IDatabaseDataSource<any, TResult>,
-    result: TResult,
-    data: IDatabaseDataResultAction<TKey, TResult>,
-    editor?: IDatabaseDataEditAction,
-  ) {
-    super(source, result);
-    this.data = data as GridDataResultAction<TColumn, TRow, TKey, TCell, TResult>;
-    this.editor = editor as GridEditAction<TColumn, TRow, TKey, TCell, TResult> | undefined;
+  constructor() {
+    super();
 
     makeObservable(this, {
       columnsOrder: computed,

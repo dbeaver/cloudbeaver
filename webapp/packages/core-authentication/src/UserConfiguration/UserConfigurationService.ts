@@ -5,22 +5,19 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 
+import { inject } from '@cloudbeaver/core-di';
 import { UserDataService } from '../UserDataService.js';
 import { UserInfoResource } from '../UserInfoResource.js';
 import { UserConfigurationStorage } from './UserConfigurationStorage.js';
 import type { UserConfigurationStore } from './UserConfigurationStore.js';
 
-@injectable(() => [UserInfoResource, UserDataService, UserConfigurationStorage])
 export class UserConfigurationService {
-  private store: UserConfigurationStore | undefined;
+  private readonly userInfoResource = inject(UserInfoResource);
+  private readonly userDataService = inject(UserDataService);
+  private readonly userConfigurationStorage = inject(UserConfigurationStorage);
 
-  constructor(
-    private readonly userInfoResource: UserInfoResource,
-    private readonly userDataService: UserDataService,
-    private readonly userConfigurationStorage: UserConfigurationStorage,
-  ) {}
+  private store: UserConfigurationStore | undefined;
 
   register(): void {
     this.store = this.userDataService.registerStorage(this.userConfigurationStorage);

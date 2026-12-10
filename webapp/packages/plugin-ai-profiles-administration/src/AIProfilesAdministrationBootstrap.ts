@@ -7,19 +7,14 @@
  */
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { AIAdministrationBootstrap, AIAdministrationTabsService, EAIAdministrationSub } from '@cloudbeaver/plugin-ai-administration';
 
 const AIProfilesPanel = importLazyComponent(() => import('./AIProfiles/AIProfilesPanel.js').then(module => module.AIProfilesPanel));
 
-@injectable(() => [AIAdministrationBootstrap, AIAdministrationTabsService])
 export class AIProfilesAdministrationBootstrap extends Bootstrap {
-  constructor(
-    private readonly aiAdministrationBootstrap: AIAdministrationBootstrap,
-    private readonly aiAdministrationTabsService: AIAdministrationTabsService,
-  ) {
-    super();
-  }
+  private readonly aiAdministrationBootstrap = inject(AIAdministrationBootstrap);
+  private readonly aiAdministrationTabsService = inject(AIAdministrationTabsService);
 
   override register(): void {
     this.aiAdministrationTabsService.tabsContainer.add({

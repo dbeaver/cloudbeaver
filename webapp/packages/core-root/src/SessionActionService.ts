@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor, type ISyncContextLoader } from '@cloudbeaver/core-executor';
 
 import { type ISessionAction, SessionResource } from './SessionResource.js';
@@ -15,13 +15,14 @@ interface ISessionActionContext {
   process(): void;
 }
 
-@injectable(() => [SessionResource])
 export class SessionActionService {
+  readonly sessionResource = inject(SessionResource);
+
   private actionToProcess: ISessionAction | null;
   readonly onAction: IExecutor<ISessionAction | null>;
 
-  constructor(readonly sessionResource: SessionResource) {
-    this.actionToProcess = sessionResource.processAction();
+  constructor() {
+    this.actionToProcess = this.sessionResource.processAction();
     this.onAction = new Executor<ISessionAction | null>(undefined, (a, b) => a === b);
     this.onAction
       .setInitialDataGetter(() => this.actionToProcess)

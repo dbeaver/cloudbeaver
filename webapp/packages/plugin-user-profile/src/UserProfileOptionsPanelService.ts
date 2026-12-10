@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { ExecutionContext, type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 import { BaseOptionsPanelService, OptionsPanelService } from '@cloudbeaver/core-ui';
 
@@ -16,15 +16,13 @@ import { userProfileContext } from './userProfileContext.js';
 const UserProfileOptionsPanel = importLazyComponent(() => import('./UserProfileOptionsPanel.js').then(m => m.UserProfileOptionsPanel));
 const panelGetter = () => UserProfileOptionsPanel;
 
-@injectable(() => [OptionsPanelService, UserInfoResource])
 export class UserProfileOptionsPanelService extends BaseOptionsPanelService<void> {
+  private readonly userInfoResource = inject(UserInfoResource);
+
   readonly onOpen: ISyncExecutor;
 
-  constructor(
-    optionsPanelService: OptionsPanelService,
-    private readonly userInfoResource: UserInfoResource,
-  ) {
-    super(optionsPanelService, panelGetter);
+  constructor() {
+    super(inject(OptionsPanelService), panelGetter);
 
     this.onOpen = new SyncExecutor();
     this.userInfoResource.onDataUpdate.addHandler(this.userUpdateHandler.bind(this));

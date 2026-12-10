@@ -9,7 +9,7 @@ import { lazy } from 'react';
 
 import { AdministrationScreenService } from '@cloudbeaver/core-administration';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { EAdminPermission, PermissionsService } from '@cloudbeaver/core-root';
 import { ScreenService } from '@cloudbeaver/core-routing';
 import { MenuBaseItem, menuExtractItems, MenuService } from '@cloudbeaver/core-view';
@@ -58,27 +58,14 @@ const ServerConfigurationUngroupedFeatures = importLazyComponent(() =>
   ),
 );
 
-@injectable(() => [
-  PermissionsService,
-  ScreenService,
-  AdministrationScreenService,
-  AdministrationTopAppBarService,
-  MenuService,
-  ServerConfigurationFormService,
-  ServerConfigurationConfigurationService,
-])
 export class PluginBootstrap extends Bootstrap {
-  constructor(
-    private readonly permissionsService: PermissionsService,
-    private readonly screenService: ScreenService,
-    private readonly administrationScreenService: AdministrationScreenService,
-    private readonly administrationTopAppBarService: AdministrationTopAppBarService,
-    private readonly menuService: MenuService,
-    private readonly serverConfigurationFormService: ServerConfigurationFormService,
-    private readonly serverConfigurationConfigurationService: ServerConfigurationConfigurationService,
-  ) {
-    super();
-  }
+  private readonly permissionsService = inject(PermissionsService);
+  private readonly screenService = inject(ScreenService);
+  private readonly administrationScreenService = inject(AdministrationScreenService);
+  private readonly administrationTopAppBarService = inject(AdministrationTopAppBarService);
+  private readonly menuService = inject(MenuService);
+  private readonly serverConfigurationFormService = inject(ServerConfigurationFormService);
+  private readonly serverConfigurationConfigurationService = inject(ServerConfigurationConfigurationService);
 
   override register(): void {
     this.serverConfigurationFormService.parts.add({

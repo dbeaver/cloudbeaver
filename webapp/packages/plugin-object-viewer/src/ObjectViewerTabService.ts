@@ -5,6 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { action, makeObservable, runInAction } from 'mobx';
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
@@ -20,7 +21,6 @@ import {
   objectCatalogProvider,
   objectSchemaProvider,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import type { IExecutionContextProvider, ISyncContextLoader } from '@cloudbeaver/core-executor';
 import {
@@ -48,31 +48,20 @@ import { objectViewerTabHandlerKey } from './objectViewerTabHandlerKey.js';
 const ObjectViewerPanel = importLazyComponent(() => import('./ObjectViewerPanel/ObjectViewerPanel.js').then(m => m.ObjectViewerPanel));
 const ObjectViewerTab = importLazyComponent(() => import('./ObjectViewerTab.js').then(m => m.ObjectViewerTab));
 
-@injectable(() => [
-  NavNodeManagerService,
-  DBObjectPageService,
-  NotificationService,
-  NavigationTabsService,
-  ConnectionInfoResource,
-  ConnectionNavNodeService,
-  NavTreeResource,
-  ConnectionExecutionContextResource,
-  NavNodeInfoResource,
-])
 export class ObjectViewerTabService {
+  private readonly navNodeManagerService = inject(NavNodeManagerService);
+  private readonly dbObjectPageService = inject(DBObjectPageService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly navigationTabsService = inject(NavigationTabsService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly connectionNavNodeService = inject(ConnectionNavNodeService);
+  private readonly navTreeResource = inject(NavTreeResource);
+  private readonly connectionExecutionContextResource = inject(ConnectionExecutionContextResource);
+  private readonly navNodeInfoResource = inject(NavNodeInfoResource);
+
   readonly tabHandler: TabHandler<IObjectViewerTabState>;
 
-  constructor(
-    private readonly navNodeManagerService: NavNodeManagerService,
-    private readonly dbObjectPageService: DBObjectPageService,
-    private readonly notificationService: NotificationService,
-    private readonly navigationTabsService: NavigationTabsService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly connectionNavNodeService: ConnectionNavNodeService,
-    private readonly navTreeResource: NavTreeResource,
-    private readonly connectionExecutionContextResource: ConnectionExecutionContextResource,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
-  ) {
+  constructor() {
     this.tabHandler = this.navigationTabsService.registerTabHandler<IObjectViewerTabState>({
       key: objectViewerTabHandlerKey,
       getTabComponent: () => ObjectViewerTab,

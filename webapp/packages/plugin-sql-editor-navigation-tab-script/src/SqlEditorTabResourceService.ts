@@ -1,22 +1,19 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { SqlDataSourceService } from '@cloudbeaver/plugin-sql-editor';
 import { SqlEditorTabService } from '@cloudbeaver/plugin-sql-editor-navigation-tab';
 
 import { ResourceSqlDataSource } from './ResourceSqlDataSource.js';
 
-@injectable(() => [SqlEditorTabService, SqlDataSourceService])
 export class SqlEditorTabResourceService {
-  constructor(
-    private readonly sqlEditorTabService: SqlEditorTabService,
-    private readonly sqlDataSourceService: SqlDataSourceService,
-  ) {}
+  private readonly sqlEditorTabService = inject(SqlEditorTabService);
+  private readonly sqlDataSourceService = inject(SqlDataSourceService);
 
   getResourceTab(key: string) {
     const dataSource = this.sqlDataSourceService.dataSources.find(

@@ -5,6 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { action, computed, makeObservable, observable, runInAction } from 'mobx';
 
 import {
@@ -35,7 +36,6 @@ import {
   type ObjectContainer,
   serializeConnectionParam,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { ExtensionUtils, type IExtension } from '@cloudbeaver/core-extensions';
 import { type IDataContextActiveNode, type IObjectNavNodeProvider, isObjectNavNodeProvider } from '@cloudbeaver/core-navigation-tree';
@@ -74,8 +74,13 @@ interface IActiveItem<T> {
   changeSchemaId?: IObjectSchemaSetter<T>;
 }
 
-@injectable(() => [NavigationTabsService, ConnectionInfoResource, ConnectionsManagerService, DBDriverResource, NotificationService])
 export class ConnectionSchemaManagerService {
+  private readonly navigationTabsService = inject(NavigationTabsService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly connectionsManagerService = inject(ConnectionsManagerService);
+  private readonly dbDriverResource = inject(DBDriverResource);
+  private readonly notificationService = inject(NotificationService);
+
   get activeNavNode(): IDataContextActiveNode | null | undefined {
     if (!this.activeItem?.getCurrentNavNode) {
       return null;
@@ -260,13 +265,7 @@ export class ConnectionSchemaManagerService {
   private changingConnection: boolean;
   private changingConnectionContainer: boolean;
 
-  constructor(
-    private readonly navigationTabsService: NavigationTabsService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly connectionsManagerService: ConnectionsManagerService,
-    private readonly dbDriverResource: DBDriverResource,
-    private readonly notificationService: NotificationService,
-  ) {
+  constructor() {
     this.changingProjectId = false;
     this.changingConnection = false;
     this.changingConnectionContainer = false;

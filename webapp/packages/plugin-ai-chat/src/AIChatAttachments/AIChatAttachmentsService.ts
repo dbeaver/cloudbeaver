@@ -6,8 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { inject } from '@cloudbeaver/core-di';
 import { importLazyComponent, PlaceholderContainer, type PlaceholderComponent } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import type { AiChatAttachment, AiChatAttachmentInput } from '@cloudbeaver/core-sdk';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
@@ -62,8 +62,11 @@ function aiChatAttachmentsSubmissionContext(): { submission: IAIChatAttachmentsS
   return { submission: null };
 }
 
-@injectable(() => [NotificationService, AIChatInputService, AIChatMessageService])
 export class AIChatAttachmentsService {
+  private readonly notificationService = inject(NotificationService);
+  private readonly aiChatInputService = inject(AIChatInputService);
+  private readonly aiChatMessageService = inject(AIChatMessageService);
+
   readonly previews = new PlaceholderContainer<IAIChatAttachmentProps>();
   readonly messagePreviews = new PlaceholderContainer<IAIChatMessageAttachmentProps>();
 
@@ -75,12 +78,6 @@ export class AIChatAttachmentsService {
   }
 
   private readonly handlers = new Map<string, IAIChatAttachmentHandler>();
-
-  constructor(
-    private readonly notificationService: NotificationService,
-    private readonly aiChatInputService: AIChatInputService,
-    private readonly aiChatMessageService: AIChatMessageService,
-  ) {}
 
   register(): void {
     this.aiChatInputService.onDrag.addHandler(data => this.handleInputDrag(data));

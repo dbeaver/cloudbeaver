@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { makeObservable, observable } from 'mobx';
 import { ThemeService, type ITheme } from './ThemeService.js';
 import { ROOT_SETTINGS_LAYER, SettingsResolverService } from '@cloudbeaver/core-settings';
@@ -15,16 +15,16 @@ import type { IThemeSettingsKey } from './ThemeSettingsService.js';
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
-@injectable(() => [ThemeService, SettingsResolverService])
 export class SystemThemeService extends Bootstrap {
+  private readonly themeService = inject(ThemeService);
+  private readonly settingsResolverService = inject(SettingsResolverService);
+
   private dynamicTheme: ITheme | null;
   private readonly mediaQueryList: MediaQueryList;
 
-  constructor(
-    private readonly themeService: ThemeService,
-    private readonly settingsResolverService: SettingsResolverService,
-  ) {
+  constructor() {
     super();
+
     this.dynamicTheme = null;
     this.updateSystemTheme = this.updateSystemTheme.bind(this);
     this.mediaQueryList = window.matchMedia(DARK_QUERY);

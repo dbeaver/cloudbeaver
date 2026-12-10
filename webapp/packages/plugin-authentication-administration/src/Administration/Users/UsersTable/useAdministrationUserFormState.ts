@@ -8,14 +8,14 @@
 
 import { useEffect, useRef } from 'react';
 
-import { IServiceProvider, useService } from '@cloudbeaver/core-di';
+import { useService, useContainer } from '@cloudbeaver/core-di';
 
 import { AdministrationUserFormService } from '../UserForm/AdministrationUserFormService.js';
 import { AdministrationUserFormState } from '../UserForm/AdministrationUserFormState.js';
 
 export function useAdministrationUserFormState(id: string | null, configure?: (state: AdministrationUserFormState) => any) {
   const administrationUserFormService = useService(AdministrationUserFormService);
-  const serviceProvider = useService(IServiceProvider);
+  const serviceProvider = useContainer();
   const ref = useRef<null | AdministrationUserFormState>(null);
 
   if (ref.current?.state.userId !== id) {

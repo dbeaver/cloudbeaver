@@ -7,7 +7,6 @@
  */
 import { makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { getObjectPropertyOptionName, getObjectPropertyOptionValue, getObjectPropertyType, type IObjectPropertyInfo } from '@cloudbeaver/core-sdk';
 import {
   ESettingsValueType,
@@ -17,7 +16,6 @@ import {
   type SettingsGroup,
 } from '@cloudbeaver/core-settings';
 
-@injectable()
 export class SettingsTransformationService {
   private overrideGroups: Map<string, SettingsGroup>;
   private settingTransformers: Map<string, SettingDescriptionTransformer>;

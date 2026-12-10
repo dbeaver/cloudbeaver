@@ -5,25 +5,25 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { makeObservable, observable } from 'mobx';
 
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import { EditableSettingsSource } from '@cloudbeaver/core-settings';
 import { StorageService } from '@cloudbeaver/core-storage';
 import { isNull } from '@cloudbeaver/core-utils';
 
-@injectable(() => [UserInfoResource, StorageService])
 export class UserSettingsService extends EditableSettingsSource {
+  private readonly userInfoResource = inject(UserInfoResource);
+  private readonly storageService = inject(StorageService);
+
   private readonly settings: Map<string, any>;
   private lastConfig: any;
   private localSettings: Map<string, any>;
 
-  constructor(
-    private readonly userInfoResource: UserInfoResource,
-    private readonly storageService: StorageService,
-  ) {
+  constructor() {
     super();
+
     this.lastConfig = null;
     this.settings = new Map();
     this.localSettings = new Map();

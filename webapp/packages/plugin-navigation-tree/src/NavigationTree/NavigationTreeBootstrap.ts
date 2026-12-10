@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { LeftBarPanelService } from '@cloudbeaver/core-ui';
 
 import { NavigationTreeSettingsService } from '../NavigationTreeSettingsService.js';
@@ -16,17 +16,12 @@ import { ElementsTreeToolsMenuService } from './ElementsTree/ElementsTreeTools/E
 
 const NavigationTreePanel = importLazyComponent(() => import('./NavigationTreePanel.js').then(m => m.NavigationTreePanel));
 
-@injectable(() => [NavigationTreeSettingsService, ElementsTreeToolsMenuService, TreeToolbarMenuService, TreeSettingsMenuService, LeftBarPanelService])
 export class NavigationTreeBootstrap extends Bootstrap {
-  constructor(
-    private readonly navigationTreeSettingsService: NavigationTreeSettingsService,
-    private readonly elementsTreeToolsMenuService: ElementsTreeToolsMenuService,
-    private readonly treeToolbarMenuService: TreeToolbarMenuService,
-    private readonly treeSettingsMenuService: TreeSettingsMenuService,
-    private readonly leftBarPanelService: LeftBarPanelService,
-  ) {
-    super();
-  }
+  private readonly navigationTreeSettingsService = inject(NavigationTreeSettingsService);
+  private readonly elementsTreeToolsMenuService = inject(ElementsTreeToolsMenuService);
+  private readonly treeToolbarMenuService = inject(TreeToolbarMenuService);
+  private readonly treeSettingsMenuService = inject(TreeSettingsMenuService);
+  private readonly leftBarPanelService = inject(LeftBarPanelService);
 
   override register(): void {
     this.elementsTreeToolsMenuService.register();

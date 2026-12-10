@@ -7,7 +7,7 @@
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { ConnectionInfoResource, ConnectionsManagerService, type IConnectionExecutorData } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { type INodeNavigationData, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
@@ -30,31 +30,20 @@ const DataViewerPanelShield = importLazyComponent(() =>
   import('./DataViewerPage/DataViewerPanelShield.js').then(module => module.DataViewerPanelShield),
 );
 
-@injectable(() => [
-  NavNodeManagerService,
-  ObjectViewerTabService,
-  DBObjectPageService,
-  NotificationService,
-  ConnectionsManagerService,
-  NavigationTabsService,
-  ConnectionInfoResource,
-  TableViewerStorageService,
-  DataViewerService,
-])
 export class DataViewerTabService {
+  private readonly navNodeManagerService = inject(NavNodeManagerService);
+  private readonly objectViewerTabService = inject(ObjectViewerTabService);
+  private readonly dbObjectPageService = inject(DBObjectPageService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly connectionsManagerService = inject(ConnectionsManagerService);
+  private readonly navigationTabsService = inject(NavigationTabsService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly tableViewerStorageService = inject(TableViewerStorageService);
+  private readonly dataViewerService = inject(DataViewerService);
+
   readonly page: ObjectPage<IDataViewerPageState>;
 
-  constructor(
-    private readonly navNodeManagerService: NavNodeManagerService,
-    private readonly objectViewerTabService: ObjectViewerTabService,
-    private readonly dbObjectPageService: DBObjectPageService,
-    private readonly notificationService: NotificationService,
-    private readonly connectionsManagerService: ConnectionsManagerService,
-    private readonly navigationTabsService: NavigationTabsService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly tableViewerStorageService: TableViewerStorageService,
-    private readonly dataViewerService: DataViewerService,
-  ) {
+  constructor() {
     this.page = this.dbObjectPageService.register({
       key: 'data_viewer_data',
       priority: 2,

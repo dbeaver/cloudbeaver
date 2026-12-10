@@ -11,8 +11,6 @@ import type { ResultDataFormat } from '@cloudbeaver/core-sdk';
 
 import { DatabaseDataAction } from '../../DatabaseDataAction.js';
 import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
-import { injectable } from '@cloudbeaver/core-di';
 
 export interface IDatabaseRefreshState {
   interval: number;
@@ -20,7 +18,6 @@ export interface IDatabaseRefreshState {
   stopOnError: boolean;
 }
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult])
 export class DatabaseRefreshAction<TResult extends IDatabaseDataResult> extends DatabaseDataAction<any, TResult> {
   static dataFormat: ResultDataFormat[] | null = null;
 
@@ -42,8 +39,9 @@ export class DatabaseRefreshAction<TResult extends IDatabaseDataResult> extends 
 
   private state: IDatabaseRefreshState;
   private timer: ReturnType<typeof setInterval> | null;
-  constructor(source: IDatabaseDataSource<any, TResult>, result: TResult) {
-    super(source, result);
+  constructor() {
+    super();
+
     this.state = observable({ interval: 0, paused: false, stopOnError: true });
     this.timer = null;
   }

@@ -6,13 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { BrowserSettingsService } from './BrowserSettingsService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/core-browser-settings',
-
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(Dependency, proxy(BrowserSettingsService)).addSingleton(BrowserSettingsService);
-  },
-});
+export default Layer.module(BrowserSettingsService);

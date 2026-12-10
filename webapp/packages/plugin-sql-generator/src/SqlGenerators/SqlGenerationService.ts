@@ -7,7 +7,7 @@
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { CommonDialogService, type DialogResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { LocalizationService } from '@cloudbeaver/core-localization';
@@ -49,25 +49,14 @@ import type { GeneratedSqlPayload } from './GeneratedSqlDialog.js';
 
 const GeneratedSqlDialog = importLazyComponent(() => import('./GeneratedSqlDialog.js').then(m => m.GeneratedSqlDialog));
 
-@injectable(() => [
-  CommonDialogService,
-  NotificationService,
-  ActionService,
-  MenuService,
-  SqlGeneratorsResource,
-  LocalizationService,
-  NavNodeInfoResource,
-])
 export class SqlGenerationService {
-  constructor(
-    private readonly commonDialogService: CommonDialogService,
-    private readonly notificationService: NotificationService,
-    private readonly actionService: ActionService,
-    private readonly menuService: MenuService,
-    private readonly sqlGeneratorsResource: SqlGeneratorsResource,
-    private readonly localizationService: LocalizationService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
-  ) {}
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly actionService = inject(ActionService);
+  private readonly menuService = inject(MenuService);
+  private readonly sqlGeneratorsResource = inject(SqlGeneratorsResource);
+  private readonly localizationService = inject(LocalizationService);
+  private readonly navNodeInfoResource = inject(NavNodeInfoResource);
 
   register(): void {
     this.menuService.addCreator({

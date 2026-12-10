@@ -5,8 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { AppAuthService, UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapAllKey, CachedMapResource, resourceKeyList } from '@cloudbeaver/core-resource';
 import { PermissionsService } from '@cloudbeaver/core-root';
 import { GraphQLService, type RmResourceType, type ProjectInfo as SchemaProjectInfo } from '@cloudbeaver/core-sdk';
@@ -16,15 +16,14 @@ import { createResourceOfType } from './createResourceOfType.js';
 export type ProjectInfo = SchemaProjectInfo;
 export type ProjectInfoResourceType = RmResourceType;
 
-@injectable(() => [GraphQLService, UserInfoResource, PermissionsService, AppAuthService])
 export class ProjectInfoResource extends CachedMapResource<string, ProjectInfo> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly userInfoResource: UserInfoResource,
-    permissionsService: PermissionsService,
-    appAuthService: AppAuthService,
-  ) {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly userInfoResource = inject(UserInfoResource);
+
+  constructor() {
     super(() => new Map(), []);
+    const permissionsService = inject(PermissionsService);
+    const appAuthService = inject(AppAuthService);
 
     this.sync(
       this.userInfoResource,

@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { computed, makeObservable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 
 import { AdministrationItemService, filterHiddenAdministrationItem } from '../../AdministrationItem/AdministrationItemService.js';
@@ -16,8 +16,11 @@ import type { IAdministrationItem } from '../../AdministrationItem/IAdministrati
 import { orderAdministrationItems } from '../../AdministrationItem/orderAdministrationItems.js';
 import { AdministrationScreenService } from '../AdministrationScreenService.js';
 
-@injectable(() => [AdministrationItemService, AdministrationScreenService, NotificationService])
 export class ConfigurationWizardService {
+  private administrationItemService = inject(AdministrationItemService);
+  private administrationScreenService = inject(AdministrationScreenService);
+  private notificationService = inject(NotificationService);
+
   get steps(): IAdministrationItem[] {
     return this.administrationItemService
       .getUniqueItems(true)
@@ -69,11 +72,7 @@ export class ConfigurationWizardService {
     return this.steps.find(step => step.name === this.administrationScreenService.activeScreen?.item);
   }
 
-  constructor(
-    private administrationItemService: AdministrationItemService,
-    private administrationScreenService: AdministrationScreenService,
-    private notificationService: NotificationService,
-  ) {
+  constructor() {
     makeObservable(this, {
       steps: computed,
       stepsToFinish: computed,

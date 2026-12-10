@@ -7,7 +7,6 @@
  */
 import type { TeamInfo } from '@cloudbeaver/core-authentication';
 import { importLazyComponent, PlaceholderContainer } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 
 const DeleteTeamsButton = importLazyComponent(() => import('./TeamsTable/DeleteTeamsButton.js').then(m => m.DeleteTeamsButton));
 const CreateTeamButton = importLazyComponent(() => import('./TeamsTable/CreateTeamButton.js').then(m => m.CreateTeamButton));
@@ -16,7 +15,6 @@ export interface ITeamDetailsInfoProps {
   team: TeamInfo;
 }
 
-@injectable()
 export class TeamsAdministrationService {
   readonly teamDetailsInfoPlaceholder = new PlaceholderContainer<ITeamDetailsInfoProps>();
   readonly actions = new PlaceholderContainer();

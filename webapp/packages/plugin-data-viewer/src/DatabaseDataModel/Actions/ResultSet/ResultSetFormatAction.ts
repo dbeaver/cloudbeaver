@@ -5,11 +5,11 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { ResultDataFormat } from '@cloudbeaver/core-sdk';
 import { isResultSetContentValue, isResultSetComplexValue, type IResultSetComplexValue } from '@dbeaver/result-set-api';
 
 import { DatabaseDataAction } from '../../DatabaseDataAction.js';
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import type { IDatabaseResultSet } from '../../IDatabaseResultSet.js';
 import { DatabaseEditChangeType, IDatabaseDataEditAction } from '../IDatabaseDataEditAction.js';
 import type { IDatabaseDataFormatAction } from '../IDatabaseDataFormatAction.js';
@@ -17,8 +17,6 @@ import { isResultSetFileValue } from './isResultSetFileValue.js';
 import { isResultSetGeometryValue } from './isResultSetGeometryValue.js';
 import { ResultSetEditAction } from './ResultSetEditAction.js';
 import { ResultSetViewAction } from './ResultSetViewAction.js';
-import { injectable } from '@cloudbeaver/core-di';
-import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 import { IDatabaseDataViewAction } from '../IDatabaseDataViewAction.js';
 import type { IGridColumnKey, IGridDataKey } from '../Grid/IGridDataKey.js';
 import { isNumber } from '@cloudbeaver/core-utils';
@@ -34,20 +32,13 @@ export type IResultSetValue =
 
 const DISPLAY_STRING_LENGTH = 200;
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, IDatabaseDataViewAction, IDatabaseDataEditAction])
 export class ResultSetFormatAction
   extends DatabaseDataAction<any, IDatabaseResultSet>
   implements IDatabaseDataFormatAction<IGridDataKey, IResultSetValue, IDatabaseResultSet>
 {
   static dataFormat = [ResultDataFormat.Resultset];
-  private readonly view: ResultSetViewAction;
-  private readonly edit?: ResultSetEditAction;
-
-  constructor(source: IDatabaseDataSource, result: IDatabaseDataResult, view: IDatabaseDataViewAction, edit?: IDatabaseDataEditAction) {
-    super(source as unknown as IDatabaseDataSource<unknown, IDatabaseResultSet>, result as IDatabaseResultSet);
-    this.view = view as any as ResultSetViewAction;
-    this.edit = edit as ResultSetEditAction | undefined;
-  }
+  private readonly view = inject(IDatabaseDataViewAction) as unknown as ResultSetViewAction;
+  private readonly edit = inject(IDatabaseDataEditAction) as unknown as ResultSetEditAction | undefined;
 
   isReadOnly(key: Partial<IGridDataKey>): boolean {
     if (!this.edit) {

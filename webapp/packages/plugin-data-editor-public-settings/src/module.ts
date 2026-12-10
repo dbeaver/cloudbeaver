@@ -6,13 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { ModuleRegistry, Bootstrap } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { PluginDataEditorPublicSettingsBootstrap } from './PluginDataEditorPublicSettingsBootstrap.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-data-editor-public-settings',
-
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(Bootstrap, PluginDataEditorPublicSettingsBootstrap);
-  },
-});
+export default Layer.module(PluginDataEditorPublicSettingsBootstrap);

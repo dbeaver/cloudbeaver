@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { createConnectionParam, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { GraphQLService, ResultDataFormat, type UpdateResultsDataBatchScriptMutationVariables } from '@cloudbeaver/core-sdk';
@@ -15,13 +15,10 @@ import { DocumentEditAction, type IDatabaseDataModel, ResultSetDataSource, Resul
 
 const ScriptPreviewDialog = importLazyComponent(() => import('./ScriptPreviewDialog.js').then(m => m.ScriptPreviewDialog));
 
-@injectable(() => [GraphQLService, CommonDialogService, NotificationService])
 export class ScriptPreviewService {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly commonDialogService: CommonDialogService,
-    private readonly notificationService: NotificationService,
-  ) {}
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly notificationService = inject(NotificationService);
 
   async open(model: IDatabaseDataModel<ResultSetDataSource>, resultIndex: number): Promise<void> {
     try {

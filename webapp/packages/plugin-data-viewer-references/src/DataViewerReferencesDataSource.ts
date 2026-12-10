@@ -7,14 +7,14 @@
  */
 
 import type { ConnectionExecutionContextService } from '@cloudbeaver/core-connections';
-import type { IServiceProvider } from '@cloudbeaver/core-di';
+import type { Container } from '@cloudbeaver/core-di';
 import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
 import { GraphQLService } from '@cloudbeaver/core-sdk';
 import { ContainerDataSource, DatabaseDataFeature, type IDataContainerOptions } from '@cloudbeaver/plugin-data-viewer';
 
 export class DataViewerReferencesDataSource extends ContainerDataSource<IDataContainerOptions> {
   constructor(
-    serviceProvider: IServiceProvider,
+    serviceProvider: Container<any>,
     connectionExecutionContextService: ConnectionExecutionContextService,
     graphQLService: GraphQLService,
     asyncTaskInfoService: AsyncTaskInfoService,

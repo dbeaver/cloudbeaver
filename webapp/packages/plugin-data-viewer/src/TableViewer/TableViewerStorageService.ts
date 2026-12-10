@@ -7,7 +7,6 @@
  */
 import { computed, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 
 import type { IDatabaseDataModel } from '../DatabaseDataModel/IDatabaseDataModel.js';
@@ -19,7 +18,6 @@ export interface ITableViewerStorageChangeEventData {
   model: IDatabaseDataModel<any>;
 }
 
-@injectable()
 export class TableViewerStorageService implements IDataViewerTableStorage {
   readonly onChange: ISyncExecutor<ITableViewerStorageChangeEventData>;
   private readonly tableModelMap: Map<string, IDatabaseDataModel<any>> = new Map();
