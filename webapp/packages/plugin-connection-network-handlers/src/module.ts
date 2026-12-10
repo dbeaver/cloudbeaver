@@ -6,18 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { ConnectionSSHTabService } from './SSH/ConnectionSSHTabService.js';
 import { ConnectionSSLTabService } from './SSL/ConnectionSSLTabService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-connection-network-handlers',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, proxy(ConnectionSSHTabService))
-      .addSingleton(Bootstrap, proxy(ConnectionSSLTabService))
-      .addSingleton(ConnectionSSHTabService)
-      .addSingleton(ConnectionSSLTabService);
-  },
-});
+export default Layer.module(ConnectionSSHTabService, ConnectionSSLTabService);

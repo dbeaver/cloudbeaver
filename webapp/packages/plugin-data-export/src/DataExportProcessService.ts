@@ -5,8 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import type { IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { type DataTransferParameters, GraphQLService } from '@cloudbeaver/core-sdk';
 import { Deferred, GlobalConstants, OrderedMap } from '@cloudbeaver/core-utils';
@@ -27,14 +27,11 @@ export interface ExportProcess {
   process: Deferred<string>;
 }
 
-@injectable(() => [GraphQLService, NotificationService])
 export class DataExportProcessService {
-  readonly exportProcesses = new OrderedMap<string, ExportProcess>(value => value.taskId);
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly notificationService = inject(NotificationService);
 
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly notificationService: NotificationService,
-  ) {}
+  readonly exportProcesses = new OrderedMap<string, ExportProcess>(value => value.taskId);
 
   cancel(exportId: string): void {
     const process = this.exportProcesses.get(exportId);

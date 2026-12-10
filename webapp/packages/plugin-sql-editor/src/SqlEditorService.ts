@@ -5,6 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { observable } from 'mobx';
 
 import {
@@ -19,7 +20,6 @@ import {
   type IConnectionExecutionContextInfo,
   type IConnectionInfoParams,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import { FEATURE_GIT_ID, ServerConfigResource } from '@cloudbeaver/core-root';
@@ -43,19 +43,18 @@ export interface ISqlEditorActiveQueryUpdateData {
   };
 }
 
-@injectable(() => [
-  GraphQLService,
-  ConnectionsManagerService,
-  NotificationService,
-  ConnectionExecutionContextService,
-  ConnectionExecutionContextResource,
-  ConnectionInfoResource,
-  SqlDataSourceService,
-  SqlEditorSettingsService,
-  ServerConfigResource,
-  SqlQueryService,
-])
 export class SqlEditorService {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly connectionsManagerService = inject(ConnectionsManagerService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly connectionExecutionContextService = inject(ConnectionExecutionContextService);
+  private readonly connectionExecutionContextResource = inject(ConnectionExecutionContextResource);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly sqlDataSourceService = inject(SqlDataSourceService);
+  private readonly sqlEditorSettingsService = inject(SqlEditorSettingsService);
+  private readonly serverConfigResource = inject(ServerConfigResource);
+  private readonly sqlQueryService = inject(SqlQueryService);
+
   get autoSave(): boolean {
     return this.sqlEditorSettingsService.autoSave && !this.serverConfigResource.isFeatureEnabled(FEATURE_GIT_ID, true);
   }
@@ -70,18 +69,7 @@ export class SqlEditorService {
    */
   readonly updateActiveQuery: IExecutor<ISqlEditorActiveQueryUpdateData>;
 
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly connectionsManagerService: ConnectionsManagerService,
-    private readonly notificationService: NotificationService,
-    private readonly connectionExecutionContextService: ConnectionExecutionContextService,
-    private readonly connectionExecutionContextResource: ConnectionExecutionContextResource,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly sqlDataSourceService: SqlDataSourceService,
-    private readonly sqlEditorSettingsService: SqlEditorSettingsService,
-    private readonly serverConfigResource: ServerConfigResource,
-    private readonly sqlQueryService: SqlQueryService,
-  ) {
+  constructor() {
     this.updateActiveQuery = new Executor();
 
     this.sqlQueryService.onQueryExecution.addHandler(editorState => this.initEditorConnection(editorState));

@@ -5,21 +5,22 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { action, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type IExecutor } from '@cloudbeaver/core-executor';
 import { TabsContainer } from '@cloudbeaver/core-ui';
 
 import { UserProfileOptionsPanelService } from './UserProfileOptionsPanelService.js';
 
-@injectable(() => [UserProfileOptionsPanelService])
 export class UserProfileTabsService {
+  private readonly userProfileOptionsPanelService = inject(UserProfileOptionsPanelService);
+
   selectedTabId: string | null;
   readonly tabContainer: TabsContainer;
   readonly onBeforeTabChange: IExecutor<string>;
 
-  constructor(private readonly userProfileOptionsPanelService: UserProfileOptionsPanelService) {
+  constructor() {
     this.selectedTabId = null;
     this.tabContainer = new TabsContainer('User Profile');
     this.onBeforeTabChange = new Executor();

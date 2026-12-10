@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { CachedMapAllKey, CachedMapResource, resourceKeyList, type ResourceKey } from '@cloudbeaver/core-resource';
 import { ServerConfigResource } from '@cloudbeaver/core-root';
 import { GraphQLService, type ConnectionType as ConnectionTypeFragment } from '@cloudbeaver/core-sdk';
@@ -19,14 +19,13 @@ export type ConnectionType = ConnectionTypeFragment;
 export const NEW_CONNECTION_TYPE_SYMBOL = Symbol('new-connection-type');
 export type NewConnectionType = ConnectionType & { [NEW_CONNECTION_TYPE_SYMBOL]: boolean; timestamp: number };
 
-@injectable(() => [GraphQLService, ConnectionInfoResource, ServerConfigResource])
 export class ConnectionTypeResource extends CachedMapResource<string, ConnectionType> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    serverConfigResource: ServerConfigResource,
-  ) {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+
+  constructor() {
     super();
+    const serverConfigResource = inject(ServerConfigResource);
 
     this.onItemDelete.addHandler(this.handleTypeChanges.bind(this));
     this.onItemUpdate.addHandler(this.handleTypeChanges.bind(this));

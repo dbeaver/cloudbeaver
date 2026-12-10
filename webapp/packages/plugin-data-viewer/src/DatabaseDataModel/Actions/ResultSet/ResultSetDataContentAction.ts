@@ -5,6 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { makeObservable, observable } from 'mobx';
 
 import { QuotasService, ServerResourceQuotasResource } from '@cloudbeaver/core-root';
@@ -14,14 +15,11 @@ import { bytesToSize, downloadFromURL, GlobalConstants } from '@cloudbeaver/core
 import { download, isNotNullDefined } from '@dbeaver/js-helpers';
 
 import { DatabaseDataAction } from '../../DatabaseDataAction.js';
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import type { IDatabaseResultSet } from '../../IDatabaseResultSet.js';
 import type { IResultSetDataContentAction } from './IResultSetDataContentAction.js';
 import { ResultSetCacheAction } from './ResultSetCacheAction.js';
 import { ResultSetDataAction } from './ResultSetDataAction.js';
 import { type IResultSetValue, ResultSetFormatAction } from './ResultSetFormatAction.js';
-import { injectable } from '@cloudbeaver/core-di';
-import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 import { IDatabaseDataCacheAction } from '../IDatabaseDataCacheAction.js';
 import { IDatabaseDataFormatAction } from '../IDatabaseDataFormatAction.js';
 import { IDatabaseDataResultAction } from '../IDatabaseDataResultAction.js';
@@ -37,37 +35,20 @@ interface ICacheEntry {
   loading?: boolean;
 }
 
-@injectable(() => [
-  IDatabaseDataSource,
-  IDatabaseDataResult,
-  IDatabaseDataResultAction,
-  IDatabaseDataFormatAction,
-  GraphQLService,
-  ServerResourceQuotasResource,
-  QuotasService,
-  IDatabaseDataCacheAction,
-])
 export class ResultSetDataContentAction extends DatabaseDataAction<any, IDatabaseResultSet> implements IResultSetDataContentAction {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly serverResourceQuotasResource = inject(ServerResourceQuotasResource);
+  private readonly quotasService = inject(QuotasService);
+
   static dataFormat = [ResultDataFormat.Resultset];
   private subscriptionDispose?: () => void;
-  private readonly data: ResultSetDataAction;
-  private readonly format: ResultSetFormatAction;
-  private readonly cache: ResultSetCacheAction;
+  private readonly data = inject(IDatabaseDataResultAction) as unknown as ResultSetDataAction;
+  private readonly format = inject(IDatabaseDataFormatAction) as unknown as ResultSetFormatAction;
+  private readonly cache = inject(IDatabaseDataCacheAction) as unknown as ResultSetCacheAction;
 
-  constructor(
-    source: IDatabaseDataSource,
-    result: IDatabaseDataResult,
-    data: IDatabaseDataResultAction,
-    format: IDatabaseDataFormatAction,
-    private readonly graphQLService: GraphQLService,
-    private readonly serverResourceQuotasResource: ServerResourceQuotasResource,
-    private readonly quotasService: QuotasService,
-    cache: IDatabaseDataCacheAction,
-  ) {
-    super(source as unknown as IDatabaseDataSource<unknown, IDatabaseResultSet>, result as IDatabaseResultSet);
-    this.data = data as any as ResultSetDataAction;
-    this.format = format as any as ResultSetFormatAction;
-    this.cache = cache as any as ResultSetCacheAction;
+  constructor() {
+    super();
+    const serverResourceQuotasResource = this.serverResourceQuotasResource;
 
     function loadQuotas() {
       setTimeout(() => serverResourceQuotasResource.load(), 0);

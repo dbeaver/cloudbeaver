@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import {
   ClientEventId,
   type ISessionEvent,
@@ -16,10 +16,9 @@ import {
 } from '@cloudbeaver/core-root';
 import { CbEventTopic, type CbActionCancelledEvent, type WsOpenUrlEvent } from '@cloudbeaver/core-sdk';
 
-@injectable(() => [SessionEventSource])
 export class SessionActionsEventHandler extends TopicEventHandler<WsOpenUrlEvent, ISessionEvent, SessionEventId, SessionEventTopic> {
-  constructor(sessionEventSource: SessionEventSource) {
-    super(CbEventTopic.CbSessionAction, sessionEventSource);
+  constructor() {
+    super(CbEventTopic.CbSessionAction, inject(SessionEventSource));
   }
 
   cancelAuth(actionId: string): void {

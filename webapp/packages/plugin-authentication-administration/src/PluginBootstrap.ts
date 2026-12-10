@@ -7,7 +7,7 @@
  */
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { ServerConfigurationAdministrationNavService, ServerConfigurationFormService } from '@cloudbeaver/plugin-administration';
 import { AuthenticationService } from '@cloudbeaver/plugin-authentication';
 
@@ -17,16 +17,11 @@ const ServerConfigurationAuthenticationPanel = importLazyComponent(() =>
   import('./Administration/ServerConfiguration/ServerConfigurationAuthenticationPanel.js').then(m => m.ServerConfigurationAuthenticationPanel),
 );
 
-@injectable(() => [ServerConfigurationAdministrationNavService, AuthenticationService, TeamsAdministrationService, ServerConfigurationFormService])
 export class PluginBootstrap extends Bootstrap {
-  constructor(
-    private readonly serverConfigurationAdministrationNavService: ServerConfigurationAdministrationNavService,
-    private readonly authenticationService: AuthenticationService,
-    private readonly teamsAdministrationService: TeamsAdministrationService,
-    private readonly serverConfigurationFormService: ServerConfigurationFormService,
-  ) {
-    super();
-  }
+  private readonly serverConfigurationAdministrationNavService = inject(ServerConfigurationAdministrationNavService);
+  private readonly authenticationService = inject(AuthenticationService);
+  private readonly teamsAdministrationService = inject(TeamsAdministrationService);
+  private readonly serverConfigurationFormService = inject(ServerConfigurationFormService);
 
   override register(): void {
     this.serverConfigurationFormService.parts.add({

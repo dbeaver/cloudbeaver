@@ -5,8 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { injectable } from '@cloudbeaver/core-di';
 import { ACTION_COLLAPSE_ALL, ActionService, type IAction, KeyBindingService, MenuService } from '@cloudbeaver/core-view';
 
 import { KEY_BINDING_COLLAPSE_ALL } from '../NavigationTree/ElementsTree/KEY_BINDING_COLLAPSE_ALL.js';
@@ -15,13 +15,10 @@ import { MENU_TREE_SETTINGS } from './MENU_TREE_SETTINGS.js';
 import { MENU_TREE_TOOLBAR } from './MENU_TREE_TOOLBAR.js';
 import { ACTION_TREE_REFRESH } from './actions/ACTION_TREE_REFRESH.js';
 
-@injectable(() => [ActionService, MenuService, KeyBindingService])
 export class TreeToolbarMenuService {
-  constructor(
-    private readonly actionService: ActionService,
-    private readonly menuService: MenuService,
-    private readonly keyBindingService: KeyBindingService,
-  ) {}
+  private readonly actionService = inject(ActionService);
+  private readonly menuService = inject(MenuService);
+  private readonly keyBindingService = inject(KeyBindingService);
 
   register(): void {
     this.actionService.addHandler({

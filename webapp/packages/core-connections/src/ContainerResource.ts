@@ -5,8 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { AppAuthService } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
 import { NavTreeResource } from '@cloudbeaver/core-navigation-tree';
 import { CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
@@ -40,15 +40,16 @@ interface ObjectContainerParams {
   catalogId?: string;
 }
 
-@injectable(() => [GraphQLService, NavTreeResource, ConnectionInfoResource, AppAuthService])
 export class ContainerResource extends CachedMapResource<ObjectContainerParams, IStructContainers> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly navTreeResource: NavTreeResource,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    appAuthService: AppAuthService,
-  ) {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly navTreeResource = inject(NavTreeResource);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+
+  constructor() {
     super();
+    const navTreeResource = this.navTreeResource;
+    const connectionInfoResource = this.connectionInfoResource;
+    const appAuthService = inject(AppAuthService);
 
     appAuthService.requireAuthentication(this);
     this.preloadResource(navTreeResource, key => {

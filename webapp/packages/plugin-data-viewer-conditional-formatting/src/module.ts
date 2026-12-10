@@ -6,14 +6,10 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
+import { Layer, type AnyLayer } from '@cloudbeaver/core-di';
 import { DVConditionalFormattingPluginBootstrap } from './DVConditionalFormattingPluginBootstrap.js';
 import { GridConditionalFormattingAction } from './GridConditionalFormattingAction.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-data-viewer-conditional-formatting',
+const moduleLayer: AnyLayer = Layer.wire(Layer.classes(DVConditionalFormattingPluginBootstrap), Layer.scopedService(GridConditionalFormattingAction));
 
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(Bootstrap, DVConditionalFormattingPluginBootstrap).addScoped(GridConditionalFormattingAction);
-  },
-});
+export default moduleLayer;

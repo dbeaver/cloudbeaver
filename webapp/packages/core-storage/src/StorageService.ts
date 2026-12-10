@@ -1,18 +1,19 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { LocalStorageSaveService, type LocalStorageType } from '@cloudbeaver/core-browser';
-import { injectable } from '@cloudbeaver/core-di';
 import type { ISyncExecutor } from '@cloudbeaver/core-executor';
 
-@injectable(() => [LocalStorageSaveService])
 export class StorageService {
+  private readonly localStorageSaveService = inject(LocalStorageSaveService);
+
   readonly onStorageChange: ISyncExecutor<LocalStorageType>;
-  constructor(private readonly localStorageSaveService: LocalStorageSaveService) {
+  constructor() {
     this.onStorageChange = this.localStorageSaveService.onStorageChange;
   }
 

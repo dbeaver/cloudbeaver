@@ -5,8 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { ActionService, MenuService } from '@cloudbeaver/core-view';
 
@@ -27,13 +27,10 @@ interface IResultSetActionsMetadata {
   };
 }
 
-@injectable(() => [ActionService, MenuService, NotificationService])
 export class ResultSetTableFooterMenuService {
-  constructor(
-    private readonly actionService: ActionService,
-    private readonly menuService: MenuService,
-    private readonly notificationService: NotificationService,
-  ) {}
+  private readonly actionService = inject(ActionService);
+  private readonly menuService = inject(MenuService);
+  private readonly notificationService = inject(NotificationService);
 
   register() {
     this.menuService.addCreator({

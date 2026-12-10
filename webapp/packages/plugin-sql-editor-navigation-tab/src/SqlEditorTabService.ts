@@ -28,7 +28,7 @@ import {
   objectSchemaProvider,
   objectSchemaSetter,
 } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { Executor, ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
@@ -55,22 +55,21 @@ import { sqlEditorTabHandlerKey } from './sqlEditorTabHandlerKey.js';
 const SqlEditorPanel = importLazyComponent(() => import('./SqlEditorPanel.js').then(m => m.SqlEditorPanel));
 const SqlEditorTab = importLazyComponent(() => import('./SqlEditorTab.js').then(m => m.SqlEditorTab));
 
-@injectable(() => [
-  NavigationTabsService,
-  NotificationService,
-  SqlEditorService,
-  SqlResultTabsService,
-  ConnectionExecutionContextService,
-  ConnectionExecutionContextResource,
-  ConnectionInfoResource,
-  NavNodeInfoResource,
-  SqlDataSourceService,
-  ConnectionsManagerService,
-  ContainerResource,
-  CommonDialogService,
-  SqlEditorModelService,
-])
 export class SqlEditorTabService extends Bootstrap {
+  private readonly navigationTabsService = inject(NavigationTabsService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly sqlEditorService = inject(SqlEditorService);
+  private readonly sqlResultTabsService = inject(SqlResultTabsService);
+  private readonly connectionExecutionContextService = inject(ConnectionExecutionContextService);
+  private readonly connectionExecutionContextResource = inject(ConnectionExecutionContextResource);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly navNodeInfoResource = inject(NavNodeInfoResource);
+  private readonly sqlDataSourceService = inject(SqlDataSourceService);
+  private readonly connectionsManagerService = inject(ConnectionsManagerService);
+  private readonly containerResource = inject(ContainerResource);
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly sqlEditorModelService = inject(SqlEditorModelService);
+
   get sqlEditorTabs(): ITab<ISqlEditorTabState>[] {
     return Array.from(this.navigationTabsService.findTabs<ISqlEditorTabState>(isSQLEditorTab));
   }
@@ -78,21 +77,7 @@ export class SqlEditorTabService extends Bootstrap {
   readonly tabHandler: TabHandler<ISqlEditorTabState>;
   readonly onCanClose: Executor<ITab<ISqlEditorTabState>>;
 
-  constructor(
-    private readonly navigationTabsService: NavigationTabsService,
-    private readonly notificationService: NotificationService,
-    private readonly sqlEditorService: SqlEditorService,
-    private readonly sqlResultTabsService: SqlResultTabsService,
-    private readonly connectionExecutionContextService: ConnectionExecutionContextService,
-    private readonly connectionExecutionContextResource: ConnectionExecutionContextResource,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
-    private readonly sqlDataSourceService: SqlDataSourceService,
-    private readonly connectionsManagerService: ConnectionsManagerService,
-    private readonly containerResource: ContainerResource,
-    private readonly commonDialogService: CommonDialogService,
-    private readonly sqlEditorModelService: SqlEditorModelService,
-  ) {
+  constructor() {
     super();
 
     this.onCanClose = new Executor();

@@ -6,15 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { AppScreenService } from './AppScreen/AppScreenService.js';
 import { AppScreenBootstrap } from './AppScreen/AppScreenBootstrap.js';
 import { SkipNavService } from './AppScreen/SkipNavService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/core-app',
-
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(Bootstrap, AppScreenBootstrap).addSingleton(AppScreenService).addSingleton(SkipNavService);
-  },
-});
+export default Layer.module(AppScreenBootstrap, AppScreenService, SkipNavService);

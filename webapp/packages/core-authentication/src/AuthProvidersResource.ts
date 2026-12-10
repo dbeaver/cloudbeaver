@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { computed, makeObservable, runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import {
   CachedMapAllKey,
   CachedMapResource,
@@ -26,8 +26,11 @@ import { AuthConfigurationsResource } from './AuthConfigurationsResource.js';
 export type AuthProvider = NonNullable<AuthProviderInfoFragment>;
 export type AuthProviderConfiguration = NonNullable<AuthProviderConfigurationInfoFragment>;
 
-@injectable(() => [GraphQLService, ServerConfigResource, AuthConfigurationsResource])
 export class AuthProvidersResource extends CachedMapResource<string, AuthProvider> {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly serverConfigResource = inject(ServerConfigResource);
+  private readonly authConfigurationsResource = inject(AuthConfigurationsResource);
+
   get configurable(): AuthProvider[] {
     return this.values.filter(provider => provider.configurable);
   }
@@ -38,12 +41,9 @@ export class AuthProvidersResource extends CachedMapResource<string, AuthProvide
     return this.configurable.filter(provider => enabledProviders.has(provider.id));
   }
 
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly serverConfigResource: ServerConfigResource,
-    private readonly authConfigurationsResource: AuthConfigurationsResource,
-  ) {
+  constructor() {
     super();
+    const serverConfigResource = this.serverConfigResource;
 
     this.sync(
       serverConfigResource,

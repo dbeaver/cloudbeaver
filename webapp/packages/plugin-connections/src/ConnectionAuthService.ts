@@ -5,6 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { AuthProviderService, UserInfoResource } from '@cloudbeaver/core-authentication';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import {
@@ -19,7 +20,6 @@ import {
   type IConnectionInfoParams,
   type IRequireConnectionExecutorData,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
@@ -29,31 +29,22 @@ import { NetworkHandlerResource } from '@cloudbeaver/plugin-network-handlers';
 
 const DatabaseAuthDialog = importLazyComponent(() => import('./DatabaseAuthDialog/DatabaseAuthDialog.js').then(m => m.DatabaseAuthDialog));
 
-@injectable(() => [
-  ConnectionInfoResource,
-  ConnectionInfoNetworkHandlersResource,
-  ConnectionInfoAuthPropertiesResource,
-  ConnectionInfoExternalNetworkHandlersService,
-  CommonDialogService,
-  AuthProviderService,
-  UserInfoResource,
-  ConnectionsManagerService,
-  AuthenticationService,
-  NetworkHandlerResource,
-])
 export class ConnectionAuthService {
-  constructor(
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly connectionInfoNetworkHandlersResource: ConnectionInfoNetworkHandlersResource,
-    private readonly connectionInfoAuthPropertiesResource: ConnectionInfoAuthPropertiesResource,
-    private readonly connectionInfoExternalNetworkHandlersService: ConnectionInfoExternalNetworkHandlersService,
-    private readonly commonDialogService: CommonDialogService,
-    private readonly authProviderService: AuthProviderService,
-    userInfoResource: UserInfoResource,
-    private readonly connectionsManagerService: ConnectionsManagerService,
-    private readonly authenticationService: AuthenticationService,
-    private readonly networkHandlerResource: NetworkHandlerResource,
-  ) {
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly connectionInfoNetworkHandlersResource = inject(ConnectionInfoNetworkHandlersResource);
+  private readonly connectionInfoAuthPropertiesResource = inject(ConnectionInfoAuthPropertiesResource);
+  private readonly connectionInfoExternalNetworkHandlersService = inject(ConnectionInfoExternalNetworkHandlersService);
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly authProviderService = inject(AuthProviderService);
+  private readonly connectionsManagerService = inject(ConnectionsManagerService);
+  private readonly authenticationService = inject(AuthenticationService);
+  private readonly networkHandlerResource = inject(NetworkHandlerResource);
+
+  constructor() {
+    const connectionInfoResource = this.connectionInfoResource;
+    const userInfoResource = inject(UserInfoResource);
+    const connectionsManagerService = this.connectionsManagerService;
+
     connectionsManagerService.connectionExecutor.addHandler(this.connectionDialog.bind(this));
     this.authenticationService.onLogin.before(
       connectionsManagerService.onDisconnect,

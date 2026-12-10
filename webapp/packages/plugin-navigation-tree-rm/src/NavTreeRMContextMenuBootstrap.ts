@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { RenameDialog } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { DATA_CONTEXT_NAV_NODE, ENodeFeature, type NavNode } from '@cloudbeaver/core-navigation-tree';
@@ -33,29 +33,15 @@ import { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
 import { getResourceKeyFromNodeId } from './NavNodes/getResourceKeyFromNodeId.js';
 import { NavResourceNodeService } from './NavResourceNodeService.js';
 
-@injectable(() => [
-  ActionService,
-  ProjectInfoResource,
-  CommonDialogService,
-  NotificationService,
-  NavResourceNodeService,
-  NodeDeletionService,
-  ResourceManagerResource,
-  ResourceManagerService,
-])
 export class NavTreeRMContextMenuBootstrap extends Bootstrap {
-  constructor(
-    private readonly actionService: ActionService,
-    private readonly projectInfoResource: ProjectInfoResource,
-    private readonly commonDialogService: CommonDialogService,
-    private readonly notificationService: NotificationService,
-    private readonly navResourceNodeService: NavResourceNodeService,
-    private readonly nodeDeletionService: NodeDeletionService,
-    private readonly resourceManagerResource: ResourceManagerResource,
-    private readonly resourceManagerService: ResourceManagerService,
-  ) {
-    super();
-  }
+  private readonly actionService = inject(ActionService);
+  private readonly projectInfoResource = inject(ProjectInfoResource);
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly navResourceNodeService = inject(NavResourceNodeService);
+  private readonly nodeDeletionService = inject(NodeDeletionService);
+  private readonly resourceManagerResource = inject(ResourceManagerResource);
+  private readonly resourceManagerService = inject(ResourceManagerService);
 
   override register(): void {
     this.actionService.addHandler({

@@ -17,9 +17,9 @@ const DATA_CONTEXT_CONNECTION_FORM_SSL_PART = createDataContext<ConnectionFormSS
 export function getConnectionFormSSLPart(formState: IFormState<IConnectionFormState>): ConnectionFormSSLPart {
   return formState.getPart(DATA_CONTEXT_CONNECTION_FORM_SSL_PART, context => {
     const di = context.get(DATA_CONTEXT_DI_PROVIDER)!;
-    const dbDriverResource = di.getService(DBDriverResource);
-    const networkHandlerResource = di.getService(NetworkHandlerResource);
-    const connectionInfoNetworkHandlersResource = di.getService(ConnectionInfoNetworkHandlersResource);
+    const dbDriverResource = di.getUnsafe(DBDriverResource);
+    const networkHandlerResource = di.getUnsafe(NetworkHandlerResource);
+    const connectionInfoNetworkHandlersResource = di.getUnsafe(ConnectionInfoNetworkHandlersResource);
     const optionsPart = getConnectionFormOptionsPart(formState);
 
     return new ConnectionFormSSLPart(formState, dbDriverResource, networkHandlerResource, connectionInfoNetworkHandlersResource, optionsPart);

@@ -21,7 +21,7 @@ import {
   isConnectionNode,
 } from '@cloudbeaver/core-connections';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
@@ -66,45 +66,23 @@ import { FolderDialog } from '@cloudbeaver/plugin-projects';
 
 import { ACTION_TREE_CREATE_FOLDER } from '../Actions/ACTION_TREE_CREATE_FOLDER.js';
 
-@injectable(() => [
-  LocalizationService,
-  UserInfoResource,
-  NavTreeResource,
-  ActionService,
-  MenuService,
-  ConnectionInfoResource,
-  NavNodeManagerService,
-  ConnectionFolderResource,
-  CommonDialogService,
-  NotificationService,
-  NavNodeInfoResource,
-  ProjectInfoResource,
-  ProjectsNavNodeService,
-  NavigationTreeService,
-  TreeSelectionService,
-  NodeDeletionService,
-])
 export class ConnectionFoldersBootstrap extends Bootstrap {
-  constructor(
-    private readonly localizationService: LocalizationService,
-    private readonly userInfoResource: UserInfoResource,
-    private readonly navTreeResource: NavTreeResource,
-    private readonly actionService: ActionService,
-    private readonly menuService: MenuService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly navNodeManagerService: NavNodeManagerService,
-    private readonly connectionFolderResource: ConnectionFolderResource,
-    private readonly commonDialogService: CommonDialogService,
-    private readonly notificationService: NotificationService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
-    private readonly projectInfoResource: ProjectInfoResource,
-    private readonly projectsNavNodeService: ProjectsNavNodeService,
-    private readonly navigationTreeService: NavigationTreeService,
-    private readonly treeSelectionService: TreeSelectionService,
-    private readonly nodeDeletionService: NodeDeletionService,
-  ) {
-    super();
-  }
+  private readonly localizationService = inject(LocalizationService);
+  private readonly userInfoResource = inject(UserInfoResource);
+  private readonly navTreeResource = inject(NavTreeResource);
+  private readonly actionService = inject(ActionService);
+  private readonly menuService = inject(MenuService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly navNodeManagerService = inject(NavNodeManagerService);
+  private readonly connectionFolderResource = inject(ConnectionFolderResource);
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly navNodeInfoResource = inject(NavNodeInfoResource);
+  private readonly projectInfoResource = inject(ProjectInfoResource);
+  private readonly projectsNavNodeService = inject(ProjectsNavNodeService);
+  private readonly navigationTreeService = inject(NavigationTreeService);
+  private readonly treeSelectionService = inject(TreeSelectionService);
+  private readonly nodeDeletionService = inject(NodeDeletionService);
 
   override register(): void {
     this.navNodeInfoResource.onItemUpdate.addHandler(this.syncWithNavTree.bind(this));

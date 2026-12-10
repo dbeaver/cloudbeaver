@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
 import { NavNodeViewService } from '@cloudbeaver/plugin-navigation-tree';
 
@@ -15,14 +15,9 @@ import { VirtualFolderUtils } from './VirtualFolderUtils.js';
 const VirtualFolderTab = importLazyComponent(() => import('./VirtualFolderTab.js').then(m => m.VirtualFolderTab));
 const VirtualFolderPanel = importLazyComponent(() => import('./VirtualFolderPanel.js').then(m => m.VirtualFolderPanel));
 
-@injectable(() => [NavNodeViewService, NavNodeInfoResource])
 export class VirtualFolderViewBootstrap extends Bootstrap {
-  constructor(
-    private readonly navNodeViewService: NavNodeViewService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
-  ) {
-    super();
-  }
+  private readonly navNodeViewService = inject(NavNodeViewService);
+  private readonly navNodeInfoResource = inject(NavNodeInfoResource);
 
   override register(): void {
     this.navNodeViewService.addTransform({

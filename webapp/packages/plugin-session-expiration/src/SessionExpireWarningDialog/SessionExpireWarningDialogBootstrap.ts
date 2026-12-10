@@ -7,24 +7,24 @@
  */
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { CommonDialogService, type DialogResult } from '@cloudbeaver/core-dialogs';
 import { ServerConfigResource, SESSION_EXPIRE_MIN_TIME, SessionExpireService, SessionResource } from '@cloudbeaver/core-root';
 import { GraphQLService } from '@cloudbeaver/core-sdk';
 
 const SessionExpireWarningDialog = importLazyComponent(() => import('./SessionExpireWarningDialog.js').then(m => m.SessionExpireWarningDialog));
-@injectable(() => [CommonDialogService, SessionExpireService, ServerConfigResource, SessionResource, UserInfoResource, GraphQLService])
 export class SessionExpireWarningDialogBootstrap extends Bootstrap {
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly sessionExpireService = inject(SessionExpireService);
+  private readonly serverConfigResource = inject(ServerConfigResource);
+  private readonly sessionResource = inject(SessionResource);
+  private readonly userInfoResource = inject(UserInfoResource);
+  private readonly graphQLService = inject(GraphQLService);
+
   private dialogInternalPromise: Promise<DialogResult> | null;
-  constructor(
-    private readonly commonDialogService: CommonDialogService,
-    private readonly sessionExpireService: SessionExpireService,
-    private readonly serverConfigResource: ServerConfigResource,
-    private readonly sessionResource: SessionResource,
-    private readonly userInfoResource: UserInfoResource,
-    private readonly graphQLService: GraphQLService,
-  ) {
+  constructor() {
     super();
+
     this.dialogInternalPromise = null;
   }
 

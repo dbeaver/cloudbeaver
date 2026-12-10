@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
 import { ConnectionInfoResource } from '@cloudbeaver/core-connections';
 import { ConnectionFormService } from '@cloudbeaver/plugin-connections';
@@ -22,26 +22,17 @@ import { ConnectionInfoAiResource } from '../ConnectionInfoAiResource.js';
 
 const ConnectionAiForm = importLazyComponent(() => import('./ConnectionAiForm.js').then(m => m.ConnectionAiForm));
 
-@injectable(() => [
-  ConnectionFormService,
-  ServerConfigResource,
-  ConnectionInfoAiResource,
-  AIChatMessageService,
-  ConnectionInfoResource,
-  CommonDialogService,
-  LocalizationService,
-])
 export class ConnectionAiSettingsService {
+  private readonly connectionFormService = inject(ConnectionFormService);
+  private readonly serverConfigResource = inject(ServerConfigResource);
+  private readonly connectionInfoAiResource = inject(ConnectionInfoAiResource);
+  private readonly aiChatMessageService = inject(AIChatMessageService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly localizationService = inject(LocalizationService);
+
   private readonly key: string;
-  constructor(
-    private readonly connectionFormService: ConnectionFormService,
-    private readonly serverConfigResource: ServerConfigResource,
-    private readonly connectionInfoAiResource: ConnectionInfoAiResource,
-    private readonly aiChatMessageService: AIChatMessageService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly commonDialogService: CommonDialogService,
-    private readonly localizationService: LocalizationService,
-  ) {
+  constructor() {
     this.key = 'ai';
   }
 

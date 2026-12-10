@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Disposable, injectable } from '@cloudbeaver/core-di';
+import { Disposable, inject } from '@cloudbeaver/core-di';
 import type { ISqlEditorModel } from './ISqlEditorModel.js';
 import { SqlDataSourceService } from '../SqlDataSource/SqlDataSourceService.js';
 import type { QueryDataSource } from '../QueryDataSource.js';
@@ -23,8 +23,12 @@ import { SqlEditorSettingsService } from '../SqlEditorSettingsService.js';
 
 const ZERO_CURSOR: ISqlEditorCursor = { anchor: 0, head: 0 };
 
-@injectable(() => [SqlDataSourceService, SqlEditorService, NotificationService, SqlEditorSettingsService])
 export class SqlEditorModel<TDataSource extends QueryDataSource> extends Disposable implements ISqlEditorModel<TDataSource> {
+  private readonly sqlDataSourceService = inject(SqlDataSourceService);
+  private readonly sqlEditorService = inject(SqlEditorService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly sqlEditorSettingsService = inject(SqlEditorSettingsService);
+
   state: ISqlEditorTabState | null;
   get cursor(): ISqlEditorCursor {
     return this.dataSource?.cursor ?? ZERO_CURSOR;
@@ -51,13 +55,9 @@ export class SqlEditorModel<TDataSource extends QueryDataSource> extends Disposa
   private dataSourceListener;
   private updateParserScriptsDebounced: typeof this.updateParserScripts;
 
-  constructor(
-    private readonly sqlDataSourceService: SqlDataSourceService,
-    private readonly sqlEditorService: SqlEditorService,
-    private readonly notificationService: NotificationService,
-    private readonly sqlEditorSettingsService: SqlEditorSettingsService,
-  ) {
+  constructor() {
     super();
+
     this.state = null;
     this.parser = new SQLParser();
     this.onUpdate = new SyncExecutor();
@@ -171,8 +171,9 @@ export class SqlEditorModel<TDataSource extends QueryDataSource> extends Disposa
     this.onUpdate.execute();
   }
 
-  protected override dispose(): Promise<void> | void {
+  override dispose(): Promise<void> | void {
     this.dataSourceListener();
     this.dataSource?.onSetScript.removeHandler(this.syncScriptWithDataSource);
+    super.dispose();
   }
 }

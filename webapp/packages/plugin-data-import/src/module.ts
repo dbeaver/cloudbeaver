@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Dependency, ModuleRegistry, proxy, Bootstrap } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { DataImportService } from './DataImportService.js';
 import { DataImportProcessorsResource } from './DataImportProcessorsResource.js';
 import { DataImportDriverConfigurationResource } from './DataImportDriverConfigurationResource.js';
@@ -15,16 +15,10 @@ import { DataImportBootstrap } from './DataImportBootstrap.js';
 
 // force registration after export plugin
 import '@cloudbeaver/plugin-data-export';
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-data-import',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Dependency, proxy(DataImportProcessorsResource))
-      .addSingleton(Bootstrap, DataImportBootstrap)
-      .addSingleton(DataImportService)
-      .addSingleton(DataImportProcessorsResource)
-      .addSingleton(DataImportDriverConfigurationResource)
-      .addSingleton(DataImportSettingsService);
-  },
-});
+export default Layer.module(
+  DataImportProcessorsResource,
+  DataImportBootstrap,
+  DataImportService,
+  DataImportDriverConfigurationResource,
+  DataImportSettingsService,
+);

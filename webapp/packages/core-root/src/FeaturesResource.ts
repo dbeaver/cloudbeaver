@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedDataResource } from '@cloudbeaver/core-resource';
 import { GraphQLService, type WebFeatureSet } from '@cloudbeaver/core-sdk';
 
@@ -16,15 +16,14 @@ import { SessionPermissionsResource } from './SessionPermissionsResource.js';
 
 export type ApplicationFeature = WebFeatureSet;
 
-@injectable(() => [GraphQLService, SessionPermissionsResource])
 export class FeaturesResource extends CachedDataResource<ApplicationFeature[]> {
+  private readonly graphQLService = inject(GraphQLService);
+
   private baseFeatures: string[];
 
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    sessionPermissionsResource: SessionPermissionsResource,
-  ) {
+  constructor() {
     super(() => []);
+    const sessionPermissionsResource = inject(SessionPermissionsResource);
 
     this.baseFeatures = [];
     sessionPermissionsResource.require(this, EAdminPermission.admin).outdateResource(this);

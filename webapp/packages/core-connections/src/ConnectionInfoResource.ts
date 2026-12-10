@@ -6,10 +6,10 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { inject } from '@cloudbeaver/core-di';
 import { action, makeObservable, observable, runInAction, toJS } from 'mobx';
 
 import { AppAuthService, UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 import { NavNodeInfoResource, NavTreeResource, NodeManagerUtils } from '@cloudbeaver/core-navigation-tree';
 import { ProjectInfoResource, ProjectsService } from '@cloudbeaver/core-projects';
@@ -70,45 +70,31 @@ export interface IConnectionInfoMetadata extends ICachedResourceMetadata {
   connecting?: boolean;
 }
 
-@injectable(() => [
-  GraphQLService,
-  ProjectsService,
-  ProjectInfoResource,
-  DataSynchronizationService,
-  WorkspaceConfigEventHandler,
-  NavNodeInfoResource,
-  DBDriverResource,
-  SessionDataResource,
-  AppAuthService,
-  ConnectionInfoEventHandler,
-  ConnectionStateEventHandler,
-  UserInfoResource,
-  NavTreeResource,
-  ObjectSettingsEventHandler,
-])
 export class ConnectionInfoResource extends CachedMapResource<IConnectionInfoParams, Connection, ConnectionInfoIncludes, IConnectionInfoMetadata> {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly projectsService = inject(ProjectsService);
+  private readonly projectInfoResource = inject(ProjectInfoResource);
+  private readonly dataSynchronizationService = inject(DataSynchronizationService);
+  private readonly workspaceConfigEventHandler = inject(WorkspaceConfigEventHandler);
+  private readonly navNodeInfoResource = inject(NavNodeInfoResource);
+  private readonly navTreeResource = inject(NavTreeResource);
+
   readonly onConnectionCreate: Executor<Connection>;
   readonly onConnectionClose: ISyncExecutor<IConnectionInfoParams>;
 
   private sessionUpdate: boolean;
   private readonly nodeIdMap: Map<string, IConnectionInfoParams>;
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly projectsService: ProjectsService,
-    private readonly projectInfoResource: ProjectInfoResource,
-    private readonly dataSynchronizationService: DataSynchronizationService,
-    private readonly workspaceConfigEventHandler: WorkspaceConfigEventHandler,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
-    dbDriverResource: DBDriverResource,
-    sessionDataResource: SessionDataResource,
-    appAuthService: AppAuthService,
-    connectionInfoEventHandler: ConnectionInfoEventHandler,
-    connectionStateEventHandler: ConnectionStateEventHandler,
-    userInfoResource: UserInfoResource,
-    private readonly navTreeResource: NavTreeResource,
-    objectSettingsEventHandler: ObjectSettingsEventHandler,
-  ) {
+  constructor() {
     super();
+    const projectsService = this.projectsService;
+    const dbDriverResource = inject(DBDriverResource);
+    const sessionDataResource = inject(SessionDataResource);
+    const appAuthService = inject(AppAuthService);
+    const connectionInfoEventHandler = inject(ConnectionInfoEventHandler);
+    const connectionStateEventHandler = inject(ConnectionStateEventHandler);
+    const userInfoResource = inject(UserInfoResource);
+    const navTreeResource = this.navTreeResource;
+    const objectSettingsEventHandler = inject(ObjectSettingsEventHandler);
 
     this.onConnectionCreate = new Executor();
     this.onConnectionClose = new SyncExecutor();

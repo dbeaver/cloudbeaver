@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { ConnectionInfoResource } from '@cloudbeaver/core-connections';
 import { getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
 import { AIChatConversationsService, EAIConversationPromptGeneratorId } from '@cloudbeaver/plugin-ai-chat';
@@ -14,12 +14,9 @@ import { importLazyComponent } from '@cloudbeaver/core-blocks';
 
 export const LazyAIChatConversationScope = importLazyComponent(() => import('./AIChatConversationScope.js').then(m => m.AIChatConversationScope));
 
-@injectable(() => [AIChatConversationsService, ConnectionInfoResource])
 export class AIChatScopeService {
-  constructor(
-    private readonly aiChatConversationsService: AIChatConversationsService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-  ) {}
+  private readonly aiChatConversationsService = inject(AIChatConversationsService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
 
   register(): void {
     this.aiChatConversationsService.menuSections.add(

@@ -6,17 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { DVResultTraceDetailsService } from './DVResultTraceDetailsService.js';
 import { DVResultTraceDetailsBootstrap } from './DVResultTraceDetailsBootstrap.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-data-viewer-result-trace-details',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, proxy(DVResultTraceDetailsBootstrap))
-      .addSingleton(DVResultTraceDetailsBootstrap)
-      .addSingleton(DVResultTraceDetailsService);
-  },
-});
+export default Layer.module(DVResultTraceDetailsBootstrap, DVResultTraceDetailsService);

@@ -5,10 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { computed, makeObservable } from 'mobx';
 
 import { UserDataService, UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type IExecutor, type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 import { CachedMapAllKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { DataSynchronizationService, ServerConfigResource, ServerEventId } from '@cloudbeaver/core-root';
@@ -28,16 +28,14 @@ interface IProjectsUserSettings {
   activeProjectIds: string[];
 }
 
-@injectable(() => [
-  ServerConfigResource,
-  ProjectInfoResource,
-  UserInfoResource,
-  UserDataService,
-  ProjectInfoEventHandler,
-  DataSynchronizationService,
-  NavigationService,
-])
 export class ProjectsService {
+  private readonly serverConfigResource = inject(ServerConfigResource);
+  private readonly projectInfoResource = inject(ProjectInfoResource);
+  private readonly userInfoResource = inject(UserInfoResource);
+  private readonly userDataService = inject(UserDataService);
+  private readonly projectInfoEventHandler = inject(ProjectInfoEventHandler);
+  private readonly dataSynchronizationService = inject(DataSynchronizationService);
+
   get userProject(): ProjectInfo | undefined {
     let project: ProjectInfo | undefined;
 
@@ -102,15 +100,9 @@ export class ProjectsService {
   readonly onActiveProjectChange: IExecutor<IActiveProjectData>;
   readonly getActiveProjectTask: ISyncExecutor;
 
-  constructor(
-    private readonly serverConfigResource: ServerConfigResource,
-    private readonly projectInfoResource: ProjectInfoResource,
-    private readonly userInfoResource: UserInfoResource,
-    private readonly userDataService: UserDataService,
-    private readonly projectInfoEventHandler: ProjectInfoEventHandler,
-    private readonly dataSynchronizationService: DataSynchronizationService,
-    navigationService: NavigationService,
-  ) {
+  constructor() {
+    const navigationService = inject(NavigationService);
+
     this.getActiveProjectTask = new SyncExecutor();
     this.onActiveProjectChange = new Executor();
 

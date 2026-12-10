@@ -7,7 +7,7 @@
  */
 import { useContext, useEffect, useMemo, useState } from 'react';
 
-import { type IServiceConstructor, useService } from '@cloudbeaver/core-di';
+import { type ServiceId, useService } from '@cloudbeaver/core-di';
 import {
   CachedDataResource,
   type CachedDataResourceGetter,
@@ -96,7 +96,7 @@ export function useResource<
   TIncludes extends Readonly<CachedResourceContext<TResource>>,
 >(
   component: { name: string },
-  ctor: IServiceConstructor<TResource> | TResource,
+  ctor: ServiceId<TResource> | TResource,
   keyObj: TResource extends any ? TKeyArg | null | ResourceKeyWithIncludes<TKeyArg, TIncludes> : never,
   actions?: IActions,
 ): TResult<TResource, TKeyArg, TIncludes>;
@@ -107,7 +107,7 @@ export function useResource<
   TIncludes extends CachedResourceContext<TResource>,
 >(
   component: { name: string },
-  ctor: IServiceConstructor<TResource> | TResource,
+  ctor: ServiceId<TResource> | TResource,
   keyObj: TResource extends any ? TKeyArg | null | ResourceKeyWithIncludes<TKeyArg, TIncludes> : never,
   actions?: IActions,
 ): IMapResourceResult<TResource, TIncludes> | IMapResourceListResult<TResource, TIncludes> | IDataResourceResult<TResource, TIncludes> {

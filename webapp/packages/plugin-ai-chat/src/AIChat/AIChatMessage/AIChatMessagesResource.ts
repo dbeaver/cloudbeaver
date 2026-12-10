@@ -6,9 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { inject } from '@cloudbeaver/core-di';
 import { runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
@@ -58,26 +58,20 @@ interface IMessageStreamData {
 
 const BLOCKING_ROLES = [AiMessageType.Assistant, AiMessageType.Confirmation];
 
-@injectable(() => [
-  GraphQLService,
-  LocalizationService,
-  AIChatMessageEventHandler,
-  AIChatFunctionRegistryService,
-  AIChatConversationsResource,
-  UserInfoResource,
-])
 export class AIChatMessagesResource extends CachedMapResource<string, AiMessage[]> {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly localizationService = inject(LocalizationService);
+  private readonly aiChatMessageEventHandler = inject(AIChatMessageEventHandler);
+  private readonly aiChatFunctionRegistryService = inject(AIChatFunctionRegistryService);
+  private readonly aiChatConversationsResource = inject(AIChatConversationsResource);
+
   onMessageStream: SyncExecutor<IMessageStreamData>;
 
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly localizationService: LocalizationService,
-    private readonly aiChatMessageEventHandler: AIChatMessageEventHandler,
-    private readonly aiChatFunctionRegistryService: AIChatFunctionRegistryService,
-    private readonly aiChatConversationsResource: AIChatConversationsResource,
-    userInfoResource: UserInfoResource,
-  ) {
+  constructor() {
     super();
+    const aiChatMessageEventHandler = this.aiChatMessageEventHandler;
+    const aiChatConversationsResource = this.aiChatConversationsResource;
+    const userInfoResource = inject(UserInfoResource);
 
     this.onMessageStream = new SyncExecutor();
 

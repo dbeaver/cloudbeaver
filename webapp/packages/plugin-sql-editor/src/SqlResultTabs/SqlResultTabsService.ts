@@ -5,10 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { action, makeObservable } from 'mobx';
 
 import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { SyncExecutor } from '@cloudbeaver/core-executor';
 
 import type { ISqlEditorResultTab, ISqlEditorTabState } from '../ISqlEditorTabState.js';
@@ -21,16 +21,15 @@ export interface ISqlResultPanelProps {
   tabId: string;
 }
 
-@injectable(() => [SqlQueryService, SqlQueryResultService, OutputLogsService])
 export class SqlResultTabsService {
+  private readonly sqlQueryService = inject(SqlQueryService);
+  private readonly sqlQueryResultService = inject(SqlQueryResultService);
+  private readonly outputLogsService = inject(OutputLogsService);
+
   readonly onResultTabClose: SyncExecutor<{ state: ISqlEditorTabState; tabId: string }>;
   readonly resultPanels: PlaceholderContainer<ISqlResultPanelProps>;
 
-  constructor(
-    private readonly sqlQueryService: SqlQueryService,
-    private readonly sqlQueryResultService: SqlQueryResultService,
-    private readonly outputLogsService: OutputLogsService,
-  ) {
+  constructor() {
     this.onResultTabClose = new SyncExecutor();
     this.resultPanels = new PlaceholderContainer();
 

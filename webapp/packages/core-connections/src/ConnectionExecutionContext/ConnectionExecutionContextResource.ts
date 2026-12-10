@@ -5,10 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { action, makeObservable, runInAction } from 'mobx';
 
 import { AppAuthService, UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import {
   CachedMapAllKey,
   CachedMapResource,
@@ -33,15 +33,16 @@ export type IConnectionExecutionContextInfo = SqlContextInfo & {
   defaultSchema?: string | null;
 };
 
-@injectable(() => [GraphQLService, ConnectionInfoResource, UserInfoResource, AppAuthService])
 export class ConnectionExecutionContextResource extends CachedMapResource<string, IConnectionExecutionContextInfo> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    userInfoResource: UserInfoResource,
-    appAuthService: AppAuthService,
-  ) {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+
+  constructor() {
     super();
+    const connectionInfoResource = this.connectionInfoResource;
+    const userInfoResource = inject(UserInfoResource);
+    const appAuthService = inject(AppAuthService);
+
     this.sync(
       connectionInfoResource,
       () => ConnectionInfoActiveProjectKey,

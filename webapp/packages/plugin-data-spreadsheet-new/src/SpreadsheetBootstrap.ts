@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { ExceptionsCatcherService } from '@cloudbeaver/core-events';
 import { ResultDataFormat } from '@cloudbeaver/core-sdk';
 import { ACTION_OPEN, ActionService, MenuService } from '@cloudbeaver/core-view';
@@ -42,33 +42,22 @@ const VALUE_TEXT_PRESENTATION_ID = 'value-text-presentation';
 
 const SpreadsheetGrid = importLazyComponent(() => import('./SpreadsheetGrid.js').then(m => m.SpreadsheetGrid));
 
-@injectable(() => [
-  DataPresentationService,
-  DataGridSettingsService,
-  DataGridContextMenuOrderService,
-  DataGridContextMenuFilterService,
-  DataGridContextMenuCellEditingService,
-  DataGridContextMenuSaveContentService,
-  DataGridContextMenuGenerateSqlService,
-  ActionService,
-  MenuService,
-  ExceptionsCatcherService,
-])
 export class SpreadsheetBootstrap extends Bootstrap {
-  constructor(
-    private readonly dataPresentationService: DataPresentationService,
-    private readonly dataGridSettingsService: DataGridSettingsService,
-    private readonly dataGridContextMenuOrderService: DataGridContextMenuOrderService,
-    private readonly dataGridContextMenuFilterService: DataGridContextMenuFilterService,
-    private readonly dataGridContextMenuCellEditingService: DataGridContextMenuCellEditingService,
-    private readonly dataGridContextMenuSaveContentService: DataGridContextMenuSaveContentService,
-    private readonly dataGridContextMenuGenerateSqlService: DataGridContextMenuGenerateSqlService,
-    private readonly actionService: ActionService,
-    private readonly menuService: MenuService,
-    exceptionsCatcherService: ExceptionsCatcherService,
-  ) {
+  private readonly dataPresentationService = inject(DataPresentationService);
+  private readonly dataGridSettingsService = inject(DataGridSettingsService);
+  private readonly dataGridContextMenuOrderService = inject(DataGridContextMenuOrderService);
+  private readonly dataGridContextMenuFilterService = inject(DataGridContextMenuFilterService);
+  private readonly dataGridContextMenuCellEditingService = inject(DataGridContextMenuCellEditingService);
+  private readonly dataGridContextMenuSaveContentService = inject(DataGridContextMenuSaveContentService);
+  private readonly dataGridContextMenuGenerateSqlService = inject(DataGridContextMenuGenerateSqlService);
+  private readonly actionService = inject(ActionService);
+  private readonly menuService = inject(MenuService);
+
+  constructor() {
     super();
-    exceptionsCatcherService.ignore('ResizeObserver loop completed with undelivered notifications.'); // Produces by react-data-grid
+    const exceptionsCatcherService = inject(ExceptionsCatcherService);
+
+    exceptionsCatcherService.ignore('ResizeObserver loop completed with undelivered notifications.');
   }
 
   override register(): void | Promise<void> {

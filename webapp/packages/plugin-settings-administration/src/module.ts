@@ -6,14 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { SettingsAdministrationService } from './SettingsAdministrationService.js';
 import { SettingsAdministrationPluginBootstrap } from './SettingsAdministrationPluginBootstrap.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-settings-administration',
-
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(Bootstrap, SettingsAdministrationPluginBootstrap).addSingleton(SettingsAdministrationService);
-  },
-});
+export default Layer.module(SettingsAdministrationPluginBootstrap, SettingsAdministrationService);

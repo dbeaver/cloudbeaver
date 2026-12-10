@@ -5,10 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { computed, makeObservable } from 'mobx';
 
 import { AppAuthService } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapAllKey, CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { ServerConfigResource, WorkspaceConfigEventHandler } from '@cloudbeaver/core-root';
 import {
@@ -30,19 +30,19 @@ export type DBDriverResourceIncludes = Omit<DriverListQueryVariables, 'driverId'
 
 export type DriverPropertyInfo = DriverPropertyInfoFragment;
 
-@injectable(() => [ServerConfigResource, GraphQLService, WorkspaceConfigEventHandler, AppAuthService])
 export class DBDriverResource extends CachedMapResource<string, DBDriver, DBDriverResourceIncludes> {
+  private readonly serverConfigResource = inject(ServerConfigResource);
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly workspaceConfigEventHandler = inject(WorkspaceConfigEventHandler);
+
   get enabledDrivers() {
     return this.values.filter(driver => driver.enabled).sort(this.compare);
   }
 
-  constructor(
-    private readonly serverConfigResource: ServerConfigResource,
-    private readonly graphQLService: GraphQLService,
-    private readonly workspaceConfigEventHandler: WorkspaceConfigEventHandler,
-    appAuthService: AppAuthService,
-  ) {
+  constructor() {
     super();
+    const appAuthService = inject(AppAuthService);
+
     appAuthService.requireAuthentication(this);
 
     this.sync(

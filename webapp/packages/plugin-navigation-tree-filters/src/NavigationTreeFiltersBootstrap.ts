@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { LocalizationService } from '@cloudbeaver/core-localization';
@@ -19,17 +19,12 @@ const NavigationTreeFiltersDialog = importLazyComponent(() =>
   import('./NavigationTreeFiltersDialog/NavigationTreeFiltersDialog.js').then(m => m.NavigationTreeFiltersDialog),
 );
 
-@injectable(() => [CommonDialogService, MenuService, LocalizationService, NavTreeResource, NotificationService])
 export class NavigationTreeFiltersBootstrap extends Bootstrap {
-  constructor(
-    private readonly commonDialogService: CommonDialogService,
-    private readonly menuService: MenuService,
-    private readonly localizationService: LocalizationService,
-    private readonly navTreeResource: NavTreeResource,
-    private readonly notificationService: NotificationService,
-  ) {
-    super();
-  }
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly menuService = inject(MenuService);
+  private readonly localizationService = inject(LocalizationService);
+  private readonly navTreeResource = inject(NavTreeResource);
+  private readonly notificationService = inject(NotificationService);
 
   override register(): void {
     this.menuService.addCreator({

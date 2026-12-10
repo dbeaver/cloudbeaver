@@ -15,8 +15,6 @@ import { IDatabaseDataSource } from '../IDatabaseDataSource.js';
 import type { IDatabaseResultSet } from '../IDatabaseResultSet.js';
 import { EOrder, type Order } from '../Order.js';
 import type { IDatabaseDataConstraintAction } from './IDatabaseDataConstraintAction.js';
-import { injectable } from '@cloudbeaver/core-di';
-import { IDatabaseDataResult } from '../IDatabaseDataResult.js';
 
 export const IS_NULL_ID = 'IS_NULL';
 export const IS_NOT_NULL_ID = 'IS_NOT_NULL';
@@ -57,7 +55,6 @@ export function applyPersistedDataFilterConstraints<TOptions extends IDatabaseDa
   });
 }
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult])
 export class DatabaseDataConstraintAction
   extends DatabaseDataAction<IDatabaseDataOptions, IDatabaseResultSet>
   implements IDatabaseDataConstraintAction<IDatabaseResultSet>
@@ -84,9 +81,10 @@ export class DatabaseDataConstraintAction
     return this.source.options.constraints.filter(isFilterConstraint);
   }
 
-  constructor(source: IDatabaseDataSource, result: IDatabaseDataResult) {
-    super(source as unknown as IDatabaseDataSource<any, IDatabaseResultSet>, result as IDatabaseResultSet);
-    updateConstraintsForResult(source as unknown as IDatabaseDataSource<any, IDatabaseResultSet>, result as IDatabaseResultSet);
+  constructor() {
+    super();
+
+    updateConstraintsForResult(this.source as unknown as IDatabaseDataSource<any, IDatabaseResultSet>, this.result as IDatabaseResultSet);
 
     makeObservable(this, {
       orderConstraints: computed,

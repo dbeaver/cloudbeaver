@@ -6,13 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { ModuleRegistry } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { ScriptExportService } from './ScriptExportService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-script-export',
-
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(ScriptExportService);
-  },
-});
+export default Layer.module(ScriptExportService);

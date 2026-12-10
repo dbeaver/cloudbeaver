@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -21,8 +21,8 @@ export function getUserFormConnectionAccessPart(formState: IFormState<IUserFormS
     const userFormInfoPart = getUserFormInfoPart(formState);
 
     const di = context.get(DATA_CONTEXT_DI_PROVIDER)!;
-    const usersResource = di.getService(UsersResource);
-    const projectInfoResource = di.getService(ProjectInfoResource);
+    const usersResource = di.getUnsafe(UsersResource);
+    const projectInfoResource = di.getUnsafe(ProjectInfoResource);
 
     return new UserFormConnectionAccessPart(formState, usersResource, projectInfoResource, userFormInfoPart);
   });

@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
 import { CachedDataResource } from '@cloudbeaver/core-resource';
 import { SessionResource } from '@cloudbeaver/core-root';
@@ -22,14 +22,13 @@ export interface IUserMetaParameterOptions {
   required: boolean;
 }
 
-@injectable(() => [GraphQLService, SessionResource, UserInfoResource])
 export class UserMetaParametersResource extends CachedDataResource<UserMetaParameter[]> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    sessionResource: SessionResource,
-    userInfoResource: UserInfoResource,
-  ) {
+  private readonly graphQLService = inject(GraphQLService);
+
+  constructor() {
     super(() => []);
+    const sessionResource = inject(SessionResource);
+    const userInfoResource = inject(UserInfoResource);
 
     this.sync(
       sessionResource,

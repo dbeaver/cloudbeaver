@@ -6,17 +6,14 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 
 import { AIProfileFormService } from './AIProfileFormService.js';
 
 const AIProfileOptions = importLazyComponent(() => import('./Options/AIProfileOptions.js').then(m => m.AIProfileOptions));
 
-@injectable(() => [AIProfileFormService])
 export class AIProfileFormTabBootstrap extends Bootstrap {
-  constructor(private readonly aiProfileFormService: AIProfileFormService) {
-    super();
-  }
+  private readonly aiProfileFormService = inject(AIProfileFormService);
 
   override register(): void {
     this.aiProfileFormService.parts.add({

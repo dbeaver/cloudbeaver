@@ -5,11 +5,11 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { action, computed, makeObservable, observable, runInAction } from 'mobx';
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { Executor, ExecutorInterrupter } from '@cloudbeaver/core-executor';
@@ -23,8 +23,13 @@ import { nodeDeletionPlanContext } from './nodeDeletionPlanContext.js';
 
 const NodeDeletionDialog = importLazyComponent(() => import('./NodeDeletionDialog.js').then(m => m.NodeDeletionDialog));
 
-@injectable(() => [CommonDialogService, NotificationService, LocalizationService, NavNodeInfoResource, ProjectInfoResource])
 export class NodeDeletionService {
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly localizationService = inject(LocalizationService);
+  private readonly navNodeInfoResource = inject(NavNodeInfoResource);
+  private readonly projectInfoResource = inject(ProjectInfoResource);
+
   readonly prepareDeletion = new Executor<NavNode[]>();
   private deleting = false;
 
@@ -32,13 +37,7 @@ export class NodeDeletionService {
     return this.deleting;
   }
 
-  constructor(
-    private readonly commonDialogService: CommonDialogService,
-    private readonly notificationService: NotificationService,
-    private readonly localizationService: LocalizationService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
-    private readonly projectInfoResource: ProjectInfoResource,
-  ) {
+  constructor() {
     makeObservable<this, 'deleting'>(this, {
       deleting: observable,
       isDeleting: computed,

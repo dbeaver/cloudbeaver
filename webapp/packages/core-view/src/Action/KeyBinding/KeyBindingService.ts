@@ -6,12 +6,10 @@
  * you may not use this file except in compliance with the License.
  */
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { injectable } from '@cloudbeaver/core-di';
 
 import type { IAction } from '../../Action/IAction.js';
 import type { IKeyBindingHandler, IKeyBindingHandlerOptions } from './IKeyBindingHandler.js';
 
-@injectable()
 export class KeyBindingService {
   private readonly handlers: Map<string, IKeyBindingHandler>;
 

@@ -8,7 +8,7 @@
 import { makeObservable, observable } from 'mobx';
 
 import { ConnectionExecutionContextService, ConnectionInfoResource, createConnectionParam } from '@cloudbeaver/core-connections';
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
+import { Container, inject } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { AsyncTaskInfoEventHandler, AsyncTaskInfoService } from '@cloudbeaver/core-root';
 import { GraphQLService } from '@cloudbeaver/core-sdk';
@@ -66,45 +66,28 @@ export function SqlScriptErrorContext(): ISqlScriptErrorContext {
   };
 }
 
-@injectable(() => [
-  IServiceProvider,
-  TableViewerStorageService,
-  GraphQLService,
-  NotificationService,
-  ConnectionInfoResource,
-  ConnectionExecutionContextService,
-  SqlQueryResultService,
-  AsyncTaskInfoService,
-  DataViewerDataChangeConfirmationService,
-  DataViewerService,
-  SqlDataSourceService,
-  DataViewerSettingsService,
-  CommonDialogService,
-  AsyncTaskInfoEventHandler,
-  SqlEditorPermissionService,
-])
 export class SqlQueryService {
+  private readonly serviceProvider: Container<any> = inject(Container);
+  private readonly tableViewerStorageService = inject(TableViewerStorageService);
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly connectionExecutionContextService = inject(ConnectionExecutionContextService);
+  private readonly sqlQueryResultService = inject(SqlQueryResultService);
+  private readonly asyncTaskInfoService = inject(AsyncTaskInfoService);
+  private readonly dataViewerDataChangeConfirmationService = inject(DataViewerDataChangeConfirmationService);
+  private readonly dataViewerService = inject(DataViewerService);
+  private readonly sqlDataSourceService = inject(SqlDataSourceService);
+  private readonly dataViewerSettingsService = inject(DataViewerSettingsService);
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly asyncTaskInfoEventHandler = inject(AsyncTaskInfoEventHandler);
+  private readonly sqlEditorPermissionService = inject(SqlEditorPermissionService);
+
   private readonly statisticsMap: Map<string, IQueryExecutionStatistics>;
   readonly onQueryExecution: IExecutor<ISqlEditorTabState>;
   readonly onScriptQueryError: IExecutor<ISqlScriptQueryError>;
 
-  constructor(
-    private readonly serviceProvider: IServiceProvider,
-    private readonly tableViewerStorageService: TableViewerStorageService,
-    private readonly graphQLService: GraphQLService,
-    private readonly notificationService: NotificationService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly connectionExecutionContextService: ConnectionExecutionContextService,
-    private readonly sqlQueryResultService: SqlQueryResultService,
-    private readonly asyncTaskInfoService: AsyncTaskInfoService,
-    private readonly dataViewerDataChangeConfirmationService: DataViewerDataChangeConfirmationService,
-    private readonly dataViewerService: DataViewerService,
-    private readonly sqlDataSourceService: SqlDataSourceService,
-    private readonly dataViewerSettingsService: DataViewerSettingsService,
-    private readonly commonDialogService: CommonDialogService,
-    private readonly asyncTaskInfoEventHandler: AsyncTaskInfoEventHandler,
-    private readonly sqlEditorPermissionService: SqlEditorPermissionService,
-  ) {
+  constructor() {
     this.statisticsMap = new Map();
     this.onQueryExecution = new Executor();
     this.onScriptQueryError = new Executor();

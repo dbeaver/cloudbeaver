@@ -6,13 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { SettingsPanelPluginBootstrap } from './SettingsPanelPluginBootstrap.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-settings-panel',
-
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(Bootstrap, SettingsPanelPluginBootstrap);
-  },
-});
+export default Layer.module(SettingsPanelPluginBootstrap);

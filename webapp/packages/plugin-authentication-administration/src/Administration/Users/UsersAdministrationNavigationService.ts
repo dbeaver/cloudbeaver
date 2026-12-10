@@ -1,12 +1,12 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { AdministrationScreenService } from '@cloudbeaver/core-administration';
-import { injectable } from '@cloudbeaver/core-di';
 
 import { ADMINISTRATION_ITEM_USER_CREATE_PARAM } from './ADMINISTRATION_ITEM_USER_CREATE_PARAM.js';
 
@@ -17,11 +17,12 @@ export enum EUsersAdministrationSub {
   Permissions = 'permissions',
 }
 
-@injectable(() => [AdministrationScreenService])
 export class UsersAdministrationNavigationService {
+  private readonly administrationScreenService = inject(AdministrationScreenService);
+
   static ItemName = 'users';
 
-  constructor(private readonly administrationScreenService: AdministrationScreenService) {
+  constructor() {
     this.navToRoot = this.navToRoot.bind(this);
   }
 

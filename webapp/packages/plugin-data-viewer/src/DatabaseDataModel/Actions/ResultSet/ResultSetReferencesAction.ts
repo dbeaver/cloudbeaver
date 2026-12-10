@@ -6,14 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { inject } from '@cloudbeaver/core-di';
 import { makeObservable, observable } from 'mobx';
 
 import { GraphQLService, ResultDataFormat, type SqlResultAssociation } from '@cloudbeaver/core-sdk';
-import { injectable } from '@cloudbeaver/core-di';
 
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import type { IDatabaseResultSet } from '../../IDatabaseResultSet.js';
-import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 import { DatabaseDataAction } from '../../DatabaseDataAction.js';
 import type { IDatabaseReferencesAction } from '../IDatabaseReferencesAction.js';
 
@@ -21,18 +19,16 @@ export interface ISqlResultAssociation extends SqlResultAssociation {
   id: string;
 }
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, GraphQLService])
 export class ResultSetReferencesAction extends DatabaseDataAction<any, IDatabaseResultSet> implements IDatabaseReferencesAction<IDatabaseResultSet> {
+  private readonly graphQLService = inject(GraphQLService);
+
   static dataFormat = [ResultDataFormat.Resultset];
 
   associations: ISqlResultAssociation[];
 
-  constructor(
-    source: IDatabaseDataSource,
-    result: IDatabaseDataResult,
-    private readonly graphQLService: GraphQLService,
-  ) {
-    super(source as unknown as IDatabaseDataSource<unknown, IDatabaseResultSet>, result as IDatabaseResultSet);
+  constructor() {
+    super();
+
     this.associations = [];
 
     makeObservable(this, {

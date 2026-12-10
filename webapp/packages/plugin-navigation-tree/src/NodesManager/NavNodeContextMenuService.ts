@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { RenameDialog } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import {
@@ -45,31 +45,16 @@ export interface INodeMenuData {
   actions?: INodeActions;
 }
 
-@injectable(() => [
-  NavNodeManagerService,
-  NotificationService,
-  CommonDialogService,
-  NavTreeResource,
-  ActionService,
-  MenuService,
-  NavNodeInfoResource,
-  NavTreeSettingsService,
-  ConnectionInfoResource,
-])
 export class NavNodeContextMenuService extends Bootstrap {
-  constructor(
-    private readonly navNodeManagerService: NavNodeManagerService,
-    private readonly notificationService: NotificationService,
-    private readonly commonDialogService: CommonDialogService,
-    private readonly navTreeResource: NavTreeResource,
-    private readonly actionService: ActionService,
-    private readonly menuService: MenuService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
-    private readonly navTreeSettingsService: NavTreeSettingsService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-  ) {
-    super();
-  }
+  private readonly navNodeManagerService = inject(NavNodeManagerService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly navTreeResource = inject(NavTreeResource);
+  private readonly actionService = inject(ActionService);
+  private readonly menuService = inject(MenuService);
+  private readonly navNodeInfoResource = inject(NavNodeInfoResource);
+  private readonly navTreeSettingsService = inject(NavTreeSettingsService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
 
   override register(): void {
     this.actionService.addHandler({

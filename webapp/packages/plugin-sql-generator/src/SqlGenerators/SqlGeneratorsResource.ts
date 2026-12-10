@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
 import { CachedMapResource, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
@@ -31,14 +31,13 @@ export const getDefaultQueryGeneratorOptions = (): SqlQueryGeneratorOptions => (
 
 export const DDL_GENERATOR_ID = 'tableDDL';
 
-@injectable(() => [GraphQLService, AsyncTaskInfoService, NavNodeInfoResource])
 export class SqlGeneratorsResource extends CachedMapResource<ISqlGeneratorsKey, SqlQueryGenerator[]> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly asyncTaskInfoService: AsyncTaskInfoService,
-    navNodeInfoResource: NavNodeInfoResource,
-  ) {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly asyncTaskInfoService = inject(AsyncTaskInfoService);
+
+  constructor() {
     super();
+    const navNodeInfoResource = inject(NavNodeInfoResource);
 
     const mapKeys = (key: ResourceKey<string>) => {
       const nodeIds = new Set(ResourceKeyUtils.toArray(navNodeInfoResource.aliases.transformToKey(key)));
