@@ -44,7 +44,8 @@ jobs:
           git fetch origin "${{ github.base_ref }}" --depth=1
           FILES=$(git diff --name-only 'origin/${{ github.base_ref }}' ${{ github.sha }} -- . | sed 's|^webapp/||')
           if [ -n "$FILES" ]; then
-            pnpm lint --pass-on-no-patterns --no-error-on-unmatched-pattern $FILES
+            # Run ESLint directly to keep file paths out of pnpm's lifecycle environment.
+            pnpm exec eslint --pass-on-no-patterns --no-error-on-unmatched-pattern $FILES
           else
             echo "No files to lint"
           fi

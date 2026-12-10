@@ -5,5 +5,6 @@ Bundle-SymbolicName: io.cloudbeaver.resources.drivers.base;singleton:=true
 Bundle-Version: 1.0.160.qualifier
 Bundle-Release-Date: 20261221
 Bundle-Vendor: DBeaver Corp
+Bundle-RequiredExecutionEnvironment: JavaSE-25
 Bundle-ActivationPolicy: lazy
 Automatic-Module-Name: io.cloudbeaver.resources.drivers.base

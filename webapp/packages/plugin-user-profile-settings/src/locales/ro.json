@@ -1,0 +1,7 @@
+{
+  "plugin_user_profile_settings_tab_label": "Preferințe",
+  "plugin_user_profile_settings_action_description": "Preferințele utilizatorului",
+  "plugin_user_profile_settings_save_success": "Preferințele au fost salvate cu succes",
+  "plugin_user_profile_settings_save_fail": "Salvarea preferințelor a eșuat",
+  "plugin_user_profile_settings_restore_defaults": "Restabilește valorile implicite"
+}

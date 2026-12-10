@@ -1,0 +1,6 @@
+{
+  "plugin_data_viewer_references": "Referencias",
+  "plugin_data_viewer_references_no_references": "No se encontraron referencias",
+  "plugin_data_viewer_references_no_reference": "No se encontró ninguna referencia",
+  "plugin_data_viewer_references_no_target_node": "No se encontró el nodo de destino"
+}

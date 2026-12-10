@@ -12,8 +12,6 @@ export * from './AppScreen/AppScreenService.js';
 export * from './AppScreen/AppScreenBootstrap.js';
 export * from './AppScreen/SkipNavService.js';
 
-export * from './AppLocaleService.js';
-
 // components
 export * from './BodyLazy.js';
 

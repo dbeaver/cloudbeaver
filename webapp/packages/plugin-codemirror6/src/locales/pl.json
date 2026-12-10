@@ -1,0 +1,14 @@
+{
+  "plugin_codemirror_search_input_placeholder": "Szukaj...",
+  "plugin_codemirror_search_case_sensitive": "Uwzględniaj wielkość liter",
+  "plugin_codemirror_search_literal": "Użyj wyrażenia regularnego",
+  "plugin_codemirror_search_whole_word": "Dopasuj całe słowo",
+  "plugin_codemirror_search_replace": "Zastąp",
+  "plugin_codemirror_search_replace_toggle": "Przełącz zastępowanie",
+  "plugin_codemirror_search_replace_all": "Zastąp wszystko",
+  "plugin_codemirror_search_find_next": "Znajdź następne (Enter)",
+  "plugin_codemirror_search_find_previous": "Znajdź poprzednie (Shift+Enter)",
+  "plugin_codemirror_search_matches_of": "z",
+  "plugin_codemirror_search_matches_none": "Nie znaleziono",
+  "plugin_codemirror_search_close": "Zamknij (Escape)"
+}

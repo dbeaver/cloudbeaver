@@ -1,0 +1,14 @@
+{
+  "core_authentication_auth_settings_group": "المصادقة",
+  "settings_authentication_disable_anonymous_access_name": "تعطيل الوصول المجهول",
+  "settings_authentication_disable_anonymous_access_description": "تعطيل ميزة الوصول المجهول",
+  "core_authentication_password_policy_min_length": "يجب ألا يقل طول كلمة المرور عن {min} أحرف",
+  "core_authentication_password_policy_upper_lower_case": "يجب أن تحتوي كلمة المرور على أحرف كبيرة وصغيرة",
+  "core_authentication_password_policy_min_digits": "يجب أن تحتوي كلمة المرور على {min} أرقام على الأقل",
+  "core_authentication_password_policy_min_special_characters": "يجب أن تحتوي كلمة المرور على {min} رموز خاصة على الأقل",
+  "core_authentication_role_administrator": "مسؤول",
+  "core_authentication_role_manager": "مدير",
+  "core_authentication_role_editor": "محرر",
+  "core_authentication_role_viewer": "مشاهد",
+  "core_authentication_role_developer": "مطوّر"
+}
