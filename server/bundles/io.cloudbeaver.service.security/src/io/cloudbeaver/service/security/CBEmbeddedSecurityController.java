@@ -23,6 +23,7 @@ import com.google.gson.ToNumberPolicy;
 import com.google.gson.reflect.TypeToken;
 import io.cloudbeaver.DBWConstants;
 import io.cloudbeaver.auth.*;
+import io.cloudbeaver.auth.provider.local.LocalAuthProvider;
 import io.cloudbeaver.model.app.ServletAuthApplication;
 import io.cloudbeaver.model.app.ServletAuthConfiguration;
 import io.cloudbeaver.model.config.SMControllerConfiguration;
@@ -78,7 +79,7 @@ import java.util.stream.Collectors;
  * Server controller
  */
 public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
-    implements SMAdminController, SMAuthenticationManager {
+    implements SMAdminController, SMAuthenticationManager, LocalAuthProvider.UserSessionInvalidator {
 
     private static final Log log = Log.getLog(CBEmbeddedSecurityController.class);
 
@@ -1510,6 +1511,54 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
     ) throws DBException {
         String userId = getUserIdOrThrow();
         setUserCredentials(userId, authProviderId, credentials);
+    }
+
+    @Override
+    public void setCurrentUserCredentialsAndInvalidateOtherSessions(
+        @NotNull String authProviderId,
+        @NotNull Map<String, Object> credentials
+    ) throws DBException {
+        String userId = getUserIdOrThrow();
+        String currentSessionId = getSmSessionId();
+        if (CommonUtils.isEmpty(currentSessionId)) {
+            throw new SMException("Password change requires an authenticated session");
+        }
+        List<String> revokedSessionIds;
+        try (Connection dbCon = database.openConnection(); JDBCTransaction transaction = new JDBCTransaction(dbCon)) {
+            try {
+                revokedSessionIds = JDBCUtils.queryStrings(
+                    dbCon,
+                    "SELECT DISTINCT SESSION_ID FROM {table_prefix}CB_AUTH_TOKEN WHERE USER_ID=? AND SESSION_ID<>?",
+                    userId,
+                    currentSessionId
+                );
+                setUserCredentials(dbCon, userId, authProviderId, credentials);
+                // Delete access and refresh tokens together, including tokens with an expired access lifetime.
+                JDBCUtils.executeStatement(
+                    dbCon,
+                    "DELETE FROM {table_prefix}CB_AUTH_TOKEN WHERE USER_ID=? AND SESSION_ID<>?",
+                    userId,
+                    currentSessionId
+                );
+                transaction.commit();
+            } catch (SQLException | DBException | RuntimeException e) {
+                try {
+                    transaction.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw new DBCException("Error changing user credentials", e);
+        }
+        // Publish only after commit; the event closes cached web sessions on the receiving nodes.
+        // An empty session list means "close all sessions" to the event handler, so never publish it here.
+        if (!revokedSessionIds.isEmpty()) {
+            application.getEventController().addEvent(
+                new WSUserCloseSessionsEvent(revokedSessionIds, currentSessionId, userId)
+            );
+        }
     }
 
     @Override

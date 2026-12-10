@@ -35,12 +35,15 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.*;
 import java.util.stream.Collectors;
 
 public class AuthenticationTest extends CloudbeaverMockTest {
     private static final String TEST_UI_SETTING = "authenticationTest";
     private static final int MAX_UI_SETTINGS_BYTES = 64000;
+    private static final Duration SESSION_REVOCATION_TIMEOUT = Duration.ofSeconds(10);
+    private static final long SESSION_REVOCATION_POLL_MILLIS = 50;
     private static final String GQL_OPEN_SESSION = """
         mutation openSession($defaultLocale: String) {
           result: openSession(defaultLocale: $defaultLocale) {
@@ -91,6 +94,79 @@ public class AuthenticationTest extends CloudbeaverMockTest {
         query setUserCredentials($userId: ID!, $providerId: ID!, $credentials: Object!) {
           result: setUserCredentials(userId: $userId, providerId: $providerId, credentials: $credentials)
         }""";
+    private static final String GQL_CHANGE_LOCAL_PASSWORD = """
+        query changeLocalPassword($oldPassword: String!, $newPassword: String!) {
+          result: authChangeLocalPassword(oldPassword: $oldPassword, newPassword: $newPassword)
+        }""";
+
+    @Test
+    public void testLocalPasswordChangeRevokesOtherSessions() throws Exception {
+        WebGQLClient admin = CEAppStarter.createClient();
+        CEAppStarter.authenticateTestUser(admin);
+        String userId = "password-revocation-" + UUID.randomUUID();
+        String oldPassword = SecurityUtils.makeDigest("old-password");
+        String newPassword = SecurityUtils.makeDigest("new-password");
+        admin.sendQuery(GQL_CREATE_USER, Map.of("userId", userId, "enabled", true, "authRole", "user"));
+        try {
+            admin.sendQuery(GQL_SET_USER_CREDENTIALS, Map.of(
+                "userId", userId,
+                "providerId", LocalAuthProvider.PROVIDER_ID,
+                "credentials", Map.of(LocalAuthProvider.CRED_PASSWORD, oldPassword)
+            ));
+            Map<String, Object> credentials = Map.of(
+                LocalAuthProvider.CRED_USER, userId,
+                LocalAuthProvider.CRED_PASSWORD, oldPassword
+            );
+            WebGQLClient current = CEAppStarter.createClient();
+            WebGQLClient other = CEAppStarter.createClient();
+            for (WebGQLClient client : List.of(current, other)) {
+                Map<String, Object> authInfo = CEAppStarter.authenticateTestUser(client, credentials);
+                Assertions.assertEquals(SMAuthStatus.SUCCESS.name(), JSONUtils.getString(authInfo, "authStatus"));
+                readUISettings(client);
+            }
+            var application = CEAppStarter.getTestApp();
+            WebSession otherSession = (WebSession) application.getSessionManager().getSession(other.getSessionIdCookie());
+            Assertions.assertNotNull(otherSession);
+            var otherCredentials = otherSession.getUserContext().getActiveUserCredentials();
+            Assertions.assertNotNull(otherCredentials);
+            var otherController = application.createSecurityController(() -> otherCredentials);
+            otherController.getTokenPermissions();
+
+            Assertions.assertThrows(DBException.class, () -> current.sendQuery(GQL_CHANGE_LOCAL_PASSWORD, Map.of(
+                "oldPassword", SecurityUtils.makeDigest("incorrect-password"), "newPassword", newPassword
+            )));
+            // A rejected change must leave both sessions authenticated.
+            readUISettings(current);
+            readUISettings(other);
+            otherController.getTokenPermissions();
+
+            Boolean changed = current.sendQuery(GQL_CHANGE_LOCAL_PASSWORD, Map.of(
+                "oldPassword", oldPassword, "newPassword", newPassword
+            ));
+            Assertions.assertEquals(Boolean.TRUE, changed);
+            Assertions.assertThrows(DBException.class, otherController::getTokenPermissions);
+            // Session-close events are processed asynchronously; wait for removal before checking cached access.
+            Assertions.assertTimeoutPreemptively(SESSION_REVOCATION_TIMEOUT, () -> {
+                while (application.getSessionManager().getSession(other.getSessionIdCookie()) != null) {
+                    Thread.sleep(SESSION_REVOCATION_POLL_MILLIS);
+                }
+            });
+            readUISettings(current);
+            Assertions.assertThrows(DBException.class, () -> readUISettings(other));
+            readUISettings(admin);
+
+            Assertions.assertThrows(DBException.class, () ->
+                CEAppStarter.authenticateTestUser(CEAppStarter.createClient(), credentials)
+            );
+            Map<String, Object> newLogin = CEAppStarter.authenticateTestUser(CEAppStarter.createClient(), Map.of(
+                LocalAuthProvider.CRED_USER, userId,
+                LocalAuthProvider.CRED_PASSWORD, newPassword
+            ));
+            Assertions.assertEquals(SMAuthStatus.SUCCESS.name(), JSONUtils.getString(newLogin, "authStatus"));
+        } finally {
+            admin.sendQuery(GQL_DELETE_USER, Map.of("userId", userId));
+        }
+    }
 
     @Test
     public void testLegacyAuthUpdateStatusIsUnavailable() throws Exception {
