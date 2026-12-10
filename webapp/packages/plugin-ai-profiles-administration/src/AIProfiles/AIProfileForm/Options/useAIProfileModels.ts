@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { action, observable, runInAction } from 'mobx';
+import { action, observable } from 'mobx';
 
 import { useObservableRef } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
@@ -55,9 +55,7 @@ export function useAIProfileModels(): IAIProfileModelsState {
           const models = await this.aiEnginePropertiesResource.loadModels(engineId, profileId, refresh);
 
           if (request === this.generation) {
-            runInAction(() => {
-              this.data = models.toSorted((a, b) => a.id.localeCompare(b.id));
-            });
+            this.data = models.toSorted((a, b) => a.id.localeCompare(b.id));
           }
         } catch (error: any) {
           if (refresh && request === this.generation) {
@@ -65,9 +63,7 @@ export function useAIProfileModels(): IAIProfileModelsState {
           }
         } finally {
           if (request === this.generation) {
-            runInAction(() => {
-              this.isLoading = false;
-            });
+            this.isLoading = false;
           }
         }
       },
