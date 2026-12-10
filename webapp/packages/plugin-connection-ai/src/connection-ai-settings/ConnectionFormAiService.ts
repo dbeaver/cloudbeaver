@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { FormBaseService, type IFormState } from '@cloudbeaver/core-ui';
@@ -18,8 +17,9 @@ export type ConnectionFormAiContainerProps = {
   metaTransferConfirmed?: boolean;
 };
 
-@injectable(() => [LocalizationService, NotificationService])
 export class ConnectionFormAiService extends FormBaseService<IConnectionFormState, IConnectionFormProps> {
+  static readonly inject = [LocalizationService, NotificationService] as const;
+
   readonly optionsContainer: PlaceholderContainer<ConnectionFormAiContainerProps>;
 
   constructor(localizationService: LocalizationService, notificationService: NotificationService) {

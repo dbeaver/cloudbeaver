@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
 import { schema } from '@cloudbeaver/core-utils';
@@ -28,16 +27,17 @@ const FUNCTION_DB_OPEN_SQL_EDITOR_SCHEMA = schema.object({
   newEditor: schema.boolean().optional(),
 });
 
-@injectable(() => [
-  NavNodeManagerService,
-  AIChatFunctionRegistryService,
-  AIChatContextService,
-  SqlEditorNavigatorService,
-  AIChatConversationsService,
-  LocalizationService,
-  AIChatConversationsResource,
-])
 export class AIChatFunctionsService {
+  static readonly inject = [
+    NavNodeManagerService,
+    AIChatFunctionRegistryService,
+    AIChatContextService,
+    SqlEditorNavigatorService,
+    AIChatConversationsService,
+    LocalizationService,
+    AIChatConversationsResource,
+  ] as const;
+
   constructor(
     private readonly navNodeManagerService: NavNodeManagerService,
     private readonly aiChatFunctionRegistryService: AIChatFunctionRegistryService,

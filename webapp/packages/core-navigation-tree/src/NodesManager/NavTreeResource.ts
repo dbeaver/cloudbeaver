@@ -9,7 +9,6 @@
 import { action, computed, makeObservable, observable, runInAction } from 'mobx';
 
 import { AppAuthService, UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type IExecutionContext, type IExecutor } from '@cloudbeaver/core-executor';
 import { ProjectInfoResource } from '@cloudbeaver/core-projects';
 import {
@@ -61,16 +60,17 @@ export interface INavNodeRenameData {
   newNodeId: string;
 }
 
-@injectable(() => [
-  GraphQLService,
-  NavNodeInfoResource,
-  NavTreeSettingsService,
-  SessionDataResource,
-  UserInfoResource,
-  ProjectInfoResource,
-  AppAuthService,
-])
 export class NavTreeResource extends CachedMapResource<string, string[], Record<string, unknown>, INodeMetadata> {
+  static readonly inject = [
+    GraphQLService,
+    NavNodeInfoResource,
+    NavTreeSettingsService,
+    SessionDataResource,
+    UserInfoResource,
+    ProjectInfoResource,
+    AppAuthService,
+  ] as const;
+
   readonly onNodeRefresh: IExecutor<string>;
   readonly onNodeRename: IExecutor<INavNodeRenameData>;
   readonly onNodeMove: IExecutor<INavNodeMoveData>;

@@ -6,14 +6,14 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent, PlaceholderContainer } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 
 import { AppScreenService } from './AppScreenService.js';
 
 const SkipNavLinks = importLazyComponent(() => import('./SkipNavLinks.js').then(m => m.SkipNavLinks));
 
-@injectable(() => [AppScreenService])
 export class SkipNavService {
+  static readonly inject = [AppScreenService] as const;
+
   readonly extraLinks: PlaceholderContainer;
 
   constructor(private readonly appScreenService: AppScreenService) {

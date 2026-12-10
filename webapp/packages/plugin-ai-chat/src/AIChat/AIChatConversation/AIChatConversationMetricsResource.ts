@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapResource, isResourceAlias, resourceKeyList, ResourceKeyUtils, type ResourceKey } from '@cloudbeaver/core-resource';
 import { type AiChatConversationMetricsFragment, GraphQLService } from '@cloudbeaver/core-sdk';
 
@@ -15,8 +14,9 @@ import { AIChatConversationsResource } from './AIChatConversationsResource.js';
 
 type AIChatConversationMetrics = AiChatConversationMetricsFragment;
 
-@injectable(() => [GraphQLService, AIChatMessagesResource, AIChatConversationsResource])
 export class AIChatConversationMetricsResource extends CachedMapResource<string, AIChatConversationMetrics> {
+  static readonly inject = [GraphQLService, AIChatMessagesResource, AIChatConversationsResource] as const;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     aiChatMessagesResource: AIChatMessagesResource,

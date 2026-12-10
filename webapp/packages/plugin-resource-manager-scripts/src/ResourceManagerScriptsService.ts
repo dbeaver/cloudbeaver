@@ -9,7 +9,6 @@ import { computed, makeObservable } from 'mobx';
 
 import { UserConfigurationStorage, UserDataService } from '@cloudbeaver/core-authentication';
 import { type IConnectionExecutionContextInfo, NOT_INITIALIZED_CONTEXT_ID } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import type { ProjectInfo } from '@cloudbeaver/core-projects';
 import { getRmResourceKey, ResourceManagerResource } from '@cloudbeaver/core-resource-manager';
 import { ServerConfigResource } from '@cloudbeaver/core-root';
@@ -34,16 +33,17 @@ interface IResourceProperties {
 
 export const SCRIPTS_TAB_ID = 'resource-manager-scripts-tab';
 
-@injectable(() => [
-  UserDataService,
-  ServerConfigResource,
-  ResourceManagerService,
-  ResourceManagerResource,
-  ResourceManagerScriptsSettingsService,
-  SideBarPanelService,
-  UserConfigurationStorage,
-])
 export class ResourceManagerScriptsService {
+  static readonly inject = [
+    UserDataService,
+    ServerConfigResource,
+    ResourceManagerService,
+    ResourceManagerResource,
+    ResourceManagerScriptsSettingsService,
+    SideBarPanelService,
+    UserConfigurationStorage,
+  ] as const;
+
   get active() {
     return this.enabled && this.settings.active;
   }

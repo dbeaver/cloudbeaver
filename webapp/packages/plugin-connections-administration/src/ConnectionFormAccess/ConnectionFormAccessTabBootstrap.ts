@@ -7,7 +7,7 @@
  */
 
 import { AdministrationScreenService } from '@cloudbeaver/core-administration';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { isGlobalProject, ProjectInfoResource } from '@cloudbeaver/core-projects';
 import { EAdminPermission, PermissionsService, SessionPermissionsResource } from '@cloudbeaver/core-root';
 import { ConnectionFormService, getConnectionFormOptionsPart } from '@cloudbeaver/plugin-connections';
@@ -17,8 +17,15 @@ import { importLazyComponent } from '@cloudbeaver/core-blocks';
 
 const ConnectionAccessTable = importLazyComponent(() => import('./ConnectionAccessTable.js').then(m => m.ConnectionAccessTable));
 
-@injectable(() => [ConnectionFormService, AdministrationScreenService, SessionPermissionsResource, PermissionsService, ProjectInfoResource])
 export class ConnectionFormAccessTabBootstrap extends Bootstrap {
+  static readonly inject = [
+    ConnectionFormService,
+    AdministrationScreenService,
+    SessionPermissionsResource,
+    PermissionsService,
+    ProjectInfoResource,
+  ] as const;
+
   private readonly key: string;
 
   constructor(

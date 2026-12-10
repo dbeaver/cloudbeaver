@@ -7,7 +7,7 @@
  */
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { Executor, ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { AIChatConversationsService, AIChatMessageService, type MessageSendExecutorData } from '@cloudbeaver/plugin-ai-chat';
@@ -18,14 +18,15 @@ import { AIChatConversationProfileService } from './AIChatConversationProfileSer
 
 const AIChatConversationProfile = importLazyComponent(() => import('./AIChatConversationProfile.js').then(m => m.AIChatConversationProfile));
 
-@injectable(() => [
-  AIChatConversationsService,
-  AIChatConversationProfileService,
-  AIChatMessageService,
-  AIProfileCredentialsService,
-  AIProfilesResource,
-])
 export class PluginBootstrap extends Bootstrap {
+  static readonly inject = [
+    AIChatConversationsService,
+    AIChatConversationProfileService,
+    AIChatMessageService,
+    AIProfileCredentialsService,
+    AIProfilesResource,
+  ] as const;
+
   private readonly checkCredentials = new Executor<MessageSendExecutorData>();
 
   constructor(

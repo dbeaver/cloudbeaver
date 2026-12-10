@@ -7,14 +7,14 @@
  */
 import { action, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type IExecutor } from '@cloudbeaver/core-executor';
 import { TabsContainer } from '@cloudbeaver/core-ui';
 
 import { UserProfileOptionsPanelService } from './UserProfileOptionsPanelService.js';
 
-@injectable(() => [UserProfileOptionsPanelService])
 export class UserProfileTabsService {
+  static readonly inject = [UserProfileOptionsPanelService] as const;
+
   selectedTabId: string | null;
   readonly tabContainer: TabsContainer;
   readonly onBeforeTabChange: IExecutor<string>;

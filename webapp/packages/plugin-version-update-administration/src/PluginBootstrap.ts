@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { EAdminPermission, PermissionsService } from '@cloudbeaver/core-root';
 import { VersionUpdateService } from '@cloudbeaver/core-version-update';
 import { AdministrationTopAppBarService } from '@cloudbeaver/plugin-administration';
@@ -17,8 +17,14 @@ const VersionUpdate = importLazyComponent(() => import('./VersionUpdate.js').the
 const VersionUpdateTab = importLazyComponent(() => import('./VersionUpdateTab.js').then(m => m.VersionUpdateTab));
 const PatchBanner = importLazyComponent(() => import('./PatchBanner.js').then(m => m.PatchBanner));
 
-@injectable(() => [VersionUpdateService, ProductInfoService, AdministrationTopAppBarService, PermissionsService])
 export class PluginBootstrap extends Bootstrap {
+  static readonly inject = [
+    VersionUpdateService,
+    ProductInfoService,
+    AdministrationTopAppBarService,
+    PermissionsService,
+  ] as const;
+
   constructor(
     private readonly versionUpdateService: VersionUpdateService,
     private readonly productInfoService: ProductInfoService,

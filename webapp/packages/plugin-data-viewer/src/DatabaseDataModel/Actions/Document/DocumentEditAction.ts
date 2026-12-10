@@ -16,15 +16,15 @@ import { DatabaseEditChangeType, type IDatabaseDataEditApplyActionData } from '.
 import { DocumentDataAction } from './DocumentDataAction.js';
 import type { IDatabaseDataDocument } from './IDatabaseDataDocument.js';
 import type { IDocumentElementKey } from './IDocumentElementKey.js';
-import { injectable } from '@cloudbeaver/core-di';
 import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, DocumentDataAction])
 export class DocumentEditAction<
   TKey extends IDocumentElementKey = IDocumentElementKey,
   TValue extends IDatabaseDataDocument = IDatabaseDataDocument,
   TResult extends IDatabaseResultSet = IDatabaseResultSet,
 > extends DatabaseEditAction<TKey, TValue, IDatabaseDataEditApplyActionData, TResult> {
+  static readonly inject = [IDatabaseDataSource, IDatabaseDataResult, DocumentDataAction] as const;
+
   static override dataFormat = [ResultDataFormat.Document];
 
   readonly editedElements: Map<number, TValue>;

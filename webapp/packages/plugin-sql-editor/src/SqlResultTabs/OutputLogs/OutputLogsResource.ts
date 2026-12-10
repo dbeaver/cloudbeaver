@@ -1,12 +1,11 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import { ConnectionExecutionContextResource } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedDataResource } from '@cloudbeaver/core-resource';
 import { ServerEventId } from '@cloudbeaver/core-root';
 import type { CbDatabaseOutputLogEvent, WsOutputLogInfo } from '@cloudbeaver/core-sdk';
@@ -20,8 +19,9 @@ export interface IOutputLog extends WsOutputLogInfo {
   timestamp: number;
 }
 
-@injectable(() => [OutputLogsEventHandler, ConnectionExecutionContextResource])
 export class OutputLogsResource extends CachedDataResource<IOutputLog[]> {
+  static readonly inject = [OutputLogsEventHandler, ConnectionExecutionContextResource] as const;
+
   constructor(
     sqlOutputLogsEventHandler: OutputLogsEventHandler,
     private readonly connectionExecutionContextResource: ConnectionExecutionContextResource,

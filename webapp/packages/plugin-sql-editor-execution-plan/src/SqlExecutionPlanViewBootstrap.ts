@@ -7,14 +7,15 @@
  */
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 
 import { SqlExecutionPlanViewService } from './SqlExecutionPlanViewService.js';
 
 const ExecutionPlanTreeView = importLazyComponent(() => import('./ExecutionPlanTreeView.js').then(m => m.ExecutionPlanTreeView));
 
-@injectable(() => [SqlExecutionPlanViewService])
 export class SqlExecutionPlanViewBootstrap extends Bootstrap {
+  static readonly inject = [SqlExecutionPlanViewService] as const;
+
   constructor(private readonly sqlExecutionPlanViewService: SqlExecutionPlanViewService) {
     super();
   }

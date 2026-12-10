@@ -9,7 +9,7 @@
 /// <reference lib="WebWorker" />
 import { Workbox, type WorkboxLifecycleEvent, type WorkboxMessageEvent } from 'workbox-window';
 
-import { Disposable, injectable } from '@cloudbeaver/core-di';
+import { Disposable } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
 import { GlobalConstants } from '@cloudbeaver/core-utils';
 
@@ -18,7 +18,6 @@ export interface IUpdateData {
   progress?: number;
 }
 
-@injectable()
 export class ServiceWorkerService extends Disposable {
   readonly onUpdate: IExecutor<IUpdateData>;
 

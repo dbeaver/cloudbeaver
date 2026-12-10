@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -15,12 +15,10 @@ import { ResultSetDataAction } from './ResultSetDataAction.js';
 import { ResultSetEditAction } from './ResultSetEditAction.js';
 import type { IResultSetValue } from './ResultSetFormatAction.js';
 import { GridViewAction } from '../Grid/GridViewAction.js';
-import { injectable } from '@cloudbeaver/core-di';
 import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 import type { IGridColumnKey, IGridDataKey } from '../Grid/IGridDataKey.js';
 import type { IDatabaseDataEditAction } from '../IDatabaseDataEditAction.js';
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, ResultSetDataAction, ResultSetEditAction])
 export class ResultSetViewAction extends GridViewAction<SqlResultColumn, SqlResultRowMetaData, IGridDataKey, IResultSetValue, IDatabaseResultSet> {
   static override dataFormat = [ResultDataFormat.Resultset];
 

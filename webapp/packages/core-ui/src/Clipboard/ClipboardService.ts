@@ -7,12 +7,12 @@
  */
 import { makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { ENotificationType, NotificationService } from '@cloudbeaver/core-events';
 import { copyToClipboard } from '@cloudbeaver/core-utils';
 
-@injectable(() => [NotificationService])
 export class ClipboardService {
+  static readonly inject = [NotificationService] as const;
+
   private readPermission: PermissionStatus | null;
   private permissionUpdate: number;
   clipboardAvailable: boolean;

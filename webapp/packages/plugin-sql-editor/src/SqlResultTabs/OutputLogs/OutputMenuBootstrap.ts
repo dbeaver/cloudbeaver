@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { ActionService, KeyBindingService, MenuCheckboxItem, MenuService } from '@cloudbeaver/core-view';
 
 import { ACTION_SQL_EDITOR_SHOW_OUTPUT } from '../../actions/ACTION_SQL_EDITOR_SHOW_OUTPUT.js';
@@ -22,8 +22,15 @@ import { ACTION_SQL_EDITOR_CLEAR_OUTPUT_LOGS } from './ACTION_SQL_EDITOR_CLEAR_O
 import { DATA_CONTEXT_SQL_EDITOR_DATA } from '../../SqlEditor/DATA_CONTEXT_SQL_EDITOR_DATA.js';
 import { SQL_EDITOR_ACTIONS_MENU } from '../../SqlEditor/SQL_EDITOR_ACTIONS_MENU.js';
 
-@injectable(() => [ActionService, MenuService, OutputLogsService, SqlDataSourceService, KeyBindingService])
 export class OutputMenuBootstrap extends Bootstrap {
+  static readonly inject = [
+    ActionService,
+    MenuService,
+    OutputLogsService,
+    SqlDataSourceService,
+    KeyBindingService,
+  ] as const;
+
   constructor(
     private readonly actionService: ActionService,
     private readonly menuService: MenuService,

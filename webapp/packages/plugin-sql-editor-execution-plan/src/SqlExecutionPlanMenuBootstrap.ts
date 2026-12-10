@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { ActionService, KeyBindingService, menuExtractItems, MenuService } from '@cloudbeaver/core-view';
 import {
   ACTION_SQL_EDITOR_SHOW_OUTPUT,
@@ -20,8 +20,15 @@ import { ACTION_SQL_EDITOR_SHOW_EXECUTION_PLAN } from './actions/ACTION_SQL_EDIT
 import { KEY_BINDING_SQL_EDITOR_SHOW_EXECUTION_PLAN } from './actions/bindings/KEY_BINDING_SQL_EDITOR_SHOW_EXECUTION_PLAN.js';
 import { SqlExecutionPlanService } from './SqlExecutionPlanService.js';
 
-@injectable(() => [MenuService, ActionService, KeyBindingService, SqlEditorView, SqlExecutionPlanService])
 export class SqlExecutionPlanMenuBootstrap extends Bootstrap {
+  static readonly inject = [
+    MenuService,
+    ActionService,
+    KeyBindingService,
+    SqlEditorView,
+    SqlExecutionPlanService,
+  ] as const;
+
   constructor(
     private readonly menuService: MenuService,
     private readonly actionService: ActionService,

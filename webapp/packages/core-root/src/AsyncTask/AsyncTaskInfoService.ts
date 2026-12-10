@@ -7,7 +7,7 @@
  */
 import type { Subscription } from 'rxjs';
 
-import { Disposable, injectable } from '@cloudbeaver/core-di';
+import { Disposable } from '@cloudbeaver/core-di';
 import { type AsyncTaskInfo, GraphQLService, type WsAsyncTaskInfo } from '@cloudbeaver/core-sdk';
 
 import type { Unsubscribe } from '../ServerEventEmitter/IServerEventEmitter.js';
@@ -21,8 +21,9 @@ export interface IBaseAsyncTaskEvent {
   taskId: string;
 }
 
-@injectable(() => [GraphQLService, AsyncTaskInfoEventHandler])
 export class AsyncTaskInfoService extends Disposable {
+  static readonly inject = [GraphQLService, AsyncTaskInfoEventHandler] as const;
+
   readonly onExecuteEvent: IExecutor<IBaseAsyncTaskEvent>;
   readonly onTaskUpdated: ISyncExecutor<AsyncTask>;
 

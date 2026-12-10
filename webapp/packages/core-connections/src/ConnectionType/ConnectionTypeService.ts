@@ -6,15 +6,15 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
 import { ThemeService } from '@cloudbeaver/core-theming';
 
 import { ConnectionTypeResource, mapColorValue, PREDEFINED_UNSET_COLOR } from './ConnectionTypeResource.js';
 import { ConnectionInfoResource } from '../ConnectionInfoResource.js';
 import type { IConnectionInfoParams } from '../CONNECTION_INFO_PARAM_SCHEMA.js';
 
-@injectable(() => [ConnectionTypeResource, ConnectionInfoResource, ThemeService])
 export class ConnectionTypeService {
+  static readonly inject = [ConnectionTypeResource, ConnectionInfoResource, ThemeService] as const;
+
   constructor(
     private readonly connectionTypeResource: ConnectionTypeResource,
     private readonly connectionInfoResource: ConnectionInfoResource,

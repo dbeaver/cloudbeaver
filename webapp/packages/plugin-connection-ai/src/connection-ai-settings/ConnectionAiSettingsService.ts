@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
 import { ConnectionInfoResource } from '@cloudbeaver/core-connections';
 import { ConnectionFormService } from '@cloudbeaver/plugin-connections';
@@ -22,16 +21,17 @@ import { ConnectionInfoAiResource } from '../ConnectionInfoAiResource.js';
 
 const ConnectionAiForm = importLazyComponent(() => import('./ConnectionAiForm.js').then(m => m.ConnectionAiForm));
 
-@injectable(() => [
-  ConnectionFormService,
-  ServerConfigResource,
-  ConnectionInfoAiResource,
-  AIChatMessageService,
-  ConnectionInfoResource,
-  CommonDialogService,
-  LocalizationService,
-])
 export class ConnectionAiSettingsService {
+  static readonly inject = [
+    ConnectionFormService,
+    ServerConfigResource,
+    ConnectionInfoAiResource,
+    AIChatMessageService,
+    ConnectionInfoResource,
+    CommonDialogService,
+    LocalizationService,
+  ] as const;
+
   private readonly key: string;
   constructor(
     private readonly connectionFormService: ConnectionFormService,

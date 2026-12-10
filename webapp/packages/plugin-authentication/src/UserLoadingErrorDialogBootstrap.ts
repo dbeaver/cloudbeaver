@@ -1,18 +1,19 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { ConfirmationDialog } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 
-@injectable(() => [UserInfoResource, CommonDialogService, NotificationService])
 export class UserLoadingErrorDialogBootstrap extends Bootstrap {
+  static readonly inject = [UserInfoResource, CommonDialogService, NotificationService] as const;
+
   constructor(
     private readonly userInfoResource: UserInfoResource,
     private readonly commonDialogService: CommonDialogService,
@@ -35,7 +36,8 @@ export class UserLoadingErrorDialogBootstrap extends Bootstrap {
     }
   }
 
-  protected override dispose(): Promise<void> | void {
+  override dispose(): Promise<void> | void {
     this.userInfoResource.onException.removeHandler(this.handleException);
+    super.dispose();
   }
 }

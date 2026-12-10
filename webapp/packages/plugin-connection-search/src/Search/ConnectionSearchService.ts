@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -10,7 +10,7 @@ import { action, makeObservable, observable } from 'mobx';
 
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
 import { ConnectionInfoResource, ConnectionsManagerService, createConnectionParam } from '@cloudbeaver/core-connections';
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
+import { Container } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { ExecutorInterrupter, type IExecutorHandler } from '@cloudbeaver/core-executor';
@@ -22,16 +22,17 @@ const SearchDatabase = importLazyComponent(() => import('./SearchDatabase.js').t
 
 const formGetter = () => SearchDatabase;
 
-@injectable(() => [
-  NotificationService,
-  ConnectionInfoResource,
-  IServiceProvider,
-  OptionsPanelService,
-  ConnectionFormService,
-  CommonDialogService,
-  ConnectionsManagerService,
-])
 export class ConnectionSearchService {
+  static readonly inject = [
+    NotificationService,
+    ConnectionInfoResource,
+    Container,
+    OptionsPanelService,
+    ConnectionFormService,
+    CommonDialogService,
+    ConnectionsManagerService,
+  ] as const;
+
   hosts = 'localhost';
   databases: AdminConnectionSearchInfo[];
 
@@ -42,7 +43,7 @@ export class ConnectionSearchService {
   constructor(
     private readonly notificationService: NotificationService,
     private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly serviceProvider: IServiceProvider,
+    private readonly serviceProvider: Container<any>,
     private readonly optionsPanelService: OptionsPanelService,
     private readonly connectionFormService: ConnectionFormService,
     private readonly commonDialogService: CommonDialogService,

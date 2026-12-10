@@ -8,7 +8,7 @@
 import { AppScreenService, SkipNavService } from '@cloudbeaver/core-app';
 import { ActionSnackbar, importLazyComponent } from '@cloudbeaver/core-blocks';
 import { LocalStorageSaveService } from '@cloudbeaver/core-browser';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { ENotificationType, type INotification, NotificationService } from '@cloudbeaver/core-events';
 import { ScreenService } from '@cloudbeaver/core-routing';
@@ -22,17 +22,18 @@ const SkipNavShortcutsLink = importLazyComponent(() => import('./SkipNavShortcut
 const ShortcutsDialog = importLazyComponent(() => import('./Shortcuts/ShortcutsDialog.js').then(m => m.ShortcutsDialog));
 const WelcomeDocs = importLazyComponent(() => import('./WelcomeDocs.js').then(m => m.WelcomeDocs));
 
-@injectable(() => [
-  MenuService,
-  ScreenService,
-  ActionService,
-  CommonDialogService,
-  NotificationService,
-  LocalStorageSaveService,
-  NavigationTabsService,
-  SkipNavService,
-])
 export class PluginBootstrap extends Bootstrap {
+  static readonly inject = [
+    MenuService,
+    ScreenService,
+    ActionService,
+    CommonDialogService,
+    NotificationService,
+    LocalStorageSaveService,
+    NavigationTabsService,
+    SkipNavService,
+  ] as const;
+
   private errorNotification: INotification<any> | null;
   constructor(
     private readonly menuService: MenuService,

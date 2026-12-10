@@ -7,7 +7,6 @@
  */
 import { computed, makeObservable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 
 import { AdministrationItemService, filterHiddenAdministrationItem } from '../../AdministrationItem/AdministrationItemService.js';
@@ -16,8 +15,9 @@ import type { IAdministrationItem } from '../../AdministrationItem/IAdministrati
 import { orderAdministrationItems } from '../../AdministrationItem/orderAdministrationItems.js';
 import { AdministrationScreenService } from '../AdministrationScreenService.js';
 
-@injectable(() => [AdministrationItemService, AdministrationScreenService, NotificationService])
 export class ConfigurationWizardService {
+  static readonly inject = [AdministrationItemService, AdministrationScreenService, NotificationService] as const;
+
   get steps(): IAdministrationItem[] {
     return this.administrationItemService
       .getUniqueItems(true)

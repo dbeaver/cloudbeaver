@@ -9,7 +9,7 @@ import { action, makeObservable, observable } from 'mobx';
 
 import { ConfirmationDialog } from '@cloudbeaver/core-blocks';
 import { ConnectionInfoResource, type IConnectionExecutionContextInfo } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { ProjectInfoResource, ProjectsService } from '@cloudbeaver/core-projects';
@@ -31,25 +31,26 @@ import { SqlEditorTabResourceService } from './SqlEditorTabResourceService.js';
 
 const RESOURCE_TAB_STATE = 'sql_editor_resource_tab_state';
 
-@injectable(() => [
-  ConnectionInfoResource,
-  NetworkStateService,
-  SqlDataSourceService,
-  CommonDialogService,
-  NavResourceNodeService,
-  NotificationService,
-  ResourceManagerService,
-  SqlEditorTabService,
-  NavigationTabsService,
-  ResourceManagerResource,
-  ResourceManagerScriptsService,
-  ProjectInfoResource,
-  SqlEditorTabResourceService,
-  SqlEditorService,
-  ProjectsService,
-  StorageService,
-])
 export class ResourceSqlDataSourceBootstrap extends Bootstrap {
+  static readonly inject = [
+    ConnectionInfoResource,
+    NetworkStateService,
+    SqlDataSourceService,
+    CommonDialogService,
+    NavResourceNodeService,
+    NotificationService,
+    ResourceManagerService,
+    SqlEditorTabService,
+    NavigationTabsService,
+    ResourceManagerResource,
+    ResourceManagerScriptsService,
+    ProjectInfoResource,
+    SqlEditorTabResourceService,
+    SqlEditorService,
+    ProjectsService,
+    StorageService,
+  ] as const;
+
   private readonly dataSourceStateState = new Map<string, IResourceSqlDataSourceState>();
 
   constructor(

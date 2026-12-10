@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -8,13 +8,13 @@
 
 import { CachedMapResource, isResourceAlias, ResourceKeyUtils, type ResourceKey } from '@cloudbeaver/core-resource';
 import { GraphQLService } from '@cloudbeaver/core-sdk';
-import { injectable } from '@cloudbeaver/core-di';
 import { SessionDataResource } from '@cloudbeaver/core-root';
 
 import { DBDriverResource, type DriverPropertyInfo } from './DBDriverResource.js';
 
-@injectable(() => [GraphQLService, DBDriverResource, SessionDataResource])
 export class DBDriverExpertSettingsResource extends CachedMapResource<string, DriverPropertyInfo[]> {
+  static readonly inject = [GraphQLService, DBDriverResource, SessionDataResource] as const;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly dbDriverResource: DBDriverResource,

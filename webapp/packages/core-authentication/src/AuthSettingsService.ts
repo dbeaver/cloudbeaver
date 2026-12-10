@@ -1,11 +1,10 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 import { SettingsManagerService, SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema, schemaExtra } from '@cloudbeaver/core-utils';
 
@@ -15,8 +14,9 @@ const settingsSchema = schema.object({
 
 export type AuthSettings = schema.infer<typeof settingsSchema>;
 
-@injectable(() => [SettingsProviderService, SettingsManagerService])
 export class AuthSettingsService {
+  static readonly inject = [SettingsProviderService, SettingsManagerService] as const;
+
   get disableAnonymousAccess(): boolean {
     return this.settings.getValue('core.authentication.disableAnonymousAccess');
   }

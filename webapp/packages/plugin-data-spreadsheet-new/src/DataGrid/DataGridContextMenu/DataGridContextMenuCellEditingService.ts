@@ -5,7 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 import {
   ACTION_EDIT,
   ActionService,
@@ -47,8 +46,9 @@ import { ACTION_DATA_GRID_EDITING_SET_TO_NULL } from '../Actions/Editing/ACTION_
 import { MENU_DATA_GRID_EDITING } from './MENU_DATA_GRID_EDITING.js';
 import type { SqlResultColumn } from '@cloudbeaver/core-sdk';
 
-@injectable(() => [ActionService, LocalizationService, MenuService])
 export class DataGridContextMenuCellEditingService {
+  static readonly inject = [ActionService, LocalizationService, MenuService] as const;
+
   constructor(
     private readonly actionService: ActionService,
     private readonly localizationService: LocalizationService,

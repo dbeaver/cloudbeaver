@@ -18,7 +18,7 @@ import {
   UserInfoResource,
   type UserLogoutInfo,
 } from '@cloudbeaver/core-authentication';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { Executor, ExecutorInterrupter, type IExecutionContextProvider, type IExecutorHandler } from '@cloudbeaver/core-executor';
@@ -34,22 +34,23 @@ import { isAutoLoginSessionAction } from './isAutoLoginSessionAction.js';
 
 export type AuthEventType = 'before' | 'after';
 
-@injectable(() => [
-  ScreenService,
-  AppAuthService,
-  AuthDialogService,
-  UserInfoResource,
-  NotificationService,
-  AdministrationScreenService,
-  AuthProviderService,
-  AuthProvidersResource,
-  SessionDataResource,
-  ServerConfigResource,
-  WindowsService,
-  SessionActionService,
-  NavigationService,
-])
 export class AuthenticationService extends Bootstrap {
+  static readonly inject = [
+    ScreenService,
+    AppAuthService,
+    AuthDialogService,
+    UserInfoResource,
+    NotificationService,
+    AdministrationScreenService,
+    AuthProviderService,
+    AuthProvidersResource,
+    SessionDataResource,
+    ServerConfigResource,
+    WindowsService,
+    SessionActionService,
+    NavigationService,
+  ] as const;
+
   readonly onLogout: Executor<AuthEventType>;
   readonly onLogin: Executor<AuthEventType>;
 

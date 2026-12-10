@@ -28,7 +28,7 @@ import {
   objectSchemaProvider,
   objectSchemaSetter,
 } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { Executor, ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
@@ -55,22 +55,23 @@ import { sqlEditorTabHandlerKey } from './sqlEditorTabHandlerKey.js';
 const SqlEditorPanel = importLazyComponent(() => import('./SqlEditorPanel.js').then(m => m.SqlEditorPanel));
 const SqlEditorTab = importLazyComponent(() => import('./SqlEditorTab.js').then(m => m.SqlEditorTab));
 
-@injectable(() => [
-  NavigationTabsService,
-  NotificationService,
-  SqlEditorService,
-  SqlResultTabsService,
-  ConnectionExecutionContextService,
-  ConnectionExecutionContextResource,
-  ConnectionInfoResource,
-  NavNodeInfoResource,
-  SqlDataSourceService,
-  ConnectionsManagerService,
-  ContainerResource,
-  CommonDialogService,
-  SqlEditorModelService,
-])
 export class SqlEditorTabService extends Bootstrap {
+  static readonly inject = [
+    NavigationTabsService,
+    NotificationService,
+    SqlEditorService,
+    SqlResultTabsService,
+    ConnectionExecutionContextService,
+    ConnectionExecutionContextResource,
+    ConnectionInfoResource,
+    NavNodeInfoResource,
+    SqlDataSourceService,
+    ConnectionsManagerService,
+    ContainerResource,
+    CommonDialogService,
+    SqlEditorModelService,
+  ] as const;
+
   get sqlEditorTabs(): ITab<ISqlEditorTabState>[] {
     return Array.from(this.navigationTabsService.findTabs<ISqlEditorTabState>(isSQLEditorTab));
   }

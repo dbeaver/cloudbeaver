@@ -8,7 +8,6 @@
 
 import { runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
@@ -58,15 +57,16 @@ interface IMessageStreamData {
 
 const BLOCKING_ROLES = [AiMessageType.Assistant, AiMessageType.Confirmation];
 
-@injectable(() => [
-  GraphQLService,
-  LocalizationService,
-  AIChatMessageEventHandler,
-  AIChatFunctionRegistryService,
-  AIChatConversationsResource,
-  UserInfoResource,
-])
 export class AIChatMessagesResource extends CachedMapResource<string, AiMessage[]> {
+  static readonly inject = [
+    GraphQLService,
+    LocalizationService,
+    AIChatMessageEventHandler,
+    AIChatFunctionRegistryService,
+    AIChatConversationsResource,
+    UserInfoResource,
+  ] as const;
+
   onMessageStream: SyncExecutor<IMessageStreamData>;
 
   constructor(

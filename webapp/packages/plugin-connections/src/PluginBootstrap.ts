@@ -7,13 +7,14 @@
  */
 
 import { ServerConfigurationFeatureGroupsService } from '@cloudbeaver/core-administration';
-import { ConnectionTypeResource, FEATURE_GROUP_CONNECTIONS_ID } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { FEATURE_GROUP_CONNECTIONS_ID } from '@cloudbeaver/core-connections';
+import { Bootstrap } from '@cloudbeaver/core-di';
 
 import { FEATURE_RESET_CREDENTIALS_ON_TARGET_CHANGE_ID } from './FEATURE_RESET_CREDENTIALS_ON_TARGET_CHANGE_ID.js';
 
-@injectable(() => [ServerConfigurationFeatureGroupsService, ConnectionTypeResource])
 export class PluginBootstrap extends Bootstrap {
+  static readonly inject = [ServerConfigurationFeatureGroupsService] as const;
+
   constructor(private readonly serverConfigurationFeatureGroupsService: ServerConfigurationFeatureGroupsService) {
     super();
   }

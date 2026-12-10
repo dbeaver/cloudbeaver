@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { ConfirmationDialog } from '@cloudbeaver/core-blocks';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
@@ -16,8 +16,15 @@ import { CbServerEventId, type WsOpenUrlEvent } from '@cloudbeaver/core-sdk';
 import { SessionActionsEventHandler } from './SessionActionsEventHandler.js';
 import { renderUrlConfirmationDetails } from './UrlConfirmationDetails.js';
 
-@injectable(() => [SessionActionsEventHandler, NotificationService, CommonDialogService, WindowsService, SessionResource])
 export class CoreSessionActionsBootstrap extends Bootstrap {
+  static readonly inject = [
+    SessionActionsEventHandler,
+    NotificationService,
+    CommonDialogService,
+    WindowsService,
+    SessionResource,
+  ] as const;
+
   constructor(
     private readonly sessionActionsEventHandler: SessionActionsEventHandler,
     private readonly notificationService: NotificationService,

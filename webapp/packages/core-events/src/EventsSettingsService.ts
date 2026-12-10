@@ -5,7 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 import { SettingsManagerService, SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema } from '@cloudbeaver/core-utils';
 
@@ -17,8 +16,9 @@ const settingsSchema = schema.object({
 export type EventsSettingsSchema = typeof settingsSchema;
 export type EventsSettings = schema.infer<EventsSettingsSchema>;
 
-@injectable(() => [SettingsProviderService, SettingsManagerService])
 export class EventsSettingsService {
+  static readonly inject = [SettingsProviderService, SettingsManagerService] as const;
+
   get maxPersistentAllow(): number {
     return this.settings.getValue('plugin.notifications.maxPersistentAllow');
   }

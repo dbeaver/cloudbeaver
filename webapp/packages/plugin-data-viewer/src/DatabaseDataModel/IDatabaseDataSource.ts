@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { createService, type IServiceProvider, type SingleServiceType } from '@cloudbeaver/core-di';
+import { createService, type Container, type ServiceId } from '@cloudbeaver/core-di';
 import type { IExecutor, ISyncExecutor } from '@cloudbeaver/core-executor';
 import { type TLocalizationToken } from '@cloudbeaver/core-localization';
 import type { ResultDataFormat } from '@cloudbeaver/core-sdk';
@@ -89,7 +89,7 @@ export interface IDatabaseDataSource<TOptions = unknown, TResult extends IDataba
   readonly error: Error | null;
   readonly canCancel: boolean;
   readonly cancelled: boolean;
-  readonly serviceProvider: IServiceProvider;
+  readonly serviceProvider: Container<any>;
   readonly onOperation: IExecutor<IDatabaseDataSourceOperationEvent>;
   readonly onResultsUpdate: ISyncExecutor<TResult[]>;
 
@@ -104,14 +104,14 @@ export interface IDatabaseDataSource<TOptions = unknown, TResult extends IDataba
   hasResult: (resultIndex: number) => boolean;
   hasFeature: (feature: DatabaseDataFeature | string) => boolean;
 
-  tryGetAction<T>(resultIndex: number, action: SingleServiceType<T, any[]>): T | undefined;
-  tryGetAction<T>(result: TResult, action: SingleServiceType<T, any[]>): T | undefined;
-  tryGetAction<T>(resultIndex: number, action: SingleServiceType<unknown>, implementation: SingleServiceType<T, any[]>): T | undefined;
-  tryGetAction<T>(result: TResult, action: SingleServiceType<unknown>, implementation: SingleServiceType<T, any[]>): T | undefined;
-  getAction<T>(resultIndex: number, action: SingleServiceType<T, any[]>): T;
-  getAction<T>(result: TResult, action: SingleServiceType<T, any[]>): T;
-  getAction<T>(resultIndex: number, action: SingleServiceType<unknown>, implementation: SingleServiceType<T, any[]>): T;
-  getAction<T>(result: TResult, action: SingleServiceType<unknown>, implementation: SingleServiceType<T, any[]>): T;
+  tryGetAction<T>(resultIndex: number, action: ServiceId<T>): T | undefined;
+  tryGetAction<T>(result: TResult, action: ServiceId<T>): T | undefined;
+  tryGetAction<T>(resultIndex: number, action: ServiceId<unknown>, implementation: ServiceId<T>): T | undefined;
+  tryGetAction<T>(result: TResult, action: ServiceId<unknown>, implementation: ServiceId<T>): T | undefined;
+  getAction<T>(resultIndex: number, action: ServiceId<T>): T;
+  getAction<T>(result: TResult, action: ServiceId<T>): T;
+  getAction<T>(resultIndex: number, action: ServiceId<unknown>, implementation: ServiceId<T>): T;
+  getAction<T>(result: TResult, action: ServiceId<unknown>, implementation: ServiceId<T>): T;
 
   getResult: (index: number) => TResult | null;
   getResults: () => TResult[];

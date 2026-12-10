@@ -1,12 +1,12 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { EObjectFeature, NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
 import { NavNodeViewService } from '@cloudbeaver/plugin-navigation-tree';
 
@@ -20,8 +20,9 @@ const ExtendedDDLViewerTabPanel = importLazyComponent(() =>
   import('./ExtendedDDLViewer/ExtendedDDLViewerTabPanel.js').then(m => m.ExtendedDDLViewerTabPanel),
 );
 
-@injectable(() => [NavNodeViewService, NavNodeInfoResource, DDLViewerFooterService])
 export class DdlViewerBootstrap extends Bootstrap {
+  static readonly inject = [NavNodeViewService, NavNodeInfoResource, DDLViewerFooterService] as const;
+
   constructor(
     private readonly navNodeViewService: NavNodeViewService,
     private readonly navNodeInfoResource: NavNodeInfoResource,

@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { LocaleService } from './LocaleService.js';
 import { AIChatTabService } from './AIChatTabService.js';
 import { AIChatSettingsService } from './AIChatSettingsService.js';
@@ -28,34 +28,25 @@ import { AIChatAttachmentsPasteService } from './AIChatAttachments/AIChatAttachm
 import { AIChatAttachmentsImageHandlerService } from './AIChatAttachmentsHandlers/AIChatAttachmentsImageHandler/AIChatAttachmentsImageHandlerService.js';
 import { AIChatInputService } from './AIChat/AIChatInput/AIChatInputService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-ai-chat',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, LocaleService)
-      .addSingleton(Bootstrap, AIChatServiceBootstrap)
-      .addSingleton(Bootstrap, proxy(AIChatContextService))
-      .addSingleton(Dependency, proxy(AIChatSettingsService))
-      .addSingleton(Dependency, proxy(AIChatMessagesResource))
-      .addSingleton(Dependency, proxy(AIChatConversationsResource))
-      .addSingleton(AIChatContextService)
-      .addSingleton(AIChatTabService)
-      .addSingleton(AIChatSettingsService)
-      .addSingleton(AIChatService)
-      .addSingleton(AIChatMessageActionsService)
-      .addSingleton(AIChatMessageEventHandler)
-      .addSingleton(AIChatMessagesResource)
-      .addSingleton(AIChatMessageService)
-      .addSingleton(AIChatConversationsService)
-      .addSingleton(AIChatConversationsResource)
-      .addSingleton(AIChatConversationMetricsResource)
-      .addSingleton(AIChatFunctionsService)
-      .addSingleton(AIChatFunctionRegistryService)
-      .addSingleton(AIChatAttachmentsService)
-      .addSingleton(AIChatAttachmentsPasteService)
-      .addSingleton(AIChatInputService)
-      .addSingleton(AIChatAttachmentsImageHandlerService)
-      .addSingleton(AIFunctionsResource);
-  },
-});
+export default Layer.module(
+  LocaleService,
+  AIChatServiceBootstrap,
+  AIChatContextService,
+  AIChatSettingsService,
+  AIChatMessagesResource,
+  AIChatConversationsResource,
+  AIChatTabService,
+  AIChatService,
+  AIChatMessageActionsService,
+  AIChatMessageEventHandler,
+  AIChatMessageService,
+  AIChatConversationsService,
+  AIChatConversationMetricsResource,
+  AIChatFunctionsService,
+  AIChatFunctionRegistryService,
+  AIChatAttachmentsService,
+  AIChatAttachmentsPasteService,
+  AIChatInputService,
+  AIChatAttachmentsImageHandlerService,
+  AIFunctionsResource,
+);

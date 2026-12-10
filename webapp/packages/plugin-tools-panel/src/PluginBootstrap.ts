@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { BottomPanelService } from '@cloudbeaver/core-ui';
 import { MenuService } from '@cloudbeaver/core-view';
 import { MENU_APP_ACTIONS } from '@cloudbeaver/plugin-top-app-bar';
@@ -14,8 +14,9 @@ import { MENU_APP_ACTIONS } from '@cloudbeaver/plugin-top-app-bar';
 import { MENU_TOOLS } from './Menu/MENU_TOOLS.js';
 import { ToolsPanelService } from './ToolsPanel/ToolsPanelService.js';
 
-@injectable(() => [MenuService, ToolsPanelService, BottomPanelService])
 export class PluginBootstrap extends Bootstrap {
+  static readonly inject = [MenuService, ToolsPanelService, BottomPanelService] as const;
+
   constructor(
     private readonly menuService: MenuService,
     private readonly toolsPanelService: ToolsPanelService,

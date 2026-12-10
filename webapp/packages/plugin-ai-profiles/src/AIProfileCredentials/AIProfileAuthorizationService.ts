@@ -6,15 +6,15 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
 import { AutoRunningTask, type ITask } from '@cloudbeaver/core-executor';
 import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
 import type { AiDeviceAuthorizationInfo } from '@cloudbeaver/core-sdk';
 
 import { AIProfilesResource } from '../AIProfilesResource.js';
 
-@injectable(() => [AIProfilesResource, AsyncTaskInfoService])
 export class AIProfileAuthorizationService {
+  static readonly inject = [AIProfilesResource, AsyncTaskInfoService] as const;
+
   constructor(
     private readonly aiProfilesResource: AIProfilesResource,
     private readonly asyncTaskInfoService: AsyncTaskInfoService,

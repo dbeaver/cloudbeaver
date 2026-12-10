@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { LeftBarPanelService } from '@cloudbeaver/core-ui';
 
 import { NavigationTreeSettingsService } from '../NavigationTreeSettingsService.js';
@@ -16,8 +16,15 @@ import { ElementsTreeToolsMenuService } from './ElementsTree/ElementsTreeTools/E
 
 const NavigationTreePanel = importLazyComponent(() => import('./NavigationTreePanel.js').then(m => m.NavigationTreePanel));
 
-@injectable(() => [NavigationTreeSettingsService, ElementsTreeToolsMenuService, TreeToolbarMenuService, TreeSettingsMenuService, LeftBarPanelService])
 export class NavigationTreeBootstrap extends Bootstrap {
+  static readonly inject = [
+    NavigationTreeSettingsService,
+    ElementsTreeToolsMenuService,
+    TreeToolbarMenuService,
+    TreeSettingsMenuService,
+    LeftBarPanelService,
+  ] as const;
+
   constructor(
     private readonly navigationTreeSettingsService: NavigationTreeSettingsService,
     private readonly elementsTreeToolsMenuService: ElementsTreeToolsMenuService,

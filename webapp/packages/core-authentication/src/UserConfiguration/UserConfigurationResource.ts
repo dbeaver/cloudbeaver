@@ -5,15 +5,15 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedDataResource } from '@cloudbeaver/core-resource';
 import { GraphQLService } from '@cloudbeaver/core-sdk';
 
 import type { UserData } from '../IUserDataStorage.js';
 import { UserInfoResource } from '../UserInfoResource.js';
 
-@injectable(() => [GraphQLService, UserInfoResource])
 export class UserConfigurationResource extends CachedDataResource<UserData> {
+  static readonly inject = [GraphQLService, UserInfoResource] as const;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     userInfoResource: UserInfoResource,

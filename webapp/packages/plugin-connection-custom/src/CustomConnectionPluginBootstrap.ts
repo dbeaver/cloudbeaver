@@ -8,7 +8,7 @@
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { ConnectionsManagerService, getFolderPath } from '@cloudbeaver/core-connections';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { DATA_CONTEXT_NAV_NODE, isConnectionFolder, isProjectNode, NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
 import { getProjectNodeId, ProjectInfoResource } from '@cloudbeaver/core-projects';
@@ -29,18 +29,19 @@ import { CustomConnectionSettingsService } from './CustomConnectionSettingsServi
 const DriverSelectorDialog = importLazyComponent(() => import('./DriverSelector/DriverSelectorDialog.js').then(m => m.DriverSelectorDialog));
 const WelcomeNewConnection = importLazyComponent(() => import('./WelcomeNewConnection.js').then(m => m.WelcomeNewConnection));
 
-@injectable(() => [
-  CommonDialogService,
-  ProjectInfoResource,
-  MenuService,
-  ActionService,
-  ConnectionsManagerService,
-  CustomConnectionSettingsService,
-  TreeSelectionService,
-  NavigationTabsService,
-  NavNodeInfoResource,
-])
 export class CustomConnectionPluginBootstrap extends Bootstrap {
+  static readonly inject = [
+    CommonDialogService,
+    ProjectInfoResource,
+    MenuService,
+    ActionService,
+    ConnectionsManagerService,
+    CustomConnectionSettingsService,
+    TreeSelectionService,
+    NavigationTabsService,
+    NavNodeInfoResource,
+  ] as const;
+
   constructor(
     private readonly commonDialogService: CommonDialogService,
     private readonly projectInfoResource: ProjectInfoResource,

@@ -7,7 +7,6 @@
  */
 import { action, makeObservable, runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { ExecutorInterrupter, type IAsyncContextLoader, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import {
   type INodeNavigationData,
@@ -35,17 +34,18 @@ import {
 import { NavigationTreeService } from '@cloudbeaver/plugin-navigation-tree';
 import { getPathParent, getPathParts } from '@cloudbeaver/core-utils';
 
-@injectable(() => [
-  ConnectionInfoResource,
-  NavTreeResource,
-  ContainerResource,
-  NavNodeInfoResource,
-  NavNodeManagerService,
-  NavigationTreeService,
-  ConnectionsManagerService,
-  ConnectionFolderEventHandler,
-])
 export class ConnectionNavNodeService {
+  static readonly inject = [
+    ConnectionInfoResource,
+    NavTreeResource,
+    ContainerResource,
+    NavNodeInfoResource,
+    NavNodeManagerService,
+    NavigationTreeService,
+    ConnectionsManagerService,
+    ConnectionFolderEventHandler,
+  ] as const;
+
   constructor(
     private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly navTreeResource: NavTreeResource,

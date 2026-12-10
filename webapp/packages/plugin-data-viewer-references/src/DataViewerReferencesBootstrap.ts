@@ -7,7 +7,7 @@
  */
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { ResultDataFormat } from '@cloudbeaver/core-sdk';
 import { DataPresentationService, DataPresentationType, IDatabaseDataResultAction, isResultSetDataSource } from '@cloudbeaver/plugin-data-viewer';
 
@@ -17,8 +17,9 @@ const DataViewerReferencesPresentation = importLazyComponent(() =>
   import('./DataViewerReferencesPresentation.js').then(module => module.DataViewerReferencesPresentation),
 );
 
-@injectable(() => [DataPresentationService, DataViewerReferencesSettingsService])
 export class DataViewerReferencesBootstrap extends Bootstrap {
+  static readonly inject = [DataPresentationService, DataViewerReferencesSettingsService] as const;
+
   constructor(
     private readonly dataPresentationService: DataPresentationService,
     private readonly dataViewerReferencesSettingsService: DataViewerReferencesSettingsService,

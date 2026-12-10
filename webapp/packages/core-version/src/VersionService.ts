@@ -7,7 +7,6 @@
  */
 import { computed, makeObservable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { ServerConfigResource } from '@cloudbeaver/core-root';
 import { GlobalConstants } from '@cloudbeaver/core-utils';
 
@@ -20,8 +19,9 @@ export interface IProductVersion {
   backendVersion: string;
 }
 
-@injectable(() => [ServerConfigResource])
 export class VersionService {
+  static readonly inject = [ServerConfigResource] as const;
+
   get current(): string {
     return this.getProductVersion(true).frontendVersion;
   }

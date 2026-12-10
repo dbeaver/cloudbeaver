@@ -9,7 +9,6 @@
 import { action, makeObservable, observable, runInAction, toJS } from 'mobx';
 
 import { AppAuthService, UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 import { NavNodeInfoResource, NavTreeResource, NodeManagerUtils } from '@cloudbeaver/core-navigation-tree';
 import { ProjectInfoResource, ProjectsService } from '@cloudbeaver/core-projects';
@@ -70,23 +69,24 @@ export interface IConnectionInfoMetadata extends ICachedResourceMetadata {
   connecting?: boolean;
 }
 
-@injectable(() => [
-  GraphQLService,
-  ProjectsService,
-  ProjectInfoResource,
-  DataSynchronizationService,
-  WorkspaceConfigEventHandler,
-  NavNodeInfoResource,
-  DBDriverResource,
-  SessionDataResource,
-  AppAuthService,
-  ConnectionInfoEventHandler,
-  ConnectionStateEventHandler,
-  UserInfoResource,
-  NavTreeResource,
-  ObjectSettingsEventHandler,
-])
 export class ConnectionInfoResource extends CachedMapResource<IConnectionInfoParams, Connection, ConnectionInfoIncludes, IConnectionInfoMetadata> {
+  static readonly inject = [
+    GraphQLService,
+    ProjectsService,
+    ProjectInfoResource,
+    DataSynchronizationService,
+    WorkspaceConfigEventHandler,
+    NavNodeInfoResource,
+    DBDriverResource,
+    SessionDataResource,
+    AppAuthService,
+    ConnectionInfoEventHandler,
+    ConnectionStateEventHandler,
+    UserInfoResource,
+    NavTreeResource,
+    ObjectSettingsEventHandler,
+  ] as const;
+
   readonly onConnectionCreate: Executor<Connection>;
   readonly onConnectionClose: ISyncExecutor<IConnectionInfoParams>;
 

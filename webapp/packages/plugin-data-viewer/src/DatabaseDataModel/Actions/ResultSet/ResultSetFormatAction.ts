@@ -17,7 +17,6 @@ import { isResultSetFileValue } from './isResultSetFileValue.js';
 import { isResultSetGeometryValue } from './isResultSetGeometryValue.js';
 import { ResultSetEditAction } from './ResultSetEditAction.js';
 import { ResultSetViewAction } from './ResultSetViewAction.js';
-import { injectable } from '@cloudbeaver/core-di';
 import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 import { IDatabaseDataViewAction } from '../IDatabaseDataViewAction.js';
 import type { IGridColumnKey, IGridDataKey } from '../Grid/IGridDataKey.js';
@@ -34,11 +33,17 @@ export type IResultSetValue =
 
 const DISPLAY_STRING_LENGTH = 200;
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, IDatabaseDataViewAction, IDatabaseDataEditAction])
 export class ResultSetFormatAction
   extends DatabaseDataAction<any, IDatabaseResultSet>
   implements IDatabaseDataFormatAction<IGridDataKey, IResultSetValue, IDatabaseResultSet>
 {
+  static readonly inject = [
+    IDatabaseDataSource,
+    IDatabaseDataResult,
+    IDatabaseDataViewAction,
+    IDatabaseDataEditAction,
+  ] as const;
+
   static dataFormat = [ResultDataFormat.Resultset];
   private readonly view: ResultSetViewAction;
   private readonly edit?: ResultSetEditAction;

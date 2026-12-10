@@ -7,7 +7,6 @@
  */
 import { runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import {
   CachedMapAllKey,
   CachedMapResource,
@@ -28,8 +27,9 @@ export type AuthConfiguration = AdminAuthProviderConfiguration;
 
 type NewConfiguration = AuthConfiguration & { [NEW_CONFIGURATION_SYMBOL]: boolean; timestamp: number };
 
-@injectable(() => [GraphQLService, SessionPermissionsResource])
 export class AuthConfigurationsResource extends CachedMapResource<string, AuthConfiguration, GetAuthProviderConfigurationsQueryVariables> {
+  static readonly inject = [GraphQLService, SessionPermissionsResource] as const;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     sessionPermissionsResource: SessionPermissionsResource,

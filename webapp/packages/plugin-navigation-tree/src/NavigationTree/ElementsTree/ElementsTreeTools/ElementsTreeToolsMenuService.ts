@@ -7,7 +7,6 @@
  */
 import { UserConfigurationStorage, UserDataService } from '@cloudbeaver/core-authentication';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { injectable } from '@cloudbeaver/core-di';
 import { ACTION_COLLAPSE_ALL, ACTION_FILTER, ActionService, type IAction, KeyBindingService, MenuService } from '@cloudbeaver/core-view';
 
 import { getNavigationTreeUserSettingsId } from '../../getNavigationTreeUserSettingsId.js';
@@ -18,8 +17,15 @@ import { createElementsTreeSettings, validateElementsTreeSettings } from './Navi
 import { DATA_CONTEXT_NAV_TREE_ROOT } from './NavigationTreeSettings/DATA_CONTEXT_NAV_TREE_ROOT.js';
 import { KEY_BINDING_ENABLE_FILTER } from './NavigationTreeSettings/KEY_BINDING_ENABLE_FILTER.js';
 
-@injectable(() => [ActionService, KeyBindingService, UserDataService, MenuService, UserConfigurationStorage])
 export class ElementsTreeToolsMenuService {
+  static readonly inject = [
+    ActionService,
+    KeyBindingService,
+    UserDataService,
+    MenuService,
+    UserConfigurationStorage,
+  ] as const;
+
   constructor(
     private readonly actionService: ActionService,
     private readonly keyBindingService: KeyBindingService,

@@ -8,7 +8,6 @@
 /// <reference types="vite/client" />
 import { makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { ServerConfigResource } from '@cloudbeaver/core-root';
 import { StorageService } from '@cloudbeaver/core-storage';
 
@@ -21,8 +20,9 @@ interface IDevToolsSettings {
 
 const DEVTOOLS = 'devtools';
 
-@injectable(() => [ServerConfigResource, StorageService])
 export class DevToolsService {
+  static readonly inject = [ServerConfigResource, StorageService] as const;
+
   get isEnabled(): boolean {
     return this.settings.enabled;
   }

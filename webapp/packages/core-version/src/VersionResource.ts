@@ -7,7 +7,6 @@
  */
 import { computed, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapResource, resourceKeyList } from '@cloudbeaver/core-resource';
 import { ProductInfoResource } from '@cloudbeaver/core-root';
 
@@ -25,8 +24,9 @@ interface IVersions {
   versions?: IVersion[];
 }
 
-@injectable(() => [ProductInfoResource])
 export class VersionResource extends CachedMapResource<string, IVersion> {
+  static readonly inject = [ProductInfoResource] as const;
+
   private latestVersionNumber: string | null;
 
   get latest(): IVersion | undefined {

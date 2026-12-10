@@ -8,7 +8,6 @@
 import { action, makeObservable, runInAction } from 'mobx';
 
 import { AppAuthService, UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import {
   CachedMapAllKey,
   CachedMapResource,
@@ -33,8 +32,14 @@ export type IConnectionExecutionContextInfo = SqlContextInfo & {
   defaultSchema?: string | null;
 };
 
-@injectable(() => [GraphQLService, ConnectionInfoResource, UserInfoResource, AppAuthService])
 export class ConnectionExecutionContextResource extends CachedMapResource<string, IConnectionExecutionContextInfo> {
+  static readonly inject = [
+    GraphQLService,
+    ConnectionInfoResource,
+    UserInfoResource,
+    AppAuthService,
+  ] as const;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly connectionInfoResource: ConnectionInfoResource,

@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, conditional, Dependency, external, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer, type AnyLayer } from '@cloudbeaver/core-di';
 import { TextValuePresentationBootstrap } from './ValuePanelPresentation/TextValue/TextValuePresentationBootstrap.js';
 import { ImageValuePresentationBootstrap } from './ValuePanelPresentation/ImageValue/ImageValuePresentationBootstrap.js';
 import { BooleanValuePresentationBootstrap } from './ValuePanelPresentation/BooleanValue/BooleanValuePresentationBootstrap.js';
@@ -57,96 +57,78 @@ import { IDatabaseDataResult } from './DatabaseDataModel/IDatabaseDataResult.js'
 import { IDatabaseDataConstraintAction } from './DatabaseDataModel/Actions/IDatabaseDataConstraintAction.js';
 import { DatabaseDataConstraintAction } from './DatabaseDataModel/Actions/DatabaseDataConstraintAction.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-data-viewer',
+const moduleLayer: AnyLayer = Layer.wire(
+  Layer.classes(
+    BooleanValuePresentationBootstrap,
+    DataValuePanelBootstrap,
+    DataViewerBootstrap,
+    ImageValuePresentationBootstrap,
+    LocaleService,
+    TableFetchSizeActionBootstrap,
+    TableHeaderService,
+    TableRefreshActionBootstrap,
+    TextValuePresentationBootstrap,
+    DataViewerSettingsService,
+    DataPresentationService,
+    TableViewerStorageService,
+    DataValuePanelService,
+    TableFooterMenuService,
+    DataViewerViewService,
+    ResultSetTableFooterMenuService,
+    DataViewerTabService,
+    DataViewerTableService,
+    DataViewerService,
+    DataViewerDataChangeConfirmationService,
+  ),
 
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, proxy(BooleanValuePresentationBootstrap))
-      .addSingleton(Bootstrap, proxy(DataValuePanelBootstrap))
-      .addSingleton(Bootstrap, proxy(DataViewerBootstrap))
-      .addSingleton(Bootstrap, proxy(ImageValuePresentationBootstrap))
-      .addSingleton(Bootstrap, LocaleService)
-      .addSingleton(Bootstrap, proxy(TableFetchSizeActionBootstrap))
-      .addSingleton(Bootstrap, proxy(TableHeaderService))
-      .addSingleton(Bootstrap, proxy(TableRefreshActionBootstrap))
-      .addSingleton(Bootstrap, proxy(TextValuePresentationBootstrap))
-      .addSingleton(Dependency, proxy(DataViewerSettingsService))
-      .addSingleton(DataPresentationService)
-      .addSingleton(TextValuePresentationBootstrap)
-      .addSingleton(ImageValuePresentationBootstrap)
-      .addSingleton(BooleanValuePresentationBootstrap)
-      .addSingleton(TableViewerStorageService)
-      .addSingleton(DataValuePanelService)
-      .addSingleton(DataValuePanelBootstrap)
-      .addSingleton(TableHeaderService)
-      .addSingleton(TableFooterMenuService)
-      .addSingleton(TableRefreshActionBootstrap)
-      .addSingleton(TableFetchSizeActionBootstrap)
-      .addSingleton(DataViewerViewService)
-      .addSingleton(ResultSetTableFooterMenuService)
-      .addSingleton(DataViewerTabService)
-      .addSingleton(DataViewerTableService)
-      .addSingleton(DataViewerSettingsService)
-      .addSingleton(DataViewerService)
-      .addSingleton(DataViewerDataChangeConfirmationService)
-      .addSingleton(DataViewerBootstrap)
+  Layer.scopedService(IDatabaseDataActions, DatabaseDataActions),
+  Layer.scopedService(IDatabaseDataMetadataAction, DatabaseMetadataAction),
+  Layer.scopedService(DatabaseRefreshAction),
 
-      .addScoped(IDatabaseDataActions, DatabaseDataActions)
-      .addTransient(IDatabaseDataSource, external())
+  Layer.scopedService(DocumentDataAction),
+  Layer.scopedService(DocumentEditAction),
 
-      .addTransient(IDatabaseDataResult, external())
-      .addScoped(IDatabaseDataMetadataAction, DatabaseMetadataAction)
-      .addScoped(DatabaseRefreshAction)
+  Layer.scopedService(GridEditAction),
+  Layer.scopedService(GridViewAction),
+  Layer.scopedService(GridHistoryAction),
 
-      .addScoped(DocumentDataAction)
-      .addScoped(DocumentEditAction)
+  Layer.scopedService(ResultSetDataAction),
+  Layer.scopedService(ResultSetEditAction, [IDatabaseDataSource, IDatabaseDataResult, ResultSetDataAction, GridHistoryAction] as const),
+  Layer.scopedService(ResultSetViewAction, [IDatabaseDataSource, IDatabaseDataResult, ResultSetDataAction, ResultSetEditAction] as const),
+  Layer.scopedService(
+    ResultSetSelectAction,
+    [IDatabaseDataSource, IDatabaseDataResult, ResultSetDataAction, ResultSetViewAction, ResultSetEditAction] as const,
+  ),
+  Layer.scopedService(ResultSetFormatAction),
+  Layer.scopedService(ResultSetCacheAction),
+  Layer.scopedService(DatabaseDataConstraintAction),
+  Layer.scopedService(ResultSetDataContentAction),
+  Layer.scopedService(ResultSetReferencesAction),
 
-      .addScoped(GridEditAction)
-      .addScoped(GridViewAction)
-      .addScoped(GridHistoryAction)
+  Layer.scopedFactory(IDatabaseDataResultAction, ({ resolve }) =>
+    resolve(resolve(IDatabaseDataSource).actions.getConstructor(IDatabaseDataResultAction)),
+  ),
+  Layer.scopedFactory(IDatabaseDataEditAction, ({ resolve }) =>
+    resolve(resolve(IDatabaseDataSource).actions.getConstructor(IDatabaseDataEditAction)),
+  ),
+  Layer.scopedFactory(IDatabaseDataViewAction, ({ resolve }) =>
+    resolve(resolve(IDatabaseDataSource).actions.getConstructor(IDatabaseDataViewAction)),
+  ),
+  Layer.scopedFactory(IDatabaseReferencesAction, ({ resolve }) =>
+    resolve(resolve(IDatabaseDataSource).actions.getConstructor(IDatabaseReferencesAction)),
+  ),
+  Layer.scopedFactory(IDatabaseDataFormatAction, ({ resolve }) =>
+    resolve(resolve(IDatabaseDataSource).actions.getConstructor(IDatabaseDataFormatAction)),
+  ),
+  Layer.scopedFactory(IDatabaseDataCacheAction, ({ resolve }) =>
+    resolve(resolve(IDatabaseDataSource).actions.getConstructor(IDatabaseDataCacheAction)),
+  ),
+  Layer.scopedFactory(IDatabaseDataSelectAction, ({ resolve }) =>
+    resolve(resolve(IDatabaseDataSource).actions.getConstructor(IDatabaseDataSelectAction)),
+  ),
+  Layer.scopedFactory(IDatabaseDataConstraintAction, ({ resolve }) =>
+    resolve(resolve(IDatabaseDataSource).actions.getConstructor(IDatabaseDataConstraintAction)),
+  ),
+);
 
-      .addScoped(ResultSetDataAction)
-      .addScoped(ResultSetEditAction)
-      .addScoped(ResultSetViewAction)
-      .addScoped(ResultSetSelectAction)
-      .addScoped(ResultSetFormatAction)
-      .addScoped(ResultSetCacheAction)
-      .addScoped(DatabaseDataConstraintAction)
-      .addScoped(ResultSetDataContentAction)
-      .addScoped(ResultSetReferencesAction)
-
-      .addScoped(
-        IDatabaseDataResultAction,
-        conditional(actions => proxy(actions.actions.getConstructor(IDatabaseDataResultAction)), IDatabaseDataSource),
-      )
-      .addScoped(
-        IDatabaseDataEditAction,
-        conditional(actions => proxy(actions.actions.getConstructor(IDatabaseDataEditAction)), IDatabaseDataSource),
-      )
-      .addScoped(
-        IDatabaseDataViewAction,
-        conditional(actions => proxy(actions.actions.getConstructor(IDatabaseDataViewAction)), IDatabaseDataSource),
-      )
-      .addScoped(
-        IDatabaseReferencesAction,
-        conditional(actions => proxy(actions.actions.getConstructor(IDatabaseReferencesAction)), IDatabaseDataSource),
-      )
-      .addScoped(
-        IDatabaseDataFormatAction,
-        conditional(actions => proxy(actions.actions.getConstructor(IDatabaseDataFormatAction)), IDatabaseDataSource),
-      )
-      .addScoped(
-        IDatabaseDataCacheAction,
-        conditional(actions => proxy(actions.actions.getConstructor(IDatabaseDataCacheAction)), IDatabaseDataSource),
-      )
-      .addScoped(
-        IDatabaseDataSelectAction,
-        conditional(actions => proxy(actions.actions.getConstructor(IDatabaseDataSelectAction)), IDatabaseDataSource),
-      )
-      .addScoped(
-        IDatabaseDataConstraintAction,
-        conditional(actions => proxy(actions.actions.getConstructor(IDatabaseDataConstraintAction)), IDatabaseDataSource),
-      );
-  },
-});
+export default moduleLayer;

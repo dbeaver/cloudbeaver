@@ -8,11 +8,11 @@
 import { action, computed, makeObservable } from 'mobx';
 
 import { UserConfigurationStorage, UserDataService } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import { VersionUpdateService } from '@cloudbeaver/core-version-update';
 
-@injectable(() => [UserDataService, UserConfigurationStorage, VersionUpdateService])
 export class PatchBannerService {
+  static readonly inject = [UserDataService, UserConfigurationStorage, VersionUpdateService] as const;
+
   private get settings() {
     return this.userDataService.withStorage(this.userConfigurationStorage).getUserData(
       'version-update-hotfix', // Preserve the persisted dismissal setting.

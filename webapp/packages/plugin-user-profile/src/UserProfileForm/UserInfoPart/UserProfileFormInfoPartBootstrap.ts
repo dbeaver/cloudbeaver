@@ -7,14 +7,15 @@
  */
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 
 import { UserProfileTabsService } from '../../UserProfileTabsService.js';
 
 const UserProfileFormInfo = importLazyComponent(() => import('./UserProfileFormInfo.js').then(m => m.UserProfileFormInfo));
 
-@injectable(() => [UserProfileTabsService, UserInfoResource])
 export class UserProfileFormInfoPartBootstrap extends Bootstrap {
+  static readonly inject = [UserProfileTabsService, UserInfoResource] as const;
+
   constructor(
     private readonly userProfileTabsService: UserProfileTabsService,
     private readonly userInfoResource: UserInfoResource,

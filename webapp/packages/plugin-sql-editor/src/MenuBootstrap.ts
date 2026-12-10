@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { WindowEventsService } from '@cloudbeaver/core-root';
 import { getTextFileReadingProcess, throttle } from '@cloudbeaver/core-utils';
 import { withTimestamp } from '@dbeaver/js-helpers';
@@ -60,19 +60,20 @@ const EXECUTIONS_ACTIONS = [ACTION_SQL_EDITOR_EXECUTE, ACTION_SQL_EDITOR_EXECUTE
 const LOCAL_EXPORT_TAB_ID = 'sql-editor-local-export-tab';
 const LocalExportPanel = importLazyComponent(() => import('./LocalExport/LocalExportPanel.js').then(module => module.LocalExportPanel));
 
-@injectable(() => [
-  MenuService,
-  ActionService,
-  KeyBindingService,
-  SqlDataSourceService,
-  WindowEventsService,
-  ConnectionInfoResource,
-  SqlEditorSettingsService,
-  NotificationService,
-  CommonDialogService,
-  ScriptExportService,
-])
 export class MenuBootstrap extends Bootstrap {
+  static readonly inject = [
+    MenuService,
+    ActionService,
+    KeyBindingService,
+    SqlDataSourceService,
+    WindowEventsService,
+    ConnectionInfoResource,
+    SqlEditorSettingsService,
+    NotificationService,
+    CommonDialogService,
+    ScriptExportService,
+  ] as const;
+
   constructor(
     private readonly menuService: MenuService,
     private readonly actionService: ActionService,

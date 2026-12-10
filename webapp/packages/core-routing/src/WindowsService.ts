@@ -5,7 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 import { type IWindowOptions, openCenteredPopup } from '@cloudbeaver/core-utils';
 
 interface IWindowInfo {
@@ -15,7 +14,6 @@ interface IWindowInfo {
   onClose?: () => void;
 }
 
-@injectable()
 export class WindowsService {
   private readonly windows: Map<string, IWindowInfo>;
   private trackWindowClose?: ReturnType<typeof setTimeout>;

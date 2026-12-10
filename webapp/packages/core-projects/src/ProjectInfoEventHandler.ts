@@ -1,11 +1,10 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 import {
   ClientEventId,
   type ISessionEvent,
@@ -19,8 +18,9 @@ import { isArraysEqual } from '@cloudbeaver/core-utils';
 
 export type { IProjectInfoEvent };
 
-@injectable(() => [SessionEventSource])
 export class ProjectInfoEventHandler extends TopicEventHandler<IProjectInfoEvent, ISessionEvent, SessionEventId, SessionEventTopic> {
+  static readonly inject = [SessionEventSource] as const;
+
   private lastActiveProjects: string[];
 
   constructor(sessionEventSource: SessionEventSource) {

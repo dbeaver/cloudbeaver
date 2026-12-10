@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 import { AppAuthService } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
 import { NavTreeResource } from '@cloudbeaver/core-navigation-tree';
 import { CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
@@ -40,8 +39,14 @@ interface ObjectContainerParams {
   catalogId?: string;
 }
 
-@injectable(() => [GraphQLService, NavTreeResource, ConnectionInfoResource, AppAuthService])
 export class ContainerResource extends CachedMapResource<ObjectContainerParams, IStructContainers> {
+  static readonly inject = [
+    GraphQLService,
+    NavTreeResource,
+    ConnectionInfoResource,
+    AppAuthService,
+  ] as const;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly navTreeResource: NavTreeResource,

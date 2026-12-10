@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -18,9 +18,9 @@ const DATA_CONTEXT_TEAM_FORM_OPTIONS_PART = createDataContext<TeamOptionsFormPar
 export function getTeamOptionsFormPart(formState: IFormState<ITeamFormState>): TeamOptionsFormPart {
   return formState.getPart(DATA_CONTEXT_TEAM_FORM_OPTIONS_PART, context => {
     const di = context.get(DATA_CONTEXT_DI_PROVIDER)!;
-    const teamsResource = di.getService(TeamsResource);
-    const teamsMetaParametersResource = di.getService(TeamInfoMetaParametersResource);
-    const localizationService = di.getService(LocalizationService);
+    const teamsResource = di.getUnsafe(TeamsResource);
+    const teamsMetaParametersResource = di.getUnsafe(TeamInfoMetaParametersResource);
+    const localizationService = di.getUnsafe(LocalizationService);
 
     return new TeamOptionsFormPart(formState, teamsResource, teamsMetaParametersResource, localizationService);
   });

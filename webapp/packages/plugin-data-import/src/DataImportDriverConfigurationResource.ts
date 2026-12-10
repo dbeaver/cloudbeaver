@@ -14,15 +14,15 @@ import {
   type IConnectionInfoParams,
   isConnectionInfoParamEqual,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { type DriverConfigurationFragment, type GetConnectionImportDriverConfigurationQuery, GraphQLService } from '@cloudbeaver/core-sdk';
 import { schemaValidationError } from '@cloudbeaver/core-utils';
 
 export type IDataImportDriverConfiguration = DriverConfigurationFragment;
 
-@injectable(() => [GraphQLService, ConnectionInfoResource])
 export class DataImportDriverConfigurationResource extends CachedMapResource<IConnectionInfoParams, IDataImportDriverConfiguration> {
+  static readonly inject = [GraphQLService, ConnectionInfoResource] as const;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly connectionInfoResource: ConnectionInfoResource,

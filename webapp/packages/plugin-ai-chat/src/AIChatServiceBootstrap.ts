@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { ActionService, DATA_CONTEXT_MENU, MenuService } from '@cloudbeaver/core-view';
 import { getCachedDataResourceLoaderState } from '@cloudbeaver/core-resource';
@@ -25,20 +25,21 @@ import { AIChatAttachmentsImageHandlerService } from './AIChatAttachmentsHandler
 
 const WelcomeAIChat = importLazyComponent(() => import('./WelcomeAIChat.js').then(m => m.WelcomeAIChat));
 
-@injectable(() => [
-  MenuService,
-  ActionService,
-  AIChatService,
-  UserInfoResource,
-  SqlDataSourceService,
-  NavigationTabsService,
-  AIChatTabService,
-  AIChatFunctionsService,
-  AIChatAttachmentsService,
-  AIChatAttachmentsPasteService,
-  AIChatAttachmentsImageHandlerService,
-])
 export class AIChatServiceBootstrap extends Bootstrap {
+  static readonly inject = [
+    MenuService,
+    ActionService,
+    AIChatService,
+    UserInfoResource,
+    SqlDataSourceService,
+    NavigationTabsService,
+    AIChatTabService,
+    AIChatFunctionsService,
+    AIChatAttachmentsService,
+    AIChatAttachmentsPasteService,
+    AIChatAttachmentsImageHandlerService,
+  ] as const;
+
   constructor(
     private readonly menuService: MenuService,
     private readonly actionService: ActionService,

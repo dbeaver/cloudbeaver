@@ -9,7 +9,7 @@
 import { action, makeObservable, observable } from 'mobx';
 
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
+import { Container } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { ExecutorInterrupter, type IExecutorHandler } from '@cloudbeaver/core-executor';
@@ -23,15 +23,22 @@ const AIProfileForm = importLazyComponent(() => import('./AIProfileForm.js').the
 
 const formGetter = () => AIProfileForm;
 
-@injectable(() => [LocalizationService, NotificationService, OptionsPanelService, IServiceProvider, CommonDialogService])
 export class AIProfileFormService extends FormBaseService<IAIProfileFormState> {
+  static readonly inject = [
+    LocalizationService,
+    NotificationService,
+    OptionsPanelService,
+    Container,
+    CommonDialogService,
+  ] as const;
+
   formState: FormState<IAIProfileFormState> | null;
 
   constructor(
     localizationService: LocalizationService,
     notificationService: NotificationService,
     private readonly optionsPanelService: OptionsPanelService,
-    private readonly serviceProvider: IServiceProvider,
+    private readonly serviceProvider: Container<any>,
     private readonly commonDialogService: CommonDialogService,
   ) {
     super(localizationService, notificationService, 'AIProfileForm');

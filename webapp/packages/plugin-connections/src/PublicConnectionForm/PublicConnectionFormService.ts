@@ -11,7 +11,7 @@ import { action, makeObservable, observable } from 'mobx';
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
 import { ConnectionInfoResource, ConnectionsManagerService, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
+import { Container } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { executorHandlerFilter, ExecutorInterrupter, type IExecutorHandler } from '@cloudbeaver/core-executor';
@@ -28,25 +28,26 @@ const PublicConnectionForm = importLazyComponent(() => import('./PublicConnectio
 
 const formGetter = () => PublicConnectionForm;
 
-@injectable(() => [
-  CommonDialogService,
-  NotificationService,
-  OptionsPanelService,
-  IServiceProvider,
-  ConnectionFormService,
-  ConnectionInfoResource,
-  ConnectionsManagerService,
-  UserInfoResource,
-  AuthenticationService,
-])
 export class PublicConnectionFormService {
+  static readonly inject = [
+    CommonDialogService,
+    NotificationService,
+    OptionsPanelService,
+    Container,
+    ConnectionFormService,
+    ConnectionInfoResource,
+    ConnectionsManagerService,
+    UserInfoResource,
+    AuthenticationService,
+  ] as const;
+
   formState: ConnectionFormState | null;
 
   constructor(
     private readonly commonDialogService: CommonDialogService,
     private readonly notificationService: NotificationService,
     private readonly optionsPanelService: OptionsPanelService,
-    private readonly serviceProvider: IServiceProvider,
+    private readonly serviceProvider: Container<any>,
     private readonly connectionFormService: ConnectionFormService,
     private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly connectionsManagerService: ConnectionsManagerService,

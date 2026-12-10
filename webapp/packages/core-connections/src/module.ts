@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { NavNodeExtensionsService } from './NavTree/NavNodeExtensionsService.js';
 import { DBDriverResource } from './DBDriverResource.js';
 import { DatabaseAuthModelsResource } from './DatabaseAuthModelsResource.js';
@@ -36,57 +36,33 @@ import { DBDriverExpertSettingsResource } from './DBDriverExpertSettingsResource
 import { ConnectionTypeService } from './ConnectionType/ConnectionTypeService.js';
 import { ConnectionTypeResource } from './ConnectionType/ConnectionTypeResource.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/core-connections',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, ConnectionsLocaleService)
-      .addSingleton(Dependency, proxy(ConnectionsSettingsService))
-      .addSingleton(Dependency, proxy(ConnectionDialectResource))
-      .addSingleton(Dependency, proxy(DBDriverResource))
-      .addSingleton(Dependency, proxy(DatabaseAuthModelsResource))
-      .addSingleton(Dependency, proxy(ContainerResource))
-      .addSingleton(Dependency, proxy(ConnectionToolsResource))
-      .addSingleton(Dependency, proxy(ConnectionPublicSecretsResource))
-      .addSingleton(Dependency, proxy(ConnectionInfoResource))
-      .addSingleton(Dependency, proxy(ConnectionInfoProviderPropertiesResource))
-      .addSingleton(Dependency, proxy(ConnectionInfoPropertiesResource))
-      .addSingleton(Dependency, proxy(ConnectionInfoOriginResource))
-      .addSingleton(Dependency, proxy(ConnectionInfoOriginDetailsResource))
-      .addSingleton(Dependency, proxy(ConnectionInfoNetworkHandlersResource))
-      .addSingleton(Dependency, proxy(ConnectionInfoAuthPropertiesResource))
-      .addSingleton(Dependency, proxy(ConnectionInfoCustomOptionsResource))
-      .addSingleton(Dependency, proxy(ConnectionFolderResource))
-      .addSingleton(Dependency, proxy(ConnectionExecutionContextResource))
-      .addSingleton(Dependency, proxy(DBDriverExpertSettingsResource))
-      .addSingleton(Dependency, proxy(ConnectionTypeResource))
-      .addSingleton(ConnectionDialectResource)
-      .addSingleton(NavNodeExtensionsService)
-      .addSingleton(DBDriverResource)
-      .addSingleton(DBDriverExpertSettingsResource)
-      .addSingleton(DatabaseAuthModelsResource)
-      .addSingleton(ContainerResource)
-      .addSingleton(ConnectionToolsResource)
-      .addSingleton(ConnectionsSettingsService)
-      .addSingleton(ConnectionStateEventHandler)
-      .addSingleton(ConnectionsManagerService)
-      .addSingleton(ConnectionPublicSecretsResource)
-      .addSingleton(ConnectionInfoResource)
-      .addSingleton(ConnectionInfoProviderPropertiesResource)
-      .addSingleton(ConnectionInfoPropertiesResource)
-      .addSingleton(ConnectionInfoOriginResource)
-      .addSingleton(ConnectionInfoOriginDetailsResource)
-      .addSingleton(ConnectionInfoNetworkHandlersResource)
-      .addSingleton(ConnectionInfoExternalNetworkHandlersService)
-      .addSingleton(ConnectionInfoAuthPropertiesResource)
-      .addSingleton(ConnectionInfoEventHandler)
-      .addSingleton(ConnectionInfoCustomOptionsResource)
-      .addSingleton(ConnectionFolderResource)
-      .addSingleton(ConnectionExecutionContextService)
-      .addSingleton(ConnectionFolderEventHandler)
-      .addSingleton(ConnectionExecutionContextResource)
-      .addSingleton(ConnectionTypeResource)
-      .addSingleton(ConnectionTypeService);
-  },
-});
+export default Layer.module(
+  ConnectionsLocaleService,
+  ConnectionsSettingsService,
+  ConnectionDialectResource,
+  DBDriverResource,
+  DatabaseAuthModelsResource,
+  ContainerResource,
+  ConnectionToolsResource,
+  ConnectionPublicSecretsResource,
+  ConnectionInfoResource,
+  ConnectionInfoProviderPropertiesResource,
+  ConnectionInfoPropertiesResource,
+  ConnectionInfoOriginResource,
+  ConnectionInfoOriginDetailsResource,
+  ConnectionInfoNetworkHandlersResource,
+  ConnectionInfoAuthPropertiesResource,
+  ConnectionInfoCustomOptionsResource,
+  ConnectionFolderResource,
+  ConnectionExecutionContextResource,
+  DBDriverExpertSettingsResource,
+  ConnectionTypeResource,
+  NavNodeExtensionsService,
+  ConnectionStateEventHandler,
+  ConnectionsManagerService,
+  ConnectionInfoExternalNetworkHandlersService,
+  ConnectionInfoEventHandler,
+  ConnectionExecutionContextService,
+  ConnectionFolderEventHandler,
+  ConnectionTypeService,
+);

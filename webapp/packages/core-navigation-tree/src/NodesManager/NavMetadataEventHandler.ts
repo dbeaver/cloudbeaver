@@ -6,12 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
 import { type ISessionEvent, type SessionEventId, SessionEventSource, SessionEventTopic, TopicEventHandler } from '@cloudbeaver/core-root';
 import type { WsNavigatorMetadataChangedEvent } from '@cloudbeaver/core-sdk';
 
-@injectable(() => [SessionEventSource])
 export class NavMetadataEventHandler extends TopicEventHandler<WsNavigatorMetadataChangedEvent, ISessionEvent, SessionEventId, SessionEventTopic> {
+  static readonly inject = [SessionEventSource] as const;
+
   constructor(sessionEventSource: SessionEventSource) {
     super(SessionEventTopic.CbNavigatorMetadata, sessionEventSource);
   }

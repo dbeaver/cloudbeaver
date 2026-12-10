@@ -7,7 +7,7 @@
  */
 
 import { ConnectionInfoOriginResource, isLocalConnection } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 
 import { ConnectionFormService } from '../ConnectionFormService.js';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
@@ -20,8 +20,9 @@ export const ConnectionFormAuthenticationAction = importLazyComponent(() =>
 const OriginInfo = importLazyComponent(() => import('./OriginInfo.js').then(m => m.OriginInfo));
 const OriginInfoTab = importLazyComponent(() => import('./OriginInfoTab.js').then(m => m.OriginInfoTab));
 
-@injectable(() => [ConnectionFormService, ConnectionInfoOriginResource])
 export class ConnectionOriginInfoTabService extends Bootstrap {
+  static readonly inject = [ConnectionFormService, ConnectionInfoOriginResource] as const;
+
   constructor(
     private readonly connectionFormService: ConnectionFormService,
     private readonly connectionInfoOriginResource: ConnectionInfoOriginResource,

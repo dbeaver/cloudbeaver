@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 import type { ResultDataFormat } from '@cloudbeaver/core-sdk';
-import { injectable } from '@cloudbeaver/core-di';
 import {
   DatabaseDataAction,
   GridDataKeysUtils,
@@ -33,14 +32,6 @@ import { normalize } from './utils/normalize.js';
 import { resolveStopValue } from './utils/resolveStopValue.js';
 import { clamp } from './utils/clamp.js';
 
-@injectable(() => [
-  IDatabaseDataSource,
-  IDatabaseDataResult,
-  IDatabaseDataViewAction,
-  IDatabaseDataFormatAction,
-  IDatabaseDataMetadataAction,
-  ThemeService,
-])
 export class GridConditionalFormattingAction<
   TColumn = unknown,
   TRow = unknown,
@@ -48,6 +39,15 @@ export class GridConditionalFormattingAction<
   TCell = unknown,
   TResult extends IDatabaseDataResult = IDatabaseDataResult,
 > extends DatabaseDataAction<any, TResult> {
+  static readonly inject = [
+    IDatabaseDataSource,
+    IDatabaseDataResult,
+    IDatabaseDataViewAction,
+    IDatabaseDataFormatAction,
+    IDatabaseDataMetadataAction,
+    ThemeService,
+  ] as const;
+
   static dataFormat: ResultDataFormat[] | null = null;
 
   get rules(): IFormatRuleState[] {
@@ -62,13 +62,13 @@ export class GridConditionalFormattingAction<
   constructor(
     source: IDatabaseDataSource<any, TResult>,
     result: TResult,
-    view: IDatabaseDataViewAction<TKey, TCell, TResult>,
+    view: IDatabaseDataViewAction,
     format: IDatabaseDataFormatAction<TKey, TResult>,
     private readonly metadata: IDatabaseDataMetadataAction,
     private readonly themeService: ThemeService,
   ) {
     super(source, result);
-    this.view = view as GridViewAction<TColumn, TRow, TKey, TCell, TResult>;
+    this.view = view as unknown as GridViewAction<TColumn, TRow, TKey, TCell, TResult>;
     this.format = format;
     this.sortedValueCache = new Map();
 

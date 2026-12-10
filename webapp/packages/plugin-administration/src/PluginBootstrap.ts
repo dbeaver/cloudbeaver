@@ -9,7 +9,7 @@ import { lazy } from 'react';
 
 import { AdministrationScreenService } from '@cloudbeaver/core-administration';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { EAdminPermission, PermissionsService } from '@cloudbeaver/core-root';
 import { ScreenService } from '@cloudbeaver/core-routing';
 import { MenuBaseItem, menuExtractItems, MenuService } from '@cloudbeaver/core-view';
@@ -58,16 +58,17 @@ const ServerConfigurationUngroupedFeatures = importLazyComponent(() =>
   ),
 );
 
-@injectable(() => [
-  PermissionsService,
-  ScreenService,
-  AdministrationScreenService,
-  AdministrationTopAppBarService,
-  MenuService,
-  ServerConfigurationFormService,
-  ServerConfigurationConfigurationService,
-])
 export class PluginBootstrap extends Bootstrap {
+  static readonly inject = [
+    PermissionsService,
+    ScreenService,
+    AdministrationScreenService,
+    AdministrationTopAppBarService,
+    MenuService,
+    ServerConfigurationFormService,
+    ServerConfigurationConfigurationService,
+  ] as const;
+
   constructor(
     private readonly permissionsService: PermissionsService,
     private readonly screenService: ScreenService,

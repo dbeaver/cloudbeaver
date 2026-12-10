@@ -18,7 +18,7 @@ const DATA_CONTEXT_PROJECT_INFO_FORM_OPTIONS_PART = createDataContext<ProjectInf
 export function getProjectInfoFormOptionsPart(formState: IFormState<IProjectInfoFormState>): ProjectInfoFormOptionsPart {
   return formState.getPart(DATA_CONTEXT_PROJECT_INFO_FORM_OPTIONS_PART, context => {
     const di = context.get(DATA_CONTEXT_DI_PROVIDER)!;
-    const projectInfoResource = di.getService(ProjectInfoResource);
+    const projectInfoResource = di.getUnsafe(ProjectInfoResource);
 
     return new ProjectInfoFormOptionsPart(formState, projectInfoResource);
   });

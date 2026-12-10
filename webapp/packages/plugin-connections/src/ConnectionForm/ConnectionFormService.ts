@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent, PlaceholderContainer } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { FormBaseService, type IFormState } from '@cloudbeaver/core-ui';
@@ -19,8 +18,9 @@ export type ConnectionFormContainerProps = {
   formState: IFormState<IConnectionFormState>;
 };
 
-@injectable(() => [LocalizationService, NotificationService])
 export class ConnectionFormService extends FormBaseService<IConnectionFormState, IConnectionFormProps> {
+  static readonly inject = [LocalizationService, NotificationService] as const;
+
   readonly mainPropertiesContainer: PlaceholderContainer<ConnectionFormContainerProps>;
   readonly providerPropertiesContainer: PlaceholderContainer<ConnectionFormContainerProps>;
   readonly connectionContainer: PlaceholderContainer<ConnectionFormContainerProps>;

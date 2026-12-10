@@ -18,7 +18,7 @@ export function getConnectionAiPart(formState: IFormState<IConnectionFormState>)
   return formState.getPart(DATA_CONTEXT_CONNECTION_FORM_AI_PART, context => {
     const di = context.get(DATA_CONTEXT_DI_PROVIDER)!;
     const optionsPart = getConnectionFormOptionsPart(formState);
-    const connectionInfoAiResource = di.getService(ConnectionInfoAiResource);
+    const connectionInfoAiResource = di.getUnsafe(ConnectionInfoAiResource);
 
     return new ConnectionAiPart(formState, connectionInfoAiResource, optionsPart);
   });

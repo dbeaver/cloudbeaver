@@ -7,7 +7,7 @@
  */
 import { AppAuthService } from '@cloudbeaver/core-authentication';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CachedMapAllKey, getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
 import { FEATURE_AI_ID, ServerConfigResource } from '@cloudbeaver/core-root';
 import { AIProfilesResource } from '@cloudbeaver/plugin-ai-profiles';
@@ -18,8 +18,15 @@ import { AIProfilesSettingsService } from './AIProfilesSettingsService.js';
 
 const AIProfilesPanel = importLazyComponent(() => import('./components/AIProfilesPanel.js').then(module => module.AIProfilesPanel));
 
-@injectable(() => [UserProfileTabsService, AppAuthService, ServerConfigResource, AIProfilesResource, AIProfilesSettingsService])
 export class AIUserProfileBootstrap extends Bootstrap {
+  static readonly inject = [
+    UserProfileTabsService,
+    AppAuthService,
+    ServerConfigResource,
+    AIProfilesResource,
+    AIProfilesSettingsService,
+  ] as const;
+
   constructor(
     private readonly userProfileTabsService: UserProfileTabsService,
     private readonly appAuthService: AppAuthService,

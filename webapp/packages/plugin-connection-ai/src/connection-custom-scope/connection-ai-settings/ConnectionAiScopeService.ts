@@ -7,14 +7,14 @@
  */
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 
 import { ConnectionFormAiService } from '../../connection-ai-settings/ConnectionFormAiService.js';
 
 const ConnectionAiScope = importLazyComponent(() => import('./ConnectionAiScope.js').then(m => m.ConnectionAiScope));
 
-@injectable(() => [ConnectionFormAiService])
 export class ConnectionAiScopeService {
+  static readonly inject = [ConnectionFormAiService] as const;
+
   constructor(private readonly connectionFormAiService: ConnectionFormAiService) {}
 
   register(): void {

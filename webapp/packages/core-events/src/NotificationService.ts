@@ -7,7 +7,6 @@
  */
 import { observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
 import { DetailsError, GQLError } from '@cloudbeaver/core-sdk';
 import { errorOf, OrderedMap } from '@cloudbeaver/core-utils';
@@ -27,8 +26,9 @@ import { ProcessNotificationController } from './ProcessNotificationController.j
 export const DELAY_DELETING = 1000;
 const TIMESTAMP_DIFFERENCE_THRESHOLD = 100;
 
-@injectable(() => [EventsSettingsService])
 export class NotificationService {
+  static readonly inject = [EventsSettingsService] as const;
+
   // todo change to common new Map()
 
   readonly notificationList: OrderedMap<number, INotification<any>>;

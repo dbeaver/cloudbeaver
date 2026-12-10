@@ -7,7 +7,6 @@
  */
 
 import { importLazyComponent, PlaceholderContainer } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 
 import { ServerConfigurationFormService } from './ServerConfigurationFormService.js';
 import type { IConfigurationPlaceholderProps } from './ServerConfigurationService.js';
@@ -16,8 +15,9 @@ const ServerConfigurationConfigurationPanel = importLazyComponent(() =>
   import('./ServerConfigurationConfigurationPanel.js').then(m => m.ServerConfigurationConfigurationPanel),
 );
 
-@injectable(() => [ServerConfigurationFormService])
 export class ServerConfigurationConfigurationService {
+  static readonly inject = [ServerConfigurationFormService] as const;
+
   readonly settingsContainer = new PlaceholderContainer<IConfigurationPlaceholderProps>();
   readonly connectionsContainer = new PlaceholderContainer<IConfigurationPlaceholderProps>();
   readonly workspaceContainer = new PlaceholderContainer<IConfigurationPlaceholderProps>();

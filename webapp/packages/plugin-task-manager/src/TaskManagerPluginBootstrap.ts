@@ -6,12 +6,13 @@
  * you may not use this file except in compliance with the License.
  */
 import { ProcessSnackbar, type ProcessSnackbarProps } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { type IProcessNotificationContainer, NotificationService } from '@cloudbeaver/core-events';
 import { type ITaskDescriptor, TaskManagerService } from '@cloudbeaver/core-task-manager';
 
-@injectable(() => [TaskManagerService, NotificationService])
 export class TaskManagerPluginBootstrap extends Bootstrap {
+  static readonly inject = [TaskManagerService, NotificationService] as const;
+
   private notification: IProcessNotificationContainer<ProcessSnackbarProps> | null;
   constructor(
     private readonly taskManagerService: TaskManagerService,

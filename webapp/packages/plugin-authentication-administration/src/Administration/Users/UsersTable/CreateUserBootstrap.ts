@@ -7,7 +7,7 @@
  */
 import { AUTH_PROVIDER_LOCAL_ID, AuthProvidersResource } from '@cloudbeaver/core-authentication';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CachedMapAllKey, getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
 
 import { AdministrationUsersManagementService } from '../../../AdministrationUsersManagementService.js';
@@ -15,8 +15,9 @@ import { UsersAdministrationService } from '../UsersAdministrationService.js';
 
 const CreateUserButton = importLazyComponent(() => import('./CreateUserButton.js').then(m => m.CreateUserButton));
 
-@injectable(() => [AuthProvidersResource, UsersAdministrationService, AdministrationUsersManagementService])
 export class CreateUserBootstrap extends Bootstrap {
+  static readonly inject = [AuthProvidersResource, UsersAdministrationService, AdministrationUsersManagementService] as const;
+
   constructor(
     private readonly authProvidersResource: AuthProvidersResource,
     private readonly usersAdministrationService: UsersAdministrationService,

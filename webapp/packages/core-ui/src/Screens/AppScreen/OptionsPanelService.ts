@@ -7,15 +7,15 @@
  */
 import { makeObservable, observable, runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type IExecutionContext, type IExecutor, type IExecutorHandler } from '@cloudbeaver/core-executor';
 
 import { NavigationService } from './NavigationService.js';
 
 export type OptionsPanelCloseEventData = 'before' | 'after';
 
-@injectable(() => [NavigationService])
 export class OptionsPanelService {
+  static readonly inject = [NavigationService] as const;
+
   active: boolean;
   readonly closeTask: IExecutor<OptionsPanelCloseEventData>;
 

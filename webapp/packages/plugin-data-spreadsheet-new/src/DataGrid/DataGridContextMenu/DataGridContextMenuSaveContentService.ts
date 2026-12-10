@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 import { promptForFiles } from '@cloudbeaver/core-browser';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { ACTION_DOWNLOAD, ACTION_UPLOAD, ActionService, MenuService } from '@cloudbeaver/core-view';
 import {
@@ -23,8 +22,14 @@ import {
   ResultSetDataContentAction,
 } from '@cloudbeaver/plugin-data-viewer';
 
-@injectable(() => [NotificationService, DataViewerService, ActionService, MenuService])
 export class DataGridContextMenuSaveContentService {
+  static readonly inject = [
+    NotificationService,
+    DataViewerService,
+    ActionService,
+    MenuService,
+  ] as const;
+
   constructor(
     private readonly notificationService: NotificationService,
     private readonly dataViewerService: DataViewerService,

@@ -7,13 +7,14 @@
  */
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { WizardTopAppBarService } from '@cloudbeaver/plugin-administration';
 
 const LanguageSelector = importLazyComponent(() => import('./LanguageSelector.js').then(module => module.LanguageSelector));
 
-@injectable(() => [WizardTopAppBarService])
 export class LocalizationAdministrationPluginBootstrap extends Bootstrap {
+  static readonly inject = [WizardTopAppBarService] as const;
+
   constructor(private readonly wizardTopAppBarService: WizardTopAppBarService) {
     super();
   }

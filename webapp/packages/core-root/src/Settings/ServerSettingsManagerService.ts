@@ -1,13 +1,12 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import { action, computed, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { getCachedDataResourceLoaderState } from '@cloudbeaver/core-resource';
 import { type ISettingDescription, ROOT_SETTINGS_GROUP, type SettingsDescriptionGetter, type SettingsGroup } from '@cloudbeaver/core-settings';
 import { getPathParent, type ILoadableState } from '@cloudbeaver/core-utils';
@@ -15,8 +14,9 @@ import { getPathParent, type ILoadableState } from '@cloudbeaver/core-utils';
 import { ServerSettingsResource } from './ServerSettingsResource.js';
 import { SettingsTransformationService } from './SettingsTransformationService.js';
 
-@injectable(() => [SettingsTransformationService, ServerSettingsResource])
 export class ServerSettingsManagerService {
+  static readonly inject = [SettingsTransformationService, ServerSettingsResource] as const;
+
   readonly loaders: ReadonlyArray<ILoadableState>;
 
   get providedSettings(): Set<string> {

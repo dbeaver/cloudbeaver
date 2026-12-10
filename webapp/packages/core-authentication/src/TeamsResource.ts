@@ -5,7 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 import {
   CachedMapAllKey,
   CachedMapResource,
@@ -32,8 +31,9 @@ export type UserTeamGrantInfo = UndefinedToNull<AdminUserTeamGrantInfo>;
 type TeamResourceIncludes = Omit<GetTeamsListQueryVariables, 'teamId'>;
 type NewTeam = TeamInfo & { [NEW_TEAM_SYMBOL]: boolean; timestamp: number };
 
-@injectable(() => [GraphQLService])
 export class TeamsResource extends CachedMapResource<string, TeamInfo, TeamResourceIncludes> {
+  static readonly inject = [GraphQLService] as const;
+
   constructor(private readonly graphQLService: GraphQLService) {
     super();
   }

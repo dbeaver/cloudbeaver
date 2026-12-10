@@ -1,11 +1,10 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
 import { md5, uuid } from '@cloudbeaver/core-utils';
 
@@ -32,8 +31,9 @@ export interface RequestedProvider {
   configurationId?: string;
 }
 
-@injectable(() => [AuthProvidersResource])
 export class AuthProviderService {
+  static readonly inject = [AuthProvidersResource] as const;
+
   readonly requestAuthProvider: IExecutor<RequestedProvider>;
 
   private readonly serviceDescriptionLinker: IServiceDescriptionLink[]; // TODO: probably should be replaced by PlaceholderContainer

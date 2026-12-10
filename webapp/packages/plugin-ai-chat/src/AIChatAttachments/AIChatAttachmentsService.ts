@@ -7,7 +7,6 @@
  */
 
 import { importLazyComponent, PlaceholderContainer, type PlaceholderComponent } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import type { AiChatAttachment, AiChatAttachmentInput } from '@cloudbeaver/core-sdk';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
@@ -62,8 +61,9 @@ function aiChatAttachmentsSubmissionContext(): { submission: IAIChatAttachmentsS
   return { submission: null };
 }
 
-@injectable(() => [NotificationService, AIChatInputService, AIChatMessageService])
 export class AIChatAttachmentsService {
+  static readonly inject = [NotificationService, AIChatInputService, AIChatMessageService] as const;
+
   readonly previews = new PlaceholderContainer<IAIChatAttachmentProps>();
   readonly messagePreviews = new PlaceholderContainer<IAIChatMessageAttachmentProps>();
 

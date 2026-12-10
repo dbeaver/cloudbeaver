@@ -12,7 +12,6 @@ import {
   isConnectionInfoParamEqual,
   type IConnectionInfoParams,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
 import { CachedMapResource, isResourceAlias, type ResourceKey, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { GraphQLService, type GetUserConnectionAiScopeQuery } from '@cloudbeaver/core-sdk';
@@ -21,8 +20,9 @@ import { ConnectionInfoAiResource } from './ConnectionInfoAiResource.js';
 
 export type ConnectionInfoAiScope = GetUserConnectionAiScopeQuery['scope'];
 
-@injectable(() => [GraphQLService, ConnectionInfoResource, ConnectionInfoAiResource])
 export class ConnectionInfoAiScopeResource extends CachedMapResource<IConnectionInfoParams, ConnectionInfoAiScope> {
+  static readonly inject = [GraphQLService, ConnectionInfoResource, ConnectionInfoAiResource] as const;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly connectionInfoResource: ConnectionInfoResource,

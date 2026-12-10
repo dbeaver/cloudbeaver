@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { ResultDataFormat, type SqlResultColumn } from '@cloudbeaver/core-sdk';
 import { ActionService, MenuService } from '@cloudbeaver/core-view';
@@ -40,8 +40,14 @@ const DVResultSetGroupingPresentation = importLazyComponent(() =>
   import('./DVResultSetGroupingPresentation.js').then(module => module.DVResultSetGroupingPresentation),
 );
 
-@injectable(() => [DataPresentationService, MenuService, ActionService, CommonDialogService])
 export class DVResultSetGroupingPluginBootstrap extends Bootstrap {
+  static readonly inject = [
+    DataPresentationService,
+    MenuService,
+    ActionService,
+    CommonDialogService,
+  ] as const;
+
   constructor(
     private readonly dataPresentationService: DataPresentationService,
     private readonly menuService: MenuService,

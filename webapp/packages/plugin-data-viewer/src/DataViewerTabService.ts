@@ -7,7 +7,6 @@
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { ConnectionInfoResource, ConnectionsManagerService, type IConnectionExecutorData } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { type INodeNavigationData, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
@@ -27,17 +26,18 @@ import { TableViewerStorageService } from './TableViewer/TableViewerStorageServi
 const DataViewerTab = importLazyComponent(() => import('./DataViewerPage/DataViewerTab.js').then(module => module.DataViewerTab));
 const DataViewerPanel = importLazyComponent(() => import('./DataViewerPage/DataViewerPanel.js').then(module => module.DataViewerPanel));
 
-@injectable(() => [
-  NavNodeManagerService,
-  ObjectViewerTabService,
-  DBObjectPageService,
-  NotificationService,
-  ConnectionsManagerService,
-  NavigationTabsService,
-  ConnectionInfoResource,
-  TableViewerStorageService,
-])
 export class DataViewerTabService {
+  static readonly inject = [
+    NavNodeManagerService,
+    ObjectViewerTabService,
+    DBObjectPageService,
+    NotificationService,
+    ConnectionsManagerService,
+    NavigationTabsService,
+    ConnectionInfoResource,
+    TableViewerStorageService,
+  ] as const;
+
   readonly page: ObjectPage<IDataViewerPageState>;
 
   constructor(

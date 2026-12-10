@@ -7,7 +7,6 @@
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { createConnectionParam, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { GraphQLService, ResultDataFormat, type UpdateResultsDataBatchScriptMutationVariables } from '@cloudbeaver/core-sdk';
@@ -15,8 +14,9 @@ import { DocumentEditAction, type IDatabaseDataModel, ResultSetDataSource, Resul
 
 const ScriptPreviewDialog = importLazyComponent(() => import('./ScriptPreviewDialog.js').then(m => m.ScriptPreviewDialog));
 
-@injectable(() => [GraphQLService, CommonDialogService, NotificationService])
 export class ScriptPreviewService {
+  static readonly inject = [GraphQLService, CommonDialogService, NotificationService] as const;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly commonDialogService: CommonDialogService,

@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { DATA_CONTEXT_TABS_CONTEXT, MENU_TAB } from '@cloudbeaver/core-ui';
 import { ActionService, menuExtractItems, MenuService } from '@cloudbeaver/core-view';
 
@@ -16,8 +16,14 @@ import { DATA_CONTEXT_SQL_EDITOR_RESULT_ID } from './SqlResultTabs/DATA_CONTEXT_
 import { SqlResultTabsService } from './SqlResultTabs/SqlResultTabsService.js';
 import { SqlScriptErrorService } from './SqlResultTabs/SqlScriptErrorService.js';
 
-@injectable(() => [ActionService, MenuService, SqlResultTabsService, SqlScriptErrorService])
 export class SqlEditorGroupTabsBootstrap extends Bootstrap {
+  static readonly inject = [
+    ActionService,
+    MenuService,
+    SqlResultTabsService,
+    SqlScriptErrorService,
+  ] as const;
+
   constructor(
     private readonly actionService: ActionService,
     private readonly menuService: MenuService,

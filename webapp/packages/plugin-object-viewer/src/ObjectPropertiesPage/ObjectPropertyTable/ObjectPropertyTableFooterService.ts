@@ -6,15 +6,22 @@
  * you may not use this file except in compliance with the License.
  */
 import { ConnectionInfoResource, EConnectionFeature } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { DATA_CONTEXT_NAV_NODES, ENodeFeature, type NavNode, NavTreeResource, NavTreeSettingsService } from '@cloudbeaver/core-navigation-tree';
 import { ACTION_DELETE, ActionService, MenuService } from '@cloudbeaver/core-view';
 import { NodeDeletionService } from '@cloudbeaver/plugin-navigation-tree';
 
 import { MENU_OBJECT_VIEWER_FOOTER } from './MENU_OBJECT_VIEWER_FOOTER.js';
 
-@injectable(() => [NavTreeResource, NodeDeletionService, NavTreeSettingsService, MenuService, ActionService, ConnectionInfoResource])
 export class ObjectPropertyTableFooterService {
+  static readonly inject = [
+    NavTreeResource,
+    NodeDeletionService,
+    NavTreeSettingsService,
+    MenuService,
+    ActionService,
+    ConnectionInfoResource,
+  ] as const;
+
   constructor(
     private readonly navTreeResource: NavTreeResource,
     private readonly nodeDeletionService: NodeDeletionService,

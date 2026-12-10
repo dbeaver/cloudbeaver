@@ -5,7 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 import { TabsContainer } from '@cloudbeaver/core-ui';
 import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { ExportScriptDialog } from './ExportScriptDialog/ExportScriptDialogLazy.js';
@@ -18,8 +17,9 @@ export interface IScriptExportTabProps {
   connectionId?: string;
 }
 
-@injectable(() => [CommonDialogService])
 export class ScriptExportService {
+  static readonly inject = [CommonDialogService] as const;
+
   readonly tabsContainer: TabsContainer<IScriptExportTabProps>;
 
   constructor(private readonly commonDialogService: CommonDialogService) {

@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 import { ConnectionInfoResource, createConnectionParam } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { EObjectFeature, NavNodeInfoResource, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
 import { MetadataMap } from '@cloudbeaver/core-utils';
 import { download, withTimestamp } from '@dbeaver/js-helpers';
@@ -20,16 +19,17 @@ import { DATA_CONTEXT_DDL_VIEWER_NODE } from './DATA_CONTEXT_DDL_VIEWER_NODE.js'
 import { DATA_CONTEXT_DDL_VIEWER_QUERY } from './DATA_CONTEXT_DDL_VIEWER_QUERY.js';
 import { MENU_DDL_VIEWER_FOOTER } from './MENU_DDL_VIEWER_FOOTER.js';
 
-@injectable(() => [
-  NavNodeManagerService,
-  ActionService,
-  MenuService,
-  SqlEditorNavigatorService,
-  ConnectionInfoResource,
-  NavNodeInfoResource,
-  SqlGeneratorsResource,
-])
 export class DDLViewerFooterService {
+  static readonly inject = [
+    NavNodeManagerService,
+    ActionService,
+    MenuService,
+    SqlEditorNavigatorService,
+    ConnectionInfoResource,
+    NavNodeInfoResource,
+    SqlGeneratorsResource,
+  ] as const;
+
   private readonly fullDdlState = new MetadataMap<string, boolean>(() => false);
 
   constructor(

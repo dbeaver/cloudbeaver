@@ -6,13 +6,13 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { ESqlDataSourceFeatures, SqlEditorModeService } from '@cloudbeaver/plugin-sql-editor';
 
 const SQLCodeEditorPanel = importLazyComponent(() => import('./SQLCodeEditorPanel.js').then(module => module.SQLCodeEditorPanel));
 
-@injectable(() => [SqlEditorModeService])
 export class SQLCodeEditorPanelService {
+  static readonly inject = [SqlEditorModeService] as const;
+
   constructor(private readonly sqlEditorModeService: SqlEditorModeService) {}
 
   registerPanel(): void | Promise<void> {

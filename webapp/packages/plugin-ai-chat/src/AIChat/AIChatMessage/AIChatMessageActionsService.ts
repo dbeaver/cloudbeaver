@@ -8,7 +8,6 @@
 
 import { computed, makeObservable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { createConnectionParam, isConnectionInfoParamEqual, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
 import { NavigationTabsService } from '@cloudbeaver/plugin-navigation-tabs';
 import { isSQLEditorTab, SqlEditorNavigatorService } from '@cloudbeaver/plugin-sql-editor-navigation-tab';
@@ -31,19 +30,20 @@ import { AIChatConversationsResource } from '../AIChatConversation/AIChatConvers
 
 const AI_CHAT_ID_METADATA_KEY = 'aiChatId';
 
-@injectable(() => [
-  SqlEditorService,
-  NavigationTabsService,
-  SqlEditorNavigatorService,
-  AIChatContextService,
-  AIChatConversationsResource,
-  NotificationService,
-  SqlDataSourceService,
-  LocalizationService,
-  CommonDialogService,
-  SqlEditorPermissionService,
-])
 export class AIChatMessageActionsService {
+  static readonly inject = [
+    SqlEditorService,
+    NavigationTabsService,
+    SqlEditorNavigatorService,
+    AIChatContextService,
+    AIChatConversationsResource,
+    NotificationService,
+    SqlDataSourceService,
+    LocalizationService,
+    CommonDialogService,
+    SqlEditorPermissionService,
+  ] as const;
+
   get isDisabled(): boolean {
     return !this.aiChatContextService.currentContext;
   }

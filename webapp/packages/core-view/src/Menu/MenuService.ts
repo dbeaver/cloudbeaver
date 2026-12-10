@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { injectable } from '@cloudbeaver/core-di';
 import { flat, type ILoadableState } from '@cloudbeaver/core-utils';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 
@@ -24,8 +23,9 @@ import { MenuActionItem } from './MenuItem/MenuActionItem.js';
 import { MenuSeparatorItem } from './MenuItem/MenuSeparatorItem.js';
 import { MenuSubMenuItem } from './MenuItem/MenuSubMenuItem.js';
 
-@injectable(() => [ActionService])
 export class MenuService {
+  static readonly inject = [ActionService] as const;
+
   private readonly handlers: Map<string, IMenuHandler<any>>;
   private readonly creators: IMenuItemsCreator[];
 

@@ -8,7 +8,6 @@
 import { makeObservable, observable } from 'mobx';
 
 import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { formValidationContext, type IFormState } from '@cloudbeaver/core-ui';
 
 import type { IServerConfigurationFormPartState } from './IServerConfigurationFormPartState.js';
@@ -23,8 +22,9 @@ export interface IServerInfoPlaceholderProps extends IConfigurationPlaceholderPr
   formState: IFormState<null>;
 }
 
-@injectable(() => [ServerConfigurationFormService])
 export class ServerConfigurationService {
+  static readonly inject = [ServerConfigurationFormService] as const;
+
   isDone: boolean;
 
   readonly securitySettingsContainer: PlaceholderContainer<IConfigurationPlaceholderProps>;

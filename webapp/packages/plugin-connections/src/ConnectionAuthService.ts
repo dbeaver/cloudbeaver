@@ -19,7 +19,6 @@ import {
   type IConnectionInfoParams,
   type IRequireConnectionExecutorData,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
@@ -29,19 +28,20 @@ import { NetworkHandlerResource } from '@cloudbeaver/plugin-network-handlers';
 
 const DatabaseAuthDialog = importLazyComponent(() => import('./DatabaseAuthDialog/DatabaseAuthDialog.js').then(m => m.DatabaseAuthDialog));
 
-@injectable(() => [
-  ConnectionInfoResource,
-  ConnectionInfoNetworkHandlersResource,
-  ConnectionInfoAuthPropertiesResource,
-  ConnectionInfoExternalNetworkHandlersService,
-  CommonDialogService,
-  AuthProviderService,
-  UserInfoResource,
-  ConnectionsManagerService,
-  AuthenticationService,
-  NetworkHandlerResource,
-])
 export class ConnectionAuthService {
+  static readonly inject = [
+    ConnectionInfoResource,
+    ConnectionInfoNetworkHandlersResource,
+    ConnectionInfoAuthPropertiesResource,
+    ConnectionInfoExternalNetworkHandlersService,
+    CommonDialogService,
+    AuthProviderService,
+    UserInfoResource,
+    ConnectionsManagerService,
+    AuthenticationService,
+    NetworkHandlerResource,
+  ] as const;
+
   constructor(
     private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly connectionInfoNetworkHandlersResource: ConnectionInfoNetworkHandlersResource,

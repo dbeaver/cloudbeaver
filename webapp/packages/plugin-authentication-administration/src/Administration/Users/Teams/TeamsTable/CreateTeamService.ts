@@ -8,7 +8,7 @@
 import { action, makeObservable, observable } from 'mobx';
 
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
+import { Container } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { ExecutorInterrupter, type IExecutorHandler } from '@cloudbeaver/core-executor';
 import { OptionsPanelService, type OptionsPanelCloseEventData } from '@cloudbeaver/core-ui';
@@ -19,12 +19,18 @@ import { TeamsAdministrationFormState } from '../TeamsForm/TeamsAdministrationFo
 const CreateTeam = importLazyComponent(() => import('./CreateTeam.js').then(m => m.CreateTeam));
 const panelGetter = () => CreateTeam;
 
-@injectable(() => [IServiceProvider, TeamsAdministrationFormService, OptionsPanelService, CommonDialogService])
 export class CreateTeamService {
+  static readonly inject = [
+    Container,
+    TeamsAdministrationFormService,
+    OptionsPanelService,
+    CommonDialogService,
+  ] as const;
+
   formState: TeamsAdministrationFormState | null;
 
   constructor(
-    private readonly serviceProvider: IServiceProvider,
+    private readonly serviceProvider: Container<any>,
     private readonly teamsAdministrationFormService: TeamsAdministrationFormService,
     private readonly optionsPanelService: OptionsPanelService,
     private readonly commonDialogService: CommonDialogService,

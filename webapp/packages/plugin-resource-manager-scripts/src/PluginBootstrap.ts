@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap } from '@cloudbeaver/core-di';
 import { getCachedDataResourceLoaderState } from '@cloudbeaver/core-resource';
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { SideBarPanelService } from '@cloudbeaver/core-ui';
@@ -18,8 +18,15 @@ import { ResourceManagerScriptsService, SCRIPTS_TAB_ID } from './ResourceManager
 
 const ResourceManagerScripts = importLazyComponent(() => import('./ResourceManagerScripts.js').then(m => m.ResourceManagerScripts));
 
-@injectable(() => [UserInfoResource, SideBarPanelService, ResourceManagerScriptsService, MenuService, ActionService])
 export class PluginBootstrap extends Bootstrap {
+  static readonly inject = [
+    UserInfoResource,
+    SideBarPanelService,
+    ResourceManagerScriptsService,
+    MenuService,
+    ActionService,
+  ] as const;
+
   constructor(
     private readonly userInfoResource: UserInfoResource,
     private readonly sideBarPanelService: SideBarPanelService,

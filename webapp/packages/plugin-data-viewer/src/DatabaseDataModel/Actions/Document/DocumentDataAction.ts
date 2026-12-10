@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -14,15 +14,15 @@ import type { IDatabaseResultSet } from '../../IDatabaseResultSet.js';
 import { DatabaseDataResultAction } from '../DatabaseDataResultAction.js';
 import type { IDatabaseDataDocument } from './IDatabaseDataDocument.js';
 import type { IDocumentElementKey } from './IDocumentElementKey.js';
-import { injectable } from '@cloudbeaver/core-di';
 import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult])
 export class DocumentDataAction<
   TKey extends IDocumentElementKey = IDocumentElementKey,
   TValue extends IDatabaseDataDocument = IDatabaseDataDocument,
   TResult extends IDatabaseResultSet = IDatabaseResultSet,
 > extends DatabaseDataResultAction<TKey, TResult> {
+  static readonly inject = [IDatabaseDataSource, IDatabaseDataResult] as const;
+
   static override dataFormat = [ResultDataFormat.Document];
 
   get documents(): TValue[] {

@@ -17,8 +17,8 @@ const DATA_CONTEXT_CONNECTION_FORM_SSH_PART = createDataContext<ConnectionFormSS
 export function getConnectionFormSSHPart(formState: IFormState<IConnectionFormState>): ConnectionFormSSHPart {
   return formState.getPart(DATA_CONTEXT_CONNECTION_FORM_SSH_PART, context => {
     const di = context.get(DATA_CONTEXT_DI_PROVIDER)!;
-    const connectionInfoNetworkHandlersResource = di.getService(ConnectionInfoNetworkHandlersResource);
-    const networkHandlerResource = di.getService(NetworkHandlerResource);
+    const connectionInfoNetworkHandlersResource = di.getUnsafe(ConnectionInfoNetworkHandlersResource);
+    const networkHandlerResource = di.getUnsafe(NetworkHandlerResource);
     const optionsPart = getConnectionFormOptionsPart(formState);
 
     return new ConnectionFormSSHPart(formState, networkHandlerResource, connectionInfoNetworkHandlersResource, optionsPart);

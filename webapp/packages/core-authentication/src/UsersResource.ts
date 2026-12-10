@@ -7,7 +7,6 @@
  */
 import { runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import {
   CachedMapAllKey,
   CachedMapResource,
@@ -62,8 +61,15 @@ interface UserCreateOptions {
   enabled?: boolean;
 }
 
-@injectable(() => [GraphQLService, ServerConfigResource, AuthProviderService, AuthInfoService, SessionPermissionsResource])
 export class UsersResource extends CachedMapResource<string, AdminUser, UserResourceIncludes> {
+  static readonly inject = [
+    GraphQLService,
+    ServerConfigResource,
+    AuthProviderService,
+    AuthInfoService,
+    SessionPermissionsResource,
+  ] as const;
+
   readonly onUserCreate: Executor<AdminUser>;
 
   constructor(

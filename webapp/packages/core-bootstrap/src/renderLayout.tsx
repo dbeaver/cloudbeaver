@@ -10,7 +10,7 @@ import { createRoot, type Root } from 'react-dom/client';
 
 import { BodyLazy } from '@cloudbeaver/core-app';
 import { DisplayError, ErrorBoundary, Loader, s } from '@cloudbeaver/core-blocks';
-import { App, AppContext, HideAppLoadingScreen, IServiceProvider, ServiceProvider } from '@cloudbeaver/core-di';
+import { App, AppContext, HideAppLoadingScreen, ServiceProvider, type Container } from '@cloudbeaver/core-di';
 
 import styles from './renderLayout.module.css';
 import { defaultTranslateFn, TranslateContext } from '@dbeaver/react-translate';
@@ -18,8 +18,8 @@ import { LocalizationService } from '@cloudbeaver/core-localization';
 
 interface IRender {
   initRoot(): Root;
-  renderApp(serviceProvider: IServiceProvider | null): void;
-  renderError(serviceProvider: IServiceProvider | null, exception?: any): void;
+  renderApp(container: Container<any> | null): void;
+  renderError(container: Container<any> | null, exception?: any): void;
   unmount(): void;
 }
 
@@ -48,8 +48,8 @@ export function renderLayout(app: App): IRender {
         root = undefined;
       }
     },
-    renderApp(serviceProvider: IServiceProvider | null) {
-      const translate = serviceProvider?.getService(LocalizationService).translate || defaultTranslateFn;
+    renderApp(container: Container<any> | null) {
+      const translate = container?.getUnsafe(LocalizationService).translate || defaultTranslateFn;
 
       this.initRoot().render(
         <AppContext value={app}>
@@ -59,7 +59,7 @@ export function renderLayout(app: App): IRender {
             }}
           >
             <ErrorBoundary fallback={<HideAppLoadingScreen />} simple>
-              <ServiceProvider provider={serviceProvider!}>
+              <ServiceProvider container={container!}>
                 <ErrorBoundary fallback={<HideAppLoadingScreen />} root>
                   <Suspense fallback={<Loader className={s(styles, { loader: true })} />}>
                     <BodyLazy />
@@ -72,7 +72,7 @@ export function renderLayout(app: App): IRender {
         </AppContext>,
       );
     },
-    renderError(serviceProvider: IServiceProvider | null, exception?: any) {
+    renderError(container: Container<any> | null, exception?: any) {
       if (exception) {
         console.error(exception);
       }
@@ -80,7 +80,7 @@ export function renderLayout(app: App): IRender {
       this.initRoot().render(
         <AppContext value={app}>
           <ErrorBoundary fallback={<HideAppLoadingScreen />} simple>
-            <ServiceProvider provider={serviceProvider!}>
+            <ServiceProvider container={container!}>
               <DisplayError error={exception} root />
               <HideAppLoadingScreen />
             </ServiceProvider>

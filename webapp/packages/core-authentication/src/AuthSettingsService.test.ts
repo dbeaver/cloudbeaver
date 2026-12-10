@@ -17,12 +17,12 @@ import { createApp, initKnownConsoleMessages } from '@cloudbeaver/tests-runner';
 
 import { mockAuthentication } from './__custom_mocks__/mockAuthentication.js';
 import { AuthSettingsService } from './AuthSettingsService.js';
-import './module.js';
+import coreAuthenticationModule from './module.js';
 
 describe.skip(() => {
   const endpoint = createGQLEndpoint();
   const server = mockGraphQL(...mockAppInit(endpoint), ...mockAuthentication(endpoint));
-  const app = createApp();
+  const app = createApp([coreAuthenticationModule]);
 
   const equalConfig = {
     'core.authentication.disableAnonymousAccess': true,
@@ -31,8 +31,8 @@ describe.skip(() => {
   initKnownConsoleMessages();
 
   test('Read settings', async () => {
-    const settings = app.serviceProvider.getService(AuthSettingsService);
-    const config = app.serviceProvider.getService(ServerConfigResource);
+    const settings = app.container.getUnsafe(AuthSettingsService);
+    const config = app.container.getUnsafe(ServerConfigResource);
 
     server.use(endpoint.query('serverConfig', mockServerConfig(equalConfig)));
 

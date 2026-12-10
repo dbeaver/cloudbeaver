@@ -7,7 +7,6 @@
  */
 import { action, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 
 import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import { DatabaseEditAction } from '../DatabaseEditAction.js';
@@ -48,7 +47,6 @@ export interface IGridEditApplyActionData extends IDatabaseDataEditApplyActionDa
 
 export type IGridEditActionData<TKey extends IGridDataKey = IGridDataKey, TCell = unknown> = IDatabaseDataEditActionData<TKey, TCell>;
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, IDatabaseDataResultAction, GridHistoryAction])
 export class GridEditAction<
   TColumn = unknown,
   TRow = unknown,
@@ -56,6 +54,13 @@ export class GridEditAction<
   TCell = unknown,
   TResult extends IDatabaseDataResult = IDatabaseDataResult,
 > extends DatabaseEditAction<TKey, TCell, IGridEditApplyActionData, TResult> {
+  static readonly inject = [
+    IDatabaseDataSource,
+    IDatabaseDataResult,
+    IDatabaseDataResultAction,
+    GridHistoryAction,
+  ] as const;
+
   protected readonly editorData: Map<string, IGridUpdate<TCell>>;
   protected readonly data: GridDataResultAction<TColumn, TRow, TKey, TCell, TResult>;
   protected readonly historyManager: GridEditHistoryManager<TKey, TCell>;

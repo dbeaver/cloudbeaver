@@ -5,7 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
 import { ProjectsService } from '@cloudbeaver/core-projects';
 import { CachedMapAllKey, CachedMapResource, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
@@ -22,8 +21,9 @@ import {
 
 export type ConnectionDialect = SqlDialectInfo;
 
-@injectable(() => [GraphQLService, ProjectsService, ConnectionInfoResource])
 export class ConnectionDialectResource extends CachedMapResource<IConnectionInfoParams, ConnectionDialect> {
+  static readonly inject = [GraphQLService, ProjectsService, ConnectionInfoResource] as const;
+
   constructor(
     private readonly graphQLService: GraphQLService,
     projectsService: ProjectsService,
