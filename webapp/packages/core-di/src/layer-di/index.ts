@@ -21,6 +21,7 @@ export {
   type ServiceInspection,
   type StartOptions,
 } from './container.js';
+export { inject, injectAll, injectOptional, injectScope } from './context.js';
 export {
   CircularDependencyError,
   ContainerDisposedError,

@@ -6,6 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { runInBuildContext } from './context.js';
 import { CircularDependencyError, ContainerDisposedError, DIError, ServiceNotFoundError } from './errors.js';
 import { Layer, LayerNodeSymbol, type LayerNode, type ServiceLifetime } from './layer.js';
 import {
@@ -660,10 +661,11 @@ export class Container<in RProvided = never> {
 
     try {
       const t0 = nowMs();
-      const instance = node.build({
+      const buildCtx = {
         scope: this.state.scope,
         resolve: makeDepResolver(scopedEnv, ownerName, frame),
-      });
+      };
+      const instance = runInBuildContext(buildCtx, () => node.build(buildCtx));
 
       const constructMs = nowMs() - t0;
 
@@ -1249,10 +1251,12 @@ function createSingleBinding(
       ctx.stack.push(frame);
 
       try {
-        return node.build({
+        const buildCtx = {
           scope: ctx.scope,
           resolve: makeDepResolver(env, ownerName, frame),
-        });
+        };
+
+        return runInBuildContext(buildCtx, () => node.build(buildCtx));
       } finally {
         ctx.stack.pop();
       }
@@ -1293,10 +1297,11 @@ function createSingleBinding(
 
     try {
       const t0 = nowMs();
-      const instance = node.build({
+      const buildCtx = {
         scope: ctx.scope,
         resolve: makeDepResolver(env, ownerName, frame),
-      });
+      };
+      const instance = runInBuildContext(buildCtx, () => node.build(buildCtx));
 
       const constructMs = nowMs() - t0;
       memo.set(node.id, instance);
@@ -1372,10 +1377,11 @@ function compileNode(
 
         try {
           const t0 = nowMs();
-          const lifecycle = node.build({
+          const buildCtx = {
             scope: ctx.scope,
             resolve: makeDepResolver(env, node.name, frame),
-          });
+          };
+          const lifecycle = runInBuildContext(buildCtx, () => node.build(buildCtx));
 
           const constructMs = nowMs() - t0;
           memo.set(node.id, lifecycle);
@@ -1430,10 +1436,11 @@ function compileNode(
 
         try {
           const t0 = nowMs();
-          const item = node.build({
+          const buildCtx = {
             scope: ctx.scope,
             resolve: makeDepResolver(env, ownerName, frame),
-          });
+          };
+          const item = runInBuildContext(buildCtx, () => node.build(buildCtx));
 
           const constructMs = nowMs() - t0;
           memo.set(node.id, item);

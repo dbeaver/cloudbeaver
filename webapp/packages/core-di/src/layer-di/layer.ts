@@ -116,7 +116,7 @@ type AutoInjectable<Ctor extends Constructor<any, any>> = Ctor extends { readonl
     ? I extends DepSpecTuple<ConstructorParameters<Ctor>>
       ? Ctor
       : IInvalidDepsError
-    : ConstructorParameters<Ctor> extends []
+    : [] extends ConstructorParameters<Ctor>
       ? Ctor
       : IInvalidDepsError;
 

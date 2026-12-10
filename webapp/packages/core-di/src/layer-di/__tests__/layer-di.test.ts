@@ -13,6 +13,7 @@ import {
   CircularDependencyError,
   Container,
   ContainerDisposedError,
+  DIError,
   Disposable,
   Layer,
   ServiceNotFoundError,
@@ -23,6 +24,10 @@ import {
   defineService,
   formatInspection,
   formatInspectionMermaid,
+  inject,
+  injectAll,
+  injectOptional,
+  injectScope,
   optional,
   startContainer,
   type Inject,
@@ -406,5 +411,84 @@ describe('Layer DI core abstractions', () => {
     childB.dispose();
     expect(disposedActions).toEqual(['A', 'B']);
     await root.disposeAsync();
+  });
+
+  it('supports field/constructor inject(), injectOptional(), injectAll(), injectScope() with inheritance, inspect(), cycles, and DAG load', async () => {
+    const disposed = vi.fn();
+    const events: string[] = [];
+
+    class BaseRepo extends Bootstrap {
+      readonly url = inject(ApiUrl);
+
+      override async load(): Promise<void> {
+        events.push('repo:start');
+        await Promise.resolve();
+        events.push('repo:end');
+      }
+    }
+
+    class BaseAction {
+      readonly url = inject(ApiUrl);
+      readonly logger = inject(Logger);
+      readonly analytics = injectOptional(Analytics);
+      readonly locales = injectAll(LocaleProviders);
+    }
+
+    class ChildAction extends BaseAction {
+      readonly repo = inject(BaseRepo);
+
+      constructor() {
+        super();
+        injectScope().onDispose(disposed);
+      }
+    }
+
+    class ConsumerBootstrap extends Bootstrap {
+      readonly repo = inject(BaseRepo);
+
+      override load(): void {
+        events.push('consumer:load');
+      }
+    }
+
+    const AppLayer = Layer.wire(
+      Layer.classes(BaseRepo, ChildAction, ConsumerBootstrap),
+      Layer.succeed(ApiUrl, 'https://inject.test'),
+      Layer.succeed(Logger, { info: () => {} }),
+      Layer.contribute(LocaleProviders, () => 'en'),
+      Layer.contribute(LocaleProviders, () => 'de'),
+    );
+
+    const container = await startContainer(AppLayer);
+    const child = container.get(ChildAction);
+
+    expect(child.url).toBe('https://inject.test');
+    expect(child.analytics).toBeUndefined();
+    expect(child.locales.map(fn => fn())).toEqual(['en', 'de']);
+    expect(child.repo).toBe(container.get(BaseRepo));
+
+    // DAG load respected inject() dependency: repo finished before consumer ran
+    expect(events).toEqual(['repo:start', 'repo:end', 'consumer:load']);
+
+    // inspect() captured nested inject() dependencies accurately
+    const childInspect = container.inspect().services.find(s => s.name === 'ChildAction');
+    expect(childInspect?.dependencies).toEqual(expect.arrayContaining(['ApiUrl', 'Logger', 'LocaleProviders', 'BaseRepo']));
+
+    await container.disposeAsync();
+    expect(disposed).toHaveBeenCalledTimes(1);
+
+    // Calling inject() outside a Container throws DIError
+    expect(() => new BaseAction()).toThrow(DIError);
+
+    // Cycles through inject() are caught with CircularDependencyError
+    class CycleA {
+      readonly b: CycleB = inject(CycleB);
+    }
+
+    class CycleB {
+      readonly a: CycleA = inject(CycleA);
+    }
+
+    expect(() => createContainer(Layer.classes(CycleA, CycleB))).toThrow(CircularDependencyError);
   });
 });
