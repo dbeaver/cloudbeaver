@@ -17,7 +17,9 @@ import {
   Container,
   Group,
   GroupItem,
+  InputField,
   ObjectPropertyInfoForm,
+  useClipboard,
   useObservableRef,
   useResource,
   useTranslate,
@@ -26,6 +28,7 @@ import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
+import { getObjectPropertyDisplayValue } from '@cloudbeaver/core-sdk';
 import { FormMode, type TabContainerPanelComponent, useTab } from '@cloudbeaver/core-ui';
 
 import type { UserFormProps } from '../AdministrationUserFormService.js';
@@ -41,6 +44,7 @@ export const UserFormOriginInfoPanel: TabContainerPanelComponent<UserFormProps> 
   formState: { mode, state },
 }) {
   const translate = useTranslate();
+  const copy = useClipboard();
   const editing = mode === FormMode.Edit;
   const localState = useObservableRef<IState>(
     () => ({
@@ -67,7 +71,9 @@ export const UserFormOriginInfoPanel: TabContainerPanelComponent<UserFormProps> 
     active: editing,
   });
 
-  const originDetails = origin ? (usersOriginDetailsResource.data?.origins?.[allOrigins.indexOf(origin)]?.details ?? []) : [];
+  const originDetails = origin ? (usersOriginDetailsResource.data?.origins?.[allOrigins.indexOf(origin)]?.details ?? empty) : empty;
+  const ldapUserDn = origin?.type === 'ldap' ? originDetails.find(property => property.id === 'user-dn') : undefined;
+  const ldapUserDnValue = ldapUserDn ? getObjectPropertyDisplayValue(ldapUserDn) : '';
 
   const { selected } = useTab(tabId);
 
@@ -117,10 +123,22 @@ export const UserFormOriginInfoPanel: TabContainerPanelComponent<UserFormProps> 
         {origin && (
           <Fragment>
             <Container gap>
-              <Container gap keepSize>
+              <Container keepSize={!ldapUserDn} gap>
+                {ldapUserDn && (
+                  <InputField
+                    value={ldapUserDnValue}
+                    labelTooltip={ldapUserDn.description || ldapUserDn.displayName}
+                    readOnly
+                    tiny
+                    onCustomCopy={ldapUserDnValue ? () => copy(ldapUserDnValue, true) : undefined}
+                  >
+                    {ldapUserDn.displayName}
+                  </InputField>
+                )}
                 <ObjectPropertyInfoForm
-                  properties={originDetails || empty}
+                  properties={ldapUserDn ? originDetails.filter(property => property !== ldapUserDn) : originDetails}
                   emptyPlaceholder="authentication_administration_user_auth_method_no_details"
+                  hideEmptyPlaceholder={!!ldapUserDn}
                   readOnly
                   small
                   autoHide
