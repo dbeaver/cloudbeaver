@@ -8,14 +8,7 @@
 
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
 
-import {
-  Container,
-  Layer,
-  createContainer,
-  type AnyLayer,
-  type LoadStrategy,
-  type ServiceId,
-} from './layer-di/index.js';
+import { Container, Layer, createContainer, type AnyLayer, type LoadStrategy, type ServiceId } from './layer-di/index.js';
 
 export interface IStartData {
   restart: boolean;
@@ -43,19 +36,10 @@ export class App {
         await this.unloadAsync();
       }
 
-      const container = this.ensureContainer();
-
-      if (preload) {
-        await container.startStage('preload', {
-          loadStrategy: this.loadStrategy,
-          disposeOnError: false,
-        });
-      } else {
-        await container.startStage('main', {
-          loadStrategy: this.loadStrategy,
-          disposeOnError: false,
-        });
-      }
+      await this.ensureContainer().startStage(preload ? 'preload' : 'main', {
+        loadStrategy: this.loadStrategy,
+        disposeOnError: false,
+      });
     });
   }
 

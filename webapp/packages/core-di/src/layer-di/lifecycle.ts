@@ -6,40 +6,16 @@
  * you may not use this file except in compliance with the License.
  */
 
-import type { Disposer, Scope } from './scope.js';
-
-const disposeSymbol: typeof Symbol.dispose =
-  typeof Symbol.dispose === 'symbol' ? Symbol.dispose : (Symbol.for('Symbol.dispose') as unknown as typeof Symbol.dispose);
-
-const asyncDisposeSymbol: typeof Symbol.asyncDispose =
-  typeof Symbol.asyncDispose === 'symbol' ? Symbol.asyncDispose : (Symbol.for('Symbol.asyncDispose') as unknown as typeof Symbol.asyncDispose);
+import { asyncDisposeSymbol, disposeSymbol, throwDisposeErrors, type Disposer, type Scope } from './scope.js';
 
 /**
- * Execution stage for lifecycle services:
- * - `'preload'` runs completely (`register` -> `load` -> `start`) before `'main'` starts
- *   (replaces CloudBeaver's `IPreloadService`).
- * - `'main'` is the standard application stage (replaces CloudBeaver's `Bootstrap`).
+ * All `'preload'` services finish `register()`, `load()` and `start()` before any `'main'` service starts.
  */
 export type LifecycleStage = 'preload' | 'main';
 
-/**
- * Current lifecycle status of a `Container`.
- */
 export type LifecycleStatus =
-  | 'idle'
-  | 'preloading'
-  | 'registering'
-  | 'registered'
-  | 'loading'
-  | 'starting'
-  | 'ready'
-  | 'disposing'
-  | 'disposed'
-  | 'failed';
+  'idle' | 'preloading' | 'registering' | 'registered' | 'loading' | 'starting' | 'ready' | 'disposing' | 'disposed' | 'failed';
 
-/**
- * Duck-typed interface for any service that cleans up resources on container teardown.
- */
 export interface IDisposableLike {
   dispose(): void | Promise<void>;
 }
@@ -47,25 +23,23 @@ export interface IDisposableLike {
 export type DisposableLike = IDisposableLike;
 
 /**
- * Interface for CloudBeaver-style lifecycle services.
- * Services participate in container lifecycle (`register` -> `load` -> `start`) when
- * they extend `Bootstrap` / `PreloadBootstrap`, are created with `Layer.effect`,
- * or explicitly declare `lifecycleStage: 'preload' | 'main'`.
+ * A service whose hooks the container calls on start. Any service with `lifecycleStage`
+ * and at least one hook qualifies, including `Bootstrap` subclasses and `Layer.effect()`.
  */
 export interface ILifecycleService extends Partial<IDisposableLike> {
   readonly lifecycleStage: LifecycleStage;
-  /** Phase 1: early registration of handlers, menus, actions, routes, or settings. */
+  /** Called first. Register handlers, menus, actions, routes or settings here. */
   register?(scope: Scope): void | Promise<void>;
-  /** Phase 2: async initialization (runs DAG-parallel by default after all `register()` finish). */
+  /** Called after `register()` of every service in the stage. Load data here. */
   load?(scope: Scope): void | Promise<void>;
-  /** Phase 3 (optional): kick off background work after all `load()` finish. */
+  /** Called after `load()` of every service in the stage. Not called on `Bootstrap` subclasses. */
   start?(scope: Scope): void | Promise<void>;
 }
 
 export type LifecycleService = ILifecycleService;
 
 /**
- * Base class for services holding subscriptions, reactions, timers, or event listeners.
+ * Base class for services that need cleanup: collects disposers and runs them on `dispose()`.
  */
 export abstract class Disposable implements IDisposableLike {
   private readonly _disposers: Disposer[] = [];
@@ -76,8 +50,7 @@ export abstract class Disposable implements IDisposableLike {
   }
 
   /**
-   * Registers a cleanup callback (e.g. MobX reaction disposer or event unsubscribe)
-   * that runs automatically in LIFO order when `dispose()` is called.
+   * Runs `disposer` on `dispose()`, or right away if the service is already disposed.
    */
   protected addDisposer(disposer: Disposer): void {
     if (this._disposed) {
@@ -89,8 +62,7 @@ export abstract class Disposable implements IDisposableLike {
   }
 
   /**
-   * Runs all registered disposers in reverse (LIFO) order.
-   * Subclasses overriding `dispose()` should call `super.dispose()`.
+   * Runs the disposers in reverse order. Subclasses that override it must call `super.dispose()`.
    */
   dispose(): void | Promise<void> {
     if (this._disposed) {
@@ -128,11 +100,11 @@ export abstract class Disposable implements IDisposableLike {
 
     if (pending.length > 0) {
       return Promise.all(pending).then(() => {
-        rethrowDisposeErrors(errors);
+        throwDisposeErrors(errors, 'service');
       });
     }
 
-    rethrowDisposeErrors(errors);
+    throwDisposeErrors(errors, 'service');
   }
 
   [disposeSymbol](): void {
@@ -145,7 +117,7 @@ export abstract class Disposable implements IDisposableLike {
 }
 
 /**
- * CloudBeaver-style `Bootstrap` base class (runs in the `'main'` lifecycle stage).
+ * Base class for services that run in the `'main'` stage.
  */
 export abstract class Bootstrap extends Disposable implements LifecycleService {
   readonly lifecycleStage: LifecycleStage = 'main';
@@ -160,8 +132,7 @@ export abstract class Bootstrap extends Disposable implements LifecycleService {
 }
 
 /**
- * Preload-stage `Bootstrap` base class (replaces `IPreloadService`).
- * Its `register()` and `load()` complete before any `'main'` stage `Bootstrap` runs.
+ * A `Bootstrap` that runs in the `'preload'` stage.
  */
 export abstract class PreloadBootstrap extends Bootstrap {
   override readonly lifecycleStage: LifecycleStage = 'preload';
@@ -187,19 +158,5 @@ export function isLifecycleService(value: unknown): value is ILifecycleService {
 }
 
 export function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
-  return (
-    (typeof value === 'object' || typeof value === 'function') &&
-    value !== null &&
-    typeof (value as { then?: unknown }).then === 'function'
-  );
-}
-
-function rethrowDisposeErrors(errors: unknown[]): void {
-  if (errors.length === 1) {
-    throw errors[0];
-  }
-
-  if (errors.length > 1) {
-    throw new AggregateError(errors, 'Multiple errors occurred while disposing service.');
-  }
+  return (typeof value === 'object' || typeof value === 'function') && value !== null && typeof (value as { then?: unknown }).then === 'function';
 }

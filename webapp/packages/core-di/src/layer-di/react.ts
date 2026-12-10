@@ -33,43 +33,39 @@ const ContainerContext = createContext<IContainerContextValue | null>(null);
 
 export interface ILifecycleProviderOptions {
   /**
-   * When `true`, automatically runs the 2-stage lifecycle (`preload` -> `main`:
-   * `register()` -> `load()` -> `start()`) before rendering `children`.
+   * Start the container (see `Container.start()`) and render `children` once it is ready.
    * @default false
    */
   readonly autoStart?: boolean;
   /**
-   * Strategy for running `load()` hooks when `autoStart` is enabled (`'dag' | 'sequential' | 'parallel'`).
+   * See `IStartOptions.loadStrategy`.
    * @default 'dag'
    */
   readonly loadStrategy?: LoadStrategy;
   /**
-   * Rendered while `autoStart` is running lifecycle startup phases.
-   * Can call `useLifecycle()` to display the current phase.
+   * Rendered while the container starts. It can call `useLifecycle()` to show the current step.
    */
   readonly fallback?: ReactNode;
   /**
-   * Rendered if `autoStart` fails. If omitted, the startup error is rethrown
-   * during render so a React ErrorBoundary can catch it.
+   * Rendered if starting fails. Without it, the error is thrown during render for an error boundary to catch.
    */
   readonly errorFallback?: ReactNode | ((error: unknown, retry: () => void) => ReactNode);
 }
 
 export interface ILayerServiceProviderProps extends ILifecycleProviderOptions {
   /**
-   * Layer to build into a container for this React subtree.
-   * When nested inside another `<ServiceProvider>`, inherits all parent services
-   * and overrides only the services provided by this layer (unless `isolated` is `true`).
+   * Built into a container for this subtree. Inside another `<ServiceProvider>` it becomes
+   * a child of that provider's container, unless `isolated` is `true`.
    */
   readonly layer: AnyLayer;
   readonly container?: never;
   /**
-   * When `true`, ignores any ancestor `<ServiceProvider>` and builds a standalone root container.
+   * Don't use the container of an enclosing `<ServiceProvider>`.
    * @default false
    */
   readonly isolated?: boolean;
   /**
-   * When `true`, instantiates services lazily on first `useService()` call.
+   * See `IContainerOptions.lazy`.
    * @default false
    */
   readonly lazy?: boolean;
@@ -78,8 +74,7 @@ export interface ILayerServiceProviderProps extends ILifecycleProviderOptions {
 
 export interface IContainerServiceProviderProps extends ILifecycleProviderOptions {
   /**
-   * Pre-built container managed outside React.
-   * `<ServiceProvider>` will NOT dispose this container on unmount.
+   * A container created outside React. `<ServiceProvider>` doesn't dispose it on unmount.
    */
   readonly container: Container<any>;
   readonly layer?: never;
@@ -91,13 +86,9 @@ export interface IContainerServiceProviderProps extends ILifecycleProviderOption
 export type ServiceProviderProps = ILayerServiceProviderProps | IContainerServiceProviderProps;
 
 /**
- * Provides Layer DI services to a React subtree via a `Layer` or pre-built `Container`.
- *
- * Supports:
- * - Nested providers for localized overrides & lazy feature scopes
- * - Automatic LIFO disposal on unmount (React 18/19 StrictMode & React Compiler safe)
- * - Optional 2-stage DAG-parallel bootstrap (`autoStart`, `fallback`, `errorFallback`)
- * - Live re-render on `container.restart()`
+ * Makes a container available to `useService()` and the other hooks in a subtree.
+ * A container built from `layer` is disposed on unmount. The subtree re-renders when
+ * the container's lifecycle status changes or it restarts.
  */
 export function ServiceProvider(props: ServiceProviderProps): ReactElement {
   const parentCtx = useContext(ContainerContext);
@@ -118,44 +109,30 @@ export function ServiceProvider(props: ServiceProviderProps): ReactElement {
       return null;
     }
 
-    // Read `attempt` so StrictMode recovery and retry() allocate a fresh container.
+    // `attempt` is a dependency only so that `retry()` creates a new container.
     void attempt;
 
-    return effectiveParent !== undefined
-      ? effectiveParent.createChildUnsafe(layer, { lazy })
-      : createContainer(layer as Layer<any, never>, { lazy });
+    return effectiveParent !== undefined ? effectiveParent.createChildUnsafe(layer, { lazy }) : createContainer(layer as Layer<any, never>, { lazy });
   }, [externalContainer, layer, effectiveParent, lazy, attempt]);
 
   const activeContainer = externalContainer ?? ownedContainer!;
 
-  const subscribe = useCallback((onChange: () => void) => activeContainer.subscribeLifecycle(onChange), [activeContainer]);
+  useLifecycleUpdates(activeContainer);
 
-  useSyncExternalStore(
-    subscribe,
-    () => `${activeContainer.lifecycleStatus}:${activeContainer.generation}`,
-    () => `${activeContainer.lifecycleStatus}:${activeContainer.generation}`,
-  );
-
-  const lifecycleStatus = activeContainer.lifecycleStatus;
   const generation = activeContainer.generation;
 
   useEffect(() => {
     const isTornDown = activeContainer.lifecycleStatus === 'disposing' || activeContainer.lifecycleStatus === 'disposed';
 
-    // Handle React 18/19 StrictMode simulated unmount/remount for owned containers
-    // via external store recovery (no synchronous setState inside effect).
+    // React StrictMode unmounts and mounts again: the cleanup below has already disposed the container.
     if (externalContainer === undefined && isTornDown) {
       if (autoStart) {
-        void activeContainer.restart({ loadStrategy }).catch(() => {
-          // Error is captured on `activeContainer.lifecycleError` and emitted via status "failed".
-        });
+        runInBackground(activeContainer.restart({ loadStrategy }));
       } else {
         activeContainer.rehydrate();
       }
     } else if (autoStart && activeContainer.lifecycleStatus !== 'ready' && activeContainer.lifecycleStatus !== 'failed') {
-      void activeContainer.start({ loadStrategy }).catch(() => {
-        // Error is captured on `activeContainer.lifecycleError` and emitted via status "failed".
-      });
+      runInBackground(activeContainer.start({ loadStrategy }));
     }
 
     if (externalContainer !== undefined) {
@@ -175,42 +152,62 @@ export function ServiceProvider(props: ServiceProviderProps): ReactElement {
     setAttempt(count => count + 1);
   }, []);
 
-  const contextValue = useMemo<IContainerContextValue>(
-    () => ({ container: activeContainer, generation }),
-    [activeContainer, generation],
-  );
+  const contextValue = useMemo<IContainerContextValue>(() => ({ container: activeContainer, generation }), [activeContainer, generation]);
 
-  let content: ReactNode = props.children;
-
-  if (autoStart) {
-    if (lifecycleStatus === 'failed') {
-      const error = activeContainer.lifecycleError;
-
-      if (props.errorFallback !== undefined) {
-        content = typeof props.errorFallback === 'function' ? props.errorFallback(error, retry) : props.errorFallback;
-      } else {
-        throw error;
-      }
-    } else if (lifecycleStatus !== 'ready') {
-      content = props.fallback ?? null;
-    }
-  }
+  const content = autoStart ? selectStartupContent(activeContainer, props, retry) : props.children;
 
   return createElement(ContainerContext.Provider, { value: contextValue }, content);
 }
 
-/**
- * Returns the nearest DI `Container` from React context.
- * Throws `DIError` if called outside `<ServiceProvider>`.
- */
-export function useContainer(): Container<any> {
+/** `children` once the container is ready, `fallback` while it starts, `errorFallback` if it failed. */
+function selectStartupContent(container: Container<any>, props: ServiceProviderProps, retry: () => void): ReactNode {
+  switch (container.lifecycleStatus) {
+    case 'ready':
+      return props.children;
+
+    case 'failed': {
+      const error = container.lifecycleError;
+
+      if (props.errorFallback === undefined) {
+        throw error;
+      }
+
+      return typeof props.errorFallback === 'function' ? props.errorFallback(error, retry) : props.errorFallback;
+    }
+
+    default:
+      return props.fallback ?? null;
+  }
+}
+
+/** Startup errors are reported through `lifecycleStatus` and `lifecycleError`, so the rejection is ignored. */
+function runInBackground(startup: Promise<unknown>): void {
+  startup.catch(() => {});
+}
+
+/** Re-renders the component when the container's lifecycle status or generation changes. */
+function useLifecycleUpdates(container: Container<any>): void {
+  const subscribe = useCallback((onChange: () => void) => container.subscribeLifecycle(onChange), [container]);
+  const getSnapshot = () => `${container.lifecycleStatus}:${container.generation}`;
+
+  useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
+function useRequiredContext(hookName: string): IContainerContextValue {
   const ctx = useContext(ContainerContext);
 
   if (ctx === null) {
-    throw new DIError('useContainer() must be used inside a <ServiceProvider>.');
+    throw new DIError(`${hookName}() must be used inside a <ServiceProvider>.`);
   }
 
-  return ctx.container;
+  return ctx;
+}
+
+/**
+ * Returns the container of the nearest `<ServiceProvider>`.
+ */
+export function useContainer(): Container<any> {
+  return useRequiredContext('useContainer').container;
 }
 
 export interface ILifecycleState {
@@ -221,18 +218,12 @@ export interface ILifecycleState {
 }
 
 /**
- * Subscribes to the nearest `<ServiceProvider>` container's lifecycle status and restart generation.
+ * Returns the lifecycle state of the nearest container and re-renders when it changes.
  */
 export function useLifecycle(): ILifecycleState {
   const container = useContainer();
 
-  const subscribe = useCallback((onChange: () => void) => container.subscribeLifecycle(onChange), [container]);
-
-  useSyncExternalStore(
-    subscribe,
-    () => `${container.lifecycleStatus}:${container.generation}`,
-    () => `${container.lifecycleStatus}:${container.generation}`,
-  );
+  useLifecycleUpdates(container);
 
   const status = container.lifecycleStatus;
 
@@ -245,21 +236,14 @@ export function useLifecycle(): ILifecycleState {
 }
 
 /**
- * Resolves a service (class or `ServiceTag`) from the nearest `<ServiceProvider>`.
+ * Returns a service from the nearest `<ServiceProvider>`.
  */
 export function useService<S extends AnyServiceId>(service: S): ServiceType<S> {
-  const ctx = useContext(ContainerContext);
-
-  if (ctx === null) {
-    throw new DIError('useService() must be used inside a <ServiceProvider>.');
-  }
-
-  return ctx.container.getUnsafe(service);
+  return useRequiredContext('useService').container.getUnsafe(service);
 }
 
 /**
- * Resolves a service if available, or returns `undefined` if outside `<ServiceProvider>`
- * or if the service is not provided.
+ * Like `useService()`, but returns `undefined` outside `<ServiceProvider>` or when the service is not provided.
  */
 export function useOptionalService<S extends AnyServiceId>(service: S): ServiceType<S> | undefined {
   const ctx = useContext(ContainerContext);
@@ -272,16 +256,10 @@ export function useOptionalService<S extends AnyServiceId>(service: S): ServiceT
 }
 
 /**
- * Resolves all items contributed to a `MultiServiceTag` from the nearest `<ServiceProvider>`.
+ * Returns all items of a `MultiServiceTag` from the nearest `<ServiceProvider>`.
  */
 export function useServices<M extends AnyMultiServiceTag>(multiService: M): readonly MultiServiceItem<M>[] {
-  const ctx = useContext(ContainerContext);
-
-  if (ctx === null) {
-    throw new DIError('useServices() must be used inside a <ServiceProvider>.');
-  }
-
-  return ctx.container.getAll(multiService);
+  return useRequiredContext('useServices').container.getAll(multiService);
 }
 
 export interface ITypedServiceHooks<RProvided> {
@@ -293,7 +271,7 @@ export interface ITypedServiceHooks<RProvided> {
 }
 
 /**
- * Creates compile-time checked React hooks bound to a specific layer's provided services.
+ * Returns the hooks typed for a container that provides `RProvided`, so `useService()` rejects other services.
  */
 export function createServiceHooks<RProvided>(): ITypedServiceHooks<RProvided> {
   return {

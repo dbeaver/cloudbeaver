@@ -10,15 +10,15 @@ import { ContainerDisposedError } from './errors.js';
 
 export type Disposer = () => unknown;
 
-const disposeSymbol: typeof Symbol.dispose =
+/** `Symbol.dispose`, or a registered stand-in on runtimes without it. */
+export const disposeSymbol: typeof Symbol.dispose =
   typeof Symbol.dispose === 'symbol' ? Symbol.dispose : (Symbol.for('Symbol.dispose') as unknown as typeof Symbol.dispose);
 
-const asyncDisposeSymbol: typeof Symbol.asyncDispose =
+export const asyncDisposeSymbol: typeof Symbol.asyncDispose =
   typeof Symbol.asyncDispose === 'symbol' ? Symbol.asyncDispose : (Symbol.for('Symbol.asyncDispose') as unknown as typeof Symbol.asyncDispose);
 
 /**
- * Manages resource cleanup callbacks in LIFO (reverse acquisition) order,
- * similar to Effect's `Scope`.
+ * Runs cleanup callbacks in reverse registration order when disposed.
  */
 export class Scope {
   private readonly disposers: Disposer[] = [];
@@ -28,9 +28,6 @@ export class Scope {
     return this.disposed;
   }
 
-  /**
-   * Registers a cleanup function to run when the container/scope is disposed.
-   */
   onDispose(disposer: Disposer): void {
     if (this.disposed) {
       throw new ContainerDisposedError('register a disposer');
@@ -40,7 +37,7 @@ export class Scope {
   }
 
   /**
-   * Synchronously runs all registered disposers in reverse order (LIFO).
+   * Runs all disposers, even if some throw, then rethrows the errors.
    */
   dispose(): void {
     if (this.disposed) {
@@ -66,19 +63,11 @@ export class Scope {
     }
 
     this.disposers.length = 0;
-
-    if (errors.length === 1) {
-      throw errors[0];
-    }
-
-    if (errors.length > 1) {
-      throw new AggregateError(errors, 'Multiple errors occurred while disposing scope.');
-    }
+    throwDisposeErrors(errors, 'scope');
   }
 
   /**
-   * Asynchronously runs all registered disposers in reverse order (LIFO),
-   * awaiting any returned promises.
+   * Like `dispose()`, but waits for each disposer before running the next one.
    */
   async disposeAsync(): Promise<void> {
     if (this.disposed) {
@@ -104,14 +93,7 @@ export class Scope {
     }
 
     this.disposers.length = 0;
-
-    if (errors.length === 1) {
-      throw errors[0];
-    }
-
-    if (errors.length > 1) {
-      throw new AggregateError(errors, 'Multiple errors occurred while disposing scope.');
-    }
+    throwDisposeErrors(errors, 'scope');
   }
 
   [disposeSymbol](): void {
@@ -120,5 +102,16 @@ export class Scope {
 
   async [asyncDisposeSymbol](): Promise<void> {
     await this.disposeAsync();
+  }
+}
+
+/** Throws the single error as is, or several errors as an `AggregateError`. */
+export function throwDisposeErrors(errors: readonly unknown[], subject: string): void {
+  if (errors.length === 1) {
+    throw errors[0];
+  }
+
+  if (errors.length > 1) {
+    throw new AggregateError(errors, `Multiple errors occurred while disposing ${subject}.`);
   }
 }

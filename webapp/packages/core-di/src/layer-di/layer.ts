@@ -102,10 +102,20 @@ export type LayerIn<L> = L extends Layer<any, infer RIn> ? RIn : never;
 
 type DepsArg = readonly AnyDepSpec[] | DepSpecRecord;
 
+/** A class that may declare its constructor dependencies in `static deps` or `static inject`. */
+type ClassWithDeps = Constructor<any, any> & {
+  readonly deps?: DepSpecRecord;
+  readonly inject?: readonly AnyDepSpec[];
+};
+
 interface IInvalidDepsError {
   readonly __invalidDeps__: 'static deps or static inject does not match constructor parameters';
 }
 
+/**
+ * `Ctor` when its `static deps` / `static inject` match its constructor (or it needs no arguments),
+ * otherwise an error type, so a mismatched class fails to compile where it is registered.
+ */
 type AutoInjectable<Ctor extends Constructor<any, any>> = Ctor extends { readonly deps: infer D extends DepSpecRecord }
   ? ConstructorParameters<Ctor> extends [infer Param]
     ? ResolvedDeps<D> extends Param
@@ -139,6 +149,10 @@ export interface IEffectLifecycleHooks<Deps> {
 
 export type EffectLifecycleHooks<Deps> = IEffectLifecycleHooks<Deps>;
 
+/**
+ * Properties that promises, test matchers, React and the container read on any object to probe it.
+ * A mock returns `undefined` for them instead of throwing when they aren't implemented.
+ */
 const SAFE_MOCK_PROPS: ReadonlySet<string> = new Set([
   'then',
   'catch',
@@ -158,11 +172,8 @@ const SAFE_MOCK_PROPS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * A composable, immutable recipe describing how to construct services `ROut`
- * given required dependencies `RIn`, inspired by Effect's `Layer`.
- *
- * - `ROut` (contravariant): services provided by this layer.
- * - `RIn` (covariant): services required by this layer (`never` means self-contained).
+ * An immutable description of how to build services. `ROut` is the services the layer provides,
+ * `RIn` the services it needs from outside (`never` when it needs none).
  */
 export class Layer<in ROut = never, out RIn = never> {
   declare readonly [LayerOutBrand]: (out: ROut) => void;
@@ -212,10 +223,8 @@ export class Layer<in ROut = never, out RIn = never> {
   }
 
   /**
-   * Deeply replaces one or more services anywhere inside this layer's dependency graph.
-   * Ideal for tests, mocks, Storybook, and environment-specific swaps.
-   *
-   * Overriding layers may themselves depend on other services from this layer.
+   * Replaces services everywhere in this layer, including where other services of the layer depend on them.
+   * A replacement can depend on services of this layer, including the service it replaces.
    */
   override<const Overrides extends readonly AnyLayer[]>(
     ...overrides: Overrides
@@ -246,7 +255,8 @@ export class Layer<in ROut = never, out RIn = never> {
   }
 
   /**
-   * Disables memoization sharing for this layer so every consumer gets a fresh instance.
+   * Builds this layer's services separately from other uses of the same layer,
+   * instead of sharing one instance per layer node.
    */
   fresh(): Layer<ROut, RIn> {
     return new Layer({
@@ -255,9 +265,6 @@ export class Layer<in ROut = never, out RIn = never> {
     });
   }
 
-  /**
-   * Pipe helper for functional composition.
-   */
   pipe<B>(ab: (a: this) => B): B;
   pipe<B, C>(ab: (a: this) => B, bc: (b: B) => C): C;
   pipe<B, C, D>(ab: (a: this) => B, bc: (b: B) => C, cd: (c: C) => D): D;
@@ -266,17 +273,13 @@ export class Layer<in ROut = never, out RIn = never> {
     return fns.reduce<unknown>((acc, fn) => fn(acc), this);
   }
 
-  // ---------------------------------------------------------------------------
-  // Static Constructors & Combinators
-  // ---------------------------------------------------------------------------
-
   /**
    * Empty layer providing and requiring nothing.
    */
   static readonly empty: Layer<never, never> = new Layer({ _tag: 'Empty' });
 
   /**
-   * Provides a constant instance or implementation for a service.
+   * Provides an existing value.
    */
   static succeed<S extends AnyServiceId>(service: S, implementation: ServiceType<S>): Layer<ServiceKey<S>, never> {
     return new Layer({
@@ -288,7 +291,7 @@ export class Layer<in ROut = never, out RIn = never> {
   }
 
   /**
-   * Lazily computes a service instance with no dependencies.
+   * Provides the result of `factory`, called when the service is built.
    */
   static sync<S extends AnyServiceId>(service: S, factory: () => ServiceType<S>): Layer<ServiceKey<S>, never> {
     return new Layer({
@@ -300,9 +303,8 @@ export class Layer<in ROut = never, out RIn = never> {
   }
 
   /**
-   * Creates a Proxy-backed partial mock layer for tests.
-   * Implemented properties/methods work normally; accessing any unimplemented property
-   * throws `UnimplementedMockMethodError` with the exact service and property name.
+   * Provides a partial implementation for tests. Reading a member that `partial` doesn't have
+   * throws `UnimplementedMockMethodError`.
    */
   static mock<S extends AnyServiceId>(service: S, partial: Partial<ServiceType<S>> = {}): Layer<ServiceKey<S>, never> {
     const serviceName = formatServiceId(service);
@@ -330,9 +332,9 @@ export class Layer<in ROut = never, out RIn = never> {
   }
 
   /**
-   * Builds a service from a TypeScript class with compile-time checked constructor dependencies.
-   * Supports zero-arg classes, positional tuples (`[A, optional(B)]`), named object deps (`{ a: A }`),
-   * and binding an abstract class / `ServiceTag` to a concrete implementation class.
+   * Builds a service from a class, with its constructor arguments listed explicitly:
+   * as a tuple (`[A, optional(B)]`) or an object (`{ a: A }`).
+   * Pass a token first to bind an abstract class or a `ServiceTag` to the class.
    */
   static fromClass<Ctor extends Constructor<any, []>>(ctor: Ctor): Layer<ServiceKey<Ctor>, never>;
   static fromClass<Ctor extends Constructor<any, any>, const Deps extends DepSpecTuple<ConstructorParameters<Ctor>>>(
@@ -343,10 +345,7 @@ export class Layer<in ROut = never, out RIn = never> {
     ctor: Ctor,
     deps: RecordDepsForCtor<Ctor, Deps>,
   ): Layer<ServiceKey<Ctor>, DepsKeys<Deps>>;
-  static fromClass<S extends AnyServiceId, Impl extends Constructor<ServiceType<S>, []>>(
-    service: S,
-    impl: Impl,
-  ): Layer<ServiceKey<S>, never>;
+  static fromClass<S extends AnyServiceId, Impl extends Constructor<ServiceType<S>, []>>(service: S, impl: Impl): Layer<ServiceKey<S>, never>;
   static fromClass<
     S extends AnyServiceId,
     Impl extends Constructor<ServiceType<S>, any>,
@@ -357,111 +356,47 @@ export class Layer<in ROut = never, out RIn = never> {
     impl: Impl,
     deps: RecordDepsForCtor<Impl, Deps>,
   ): Layer<ServiceKey<S>, DepsKeys<Deps>>;
-  static fromClass(
-    serviceOrCtor: AnyServiceId,
-    implOrDeps?: Constructor<any, any> | DepsArg,
-    maybeDeps?: DepsArg,
-  ): Layer<any, any> {
-    let token: AnyServiceId;
-    let Ctor: Constructor<any, any>;
-    let deps: DepsArg | undefined;
+  static fromClass(serviceOrCtor: AnyServiceId, implOrDeps?: Constructor<any, any> | DepsArg, maybeDeps?: DepsArg): Layer<any, any> {
+    const [Ctor, deps] = typeof implOrDeps === 'function' ? [implOrDeps, maybeDeps] : [serviceOrCtor as Constructor<any, any>, implOrDeps];
 
-    if (typeof implOrDeps === 'function') {
-      token = serviceOrCtor;
-      Ctor = implOrDeps;
-      deps = maybeDeps;
-    } else {
-      token = serviceOrCtor;
-      Ctor = serviceOrCtor as Constructor<any, any>;
-      deps = implOrDeps;
-    }
-
-    return new Layer({
-      _tag: 'Single',
-      id: Symbol(`class:${formatServiceId(token)}`),
-      token,
-      build: ({ resolve }) => instantiateClass(Ctor, deps, resolve),
-    });
+    return new Layer(classNode('class', serviceOrCtor, Ctor, deps));
   }
 
   /**
-   * Builds a service from a class using its self-declared dependency metadata:
-   * - `static readonly deps = { a: ServiceA, b: optional(ServiceB) } as const` (single source of truth!)
-   * - `static readonly inject = [ServiceA, optional(ServiceB)] as const` (positional)
-   * - or a zero-argument constructor.
-   *
-   * Compile-time verifies that `deps` / `inject` matches the constructor signature!
+   * Builds a service from a class that needs no constructor arguments (dependencies come from `inject()`),
+   * or that declares them in `static deps` (an object) or `static inject` (a tuple).
+   * The declaration is checked against the constructor at compile time.
    */
-  static auto<Ctor extends Constructor<any, any>>(
-    ctor: Ctor & NoInfer<AutoInjectable<Ctor>>,
-  ): Layer<ServiceKey<Ctor>, DepsKeys<AutoDeps<Ctor>>>;
+  static auto<Ctor extends Constructor<any, any>>(ctor: Ctor & NoInfer<AutoInjectable<Ctor>>): Layer<ServiceKey<Ctor>, DepsKeys<AutoDeps<Ctor>>>;
   static auto<S extends AnyServiceId, Impl extends Constructor<ServiceType<S>, any>>(
     service: S,
     impl: Impl & NoInfer<AutoInjectable<Impl>>,
   ): Layer<ServiceKey<S>, DepsKeys<AutoDeps<Impl>>>;
-  static auto(
-    serviceOrCtor: AnyServiceId,
-    maybeImpl?: Constructor<any, any> & {
-      readonly deps?: DepSpecRecord;
-      readonly inject?: readonly AnyDepSpec[];
-    },
-  ): Layer<any, any> {
-    const token = serviceOrCtor;
-    const Ctor = (maybeImpl ?? serviceOrCtor) as Constructor<any, any> & {
-      readonly deps?: DepSpecRecord;
-      readonly inject?: readonly AnyDepSpec[];
-    };
+  static auto(serviceOrCtor: AnyServiceId, maybeImpl?: ClassWithDeps): Layer<any, any> {
+    const Ctor = (maybeImpl ?? serviceOrCtor) as ClassWithDeps;
 
-    const deps: DepsArg | undefined = Ctor.deps ?? Ctor.inject;
-
-    return new Layer({
-      _tag: 'Single',
-      id: Symbol(`auto:${formatServiceId(token)}`),
-      token,
-      build: ({ resolve }) => instantiateClass(Ctor, deps, resolve),
-    });
+    return new Layer(classNode('auto', serviceOrCtor, Ctor, declaredDeps(Ctor)));
   }
 
   /**
-   * Shorthand that registers and wires multiple auto-injectable classes in a single call.
-   * Equivalent to `Layer.wire(...ctors.map(c => Layer.auto(c)))` with full compile-time checks.
+   * Same as `Layer.wire(Layer.auto(A), Layer.auto(B), ...)`.
    */
   static classes<const Ctors extends readonly Constructor<any, any>[]>(
     ...ctors: Ctors & { readonly [K in keyof Ctors]: NoInfer<AutoInjectable<Ctors[K]>> }
   ): Layer<ServiceKey<Ctors[number]>, Exclude<DepsKeys<AutoDeps<Ctors[number]>>, ServiceKey<Ctors[number]>>> {
     if (ctors.length === 0) {
-      return Layer.empty as unknown as Layer<
-        ServiceKey<Ctors[number]>,
-        Exclude<DepsKeys<AutoDeps<Ctors[number]>>, ServiceKey<Ctors[number]>>
-      >;
+      return Layer.empty as unknown as Layer<ServiceKey<Ctors[number]>, Exclude<DepsKeys<AutoDeps<Ctors[number]>>, ServiceKey<Ctors[number]>>>;
     }
-
-    const nodes: LayerNode[] = (ctors as readonly Constructor<any, any>[]).map(ctor => {
-      const Ctor = ctor as Constructor<any, any> & {
-        readonly deps?: DepSpecRecord;
-        readonly inject?: readonly AnyDepSpec[];
-      };
-
-      const deps: DepsArg | undefined = Ctor.deps ?? Ctor.inject;
-
-      return {
-        _tag: 'Single',
-        id: Symbol(`auto:${formatServiceId(Ctor)}`),
-        token: Ctor,
-        build: ({ resolve }) => instantiateClass(Ctor, deps, resolve),
-      };
-    });
 
     return new Layer({
       _tag: 'Wire',
-      layers: nodes,
+      layers: (ctors as readonly ClassWithDeps[]).map(Ctor => classNode('auto', Ctor, Ctor, declaredDeps(Ctor))),
     });
   }
 
   /**
-   * Declares a package module layer from auto-injectable classes (and/or nested layers).
-   * Compile-time checks every class's `static readonly deps` / `static readonly inject`
-   * against its constructor while returning portable `AnyLayer` for fast, clean `.d.ts` emit.
+   * `Layer.classes()` for a package's `module.ts`. Returns `AnyLayer`, so the package's
+   * declaration files don't list every service type.
    */
   static module<const Ctors extends readonly Constructor<any, any>[]>(
     ...ctors: Ctors & { readonly [K in keyof Ctors]: NoInfer<AutoInjectable<Ctors[K]>> }
@@ -470,8 +405,7 @@ export class Layer<in ROut = never, out RIn = never> {
   }
 
   /**
-   * Registers a lazy singleton service that is NOT constructed eagerly during container startup,
-   * and is instantiated once on first `get()` call.
+   * A singleton built on first use instead of when the container is created.
    */
   static lazy<S extends AnyServiceId>(service: S, factory: (ctx: IBuildContext) => ServiceType<S>): Layer<ServiceKey<S>, never> {
     return new Layer({
@@ -485,44 +419,22 @@ export class Layer<in ROut = never, out RIn = never> {
   }
 
   /**
-   * Registers a transient auto-injectable class: never eagerly constructed;
-   * every `container.get()` / `container.getUnsafe()` creates a fresh instance.
+   * Like `Layer.auto()`, but every resolution creates a new instance.
    */
-  static transient<Ctor extends Constructor<any, any>>(
-    ctor: Ctor & NoInfer<AutoInjectable<Ctor>>,
-  ): Layer<ServiceKey<Ctor>, DepsKeys<AutoDeps<Ctor>>>;
+  static transient<Ctor extends Constructor<any, any>>(ctor: Ctor & NoInfer<AutoInjectable<Ctor>>): Layer<ServiceKey<Ctor>, DepsKeys<AutoDeps<Ctor>>>;
   static transient<S extends AnyServiceId, Impl extends Constructor<ServiceType<S>, any>>(
     service: S,
     impl: Impl & NoInfer<AutoInjectable<Impl>>,
   ): Layer<ServiceKey<S>, DepsKeys<AutoDeps<Impl>>>;
-  static transient(
-    serviceOrCtor: AnyServiceId,
-    maybeImpl?: Constructor<any, any> & {
-      readonly deps?: DepSpecRecord;
-      readonly inject?: readonly AnyDepSpec[];
-    },
-  ): Layer<any, any> {
-    const token = serviceOrCtor;
-    const Ctor = (maybeImpl ?? serviceOrCtor) as Constructor<any, any> & {
-      readonly deps?: DepSpecRecord;
-      readonly inject?: readonly AnyDepSpec[];
-    };
+  static transient(serviceOrCtor: AnyServiceId, maybeImpl?: ClassWithDeps): Layer<any, any> {
+    const Ctor = (maybeImpl ?? serviceOrCtor) as ClassWithDeps;
 
-    const deps: DepsArg | undefined = Ctor.deps ?? Ctor.inject;
-
-    return new Layer({
-      _tag: 'Single',
-      id: Symbol(`transient:${formatServiceId(token)}`),
-      token,
-      lifetime: 'transient',
-      build: ({ resolve }) => instantiateClass(Ctor, deps, resolve),
-    });
+    return new Layer(classNode('transient', serviceOrCtor, Ctor, declaredDeps(Ctor), 'transient'));
   }
 
   /**
-   * Registers a per-container-scope service class template:
-   * NOT eagerly constructed in the root container; instantiated, cached, and disposed
-   * within each child container (created via `container.createChild(...)`) that resolves it.
+   * A class built once per container that resolves it, typically a child from `container.createChild()`.
+   * Its dependencies come from that container, so it sees services the child replaced.
    */
   static scopedService<Ctor extends Constructor<any, any>>(ctor: Ctor & NoInfer<AutoInjectable<Ctor>>): Layer<ServiceKey<Ctor>, never>;
   static scopedService<Ctor extends Constructor<any, any>, const Deps extends DepSpecTuple<ConstructorParameters<Ctor>>>(
@@ -538,49 +450,14 @@ export class Layer<in ROut = never, out RIn = never> {
     Impl extends Constructor<ServiceType<S>, any>,
     const Deps extends DepSpecTuple<ConstructorParameters<Impl>>,
   >(service: S, impl: Impl, deps: Deps): Layer<ServiceKey<S>, never>;
-  static scopedService(
-    serviceOrCtor: AnyServiceId,
-    implOrDeps?:
-      | (Constructor<any, any> & {
-          readonly deps?: DepSpecRecord;
-          readonly inject?: readonly AnyDepSpec[];
-        })
-      | DepsArg,
-    maybeDeps?: DepsArg,
-  ): Layer<any, never> {
-    let token: AnyServiceId;
-    let Ctor: Constructor<any, any> & {
-      readonly deps?: DepSpecRecord;
-      readonly inject?: readonly AnyDepSpec[];
-    };
-    let deps: DepsArg | undefined;
+  static scopedService(serviceOrCtor: AnyServiceId, implOrDeps?: ClassWithDeps | DepsArg, maybeDeps?: DepsArg): Layer<any, never> {
+    const [Ctor, deps] = typeof implOrDeps === 'function' ? [implOrDeps, maybeDeps] : [serviceOrCtor as ClassWithDeps, implOrDeps];
 
-    if (typeof implOrDeps === 'function') {
-      token = serviceOrCtor;
-      Ctor = implOrDeps;
-      deps = maybeDeps ?? Ctor.deps ?? Ctor.inject;
-    } else {
-      token = serviceOrCtor;
-      Ctor = serviceOrCtor as Constructor<any, any> & {
-        readonly deps?: DepSpecRecord;
-        readonly inject?: readonly AnyDepSpec[];
-      };
-      deps = implOrDeps ?? Ctor.deps ?? Ctor.inject;
-    }
-
-    return new Layer({
-      _tag: 'Single',
-      id: Symbol(`scopedService:${formatServiceId(token)}`),
-      token,
-      lifetime: 'scoped',
-      build: ({ resolve }) => instantiateClass(Ctor, deps, resolve),
-    });
+    return new Layer(classNode('scopedService', serviceOrCtor, Ctor, deps ?? declaredDeps(Ctor), 'scoped'));
   }
 
   /**
-   * Registers a per-container-scope factory template:
-   * NOT eagerly constructed in the root container; evaluated inside each child container
-   * that resolves it (with access to child-container-provided services and scope).
+   * Like `Layer.scopedService()`, built by a factory.
    */
   static scopedFactory<S extends AnyServiceId>(service: S, factory: (ctx: IBuildContext) => ServiceType<S>): Layer<ServiceKey<S>, never> {
     return new Layer({
@@ -593,7 +470,7 @@ export class Layer<in ROut = never, out RIn = never> {
   }
 
   /**
-   * Builds a service from a factory function with declared dependencies (tuple or named object).
+   * Builds a service with a factory. A tuple of dependencies is passed as arguments, an object as one argument.
    */
   static make<S extends AnyServiceId, const Deps extends readonly AnyDepSpec[]>(
     service: S,
@@ -621,7 +498,7 @@ export class Layer<in ROut = never, out RIn = never> {
   }
 
   /**
-   * Builds a resource-managed service with access to a `Scope` for LIFO cleanup (`scope.onDispose`).
+   * Builds a service with a factory that gets the container's `Scope`, to register cleanup with `scope.onDispose()`.
    */
   static scoped<S extends AnyServiceId>(service: S, factory: (scope: Scope) => ServiceType<S>): Layer<ServiceKey<S>, never>;
   static scoped<S extends AnyServiceId, const Deps extends readonly AnyDepSpec[]>(
@@ -669,24 +546,18 @@ export class Layer<in ROut = never, out RIn = never> {
   }
 
   /**
-   * Declares a lightweight lifecycle / registration side effect without needing a boilerplate `Bootstrap` class
-   * (inspired by Effect's `Layer.scopedDiscard`).
+   * Runs code in the container lifecycle without a `Bootstrap` class.
    *
-   * - Passing a function runs it in `register(scope)` (if it returns a disposer function, it is auto-registered in `scope`).
-   * - Passing `{ stage?, register?, load?, start? }` participates in the full container lifecycle.
+   * - A function runs in `register()`. If it returns a function, that function runs on dispose.
+   * - `{ stage?, register?, load?, start? }` sets each hook separately.
    */
-  static effect(
-    effectFnOrHooks: ((scope: Scope) => void | Disposer | Promise<void>) | EffectLifecycleHooks<void>,
-  ): Layer<never, never>;
+  static effect(effectFnOrHooks: ((scope: Scope) => void | Disposer | Promise<void>) | EffectLifecycleHooks<void>): Layer<never, never>;
   static effect<const Deps extends DepSpecRecord>(
     deps: Deps,
     effectFnOrHooks: ((deps: ResolvedDeps<Deps>, scope: Scope) => void | Disposer | Promise<void>) | EffectLifecycleHooks<ResolvedDeps<Deps>>,
   ): Layer<never, DepsKeys<Deps>>;
   static effect(
-    depsOrEffect:
-      | DepSpecRecord
-      | ((scope: Scope) => void | Disposer | Promise<void>)
-      | EffectLifecycleHooks<void>,
+    depsOrEffect: DepSpecRecord | ((scope: Scope) => void | Disposer | Promise<void>) | EffectLifecycleHooks<void>,
     maybeEffect?: ((deps: any, scope: Scope) => void | Disposer | Promise<void>) | EffectLifecycleHooks<any>,
   ): Layer<never, any> {
     const hasDeps = maybeEffect !== undefined;
@@ -742,7 +613,7 @@ export class Layer<in ROut = never, out RIn = never> {
   }
 
   /**
-   * Contributes an item to a `MultiServiceTag` extension point without overwriting other contributions.
+   * Adds an item to a `MultiServiceTag`. Items from all layers are kept.
    */
   static contribute<M extends AnyMultiServiceTag>(multiService: M, value: MultiServiceItem<M>): Layer<never, never>;
   static contribute<M extends AnyMultiServiceTag, const Deps extends readonly AnyDepSpec[]>(
@@ -755,11 +626,7 @@ export class Layer<in ROut = never, out RIn = never> {
     deps: Deps,
     factory: (deps: ResolvedDeps<Deps>, scope: Scope) => MultiServiceItem<M>,
   ): Layer<never, DepsKeys<Deps>>;
-  static contribute(
-    multiService: AnyMultiServiceTag,
-    valueOrDeps: unknown,
-    maybeFactory?: (...args: any[]) => unknown,
-  ): Layer<never, any> {
+  static contribute(multiService: AnyMultiServiceTag, valueOrDeps: unknown, maybeFactory?: (...args: any[]) => unknown): Layer<never, any> {
     if (maybeFactory === undefined) {
       return new Layer({
         _tag: 'Contribute',
@@ -786,7 +653,7 @@ export class Layer<in ROut = never, out RIn = never> {
   }
 
   /**
-   * Contributes a class instance to a `MultiServiceTag` extension point.
+   * Adds an instance of `impl` to a `MultiServiceTag`.
    */
   static contributeClass<M extends AnyMultiServiceTag, Impl extends Constructor<MultiServiceItem<M>, []>>(
     multiService: M,
@@ -797,11 +664,11 @@ export class Layer<in ROut = never, out RIn = never> {
     Impl extends Constructor<MultiServiceItem<M>, any>,
     const Deps extends DepSpecTuple<ConstructorParameters<Impl>>,
   >(multiService: M, impl: Impl, deps: Deps): Layer<never, DepsKeys<Deps>>;
-  static contributeClass<
-    M extends AnyMultiServiceTag,
-    Impl extends Constructor<MultiServiceItem<M>, any>,
-    const Deps extends DepSpecRecord,
-  >(multiService: M, impl: Impl, deps: RecordDepsForCtor<Impl, Deps>): Layer<never, DepsKeys<Deps>>;
+  static contributeClass<M extends AnyMultiServiceTag, Impl extends Constructor<MultiServiceItem<M>, any>, const Deps extends DepSpecRecord>(
+    multiService: M,
+    impl: Impl,
+    deps: RecordDepsForCtor<Impl, Deps>,
+  ): Layer<never, DepsKeys<Deps>>;
   static contributeClass(multiService: AnyMultiServiceTag, impl: Constructor<any, any>, deps?: DepsArg): Layer<never, any> {
     return new Layer({
       _tag: 'Contribute',
@@ -819,12 +686,10 @@ export class Layer<in ROut = never, out RIn = never> {
   }
 
   /**
-   * Merges any number of layers in parallel without cross-wiring their inputs/outputs.
-   * Later layers win on single-service token conflicts; multi-service contributions are preserved from all layers.
+   * Combines layers without letting them use each other's services.
+   * For the same token, the later layer wins; `MultiServiceTag` items from all layers are kept.
    */
-  static mergeAll<const Layers extends readonly AnyLayer[]>(
-    ...layers: Layers
-  ): Layer<LayerOut<Layers[number]>, LayerIn<Layers[number]>> {
+  static mergeAll<const Layers extends readonly AnyLayer[]>(...layers: Layers): Layer<LayerOut<Layers[number]>, LayerIn<Layers[number]>> {
     if (layers.length === 0) {
       return Layer.empty as unknown as Layer<LayerOut<Layers[number]>, LayerIn<Layers[number]>>;
     }
@@ -839,9 +704,9 @@ export class Layer<in ROut = never, out RIn = never> {
   }
 
   /**
-   * Wires a collection of layers together in any order, automatically satisfying
-   * internal dependencies between them while checking all remaining external requirements at compile time.
-   * Later layers win on single-service token conflicts; multi-service contributions accumulate.
+   * Combines layers that can use each other's services, in any order.
+   * The result requires only what none of them provides.
+   * For the same token, the later layer wins; `MultiServiceTag` items from all layers are kept.
    */
   static wire<const Layers extends readonly AnyLayer[]>(
     ...layers: Layers
@@ -857,7 +722,7 @@ export class Layer<in ROut = never, out RIn = never> {
   }
 
   /**
-   * Wires a dynamic array of layers together (ideal for plugin sets and app composition).
+   * `Layer.wire()` for an array built at runtime. Missing dependencies are not checked at compile time.
    */
   static wireAll(layers: readonly AnyLayer[]): Layer<any, never> {
     if (layers.length === 0) {
@@ -871,15 +736,10 @@ export class Layer<in ROut = never, out RIn = never> {
   }
 
   /**
-   * Effect-style pipeable or direct `provide`.
+   * `target.provide(provider)`. With only `provider`, returns a function for `pipe()`.
    */
-  static provide<ROutP, RInP>(
-    provider: Layer<ROutP, RInP>,
-  ): <ROutT, RInT>(target: Layer<ROutT, RInT>) => Layer<ROutT, RInP | Exclude<RInT, ROutP>>;
-  static provide<ROutT, RInT, ROutP, RInP>(
-    target: Layer<ROutT, RInT>,
-    provider: Layer<ROutP, RInP>,
-  ): Layer<ROutT, RInP | Exclude<RInT, ROutP>>;
+  static provide<ROutP, RInP>(provider: Layer<ROutP, RInP>): <ROutT, RInT>(target: Layer<ROutT, RInT>) => Layer<ROutT, RInP | Exclude<RInT, ROutP>>;
+  static provide<ROutT, RInT, ROutP, RInP>(target: Layer<ROutT, RInT>, provider: Layer<ROutP, RInP>): Layer<ROutT, RInP | Exclude<RInT, ROutP>>;
   static provide(first: AnyLayer, second?: AnyLayer): AnyLayer | ((target: AnyLayer) => AnyLayer) {
     if (second !== undefined) {
       return first.provide(second);
@@ -889,7 +749,7 @@ export class Layer<in ROut = never, out RIn = never> {
   }
 
   /**
-   * Effect-style pipeable or direct `provideMerge`.
+   * `target.provideMerge(provider)`. With only `provider`, returns a function for `pipe()`.
    */
   static provideMerge<ROutP, RInP>(
     provider: Layer<ROutP, RInP>,
@@ -907,7 +767,7 @@ export class Layer<in ROut = never, out RIn = never> {
   }
 
   /**
-   * Effect-style pipeable `override`.
+   * `base.override(...overrides)` as a function for `pipe()`.
    */
   static override<const Overrides extends readonly AnyLayer[]>(
     ...overrides: Overrides
@@ -921,11 +781,25 @@ export class Layer<in ROut = never, out RIn = never> {
   }
 
   /**
-   * Marks a layer as non-memoized so each resolution creates a fresh instance.
+   * Same as `layer.fresh()`.
    */
   static fresh<ROut, RIn>(layer: Layer<ROut, RIn>): Layer<ROut, RIn> {
     return layer.fresh();
   }
+}
+
+function declaredDeps(Ctor: ClassWithDeps): DepsArg | undefined {
+  return Ctor.deps ?? Ctor.inject;
+}
+
+function classNode(kind: string, token: AnyServiceId, Ctor: Constructor<any, any>, deps: DepsArg | undefined, lifetime?: ServiceLifetime): LayerNode {
+  return {
+    _tag: 'Single',
+    id: Symbol(`${kind}:${formatServiceId(token)}`),
+    token,
+    ...(lifetime && { lifetime }),
+    build: ({ resolve }) => instantiateClass(Ctor, deps, resolve),
+  };
 }
 
 function resolveRecord(deps: DepSpecRecord, resolve: BuildContext['resolve']): Record<string, unknown> {
