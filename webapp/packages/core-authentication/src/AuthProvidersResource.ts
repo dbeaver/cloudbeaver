@@ -43,10 +43,9 @@ export class AuthProvidersResource extends CachedMapResource<string, AuthProvide
 
   constructor() {
     super();
-    const serverConfigResource = this.serverConfigResource;
 
     this.sync(
-      serverConfigResource,
+      this.serverConfigResource,
       () => {},
       () => CachedMapAllKey,
     );

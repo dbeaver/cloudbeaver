@@ -47,12 +47,10 @@ export class ContainerResource extends CachedMapResource<ObjectContainerParams, 
 
   constructor() {
     super();
-    const navTreeResource = this.navTreeResource;
-    const connectionInfoResource = this.connectionInfoResource;
     const appAuthService = inject(AppAuthService);
 
     appAuthService.requireAuthentication(this);
-    this.preloadResource(navTreeResource, key => {
+    this.preloadResource(this.navTreeResource, key => {
       if (isResourceAlias(key)) {
         return '';
       }
@@ -79,14 +77,14 @@ export class ContainerResource extends CachedMapResource<ObjectContainerParams, 
       });
     });
 
-    this.preloadResource(connectionInfoResource, () => ConnectionInfoActiveProjectKey);
+    this.preloadResource(this.connectionInfoResource, () => ConnectionInfoActiveProjectKey);
     this.before(
       ExecutorInterrupter.interrupter(key => {
         if (isResourceAlias(key)) {
           return false;
         }
 
-        return !connectionInfoResource.isConnected(ResourceKeyUtils.mapKey(key, key => createConnectionParam(key.projectId, key.connectionId)));
+        return !this.connectionInfoResource.isConnected(ResourceKeyUtils.mapKey(key, key => createConnectionParam(key.projectId, key.connectionId)));
       }),
     );
 

@@ -31,13 +31,12 @@ export class SessionResource extends CachedDataResource<SessionState | null> {
   constructor() {
     super(() => null);
     const sessionEventSource = inject(SessionEventSource);
-    const sessionInfoEventHandler = this.sessionInfoEventHandler;
     const serverConfigResource = inject(ServerConfigResource);
 
     this.handleSessionStateEvent = this.handleSessionStateEvent.bind(this);
 
     sessionEventSource.onActivate.addHandler(() => this.load());
-    sessionInfoEventHandler.onEvent(ServerEventId.CbSessionState, this.handleSessionStateEvent, undefined, this);
+    this.sessionInfoEventHandler.onEvent(ServerEventId.CbSessionState, this.handleSessionStateEvent, undefined, this);
 
     this.action = null;
     this.sync(

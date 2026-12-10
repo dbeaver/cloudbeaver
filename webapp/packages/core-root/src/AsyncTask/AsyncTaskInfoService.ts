@@ -36,7 +36,6 @@ export class AsyncTaskInfoService extends Disposable {
 
   constructor() {
     super();
-    const asyncTaskInfoEventHandler = this.asyncTaskInfoEventHandler;
 
     this.tasks = new Map();
     this.taskIdAliases = new Map();
@@ -46,7 +45,7 @@ export class AsyncTaskInfoService extends Disposable {
     this.onTaskUpdated = new SyncExecutor();
     this.handleEvent = this.handleEvent.bind(this);
 
-    this.onEventUnsubscribe = asyncTaskInfoEventHandler.on<IBaseAsyncTaskEvent>(this.handleEvent);
+    this.onEventUnsubscribe = this.asyncTaskInfoEventHandler.on<IBaseAsyncTaskEvent>(this.handleEvent);
   }
 
   private async updateTask(task: AsyncTask, data: WsAsyncTaskInfo) {

@@ -22,9 +22,7 @@ export class SessionActionService {
   readonly onAction: IExecutor<ISessionAction | null>;
 
   constructor() {
-    const sessionResource = this.sessionResource;
-
-    this.actionToProcess = sessionResource.processAction();
+    this.actionToProcess = this.sessionResource.processAction();
     this.onAction = new Executor<ISessionAction | null>(undefined, (a, b) => a === b);
     this.onAction
       .setInitialDataGetter(() => this.actionToProcess)

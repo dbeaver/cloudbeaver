@@ -37,10 +37,8 @@ export class DBObjectResource extends CachedMapResource<string, DBObject> {
 
   constructor() {
     super();
-    const navNodeInfoResource = this.navNodeInfoResource;
-    const navTreeResource = this.navTreeResource;
 
-    this.aliases.add(DBObjectParentKey, param => resourceKeyList(navTreeResource.get(param.options.parentId) || []));
+    this.aliases.add(DBObjectParentKey, param => resourceKeyList(this.navTreeResource.get(param.options.parentId) || []));
     // this.preloadResource(this.navNodeInfoResource);
     this.navNodeInfoResource.outdateResource(this);
     this.navNodeInfoResource.deleteInResource(this);
@@ -99,7 +97,7 @@ export class DBObjectResource extends CachedMapResource<string, DBObject> {
 
       await this.navTreeResource.load(resourceKeyList(parents));
 
-      if (key.length > 0 && !navNodeInfoResource.has(key)) {
+      if (key.length > 0 && !this.navNodeInfoResource.has(key)) {
         ExecutorInterrupter.interrupt(context);
         const cause = new DetailsError(`Entity not found: ${key.toString()}`);
         throw this.markError(cause, key);

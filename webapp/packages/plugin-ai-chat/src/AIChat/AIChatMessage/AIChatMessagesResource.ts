@@ -69,8 +69,6 @@ export class AIChatMessagesResource extends CachedMapResource<string, AiMessage[
 
   constructor() {
     super();
-    const aiChatMessageEventHandler = this.aiChatMessageEventHandler;
-    const aiChatConversationsResource = this.aiChatConversationsResource;
     const userInfoResource = inject(UserInfoResource);
 
     this.onMessageStream = new SyncExecutor();
@@ -79,15 +77,15 @@ export class AIChatMessagesResource extends CachedMapResource<string, AiMessage[
       this.clear();
     });
 
-    aiChatConversationsResource.onItemDelete.addHandler(this.delete.bind(this));
-    aiChatConversationsResource.onDataOutdated.addHandler(this.markOutdated.bind(this));
+    this.aiChatConversationsResource.onItemDelete.addHandler(this.delete.bind(this));
+    this.aiChatConversationsResource.onDataOutdated.addHandler(this.markOutdated.bind(this));
 
-    aiChatMessageEventHandler.onEvent<IAiChatMessageEvent>(
+    this.aiChatMessageEventHandler.onEvent<IAiChatMessageEvent>(
       CbServerEventId.CbAiChatMessage,
       data => {
         const param = createMessageParam(data.messageId, data.conversationId);
         const hasMessage = !!this.getMessage(param);
-        const conversation = aiChatConversationsResource.get(data.conversationId);
+        const conversation = this.aiChatConversationsResource.get(data.conversationId);
 
         if (!hasMessage) {
           const message: AiMessage = {
@@ -122,12 +120,12 @@ export class AIChatMessagesResource extends CachedMapResource<string, AiMessage[
       this,
     );
 
-    aiChatMessageEventHandler.onEvent<IAiChatMessageChunkEvent>(
+    this.aiChatMessageEventHandler.onEvent<IAiChatMessageChunkEvent>(
       CbServerEventId.CbAiChatMessageChunk,
       data => {
         const param = createMessageParam(data.messageId, data.conversationId);
         const prevMessage = this.getMessage(param);
-        const conversation = aiChatConversationsResource.get(data.conversationId);
+        const conversation = this.aiChatConversationsResource.get(data.conversationId);
 
         runInAction(() => {
           if (data.chunk && prevMessage) {
@@ -147,7 +145,7 @@ export class AIChatMessagesResource extends CachedMapResource<string, AiMessage[
       this,
     );
 
-    aiChatMessageEventHandler.onEvent<WsaiChatMessageErrorEvent>(
+    this.aiChatMessageEventHandler.onEvent<WsaiChatMessageErrorEvent>(
       CbServerEventId.CbAiChatMessageError,
       data => {
         const param = createMessageParam(data.messageId, data.conversationId);
@@ -169,7 +167,7 @@ export class AIChatMessagesResource extends CachedMapResource<string, AiMessage[
     this.onMessageStream.addHandler(data => {
       if (data.state === 'end') {
         const message = this.getMessage(data.param);
-        const conversation = aiChatConversationsResource.get(data.param.conversationId);
+        const conversation = this.aiChatConversationsResource.get(data.param.conversationId);
 
         if (conversation?.waitingForResponse) {
           conversation.waitingForResponse = false;

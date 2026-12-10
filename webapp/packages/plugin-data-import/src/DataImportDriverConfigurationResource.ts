@@ -27,10 +27,9 @@ export class DataImportDriverConfigurationResource extends CachedMapResource<ICo
 
   constructor() {
     super();
-    const connectionInfoResource = this.connectionInfoResource;
 
-    this.sync(connectionInfoResource);
-    connectionInfoResource.onItemDelete.addHandler(this.delete.bind(this));
+    this.sync(this.connectionInfoResource);
+    this.connectionInfoResource.onItemDelete.addHandler(this.delete.bind(this));
   }
 
   override isKeyEqual(param: IConnectionInfoParams, second: IConnectionInfoParams): boolean {

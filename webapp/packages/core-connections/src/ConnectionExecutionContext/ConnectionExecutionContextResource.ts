@@ -39,12 +39,11 @@ export class ConnectionExecutionContextResource extends CachedMapResource<string
 
   constructor() {
     super();
-    const connectionInfoResource = this.connectionInfoResource;
     const userInfoResource = inject(UserInfoResource);
     const appAuthService = inject(AppAuthService);
 
     this.sync(
-      connectionInfoResource,
+      this.connectionInfoResource,
       () => ConnectionInfoActiveProjectKey,
       () => CachedMapAllKey,
     );
@@ -63,8 +62,8 @@ export class ConnectionExecutionContextResource extends CachedMapResource<string
       this.clear();
     });
 
-    connectionInfoResource.onItemUpdate.addHandler(this.updateConnectionContexts.bind(this));
-    connectionInfoResource.onItemDelete.addHandler(this.deleteConnectionContexts.bind(this));
+    this.connectionInfoResource.onItemUpdate.addHandler(this.updateConnectionContexts.bind(this));
+    this.connectionInfoResource.onItemDelete.addHandler(this.deleteConnectionContexts.bind(this));
 
     makeObservable<this, 'updateConnectionContexts' | 'deleteConnectionContexts'>(this, {
       updateConnectionContexts: action,

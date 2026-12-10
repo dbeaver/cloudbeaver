@@ -86,14 +86,12 @@ export class ConnectionInfoResource extends CachedMapResource<IConnectionInfoPar
   private readonly nodeIdMap: Map<string, IConnectionInfoParams>;
   constructor() {
     super();
-    const projectsService = this.projectsService;
     const dbDriverResource = inject(DBDriverResource);
     const sessionDataResource = inject(SessionDataResource);
     const appAuthService = inject(AppAuthService);
     const connectionInfoEventHandler = inject(ConnectionInfoEventHandler);
     const connectionStateEventHandler = inject(ConnectionStateEventHandler);
     const userInfoResource = inject(UserInfoResource);
-    const navTreeResource = this.navTreeResource;
     const objectSettingsEventHandler = inject(ObjectSettingsEventHandler);
 
     this.onConnectionCreate = new Executor();
@@ -104,7 +102,7 @@ export class ConnectionInfoResource extends CachedMapResource<IConnectionInfoPar
     this.aliases.add(ConnectionInfoProjectKey, param => resourceKeyList(this.keys.filter(key => param.options.projectIds.includes(key.projectId))));
 
     this.aliases.add(ConnectionInfoActiveProjectKey, () =>
-      resourceKeyList(this.keys.filter(key => projectsService.activeProjects.some(({ id }) => id === key.projectId))),
+      resourceKeyList(this.keys.filter(key => this.projectsService.activeProjects.some(({ id }) => id === key.projectId))),
     );
 
     // in case when session was refreshed all data depended on connection info
@@ -141,7 +139,7 @@ export class ConnectionInfoResource extends CachedMapResource<IConnectionInfoPar
       this.markOutdated();
     });
 
-    navTreeResource.onNodeRename.addHandler(data => {
+    this.navTreeResource.onNodeRename.addHandler(data => {
       const connection = this.getConnectionForNode(data.newNodeId);
 
       if (connection) {

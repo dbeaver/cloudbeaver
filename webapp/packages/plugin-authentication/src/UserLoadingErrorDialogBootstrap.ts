@@ -18,10 +18,9 @@ export class UserLoadingErrorDialogBootstrap extends Bootstrap {
 
   constructor() {
     super();
-    const userInfoResource = this.userInfoResource;
 
     this.handleException = this.handleException.bind(this);
-    userInfoResource.onException.addHandler(this.handleException);
+    this.userInfoResource.onException.addHandler(this.handleException);
   }
 
   private async handleException(exception: Error) {

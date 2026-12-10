@@ -41,24 +41,22 @@ export class ConnectionAuthService {
   private readonly networkHandlerResource = inject(NetworkHandlerResource);
 
   constructor() {
-    const connectionInfoResource = this.connectionInfoResource;
     const userInfoResource = inject(UserInfoResource);
-    const connectionsManagerService = this.connectionsManagerService;
 
-    connectionsManagerService.connectionExecutor.addHandler(this.connectionDialog.bind(this));
+    this.connectionsManagerService.connectionExecutor.addHandler(this.connectionDialog.bind(this));
     this.authenticationService.onLogin.before(
-      connectionsManagerService.onDisconnect,
+      this.connectionsManagerService.onDisconnect,
       state => ({
-        connections: connectionInfoResource.values.filter(connection => connection.connected).map(createConnectionParam),
+        connections: this.connectionInfoResource.values.filter(connection => connection.connected).map(createConnectionParam),
         state,
       }),
       state => state === 'before' && userInfoResource.isAnonymous(),
     );
 
     this.authenticationService.onLogout.before(
-      connectionsManagerService.onDisconnect,
+      this.connectionsManagerService.onDisconnect,
       state => ({
-        connections: connectionInfoResource.values.filter(connection => connection.connected).map(createConnectionParam),
+        connections: this.connectionInfoResource.values.filter(connection => connection.connected).map(createConnectionParam),
         state,
       }),
       state => state === 'before',

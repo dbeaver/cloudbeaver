@@ -32,12 +32,11 @@ export class ConnectionInfoNetworkHandlersResource extends CachedMapResource<ICo
 
   constructor() {
     super();
-    const projectsService = this.projectsService;
 
     this.aliases.add(ConnectionInfoProjectKey, param => resourceKeyList(this.keys.filter(key => param.options.projectIds.includes(key.projectId))));
 
     this.aliases.add(ConnectionInfoActiveProjectKey, () =>
-      resourceKeyList(this.keys.filter(key => projectsService.activeProjects.some(({ id }) => id === key.projectId))),
+      resourceKeyList(this.keys.filter(key => this.projectsService.activeProjects.some(({ id }) => id === key.projectId))),
     );
 
     this.sync(this.connectionInfoResource);

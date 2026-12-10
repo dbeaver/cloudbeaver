@@ -48,11 +48,9 @@ export class ResultSetDataContentAction extends DatabaseDataAction<any, IDatabas
 
   constructor() {
     super();
-    const serverResourceQuotasResource = this.serverResourceQuotasResource;
-
-    function loadQuotas() {
-      setTimeout(() => serverResourceQuotasResource.load(), 0);
-    }
+    const loadQuotas = () => {
+      setTimeout(() => this.serverResourceQuotasResource.load(), 0);
+    };
 
     this.serverResourceQuotasResource.onDataOutdated.addHandler(loadQuotas);
 

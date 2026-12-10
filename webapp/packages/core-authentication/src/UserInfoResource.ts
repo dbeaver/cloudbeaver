@@ -63,13 +63,12 @@ export class UserInfoResource extends CachedDataResource<UserInfo | null, void> 
 
   constructor() {
     super(() => null);
-    const sessionResource = this.sessionResource;
 
     this.onUserChange = new SyncExecutor();
     this.onException = new SyncExecutor();
 
     this.sync(
-      sessionResource,
+      this.sessionResource,
       () => {},
       () => {},
     );

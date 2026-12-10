@@ -49,15 +49,13 @@ export class ConnectionsManagerService {
   private disconnecting: boolean;
 
   constructor() {
-    const connectionInfoResource = this.connectionInfoResource;
-
     this.disconnecting = false;
 
     this.connectionExecutor = new Executor<IRequireConnectionExecutorData>(null, (a, b) => isConnectionInfoParamEqual(a.key, b.key));
     this.onDisconnect = new Executor();
     this.onDelete = new Executor();
 
-    this.connectionExecutor.addHandler(data => connectionInfoResource.load(data.key));
+    this.connectionExecutor.addHandler(data => this.connectionInfoResource.load(data.key));
     this.onDelete.before(this.onDisconnect);
     this.connectionInfoResource.onConnectionClose.next(this.onDisconnect, key => ({
       connections: [key],

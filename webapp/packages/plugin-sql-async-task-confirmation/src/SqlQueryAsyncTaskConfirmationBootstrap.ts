@@ -28,13 +28,12 @@ export class SqlQueryAsyncTaskConfirmationBootstrap extends Bootstrap {
   private pendingConfirmations: Map<string, Promise<DialogResult<ConfirmationDialogResult>>> = new Map();
   constructor() {
     super();
-    const asyncTaskInfoService = this.asyncTaskInfoService;
 
     this.pendingConfirmations = new Map();
     this.handleEvent = this.handleEvent.bind(this);
     this.handleTaskUpdated = this.handleTaskUpdated.bind(this);
     this.asyncTaskInfoService.onTaskUpdated.addHandler(this.handleTaskUpdated);
-    asyncTaskInfoService.onExecuteEvent.addHandler(
+    this.asyncTaskInfoService.onExecuteEvent.addHandler(
       executorHandlerFilter(event => event.id === ServerEventId.CbSessionTaskQueryConfirmationRequest, this.handleEvent),
     );
   }

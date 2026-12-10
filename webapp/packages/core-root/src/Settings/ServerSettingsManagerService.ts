@@ -34,12 +34,10 @@ export class ServerSettingsManagerService {
   private serverGroups: Map<string, SettingsGroup>;
 
   constructor() {
-    const serverSettingsResource = this.serverSettingsResource;
-
     this.serverGroups = new Map();
     this.loaders = [getCachedDataResourceLoaderState(this.serverSettingsResource, () => undefined)];
 
-    serverSettingsResource.onDataUpdate.addHandler(this.loadSettings.bind(this));
+    this.serverSettingsResource.onDataUpdate.addHandler(this.loadSettings.bind(this));
     makeObservable<this, 'settings' | 'providedSettings' | 'serverGroups' | 'loadSettings'>(this, {
       settings: computed,
       providedSettings: computed,

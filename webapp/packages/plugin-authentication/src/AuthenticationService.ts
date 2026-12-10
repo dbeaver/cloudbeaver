@@ -59,13 +59,12 @@ export class AuthenticationService extends Bootstrap {
 
   constructor() {
     super();
-    const userInfoResource = this.userInfoResource;
 
     this.onLogout = new Executor();
     this.onLogin = new Executor();
 
     this.onLogout.before(this.navigationService.navigationTask);
-    this.onLogin.before(this.navigationService.navigationTask, undefined, () => userInfoResource.isAnonymous());
+    this.onLogin.before(this.navigationService.navigationTask, undefined, () => this.userInfoResource.isAnonymous());
 
     this.authPromise = null;
     this.configureAuthProvider = null;

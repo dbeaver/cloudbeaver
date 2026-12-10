@@ -30,15 +30,14 @@ export class ConnectionPublicSecretsResource extends CachedMapResource<IConnecti
 
   constructor() {
     super();
-    const connectionInfoResource = this.connectionInfoResource;
 
-    this.sync(connectionInfoResource, key => {
+    this.sync(this.connectionInfoResource, key => {
       const connectionInfoProjectKey = this.aliases.isAlias(key, ConnectionInfoProjectKey);
       const connectionInfoActiveProjectKey = this.aliases.isAlias(key, ConnectionInfoActiveProjectKey);
 
       if (connectionInfoProjectKey) {
         return resourceKeyList(
-          connectionInfoResource
+          this.connectionInfoResource
             .get(connectionInfoProjectKey as any as ResourceKeyList<any>)
             ?.filter(isDefined)
             .map(createConnectionParam),
@@ -47,7 +46,7 @@ export class ConnectionPublicSecretsResource extends CachedMapResource<IConnecti
 
       if (connectionInfoActiveProjectKey) {
         return resourceKeyList(
-          connectionInfoResource
+          this.connectionInfoResource
             .get(connectionInfoActiveProjectKey as any as ResourceKeyList<any>)
             ?.filter(isDefined)
             .map(createConnectionParam),

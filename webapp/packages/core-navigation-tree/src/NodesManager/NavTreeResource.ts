@@ -79,7 +79,6 @@ export class NavTreeResource extends CachedMapResource<string, string[], Record<
 
   constructor() {
     super();
-    const navNodeInfoResource = this.navNodeInfoResource;
     const appAuthService = inject(AppAuthService);
 
     this.onNodeRename = new Executor();
@@ -101,9 +100,9 @@ export class NavTreeResource extends CachedMapResource<string, string[], Record<
     this.onNodeRefresh = new Executor<string>(null, (a, b) => a === b);
 
     // navNodeInfoResource.preloadResource(this);
-    navNodeInfoResource.connect(this);
-    this.outdateResource(navNodeInfoResource);
-    this.updateResource(navNodeInfoResource);
+    this.navNodeInfoResource.connect(this);
+    this.outdateResource(this.navNodeInfoResource);
+    this.updateResource(this.navNodeInfoResource);
     this.sync(
       this.projectInfoResource,
       () => CachedMapAllKey,

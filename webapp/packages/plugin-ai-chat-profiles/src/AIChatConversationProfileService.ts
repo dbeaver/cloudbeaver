@@ -24,13 +24,12 @@ export class AIChatConversationProfileService {
 
   constructor() {
     const aiChatConversationsService = inject(AIChatConversationsService);
-    const aiProfilesResource = this.aiProfilesResource;
 
     this.aiChatConversationsResource.sync(
-      aiProfilesResource,
+      this.aiProfilesResource,
       () => CachedMapAllKey,
       key => {
-        const profileIds = ResourceKeyUtils.toArray(aiProfilesResource.aliases.transformToKey(key));
+        const profileIds = ResourceKeyUtils.toArray(this.aiProfilesResource.aliases.transformToKey(key));
         return resourceKeyList(
           this.aiChatConversationsResource.values
             .filter(conversation => conversation.profile && profileIds.includes(conversation.profile))
