@@ -35,6 +35,7 @@
             </credentials>
             <configuration>
                 <propertyGroup label="Configuration">
+                    <property id="trusted-proxy-addresses" label="%trusted-proxy-addresses" type="string" description="%trusted-proxy-addresses.description"/>
                     <property id="logout-url" label="%logout-url" type="string" description="%logout-url.description"/>
                     <property id="user-header" label="%user-header" type="string" description="%user-header.description"/>
                     <property id="team-header" label="%team-header" type="string" description="%team-header.description"/>
