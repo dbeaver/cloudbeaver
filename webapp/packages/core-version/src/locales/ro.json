@@ -1,0 +1,9 @@
+{
+  "version": "Versiune",
+  "versions": "Versiuni",
+  "version_date": "Data lansării",
+  "version_tag": "Etichetă",
+  "version_latest": "Cea mai recentă",
+  "version_current": "Curentă",
+  "versions_load_fail": "Nu s-au putut obține informațiile despre cea mai recentă versiune a aplicației"
+}

@@ -17,7 +17,6 @@ export * from './AdministrationItem/orderAdministrationItems.js';
 export * from './AdministrationScreen/AdministrationScreenService.js';
 export * from './AdministrationScreen/ConfigurationWizard/ConfigurationWizardService.js';
 export * from './DataContext/DATA_CONTEXT_ADMINISTRATION_ITEM_ROUTE.js';
-export * from './AdministrationLocaleService.js';
 export * from './PermissionsResource.js';
 export * from './ADMINISTRATION_SETTINGS_GROUP.js';
 export { AdministrationPageTitle } from './AdministrationPage/AdministrationPageTitleLazy.js';

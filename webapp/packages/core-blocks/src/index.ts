@@ -242,7 +242,6 @@ export * from './useActivationDelay.js';
 export * from './useAdministrationSettings.js';
 export * from './useInterval.js';
 export * from './useSuspense.js';
-export * from './BlocksLocaleService.js';
 export * from './Snackbars/NotificationMark.js';
 export * from './Snackbars/SnackbarMarkups/SnackbarWrapper.js';
 export * from './Snackbars/SnackbarMarkups/SnackbarStatus.js';

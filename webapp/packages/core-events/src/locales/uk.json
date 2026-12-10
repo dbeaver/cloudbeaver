@@ -1,0 +1,5 @@
+{
+  "core_events_notifications_settings_group": "Сповіщення",
+  "core_events_notifications_settings_pool_size": "Максимальна кількість сповіщень",
+  "core_events_notifications_settings_pool_size_description": "Після перевищення цієї кількості найстаріші сповіщення буде видалено"
+}

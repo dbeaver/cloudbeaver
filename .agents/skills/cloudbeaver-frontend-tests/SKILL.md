@@ -33,8 +33,8 @@ Assess the target and existing environment first, implement eligible tests, and 
 
    - Add `"test": "dbeaver-test"` when absent.
    - Add only test tools and libraries actually required by scripts or test imports. The normal baseline is `@dbeaver/cli`, `@dbeaver/react-tests`, `typescript`, and `vitest`; application helpers require `@cloudbeaver/tests-runner`.
-   - Add workspace dependencies with Yarn from `webapp/`, preserving the dependency section and range convention used by the peer.
-   - Run a non-immutable Yarn install so the configured TypeScript project linker synchronizes project references. Inspect the resulting `tsconfig.json`; edit references manually only when the linker cannot produce the required reference.
+   - Add workspace dependencies with pnpm from `webapp/`, preserving the dependency section and range convention used by the peer.
+   - Update the consuming package's TypeScript project references in `tsconfig.json` when adding workspace dependencies with a TypeScript build.
    - Ensure `src/**/*.test.ts` and `src/**/*.test.tsx` are covered by the package's existing `include` rules and compile from `src` to `lib`. Do not add a package-local Vitest config when the root config already supplies the environment.
 
 5. Implement colocated `*.test.ts` or `*.test.tsx` tests. Use `.js` suffixes for relative imports. Keep fixtures local unless they are reusable package-level mocks; put reusable mocks under `__custom_mocks__` and declare every imported package in the correct dependency section.
@@ -48,21 +48,21 @@ Assess the target and existing environment first, implement eligible tests, and 
 7. Build before testing. The shared Vitest configuration discovers compiled `lib/**/*.test.js`, so a source test that has not compiled is not runnable.
 
    ```sh
-   yarn workspace <package-name> build
-   yarn workspace <package-name> test
-   yarn workspace <package-name> lint
-   yarn workspace <package-name> validate-dependencies
+   pnpm --filter <package-name> build
+   pnpm --filter <package-name> test
+   pnpm --filter <package-name> lint
+   pnpm --filter <package-name> validate-dependencies
    ```
 
 8. Diagnose failures at the owning layer:
 
    - A missing test file usually means compilation did not emit it or the command ran from the wrong workspace.
-   - A PnP resolution error means the importing package lacks a declared dependency.
+   - If an import cannot be resolved, verify that the importing package declares the dependency and that the correct workspace was installed.
    - A TypeScript project error means a workspace dependency/reference is missing or stale.
    - A missing service means its current module was not registered or an application dependency was omitted.
    - Unexpected console output must be asserted or fixed, not globally suppressed.
 
-9. Confirm the test would fail for the behavior it protects, then restore the implementation and rerun the focused checks. Run root `yarn test` and `yarn validate-dependencies` only for shared test-infrastructure or cross-package changes. Leave generated `lib`, coverage, install, and test-result artifacts uncommitted.
+9. Confirm the test would fail for the behavior it protects, then restore the implementation and rerun the focused checks. Run root `pnpm test` and `pnpm validate-dependencies` only for shared test-infrastructure or cross-package changes. Leave generated `lib`, coverage, install, and test-result artifacts uncommitted.
 
    Because isolation is disabled, also run the complete affected package suite rather than only the new file. When shared modules, registries, mocks, or test helpers changed, run the broader workspace suite to expose order-dependent state leakage. A test must pass both alone and with its neighboring suite.
 
