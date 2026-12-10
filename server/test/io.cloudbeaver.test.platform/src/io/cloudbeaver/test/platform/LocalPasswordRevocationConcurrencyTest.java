@@ -21,14 +21,18 @@ import io.cloudbeaver.app.CEAppStarter;
 import io.cloudbeaver.auth.provider.local.LocalAuthProvider;
 import io.cloudbeaver.model.app.ServletAuthApplication;
 import io.cloudbeaver.model.session.WebSession;
+import io.cloudbeaver.model.session.WebSessionAuthProcessor;
+import io.cloudbeaver.model.session.WebUserContext;
 import io.cloudbeaver.service.security.CBEmbeddedSecurityController;
 import io.cloudbeaver.service.security.EmbeddedSecurityControllerFactory;
+import io.cloudbeaver.test.WebGQLClient;
 import org.jkiss.code.NotNull;
 import org.jkiss.dbeaver.DBException;
 import org.jkiss.dbeaver.model.auth.SMAuthInfo;
 import org.jkiss.dbeaver.model.auth.SMCredentials;
 import org.jkiss.dbeaver.model.auth.SMCredentialsProvider;
 import org.jkiss.dbeaver.model.security.SMAdminController;
+import org.jkiss.dbeaver.model.security.SMController;
 import org.jkiss.dbeaver.model.websocket.event.WSEventController;
 import org.jkiss.dbeaver.model.websocket.event.WSUserCloseSessionsEvent;
 import org.jkiss.utils.SecurityUtils;
@@ -50,6 +54,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Exercises actual credential/token SQL using separate connections, with latches at the authentication lock boundary.
@@ -190,6 +195,101 @@ public class LocalPasswordRevocationConcurrencyTest extends CloudbeaverMockTest 
         assertRejected(pending);
     }
 
+    @Test
+    public void loginCannotActivateAfterItsCloseEventAlreadyRan() throws Exception {
+        var manager = CEAppStarter.getTestApp().getSessionManager();
+        WebGQLClient client = CEAppStarter.createClient();
+        client.sendQuery("mutation { result: openSession { valid } }", null);
+        WebSession pendingSession = (WebSession) manager.getSession(client.getSessionIdCookie());
+        Assertions.assertNotNull(pendingSession);
+        try {
+            SMAuthInfo pendingLogin = login(controller(() -> null), pendingSession.getSessionId());
+            Assertions.assertNotEquals(pendingLogin.getAuthPermissions().getSessionId(), pendingSession.getUserContext().getSmSessionId());
+            // Run the real session manager's close-event path before authorization installs the new SM session ID.
+            Mockito.doAnswer(invocation -> {
+                if (invocation.getArgument(0) instanceof WSUserCloseSessionsEvent close) {
+                    manager.closeSessions(close.getSessionIds());
+                }
+                return null;
+            }).when(events).addEvent(Mockito.any());
+            changeCredentials(controller(() -> currentCredentials));
+            verifyCloseEvent(pendingLogin.getAuthPermissions().getSessionId());
+            Assertions.assertSame(pendingSession, manager.getSession(client.getSessionIdCookie()));
+
+            Assertions.assertThrows(DBException.class, () ->
+                new WebSessionAuthProcessor(pendingSession, pendingLogin, false).authenticateSession()
+            );
+            Assertions.assertNull(pendingSession.getUser());
+            Assertions.assertFalse(pendingSession.getUserContext().isNonAnonymousUserAuthorizedInSM());
+            Assertions.assertThrows(DBException.class, () -> client.sendQuery(
+                "mutation { result: authSetUserConfiguration(configuration: {}) }", null
+            ));
+        } finally {
+            manager.closeSession(pendingSession.getSessionId());
+        }
+    }
+
+    @Test
+    public void closeEventWaitsForActivationAndSeesTheInstalledSessionId() throws Exception {
+        var testApp = CEAppStarter.getTestApp();
+        var manager = testApp.getSessionManager();
+        WebGQLClient client = CEAppStarter.createClient();
+        client.sendQuery("mutation { result: openSession { valid } }", null);
+        WebSession workspaceSession = (WebSession) manager.getSession(client.getSessionIdCookie());
+        Assertions.assertNotNull(workspaceSession);
+        CountDownLatch verified = new CountDownLatch(1);
+        CountDownLatch resumeActivation = new CountDownLatch(1);
+        CountDownLatch closeStarted = new CountDownLatch(1);
+        AtomicBoolean matched = new AtomicBoolean();
+        Mockito.doAnswer(invocation -> {
+            SMController candidate = Mockito.spy(testApp.createSecurityController(invocation.getArgument(0)));
+            Mockito.doAnswer(check -> {
+                var permissions = check.callRealMethod();
+                verified.countDown();
+                Assertions.assertTrue(resumeActivation.await(TIMEOUT_SECONDS, TimeUnit.SECONDS));
+                return permissions;
+            }).when(candidate).getTokenPermissions();
+            return candidate;
+        }).when(application).createSecurityController(Mockito.any());
+        WebUserContext context = new WebUserContext(application, workspaceSession.getWorkspace());
+        try {
+            SMAuthInfo pendingLogin = login(controller(() -> null));
+            Future<?> activation = executor.submit(() -> context.refresh(pendingLogin));
+            Assertions.assertTrue(verified.await(TIMEOUT_SECONDS, TimeUnit.SECONDS));
+            changeCredentials(controller(() -> currentCredentials));
+            String revokedId = pendingLogin.getAuthPermissions().getSessionId();
+            verifyCloseEvent(revokedId);
+            Future<?> close = executor.submit(() -> {
+                closeStarted.countDown();
+                // This is the same synchronized ID matching used by CBSessionManager.closeSessions().
+                if (revokedId.equals(context.getSmSessionId())) {
+                    matched.set(true);
+                    context.reset();
+                }
+                return null;
+            });
+            Assertions.assertTrue(closeStarted.await(TIMEOUT_SECONDS, TimeUnit.SECONDS));
+            try {
+                assertBlocked(close);
+            } finally {
+                resumeActivation.countDown();
+            }
+            try {
+                activation.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            } catch (ExecutionException e) {
+                // Revocation may also make later initialization fail; either outcome must remain fail-closed.
+                Assertions.assertInstanceOf(DBException.class, e.getCause());
+            }
+            close.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            Assertions.assertTrue(matched.get());
+            Assertions.assertNull(context.getActiveUserCredentials());
+            Assertions.assertFalse(context.isNonAnonymousUserAuthorizedInSM());
+        } finally {
+            resumeActivation.countDown();
+            manager.closeSession(workspaceSession.getSessionId());
+        }
+    }
+
     private void changeCredentials(@NotNull CBEmbeddedSecurityController<?> controller) throws DBException {
         controller.setCurrentUserCredentialsAndInvalidateOtherSessions(
             LocalAuthProvider.PROVIDER_ID, Map.of(LocalAuthProvider.CRED_PASSWORD, replacementSecret), expectedHash
@@ -198,8 +298,13 @@ public class LocalPasswordRevocationConcurrencyTest extends CloudbeaverMockTest 
 
     @NotNull
     private SMAuthInfo login(@NotNull CBEmbeddedSecurityController<?> controller) throws DBException {
+        return login(controller, UUID.randomUUID().toString());
+    }
+
+    @NotNull
+    private SMAuthInfo login(@NotNull CBEmbeddedSecurityController<?> controller, @NotNull String appSessionId) throws DBException {
         return controller.authenticate(
-            UUID.randomUUID().toString(), null, Map.of(), WebSession.CB_SESSION_TYPE,
+            appSessionId, null, Map.of(), WebSession.CB_SESSION_TYPE,
             LocalAuthProvider.PROVIDER_ID, null,
             Map.of(LocalAuthProvider.CRED_USER, userId, LocalAuthProvider.CRED_PASSWORD, initialSecret), false
         );
