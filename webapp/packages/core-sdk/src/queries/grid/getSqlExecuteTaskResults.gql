@@ -12,6 +12,7 @@ mutation getSqlExecuteTaskResults($taskId: ID!) {
       dataFormat
       resultSet {
         id
+        metaData
         readOnly
         columns {
           dataKind
