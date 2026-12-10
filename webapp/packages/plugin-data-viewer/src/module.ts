@@ -53,7 +53,6 @@ import { ResultSetDataContentAction } from './DatabaseDataModel/Actions/ResultSe
 import { ResultSetReferencesAction } from './DatabaseDataModel/Actions/ResultSet/ResultSetReferencesAction.js';
 import { IDatabaseDataCacheAction } from './DatabaseDataModel/Actions/IDatabaseDataCacheAction.js';
 import { ResultSetCacheAction } from './DatabaseDataModel/Actions/ResultSet/ResultSetCacheAction.js';
-import { IDatabaseDataResult } from './DatabaseDataModel/IDatabaseDataResult.js';
 import { IDatabaseDataConstraintAction } from './DatabaseDataModel/Actions/IDatabaseDataConstraintAction.js';
 import { DatabaseDataConstraintAction } from './DatabaseDataModel/Actions/DatabaseDataConstraintAction.js';
 
@@ -93,12 +92,9 @@ const moduleLayer: AnyLayer = Layer.wire(
   Layer.scopedService(GridHistoryAction),
 
   Layer.scopedService(ResultSetDataAction),
-  Layer.scopedService(ResultSetEditAction, [IDatabaseDataSource, IDatabaseDataResult, ResultSetDataAction, GridHistoryAction] as const),
-  Layer.scopedService(ResultSetViewAction, [IDatabaseDataSource, IDatabaseDataResult, ResultSetDataAction, ResultSetEditAction] as const),
-  Layer.scopedService(
-    ResultSetSelectAction,
-    [IDatabaseDataSource, IDatabaseDataResult, ResultSetDataAction, ResultSetViewAction, ResultSetEditAction] as const,
-  ),
+  Layer.scopedService(ResultSetEditAction),
+  Layer.scopedService(ResultSetViewAction),
+  Layer.scopedService(ResultSetSelectAction),
   Layer.scopedService(ResultSetFormatAction),
   Layer.scopedService(ResultSetCacheAction),
   Layer.scopedService(DatabaseDataConstraintAction),

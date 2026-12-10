@@ -6,16 +6,17 @@
  * you may not use this file except in compliance with the License.
  */
 import type { ResultDataFormat } from '@cloudbeaver/core-sdk';
+import { inject } from '@cloudbeaver/core-di';
 import {
   DatabaseDataAction,
   GridDataKeysUtils,
   GridViewAction,
   IDatabaseDataFormatAction,
   IDatabaseDataMetadataAction,
-  IDatabaseDataResult,
-  IDatabaseDataSource,
+  type IDatabaseDataResult,
   IDatabaseDataViewAction,
   type IGridDataKey,
+  injectDataActionContext,
 } from '@cloudbeaver/plugin-data-viewer';
 import type { IFormatRuleState } from './formatting/IFormatRuleState.js';
 import { makeObservable, observable } from 'mobx';
@@ -39,38 +40,21 @@ export class GridConditionalFormattingAction<
   TCell = unknown,
   TResult extends IDatabaseDataResult = IDatabaseDataResult,
 > extends DatabaseDataAction<any, TResult> {
-  static readonly inject = [
-    IDatabaseDataSource,
-    IDatabaseDataResult,
-    IDatabaseDataViewAction,
-    IDatabaseDataFormatAction,
-    IDatabaseDataMetadataAction,
-    ThemeService,
-  ] as const;
-
   static dataFormat: ResultDataFormat[] | null = null;
 
   get rules(): IFormatRuleState[] {
     return this.metadata.get('conditional-formatting-rules', () => observable([]));
   }
 
-  protected readonly view: GridViewAction<TColumn, TRow, TKey, TCell, TResult>;
-  protected readonly format: IDatabaseDataFormatAction<TKey, TResult>;
+  protected readonly view = inject(IDatabaseDataViewAction) as unknown as GridViewAction<TColumn, TRow, TKey, TCell, TResult>;
+  protected readonly format = inject(IDatabaseDataFormatAction) as unknown as IDatabaseDataFormatAction<TKey, TResult>;
 
-  private readonly sortedValueCache: Map<string, number[]>;
+  private readonly metadata = inject(IDatabaseDataMetadataAction);
+  private readonly themeService = inject(ThemeService);
+  private readonly sortedValueCache: Map<string, number[]> = new Map();
 
-  constructor(
-    source: IDatabaseDataSource<any, TResult>,
-    result: TResult,
-    view: IDatabaseDataViewAction,
-    format: IDatabaseDataFormatAction<TKey, TResult>,
-    private readonly metadata: IDatabaseDataMetadataAction,
-    private readonly themeService: ThemeService,
-  ) {
-    super(source, result);
-    this.view = view as unknown as GridViewAction<TColumn, TRow, TKey, TCell, TResult>;
-    this.format = format;
-    this.sortedValueCache = new Map();
+  constructor() {
+    super(...injectDataActionContext<any, TResult>());
 
     makeObservable<this, 'sortedValueCache'>(this, {
       sortedValueCache: observable.shallow,

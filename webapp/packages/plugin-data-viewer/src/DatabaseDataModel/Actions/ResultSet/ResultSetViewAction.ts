@@ -9,27 +9,13 @@
 import { type DataTypeLogicalOperation, ResultDataFormat, type SqlResultColumn, type SqlResultRowMetaData } from '@cloudbeaver/core-sdk';
 import { type IResultSetComplexValue, isResultSetContentValue } from '@dbeaver/result-set-api';
 
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import type { IDatabaseResultSet } from '../../IDatabaseResultSet.js';
-import { ResultSetDataAction } from './ResultSetDataAction.js';
-import { ResultSetEditAction } from './ResultSetEditAction.js';
 import type { IResultSetValue } from './ResultSetFormatAction.js';
 import { GridViewAction } from '../Grid/GridViewAction.js';
-import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 import type { IGridColumnKey, IGridDataKey } from '../Grid/IGridDataKey.js';
-import type { IDatabaseDataEditAction } from '../IDatabaseDataEditAction.js';
 
 export class ResultSetViewAction extends GridViewAction<SqlResultColumn, SqlResultRowMetaData, IGridDataKey, IResultSetValue, IDatabaseResultSet> {
   static override dataFormat = [ResultDataFormat.Resultset];
-
-  constructor(source: IDatabaseDataSource, result: IDatabaseDataResult, data: ResultSetDataAction, editor: ResultSetEditAction) {
-    super(
-      source as unknown as IDatabaseDataSource<unknown, IDatabaseResultSet>,
-      result as IDatabaseResultSet,
-      data,
-      editor as unknown as IDatabaseDataEditAction,
-    );
-  }
 
   getContent(cell: IGridDataKey): IResultSetComplexValue | null {
     const holder = this.getCellHolder(cell);

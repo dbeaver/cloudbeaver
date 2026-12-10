@@ -7,10 +7,10 @@
  */
 import { action, computed, makeObservable } from 'mobx';
 
+import { inject } from '@cloudbeaver/core-di';
 import { isArraysEqual } from '@cloudbeaver/core-utils';
 import { isDefined } from '@dbeaver/js-helpers';
-import { DatabaseDataAction } from '../../DatabaseDataAction.js';
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
+import { DatabaseDataAction, injectDataActionContext } from '../../DatabaseDataAction.js';
 import type { IGridColumnKey, IGridDataKey, IGridRowKey } from './IGridDataKey.js';
 import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 import { compareGridRowKeys } from './compareGridRowKeys.js';
@@ -61,13 +61,6 @@ export class GridViewAction<
   extends DatabaseDataAction<any, TResult>
   implements IDatabaseDataViewAction<TKey, TCell, TResult>
 {
-  static readonly inject = [
-    IDatabaseDataSource,
-    IDatabaseDataResult,
-    IDatabaseDataResultAction,
-    IDatabaseDataEditAction,
-  ] as const;
-
   static dataFormat: ResultDataFormat[] | null = null;
 
   get rowKeys(): IGridRowKey[] {
@@ -126,18 +119,17 @@ export class GridViewAction<
     return pinned;
   }
 
-  protected readonly data: GridDataResultAction<TColumn, TRow, TKey, TCell, TResult>;
-  protected readonly editor?: GridEditAction<TColumn, TRow, TKey, TCell, TResult>;
+  protected readonly data = inject(IDatabaseDataResultAction) as unknown as GridDataResultAction<TColumn, TRow, TKey, TCell, TResult>;
+  protected readonly editor?: GridEditAction<TColumn, TRow, TKey, TCell, TResult> = inject(IDatabaseDataEditAction) as unknown as GridEditAction<
+    TColumn,
+    TRow,
+    TKey,
+    TCell,
+    TResult
+  >;
 
-  constructor(
-    source: IDatabaseDataSource<any, TResult>,
-    result: TResult,
-    data: IDatabaseDataResultAction<TKey, TResult>,
-    editor?: IDatabaseDataEditAction,
-  ) {
-    super(source, result);
-    this.data = data as GridDataResultAction<TColumn, TRow, TKey, TCell, TResult>;
-    this.editor = editor as GridEditAction<TColumn, TRow, TKey, TCell, TResult> | undefined;
+  constructor() {
+    super(...injectDataActionContext<any, TResult>());
 
     makeObservable(this, {
       columnsOrder: computed,

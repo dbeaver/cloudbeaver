@@ -16,7 +16,6 @@ import {
 import { isNull } from '@cloudbeaver/core-utils';
 import { isResultSetContentValue, isResultSetComplexValue } from '@dbeaver/result-set-api';
 
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import type { IDatabaseResultSet } from '../../IDatabaseResultSet.js';
 import { DatabaseEditChangeType } from '../IDatabaseDataEditAction.js';
 import { createResultSetContentValue } from './createResultSetContentValue.js';
@@ -27,8 +26,6 @@ import { isResultSetFileValue } from './isResultSetFileValue.js';
 import { ResultSetDataAction } from './ResultSetDataAction.js';
 import type { IResultSetValue } from './ResultSetFormatAction.js';
 import { GridEditAction, type IGridEditActionData, type IGridUpdate } from '../Grid/GridEditAction.js';
-import { GridHistoryAction } from '../Grid/GridHistoryAction.js';
-import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 import type { IGridDataKey } from '../Grid/IGridDataKey.js';
 
 export type IResultSetEditActionData = IGridEditActionData<IGridDataKey, IResultSetValue>;
@@ -36,20 +33,13 @@ export type IResultSetEditActionData = IGridEditActionData<IGridDataKey, IResult
 export class ResultSetEditAction extends GridEditAction<SqlResultColumn, SqlResultRowMetaData, IGridDataKey, IResultSetValue, IDatabaseResultSet> {
   static override dataFormat = [ResultDataFormat.Resultset];
 
-  constructor(
-    source: IDatabaseDataSource,
-    result: IDatabaseDataResult,
-    protected override readonly data: ResultSetDataAction,
-    history: GridHistoryAction<any, IDatabaseDataResult>,
-  ) {
-    super(
-      source as unknown as IDatabaseDataSource<unknown, IDatabaseResultSet>,
-      result as IDatabaseResultSet,
-      data,
-      history as unknown as GridHistoryAction<any, IDatabaseResultSet>,
-    );
+  /** Narrowed only: `IDatabaseDataResultAction` resolves to `ResultSetDataAction` for result-set sources. */
+  declare protected readonly data: ResultSetDataAction;
 
-    if ((result as IDatabaseResultSet).data?.singleEntity) {
+  constructor() {
+    super();
+
+    if (this.result.data?.singleEntity) {
       this.features = ['add', 'delete', 'revert'];
     }
   }

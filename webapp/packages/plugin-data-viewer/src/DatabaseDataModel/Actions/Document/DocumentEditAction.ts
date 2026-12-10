@@ -9,31 +9,28 @@ import { makeObservable, observable } from 'mobx';
 
 import { ResultDataFormat, type SqlResultRow, type AsyncUpdateResultsDataBatchMutationVariables } from '@cloudbeaver/core-sdk';
 
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
+import { inject } from '@cloudbeaver/core-di';
+
+import { injectDataActionContext } from '../../DatabaseDataAction.js';
 import type { IDatabaseResultSet } from '../../IDatabaseResultSet.js';
 import { DatabaseEditAction } from '../DatabaseEditAction.js';
 import { DatabaseEditChangeType, type IDatabaseDataEditApplyActionData } from '../IDatabaseDataEditAction.js';
 import { DocumentDataAction } from './DocumentDataAction.js';
 import type { IDatabaseDataDocument } from './IDatabaseDataDocument.js';
 import type { IDocumentElementKey } from './IDocumentElementKey.js';
-import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 
 export class DocumentEditAction<
   TKey extends IDocumentElementKey = IDocumentElementKey,
   TValue extends IDatabaseDataDocument = IDatabaseDataDocument,
   TResult extends IDatabaseResultSet = IDatabaseResultSet,
 > extends DatabaseEditAction<TKey, TValue, IDatabaseDataEditApplyActionData, TResult> {
-  static readonly inject = [IDatabaseDataSource, IDatabaseDataResult, DocumentDataAction] as const;
-
   static override dataFormat = [ResultDataFormat.Document];
 
-  readonly editedElements: Map<number, TValue>;
-  private readonly data: DocumentDataAction<TKey, TValue, TResult>;
+  readonly editedElements: Map<number, TValue> = new Map();
+  private readonly data = inject(DocumentDataAction) as unknown as DocumentDataAction<TKey, TValue, TResult>;
 
-  constructor(source: IDatabaseDataSource, result: IDatabaseDataResult, data: DocumentDataAction<TKey, TValue, TResult>) {
-    super(source as unknown as IDatabaseDataSource<unknown, TResult>, result as TResult);
-    this.editedElements = new Map();
-    this.data = data;
+  constructor() {
+    super(...injectDataActionContext<unknown, TResult>());
 
     makeObservable(this, {
       editedElements: observable,

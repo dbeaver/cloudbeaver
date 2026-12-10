@@ -9,9 +9,8 @@ import { observable } from 'mobx';
 
 import type { ResultDataFormat } from '@cloudbeaver/core-sdk';
 
-import { DatabaseDataAction } from '../../DatabaseDataAction.js';
-import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
+import { DatabaseDataAction, injectDataActionContext } from '../../DatabaseDataAction.js';
+import type { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 
 export interface IDatabaseRefreshState {
   interval: number;
@@ -20,8 +19,6 @@ export interface IDatabaseRefreshState {
 }
 
 export class DatabaseRefreshAction<TResult extends IDatabaseDataResult> extends DatabaseDataAction<any, TResult> {
-  static readonly inject = [IDatabaseDataSource, IDatabaseDataResult] as const;
-
   static dataFormat: ResultDataFormat[] | null = null;
 
   get isAutoRefresh(): boolean {
@@ -42,8 +39,8 @@ export class DatabaseRefreshAction<TResult extends IDatabaseDataResult> extends 
 
   private state: IDatabaseRefreshState;
   private timer: ReturnType<typeof setInterval> | null;
-  constructor(source: IDatabaseDataSource<any, TResult>, result: TResult) {
-    super(source, result);
+  constructor() {
+    super(...injectDataActionContext<any, TResult>());
     this.state = observable({ interval: 0, paused: false, stopOnError: true });
     this.timer = null;
   }

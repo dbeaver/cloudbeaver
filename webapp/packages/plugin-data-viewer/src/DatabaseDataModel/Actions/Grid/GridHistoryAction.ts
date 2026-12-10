@@ -11,9 +11,8 @@ import { type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 import { isNumber } from '@cloudbeaver/core-utils';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
-import { DatabaseDataAction } from '../../DatabaseDataAction.js';
-import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
+import { DatabaseDataAction, injectDataActionContext } from '../../DatabaseDataAction.js';
+import type { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 
 export interface IHistoryEntry<TData = unknown> {
   timestamp: number;
@@ -28,8 +27,6 @@ export type CompressedEntryFactory<TData> = (entries: IHistoryEntry<TData>[]) =>
 const MAX_HISTORY_SIZE = 50;
 
 export class GridHistoryAction<TData = unknown, TResult extends IDatabaseDataResult = IDatabaseDataResult> extends DatabaseDataAction<any, TResult> {
-  static readonly inject = [IDatabaseDataSource, IDatabaseDataResult] as const;
-
   readonly onAdd: ISyncExecutor<IHistoryEntry<TData>>;
   readonly onUndo: ISyncExecutor<IHistoryEntry<TData>>;
   readonly onRedo: ISyncExecutor<IHistoryEntry<TData>>;
@@ -37,8 +34,8 @@ export class GridHistoryAction<TData = unknown, TResult extends IDatabaseDataRes
   private readonly history: IHistoryEntry<TData>[];
   private currentIndex: number;
 
-  constructor(source: IDatabaseDataSource<any, TResult>, result: TResult) {
-    super(source, result);
+  constructor() {
+    super(...injectDataActionContext<any, TResult>());
     this.onAdd = new SyncExecutor();
     this.onUndo = new SyncExecutor();
     this.onRedo = new SyncExecutor();

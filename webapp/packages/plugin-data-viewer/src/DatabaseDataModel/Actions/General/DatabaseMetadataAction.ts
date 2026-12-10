@@ -8,22 +8,19 @@
 import type { ResultDataFormat } from '@cloudbeaver/core-sdk';
 import { MetadataMap } from '@cloudbeaver/core-utils';
 
-import { DatabaseDataAction } from '../../DatabaseDataAction.js';
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
+import { DatabaseDataAction, injectDataActionContext } from '../../DatabaseDataAction.js';
 import type { IDatabaseDataMetadataAction } from '../IDatabaseDataMetadataAction.js';
-import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
+import type { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 
 export class DatabaseMetadataAction<TKey, TResult extends IDatabaseDataResult>
   extends DatabaseDataAction<any, TResult>
   implements IDatabaseDataMetadataAction<TKey, TResult>
 {
-  static readonly inject = [IDatabaseDataSource, IDatabaseDataResult] as const;
-
   static dataFormat: ResultDataFormat[] | null = null;
   readonly metadata: MetadataMap<string, any>;
 
-  constructor(source: IDatabaseDataSource<any, TResult>, result: TResult) {
-    super(source, result);
+  constructor() {
+    super(...injectDataActionContext<any, TResult>());
     this.metadata = new MetadataMap();
   }
 

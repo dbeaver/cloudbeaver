@@ -9,20 +9,17 @@ import { computed, makeObservable } from 'mobx';
 
 import { ResultDataFormat } from '@cloudbeaver/core-sdk';
 
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
+import { injectDataActionContext } from '../../DatabaseDataAction.js';
 import type { IDatabaseResultSet } from '../../IDatabaseResultSet.js';
 import { DatabaseDataResultAction } from '../DatabaseDataResultAction.js';
 import type { IDatabaseDataDocument } from './IDatabaseDataDocument.js';
 import type { IDocumentElementKey } from './IDocumentElementKey.js';
-import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 
 export class DocumentDataAction<
   TKey extends IDocumentElementKey = IDocumentElementKey,
   TValue extends IDatabaseDataDocument = IDatabaseDataDocument,
   TResult extends IDatabaseResultSet = IDatabaseResultSet,
 > extends DatabaseDataResultAction<TKey, TResult> {
-  static readonly inject = [IDatabaseDataSource, IDatabaseDataResult] as const;
-
   static override dataFormat = [ResultDataFormat.Document];
 
   get documents(): TValue[] {
@@ -33,8 +30,8 @@ export class DocumentDataAction<
     return this.result.data?.rowsWithMetaData?.length || 0;
   }
 
-  constructor(source: IDatabaseDataSource, result: IDatabaseDataResult) {
-    super(source as unknown as IDatabaseDataSource<unknown, TResult>, result as TResult);
+  constructor() {
+    super(...injectDataActionContext<unknown, TResult>());
 
     makeObservable(this, {
       documents: computed,

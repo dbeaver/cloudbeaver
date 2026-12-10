@@ -7,8 +7,8 @@
  */
 import { action, makeObservable, observable } from 'mobx';
 
-
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
+import { inject } from '@cloudbeaver/core-di';
+import { injectDataActionContext } from '../../DatabaseDataAction.js';
 import { DatabaseEditAction } from '../DatabaseEditAction.js';
 import {
   DatabaseEditChangeType,
@@ -54,27 +54,14 @@ export class GridEditAction<
   TCell = unknown,
   TResult extends IDatabaseDataResult = IDatabaseDataResult,
 > extends DatabaseEditAction<TKey, TCell, IGridEditApplyActionData, TResult> {
-  static readonly inject = [
-    IDatabaseDataSource,
-    IDatabaseDataResult,
-    IDatabaseDataResultAction,
-    GridHistoryAction,
-  ] as const;
+  protected readonly editorData: Map<string, IGridUpdate<TCell>> = new Map();
+  protected readonly data = inject(IDatabaseDataResultAction) as unknown as GridDataResultAction<TColumn, TRow, TKey, TCell, TResult>;
+  protected readonly historyManager = new GridEditHistoryManager<TKey, TCell>(
+    inject(GridHistoryAction) as unknown as GridHistoryAction<IGridHistoryData<TKey, TCell>, TResult>,
+  );
 
-  protected readonly editorData: Map<string, IGridUpdate<TCell>>;
-  protected readonly data: GridDataResultAction<TColumn, TRow, TKey, TCell, TResult>;
-  protected readonly historyManager: GridEditHistoryManager<TKey, TCell>;
-
-  constructor(
-    source: IDatabaseDataSource<any, TResult>,
-    result: TResult,
-    data: IDatabaseDataResultAction<TKey, TResult>,
-    history: GridHistoryAction<any, TResult>,
-  ) {
-    super(source, result);
-    this.editorData = new Map();
-    this.data = data as GridDataResultAction<TColumn, TRow, TKey, TCell, TResult>;
-    this.historyManager = new GridEditHistoryManager<TKey, TCell>(history as GridHistoryAction<IGridHistoryData<TKey, TCell>, TResult>);
+  constructor() {
+    super(...injectDataActionContext<any, TResult>());
 
     makeObservable<this, 'editorData' | '_setRows' | '_addRows' | '_deleteRows' | '_revertChanges' | '_setCells'>(this, {
       editorData: observable,

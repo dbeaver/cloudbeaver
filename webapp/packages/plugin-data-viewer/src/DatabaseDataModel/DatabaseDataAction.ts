@@ -8,9 +8,17 @@
 import { makeObservable, observable } from 'mobx';
 
 import type { IDatabaseDataAction, IDatabaseDataActionClass } from './IDatabaseDataAction.js';
-import type { IDatabaseDataResult } from './IDatabaseDataResult.js';
-import type { IDatabaseDataSource } from './IDatabaseDataSource.js';
-import { Disposable } from '@cloudbeaver/core-di';
+import { IDatabaseDataResult } from './IDatabaseDataResult.js';
+import { IDatabaseDataSource } from './IDatabaseDataSource.js';
+import { Disposable, inject } from '@cloudbeaver/core-di';
+
+/**
+ * Resolves the `(source, result)` pair of the current result scope.
+ * Use inside a data action constructor: `super(...injectDataActionContext<TOptions, TResult>())`.
+ */
+export function injectDataActionContext<TOptions, TResult extends IDatabaseDataResult>(): [IDatabaseDataSource<TOptions, TResult>, TResult] {
+  return [inject(IDatabaseDataSource) as unknown as IDatabaseDataSource<TOptions, TResult>, inject(IDatabaseDataResult) as TResult];
+}
 
 export abstract class DatabaseDataAction<TOptions, TResult extends IDatabaseDataResult>
   extends Disposable

@@ -13,21 +13,18 @@ import type { IDatabaseDataAction, IDatabaseDataActionClass } from './IDatabaseD
 import type { IDatabaseDataActions } from './IDatabaseDataActions.js';
 import { IDatabaseDataResult } from './IDatabaseDataResult.js';
 import { IDatabaseDataSource } from './IDatabaseDataSource.js';
-import { Container, Disposable, formatServiceId, Layer, type ServiceId } from '@cloudbeaver/core-di';
+import { Container, Disposable, formatServiceId, inject, Layer, type ServiceId } from '@cloudbeaver/core-di';
 
 export class DatabaseDataActions<TOptions, TResult extends IDatabaseDataResult>
   extends Disposable
   implements IDatabaseDataActions<TOptions, TResult>
 {
-  static readonly inject = [IDatabaseDataSource, Container] as const;
-
   readonly registeredActions: Map<ServiceId<unknown>, ServiceId<unknown>[]>;
   private resultScopes: Map<string, Container<any>>;
+  private readonly source = inject(IDatabaseDataSource) as unknown as IDatabaseDataSource<TOptions, TResult>;
+  private readonly serviceProvider: Container<any> = inject(Container);
 
-  constructor(
-    private readonly source: IDatabaseDataSource<TOptions, TResult>,
-    private readonly serviceProvider: Container<any>,
-  ) {
+  constructor() {
     super();
     this.registeredActions = new Map();
     this.resultScopes = new Map();
