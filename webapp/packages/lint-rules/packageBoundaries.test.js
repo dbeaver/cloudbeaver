@@ -8,8 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { RuleTester } from 'eslint';
-import parser from '@typescript-eslint/parser';
+import { RuleTester } from 'oxlint/plugins-dev';
 
 import plugin from './plugin.js';
 import rule from './packageBoundaries.js';
@@ -17,7 +16,7 @@ import rule from './packageBoundaries.js';
 RuleTester.describe = describe;
 RuleTester.it = it;
 
-const ruleTester = new RuleTester({ languageOptions: { parser } });
+const ruleTester = new RuleTester({ languageOptions: { parserOptions: { lang: 'ts' } } });
 const coreFilename = '/workspace/webapp/packages/core-example/src/index.ts';
 const pluginFilename = '/workspace/webapp/packages/plugin-example/src/index.ts';
 const administrationFilename = '/workspace/webapp/packages/plugin-example-administration/src/index.ts';
