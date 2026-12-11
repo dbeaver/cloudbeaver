@@ -212,7 +212,7 @@ export const CellRenderer = observer<Props>(function CellRenderer({ rowIdx, colI
   );
 
   const formatting = getComputed(
-    () => (cellContext.cell !== undefined ? tableDataContext.formatting.getFormatting(cellContext.cell) : null),
+    () => (cellContext.cell !== undefined ? (tableDataContext.formatting?.getFormatting(cellContext.cell) ?? null) : null),
     isObjectsEqual,
   );
 

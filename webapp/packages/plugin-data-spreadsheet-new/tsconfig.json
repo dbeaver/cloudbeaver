@@ -50,9 +50,6 @@
       "path": "../core-localization"
     },
     {
-      "path": "../core-navigation-tree"
-    },
-    {
       "path": "../core-sdk"
     },
     {
@@ -75,19 +72,8 @@
     },
     {
       "path": "../plugin-data-viewer-conditional-formatting"
-    },
-    {
-      "path": "../plugin-sql-generator"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["**/node_modules", "lib/**/*"]
 }

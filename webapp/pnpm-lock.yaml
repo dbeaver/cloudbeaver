@@ -4877,9 +4877,6 @@ importers:
       '@cloudbeaver/core-localization':
         specifier: workspace:*
         version: link:../core-localization
-      '@cloudbeaver/core-navigation-tree':
-        specifier: workspace:*
-        version: link:../core-navigation-tree
       '@cloudbeaver/core-sdk':
         specifier: workspace:*
         version: link:../core-sdk
@@ -4904,9 +4901,6 @@ importers:
       '@cloudbeaver/plugin-data-viewer-conditional-formatting':
         specifier: workspace:*
         version: link:../plugin-data-viewer-conditional-formatting
-      '@cloudbeaver/plugin-sql-generator':
-        specifier: workspace:*
-        version: link:../plugin-sql-generator
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
@@ -8667,6 +8661,9 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
+      '@cloudbeaver/core-localization':
+        specifier: workspace:*
+        version: link:../core-localization
       '@cloudbeaver/core-navigation-tree':
         specifier: workspace:*
         version: link:../core-navigation-tree
@@ -9369,6 +9366,188 @@ importers:
       terser:
         specifier: ^5
         version: 5.51.2
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
+  packages/product-dam-remote:
+    dependencies:
+      '@cloudbeaver/core-browser':
+        specifier: workspace:*
+        version: link:../core-browser
+      '@cloudbeaver/plugin-sso':
+        specifier: workspace:*
+        version: link:../plugin-sso
+      '@cloudbeaver/plugin-tailwindcss-theme':
+        specifier: workspace:*
+        version: link:../plugin-tailwindcss-theme
+      '@cloudbeaver/product-base':
+        specifier: workspace:*
+        version: link:../product-base
+      '@cloudbeaver/product-dam-remote-impl':
+        specifier: workspace:*
+        version: link:../product-dam-remote-impl
+      react:
+        specifier: ^19
+        version: 19.3.1
+      react-dom:
+        specifier: ^19
+        version: 19.3.1(react@19.3.1)
+      tslib:
+        specifier: ^2
+        version: 2.8.1
+      vite:
+        specifier: ^8
+        version: 8.4.0(@types/node@22.20.5)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass@1.105.2)(stylus@0.62.0(supports-color@10.2.2))(terser@5.51.2)(yaml@2.9.1)
+    devDependencies:
+      '@cloudbeaver/browserslist-config':
+        specifier: workspace:*
+        version: link:../browserslist-config
+      '@cloudbeaver/core-cli':
+        specifier: workspace:*
+        version: link:../core-cli
+      '@cloudbeaver/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@types/react':
+        specifier: ^19
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: ^19
+        version: 19.3.0(@types/react@19.3.0)
+      concurrently:
+        specifier: ^10
+        version: 10.0.6
+      rimraf:
+        specifier: ^6
+        version: 6.1.3
+      tailwindcss:
+        specifier: 4.3.5
+        version: 4.3.5
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
+  packages/product-dam-remote-impl:
+    dependencies:
+      '@cloudbeaver/core-administration':
+        specifier: workspace:*
+        version: link:../core-administration
+      '@cloudbeaver/core-app':
+        specifier: workspace:*
+        version: link:../core-app
+      '@cloudbeaver/core-authentication':
+        specifier: workspace:*
+        version: link:../core-authentication
+      '@cloudbeaver/core-blocks':
+        specifier: workspace:*
+        version: link:../core-blocks
+      '@cloudbeaver/core-bootstrap':
+        specifier: workspace:*
+        version: link:../core-bootstrap
+      '@cloudbeaver/core-browser':
+        specifier: workspace:*
+        version: link:../core-browser
+      '@cloudbeaver/core-client-activity':
+        specifier: workspace:*
+        version: link:../core-client-activity
+      '@cloudbeaver/core-connections':
+        specifier: workspace:*
+        version: link:../core-connections
+      '@cloudbeaver/core-dialogs':
+        specifier: workspace:*
+        version: link:../core-dialogs
+      '@cloudbeaver/core-events':
+        specifier: workspace:*
+        version: link:../core-events
+      '@cloudbeaver/core-localization':
+        specifier: workspace:*
+        version: link:../core-localization
+      '@cloudbeaver/core-navigation-tree':
+        specifier: workspace:*
+        version: link:../core-navigation-tree
+      '@cloudbeaver/core-product':
+        specifier: workspace:*
+        version: link:../core-product
+      '@cloudbeaver/core-projects':
+        specifier: workspace:*
+        version: link:../core-projects
+      '@cloudbeaver/core-root':
+        specifier: workspace:*
+        version: link:../core-root
+      '@cloudbeaver/core-routing':
+        specifier: workspace:*
+        version: link:../core-routing
+      '@cloudbeaver/core-sdk':
+        specifier: workspace:*
+        version: link:../core-sdk
+      '@cloudbeaver/core-session-actions':
+        specifier: workspace:*
+        version: link:../core-session-actions
+      '@cloudbeaver/core-settings':
+        specifier: workspace:*
+        version: link:../core-settings
+      '@cloudbeaver/core-storage':
+        specifier: workspace:*
+        version: link:../core-storage
+      '@cloudbeaver/core-theming':
+        specifier: workspace:*
+        version: link:../core-theming
+      '@cloudbeaver/core-ui':
+        specifier: workspace:*
+        version: link:../core-ui
+      '@cloudbeaver/core-version':
+        specifier: workspace:*
+        version: link:../core-version
+      '@cloudbeaver/core-view':
+        specifier: workspace:*
+        version: link:../core-view
+      '@cloudbeaver/plugin-authentication':
+        specifier: workspace:*
+        version: link:../plugin-authentication
+      '@cloudbeaver/plugin-connections':
+        specifier: workspace:*
+        version: link:../plugin-connections
+      '@cloudbeaver/plugin-data-grid':
+        specifier: workspace:*
+        version: link:../plugin-data-grid
+      '@cloudbeaver/plugin-navigation-tabs':
+        specifier: workspace:*
+        version: link:../plugin-navigation-tabs
+      '@cloudbeaver/plugin-navigation-tree':
+        specifier: workspace:*
+        version: link:../plugin-navigation-tree
+      '@cloudbeaver/plugin-network-handlers':
+        specifier: workspace:*
+        version: link:../plugin-network-handlers
+      '@cloudbeaver/plugin-object-viewer':
+        specifier: workspace:*
+        version: link:../plugin-object-viewer
+      '@cloudbeaver/plugin-projects':
+        specifier: workspace:*
+        version: link:../plugin-projects
+      '@cloudbeaver/plugin-root':
+        specifier: workspace:*
+        version: link:../plugin-root
+      '@cloudbeaver/plugin-settings-menu':
+        specifier: workspace:*
+        version: link:../plugin-settings-menu
+      '@cloudbeaver/plugin-theme':
+        specifier: workspace:*
+        version: link:../plugin-theme
+      '@cloudbeaver/plugin-top-app-bar':
+        specifier: workspace:*
+        version: link:../plugin-top-app-bar
+    devDependencies:
+      '@cloudbeaver/core-cli':
+        specifier: workspace:*
+        version: link:../core-cli
+      '@cloudbeaver/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      rimraf:
+        specifier: ^6
+        version: 6.1.3
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
