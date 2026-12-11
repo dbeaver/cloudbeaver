@@ -242,11 +242,8 @@ public class WebAuthProviderDescriptor extends AbstractDescriptor {
     }
 
     public boolean isFederated() {
-        try {
-            implType.checkObjectClass(SMAuthProviderFederated.class);
-            return true;
-        } catch (DBException e) {
-            return false;
-        }
+        // Federation is an optional capability, not a requirement for loading the provider class.
+        var providerClass = implType.getObjectClass(SMAuthProvider.class);
+        return providerClass != null && SMAuthProviderFederated.class.isAssignableFrom(providerClass);
     }
 }

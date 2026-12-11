@@ -15,11 +15,11 @@
     "./module": "./lib/module.js"
   },
   "scripts": {
-    "clean": "rimraf node_modules",
-    "build": "yarn run gql:gen && tsc -b",
-    "gql:gen": "yarn run clean && graphql-codegen",
-    "gql:gen:dev": "yarn run clean && graphql-codegen --watch",
-    "lint": "eslint ./src/ --ext .ts,.tsx",
+    "clean": "rimraf src/sdk.ts",
+    "build": "pnpm run gql:gen && tsc -b",
+    "gql:gen": "graphql-codegen",
+    "gql:gen:dev": "graphql-codegen --watch",
+    "lint": "oxlint ./src/",
     "test": "dbeaver-test",
     "validate-dependencies": "core-cli-validate-dependencies"
   },

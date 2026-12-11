@@ -1,0 +1,4 @@
+{
+  "plugin_resource_manager_administration_settings_enable": "{alias:plugin_resource_manager_title} 활성화",
+  "plugin_resource_manager_administration_settings_enable_description": "{alias:plugin_resource_manager_title} 기능 활성화"
+}

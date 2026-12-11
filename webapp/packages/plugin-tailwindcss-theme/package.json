@@ -19,13 +19,13 @@
   "scripts": {
     "build": "tsc -b",
     "clean": "rimraf --glob lib",
-    "lint": "eslint ./src/ --ext .ts,.tsx",
+    "lint": "oxlint ./src/",
     "test": "dbeaver-test",
     "validate-dependencies": "core-cli-validate-dependencies"
   },
   "dependencies": {
     "@cloudbeaver/core-di": "workspace:*",
-    "tailwindcss": "4.0.7"
+    "tailwindcss": "4.3.5"
   },
   "devDependencies": {
     "@cloudbeaver/core-cli": "workspace:*",

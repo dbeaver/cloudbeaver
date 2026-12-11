@@ -5,7 +5,7 @@ Bundle-Vendor: DBeaver Corp
 Bundle-SymbolicName: io.cloudbeaver.service.security;singleton:=true
 Bundle-Version: 1.0.115.qualifier
 Bundle-Release-Date: 20261221
-Bundle-RequiredExecutionEnvironment: JavaSE-21
+Bundle-RequiredExecutionEnvironment: JavaSE-25
 Bundle-ActivationPolicy: lazy
 Require-Bundle: org.jkiss.dbeaver.model.sql.jdbc;visibility:=reexport,
  org.jkiss.bundle.apache.dbcp;visibility:=reexport,

@@ -1,0 +1,6 @@
+{
+  "gis_presentation_title": "地図",
+  "gis_presentation_placeholder": "利用可能なデータがありません",
+  "gis_presentation_base_tile_street_name": "道路",
+  "gis_presentation_base_tile_topography_name": "地形"
+}

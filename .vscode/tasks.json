@@ -15,14 +15,15 @@
     {
       "label": "Run Tests CE",
       "type": "shell",
-      "command": "yarn",
+      "command": "pnpm",
       "group": "test",
-      "args": ["test"]
+      "args": ["test"],
+      "options": { "cwd": "${workspaceFolder}/webapp" }
     },
     {
       "label": "Run Tests Common Typescript",
       "type": "shell",
-      "command": "yarn",
+      "command": "pnpm",
       "group": "test",
       "args": ["test"],
       "options": {
@@ -32,7 +33,7 @@
     {
       "label": "Run Tests Common React",
       "type": "shell",
-      "command": "yarn",
+      "command": "pnpm",
       "group": "test",
       "args": ["test"],
       "options": {
@@ -44,7 +45,7 @@
       "group": "build",
       "isBackground": true,
       "type": "shell",
-      "command": "yarn",
+      "command": "pnpm",
       "args": ["dev"],
       "options": {
         "env": {
@@ -102,10 +103,11 @@
       }
     },
     {
-      "label": "Yarn Install",
+      "label": "Install Frontend Dependencies",
       "type": "shell",
-      "command": "yarn install",
+      "command": "pnpm install --frozen-lockfile",
       "args": [],
+      "options": { "cwd": "${workspaceFolder}/webapp" },
       "presentation": {
         "reveal": "silent",
         "close": true,
@@ -115,7 +117,7 @@
     {
       "label": "Clean CE",
       "type": "shell",
-      "command": "yarn clear",
+      "command": "pnpm clear",
       "options": {
         "cwd": "${workspaceFolder}/webapp"
       }
@@ -123,15 +125,15 @@
     {
       "label": "Add Custom Plugin",
       "type": "shell",
-      "command": "yarn run add-plugin",
+      "command": "pnpm run add-plugin",
       "options": {
-        "cwd": "${workspaceFolder}/webapp/packages"
+        "cwd": "${workspaceFolder}/webapp"
       }
     },
     {
       "label": "Run Ui Kit Preview",
       "type": "shell",
-      "command": "yarn",
+      "command": "pnpm",
       "options": {
         "cwd": "${workspaceFolder}/webapp/common-react/@dbeaver/ui-kit"
       },
@@ -140,7 +142,7 @@
     {
       "label": "Run Storybook",
       "type": "shell",
-      "command": "yarn",
+      "command": "pnpm",
       "options": {
         "cwd": "${workspaceFolder}/webapp/packages/storybook"
       },
