@@ -1,0 +1,6 @@
+{
+  "gis_presentation_title": "지도",
+  "gis_presentation_placeholder": "사용 가능한 데이터가 없습니다",
+  "gis_presentation_base_tile_street_name": "도로",
+  "gis_presentation_base_tile_topography_name": "지형"
+}

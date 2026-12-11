@@ -1,9 +1,10 @@
 @layer components {
   .dbv-kit-popover__content {
-    --dbv-kit-popover-border-width: 2px;
-    --dbv-kit-popover-border-color: var(--theme-input-border);
+    --dbv-kit-popover-border-color: color-mix(in srgb, var(--theme-on-surface) 9%, transparent);
+    --dbv-kit-popover-border-radius: 12px;
 
     --dbv-kit-popover-content-background: var(--theme-surface);
     --dbv-kit-popover-content-foreground: var(--theme-text-on-surface);
+    --dbv-kit-popover-content-shadow: 0 3px 10px oklch(22% 0.025 255 / 0.1);
   }
 }

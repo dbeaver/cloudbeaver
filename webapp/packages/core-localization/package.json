@@ -14,16 +14,20 @@
     ".": "./lib/index.js",
     "./module": "./lib/module.js"
   },
+  "imports": {
+    "#cloudbeaver-product-catalog": "./lib/productCatalog.js"
+  },
   "scripts": {
     "build": "tsc -b",
     "clean": "rimraf --glob lib",
-    "lint": "eslint ./src/ --ext .ts,.tsx",
+    "lint": "oxlint ./src/",
     "test": "dbeaver-test",
     "validate-dependencies": "core-cli-validate-dependencies"
   },
   "dependencies": {
     "@cloudbeaver/core-di": "workspace:*",
     "@cloudbeaver/core-executor": "workspace:*",
+    "@lingui/core": "^6",
     "mobx": "^6",
     "tslib": "^2"
   },

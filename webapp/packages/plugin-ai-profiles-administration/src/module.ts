@@ -12,7 +12,6 @@ import { AIEnginePropertiesResource } from './AIProfiles/AIEnginePropertiesResou
 import { AIProfileFormService } from './AIProfiles/AIProfileForm/AIProfileFormService.js';
 import { AIProfileFormTabBootstrap } from './AIProfiles/AIProfileForm/AIProfileFormTabBootstrap.js';
 import { AIProfilesAdministrationBootstrap } from './AIProfilesAdministrationBootstrap.js';
-import { LocaleService } from './LocaleService.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-ai-profiles-administration',
@@ -21,7 +20,6 @@ export default ModuleRegistry.add({
     serviceCollection
       .addSingleton(Bootstrap, proxy(AIProfilesAdministrationBootstrap))
       .addSingleton(Bootstrap, AIProfileFormTabBootstrap)
-      .addSingleton(Bootstrap, LocaleService)
       .addSingleton(Dependency, proxy(AIEnginePropertiesResource))
       .addSingleton(AIProfilesAdministrationBootstrap)
       .addSingleton(AIEnginePropertiesResource)

@@ -22,25 +22,35 @@ jobs:
         with:
           path: cloudbeaver
 
-      - run: corepack enable
       - uses: actions/setup-node@v4
         with:
           node-version: "24.22.1"
-          cache: "yarn"
-          cache-dependency-path: "./cloudbeaver/webapp/yarn.lock"
 
-      # - run: yarn install --immutable
-      #   working-directory: ./cloudbeaver/webapp/common-typescript
+      - name: Set up pnpm
+        id: pnpm
+        run: |
+          corepack enable pnpm
+          store_path="$(pnpm store path --silent)"
+          echo "store-path=$store_path" >> "$GITHUB_OUTPUT"
 
-      # - run: yarn install --immutable
-      #   working-directory: ./cloudbeaver/webapp/common-react
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm.outputs.store-path }}
+          key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cloudbeaver/webapp/pnpm-lock.yaml') }}
 
-      - run: |
-          yarn install --immutable
-          git fetch origin "${{ github.base_ref }}" --depth=1
-          FILES=$(git diff --name-only 'origin/${{ github.base_ref }}' ${{ github.sha }} -- . | sed 's|^webapp/||')
-          if [ -n "$FILES" ]; then
-            yarn lint --pass-on-no-patterns --no-error-on-unmatched-pattern $FILES
+      - shell: bash
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          pnpm install --frozen-lockfile
+          git fetch --depth=1 origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+          git diff --relative --name-only --diff-filter=ACMRT -z "origin/$BASE_REF" "$HEAD_SHA" -- packages/ > "$RUNNER_TEMP/lint-files"
+          mapfile -d '' -t files < "$RUNNER_TEMP/lint-files"
+          if (( ${#files[@]} )); then
+            # Run Oxlint directly to keep file paths out of pnpm's lifecycle environment.
+            pnpm exec oxlint --no-error-on-unmatched-pattern -- "${files[@]}"
           else
             echo "No files to lint"
           fi

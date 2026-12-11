@@ -1,0 +1,5 @@
+{
+  "core_ui_empty": "Puste",
+  "core_ui_form_save_error": "Wystąpił błąd podczas zapisywania formularza",
+  "core_ui_switch_tab_error": "Nie można zmienić karty podczas walidacji formularza"
+}

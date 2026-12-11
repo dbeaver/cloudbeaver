@@ -5,7 +5,7 @@ Bundle-SymbolicName: io.cloudbeaver.test.platform
 Bundle-Version: 1.0.2.qualifier
 Bundle-Release-Date: 20261221
 Bundle-Vendor: DBeaver Corp
-Bundle-RequiredExecutionEnvironment: JavaSE-21
+Bundle-RequiredExecutionEnvironment: JavaSE-25
 Bundle-ActivationPolicy: lazy
 Require-Bundle: org.eclipse.core.runtime,
  org.apache.felix.scr,
