@@ -84,7 +84,7 @@ export function useReferencesDataModel(
 
       const model = tableViewerStorageService.add(new DatabaseDataModel(source));
       // we are updating observable object that we passed to the hook
-      // eslint-disable-next-line react-hooks/immutability
+      // oxlint-disable-next-line react-hooks/immutability
       state.modelId = model.id;
 
       model.setCountGain(dataViewerSettingsService.getDefaultRowsCount()).setSlice(0);
