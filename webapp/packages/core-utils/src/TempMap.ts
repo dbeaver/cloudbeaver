@@ -109,6 +109,22 @@ export class TempMap<TKey, TValue> implements Map<TKey, TValue> {
     return this.temp.has(key) || hasTargetMobxSub;
   }
 
+  getOrInsert(key: TKey, defaultValue: TValue): TValue {
+    return this.getOrInsertComputed(key, () => defaultValue);
+  }
+
+  getOrInsertComputed(key: TKey, callback: (key: TKey) => TValue): TValue {
+    if (this.has(key)) {
+      // Check presence separately: undefined is a valid stored value.
+      return this.get(key) as TValue;
+    }
+
+    const value = callback(key);
+    this.set(key, value);
+
+    return value;
+  }
+
   set(key: TKey, value: TValue): this {
     this.temp.set(key, value);
 
