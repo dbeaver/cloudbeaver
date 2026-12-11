@@ -5,146 +5,92 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { type PluginOption } from 'vite';
+import { createHash } from 'node:crypto';
+import { basename, extname, relative, resolve } from 'node:path';
+import { normalizePath, type Plugin, type Rolldown } from 'vite';
 
-export const manualChunks = (): PluginOption => [
-  {
+const catalogModule = '\0virtual:cloudbeaver-catalog';
+const catalogPrefix = `${catalogModule}/`;
+const minFeatureSize = 192 * 1024;
+const maxJavaScriptAssets = 30;
+
+export function manualChunks(): Plugin {
+  let entries: { main: string; auxiliary: string[]; cwd: string } | undefined;
+  let graph: ReturnType<typeof analyzeImports> | undefined;
+
+  function getApplicationGraph(context: Rolldown.ChunkingContext) {
+    if (!graph && entries) {
+      graph = analyzeImports(context, entries.main, entries.auxiliary, entries.cwd);
+    }
+
+    return graph;
+  }
+
+  return {
     name: 'manual-chunks',
+    apply: 'build',
     enforce: 'pre',
-    config(config) {
+    async buildStart({ input, cwd }) {
+      graph = undefined;
+      entries = undefined;
+
+      if (Array.isArray(input) || !input['main']) {
+        return;
+      }
+
+      const { main, ...auxiliary } = input;
+      const resolveEntry = async (entry: string) => {
+        const path = resolve(cwd, entry);
+        return (await this.resolve(path, undefined, { isEntry: true }))?.id ?? normalizePath(path);
+      };
+
+      const [mainId, auxiliaryIds] = await Promise.all([resolveEntry(main), Promise.all(Object.values(auxiliary).map(resolveEntry))]);
+      entries = { main: mainId, auxiliary: auxiliaryIds, cwd };
+    },
+    config() {
       return {
         build: {
           rolldownOptions: {
-            ...config.build?.rolldownOptions,
             output: {
-              ...config.build?.rolldownOptions?.output,
               codeSplitting: {
-                // Keep dependencies in their assigned groups instead of absorbing them into the first matching group.
                 includeDependenciesRecursively: false,
                 groups: [
                   {
-                    debugName: 'cloudbeaver',
+                    debugName: 'messages',
                     name(id, context) {
-                      // Normalize path separators for cross-platform compatibility
-                      const normalizedId = id.replace(/\\/g, '/');
+                      return id.startsWith(catalogPrefix) && getApplicationGraph(context)?.modules.has(id)
+                        ? `messages/${id.slice(catalogPrefix.length)}`
+                        : null;
+                    },
+                    priority: 3,
+                  },
+                  {
+                    debugName: 'initial',
+                    name(id, context) {
+                      const name = getApplicationGraph(context)?.modules.has(id) ? getPackageGroup(id) : null;
+                      return name === 'dbeaver' ? 'core' : name;
+                    },
+                    tags: ['$initial'],
+                    priority: 2,
+                  },
+                  {
+                    debugName: 'features',
+                    name(id, context) {
+                      return getApplicationGraph(context)?.features.get(id) ?? null;
+                    },
+                    priority: 1,
+                    minSize: minFeatureSize,
+                  },
+                  {
+                    debugName: 'async',
+                    name(id, context) {
+                      const name = getApplicationGraph(context)?.modules.has(id) ? getPackageGroup(id) : null;
 
-                      function isModuleSync(moduleId: string) {
-                        // Use a non-recursive approach to detect circular dependencies
-                        const visited = new Set<string>();
-                        const queue = [moduleId];
-
-                        // Track which modules we've already determined to be sync
-                        const syncModules = new Set<string>();
-
-                        while (queue.length > 0) {
-                          const currentId = queue.shift()!;
-
-                          // Skip if we've already processed this module in this traversal
-                          if (visited.has(currentId)) {
-                            continue;
-                          }
-
-                          visited.add(currentId);
-
-                          const info = context.getModuleInfo(currentId);
-
-                          // No module info available, assume it's sync as a fallback
-                          if (!info) {
-                            syncModules.add(currentId);
-                            continue;
-                          }
-
-                          // Entry modules are always sync
-                          if (info.isEntry) {
-                            syncModules.add(currentId);
-                            continue;
-                          }
-
-                          // If there are no importers at all, it might be dynamically imported somewhere
-                          if (!info.importers || info.importers.length === 0) {
-                            // Not marking as sync
-                            continue;
-                          }
-
-                          // If dynamicImporters is undefined or not an array, handle safely
-                          const dynamicImports = Array.isArray(info.dynamicImporters) ? info.dynamicImporters : [];
-
-                          // Check if any importer imports this module statically
-                          let hasStaticImporter = false;
-
-                          for (const importer of info.importers) {
-                            if (!dynamicImports.includes(importer)) {
-                              hasStaticImporter = true;
-                              break;
-                            }
-                          }
-
-                          if (hasStaticImporter) {
-                            syncModules.add(currentId);
-                          }
-                        }
-
-                        return syncModules.has(moduleId);
+                      if (name === 'plugins' || name === 'vendor') {
+                        return `${name}-async`;
                       }
 
-                      // Keep core-localization's static catalog loader out of the HTML entry
-                      // so Vite can emit direct module scripts for the startup chunks.
-                      if (id === '\0virtual:cloudbeaver-catalog') {
-                        return 'core';
-                      }
-
-                      if (id.startsWith('\0virtual:cloudbeaver-catalog/')) {
-                        return 'messages/' + id.slice(id.lastIndexOf('/') + 1);
-                      }
-
-                      const langMatch = /[\\/]locales[\\/](\w+)\.js/.exec(normalizedId);
-
-                      if (langMatch) {
-                        const language = langMatch[1]; // e.g. "en"
-                        return `locales/${language}`;
-                      }
-
-                      if (normalizedId.includes('packages/core-')) {
-                        if (!isModuleSync(id)) {
-                          return 'core-async';
-                        }
-
-                        return 'core';
-                      }
-
-                      if (normalizedId.includes('packages/plugin-')) {
-                        if (!isModuleSync(id)) {
-                          return 'plugins-async';
-                        }
-
-                        return 'plugins';
-                      }
-
-                      if (normalizedId.includes('packages/product-')) {
-                        if (!isModuleSync(id)) {
-                          return 'products-async';
-                        }
-
-                        return 'products';
-                      }
-
-                      if (normalizedId.includes('@dbeaver/')) {
-                        if (!isModuleSync(id)) {
-                          return 'dbeaver-async';
-                        }
-
-                        return 'dbeaver';
-                      }
-
-                      if (normalizedId.includes('node_modules')) {
-                        if (!isModuleSync(id)) {
-                          return 'vendor-async';
-                        }
-
-                        return 'vendor';
-                      }
-
-                      return null;
+                      return name ? 'shared-async' : null;
                     },
                   },
                 ],
@@ -154,5 +100,108 @@ export const manualChunks = (): PluginOption => [
         },
       };
     },
-  },
-];
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        if (!entries) {
+          return;
+        }
+
+        const count = Object.keys(bundle).filter(file => file.endsWith('.js')).length;
+
+        if (count > maxJavaScriptAssets) {
+          this.error(`The app build emitted ${count} JavaScript files; the limit is ${maxJavaScriptAssets}.`);
+        }
+      },
+    },
+  };
+}
+
+function analyzeImports(context: Rolldown.ChunkingContext, main: string, auxiliary: string[], root: string) {
+  const initial = collectImports(context, [main], false);
+  const modules = collectImports(context, [main], true);
+  const auxiliaryModules = collectImports(context, auxiliary, true);
+  const features = new Map<string, string | null>();
+
+  // Let Rolldown split secondary entries and any code they share with the app.
+  for (const id of auxiliaryModules) {
+    modules.delete(id);
+  }
+
+  // Keep large lazy features together when their imports belong to a single dynamic entry.
+  for (const entry of modules) {
+    if (initial.has(entry) || !context.getModuleInfo(entry)?.dynamicImporters.length) {
+      continue;
+    }
+
+    const label = basename(entry, extname(entry)).replace(/[^a-zA-Z0-9_-]/g, '-');
+    const key = createHash('sha256')
+      .update(normalizePath(relative(root, entry)))
+      .digest('hex')
+      .slice(0, 8);
+
+    const name = `feature-${label}-${key}`;
+
+    for (const id of collectImports(context, [entry], false)) {
+      if (modules.has(id) && !initial.has(id) && getPackageGroup(id)) {
+        features.set(id, features.has(id) ? null : name);
+      }
+    }
+  }
+
+  return { modules, features };
+}
+
+function collectImports(context: Rolldown.ChunkingContext, roots: string[], followDynamic: boolean): Set<string> {
+  const visited = new Set<string>();
+  const pending = [...roots];
+
+  for (const id of pending) {
+    if (visited.has(id)) {
+      continue;
+    }
+
+    visited.add(id);
+    const info = context.getModuleInfo(id);
+
+    if (info) {
+      pending.push(...info.importedIds);
+
+      if (followDynamic) {
+        pending.push(...info.dynamicallyImportedIds);
+      }
+    }
+  }
+
+  return visited;
+}
+
+function getPackageGroup(id: string): string | null {
+  if (id === catalogModule) {
+    return 'core';
+  }
+
+  const path = id.replaceAll('\\', '/');
+
+  if (path.includes('/packages/core-')) {
+    return 'core';
+  }
+
+  if (path.includes('/packages/plugin-')) {
+    return 'plugins';
+  }
+
+  if (path.includes('/packages/product-')) {
+    return 'products';
+  }
+
+  if (path.includes('/@dbeaver/')) {
+    return 'dbeaver';
+  }
+
+  if (path.includes('/node_modules/')) {
+    return 'vendor';
+  }
+
+  return null;
+}
