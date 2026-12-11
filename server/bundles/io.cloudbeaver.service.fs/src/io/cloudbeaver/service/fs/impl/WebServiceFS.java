@@ -25,7 +25,6 @@ import io.cloudbeaver.service.fs.model.FSFile;
 import io.cloudbeaver.service.fs.model.FSFileSystem;
 import org.jkiss.code.NotNull;
 import org.jkiss.dbeaver.DBException;
-import org.jkiss.dbeaver.model.navigator.fs.DBNFileSystem;
 import org.jkiss.dbeaver.model.navigator.fs.DBNFileSystems;
 import org.jkiss.dbeaver.model.navigator.fs.DBNPath;
 import org.jkiss.dbeaver.model.navigator.fs.DBNPathBase;
@@ -38,6 +37,7 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.text.MessageFormat;
 import java.util.Arrays;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -57,17 +57,20 @@ public class WebServiceFS implements DBWServiceFS {
                 throw new DBWebException("File systems not found in navigator");
             }
             var fsRegistry = FileSystemProviderRegistry.getInstance();
-            DBNFileSystem[] children = dbnFileSystems.getChildren(webSession.getProgressMonitor());
+            var children = dbnFileSystems.getChildren(webSession.getProgressMonitor());
             if (children == null) {
                 return new FSFileSystem[0];
             }
             return Arrays.stream(children)
-                .map(fs -> new FSFileSystem(
-                    WebFSUtils.makeUniqueFsId(fs.getFileSystem()),
-                        fs.getNodeUri(),
-                        fsRegistry.getProvider(fs.getFileSystem().getProviderId()).getRequiredAuth()
-                    )
-                )
+                .map(node -> {
+                    var fs = DBNFileSystems.getNodeFileSystem(node);
+                    return fs == null ? null : new FSFileSystem(
+                        WebFSUtils.makeUniqueFsId(fs),
+                        node.getNodeUri(),
+                        fsRegistry.getProvider(fs.getProviderId()).getRequiredAuth()
+                    );
+                })
+                .filter(Objects::nonNull)
                 .toArray(FSFileSystem[]::new);
         } catch (Exception e) {
             throw new DBWebException("Failed to load file systems: " + e.getMessage(), e);
@@ -83,14 +86,15 @@ public class WebServiceFS implements DBWServiceFS {
     ) throws DBWebException {
         try {
             var node = webSession.getNavigatorModelOrThrow().getNodeByPath(webSession.getProgressMonitor(), nodePath);
-            if (!(node instanceof DBNFileSystem fs)) {
+            var fs = DBNFileSystems.getNodeFileSystem(node);
+            if (fs == null) {
                 throw new DBException(MessageFormat.format("Node ''{0}'' is not File System", nodePath));
             }
             var fsRegistry = FileSystemProviderRegistry.getInstance();
             return new FSFileSystem(
-                WebFSUtils.makeUniqueFsId(fs.getFileSystem()),
-                fs.getNodeUri(),
-                fsRegistry.getProvider(fs.getFileSystem().getProviderId()).getRequiredAuth()
+                WebFSUtils.makeUniqueFsId(fs),
+                node.getNodeUri(),
+                fsRegistry.getProvider(fs.getProviderId()).getRequiredAuth()
             );
         } catch (Exception e) {
             throw new DBWebException("Failed to get file system: " + e.getMessage(), e);
