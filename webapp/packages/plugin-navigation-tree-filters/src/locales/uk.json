@@ -1,0 +1,11 @@
+{
+  "plugin_navigation_tree_filters_title": "Фільтри",
+  "plugin_navigation_tree_filters_info": "Можна використовувати маски (%, _ та *)",
+  "plugin_navigation_tree_filters_configuration": "Налаштувати фільтр \"{name}\"",
+  "plugin_navigation_tree_filters_reset": "Скинути фільтр",
+  "plugin_navigation_tree_filters_filter": "Фільтр",
+  "plugin_navigation_tree_filters_include": "Включити",
+  "plugin_navigation_tree_filters_exclude": "Виключити",
+  "plugin_navigation_tree_filters_submit_fail": "Не вдалося застосувати фільтри",
+  "plugin_navigation_tree_filters_reset_fail": "Не вдалося скинути фільтри"
+}

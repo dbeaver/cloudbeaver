@@ -82,7 +82,11 @@ export const TeamsTable = observer<Props>(function TeamsTable({ teams }) {
     }
 
     if (column.key === DESCRIPTION_COLUMN.key) {
-      return <span title={row.description}>{row.description}</span>;
+      return (
+        <span className="tw:block tw:truncate tw:[contain:inline-size]" title={row.description}>
+          {row.description}
+        </span>
+      );
     }
 
     return null;

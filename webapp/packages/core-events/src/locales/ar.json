@@ -1,0 +1,5 @@
+{
+  "core_events_notifications_settings_group": "الإشعارات",
+  "core_events_notifications_settings_pool_size": "الحد الأقصى لعدد الإشعارات",
+  "core_events_notifications_settings_pool_size_description": "عند تجاوز هذا العدد، ستُحذف الإشعارات الأقدم"
+}

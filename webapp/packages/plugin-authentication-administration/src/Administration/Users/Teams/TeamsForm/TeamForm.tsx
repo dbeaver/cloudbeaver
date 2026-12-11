@@ -63,12 +63,12 @@ export const TeamForm = observer<Props>(function TeamForm({ state, onCancel, cla
     <Form context={form} contents>
       <TabsState container={teamsAdministrationFormService.parts} formState={state}>
         <Container noWrap vertical>
-          <Container className={s(styles, { topBar: true })} gap keepSize noWrap>
-            <Container fill>
+          <Container className={s(styles, { topBar: true })} gap keepSize>
+            <Container className={s(styles, { tabArea: true })} fill>
               <StatusMessage exception={getFirstException(state.exception)} message={state.statusMessage} type={ENotificationType.Info} />
-              <TabList disabled={false} underline big />
+              <TabList className={s(styles, { tabs: true })} disabled={false} underline big />
             </Container>
-            <Container keepSize noWrap center gap compact>
+            <Container className={s(styles, { actions: true })} keepSize noWrap center gap compact>
               <Button type="button" disabled={state.isDisabled} variant="secondary" onClick={onCancel}>
                 {translate('ui_processing_cancel')}
               </Button>
@@ -77,7 +77,7 @@ export const TeamForm = observer<Props>(function TeamForm({ state, onCancel, cla
               </Button>
             </Container>
           </Container>
-          <Container vertical>
+          <Container className={s(styles, { panels: true })} vertical noWrap>
             <TabPanelList />
           </Container>
         </Container>

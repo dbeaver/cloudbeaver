@@ -1,0 +1,7 @@
+{
+  "plugin_user_profile_settings_tab_label": "التفضيلات",
+  "plugin_user_profile_settings_action_description": "تفضيلات المستخدم",
+  "plugin_user_profile_settings_save_success": "تم حفظ التفضيلات بنجاح",
+  "plugin_user_profile_settings_save_fail": "تعذر حفظ التفضيلات",
+  "plugin_user_profile_settings_restore_defaults": "استعادة الإعدادات الافتراضية"
+}
