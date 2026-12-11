@@ -12,29 +12,9 @@
   "typescript.preferences.quoteStyle": "single",
   "typescript.tsdk": "webapp/node_modules/typescript/lib",
   "typescript.enablePromptUseWorkspaceTsdk": true,
-  "eslint.enable": true,
-  "eslint.validate": [
-    "javascript",
-    "javascriptreact",
-    "typescript",
-    "typescriptreact"
-  ],
-  "eslint.workingDirectories": [
-    "webapp"
-  ],
-  "editor.defaultFormatter": "esbenp.prettier-vscode",
-  "[javascript]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
-  },
-  "[javascriptreact]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
-  },
-  "[typescript]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
-  },
-  "[typescriptreact]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
-  },
+  "oxc.configPath": "webapp/.oxlintrc.jsonc",
+  "oxc.fmt.configPath": "webapp/.oxfmtrc.jsonc",
+  "editor.defaultFormatter": "oxc.oxc-vscode",
   "[java]": {
     "editor.defaultFormatter": "redhat.java"
   },

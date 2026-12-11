@@ -172,12 +172,28 @@ and [Tailwind source detection](https://tailwindcss.com/docs/detecting-classes-i
 ## Workspace roots
 
 Each product or tool installs from its own workspace root: `cloudbeaver/webapp`,
-`cloudbeaver-ee/webapp`, or `dbeaver-web-widgets/widgets`. Enterprise includes CE
-and Widgets sources from sibling checkouts; Widgets includes only shared
-`@dbeaver/*` packages and lint tooling. Source packages are linked in place, so
+`cloudbeaver-ee/webapp`, `cloudbeaver-dam/webapp`, or `dbeaver-web-widgets/widgets`.
+Enterprise includes CE and Widgets sources from sibling checkouts; DAM includes
+the Enterprise workspaces as well. Widgets includes only shared `@dbeaver/*`
+packages and lint tooling. Source packages are linked in place, so
 reuse the lockfile of the workspace you are working on and repeat its install
 when switching between workspaces in the same sibling checkouts. Use separate
 sets of checkouts for simultaneous installs or builds.
 
 When switching from a Yarn PnP branch, remove its generated `.pnp.cjs` and
 `.pnp.loader.mjs` files before running pnpm; some tools load them automatically.
+
+## Lint and formatting
+
+Run `pnpm lint` from `webapp/` to lint `packages/` with Oxlint. For a smaller
+check, pass paths relative to `webapp/` (`pnpm lint -- packages/core-utils/src`)
+or use the package's `lint` script. CI continues to lint changed source files.
+Oxlint loads the shared `@cloudbeaver/lint-rules` configuration and custom
+rules. Use `pnpm --filter @cloudbeaver/lint-rules test` to test the rules.
+Storybook-specific checks that require the old linter are no longer run; use
+`pnpm --filter @cloudbeaver/storybook build-storybook` to validate stories.
+Oxfmt handles layout without sorting imports or `package.json` keys.
+
+Run `pnpm format -- <paths>` to format specific files and
+`pnpm format:check -- <paths>` to check them. The migration does not reformat
+existing sources in bulk.

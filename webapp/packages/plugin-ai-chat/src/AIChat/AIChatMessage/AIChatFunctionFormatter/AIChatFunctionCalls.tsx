@@ -51,7 +51,7 @@ export const AIChatFunctionCalls = observer<PropsWithChildren<Props>>(function A
 
         return (
           <div
-            // eslint-disable-next-line react/no-array-index-key -- the order is not going to change
+            // oxlint-disable-next-line react/no-array-index-key -- the order is not going to change
             key={index}
             className="tw:rounded-(--theme-group-element-radius) theme-border-color-background tw:border tw:bg-(--theme-surface) tw:overflow-hidden tw:p-2"
           >

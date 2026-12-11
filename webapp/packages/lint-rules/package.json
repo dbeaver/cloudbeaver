@@ -1,0 +1,18 @@
+{
+  "name": "@cloudbeaver/lint-rules",
+  "version": "1.0.0",
+  "exports": {
+    ".": "./plugin.js",
+    "./config.jsonc": "./config.jsonc"
+  },
+  "description": "Shared Oxlint configuration and custom rules for CloudBeaver",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "lint": "oxlint ."
+  },
+  "devDependencies": {
+    "oxlint": "1.96.0"
+  }
+}
