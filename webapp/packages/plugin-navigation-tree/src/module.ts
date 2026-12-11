@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { NavNodeViewService } from './NodesManager/NavNodeView/NavNodeViewService.js';
 import { NavigationTreeSettingsService } from './NavigationTreeSettingsService.js';
 import { NavNodeContextMenuService } from './NodesManager/NavNodeContextMenuService.js';
@@ -21,26 +21,18 @@ import { TreeSettingsMenuService } from './TreeNew/TreeSettingsMenuService.js';
 import { TreeViewService } from './TreeNew/TreeViewService.js';
 import { NodeDeletionService } from './NodesManager/NodeDeletion/NodeDeletionService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-navigation-tree',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, proxy(NavigationTreeBootstrap))
-      .addSingleton(Bootstrap, proxy(NavNodeContextMenuService))
-      .addSingleton(Dependency, proxy(NavigationTreeSettingsService))
-      .addSingleton(NavNodeViewService)
-      .addSingleton(NavigationTreeSettingsService)
-      .addSingleton(NavNodeContextMenuService)
-      .addSingleton(NodeDeletionService)
-      .addSingleton(TreeSelectionService)
-      .addSingleton(NavigationTreeBootstrap)
-      .addSingleton(NavigationTreeService)
-      .addSingleton(ElementsTreeSettingsService)
-      .addSingleton(ElementsTreeToolsMenuService)
-      .addSingleton(TreeToolbarMenuService)
-      .addSingleton(TreeSettingsMenuService)
-      .addSingleton(TreeViewService)
-      .addSingleton(ElementsTreeService);
-  },
-});
+export default Layer.module(
+  NavigationTreeBootstrap,
+  NavNodeContextMenuService,
+  NavigationTreeSettingsService,
+  NavNodeViewService,
+  NodeDeletionService,
+  TreeSelectionService,
+  NavigationTreeService,
+  ElementsTreeSettingsService,
+  ElementsTreeToolsMenuService,
+  TreeToolbarMenuService,
+  TreeSettingsMenuService,
+  TreeViewService,
+  ElementsTreeService,
+);

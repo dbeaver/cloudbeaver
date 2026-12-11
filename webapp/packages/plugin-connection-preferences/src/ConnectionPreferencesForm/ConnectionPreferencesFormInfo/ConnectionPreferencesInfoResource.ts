@@ -6,9 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { inject } from '@cloudbeaver/core-di';
 import { runInAction, toJS } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { ProjectsService } from '@cloudbeaver/core-projects';
 import { CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { type DatabaseConnectionPreferencesInfoFragment, GraphQLService } from '@cloudbeaver/core-sdk';
@@ -26,19 +26,18 @@ import {
 
 export type ConnectionPreferencesInfo = DatabaseConnectionPreferencesInfoFragment;
 
-@injectable(() => [ProjectsService, GraphQLService, ConnectionInfoResource])
 export class ConnectionPreferencesInfoResource extends CachedMapResource<IConnectionInfoParams, ConnectionPreferencesInfo> {
-  constructor(
-    private readonly projectsService: ProjectsService,
-    private readonly graphQLService: GraphQLService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-  ) {
+  private readonly projectsService = inject(ProjectsService);
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+
+  constructor() {
     super();
 
     this.aliases.add(ConnectionInfoProjectKey, param => resourceKeyList(this.keys.filter(key => param.options.projectIds.includes(key.projectId))));
 
     this.aliases.add(ConnectionInfoActiveProjectKey, () =>
-      resourceKeyList(this.keys.filter(key => projectsService.activeProjects.some(({ id }) => id === key.projectId))),
+      resourceKeyList(this.keys.filter(key => this.projectsService.activeProjects.some(({ id }) => id === key.projectId))),
     );
 
     this.sync(this.connectionInfoResource);

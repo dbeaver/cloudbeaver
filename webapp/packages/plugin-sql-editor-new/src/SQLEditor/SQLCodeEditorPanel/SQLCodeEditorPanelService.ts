@@ -5,15 +5,14 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { ESqlDataSourceFeatures, SqlEditorModeService } from '@cloudbeaver/plugin-sql-editor';
 
 const SQLCodeEditorPanel = importLazyComponent(() => import('./SQLCodeEditorPanel.js').then(module => module.SQLCodeEditorPanel));
 
-@injectable(() => [SqlEditorModeService])
 export class SQLCodeEditorPanelService {
-  constructor(private readonly sqlEditorModeService: SqlEditorModeService) {}
+  private readonly sqlEditorModeService = inject(SqlEditorModeService);
 
   registerPanel(): void | Promise<void> {
     this.sqlEditorModeService.tabsContainer.add({

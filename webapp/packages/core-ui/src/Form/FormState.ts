@@ -8,7 +8,7 @@
 import { action, computed, makeObservable, observable } from 'mobx';
 
 import { DataContext, dataContextAddDIProvider, type DataContextGetter, type IDataContext } from '@cloudbeaver/core-data-context';
-import type { IServiceProvider } from '@cloudbeaver/core-di';
+import type { Container } from '@cloudbeaver/core-di';
 import type { ENotificationType } from '@cloudbeaver/core-events';
 import { Executor, ExecutorInterrupter, type IExecutionContext, type IExecutionContextProvider, type IExecutor } from '@cloudbeaver/core-executor';
 import { isArraysEqual, MetadataMap, uuid } from '@cloudbeaver/core-utils';
@@ -53,7 +53,7 @@ export class FormState<TState> implements IFormState<TState> {
   readonly validationTask: IExecutor<IFormState<TState>>;
   readonly disposeTask: IExecutor<IFormState<TState>>;
 
-  constructor(serviceProvider: IServiceProvider, formBaseService: FormBaseService<TState, any>, state: TState) {
+  constructor(serviceProvider: Container<any>, formBaseService: FormBaseService<TState, any>, state: TState) {
     this.id = uuid();
     this.service = formBaseService;
     this.dataContext = new DataContext();

@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { type Connection, ConnectionExecutionContextService, createConnectionParam } from '@cloudbeaver/core-connections';
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
+import { Container, inject } from '@cloudbeaver/core-di';
 import { EObjectFeature, type NavNode, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
 import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
 import { GraphQLService } from '@cloudbeaver/core-sdk';
@@ -18,27 +18,15 @@ import { DataViewerService } from './DataViewerService.js';
 import { DataViewerSettingsService } from './DataViewerSettingsService.js';
 import { TableViewerStorageService } from './TableViewer/TableViewerStorageService.js';
 
-@injectable(() => [
-  IServiceProvider,
-  NavNodeManagerService,
-  TableViewerStorageService,
-  GraphQLService,
-  AsyncTaskInfoService,
-  ConnectionExecutionContextService,
-  DataViewerService,
-  DataViewerSettingsService,
-])
 export class DataViewerTableService {
-  constructor(
-    private readonly serviceProvider: IServiceProvider,
-    private readonly navNodeManagerService: NavNodeManagerService,
-    private readonly tableViewerStorageService: TableViewerStorageService,
-    private readonly graphQLService: GraphQLService,
-    private readonly asyncTaskInfoService: AsyncTaskInfoService,
-    private readonly connectionExecutionContextService: ConnectionExecutionContextService,
-    private readonly dataViewerService: DataViewerService,
-    private readonly dataViewerSettingsService: DataViewerSettingsService,
-  ) {}
+  private readonly serviceProvider: Container<any> = inject(Container);
+  private readonly navNodeManagerService = inject(NavNodeManagerService);
+  private readonly tableViewerStorageService = inject(TableViewerStorageService);
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly asyncTaskInfoService = inject(AsyncTaskInfoService);
+  private readonly connectionExecutionContextService = inject(ConnectionExecutionContextService);
+  private readonly dataViewerService = inject(DataViewerService);
+  private readonly dataViewerSettingsService = inject(DataViewerSettingsService);
 
   create(connection: Connection, node: NavNode | undefined): IDatabaseDataModel<ContainerDataSource> {
     const nodeInfo = this.navNodeManagerService.getNodeContainerInfo(node?.uri ?? '');

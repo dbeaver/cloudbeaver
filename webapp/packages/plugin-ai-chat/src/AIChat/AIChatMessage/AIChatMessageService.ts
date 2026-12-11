@@ -6,9 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { inject } from '@cloudbeaver/core-di';
 import { runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { ConfirmationDialog } from '@cloudbeaver/core-blocks';
 import { DialogueStateResult, CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { LocalizationService } from '@cloudbeaver/core-localization';
@@ -45,17 +45,16 @@ interface IMessageSendExecutorAfterData {
 
 export type MessageSendExecutorData = IMessageSendExecutorBeforeData | IMessageSendExecutorAfterData;
 
-@injectable(() => [AIChatMessagesResource, AIChatConversationsResource, CommonDialogService, LocalizationService, ConnectionsManagerService])
 export class AIChatMessageService {
+  private readonly aiChatMessagesResource = inject(AIChatMessagesResource);
+  private readonly aiChatConversationsResource = inject(AIChatConversationsResource);
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly localizationService = inject(LocalizationService);
+  private readonly connectionsManagerService = inject(ConnectionsManagerService);
+
   onMessageSend: Executor<MessageSendExecutorData>;
 
-  constructor(
-    private readonly aiChatMessagesResource: AIChatMessagesResource,
-    private readonly aiChatConversationsResource: AIChatConversationsResource,
-    private readonly commonDialogService: CommonDialogService,
-    private readonly localizationService: LocalizationService,
-    private readonly connectionsManagerService: ConnectionsManagerService,
-  ) {
+  constructor() {
     this.onMessageSend = new Executor();
 
     this.onMessageSend.addHandler(this.updateConversation.bind(this));

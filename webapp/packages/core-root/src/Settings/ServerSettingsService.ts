@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { action, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { PRODUCT_SETTINGS_LAYER } from '@cloudbeaver/core-product';
 import { createSettingsLayer, EditableSettingsSource } from '@cloudbeaver/core-settings';
 
@@ -17,16 +17,16 @@ import { SessionPermissionsResource } from '../SessionPermissionsResource.js';
 
 export const SERVER_SETTINGS_LAYER = createSettingsLayer(PRODUCT_SETTINGS_LAYER, 'server');
 
-@injectable(() => [ServerConfigResource, SessionPermissionsResource])
 export class ServerSettingsService extends EditableSettingsSource {
+  readonly serverConfigResource = inject(ServerConfigResource);
+  private readonly sessionPermissionsResource = inject(SessionPermissionsResource);
+
   private readonly settings: Map<string, any>;
   private lastConfig: any;
 
-  constructor(
-    readonly serverConfigResource: ServerConfigResource,
-    private readonly sessionPermissionsResource: SessionPermissionsResource,
-  ) {
+  constructor() {
     super();
+
     this.lastConfig = null;
     this.settings = new Map();
     this.serverConfigResource.onDataUpdate.addHandler(this.refreshConfig.bind(this));

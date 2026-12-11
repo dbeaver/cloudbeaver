@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 
 import { ConnectionPreferencesFormService } from '../ConnectionPreferencesFormService.js';
@@ -15,11 +15,8 @@ const ConnectionPreferencesFormInfo = importLazyComponent(() =>
   import('./ConnectionPreferencesFormInfo.js').then(m => m.ConnectionPreferencesFormInfo),
 );
 
-@injectable(() => [ConnectionPreferencesFormService])
 export class ConnectionPreferencesInfoTabService extends Bootstrap {
-  constructor(private readonly connectionPreferencesFormService: ConnectionPreferencesFormService) {
-    super();
-  }
+  private readonly connectionPreferencesFormService = inject(ConnectionPreferencesFormService);
 
   override register(): void {
     this.connectionPreferencesFormService.parts.add({

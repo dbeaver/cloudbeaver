@@ -7,7 +7,7 @@
  */
 import { action, makeObservable, observable } from 'mobx';
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { StorageService } from '@cloudbeaver/core-storage';
 
 import { createSqlDataSourceHistoryInitialState } from '../SqlDataSourceHistory/createSqlDataSourceHistoryInitialState.js';
@@ -18,15 +18,15 @@ import { LocalStorageSqlDataSource } from './LocalStorageSqlDataSource.js';
 
 const localStorageKey = 'local-storage-sql-data-source';
 
-@injectable(() => [SqlDataSourceService, StorageService])
 export class LocalStorageSqlDataSourceBootstrap extends Bootstrap {
+  private readonly sqlDataSourceService = inject(SqlDataSourceService);
+
   private readonly dataSourceStateState = new Map<string, ILocalStorageSqlDataSourceState>();
 
-  constructor(
-    private readonly sqlDataSourceService: SqlDataSourceService,
-    storageService: StorageService,
-  ) {
+  constructor() {
     super();
+    const storageService = inject(StorageService);
+
     this.dataSourceStateState = new Map();
 
     makeObservable<this, 'dataSourceStateState' | 'createState'>(this, {

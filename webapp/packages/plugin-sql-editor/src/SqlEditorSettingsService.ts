@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import {
   FEATURE_GIT_ID,
   HIGHEST_SETTINGS_LAYER,
@@ -97,15 +97,14 @@ const defaultSettings = schema.object({
 type SqlEditorSettingsSchema = typeof defaultSettings;
 export type SqlEditorSettings = schema.infer<SqlEditorSettingsSchema>;
 
-@injectable(() => [
-  SettingsProviderService,
-  SettingsManagerService,
-  SettingsResolverService,
-  SettingsTransformationService,
-  ServerSettingsManagerService,
-  ServerConfigResource,
-])
 export class SqlEditorSettingsService {
+  private readonly settingsProviderService = inject(SettingsProviderService);
+  private readonly settingsManagerService = inject(SettingsManagerService);
+  private readonly settingsResolverService = inject(SettingsResolverService);
+  private readonly settingsTransformationService = inject(SettingsTransformationService);
+  private readonly serverSettingsManagerService = inject(ServerSettingsManagerService);
+  private readonly serverConfigResource = inject(ServerConfigResource);
+
   get scriptExecutionEnabled(): boolean {
     return this.settings.getValue('plugin.sql-editor.script.executionEnabled');
   }
@@ -147,14 +146,7 @@ export class SqlEditorSettingsService {
 
   readonly settings: SettingsProvider<typeof defaultSettings>;
 
-  constructor(
-    private readonly settingsProviderService: SettingsProviderService,
-    private readonly settingsManagerService: SettingsManagerService,
-    private readonly settingsResolverService: SettingsResolverService,
-    private readonly settingsTransformationService: SettingsTransformationService,
-    private readonly serverSettingsManagerService: ServerSettingsManagerService,
-    private readonly serverConfigResource: ServerConfigResource,
-  ) {
+  constructor() {
     this.settings = this.settingsProviderService.createSettings(defaultSettings);
     this.settingsResolverService.addResolver(
       HIGHEST_SETTINGS_LAYER,

@@ -5,8 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { injectable } from '@cloudbeaver/core-di';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 
 import { DATA_CONTEXT_MENU } from '../Menu/DATA_CONTEXT_MENU.js';
@@ -16,11 +16,12 @@ import type { IActionHandler, IActionHandlerOptions } from './IActionHandler.js'
 import type { IActionItem } from './IActionItem.js';
 import { KeyBindingService } from './KeyBinding/KeyBindingService.js';
 
-@injectable(() => [KeyBindingService])
 export class ActionService {
+  private readonly keyBindingService = inject(KeyBindingService);
+
   private readonly handlers: Map<string, IActionHandler>;
 
-  constructor(private readonly keyBindingService: KeyBindingService) {
+  constructor() {
     this.handlers = new Map();
   }
 

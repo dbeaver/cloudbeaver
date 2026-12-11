@@ -6,20 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { ProjectsService } from './ProjectsService.js';
 import { ProjectInfoResource } from './ProjectInfoResource.js';
 import { ProjectInfoEventHandler } from './ProjectInfoEventHandler.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/core-projects',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Dependency, proxy(ProjectsService))
-      .addSingleton(Dependency, proxy(ProjectInfoResource))
-      .addSingleton(ProjectsService)
-      .addSingleton(ProjectInfoResource)
-      .addSingleton(ProjectInfoEventHandler);
-  },
-});
+export default Layer.module(ProjectsService, ProjectInfoResource, ProjectInfoEventHandler);

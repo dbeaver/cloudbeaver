@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { toJS } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { type DatabaseConnectionToolsFragment, GraphQLService } from '@cloudbeaver/core-sdk';
 import { schemaValidationError } from '@cloudbeaver/core-utils';
@@ -17,16 +17,15 @@ import { ConnectionInfoResource, createConnectionParam, isConnectionInfoParamEqu
 
 export type ConnectionTools = DatabaseConnectionToolsFragment;
 
-@injectable(() => [GraphQLService, ConnectionInfoResource])
 export class ConnectionToolsResource extends CachedMapResource<IConnectionInfoParams, ConnectionTools> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-  ) {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+
+  constructor() {
     super();
 
-    this.sync(connectionInfoResource);
-    connectionInfoResource.onItemDelete.addHandler(this.delete.bind(this));
+    this.sync(this.connectionInfoResource);
+    this.connectionInfoResource.onItemDelete.addHandler(this.delete.bind(this));
   }
 
   override isKeyEqual(param: IConnectionInfoParams, second: IConnectionInfoParams): boolean {

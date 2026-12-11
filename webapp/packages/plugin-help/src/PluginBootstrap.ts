@@ -8,7 +8,7 @@
 import { AppScreenService, SkipNavService } from '@cloudbeaver/core-app';
 import { ActionSnackbar, importLazyComponent } from '@cloudbeaver/core-blocks';
 import { LocalStorageSaveService } from '@cloudbeaver/core-browser';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { ENotificationType, type INotification, NotificationService } from '@cloudbeaver/core-events';
 import { ScreenService } from '@cloudbeaver/core-routing';
@@ -22,29 +22,20 @@ const SkipNavShortcutsLink = importLazyComponent(() => import('./SkipNavShortcut
 const ShortcutsDialog = importLazyComponent(() => import('./Shortcuts/ShortcutsDialog.js').then(m => m.ShortcutsDialog));
 const WelcomeDocs = importLazyComponent(() => import('./WelcomeDocs.js').then(m => m.WelcomeDocs));
 
-@injectable(() => [
-  MenuService,
-  ScreenService,
-  ActionService,
-  CommonDialogService,
-  NotificationService,
-  LocalStorageSaveService,
-  NavigationTabsService,
-  SkipNavService,
-])
 export class PluginBootstrap extends Bootstrap {
+  private readonly menuService = inject(MenuService);
+  private readonly screenService = inject(ScreenService);
+  private readonly actionService = inject(ActionService);
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly localStorageSaveService = inject(LocalStorageSaveService);
+  private readonly navigationTabsService = inject(NavigationTabsService);
+  private readonly skipNavService = inject(SkipNavService);
+
   private errorNotification: INotification<any> | null;
-  constructor(
-    private readonly menuService: MenuService,
-    private readonly screenService: ScreenService,
-    private readonly actionService: ActionService,
-    private readonly commonDialogService: CommonDialogService,
-    private readonly notificationService: NotificationService,
-    private readonly localStorageSaveService: LocalStorageSaveService,
-    private readonly navigationTabsService: NavigationTabsService,
-    private readonly skipNavService: SkipNavService,
-  ) {
+  constructor() {
     super();
+
     this.errorNotification = null;
   }
 

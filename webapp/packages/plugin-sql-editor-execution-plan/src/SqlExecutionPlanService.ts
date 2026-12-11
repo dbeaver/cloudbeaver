@@ -5,10 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { makeObservable, observable } from 'mobx';
 
 import { ConnectionExecutionContextService } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import type { ITask } from '@cloudbeaver/core-executor';
 import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
@@ -28,17 +28,16 @@ export interface IExecutionPlanData {
   selectedNode: string | null;
 }
 
-@injectable(() => [GraphQLService, NotificationService, AsyncTaskInfoService, ConnectionExecutionContextService, SqlDataSourceService])
 export class SqlExecutionPlanService {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly asyncTaskInfoService = inject(AsyncTaskInfoService);
+  private readonly connectionExecutionContextService = inject(ConnectionExecutionContextService);
+  private readonly sqlDataSourceService = inject(SqlDataSourceService);
+
   data: Map<string, IExecutionPlanData>;
 
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly notificationService: NotificationService,
-    private readonly asyncTaskInfoService: AsyncTaskInfoService,
-    private readonly connectionExecutionContextService: ConnectionExecutionContextService,
-    private readonly sqlDataSourceService: SqlDataSourceService,
-  ) {
+  constructor() {
     this.data = new Map();
 
     makeObservable(this, {

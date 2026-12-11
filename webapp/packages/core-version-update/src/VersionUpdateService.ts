@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { computed, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { type IVersion, VersionResource, VersionService } from '@cloudbeaver/core-version';
 
 interface IInstructionProps {
@@ -19,8 +19,10 @@ interface IInstructionProps {
 
 export type InstructionComponent = React.FunctionComponent<IInstructionProps>;
 
-@injectable(() => [VersionService, VersionResource])
 export class VersionUpdateService {
+  private readonly versionService = inject(VersionService);
+  private readonly versionResource = inject(VersionResource);
+
   generalInstructionsGetter: (() => React.FC) | null = null;
   versionInstructionGetter: (() => InstructionComponent) | null;
   instructionLink: string | null;
@@ -55,10 +57,7 @@ export class VersionUpdateService {
     );
   }
 
-  constructor(
-    private readonly versionService: VersionService,
-    private readonly versionResource: VersionResource,
-  ) {
+  constructor() {
     this.versionInstructionGetter = null;
     this.instructionLink = null;
 

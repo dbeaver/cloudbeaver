@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -28,17 +28,17 @@ const DATA_CONTEXT_CONNECTION_FORM_OPTIONS_PART = createDataContext<ConnectionFo
 export function getConnectionFormOptionsPart(formState: IFormState<IConnectionFormState>): ConnectionFormOptionsPart {
   return formState.getPart(DATA_CONTEXT_CONNECTION_FORM_OPTIONS_PART, context => {
     const di = context.get(DATA_CONTEXT_DI_PROVIDER)!;
-    const dbDriverResource = di.getService(DBDriverResource);
-    const projectInfoResource = di.getService(ProjectInfoResource);
-    const databaseAuthModelsResource = di.getService(DatabaseAuthModelsResource);
-    const connectionInfoResource = di.getService(ConnectionInfoResource);
-    const localizationService = di.getService(LocalizationService);
-    const commonDialogService = di.getService(CommonDialogService);
-    const notificationService = di.getService(NotificationService);
-    const connectionInfoAuthPropertiesResource = di.getService(ConnectionInfoAuthPropertiesResource);
-    const connectionInfoCustomOptionsResource = di.getService(ConnectionInfoCustomOptionsResource);
-    const connectionInfoProviderPropertiesResource = di.getService(ConnectionInfoProviderPropertiesResource);
-    const dbDriverExpertSettingsResource = di.getService(DBDriverExpertSettingsResource);
+    const dbDriverResource = di.getUnsafe(DBDriverResource);
+    const projectInfoResource = di.getUnsafe(ProjectInfoResource);
+    const databaseAuthModelsResource = di.getUnsafe(DatabaseAuthModelsResource);
+    const connectionInfoResource = di.getUnsafe(ConnectionInfoResource);
+    const localizationService = di.getUnsafe(LocalizationService);
+    const commonDialogService = di.getUnsafe(CommonDialogService);
+    const notificationService = di.getUnsafe(NotificationService);
+    const connectionInfoAuthPropertiesResource = di.getUnsafe(ConnectionInfoAuthPropertiesResource);
+    const connectionInfoCustomOptionsResource = di.getUnsafe(ConnectionInfoCustomOptionsResource);
+    const connectionInfoProviderPropertiesResource = di.getUnsafe(ConnectionInfoProviderPropertiesResource);
+    const dbDriverExpertSettingsResource = di.getUnsafe(DBDriverExpertSettingsResource);
 
     return new ConnectionFormOptionsPart(
       formState,

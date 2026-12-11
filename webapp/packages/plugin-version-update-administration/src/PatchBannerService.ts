@@ -5,14 +5,17 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { action, computed, makeObservable } from 'mobx';
 
 import { UserConfigurationStorage, UserDataService } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import { VersionUpdateService } from '@cloudbeaver/core-version-update';
 
-@injectable(() => [UserDataService, UserConfigurationStorage, VersionUpdateService])
 export class PatchBannerService {
+  private readonly userDataService = inject(UserDataService);
+  private readonly userConfigurationStorage = inject(UserConfigurationStorage);
+  private readonly versionUpdateService = inject(VersionUpdateService);
+
   private get settings() {
     return this.userDataService.withStorage(this.userConfigurationStorage).getUserData(
       'version-update-hotfix', // Preserve the persisted dismissal setting.
@@ -26,11 +29,7 @@ export class PatchBannerService {
     return !!patch && this.settings.dismissedVersion !== patch.number;
   }
 
-  constructor(
-    private readonly userDataService: UserDataService,
-    private readonly userConfigurationStorage: UserConfigurationStorage,
-    private readonly versionUpdateService: VersionUpdateService,
-  ) {
+  constructor() {
     makeObservable<this, 'settings'>(this, {
       settings: computed,
       visible: computed,

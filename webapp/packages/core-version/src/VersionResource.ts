@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { computed, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapResource, resourceKeyList } from '@cloudbeaver/core-resource';
 import { ProductInfoResource } from '@cloudbeaver/core-root';
 
@@ -25,15 +25,16 @@ interface IVersions {
   versions?: IVersion[];
 }
 
-@injectable(() => [ProductInfoResource])
 export class VersionResource extends CachedMapResource<string, IVersion> {
+  private readonly productInfoResource = inject(ProductInfoResource);
+
   private latestVersionNumber: string | null;
 
   get latest(): IVersion | undefined {
     return getLatestVersion(this.values, this.latestVersionNumber);
   }
 
-  constructor(private readonly productInfoResource: ProductInfoResource) {
+  constructor() {
     super();
 
     this.latestVersionNumber = null;

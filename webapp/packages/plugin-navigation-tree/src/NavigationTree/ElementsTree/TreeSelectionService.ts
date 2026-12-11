@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { type NavNode, NavNodeInfoResource, ProjectsNavNodeService } from '@cloudbeaver/core-navigation-tree';
 import { type ProjectInfo, ProjectsService } from '@cloudbeaver/core-projects';
 import { resourceKeyList } from '@cloudbeaver/core-resource';
@@ -22,13 +22,12 @@ interface ISelectedNode {
 
 type NodeIdGetter = (projectId: string) => string;
 
-@injectable(() => [NavNodeInfoResource, ProjectsService, ProjectsNavNodeService])
 export class TreeSelectionService {
-  constructor(
-    private readonly navNodeInfoResource: NavNodeInfoResource,
-    private readonly projectsService: ProjectsService,
-    private readonly projectsNavNodeService: ProjectsNavNodeService,
-  ) {
+  private readonly navNodeInfoResource = inject(NavNodeInfoResource);
+  private readonly projectsService = inject(ProjectsService);
+  private readonly projectsNavNodeService = inject(ProjectsNavNodeService);
+
+  constructor() {
     this.getSelectedProject = this.getSelectedProject.bind(this);
     this.getFirstSelectedNode = this.getFirstSelectedNode.bind(this);
   }

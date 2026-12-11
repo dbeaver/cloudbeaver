@@ -5,14 +5,15 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 
 import { HolidaysService } from '../HolidaysService.js';
 import type { IHoliday } from '../IHoliday.js';
 import { Christmas } from './Christmas.js';
 
-@injectable(() => [HolidaysService])
 export class ChristmasService extends Bootstrap implements IHoliday {
+  private readonly holidaysService = inject(HolidaysService);
+
   private readonly christmas: Christmas;
   public name = 'Merry Christmas';
   public logoSrc = '/icons/christmas_logo.svg';
@@ -20,8 +21,9 @@ export class ChristmasService extends Bootstrap implements IHoliday {
   public startDate = new Date(new Date().getFullYear(), 11, 12); // Since December, 12, 00:00:00
   public endDate = new Date(new Date().getFullYear(), 0, 8); // Before January, 7 23:59:59
 
-  constructor(private readonly holidaysService: HolidaysService) {
+  constructor() {
     super();
+
     this.christmas = new Christmas();
   }
 

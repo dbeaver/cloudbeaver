@@ -6,14 +6,11 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { ConnectionsAdministrationTabService } from './ConnectionsAdministrationTabService.js';
 
-@injectable(() => [ConnectionsAdministrationTabService])
 export class ConnectionsAdministrationServiceBootstrap extends Bootstrap {
-  constructor(private readonly connectionsAdministrationTabService: ConnectionsAdministrationTabService) {
-    super();
-  }
+  private readonly connectionsAdministrationTabService = inject(ConnectionsAdministrationTabService);
 
   override register(): void | Promise<void> {
     this.connectionsAdministrationTabService.createRootTab();

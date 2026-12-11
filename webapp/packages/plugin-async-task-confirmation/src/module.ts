@@ -6,13 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { AsyncTaskConfirmationBootstrap } from './AsyncTaskConfirmationBootstrap.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-async-task-confirmation',
-
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(Bootstrap, AsyncTaskConfirmationBootstrap);
-  },
-});
+export default Layer.module(AsyncTaskConfirmationBootstrap);

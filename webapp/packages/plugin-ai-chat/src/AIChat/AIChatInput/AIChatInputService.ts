@@ -6,13 +6,13 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { inject } from '@cloudbeaver/core-di';
 import type { ClipboardEvent, DragEvent, RefObject } from 'react';
 import { makeObservable, observable, runInAction } from 'mobx';
 
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
 import type { IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { ExecutionContext, ExecutorInterrupter, SyncExecutor } from '@cloudbeaver/core-executor';
 import type { AiSendChatMessageInfoFragment } from '@cloudbeaver/core-sdk';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
@@ -50,8 +50,10 @@ export interface IAIChatInputSubmission extends IAIChatInputProps {
   prompt: string;
 }
 
-@injectable(() => [AIChatConversationsService, AIChatMessageService, UserInfoResource, AIChatConversationsResource])
 export class AIChatInputService {
+  private readonly aiChatConversationsService = inject(AIChatConversationsService);
+  private readonly aiChatMessageService = inject(AIChatMessageService);
+
   readonly onDrag = new SyncExecutor<IAIChatInputDragEvent>();
   readonly onPaste = new SyncExecutor<IAIChatInputPasteEvent>();
   readonly onValidate = new SyncExecutor<IAIChatInputValidation>();
@@ -62,12 +64,10 @@ export class AIChatInputService {
 
   private readonly states = new Map<string, AIChatInputState>();
 
-  constructor(
-    private readonly aiChatConversationsService: AIChatConversationsService,
-    private readonly aiChatMessageService: AIChatMessageService,
-    userInfoResource: UserInfoResource,
-    aiChatConversationsResource: AIChatConversationsResource,
-  ) {
+  constructor() {
+    const userInfoResource = inject(UserInfoResource);
+    const aiChatConversationsResource = inject(AIChatConversationsResource);
+
     makeObservable<this, 'states'>(this, {
       states: observable.shallow,
     });

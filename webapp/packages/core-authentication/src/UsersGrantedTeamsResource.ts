@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { CachedMapAllKey, CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { GraphQLService, type GetUserGrantedTeamsQuery } from '@cloudbeaver/core-sdk';
 
@@ -13,13 +13,12 @@ import { UsersResource } from './UsersResource.js';
 
 type UserGrantedTeams = GetUserGrantedTeamsQuery['user']['grantedTeamsInfo'];
 
-@injectable(() => [GraphQLService, UsersResource])
 export class UsersGrantedTeamsResource extends CachedMapResource<string, UserGrantedTeams> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    usersResource: UsersResource,
-  ) {
+  private readonly graphQLService = inject(GraphQLService);
+
+  constructor() {
     super();
+    const usersResource = inject(UsersResource);
 
     this.sync(usersResource);
     usersResource.onItemDelete.addHandler(this.delete.bind(this));

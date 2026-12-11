@@ -6,23 +6,10 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { UserLoadingErrorDialogBootstrap } from './UserLoadingErrorDialogBootstrap.js';
 import { PluginBootstrap } from './PluginBootstrap.js';
 import { AuthDialogService } from './Dialog/AuthDialogService.js';
 import { AuthenticationService } from './AuthenticationService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-authentication',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, proxy(UserLoadingErrorDialogBootstrap))
-      .addSingleton(Bootstrap, proxy(PluginBootstrap))
-      .addSingleton(Bootstrap, proxy(AuthenticationService))
-      .addSingleton(UserLoadingErrorDialogBootstrap)
-      .addSingleton(PluginBootstrap)
-      .addSingleton(AuthDialogService)
-      .addSingleton(AuthenticationService);
-  },
-});
+export default Layer.module(UserLoadingErrorDialogBootstrap, PluginBootstrap, AuthenticationService, AuthDialogService);

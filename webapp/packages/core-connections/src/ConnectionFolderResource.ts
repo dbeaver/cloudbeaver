@@ -5,10 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { action, makeObservable, runInAction } from 'mobx';
 
 import { AppAuthService } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import {
   CachedMapAllKey,
   CachedMapResource,
@@ -36,15 +36,14 @@ export const CONNECTION_FOLDER_NAME_VALIDATION = /^(?!\.)[^\\/:\\"'<>|?*]+$/u;
 
 export const ConnectionFolderProjectKey = resourceKeyAliasFactory('@connection-folder/project', (projectId: string) => ({ projectId }));
 
-@injectable(() => [GraphQLService, NavNodeInfoResource, SessionDataResource, AppAuthService])
 export class ConnectionFolderResource extends CachedMapResource<IConnectionFolderParam, ConnectionFolder> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
-    sessionDataResource: SessionDataResource,
-    appAuthService: AppAuthService,
-  ) {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly navNodeInfoResource = inject(NavNodeInfoResource);
+
+  constructor() {
     super();
+    const sessionDataResource = inject(SessionDataResource);
+    const appAuthService = inject(AppAuthService);
 
     appAuthService.requireAuthentication(this);
     sessionDataResource.outdateResource(this);

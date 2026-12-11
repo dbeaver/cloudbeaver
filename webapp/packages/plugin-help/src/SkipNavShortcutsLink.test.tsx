@@ -7,6 +7,8 @@
  */
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Layer } from '@cloudbeaver/core-di';
+import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { renderInApp } from '@cloudbeaver/tests-runner';
 
 import { SkipNavShortcutsLink } from './SkipNavShortcutsLink.js';
@@ -25,17 +27,11 @@ vi.mock('@cloudbeaver/core-blocks', () => ({
   useTranslate: () => (key: string) => (key === 'shortcuts_title' ? 'Keyboard shortcuts' : key),
 }));
 
-vi.mock('@cloudbeaver/core-di', () => ({
-  useService: () => ({ open: mocks.open }),
-}));
-
-vi.mock('@cloudbeaver/core-dialogs', () => ({
-  CommonDialogService: vi.fn(),
-}));
-
 vi.mock('@dbeaver/ui-kit', () => ({
   UnstyledButton: (props: ComponentProps<'button'>) => <button {...props} />,
 }));
+
+const testLayer = Layer.mock(CommonDialogService, { open: mocks.open });
 
 describe('SkipNavShortcutsLink', () => {
   beforeEach(() => {
@@ -43,7 +39,7 @@ describe('SkipNavShortcutsLink', () => {
   });
 
   it('renders a skip navigation button for keyboard shortcuts', () => {
-    const { getByRole } = renderInApp(<SkipNavShortcutsLink />);
+    const { getByRole } = renderInApp(<SkipNavShortcutsLink />, {}, testLayer);
 
     const button = getByRole('button', { name: 'Keyboard shortcuts' });
 
@@ -52,7 +48,7 @@ describe('SkipNavShortcutsLink', () => {
   });
 
   it('opens the shortcuts dialog when clicked', async () => {
-    const { getByRole, user } = renderInApp(<SkipNavShortcutsLink />);
+    const { getByRole, user } = renderInApp(<SkipNavShortcutsLink />, {}, testLayer);
 
     await user.click(getByRole('button', { name: 'Keyboard shortcuts' }));
 

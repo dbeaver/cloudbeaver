@@ -7,7 +7,7 @@
  */
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
 
@@ -18,23 +18,12 @@ import { UserProfileFormAuthenticationService } from './UserProfileFormAuthentic
 
 const ChangePassword = importLazyComponent(() => import('./ChangePassword.js').then(m => m.ChangePassword));
 
-@injectable(() => [
-  UserProfileTabsService,
-  UserInfoResource,
-  UserProfileOptionsPanelService,
-  UserProfileFormAuthenticationService,
-  CommonDialogService,
-])
 export class UserProfileFormAuthenticationPartBootstrap extends Bootstrap {
-  constructor(
-    private readonly userProfileTabsService: UserProfileTabsService,
-    private readonly userInfoResource: UserInfoResource,
-    private readonly userProfileOptionsPanelService: UserProfileOptionsPanelService,
-    private readonly userProfileFormAuthenticationService: UserProfileFormAuthenticationService,
-    private readonly commonDialogService: CommonDialogService,
-  ) {
-    super();
-  }
+  private readonly userProfileTabsService = inject(UserProfileTabsService);
+  private readonly userInfoResource = inject(UserInfoResource);
+  private readonly userProfileOptionsPanelService = inject(UserProfileOptionsPanelService);
+  private readonly userProfileFormAuthenticationService = inject(UserProfileFormAuthenticationService);
+  private readonly commonDialogService = inject(CommonDialogService);
 
   override register(): void {
     this.userProfileOptionsPanelService.onClose.addHandler(this.closeHandler.bind(this));

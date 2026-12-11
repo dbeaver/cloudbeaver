@@ -5,10 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { computed, makeObservable } from 'mobx';
 
 import { UserConfigurationStorage, UserDataService } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import { BottomPanelService } from '@cloudbeaver/core-ui';
 import { ToolsPanelService } from '@cloudbeaver/plugin-tools-panel';
 
@@ -22,8 +22,13 @@ interface ISettings {
   active: boolean;
 }
 
-@injectable(() => [UserDataService, ToolsPanelService, LogViewerSettingsService, BottomPanelService, UserConfigurationStorage])
 export class LogViewerService {
+  private readonly userDataService = inject(UserDataService);
+  private readonly toolsPanelService = inject(ToolsPanelService);
+  private readonly logViewerSettingsService = inject(LogViewerSettingsService);
+  private readonly bottomPanelService = inject(BottomPanelService);
+  private readonly userConfigurationStorage = inject(UserConfigurationStorage);
+
   get settings() {
     return this.userDataService.withStorage(this.userConfigurationStorage).getUserData(logViewerSettingsKey, getLogViewerDefaultSettings);
   }
@@ -36,13 +41,7 @@ export class LogViewerService {
     return this.toolsPanelService.disabled || this.logViewerSettingsService.disabled;
   }
 
-  constructor(
-    private readonly userDataService: UserDataService,
-    private readonly toolsPanelService: ToolsPanelService,
-    private readonly logViewerSettingsService: LogViewerSettingsService,
-    private readonly bottomPanelService: BottomPanelService,
-    private readonly userConfigurationStorage: UserConfigurationStorage,
-  ) {
+  constructor() {
     makeObservable<LogViewerService>(this, {
       settings: computed,
       disabled: computed,

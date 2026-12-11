@@ -7,7 +7,7 @@
  */
 import { computed, type IReactionDisposer, makeObservable, observable, reaction } from 'mobx';
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { UIError } from '@cloudbeaver/core-events';
 import { type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 
@@ -46,8 +46,9 @@ export interface IStyleRegistry {
   styles: Style[];
 }
 
-@injectable(() => [ThemeSettingsService])
 export class ThemeService extends Bootstrap {
+  private readonly themeSettingsService = inject(ThemeSettingsService);
+
   get themes(): ITheme[] {
     return Array.from(this.themeMap.values());
   }
@@ -72,7 +73,7 @@ export class ThemeService extends Bootstrap {
   private readonly themeMap: Map<string, ITheme>;
   private reactionDisposer: IReactionDisposer | null;
 
-  constructor(private readonly themeSettingsService: ThemeSettingsService) {
+  constructor() {
     super();
 
     this.reactionDisposer = null;

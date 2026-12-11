@@ -5,6 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { toJS } from 'mobx';
 import {
   CONNECTION_INFO_PARAM_SCHEMA,
@@ -12,7 +13,6 @@ import {
   isConnectionInfoParamEqual,
   type IConnectionInfoParams,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
 import { CachedMapResource, isResourceAlias, type ResourceKey, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { GraphQLService, type GetUserConnectionAiScopeQuery } from '@cloudbeaver/core-sdk';
@@ -21,14 +21,14 @@ import { ConnectionInfoAiResource } from './ConnectionInfoAiResource.js';
 
 export type ConnectionInfoAiScope = GetUserConnectionAiScopeQuery['scope'];
 
-@injectable(() => [GraphQLService, ConnectionInfoResource, ConnectionInfoAiResource])
 export class ConnectionInfoAiScopeResource extends CachedMapResource<IConnectionInfoParams, ConnectionInfoAiScope> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    connectionInfoAiResource: ConnectionInfoAiResource,
-  ) {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+
+  constructor() {
     super();
+    const connectionInfoAiResource = inject(ConnectionInfoAiResource);
+
     this.sync(connectionInfoAiResource);
     this.before(ExecutorInterrupter.interrupter(key => !this.connectionInfoResource.isConnected(key)));
     connectionInfoAiResource.onDataUpdate.addHandler(this.markOutdated.bind(this));

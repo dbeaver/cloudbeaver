@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { useEffect, useRef } from 'react';
-import { IServiceProvider, useService } from '@cloudbeaver/core-di';
+import { useService, useContainer } from '@cloudbeaver/core-di';
 import { ConnectionFormState } from './ConnectionFormState.js';
 import { ConnectionFormService } from './ConnectionFormService.js';
 import type { IConnectionFormState } from './IConnectionFormState.js';
@@ -21,7 +21,7 @@ const EMPTY_CONNECTION_INFO_PARAMS: IConnectionFormState = {
 };
 
 export function useConnectionFormState(params: IConnectionInfoParams, configure?: (state: ConnectionFormState) => any): ConnectionFormState {
-  const serviceProvider = useService(IServiceProvider);
+  const serviceProvider = useContainer();
   const connectionFormService = useService(ConnectionFormService);
   const ref = useRef<ConnectionFormState>(null);
 

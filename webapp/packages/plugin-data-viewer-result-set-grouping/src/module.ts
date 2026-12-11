@@ -6,13 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { ModuleRegistry, Bootstrap } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { DVResultSetGroupingPluginBootstrap } from './DVResultSetGroupingPluginBootstrap.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-data-viewer-result-set-grouping',
-
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(Bootstrap, DVResultSetGroupingPluginBootstrap);
-  },
-});
+export default Layer.module(DVResultSetGroupingPluginBootstrap);

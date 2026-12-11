@@ -6,22 +6,21 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { ServerEventId, SessionResource, type Unsubscribe } from '@cloudbeaver/core-root';
 
 import { NavMetadataEventHandler } from './NavMetadataEventHandler.js';
 import { NavNodeManagerService } from './NavNodeManagerService.js';
 
-@injectable(() => [NavMetadataEventHandler, NavNodeManagerService, SessionResource])
 export class NavMetadataRefreshBootstrap extends Bootstrap {
+  private readonly navNodeManagerService = inject(NavNodeManagerService);
+
   private readonly unsubscribe: Unsubscribe;
 
-  constructor(
-    navMetadataEventHandler: NavMetadataEventHandler,
-    private readonly navNodeManagerService: NavNodeManagerService,
-    sessionResource: SessionResource,
-  ) {
+  constructor() {
     super();
+    const navMetadataEventHandler = inject(NavMetadataEventHandler);
+    const sessionResource = inject(SessionResource);
 
     this.unsubscribe = navMetadataEventHandler.onEvent(
       ServerEventId.CbNavigatorMetadataChanged,
@@ -31,7 +30,7 @@ export class NavMetadataRefreshBootstrap extends Bootstrap {
     );
   }
 
-  protected override dispose(): void {
+  override dispose(): void {
     this.unsubscribe();
     super.dispose();
   }

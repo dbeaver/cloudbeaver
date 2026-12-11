@@ -16,7 +16,7 @@ import {
   isObjectCatalogProvider,
   isObjectSchemaProvider,
 } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import type { IExecutorHandler } from '@cloudbeaver/core-executor';
 import { ExtensionUtils } from '@cloudbeaver/core-extensions';
@@ -53,39 +53,20 @@ interface IActiveConnectionContext {
   schemaId?: string;
 }
 
-@injectable(() => [
-  SqlEditorNavigatorService,
-  NavigationTabsService,
-  ViewService,
-  ActionService,
-  MenuService,
-  SessionActionService,
-  CommonDialogService,
-  SqlEditorTabService,
-  SqlDataSourceService,
-  ConnectionInfoResource,
-  SqlEditorService,
-  LocalizationService,
-  SqlEditorSettingsService,
-])
 export class SqlEditorBootstrap extends Bootstrap {
-  constructor(
-    private readonly sqlEditorNavigatorService: SqlEditorNavigatorService,
-    private readonly navigationTabsService: NavigationTabsService,
-    private readonly viewService: ViewService,
-    private readonly actionService: ActionService,
-    private readonly menuService: MenuService,
-    private readonly sessionActionService: SessionActionService,
-    private readonly commonDialogService: CommonDialogService,
-    private readonly sqlEditorTabService: SqlEditorTabService,
-    private readonly sqlDataSourceService: SqlDataSourceService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly sqlEditorService: SqlEditorService,
-    private readonly localizationService: LocalizationService,
-    private readonly sqlEditorSettingsService: SqlEditorSettingsService,
-  ) {
-    super();
-  }
+  private readonly sqlEditorNavigatorService = inject(SqlEditorNavigatorService);
+  private readonly navigationTabsService = inject(NavigationTabsService);
+  private readonly viewService = inject(ViewService);
+  private readonly actionService = inject(ActionService);
+  private readonly menuService = inject(MenuService);
+  private readonly sessionActionService = inject(SessionActionService);
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly sqlEditorTabService = inject(SqlEditorTabService);
+  private readonly sqlDataSourceService = inject(SqlDataSourceService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly sqlEditorService = inject(SqlEditorService);
+  private readonly localizationService = inject(LocalizationService);
+  private readonly sqlEditorSettingsService = inject(SqlEditorSettingsService);
 
   override register(): void {
     this.navigationTabsService.welcomeContainer.add(WelcomeNewSqlEditor, undefined, () => this.sqlEditorSettingsService.disabled);

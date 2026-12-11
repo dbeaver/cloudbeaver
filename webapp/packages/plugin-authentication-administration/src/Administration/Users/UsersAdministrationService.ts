@@ -10,7 +10,7 @@ import React from 'react';
 import { AdministrationItemService, type IAdministrationItem } from '@cloudbeaver/core-administration';
 import { type AdminUser, TeamsResource, UsersResource } from '@cloudbeaver/core-authentication';
 import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { TabsContainer } from '@cloudbeaver/core-ui';
 
 import { EUsersAdministrationSub, UsersAdministrationNavigationService } from './UsersAdministrationNavigationService.js';
@@ -39,8 +39,11 @@ export interface IUsersActionButtonProps {
   filters: IUserFilters;
 }
 
-@injectable(() => [AdministrationItemService, TeamsResource, UsersResource])
 export class UsersAdministrationService extends Bootstrap {
+  private readonly administrationItemService = inject(AdministrationItemService);
+  private readonly teamsResource = inject(TeamsResource);
+  private readonly usersResource = inject(UsersResource);
+
   readonly tabsContainer: TabsContainer;
   readonly userDetailsInfoPlaceholder: PlaceholderContainer<IUserDetailsInfoProps>;
   readonly informationPlaceholder: PlaceholderContainer;
@@ -48,12 +51,9 @@ export class UsersAdministrationService extends Bootstrap {
   readonly actionButtonsPlaceholder: PlaceholderContainer<IUsersActionButtonProps>;
   administrationItem!: IAdministrationItem;
 
-  constructor(
-    private readonly administrationItemService: AdministrationItemService,
-    private readonly teamsResource: TeamsResource,
-    private readonly usersResource: UsersResource,
-  ) {
+  constructor() {
     super();
+
     this.userDetailsInfoPlaceholder = new PlaceholderContainer();
     this.tabsContainer = new TabsContainer('Access Control');
     this.informationPlaceholder = new PlaceholderContainer();

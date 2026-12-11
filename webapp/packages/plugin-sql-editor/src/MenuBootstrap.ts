@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { WindowEventsService } from '@cloudbeaver/core-root';
 import { getTextFileReadingProcess, throttle } from '@cloudbeaver/core-utils';
 import { withTimestamp } from '@dbeaver/js-helpers';
@@ -60,33 +60,17 @@ const EXECUTIONS_ACTIONS = [ACTION_SQL_EDITOR_EXECUTE, ACTION_SQL_EDITOR_EXECUTE
 const LOCAL_EXPORT_TAB_ID = 'sql-editor-local-export-tab';
 const LocalExportPanel = importLazyComponent(() => import('./LocalExport/LocalExportPanel.js').then(module => module.LocalExportPanel));
 
-@injectable(() => [
-  MenuService,
-  ActionService,
-  KeyBindingService,
-  SqlDataSourceService,
-  WindowEventsService,
-  ConnectionInfoResource,
-  SqlEditorSettingsService,
-  NotificationService,
-  CommonDialogService,
-  ScriptExportService,
-])
 export class MenuBootstrap extends Bootstrap {
-  constructor(
-    private readonly menuService: MenuService,
-    private readonly actionService: ActionService,
-    private readonly keyBindingService: KeyBindingService,
-    private readonly sqlDataSourceService: SqlDataSourceService,
-    private readonly windowEventsService: WindowEventsService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly sqlEditorSettingsService: SqlEditorSettingsService,
-    private readonly notificationService: NotificationService,
-    private readonly commonDialogService: CommonDialogService,
-    private readonly scriptExportService: ScriptExportService,
-  ) {
-    super();
-  }
+  private readonly menuService = inject(MenuService);
+  private readonly actionService = inject(ActionService);
+  private readonly keyBindingService = inject(KeyBindingService);
+  private readonly sqlDataSourceService = inject(SqlDataSourceService);
+  private readonly windowEventsService = inject(WindowEventsService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly sqlEditorSettingsService = inject(SqlEditorSettingsService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly scriptExportService = inject(ScriptExportService);
 
   override register(): void {
     this.windowEventsService.onFocusChange.addHandler(throttle(this.focusChangeHandler.bind(this), SYNC_DELAY, false));

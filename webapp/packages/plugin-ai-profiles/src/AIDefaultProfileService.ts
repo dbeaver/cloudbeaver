@@ -6,10 +6,10 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { inject } from '@cloudbeaver/core-di';
 import { computed, makeObservable, observable } from 'mobx';
 
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import { SettingsProviderService, type SettingsProvider } from '@cloudbeaver/core-settings';
 import { schema } from '@cloudbeaver/core-utils';
@@ -24,16 +24,16 @@ const settingsSchema = schema.object({
   [LEGACY_DEFAULT_PROFILE_KEY]: schema.string().nullable().default(null),
 });
 
-@injectable(() => [AIProfilesResource, UserInfoResource, SettingsProviderService])
 export class AIDefaultProfileService {
+  private readonly aiProfilesResource = inject(AIProfilesResource);
+  private readonly userInfoResource = inject(UserInfoResource);
+
   private readonly settings: SettingsProvider<typeof settingsSchema>;
   private savingPromise: Promise<void> | null = null;
 
-  constructor(
-    private readonly aiProfilesResource: AIProfilesResource,
-    private readonly userInfoResource: UserInfoResource,
-    settingsProviderService: SettingsProviderService,
-  ) {
+  constructor() {
+    const settingsProviderService = inject(SettingsProviderService);
+
     this.settings = settingsProviderService.createSettings(settingsSchema);
     makeObservable<this, 'savingPromise'>(this, {
       savingPromise: observable.ref,

@@ -6,14 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { ProductInfoService } from './ProductInfoService.js';
 import { ProductInfoNavigationService } from './ProductInfoNavigationService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-product-information-administration',
-
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(Dependency, proxy(ProductInfoService)).addSingleton(ProductInfoNavigationService).addSingleton(ProductInfoService);
-  },
-});
+export default Layer.module(ProductInfoService, ProductInfoNavigationService);

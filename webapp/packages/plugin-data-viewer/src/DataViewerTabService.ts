@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { ConnectionInfoResource, ConnectionsManagerService, type IConnectionExecutorData } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { type INodeNavigationData, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
@@ -27,29 +27,19 @@ import { TableViewerStorageService } from './TableViewer/TableViewerStorageServi
 const DataViewerTab = importLazyComponent(() => import('./DataViewerPage/DataViewerTab.js').then(module => module.DataViewerTab));
 const DataViewerPanel = importLazyComponent(() => import('./DataViewerPage/DataViewerPanel.js').then(module => module.DataViewerPanel));
 
-@injectable(() => [
-  NavNodeManagerService,
-  ObjectViewerTabService,
-  DBObjectPageService,
-  NotificationService,
-  ConnectionsManagerService,
-  NavigationTabsService,
-  ConnectionInfoResource,
-  TableViewerStorageService,
-])
 export class DataViewerTabService {
+  private readonly navNodeManagerService = inject(NavNodeManagerService);
+  private readonly objectViewerTabService = inject(ObjectViewerTabService);
+  private readonly dbObjectPageService = inject(DBObjectPageService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly connectionsManagerService = inject(ConnectionsManagerService);
+  private readonly navigationTabsService = inject(NavigationTabsService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly tableViewerStorageService = inject(TableViewerStorageService);
+
   readonly page: ObjectPage<IDataViewerPageState>;
 
-  constructor(
-    private readonly navNodeManagerService: NavNodeManagerService,
-    private readonly objectViewerTabService: ObjectViewerTabService,
-    private readonly dbObjectPageService: DBObjectPageService,
-    private readonly notificationService: NotificationService,
-    private readonly connectionsManagerService: ConnectionsManagerService,
-    private readonly navigationTabsService: NavigationTabsService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly tableViewerStorageService: TableViewerStorageService,
-  ) {
+  constructor() {
     this.page = this.dbObjectPageService.register({
       key: 'data_viewer_data',
       priority: 2,

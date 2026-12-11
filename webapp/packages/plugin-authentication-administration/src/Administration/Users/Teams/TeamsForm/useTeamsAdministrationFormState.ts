@@ -7,14 +7,14 @@
  */
 import { useEffect, useRef } from 'react';
 
-import { IServiceProvider, useService } from '@cloudbeaver/core-di';
+import { useService, useContainer } from '@cloudbeaver/core-di';
 
 import { TeamsAdministrationFormService } from './TeamsAdministrationFormService.js';
 import { TeamsAdministrationFormState } from './TeamsAdministrationFormState.js';
 
 export function useTeamsAdministrationFormState(id: string | null, configure?: (state: TeamsAdministrationFormState) => any) {
   const teamsAdministrationFormService = useService(TeamsAdministrationFormService);
-  const serviceProvider = useService(IServiceProvider);
+  const serviceProvider = useContainer();
   const ref = useRef<null | TeamsAdministrationFormState>(null);
 
   if (ref.current?.state.teamId !== id) {

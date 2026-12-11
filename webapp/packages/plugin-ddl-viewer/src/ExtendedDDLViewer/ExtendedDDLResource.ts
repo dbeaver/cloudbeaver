@@ -5,17 +5,16 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
 import { CachedMapResource, isResourceAlias, type ResourceKey, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { GraphQLService } from '@cloudbeaver/core-sdk';
 
-@injectable(() => [GraphQLService, NavNodeInfoResource])
 export class ExtendedDDLResource extends CachedMapResource<string, string> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
-  ) {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly navNodeInfoResource = inject(NavNodeInfoResource);
+
+  constructor() {
     super();
 
     this.navNodeInfoResource.outdateResource(this);

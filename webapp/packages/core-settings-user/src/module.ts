@@ -6,14 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { SettingsUserBootstrap } from './SettingsUserBootstrap.js';
 import { UserSettingsService } from './UserSettingsService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/core-settings-user',
-
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(Bootstrap, proxy(SettingsUserBootstrap)).addSingleton(SettingsUserBootstrap).addSingleton(UserSettingsService);
-  },
-});
+export default Layer.module(SettingsUserBootstrap, UserSettingsService);

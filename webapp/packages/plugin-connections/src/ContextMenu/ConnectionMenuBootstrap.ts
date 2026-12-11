@@ -19,7 +19,7 @@ import {
   EConnectionFeature,
   isConnectionNode,
 } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { NotificationService } from '@cloudbeaver/core-events';
@@ -54,41 +54,21 @@ const ChangeDatabasePasswordDialog = React.lazy(async () => {
   return { default: ChangeDatabasePasswordDialog };
 });
 
-@injectable(() => [
-  NotificationService,
-  ConnectionInfoResource,
-  DBDriverResource,
-  ConnectionInfoAuthPropertiesResource,
-  ConnectionsManagerService,
-  ActionService,
-  MenuService,
-  PublicConnectionFormService,
-  ConnectionsSettingsService,
-  ServerConfigResource,
-  LocalizationService,
-  CommonDialogService,
-  NodeDeletionService,
-  NavTreeResource,
-])
 export class ConnectionMenuBootstrap extends Bootstrap {
-  constructor(
-    private readonly notificationService: NotificationService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly dbDriverResource: DBDriverResource,
-    private readonly connectionInfoAuthPropertiesResource: ConnectionInfoAuthPropertiesResource,
-    private readonly connectionsManagerService: ConnectionsManagerService,
-    private readonly actionService: ActionService,
-    private readonly menuService: MenuService,
-    private readonly publicConnectionFormService: PublicConnectionFormService,
-    private readonly connectionsSettingsService: ConnectionsSettingsService,
-    private readonly serverConfigResource: ServerConfigResource,
-    private readonly localizationService: LocalizationService,
-    private readonly commonDialogService: CommonDialogService,
-    private readonly nodeDeletionService: NodeDeletionService,
-    private readonly navTreeResource: NavTreeResource,
-  ) {
-    super();
-  }
+  private readonly notificationService = inject(NotificationService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly dbDriverResource = inject(DBDriverResource);
+  private readonly connectionInfoAuthPropertiesResource = inject(ConnectionInfoAuthPropertiesResource);
+  private readonly connectionsManagerService = inject(ConnectionsManagerService);
+  private readonly actionService = inject(ActionService);
+  private readonly menuService = inject(MenuService);
+  private readonly publicConnectionFormService = inject(PublicConnectionFormService);
+  private readonly connectionsSettingsService = inject(ConnectionsSettingsService);
+  private readonly serverConfigResource = inject(ServerConfigResource);
+  private readonly localizationService = inject(LocalizationService);
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly nodeDeletionService = inject(NodeDeletionService);
+  private readonly navTreeResource = inject(NavTreeResource);
 
   override register(): void {
     this.actionService.addHandler({
