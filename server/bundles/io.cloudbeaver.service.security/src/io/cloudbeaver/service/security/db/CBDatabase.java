@@ -19,6 +19,7 @@ package io.cloudbeaver.service.security.db;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.Strictness;
+import io.cloudbeaver.DBWConstants;
 import io.cloudbeaver.auth.provider.local.LocalAuthProviderConstants;
 import io.cloudbeaver.model.app.ServletApplication;
 import io.cloudbeaver.model.config.WebDatabaseConfig;
@@ -45,6 +46,7 @@ import org.jkiss.dbeaver.model.security.user.SMTeam;
 import org.jkiss.dbeaver.model.security.user.SMUser;
 import org.jkiss.dbeaver.model.sql.db.InternalDB;
 import org.jkiss.dbeaver.model.sql.db.InternalProxyConnection;
+import org.jkiss.dbeaver.model.sql.schema.SQLInitialSchemaFiller;
 import org.jkiss.dbeaver.model.sql.schema.SQLSchemaConfig;
 import org.jkiss.dbeaver.registry.DataSourceProviderRegistry;
 import org.jkiss.dbeaver.registry.storage.H2Migrator;
@@ -67,6 +69,7 @@ import java.sql.Connection;
 import java.sql.Driver;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.util.*;
 import java.util.stream.Collectors;
 import javax.sql.DataSource;
@@ -77,20 +80,10 @@ import javax.sql.DataSource;
 public class CBDatabase extends InternalDB<WebDatabaseConfig> {
     private static final Log log = Log.getLog(CBDatabase.class);
 
-    private static final int CURRENT_SCHEMA_VERSION = 31;
+    private static final int DIRECT_READ_PERMISSION_SCHEMA_VERSION = 32;
+    private static final int CURRENT_SCHEMA_VERSION = DIRECT_READ_PERMISSION_SCHEMA_VERSION;
     private static final String SCHEMA_ID = "CB_CE";
-
-    private static final SQLSchemaConfig SCHEMA_CREATE_CONFIG = new SQLSchemaConfig(
-        SCHEMA_ID,
-        "db/cb_schema_create",
-        "db/cb_schema_update_",
-        CURRENT_SCHEMA_VERSION,
-        0,
-        new CBSchemaVersionManager(CURRENT_SCHEMA_VERSION, SCHEMA_ID),
-        CBDatabase.class.getClassLoader(),
-        null
-    );
-
+    private static final String INITIAL_DATA_GRANTOR = "initial-data-configuration";
     private static final String DEFAULT_DB_USER_NAME = "cb-data";
     private static final String DEFAULT_DB_PWD_FILE = ".database-credentials.dat";
     private static final String V1_DB_NAME = "cb.h2.dat";
@@ -113,15 +106,69 @@ public class CBDatabase extends InternalDB<WebDatabaseConfig> {
         @NotNull WebDatabaseConfig databaseConfiguration,
         @NotNull List<SQLSchemaConfig> sqlSchemaConfigList
     ) {
-        super("Security Manager", databaseConfiguration, appendSchemaConfig(sqlSchemaConfigList));
+        super("Security Manager", databaseConfiguration, appendSchemaConfig(application, sqlSchemaConfigList));
         this.application = application;
-        SCHEMA_CREATE_CONFIG.setInitialSchemaFiller(this::fillInitialSchemaData);
+        getSchemaConfigList().getFirst().setInitialSchemaFiller(this::fillInitialSchemaData);
     }
 
-    private static List<SQLSchemaConfig> appendSchemaConfig(List<SQLSchemaConfig> sqlSchemaConfigList) {
+    @NotNull
+    private static List<SQLSchemaConfig> appendSchemaConfig(
+        @NotNull ServletApplication application,
+        @NotNull List<SQLSchemaConfig> sqlSchemaConfigList
+    ) {
         List<SQLSchemaConfig> sqlSchemaConfigs = new ArrayList<>(sqlSchemaConfigList);
-        sqlSchemaConfigs.add(0, SCHEMA_CREATE_CONFIG);
+        sqlSchemaConfigs.add(0, new SQLSchemaConfig(
+            SCHEMA_ID,
+            "db/cb_schema_create",
+            "db/cb_schema_update_",
+            CURRENT_SCHEMA_VERSION,
+            0,
+            new CBSchemaVersionManager(CURRENT_SCHEMA_VERSION, SCHEMA_ID) {
+                @Nullable
+                @Override
+                public SQLInitialSchemaFiller getDataMigration(int version) {
+                    if (version != DIRECT_READ_PERMISSION_SCHEMA_VERSION) {
+                        return null;
+                    }
+                    return (monitor, connection) -> {
+                        if (!application.isMultiNode()) {
+                            migrateDirectReadPermission(application, connection);
+                        }
+                    };
+                }
+            },
+            CBDatabase.class.getClassLoader()
+        ));
         return sqlSchemaConfigs;
+    }
+
+    private static void migrateDirectReadPermission(
+        @NotNull ServletApplication application,
+        @NotNull Connection connection
+    ) throws SQLException {
+        String defaultTeam = application.getAppConfiguration().getDefaultUserTeam();
+        if (CommonUtils.isEmpty(defaultTeam)) {
+            return;
+        }
+        String permission = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION;
+        if (JDBCUtils.executeQuery(
+            connection,
+            "SELECT PERMISSION_ID FROM {table_prefix}CB_AUTH_PERMISSIONS WHERE SUBJECT_ID=? AND PERMISSION_ID=?",
+            defaultTeam,
+            permission
+        ) != null) {
+            return;
+        }
+        try (PreparedStatement statement = connection.prepareStatement("""
+            INSERT INTO {table_prefix}CB_AUTH_PERMISSIONS (SUBJECT_ID, PERMISSION_ID, GRANT_TIME, GRANTED_BY)
+            VALUES (?, ?, ?, ?)
+            """)) {
+            statement.setString(1, defaultTeam);
+            statement.setString(2, permission);
+            statement.setTimestamp(3, new Timestamp(System.currentTimeMillis()));
+            statement.setString(4, INITIAL_DATA_GRANTOR);
+            statement.executeUpdate();
+        }
     }
 
     public void setAdminSecurityController(SMAdminController adminSecurityController) {
@@ -391,7 +438,7 @@ public class CBDatabase extends InternalDB<WebDatabaseConfig> {
                         adminSecurityController.setSubjectPermissions(
                             team.getTeamId(),
                             new ArrayList<>(team.getPermissions()),
-                            "initial-data-configuration"
+                            INITIAL_DATA_GRANTOR
                         );
                     }
                 }

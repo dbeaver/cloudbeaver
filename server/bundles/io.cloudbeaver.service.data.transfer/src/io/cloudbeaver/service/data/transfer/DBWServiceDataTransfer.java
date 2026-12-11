@@ -16,14 +16,15 @@
  */
 package io.cloudbeaver.service.data.transfer;
 
+import io.cloudbeaver.DBWConstants;
 import io.cloudbeaver.DBWebException;
 import io.cloudbeaver.WebAction;
 import io.cloudbeaver.model.WebAsyncTaskInfo;
+import io.cloudbeaver.model.WebConnectionInfo;
 import io.cloudbeaver.model.session.WebSession;
 import io.cloudbeaver.service.DBWService;
 import io.cloudbeaver.service.data.transfer.impl.*;
 import io.cloudbeaver.service.sql.WebSQLContextInfo;
-import io.cloudbeaver.service.sql.WebSQLProcessor;
 import org.jkiss.code.NotNull;
 import org.jkiss.dbeaver.DBException;
 import org.jkiss.dbeaver.model.rm.RMConstants;
@@ -47,9 +48,12 @@ public interface DBWServiceDataTransfer extends DBWService {
     List<WebDataTransferStreamProcessor> getAvailableImportStreamProcessors(@NotNull WebSession session) throws DBWebException;
 
     @NotNull
-    @WebAction(requireGlobalPermissions = RMConstants.PERMISSION_DATA_EDITOR_EXPORT)
+    @WebAction(
+        requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION,
+        requireGlobalPermissions = RMConstants.PERMISSION_DATA_EDITOR_EXPORT
+    )
     WebAsyncTaskInfo dataTransferExportDataFromContainer(
-        @NotNull WebSQLProcessor sqlProcessor,
+        @NotNull WebConnectionInfo connectionInfo,
         @NotNull String containerNodePath,
         @NotNull WebDataTransferParameters parameters
     ) throws DBWebException;

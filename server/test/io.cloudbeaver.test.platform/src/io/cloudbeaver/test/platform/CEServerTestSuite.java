@@ -37,6 +37,7 @@ import io.cloudbeaver.test.platform.admin.AdminImportUsersTest;
 import io.cloudbeaver.test.platform.admin.AdminLastLoginTimeTest;
 import io.cloudbeaver.test.platform.admin.AdminTeamPermissionsTest;
 import io.cloudbeaver.test.platform.admin.AdminUserTeamGrantTest;
+import io.cloudbeaver.test.platform.admin.StandaloneReadPermissionMigrationTest;
 import io.cloudbeaver.test.platform.admin.UserTeamGrantMigrationTest;
 import io.cloudbeaver.test.platform.fs.FileSystemMutationTest;
 import io.cloudbeaver.test.platform.fs.FileSystemSecurityTest;
@@ -84,10 +85,12 @@ import org.junit.platform.suite.api.Suite;
         AdminLastLoginTimeTest.class,
         AdminTeamPermissionsTest.class,
         AdminUserTeamGrantTest.class,
+        StandaloneReadPermissionMigrationTest.class,
         UserTeamGrantMigrationTest.class,
         BlankLineDelimiterTest.class,
         SQLParameterPreferencesTest.class,
         GenerateSQLResultSetTest.class,
+        DirectDataReadPermissionTest.class,
         WebSQLDataUpdateTest.class,
         WebSQLMetadataRefreshTest.class,
         WebSQLQueryDataContainerTest.class,

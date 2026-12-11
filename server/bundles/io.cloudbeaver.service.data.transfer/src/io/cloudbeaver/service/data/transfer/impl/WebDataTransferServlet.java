@@ -16,6 +16,7 @@
  */
 package io.cloudbeaver.service.data.transfer.impl;
 
+import io.cloudbeaver.DBWConstants;
 import io.cloudbeaver.DBWebException;
 import io.cloudbeaver.model.session.WebSession;
 import io.cloudbeaver.server.WebApplication;
@@ -57,6 +58,10 @@ public class WebDataTransferServlet extends WebServiceServletBase {
         WebDataTransferTaskConfig taskInfo = dtConfig.getTask(dataFileId);
         if (taskInfo == null) {
             throw new DBWebException("Session task '" + dataFileId + "' not found");
+        }
+        if (taskInfo.getResultsInfo() == null && !session.hasPermission(DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION)) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Access denied");
+            return;
         }
         DataTransferProcessorDescriptor processor = DataTransferRegistry.getInstance().getProcessor(taskInfo.getParameters().getProcessorId());
         if (processor == null) {

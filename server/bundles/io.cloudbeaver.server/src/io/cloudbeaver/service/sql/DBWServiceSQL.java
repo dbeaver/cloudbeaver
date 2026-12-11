@@ -114,7 +114,10 @@ public interface DBWServiceSQL extends DBWService {
     @WebAction
     void setContextDefaults(@NotNull WebSQLContextInfo sqlContext, String catalogName, String schemaName) throws DBWebException;
 
-    @WebAction(requireGlobalPermissions = DBWConstants.GLOBAL_PERMISSION_SCRIPT_EXECUTE)
+    @WebAction(
+        requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION,
+        requireGlobalPermissions = DBWConstants.GLOBAL_PERMISSION_SCRIPT_EXECUTE
+    )
     WebAsyncTaskInfo asyncExecuteQuery(
         @NotNull WebSession webSession,
         @WebObjectId @NotNull String projectId,
@@ -127,7 +130,7 @@ public interface DBWServiceSQL extends DBWService {
         boolean useEvents
     ) throws DBException;
 
-    @WebAction
+    @WebAction(requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION)
     WebAsyncTaskInfo asyncReadDataFromContainer(
         @NotNull WebSQLContextInfo contextInfo,
         @NotNull String nodePath,
@@ -215,13 +218,13 @@ public interface DBWServiceSQL extends DBWService {
     @WebAction
     WebSQLExecuteInfo asyncGetQueryResults(@NotNull WebSession webSession, @NotNull String taskId) throws DBWebException;
 
-    @WebAction
+    @WebAction(requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION)
     WebAsyncTaskInfo asyncSqlExplainExecutionPlan(
         @NotNull WebSQLContextInfo contextInfo,
         @NotNull String sql,
         @NotNull Map<String, Object> options) throws DBException;
 
-    @WebAction
+    @WebAction(requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION)
     WebSQLExecutionPlan asyncSqlExplainExecutionPlanResult(@NotNull WebSession webSession, @NotNull String taskId) throws DBWebException;
 
     @WebAction
@@ -259,25 +262,25 @@ public interface DBWServiceSQL extends DBWService {
     @WebAction
     Long getRowDataCountResult(@NotNull WebSession webSession, @NotNull String taskId) throws DBWebException;
 
-    @WebAction
+    @WebAction(requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION)
     WebAsyncTaskInfo asyncSqlSetAutoCommit(
         @NotNull WebSession webSession,
         @NotNull WebSQLContextInfo contextInfo,
         boolean autoCommit
     ) throws DBWebException;
 
-    @WebAction
+    @WebAction(requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION)
     WebAsyncTaskInfo asyncSqlRollbackTransaction(
         @NotNull WebSession webSession,
         @NotNull WebSQLContextInfo contextInfo
     ) throws DBWebException;
 
-    @WebAction
+    @WebAction(requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION)
     WebAsyncTaskInfo asyncSqlCommitTransaction(
         @NotNull WebSession webSession,
         @NotNull WebSQLContextInfo sqlContext);
 
-    @WebAction
+    @WebAction(requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION)
     WebTransactionLogInfo getTransactionLogInfo(
         @NotNull WebSession webSession,
         @NotNull WebSQLContextInfo sqlContext
