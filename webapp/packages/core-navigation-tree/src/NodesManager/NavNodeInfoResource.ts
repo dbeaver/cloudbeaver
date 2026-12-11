@@ -5,10 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { action, makeObservable, observable, runInAction } from 'mobx';
 
 import { AppAuthService } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import {
   CachedMapResource,
   type ICachedResourceMetadata,
@@ -32,13 +32,12 @@ interface INodeMetadata extends ICachedResourceMetadata {
   withDetails: boolean;
 }
 
-@injectable(() => [GraphQLService, AppAuthService])
 export class NavNodeInfoResource extends CachedMapResource<string, NavNode, Record<string, unknown>, INodeMetadata> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    appAuthService: AppAuthService,
-  ) {
+  private readonly graphQLService = inject(GraphQLService);
+
+  constructor() {
     super();
+    const appAuthService = inject(AppAuthService);
 
     makeObservable(this, {
       setDetails: action,

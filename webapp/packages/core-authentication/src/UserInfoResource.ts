@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { computed, makeObservable, runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { AutoRunningTask, type ISyncExecutor, type ITask, SyncExecutor, whileTask } from '@cloudbeaver/core-executor';
 import { CachedDataResource, type ResourceKeySimple, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { SessionResource } from '@cloudbeaver/core-root';
@@ -41,8 +41,11 @@ export type IFederatedLoginOptions = Omit<ILoginOptions, 'credentials'>;
 export const ANONYMOUS_USER_ID = 'anonymous';
 export const UNAUTHORIZED_ID = 'unauthorized';
 
-@injectable(() => [GraphQLService, AuthProviderService, SessionResource])
 export class UserInfoResource extends CachedDataResource<UserInfo | null, void> {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly authProviderService = inject(AuthProviderService);
+  private readonly sessionResource = inject(SessionResource);
+
   readonly onUserChange: ISyncExecutor<string>;
   readonly onException: ISyncExecutor<Error>;
 
@@ -58,18 +61,14 @@ export class UserInfoResource extends CachedDataResource<UserInfo | null, void> 
     return this.data !== null;
   }
 
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly authProviderService: AuthProviderService,
-    private readonly sessionResource: SessionResource,
-  ) {
+  constructor() {
     super(() => null);
 
     this.onUserChange = new SyncExecutor();
     this.onException = new SyncExecutor();
 
     this.sync(
-      sessionResource,
+      this.sessionResource,
       () => {},
       () => {},
     );

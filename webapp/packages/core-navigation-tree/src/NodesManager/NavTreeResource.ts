@@ -6,10 +6,10 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { inject } from '@cloudbeaver/core-di';
 import { action, computed, makeObservable, observable, runInAction } from 'mobx';
 
 import { AppAuthService, UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type IExecutionContext, type IExecutor } from '@cloudbeaver/core-executor';
 import { ProjectInfoResource } from '@cloudbeaver/core-projects';
 import {
@@ -61,16 +61,14 @@ export interface INavNodeRenameData {
   newNodeId: string;
 }
 
-@injectable(() => [
-  GraphQLService,
-  NavNodeInfoResource,
-  NavTreeSettingsService,
-  SessionDataResource,
-  UserInfoResource,
-  ProjectInfoResource,
-  AppAuthService,
-])
 export class NavTreeResource extends CachedMapResource<string, string[], Record<string, unknown>, INodeMetadata> {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly navNodeInfoResource = inject(NavNodeInfoResource);
+  private readonly navTreeSettingsService = inject(NavTreeSettingsService);
+  private readonly sessionDataResource = inject(SessionDataResource);
+  private readonly userInfoResource = inject(UserInfoResource);
+  private readonly projectInfoResource = inject(ProjectInfoResource);
+
   readonly onNodeRefresh: IExecutor<string>;
   readonly onNodeRename: IExecutor<INavNodeRenameData>;
   readonly onNodeMove: IExecutor<INavNodeMoveData>;
@@ -79,16 +77,9 @@ export class NavTreeResource extends CachedMapResource<string, string[], Record<
     return this.navTreeSettingsService.childrenLimit;
   }
 
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
-    private readonly navTreeSettingsService: NavTreeSettingsService,
-    private readonly sessionDataResource: SessionDataResource,
-    private readonly userInfoResource: UserInfoResource,
-    private readonly projectInfoResource: ProjectInfoResource,
-    appAuthService: AppAuthService,
-  ) {
+  constructor() {
     super();
+    const appAuthService = inject(AppAuthService);
 
     this.onNodeRename = new Executor();
     this.onNodeMove = new Executor();
@@ -109,9 +100,9 @@ export class NavTreeResource extends CachedMapResource<string, string[], Record<
     this.onNodeRefresh = new Executor<string>(null, (a, b) => a === b);
 
     // navNodeInfoResource.preloadResource(this);
-    navNodeInfoResource.connect(this);
-    this.outdateResource(navNodeInfoResource);
-    this.updateResource(navNodeInfoResource);
+    this.navNodeInfoResource.connect(this);
+    this.outdateResource(this.navNodeInfoResource);
+    this.updateResource(this.navNodeInfoResource);
     this.sync(
       this.projectInfoResource,
       () => CachedMapAllKey,

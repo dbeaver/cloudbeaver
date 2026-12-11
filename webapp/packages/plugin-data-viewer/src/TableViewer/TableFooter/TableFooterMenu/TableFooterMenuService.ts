@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import {
   ACTION_ADD,
   ACTION_CANCEL,
@@ -42,15 +42,12 @@ import { DataViewerViewService } from '../../DataViewerViewService.js';
 import { IDatabaseDataSelectAction } from '../../../DatabaseDataModel/Actions/IDatabaseDataSelectAction.js';
 import { isResultSetDataSource } from '../../../ResultSet/ResultSetDataSource.js';
 
-@injectable(() => [ActionService, KeyBindingService, DataViewerViewService, LocalizationService, MenuService])
 export class TableFooterMenuService {
-  constructor(
-    private readonly actionService: ActionService,
-    private readonly keyBindingService: KeyBindingService,
-    private readonly dataViewerViewService: DataViewerViewService,
-    private readonly localizationService: LocalizationService,
-    private readonly menuService: MenuService,
-  ) {}
+  private readonly actionService = inject(ActionService);
+  private readonly keyBindingService = inject(KeyBindingService);
+  private readonly dataViewerViewService = inject(DataViewerViewService);
+  private readonly localizationService = inject(LocalizationService);
+  private readonly menuService = inject(MenuService);
 
   register(): void {
     this.registerEditingActions();

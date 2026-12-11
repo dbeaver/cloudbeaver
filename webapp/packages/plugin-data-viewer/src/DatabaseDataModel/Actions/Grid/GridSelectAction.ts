@@ -5,19 +5,13 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { action, computed, type IReactionDisposer, makeObservable, observable, reaction, toJS } from 'mobx';
 
 import { ResultDataFormat } from '@cloudbeaver/core-sdk';
 
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import { DatabaseSelectAction } from '../DatabaseSelectAction.js';
-import {
-  DatabaseEditChangeType,
-  IDatabaseDataEditAction,
-  type IDatabaseDataEditActionData,
-  type IDatabaseDataEditApplyActionData,
-} from '../IDatabaseDataEditAction.js';
-import { injectable } from '@cloudbeaver/core-di';
+import { DatabaseEditChangeType, IDatabaseDataEditAction, type IDatabaseDataEditActionData } from '../IDatabaseDataEditAction.js';
 import { GridDataKeysUtils } from '../Grid/GridDataKeysUtils.js';
 import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 import type { IGridColumnKey, IGridDataKey, IGridRowKey } from './IGridDataKey.js';
@@ -27,7 +21,6 @@ import type { GridViewAction } from './GridViewAction.js';
 import type { GridEditAction, IGridEditApplyActionData } from './GridEditAction.js';
 import type { GridDataResultAction } from './GridDataResultAction.js';
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, IDatabaseDataResultAction, IDatabaseDataViewAction, IDatabaseDataEditAction])
 export class GridSelectAction<
   TColumn = unknown,
   TRow = unknown,
@@ -41,27 +34,22 @@ export class GridSelectAction<
     return Array.from(this.selectedElements.values()).flat();
   }
 
-  readonly selectedElements: Map<string, TKey[]>;
+  readonly selectedElements: Map<string, TKey[]> = new Map();
 
-  private focusedElement: TKey | null;
-  private readonly view: GridViewAction<TColumn, TRow, TKey, TCell, TResult>;
-  private readonly data: GridDataResultAction<TColumn, TRow, TKey, TCell, TResult>;
-  private readonly edit?: GridEditAction<TColumn, TRow, TKey, TCell, TResult>;
+  private focusedElement: TKey | null = null;
+  private readonly data = inject(IDatabaseDataResultAction) as unknown as GridDataResultAction<TColumn, TRow, TKey, TCell, TResult>;
+  private readonly view = inject(IDatabaseDataViewAction) as unknown as GridViewAction<TColumn, TRow, TKey, TCell, TResult>;
+  private readonly edit?: GridEditAction<TColumn, TRow, TKey, TCell, TResult> = inject(IDatabaseDataEditAction) as unknown as GridEditAction<
+    TColumn,
+    TRow,
+    TKey,
+    TCell,
+    TResult
+  >;
   private readonly validationDisposer: IReactionDisposer;
 
-  constructor(
-    source: IDatabaseDataSource<unknown, TResult>,
-    result: TResult,
-    data: IDatabaseDataResultAction<TKey, TResult>,
-    view: IDatabaseDataViewAction<any, TCell, TResult>,
-    edit?: IDatabaseDataEditAction<unknown, TCell, IDatabaseDataEditApplyActionData, TResult>,
-  ) {
-    super(source, result);
-    this.view = view as GridViewAction<TColumn, TRow, TKey, TCell, TResult>;
-    this.data = data as GridDataResultAction<TColumn, TRow, TKey, TCell, TResult>;
-    this.edit = edit as GridEditAction<TColumn, TRow, TKey, TCell, TResult> | undefined;
-    this.selectedElements = new Map();
-    this.focusedElement = null;
+  constructor() {
+    super();
 
     makeObservable<this, 'focusedElement'>(this, {
       selectedElements: observable,

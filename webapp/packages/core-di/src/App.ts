@@ -8,38 +8,38 @@
 
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
 
-import { Bootstrap } from './Bootstrap.js';
-import { Dependency } from './Dependency.js';
-import { IServiceProvider } from './IServiceProvider.js';
-import { ModuleRegistry, ServiceContainerBuilder, type IModule } from '@wroud/di';
-import { IPreloadService } from './IPreloadService.js';
+import { Container, Layer, createContainer, type AnyLayer, type LoadStrategy, type ServiceId } from './layer-di/index.js';
 
 export interface IStartData {
   restart: boolean;
   preload: boolean;
 }
 
+export interface IAppOptions {
+  readonly loadStrategy?: LoadStrategy;
+}
+
 export class App {
   readonly onStart: IExecutor<IStartData>;
-  private readonly modules: IModule[];
+  private readonly layers: AnyLayer[];
+  private readonly loadStrategy: LoadStrategy;
+  private container: Container<any> | null;
 
-  private builder: ServiceContainerBuilder | null;
-  private serviceProvider: IServiceProvider | null;
-
-  constructor(plugins: IModule[] = []) {
-    this.modules = plugins;
+  constructor(layers: readonly AnyLayer[] = [], options?: IAppOptions) {
+    this.layers = [...layers];
+    this.loadStrategy = options?.loadStrategy ?? 'dag';
     this.onStart = new Executor<IStartData>(undefined, () => true);
-    this.serviceProvider = null;
-    this.builder = null;
+    this.container = null;
 
     this.onStart.addHandler(async ({ restart, preload }) => {
       if (preload && restart) {
-        this.unload();
+        await this.unloadAsync();
       }
 
-      await this.registerServices();
-      await this.initializeServices(preload);
-      await this.loadServices(preload);
+      await this.ensureContainer().startStage(preload ? 'preload' : 'main', {
+        loadStrategy: this.loadStrategy,
+        disposeOnError: false,
+      });
     });
   }
 
@@ -53,79 +53,37 @@ export class App {
   }
 
   unload(): void {
-    this.serviceProvider?.[Symbol.dispose]?.();
-    this.serviceProvider = null;
-    this.builder = null;
+    this.container?.dispose();
+    this.container = null;
   }
 
-  addModule(module: IModule): void {
-    this.modules.push(module);
+  async unloadAsync(): Promise<void> {
+    await this.container?.disposeAsync();
+    this.container = null;
   }
 
-  getServiceProvider(): IServiceProvider | null {
-    return this.serviceProvider;
+  addLayer(layer: AnyLayer): void {
+    this.layers.push(layer);
   }
 
-  // first phase register all dependencies
-  private async registerServices(): Promise<void> {
-    if (!this.builder) {
-      this.builder = new ServiceContainerBuilder();
-      this.builder.addSingleton(App, this);
-      let modulesToLoad = [...this.modules];
-      const requiredModules = new Set(ModuleRegistry);
-
-      if (this.modules.length === 0) {
-        modulesToLoad = [...requiredModules];
-      }
-
-      for (const module of modulesToLoad) {
-        await module.configure(this.builder);
-        requiredModules.delete(module);
-      }
-
-      if (requiredModules.size > 0) {
-        console.warn(
-          'Some required modules were not added to the application: ',
-          [...requiredModules].map(m => m.name).sort((a, b) => a.localeCompare(b)),
-        );
-      }
-
-      await this.builder.validate();
-      this.serviceProvider = this.builder.build();
-    }
+  getContainer(): Container<any> | null {
+    return this.container;
   }
 
-  private async initializeServices(preload: boolean): Promise<void> {
-    if (!this.serviceProvider) {
-      throw new Error('Service provider is not initialized');
+  getService<T>(service: ServiceId<T>): T {
+    if (!this.container) {
+      throw new Error('Application container is not initialized');
     }
 
-    if (preload) {
-      for (const service of this.serviceProvider.getServices(IPreloadService)) {
-        await service.register?.();
-      }
-    } else {
-      for (const service of this.serviceProvider.getServices(Bootstrap)) {
-        await service.register();
-      }
-
-      this.serviceProvider.getServices(Dependency);
-    }
+    return this.container.getUnsafe(service);
   }
 
-  private async loadServices(preload: boolean): Promise<void> {
-    if (!this.serviceProvider) {
-      throw new Error('Service provider is not initialized');
+  ensureContainer(): Container<any> {
+    if (!this.container) {
+      const rootLayer = Layer.wireAll([Layer.succeed(App, this), ...this.layers]);
+      this.container = createContainer(rootLayer);
     }
 
-    if (preload) {
-      for (const service of this.serviceProvider.getServices(IPreloadService)) {
-        await service.load?.();
-      }
-    } else {
-      for (const service of this.serviceProvider.getServices(Bootstrap)) {
-        await service.load();
-      }
-    }
+    return this.container;
   }
 }

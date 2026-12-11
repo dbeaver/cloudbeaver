@@ -5,6 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { toJS } from 'mobx';
 
 import {
@@ -14,23 +15,21 @@ import {
   type IConnectionInfoParams,
   isConnectionInfoParamEqual,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { type DriverConfigurationFragment, type GetConnectionImportDriverConfigurationQuery, GraphQLService } from '@cloudbeaver/core-sdk';
 import { schemaValidationError } from '@cloudbeaver/core-utils';
 
 export type IDataImportDriverConfiguration = DriverConfigurationFragment;
 
-@injectable(() => [GraphQLService, ConnectionInfoResource])
 export class DataImportDriverConfigurationResource extends CachedMapResource<IConnectionInfoParams, IDataImportDriverConfiguration> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-  ) {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+
+  constructor() {
     super();
 
-    this.sync(connectionInfoResource);
-    connectionInfoResource.onItemDelete.addHandler(this.delete.bind(this));
+    this.sync(this.connectionInfoResource);
+    this.connectionInfoResource.onItemDelete.addHandler(this.delete.bind(this));
   }
 
   override isKeyEqual(param: IConnectionInfoParams, second: IConnectionInfoParams): boolean {

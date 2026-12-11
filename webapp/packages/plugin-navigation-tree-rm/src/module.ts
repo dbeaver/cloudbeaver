@@ -6,18 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { ResourceFoldersBootstrap } from './NavNodes/ResourceFoldersBootstrap.js';
 import { NavTreeRMContextMenuBootstrap } from './NavTreeRMContextMenuBootstrap.js';
 import { NavResourceNodeService } from './NavResourceNodeService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-navigation-tree-rm',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, ResourceFoldersBootstrap)
-      .addSingleton(Bootstrap, NavTreeRMContextMenuBootstrap)
-      .addSingleton(NavResourceNodeService);
-  },
-});
+export default Layer.module(ResourceFoldersBootstrap, NavTreeRMContextMenuBootstrap, NavResourceNodeService);

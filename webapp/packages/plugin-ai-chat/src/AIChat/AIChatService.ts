@@ -6,9 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { inject } from '@cloudbeaver/core-di';
 import { computed, makeObservable, runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { UserConfigurationStorage, UserDataService } from '@cloudbeaver/core-authentication';
 import { FEATURE_AI_ID, ServerConfigResource } from '@cloudbeaver/core-root';
 
@@ -22,8 +22,13 @@ interface ISettings {
   metrics: boolean;
 }
 
-@injectable(() => [ServerConfigResource, UserDataService, AIChatContextService, AIChatSettingsService, UserConfigurationStorage])
 export class AIChatService {
+  private readonly serverConfigResource = inject(ServerConfigResource);
+  private readonly userDataService = inject(UserDataService);
+  private readonly aiChatContextService = inject(AIChatContextService);
+  private readonly aiChatSettingsService = inject(AIChatSettingsService);
+  private readonly userConfigurationStorage = inject(UserConfigurationStorage);
+
   get settings(): ISettings {
     return this.userDataService.withStorage(this.userConfigurationStorage).getUserData(queryAiChatSettingsKey, getAiChatDefaultSettings);
   }
@@ -40,13 +45,7 @@ export class AIChatService {
     return this.isEnabled && this.settings.active;
   }
 
-  constructor(
-    private readonly serverConfigResource: ServerConfigResource,
-    private readonly userDataService: UserDataService,
-    private readonly aiChatContextService: AIChatContextService,
-    private readonly aiChatSettingsService: AIChatSettingsService,
-    private readonly userConfigurationStorage: UserConfigurationStorage,
-  ) {
+  constructor() {
     this.togglePanel = this.togglePanel.bind(this);
 
     makeObservable(this, {

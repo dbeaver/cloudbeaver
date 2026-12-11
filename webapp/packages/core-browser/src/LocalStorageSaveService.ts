@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { entries, type IReactionDisposer, keys, observable, ObservableMap, reaction, remove, runInAction, set, toJS } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 
 import { IndexedDB, type IndexedDBTable } from './IndexedDB/IndexedDB.js';
@@ -28,8 +28,9 @@ interface IMessage {
   type: 'init' | 'respond';
 }
 
-@injectable(() => [IndexedDBService])
 export class LocalStorageSaveService {
+  private readonly indexedDBService = inject(IndexedDBService);
+
   get storage(): LocalStorageType {
     return this.storageType;
   }
@@ -41,49 +42,13 @@ export class LocalStorageSaveService {
   private storageType: LocalStorageType;
   private readonly indexedDBStore: LocalStorageIndexedDB;
 
-  constructor(private readonly indexedDBService: IndexedDBService) {
+  constructor() {
     this.storageType = 'local';
     this.broadcastChannel = new BroadcastChannel('local-storage');
     this.storages = new Map();
     this.onStorageChange = new SyncExecutor();
     this.indexedDBStore = new LocalStorageIndexedDB();
     this.indexedDBService.register(this.indexedDBStore);
-
-    // this.broadcastChannel.addEventListener('message', event => {
-    //   const message: IMessage = event.data;
-
-    //   switch (message.type) {
-    //     case 'init':
-    //       if (this.storageType === 'local') {
-    //         this.sendMessage({ type: 'respond' });
-    //       }
-    //       break;
-    //     case 'respond':
-    //       this.updateStorage('session');
-    //       break;
-    //   }
-    // });
-    // this.sendMessage({ type: 'init' });
-
-    // window.addEventListener('storage', action(event => {
-    //   if (this.storageType === 'session') {
-    //     return;
-    //   }
-
-    //   if (event.key === null) {
-    //     for (const storage of this.storages.values()) {
-    //       storage.readState(true);
-    //       storage.saveState();
-    //     }
-    //   } else {
-    //     const storage = this.storages.get(event.key);
-
-    //     if (storage) {
-    //       storage.readState(false);
-    //     }
-    //   }
-    //   this.onStorageChange.execute(this.storageType);
-    // }));
   }
 
   withAutoSave<T extends Record<any, any> | Map<any, any>>(

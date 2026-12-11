@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable, IServiceProvider } from '@cloudbeaver/core-di';
+import { Bootstrap, Container, inject } from '@cloudbeaver/core-di';
 import { CachedResource } from '@cloudbeaver/core-resource';
 import { EAdminPermission, PermissionsService } from '@cloudbeaver/core-root';
 import { ActionService, DATA_CONTEXT_SUBMENU_ITEM, MenuBaseItem, MenuService } from '@cloudbeaver/core-view';
@@ -22,17 +22,12 @@ import { MENU_PLUGINS } from './menu/MENU_PLUGINS.js';
 import { MENU_RESOURCE } from './menu/MENU_RESOURCE.js';
 import { ResourceSubMenuItem } from './menu/ResourceSubMenuItem.js';
 
-@injectable(() => [IServiceProvider, MenuService, ActionService, DevToolsService, PermissionsService])
 export class PluginBootstrap extends Bootstrap {
-  constructor(
-    private readonly serviceProvider: IServiceProvider,
-    private readonly menuService: MenuService,
-    private readonly actionService: ActionService,
-    private readonly devToolsService: DevToolsService,
-    private readonly permissionsService: PermissionsService,
-  ) {
-    super();
-  }
+  private readonly serviceProvider: Container<any> = inject(Container);
+  private readonly menuService = inject(MenuService);
+  private readonly actionService = inject(ActionService);
+  private readonly devToolsService = inject(DevToolsService);
+  private readonly permissionsService = inject(PermissionsService);
 
   override register(): void {
     this.menuService.setHandler({
@@ -53,7 +48,6 @@ export class PluginBootstrap extends Bootstrap {
     //     ACTION_DEVTOOLS,
     //   ].includes(action),
     //   isChecked: (context, action) => {
-
     //     switch (action) {
     //       case ACTION_DEVTOOLS: {
     //         return this.devToolsService.isEnabled;
@@ -190,7 +184,7 @@ export class PluginBootstrap extends Bootstrap {
             },
             {
               onSelect: () => {
-                const instance = this.serviceProvider.getService<CachedResource<any, any, any, any, any>>(item.resource);
+                const instance = this.serviceProvider.getUnsafe<CachedResource<any, any, any, any, any>>(item.resource);
                 instance.markOutdated(undefined);
               },
             },

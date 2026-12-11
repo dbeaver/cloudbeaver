@@ -5,24 +5,25 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { makeObservable, observable, runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type IExecutionContext, type IExecutor, type IExecutorHandler } from '@cloudbeaver/core-executor';
 
 import { NavigationService } from './NavigationService.js';
 
 export type OptionsPanelCloseEventData = 'before' | 'after';
 
-@injectable(() => [NavigationService])
 export class OptionsPanelService {
+  private readonly navigationService = inject(NavigationService);
+
   active: boolean;
   readonly closeTask: IExecutor<OptionsPanelCloseEventData>;
 
   panelComponent: (() => React.FC) | null;
   private basePanelComponent: (() => React.FC) | null;
 
-  constructor(private readonly navigationService: NavigationService) {
+  constructor() {
     this.active = false;
     this.panelComponent = null;
     this.basePanelComponent = null;

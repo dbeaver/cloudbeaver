@@ -1,11 +1,11 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { ENotificationType, type INotification, NotificationService } from '@cloudbeaver/core-events';
 import { DataSynchronizationService, ServerConfigResource } from '@cloudbeaver/core-root';
 
@@ -15,16 +15,16 @@ const DataSynchronizationNotification = importLazyComponent(() =>
   import('./DataSynchronizationNotification.js').then(m => m.DataSynchronizationNotification),
 );
 
-@injectable(() => [NotificationService, ServerConfigResource, DataSynchronizationService])
 export class DataSynchronizationResolverBootstrap extends Bootstrap {
+  private readonly notificationService = inject(NotificationService);
+  private readonly serverConfigResource = inject(ServerConfigResource);
+  private readonly dataSynchronizationService = inject(DataSynchronizationService);
+
   private activeNotification: INotification | null;
 
-  constructor(
-    private readonly notificationService: NotificationService,
-    private readonly serverConfigResource: ServerConfigResource,
-    private readonly dataSynchronizationService: DataSynchronizationService,
-  ) {
+  constructor() {
     super();
+
     this.activeNotification = null;
   }
 

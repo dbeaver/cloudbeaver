@@ -5,8 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, type DialogResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import type { NavNode } from '@cloudbeaver/core-navigation-tree';
@@ -18,12 +18,9 @@ import type { GeneratedSqlPayload } from './GeneratedSqlDialog.js';
 
 const GeneratedSqlDialog = importLazyComponent(() => import('./GeneratedSqlDialog.js').then(m => m.GeneratedSqlDialog));
 
-@injectable(() => [CommonDialogService, NotificationService])
 export class SqlGenerationService {
-  constructor(
-    private readonly commonDialogService: CommonDialogService,
-    private readonly notificationService: NotificationService,
-  ) {}
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly notificationService = inject(NotificationService);
 
   async open(nodes: readonly NavNode[], generator: SqlQueryGenerator): Promise<void> {
     try {

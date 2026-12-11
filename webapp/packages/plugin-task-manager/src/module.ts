@@ -6,13 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { TaskManagerPluginBootstrap } from './TaskManagerPluginBootstrap.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-task-manager',
-
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(Bootstrap, TaskManagerPluginBootstrap);
-  },
-});
+export default Layer.module(TaskManagerPluginBootstrap);

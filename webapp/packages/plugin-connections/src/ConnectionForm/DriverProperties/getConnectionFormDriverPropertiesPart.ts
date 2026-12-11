@@ -19,9 +19,9 @@ const DATA_CONTEXT_CONNECTION_FORM_DRIVER_PROPERTIES_PART = createDataContext<Co
 export function getConnectionFormDriverPropertiesPart(formState: IFormState<IConnectionFormState>): ConnectionFormDriverPropertiesPart {
   return formState.getPart(DATA_CONTEXT_CONNECTION_FORM_DRIVER_PROPERTIES_PART, context => {
     const di = context.get(DATA_CONTEXT_DI_PROVIDER)!;
-    const connectionInfoPropertiesResource = di.getService(ConnectionInfoPropertiesResource);
+    const connectionInfoPropertiesResource = di.getUnsafe(ConnectionInfoPropertiesResource);
     const optionsPart = getConnectionFormOptionsPart(formState);
-    const connectionInfoResource = di.getService(ConnectionInfoResource);
+    const connectionInfoResource = di.getUnsafe(ConnectionInfoResource);
 
     return new ConnectionFormDriverPropertiesPart(formState, connectionInfoPropertiesResource, connectionInfoResource, optionsPart);
   });

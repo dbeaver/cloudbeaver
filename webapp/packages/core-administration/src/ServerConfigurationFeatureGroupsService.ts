@@ -8,9 +8,6 @@
 
 import { makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
-
-@injectable(() => [])
 export class ServerConfigurationFeatureGroupsService {
   readonly featureGroups = new Map<string, string>();
 

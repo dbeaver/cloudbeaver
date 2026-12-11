@@ -5,10 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { makeObservable, observable } from 'mobx';
 
 import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { formValidationContext, type IFormState } from '@cloudbeaver/core-ui';
 
 import type { IServerConfigurationFormPartState } from './IServerConfigurationFormPartState.js';
@@ -23,14 +23,15 @@ export interface IServerInfoPlaceholderProps extends IConfigurationPlaceholderPr
   formState: IFormState<null>;
 }
 
-@injectable(() => [ServerConfigurationFormService])
 export class ServerConfigurationService {
+  private readonly serverConfigurationFormService = inject(ServerConfigurationFormService);
+
   isDone: boolean;
 
   readonly securitySettingsContainer: PlaceholderContainer<IConfigurationPlaceholderProps>;
   readonly serverInfoContainer: PlaceholderContainer<IServerInfoPlaceholderProps>;
 
-  constructor(private readonly serverConfigurationFormService: ServerConfigurationFormService) {
+  constructor() {
     this.isDone = false;
     this.securitySettingsContainer = new PlaceholderContainer();
     this.serverInfoContainer = new PlaceholderContainer();

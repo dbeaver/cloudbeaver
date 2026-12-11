@@ -1,12 +1,12 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import { ConnectionsManagerService } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { ProjectInfoResource } from '@cloudbeaver/core-projects';
 import { CachedMapAllKey, getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
 import { EAdminPermission, PermissionsService } from '@cloudbeaver/core-root';
@@ -17,27 +17,14 @@ import { ACTION_CONNECTION_SEARCH } from './Actions/ACTION_CONNECTION_SEARCH.js'
 import { ConnectionSearchSettingsService } from './ConnectionSearchSettingsService.js';
 import { ConnectionSearchService } from './Search/ConnectionSearchService.js';
 
-@injectable(() => [
-  PermissionsService,
-  ProjectInfoResource,
-  ConnectionSearchService,
-  ConnectionsManagerService,
-  MenuService,
-  ActionService,
-  ConnectionSearchSettingsService,
-])
 export class SearchConnectionPluginBootstrap extends Bootstrap {
-  constructor(
-    private readonly permissionsService: PermissionsService,
-    private readonly projectInfoResource: ProjectInfoResource,
-    private readonly connectionSearchService: ConnectionSearchService,
-    private readonly connectionsManagerService: ConnectionsManagerService,
-    private readonly menuService: MenuService,
-    private readonly actionService: ActionService,
-    private readonly connectionSearchSettingsService: ConnectionSearchSettingsService,
-  ) {
-    super();
-  }
+  private readonly permissionsService = inject(PermissionsService);
+  private readonly projectInfoResource = inject(ProjectInfoResource);
+  private readonly connectionSearchService = inject(ConnectionSearchService);
+  private readonly connectionsManagerService = inject(ConnectionsManagerService);
+  private readonly menuService = inject(MenuService);
+  private readonly actionService = inject(ActionService);
+  private readonly connectionSearchSettingsService = inject(ConnectionSearchSettingsService);
 
   override register(): void | Promise<void> {
     this.menuService.addCreator({

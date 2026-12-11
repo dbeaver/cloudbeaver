@@ -5,19 +5,19 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { computed, makeObservable } from 'mobx';
-
-import { injectable } from '@cloudbeaver/core-di';
 
 import { ToolsPanelSettingsService } from '../ToolsPanelSettingsService.js';
 
-@injectable(() => [ToolsPanelSettingsService])
 export class ToolsPanelService {
+  private readonly toolsPanelSettingsService = inject(ToolsPanelSettingsService);
+
   get disabled(): boolean {
     return this.toolsPanelSettingsService.disabled;
   }
 
-  constructor(private readonly toolsPanelSettingsService: ToolsPanelSettingsService) {
+  constructor() {
     makeObservable(this, {
       disabled: computed,
     });

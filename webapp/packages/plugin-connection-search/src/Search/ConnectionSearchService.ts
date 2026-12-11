@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -10,7 +10,7 @@ import { action, makeObservable, observable } from 'mobx';
 
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
 import { ConnectionInfoResource, ConnectionsManagerService, createConnectionParam } from '@cloudbeaver/core-connections';
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
+import { Container, inject } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { ExecutorInterrupter, type IExecutorHandler } from '@cloudbeaver/core-executor';
@@ -22,16 +22,15 @@ const SearchDatabase = importLazyComponent(() => import('./SearchDatabase.js').t
 
 const formGetter = () => SearchDatabase;
 
-@injectable(() => [
-  NotificationService,
-  ConnectionInfoResource,
-  IServiceProvider,
-  OptionsPanelService,
-  ConnectionFormService,
-  CommonDialogService,
-  ConnectionsManagerService,
-])
 export class ConnectionSearchService {
+  private readonly notificationService = inject(NotificationService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly serviceProvider: Container<any> = inject(Container);
+  private readonly optionsPanelService = inject(OptionsPanelService);
+  private readonly connectionFormService = inject(ConnectionFormService);
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly connectionsManagerService = inject(ConnectionsManagerService);
+
   hosts = 'localhost';
   databases: AdminConnectionSearchInfo[];
 
@@ -39,15 +38,7 @@ export class ConnectionSearchService {
 
   formState: ConnectionFormState | null = null;
 
-  constructor(
-    private readonly notificationService: NotificationService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly serviceProvider: IServiceProvider,
-    private readonly optionsPanelService: OptionsPanelService,
-    private readonly connectionFormService: ConnectionFormService,
-    private readonly commonDialogService: CommonDialogService,
-    private readonly connectionsManagerService: ConnectionsManagerService,
-  ) {
+  constructor() {
     this.optionsPanelService.closeTask.addHandler(this.closeHandler);
 
     this.databases = [];

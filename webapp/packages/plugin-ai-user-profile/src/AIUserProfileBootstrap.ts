@@ -7,7 +7,7 @@
  */
 import { AppAuthService } from '@cloudbeaver/core-authentication';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { CachedMapAllKey, getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
 import { FEATURE_AI_ID, ServerConfigResource } from '@cloudbeaver/core-root';
 import { AIProfilesResource } from '@cloudbeaver/plugin-ai-profiles';
@@ -18,17 +18,12 @@ import { AIProfilesSettingsService } from './AIProfilesSettingsService.js';
 
 const AIProfilesPanel = importLazyComponent(() => import('./components/AIProfilesPanel.js').then(module => module.AIProfilesPanel));
 
-@injectable(() => [UserProfileTabsService, AppAuthService, ServerConfigResource, AIProfilesResource, AIProfilesSettingsService])
 export class AIUserProfileBootstrap extends Bootstrap {
-  constructor(
-    private readonly userProfileTabsService: UserProfileTabsService,
-    private readonly appAuthService: AppAuthService,
-    private readonly serverConfigResource: ServerConfigResource,
-    private readonly aiProfilesResource: AIProfilesResource,
-    private readonly aiProfilesSettingsService: AIProfilesSettingsService,
-  ) {
-    super();
-  }
+  private readonly userProfileTabsService = inject(UserProfileTabsService);
+  private readonly appAuthService = inject(AppAuthService);
+  private readonly serverConfigResource = inject(ServerConfigResource);
+  private readonly aiProfilesResource = inject(AIProfilesResource);
+  private readonly aiProfilesSettingsService = inject(AIProfilesSettingsService);
 
   override register(): void {
     this.userProfileTabsService.tabContainer.add({

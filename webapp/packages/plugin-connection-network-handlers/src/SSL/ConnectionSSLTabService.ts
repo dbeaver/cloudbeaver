@@ -9,7 +9,7 @@ import React from 'react';
 
 import { DBDriverResource } from '@cloudbeaver/core-connections';
 import { NetworkHandlerResource } from '@cloudbeaver/plugin-network-handlers';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { getSSLDriverHandler } from './getSSLDriverHandler.js';
 import { ConnectionFormService, getConnectionFormOptionsPart } from '@cloudbeaver/plugin-connections';
 import { CachedMapAllKey, getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
@@ -24,15 +24,10 @@ const SSLPanel = React.lazy(async () => {
   return { default: SSLPanel };
 });
 
-@injectable(() => [DBDriverResource, NetworkHandlerResource, ConnectionFormService])
 export class ConnectionSSLTabService extends Bootstrap {
-  constructor(
-    private readonly dbDriverResource: DBDriverResource,
-    private readonly networkHandlerResource: NetworkHandlerResource,
-    private readonly connectionFormService: ConnectionFormService,
-  ) {
-    super();
-  }
+  private readonly dbDriverResource = inject(DBDriverResource);
+  private readonly networkHandlerResource = inject(NetworkHandlerResource);
+  private readonly connectionFormService = inject(ConnectionFormService);
 
   override register(): void {
     this.connectionFormService.parts.add({

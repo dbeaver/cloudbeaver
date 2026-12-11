@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { ProjectsService } from '@cloudbeaver/core-projects';
 import {
   type CachedResourceIncludeArgs,
@@ -27,15 +27,14 @@ import { ResourceManagerEventHandler } from './ResourceManagerEventHandler.js';
 export type ResourceInfoIncludes = Omit<GetResourceListQueryVariables, 'projectId'>;
 export type RmResourceInfo = RmResource;
 
-@injectable(() => [GraphQLService, ProjectsService, ResourceManagerEventHandler, DataSynchronizationService])
 export class ResourceManagerResource extends CachedTreeResource<RmResourceInfo, ResourceInfoIncludes> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly projectsService: ProjectsService,
-    resourceManagerEventHandler: ResourceManagerEventHandler,
-    dataSynchronizationService: DataSynchronizationService,
-  ) {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly projectsService = inject(ProjectsService);
+
+  constructor() {
     super();
+    const resourceManagerEventHandler = inject(ResourceManagerEventHandler);
+    const dataSynchronizationService = inject(DataSynchronizationService);
 
     this.projectsService.onActiveProjectChange.addHandler(data => {
       if (data.type === 'after') {

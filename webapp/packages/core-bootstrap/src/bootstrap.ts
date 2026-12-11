@@ -7,13 +7,13 @@
  */
 import { configure } from 'mobx';
 
-import { App, type IModule } from '@cloudbeaver/core-di';
+import { App, type AnyLayer } from '@cloudbeaver/core-di';
 import { executionExceptionContext, SyncExecutor } from '@cloudbeaver/core-executor';
 
-export async function bootstrap(modules: IModule[]): Promise<App> {
+export async function bootstrap(layers: readonly AnyLayer[]): Promise<App> {
   configure({ enforceActions: 'never' });
 
-  const app = new App(modules);
+  const app = new App(layers);
 
   (window as any).internalRestartApp = () => app.restart();
   let exception: Error | null = null;
@@ -32,7 +32,7 @@ export async function bootstrap(modules: IModule[]): Promise<App> {
   app.onStart.before(unmountExecutor, undefined, data => data.preload);
   app.onStart.addHandler(({ preload }) => {
     if (!preload) {
-      render.renderApp(app.getServiceProvider());
+      render.renderApp(app.getContainer());
     }
   });
 
@@ -40,14 +40,14 @@ export async function bootstrap(modules: IModule[]): Promise<App> {
     const exception = context.getContext(executionExceptionContext);
 
     if (exception.exception) {
-      render.renderError(app.getServiceProvider(), exception.exception);
+      render.renderError(app.getContainer(), exception.exception);
     }
   });
 
   if (exception) {
-    render.renderError(app.getServiceProvider(), exception);
+    render.renderError(app.getContainer(), exception);
   } else {
-    render.renderApp(app.getServiceProvider());
+    render.renderApp(app.getContainer());
   }
 
   return app;

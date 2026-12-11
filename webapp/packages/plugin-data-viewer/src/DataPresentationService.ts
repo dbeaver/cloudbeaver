@@ -7,7 +7,6 @@
  */
 import type { HTMLAttributes } from 'react';
 
-import { injectable } from '@cloudbeaver/core-di';
 import type { ResultDataFormat } from '@cloudbeaver/core-sdk';
 import type { TabProps } from '@cloudbeaver/core-ui';
 
@@ -55,7 +54,6 @@ export interface IDataPresentation extends IDataPresentationOptions {
   order: number;
 }
 
-@injectable()
 export class DataPresentationService {
   private get orderedPresentations(): IDataPresentation[] {
     return Array.from(this.dataPresentations.values()).sort((a, b) => b.order - a.order);

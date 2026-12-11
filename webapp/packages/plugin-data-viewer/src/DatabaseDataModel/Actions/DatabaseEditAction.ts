@@ -10,7 +10,6 @@ import type { ResultDataFormat } from '@cloudbeaver/core-sdk';
 
 import { DatabaseDataAction } from '../DatabaseDataAction.js';
 import type { IDatabaseDataResult } from '../IDatabaseDataResult.js';
-import type { IDatabaseDataSource } from '../IDatabaseDataSource.js';
 import type {
   DatabaseEditChangeType,
   IDatabaseDataEditAction,
@@ -33,8 +32,8 @@ export abstract class DatabaseEditAction<
   readonly applyAction: ISyncExecutor<TUpdate>;
   protected features: Array<keyof this>;
 
-  constructor(source: IDatabaseDataSource<any, TResult>, result: TResult) {
-    super(source, result);
+  constructor() {
+    super();
     this.action = new SyncExecutor();
     this.applyAction = new SyncExecutor();
     this.features = [];

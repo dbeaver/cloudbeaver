@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { CachedMapAllKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { AIDefaultProfileService, AIProfilesResource, type AIProfile } from '@cloudbeaver/plugin-ai-profiles';
 
@@ -17,19 +17,19 @@ import {
   type AIChatConversationInfo,
 } from '@cloudbeaver/plugin-ai-chat';
 
-@injectable(() => [AIChatConversationsService, AIChatConversationsResource, AIDefaultProfileService, AIProfilesResource])
 export class AIChatConversationProfileService {
-  constructor(
-    aiChatConversationsService: AIChatConversationsService,
-    private readonly aiChatConversationsResource: AIChatConversationsResource,
-    private readonly aiDefaultProfileService: AIDefaultProfileService,
-    private readonly aiProfilesResource: AIProfilesResource,
-  ) {
+  private readonly aiChatConversationsResource = inject(AIChatConversationsResource);
+  private readonly aiDefaultProfileService = inject(AIDefaultProfileService);
+  private readonly aiProfilesResource = inject(AIProfilesResource);
+
+  constructor() {
+    const aiChatConversationsService = inject(AIChatConversationsService);
+
     this.aiChatConversationsResource.sync(
-      aiProfilesResource,
+      this.aiProfilesResource,
       () => CachedMapAllKey,
       key => {
-        const profileIds = ResourceKeyUtils.toArray(aiProfilesResource.aliases.transformToKey(key));
+        const profileIds = ResourceKeyUtils.toArray(this.aiProfilesResource.aliases.transformToKey(key));
         return resourceKeyList(
           this.aiChatConversationsResource.values
             .filter(conversation => conversation.profile && profileIds.includes(conversation.profile))

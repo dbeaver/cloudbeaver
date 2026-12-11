@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Disposable, injectable } from '@cloudbeaver/core-di';
+import { Disposable, inject } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
 
@@ -14,13 +14,13 @@ import { SqlQueryService, SqlScriptErrorContext, type ISqlScriptQueryError } fro
 
 const SqlScriptErrorDialog = importLazyComponent(() => import('./SqlScriptErrorDialog.js').then(module => module.SqlScriptErrorDialog));
 
-@injectable(() => [SqlQueryService, CommonDialogService])
 export class SqlScriptErrorService extends Disposable {
-  constructor(
-    private readonly sqlQueryService: SqlQueryService,
-    private readonly commonDialogService: CommonDialogService,
-  ) {
+  private readonly sqlQueryService = inject(SqlQueryService);
+  private readonly commonDialogService = inject(CommonDialogService);
+
+  constructor() {
     super();
+
     this.handleError = this.handleError.bind(this);
   }
 
@@ -64,7 +64,8 @@ export class SqlScriptErrorService extends Disposable {
     context.setResolution('stop');
   }
 
-  protected override dispose(): void {
+  override dispose(): void {
     this.sqlQueryService.onScriptQueryError.removeHandler(this.handleError);
+    super.dispose();
   }
 }

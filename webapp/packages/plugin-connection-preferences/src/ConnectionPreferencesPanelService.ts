@@ -8,7 +8,7 @@
 
 import { action, makeObservable, observable } from 'mobx';
 
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
+import { Container, inject } from '@cloudbeaver/core-di';
 import { FormMode, OptionsPanelService } from '@cloudbeaver/core-ui';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import type { IConnectionInfoParams } from '@cloudbeaver/core-connections';
@@ -20,15 +20,14 @@ const ConnectionPreferencesPanel = importLazyComponent(() => import('./Connectio
 
 const formGetter = () => ConnectionPreferencesPanel;
 
-@injectable(() => [OptionsPanelService, IServiceProvider, ConnectionPreferencesFormService])
 export class ConnectionPreferencesPanelService {
+  private readonly optionsPanelService = inject(OptionsPanelService);
+  private readonly serviceProvider: Container<any> = inject(Container);
+  private readonly connectionPreferencesFormService = inject(ConnectionPreferencesFormService);
+
   formState: ConnectionPreferencesFormState | null;
 
-  constructor(
-    private readonly optionsPanelService: OptionsPanelService,
-    private readonly serviceProvider: IServiceProvider,
-    private readonly connectionPreferencesFormService: ConnectionPreferencesFormService,
-  ) {
+  constructor() {
     this.formState = null;
 
     makeObservable(this, {

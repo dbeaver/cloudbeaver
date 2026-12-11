@@ -5,8 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { promptForFiles } from '@cloudbeaver/core-browser';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { ACTION_DOWNLOAD, ACTION_UPLOAD, ActionService, MenuService } from '@cloudbeaver/core-view';
 import {
@@ -23,14 +23,11 @@ import {
   ResultSetDataContentAction,
 } from '@cloudbeaver/plugin-data-viewer';
 
-@injectable(() => [NotificationService, DataViewerService, ActionService, MenuService])
 export class DataGridContextMenuSaveContentService {
-  constructor(
-    private readonly notificationService: NotificationService,
-    private readonly dataViewerService: DataViewerService,
-    private readonly actionService: ActionService,
-    private readonly menuService: MenuService,
-  ) {}
+  private readonly notificationService = inject(NotificationService);
+  private readonly dataViewerService = inject(DataViewerService);
+  private readonly actionService = inject(ActionService);
+  private readonly menuService = inject(MenuService);
 
   register(): void {
     this.menuService.addCreator({

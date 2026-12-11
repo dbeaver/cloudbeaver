@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -8,38 +8,36 @@
 import { beforeEach, describe, expect, it, vitest } from 'vitest';
 import { renderHook } from '@testing-library/react';
 
-import * as coreDi from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
+import { NotificationService } from '@cloudbeaver/core-events';
 import * as coreUtils from '@cloudbeaver/core-utils';
+import { createLayerWrapper } from '@cloudbeaver/tests-runner';
 
 import { useClipboard } from './useClipboard.js';
 
-vitest.mock('@cloudbeaver/core-utils', () => ({
-  copyToClipboard: vitest.fn(),
-}));
-
-vitest.mock('@cloudbeaver/core-di', () => ({
-  useService: vitest.fn(),
-}));
-
-vitest.mock('@cloudbeaver/core-events', () => ({
-  NotificationService: {},
-}));
-
-class NotificationService {
-  logSuccess = vitest.fn();
-  logException = vitest.fn();
-}
+vitest.mock('@cloudbeaver/core-utils', async importOriginal => {
+  const actual = await importOriginal<typeof import('@cloudbeaver/core-utils')>();
+  return {
+    ...actual,
+    copyToClipboard: vitest.fn(),
+  };
+});
 
 const getMocks = () => {
   const copyToClipboardMock = vitest.fn();
-  const notificationServiceMock = new NotificationService();
+  const notificationServiceMock = {
+    logSuccess: vitest.fn(),
+    logException: vitest.fn(),
+  };
 
   vitest.spyOn(coreUtils, 'copyToClipboard').mockImplementation(copyToClipboardMock);
-  vitest.spyOn(coreDi, 'useService').mockImplementation(() => notificationServiceMock);
+
+  const wrapper = createLayerWrapper(Layer.mock(NotificationService, notificationServiceMock));
 
   return {
     copyToClipboardMock,
     notificationServiceMock,
+    wrapper,
   };
 };
 
@@ -51,9 +49,9 @@ describe('useClipboard', () => {
   });
 
   it('should copy without notification', () => {
-    const { notificationServiceMock, copyToClipboardMock } = getMocks();
+    const { notificationServiceMock, copyToClipboardMock, wrapper } = getMocks();
 
-    const { result } = renderHook(() => useClipboard());
+    const { result } = renderHook(() => useClipboard(), { wrapper });
 
     result.current(VALUE_TO_COPY);
     expect(copyToClipboardMock).toHaveBeenCalledWith(VALUE_TO_COPY);
@@ -68,9 +66,9 @@ describe('useClipboard', () => {
   });
 
   it('should copy with notification', () => {
-    const { notificationServiceMock, copyToClipboardMock } = getMocks();
+    const { notificationServiceMock, copyToClipboardMock, wrapper } = getMocks();
 
-    const { result } = renderHook(() => useClipboard());
+    const { result } = renderHook(() => useClipboard(), { wrapper });
 
     result.current(VALUE_TO_COPY, true);
 
@@ -80,9 +78,9 @@ describe('useClipboard', () => {
   });
 
   it('should handle exception while trying to copy', () => {
-    const { notificationServiceMock, copyToClipboardMock } = getMocks();
+    const { notificationServiceMock, copyToClipboardMock, wrapper } = getMocks();
 
-    const { result } = renderHook(() => useClipboard());
+    const { result } = renderHook(() => useClipboard(), { wrapper });
     const exception = new Error('test');
 
     copyToClipboardMock.mockImplementation(() => {

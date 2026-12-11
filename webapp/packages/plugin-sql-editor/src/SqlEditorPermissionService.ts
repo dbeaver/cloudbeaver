@@ -6,17 +6,14 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { inject } from '@cloudbeaver/core-di';
 import { EConnectionFeature, ConnectionInfoResource, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 
 import { SqlEditorSettingsService } from './SqlEditorSettingsService.js';
 
-@injectable(() => [ConnectionInfoResource, SqlEditorSettingsService])
 export class SqlEditorPermissionService {
-  constructor(
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly sqlEditorSettingsService: SqlEditorSettingsService,
-  ) {}
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly sqlEditorSettingsService = inject(SqlEditorSettingsService);
 
   isScriptExecutionEnabled(connectionKey: IConnectionInfoParams): boolean {
     const connection = this.connectionInfoResource.get(connectionKey);

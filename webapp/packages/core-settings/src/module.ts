@@ -6,20 +6,10 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { ModuleRegistry } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { UserSettingsResolverService } from './UserSettingsResolverService.js';
 import { SettingsResolverService } from './SettingsResolverService.js';
 import { SettingsProviderService } from './SettingsProviderService.js';
 import { SettingsManagerService } from './SettingsManager/SettingsManagerService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/core-settings',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(UserSettingsResolverService)
-      .addSingleton(SettingsResolverService)
-      .addSingleton(SettingsProviderService)
-      .addSingleton(SettingsManagerService);
-  },
-});
+export default Layer.module(UserSettingsResolverService, SettingsResolverService, SettingsProviderService, SettingsManagerService);

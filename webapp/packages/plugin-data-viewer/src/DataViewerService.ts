@@ -5,10 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { reaction } from 'mobx';
 
 import { ConnectionInfoResource, EConnectionFeature, type Connection } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { EAdminPermission, SessionPermissionsResource } from '@cloudbeaver/core-root';
 import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
 
@@ -21,8 +21,11 @@ export interface IErrorActionsContainerData {
   model: IDatabaseDataModel<any>;
 }
 
-@injectable(() => [DataViewerSettingsService, SessionPermissionsResource, ConnectionInfoResource])
 export class DataViewerService {
+  private readonly dataViewerSettingsService = inject(DataViewerSettingsService);
+  private readonly sessionPermissionsResource = inject(SessionPermissionsResource);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+
   readonly errorActionsContainer: PlaceholderContainer<IErrorActionsContainerData>;
 
   get canCopyData() {
@@ -33,11 +36,7 @@ export class DataViewerService {
     return this.sessionPermissionsResource.has(EAdminPermission.admin) || !this.dataViewerSettingsService.disableExportData;
   }
 
-  constructor(
-    private readonly dataViewerSettingsService: DataViewerSettingsService,
-    private readonly sessionPermissionsResource: SessionPermissionsResource,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-  ) {
+  constructor() {
     this.errorActionsContainer = new PlaceholderContainer();
   }
 

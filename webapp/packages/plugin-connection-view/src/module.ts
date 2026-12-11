@@ -6,16 +6,10 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 
 import { ConnectionViewPluginBootstrap } from './ConnectionViewPluginBootstrap.js';
 import { ConnectionViewService } from './ConnectionViewService.js';
 import { ConnectionViewResource } from './ConnectionViewResource.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-connection-view',
-
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(Bootstrap, ConnectionViewPluginBootstrap).addSingleton(ConnectionViewService).addSingleton(ConnectionViewResource);
-  },
-});
+export default Layer.module(ConnectionViewPluginBootstrap, ConnectionViewService, ConnectionViewResource);

@@ -6,13 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { IPreloadService, ModuleRegistry } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { PluginBrowserPreloadingBootstrap } from './PluginBrowserPreloadingBootstrap.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-browser',
-
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(IPreloadService, PluginBrowserPreloadingBootstrap);
-  },
-});
+export default Layer.module(PluginBrowserPreloadingBootstrap);
