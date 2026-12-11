@@ -135,37 +135,11 @@ export const CellRenderer = observer<Props>(function CellRenderer({ rowIdx, colI
 
   const state = useObjectRef(
     () => ({
+      mouseDown(event: React.MouseEvent<HTMLDivElement>) {
+        this.selectionContext.handleCellMouseDown(this.cellContext.position, event);
+      },
       mouseUp(event: React.MouseEvent<HTMLDivElement>) {
-        if (
-          // !this.dataGridContext.isGridInFocus()
-          EventContext.has(event, EventStopPropagationFlag) ||
-          // Preventing selection being reset on right-click
-          event.button === 2
-        ) {
-          return;
-        }
-
-        const isCurrentCellSelected = this.selectionContext.isSelected(this.rowIdx, this.colIdx);
-        const isModifyingSelection = event.ctrlKey || event.metaKey || event.shiftKey;
-        const hasSelection = this.selectionContext.selectedCells.size > 0;
-
-        if (!isCurrentCellSelected || isModifyingSelection) {
-          this.selectionContext.select(
-            {
-              colIdx: this.colIdx,
-              rowIdx: this.rowIdx,
-            },
-            event.ctrlKey || event.metaKey,
-            event.shiftKey,
-            false,
-          );
-
-          return;
-        }
-
-        if (hasSelection) {
-          this.selectionContext.clearSelection();
-        }
+        this.selectionContext.handleCellMouseUp(this.cellContext.position, event);
       },
       keyDown(event: React.KeyboardEvent<HTMLDivElement>) {
         if (isBindingPressed(event, KEY_BINDING_OPEN_CELL_CONTEXT_MENU) && this.cellContext.cell) {
@@ -208,7 +182,7 @@ export const CellRenderer = observer<Props>(function CellRenderer({ rowIdx, colI
       cellContext,
       tableMenuContext,
     },
-    ['keyDown', 'mouseUp', 'openContextMenu'],
+    ['keyDown', 'mouseDown', 'mouseUp', 'openContextMenu'],
   );
 
   const formatting = getComputed(
@@ -227,6 +201,7 @@ export const CellRenderer = observer<Props>(function CellRenderer({ rowIdx, colI
         'data-row-index': rowIdx,
         'data-column-index': colIdx,
         onKeyDown: state.keyDown,
+        onMouseDownCapture: state.mouseDown,
         onMouseUp: state.mouseUp,
         onContextMenu: state.openContextMenu,
       })}

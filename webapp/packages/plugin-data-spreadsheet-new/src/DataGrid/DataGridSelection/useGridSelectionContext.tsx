@@ -6,9 +6,10 @@
  * you may not use this file except in compliance with the License.
  */
 import { action, observable } from 'mobx';
-import { useState } from 'react';
+import { useRef, useState, type MouseEvent } from 'react';
 
 import { useObjectRef } from '@cloudbeaver/core-blocks';
+import { EventContext, EventStopPropagationFlag } from '@cloudbeaver/core-events';
 import { type IGridColumnKey, type IGridDataKey, type IGridRowKey, GridDataKeysUtils, GridSelectAction } from '@cloudbeaver/plugin-data-viewer';
 
 import { isColumnInfo, type IColumnInfo, type ITableData } from '../TableDataContext.js';
@@ -27,6 +28,7 @@ export function useGridSelectionContext(
   getHeaderOrder: () => string[],
 ): IDataGridSelectionContext {
   const props = useObjectRef({ tableData, selectionAction, getHeaderOrder });
+  const mouseDownRef = useRef<{ cell: IDraggingPosition; focusedElement: IGridDataKey | null } | null>(null);
 
   const [state] = useState<IGridSelectionState>(() =>
     observable({
@@ -207,7 +209,7 @@ export function useGridSelectionContext(
     return props.selectionAction.isElementSelected({ row, column });
   }
 
-  function selectCell(key: IGridDataKey, multiple: boolean) {
+  function selectCell(key: IGridDataKey, multiple: boolean, focusedElement = props.selectionAction.getFocusedElement()) {
     const { temporarySelection } = state;
     const { selectionAction } = props;
     temporarySelection.clear();
@@ -219,16 +221,14 @@ export function useGridSelectionContext(
       return;
     }
 
-    const focusedElement = selectionAction.getFocusedElement();
-
-    if (selectionAction.elements.length === 0 && focusedElement) {
+    if (focusedElement && !selectionAction.isSelected() && !GridDataKeysUtils.isElementsKeyEqual(focusedElement, key)) {
       selectionAction.set(focusedElement, true);
     }
 
     selectionAction.set(key, !selected);
   }
 
-  function select(cell: IDraggingPosition, multiple: boolean, range: boolean, temporary: boolean) {
+  function select(cell: IDraggingPosition, multiple: boolean, range: boolean, temporary: boolean, focusedElement?: IGridDataKey | null) {
     const { lastSelectedCell } = state;
 
     if (!temporary) {
@@ -263,7 +263,7 @@ export function useGridSelectionContext(
     }
 
     if (column.key !== null) {
-      selectCell({ row, column: column.key }, multiple);
+      selectCell({ row, column: column.key }, multiple, focusedElement);
     }
   }
 
@@ -280,6 +280,32 @@ export function useGridSelectionContext(
     return { rowIdx: row, columnIdx: column };
   }
 
+  function handleCellMouseDown(cell: IDraggingPosition, event: MouseEvent<HTMLDivElement>) {
+    // The grid moves focus on mousedown, before we update selection on mouseup.
+    mouseDownRef.current = event.button === 0 ? { cell, focusedElement: props.selectionAction.getFocusedElement() } : null;
+  }
+
+  function handleCellMouseUp(cell: IDraggingPosition, event: MouseEvent<HTMLDivElement>) {
+    const mouseDown = mouseDownRef.current;
+    mouseDownRef.current = null;
+
+    if (EventContext.has(event, EventStopPropagationFlag) || event.button === 2) {
+      return;
+    }
+
+    const multiple = event.ctrlKey || event.metaKey;
+    const focusedElement =
+      multiple && !event.shiftKey && mouseDown?.cell.rowIdx === cell.rowIdx && mouseDown.cell.colIdx === cell.colIdx
+        ? mouseDown.focusedElement
+        : undefined;
+
+    if (!isSelected(cell.rowIdx, cell.colIdx) || multiple || event.shiftKey) {
+      select(cell, multiple, event.shiftKey, false, focusedElement);
+    } else if (props.selectionAction.selectedElements.size > 0) {
+      clearSelection();
+    }
+  }
+
   function clearSelection() {
     state.temporarySelection.clear();
     props.selectionAction.clear();
@@ -291,6 +317,8 @@ export function useGridSelectionContext(
         return props.selectionAction.selectedElements;
       },
       select,
+      handleCellMouseDown,
+      handleCellMouseUp,
       selectColumn,
       selectTable,
       getFocusedElementPosition,
