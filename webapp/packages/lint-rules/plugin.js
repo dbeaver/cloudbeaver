@@ -15,10 +15,11 @@ import noConditionalEmptyObjectSpread from './noConditionalEmptyObjectSpread.js'
 import packageBoundaries from './packageBoundaries.js';
 import oneComponentPerFile from './oneComponentPerFile.js';
 import functionNameMatchesVariable from './functionNameMatchesVariable.js';
+import exportedInterfaceName from './exportedInterfaceName.js';
 
 const plugin = {
   meta: {
-    name: '@cloudbeaver/eslint-plugin',
+    name: '@cloudbeaver/lint-rules',
     version: '1.0.0',
   },
   configs: {},
@@ -32,6 +33,7 @@ const plugin = {
     'package-boundaries': packageBoundaries,
     'one-component-per-file': oneComponentPerFile,
     'function-name-matches-variable': functionNameMatchesVariable,
+    'exported-interface-name': exportedInterfaceName,
   },
 };
 
