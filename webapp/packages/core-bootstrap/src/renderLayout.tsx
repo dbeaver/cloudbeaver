@@ -6,6 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { I18nProvider } from '@lingui/react';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { Suspense } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
@@ -13,6 +14,7 @@ import { BodyLazy } from '@cloudbeaver/core-app';
 import { DisplayError, ErrorBoundary, Loader, s } from '@cloudbeaver/core-blocks';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { App, AppContext, HideAppLoadingScreen, IServiceProvider, ServiceProvider } from '@cloudbeaver/core-di';
+import { AppQueryClient } from '@cloudbeaver/core-root';
 
 import styles from './renderLayout.module.css';
 import { WidgetTranslationProvider } from './WidgetTranslationProvider.js';
@@ -51,6 +53,7 @@ export function renderLayout(app: App): IRender {
     },
     renderApp(serviceProvider: IServiceProvider | null) {
       const localization = serviceProvider!.getService(LocalizationService);
+      const { client } = serviceProvider!.getService(AppQueryClient);
 
       this.initRoot().render(
         <AppContext value={app}>
@@ -58,12 +61,14 @@ export function renderLayout(app: App): IRender {
             <WidgetTranslationProvider localization={localization}>
               <ErrorBoundary fallback={<HideAppLoadingScreen />} simple>
                 <ServiceProvider provider={serviceProvider!}>
-                  <ErrorBoundary fallback={<HideAppLoadingScreen />} root>
-                    <Suspense fallback={<Loader className={s(styles, { loader: true })} />}>
-                      <BodyLazy />
-                      <HideAppLoadingScreen />
-                    </Suspense>
-                  </ErrorBoundary>
+                  <QueryClientProvider client={client}>
+                    <ErrorBoundary fallback={<HideAppLoadingScreen />} root>
+                      <Suspense fallback={<Loader className={s(styles, { loader: true })} />}>
+                        <BodyLazy />
+                        <HideAppLoadingScreen />
+                      </Suspense>
+                    </ErrorBoundary>
+                  </QueryClientProvider>
                 </ServiceProvider>
               </ErrorBoundary>
             </WidgetTranslationProvider>

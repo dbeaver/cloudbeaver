@@ -676,6 +676,9 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
+      '@tanstack/query-core':
+        specifier: 5.108.7
+        version: 5.108.7
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -843,12 +846,18 @@ importers:
       '@cloudbeaver/core-localization':
         specifier: workspace:*
         version: link:../core-localization
+      '@cloudbeaver/core-root':
+        specifier: workspace:*
+        version: link:../core-root
       '@dbeaver/react-translate':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/react-translate
       '@lingui/react':
         specifier: ^6
         version: 6.9.0(@babel/core@7.29.7(supports-color@10.2.2))(react@19.3.1)
+      '@tanstack/react-query':
+        specifier: 5.108.7
+        version: 5.108.7(@types/react@19.3.0)(react@19.3.1)
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -1740,6 +1749,9 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
+      '@tanstack/query-core':
+        specifier: 5.108.7
+        version: 5.108.7
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -3673,6 +3685,9 @@ importers:
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
+      '@tanstack/react-query':
+        specifier: 5.108.7
+        version: 5.108.7(@types/react@19.3.0)(react@19.3.1)
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -12205,6 +12220,18 @@ packages:
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
 
+  '@tanstack/query-core@5.108.7':
+    resolution: {integrity: sha512-xtKF9iDnfshAv9PCytGLAjt7CmZASPhDLa+7CacrrvvAo4ZEMyIlYxM0hcXHsWjoMzbLuPlqcgungQibpaDsyA==}
+
+  '@tanstack/react-query@5.108.7':
+    resolution: {integrity: sha512-vM3UWn7Q+0GYWrYl3ijwJMr6M77tbZfxNZjnsgT2yYAbr3D5jL7JqfLS/yWCICeAc3TWLCIvshTxH0i3+vqL5A==}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
   '@testing-library/dom@10.4.2':
     resolution: {integrity: sha512-yzr2S9HyAIdhz2/6qHgbs665Q7PKVcDF05vsOlHPxG1mo36gKVesdYVeDLnXgfjJ03CrKRk08knc6+E/9m8v2Q==}
     engines: {node: '>=18'}
@@ -19547,6 +19574,15 @@ snapshots:
       '@tailwindcss/oxide': 4.3.5
       tailwindcss: 4.3.5
       vite: 8.4.0(@types/node@22.20.5)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass@1.105.2)(stylus@0.62.0(supports-color@10.2.2))(terser@5.51.2)(yaml@2.9.1)
+
+  '@tanstack/query-core@5.108.7': {}
+
+  '@tanstack/react-query@5.108.7(@types/react@19.3.0)(react@19.3.1)':
+    dependencies:
+      '@tanstack/query-core': 5.108.7
+      react: 19.3.1
+    optionalDependencies:
+      '@types/react': 19.3.0
 
   '@testing-library/dom@10.4.2':
     dependencies:
