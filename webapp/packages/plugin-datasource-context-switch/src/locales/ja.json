@@ -1,0 +1,5 @@
+{
+  "plugin_datasource_context_switch_select_connection": "接続を選択",
+  "plugin_datasource_context_switch_select_container": "コンテナーを選択",
+  "plugin_datasource_context_switch_select_container_tooltip": "変更は「{name}」接続に関連するすべてのアクティブなスクリプトに適用されます"
+}

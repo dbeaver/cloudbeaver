@@ -7,16 +7,7 @@ npm-debug.log
 debug.log
 yarn-error.log
 
-# Yarn
-**/.yarn/*
-!**/.yarn/patches
-!**/.yarn/plugins
-!**/.yarn/releases
-!**/.yarn/sdks
-!**/.yarn/versions
-!**/.yarn/sdks/**
+# Generated dependency files
+pnpm-lock.yaml
+.yarn/
 .pnp.*
-
-# ts-project-linker owns TypeScript config formatting during yarn install.
-**/tsconfig.json
-**/tsconfig.*.json

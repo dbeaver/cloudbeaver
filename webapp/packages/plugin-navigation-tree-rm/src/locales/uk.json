@@ -1,0 +1,5 @@
+{
+  "plugin_navigation_tree_rm_delete_resource": "Ресурс",
+  "plugin_navigation_tree_rm_delete_folder_warning": "Усі файли, зокрема сценарії, і підтеки у вибраних теках також буде видалено.",
+  "plugin_navigation_tree_rm_delete_confirmation_message": "Ви збираєтеся видалити ресурс \"{name}\". Ви впевнені?"
+}

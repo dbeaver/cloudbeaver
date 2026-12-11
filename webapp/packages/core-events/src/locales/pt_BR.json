@@ -1,0 +1,5 @@
+{
+  "core_events_notifications_settings_group": "Notificações",
+  "core_events_notifications_settings_pool_size": "Número máximo de notificações",
+  "core_events_notifications_settings_pool_size_description": "Ao exceder essa quantidade, as notificações mais antigas serão excluídas"
+}

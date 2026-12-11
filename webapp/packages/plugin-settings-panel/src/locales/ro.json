@@ -1,0 +1,9 @@
+{
+  "plugin_settings_panel_empty": "Nu există setări disponibile",
+  "plugin_settings_panel_search": "Caută setări...",
+  "plugin_settings_panel_no_settings": "Nu s-au găsit setări",
+  "plugin_settings_panel_group_empty": "Nu există setări disponibile",
+  "plugin_settings_panel_setting_reset": "Resetează",
+  "plugin_settings_panel_setting_reset_tooltip": "Restabilește valorile implicite",
+  "plugin_settings_panel_setting_set_in_scope": "Setarea a fost configurată în domeniul curent."
+}

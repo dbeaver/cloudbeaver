@@ -7,7 +7,6 @@
  */
 
 import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
-import { LocaleService } from './LocaleService.js';
 import { ProjectInfoFormOptionsTabBootstrap } from './ProjectInfoForm/Options/ProjectInfoFormOptionsTabBootstrap.js';
 import { ProjectInfoFormService } from './ProjectInfoForm/ProjectInfoFormService.js';
 import { ProjectInfoOptionsPanelService } from './ProjectInfoForm/ProjectInfoOptionsPanelService.js';
@@ -19,7 +18,6 @@ export default ModuleRegistry.add({
   configure: serviceCollection => {
     serviceCollection
       .addSingleton(Bootstrap, ProjectInfoBootstrap)
-      .addSingleton(Bootstrap, LocaleService)
       .addSingleton(Bootstrap, ProjectInfoFormOptionsTabBootstrap)
       .addSingleton(ProjectInfoOptionsPanelService)
       .addSingleton(ProjectInfoFormService);
