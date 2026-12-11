@@ -31,7 +31,7 @@
   "scope": "/",
   "display": "fullscreen",
   "background_color": "#fff",
-  "description": "Browse database objects and view table data.",
+  "description": "Browse database objects and their properties.",
   "related_applications": [
     {
       "platform": "web"

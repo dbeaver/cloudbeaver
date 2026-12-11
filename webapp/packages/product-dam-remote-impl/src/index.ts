@@ -31,11 +31,8 @@ import coreUi from '@cloudbeaver/core-ui/module';
 import coreVersion from '@cloudbeaver/core-version/module';
 import coreView from '@cloudbeaver/core-view/module';
 import pluginAuthentication from '@cloudbeaver/plugin-authentication/module';
-import pluginCodemirror6 from '@cloudbeaver/plugin-codemirror6/module';
 import pluginConnections from '@cloudbeaver/plugin-connections/module';
 import pluginDataGrid from '@cloudbeaver/plugin-data-grid/module';
-import pluginDataSpreadsheet from '@cloudbeaver/plugin-data-spreadsheet-new/module';
-import pluginDataViewer from '@cloudbeaver/plugin-data-viewer/module';
 import pluginNavigationTabs from '@cloudbeaver/plugin-navigation-tabs/module';
 import pluginNavigationTree from '@cloudbeaver/plugin-navigation-tree/module';
 import pluginNetworkHandlers from '@cloudbeaver/plugin-network-handlers/module';
@@ -79,9 +76,6 @@ bootstrap([
   pluginNavigationTabs,
   pluginObjectViewer,
   pluginDataGrid,
-  pluginDataViewer,
-  pluginDataSpreadsheet,
-  pluginCodemirror6,
   pluginTopAppBar,
   pluginSettingsMenu,
   pluginRoot,

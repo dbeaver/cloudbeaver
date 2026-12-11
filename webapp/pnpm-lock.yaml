@@ -9505,21 +9505,12 @@ importers:
       '@cloudbeaver/plugin-authentication':
         specifier: workspace:*
         version: link:../plugin-authentication
-      '@cloudbeaver/plugin-codemirror6':
-        specifier: workspace:*
-        version: link:../plugin-codemirror6
       '@cloudbeaver/plugin-connections':
         specifier: workspace:*
         version: link:../plugin-connections
       '@cloudbeaver/plugin-data-grid':
         specifier: workspace:*
         version: link:../plugin-data-grid
-      '@cloudbeaver/plugin-data-spreadsheet-new':
-        specifier: workspace:*
-        version: link:../plugin-data-spreadsheet-new
-      '@cloudbeaver/plugin-data-viewer':
-        specifier: workspace:*
-        version: link:../plugin-data-viewer
       '@cloudbeaver/plugin-navigation-tabs':
         specifier: workspace:*
         version: link:../plugin-navigation-tabs
