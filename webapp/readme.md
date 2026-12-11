@@ -119,6 +119,19 @@ builds TypeScript project references, and then runs Vite. The application bundle
 is written to `packages/product-default/lib`, while shared packages expose their
 compiled JavaScript from their own `lib` directories.
 
+### `cloudbeaver-dam-remote`
+
+CloudBeaver DAM Remote is a separate frontend for browsing database objects and
+viewing table data. It requires a configured CloudBeaver backend with accessible
+connections. It does not include the administration UI or SQL Editor, and does
+not change the permissions enforced by the backend.
+
+From `webapp/`, run `pnpm --filter @cloudbeaver/product-dam-remote bundle` to build
+it into `packages/product-dam-remote/lib`. For local development, run
+`server=http://localhost:8978/ pnpm --filter @cloudbeaver/product-dam-remote dev`.
+
+### Shared build configuration
+
 `packages/product-base` owns the shared build configuration. When updating Vite,
 check its [migration guide](https://vite.dev/guide/migration) and preserve these contracts:
 
