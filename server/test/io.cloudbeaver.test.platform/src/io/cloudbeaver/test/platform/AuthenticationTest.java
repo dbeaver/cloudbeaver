@@ -177,16 +177,30 @@ public class AuthenticationTest extends CloudbeaverMockTest {
 
     @Test
     public void testReverseProxyAnonymousModeLogin() throws Exception {
-        WebGQLClient client = CEAppStarter.createClient();
-        String testUserId = "reverseProxyTestUser";
-        Map<String, String> headers = new HashMap<>();
-        headers.put(RPAuthProvider.X_USER, testUserId);
-        headers.put(RPAuthProvider.X_TEAM, "user");
-        Map<String, Object> sessionInfo = client.sendQueryWithHeaders(GQL_OPEN_SESSION, null, headers);
-        Assertions.assertTrue(JSONUtils.getBoolean(sessionInfo, "valid"));
+        CBAppConfig appConfig = CEAppStarter.getTestApp().getAppConfiguration();
+        Set<SMAuthProviderCustomConfiguration> originalConfigurations =
+            new LinkedHashSet<>(appConfig.getAuthCustomConfigurations());
+        try {
+            setReverseProxyConfigurations(appConfig, List.of(
+                createReverseProxyConfiguration(
+                    "anonymous-reverse-proxy",
+                    false,
+                    Map.of("trusted-proxy-addresses", "127.0.0.1,::1")
+                )
+            ));
+            WebGQLClient client = CEAppStarter.createClient();
+            String testUserId = "reverseProxyTestUser";
+            Map<String, String> headers = new HashMap<>();
+            headers.put(RPAuthProvider.X_USER, testUserId);
+            headers.put(RPAuthProvider.X_TEAM, "user");
+            Map<String, Object> sessionInfo = client.sendQueryWithHeaders(GQL_OPEN_SESSION, null, headers);
+            Assertions.assertTrue(JSONUtils.getBoolean(sessionInfo, "valid"));
 
-        Map<String, Object> activeUser = client.sendQuery(GQL_ACTIVE_USER, null);
-        Assertions.assertEquals(testUserId, JSONUtils.getString(activeUser, "userId"));
+            Map<String, Object> activeUser = client.sendQuery(GQL_ACTIVE_USER, null);
+            Assertions.assertEquals(testUserId, JSONUtils.getString(activeUser, "userId"));
+        } finally {
+            appConfig.setAuthProvidersConfigurations(originalConfigurations);
+        }
     }
 
     @Test
@@ -203,7 +217,7 @@ public class AuthenticationTest extends CloudbeaverMockTest {
             SMAuthProviderCustomConfiguration enabledConfiguration = createReverseProxyConfiguration(
                 "enabled-reverse-proxy",
                 false,
-                Map.of()
+                Map.of("trusted-proxy-addresses", "127.0.0.1,::1")
             );
             setReverseProxyConfigurations(appConfig, List.of(disabledConfiguration, enabledConfiguration));
 
