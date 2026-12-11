@@ -807,8 +807,8 @@ importers:
         specifier: ^7
         version: 7.1.4(minisearch@7.2.0)(react@19.3.1)
       subscript:
-        specifier: ^10
-        version: 10.8.7
+        specifier: ^9
+        version: 9.2.0
       tslib:
         specifier: ^2
         version: 2.9.1
@@ -16327,8 +16327,8 @@ packages:
     resolution: {integrity: sha512-v3YCf31atbwJQIMtPNX8hcQ+okD4NQaTuKGUWfII8eaqn+3otrbttGL1zSMZAAtiPsBztQnujVBugg/cXFUpyg==}
     hasBin: true
 
-  subscript@10.8.7:
-    resolution: {integrity: sha512-YQG+9+XRV415Bze6s7oeHcyRVTzdbqPzHikHLtgd7ung99JSCfgz8YLQ6Asmdj7VyjubdkSJfhUFbn2TNGVuIg==}
+  subscript@9.2.0:
+    resolution: {integrity: sha512-LT/z26wQE6ExfY3ZwcuQ9CT/mglHGFqEZ4+DxzgOf9CwlkSiSumCrhaPt9KGrEfZgcM0YYnaqp9Eu3tB463fbQ==}
 
   supports-color@11.0.0:
     resolution: {integrity: sha512-/zyImLdxhdygBIaVX0xTlQhKaCDLCrm665aqHk8xqK/Pa6k61fL6gwQGQq1k31yNyz6x55PppQgF2DMyPQa5xw==}
@@ -24600,7 +24600,7 @@ snapshots:
       - supports-color
     optional: true
 
-  subscript@10.8.7: {}
+  subscript@9.2.0: {}
 
   supports-color@11.0.0: {}
 
