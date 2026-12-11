@@ -179,6 +179,21 @@ export class NavTreeResource extends CachedMapResource<string, string[], Record<
     });
   }
 
+  async refreshTreeWithDeferredInvalidation(navNodeId: string): Promise<void> {
+    await this.refreshTree(navNodeId, true);
+
+    const pending = this.scheduler.activeList.flatMap(key => {
+      const nodeIds = ResourceKeyUtils.toArray(this.aliases.transformToKey(key));
+      const matches = nodeIds.some(nodeId => nodeId === navNodeId || this.navNodeInfoResource.getParents(nodeId).includes(navNodeId));
+
+      return matches ? [this.scheduler.waitRelease(key)] : [];
+    });
+
+    await Promise.all(pending);
+
+    this.markTreeOutdated(navNodeId);
+  }
+
   async refreshNode(navNodeId: string, silent = false): Promise<void> {
     await this.performUpdate(navNodeId, [], async () => {
       await this.graphQLService.sdk.navRefreshNode({
