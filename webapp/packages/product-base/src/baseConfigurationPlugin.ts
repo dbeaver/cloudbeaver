@@ -74,7 +74,7 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
             },
             proxy: {
               // Event HTTP requests validate the browser's Origin against the public Host.
-              '^/api/(ws-ticket|events)([/?]|$)': {
+              '^/api/(event-ticket|events)([/?]|$)': {
                 target: envServer,
                 changeOrigin: false,
                 secure: false,
@@ -93,7 +93,6 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
                 target: envServer?.replace('http:', 'ws:'),
                 changeOrigin: true,
                 ws: true,
-                rewriteWsOrigin: true,
                 secure: false,
               },
             },

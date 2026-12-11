@@ -39,26 +39,34 @@ public class CBWebSocketTicketFilter implements Filter {
     ) throws IOException, ServletException {
         if (request instanceof HttpServletRequest httpRequest
             && response instanceof HttpServletResponse httpResponse
+            && !isAllowedUpgrade(httpRequest)
         ) {
-            // Browser WebSocket APIs cannot set authentication headers. Native clients
-            // still authenticate these credentials in CBWebSocketServerConfigurator.
-            String authorization = httpRequest.getHeader(HttpConstants.HEADER_AUTHORIZATION);
-            boolean explicitCredentials = httpRequest.getHeader(WSConstants.WS_AUTH_HEADER) != null
-                || (authorization != null && authorization.startsWith(HttpConstants.BEARER_PREFIX));
-            if (!explicitCredentials) {
-                HttpSession session = httpRequest.getSession(false);
-                Object store = session == null ? null : session.getAttribute(CBWebSocketTickets.SESSION_ATTRIBUTE);
-                String[] tickets = httpRequest.getParameterValues(CBWebSocketTickets.TICKET_PARAMETER);
-                if (!(store instanceof CBWebSocketTickets sessionTickets)
-                    || tickets == null
-                    || tickets.length != 1
-                    || !sessionTickets.consume(tickets[0])
-                ) {
-                    httpResponse.sendError(HttpServletResponse.SC_FORBIDDEN);
-                    return;
-                }
-            }
+            httpResponse.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
         }
         chain.doFilter(request, response);
+    }
+
+    private static boolean isAllowedUpgrade(@NotNull HttpServletRequest request) {
+        String authorization = request.getHeader(HttpConstants.HEADER_AUTHORIZATION);
+        if (request.getHeader(WSConstants.WS_AUTH_HEADER) != null
+            || (authorization != null && authorization.startsWith(HttpConstants.BEARER_PREFIX))
+        ) {
+            // Native client credentials are authenticated in CBWebSocketServerConfigurator.
+            return CBEventOriginFilter.isAllowedOrigin(request);
+        }
+
+        if (!CBEventOriginFilter.isAllowedFetchSite(request)) {
+            return false;
+        }
+        HttpSession session = request.getSession(false);
+        Object store = session == null ? null : session.getAttribute(CBWebSocketTickets.SESSION_ATTRIBUTE);
+        String[] tickets = request.getParameterValues(CBWebSocketTickets.TICKET_PARAMETER);
+        // The issuing request already validated the public origin. Legacy Nginx
+        // configurations can lose the public Host specifically on the upgrade path.
+        return store instanceof CBWebSocketTickets sessionTickets
+            && tickets != null
+            && tickets.length == 1
+            && sessionTickets.consume(tickets[0], request.getHeader(HttpConstants.HEADER_ORIGIN));
     }
 }

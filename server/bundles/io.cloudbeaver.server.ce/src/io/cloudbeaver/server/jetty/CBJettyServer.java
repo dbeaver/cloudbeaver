@@ -63,7 +63,8 @@ public class CBJettyServer {
     private static final Log log = Log.getLog(CBJettyServer.class);
 
     private static final String WEB_SOCKET_ENDPOINT = "ws";
-    private static final String WEB_SOCKET_TICKET_ENDPOINT = "ws-ticket";
+    // Keep ticket issuance out of the /api/ws prefix used by older Nginx configs.
+    private static final String WEB_SOCKET_TICKET_ENDPOINT = "event-ticket";
     private static final String EVENTS_ENDPOINT = "events";
 
     static {
@@ -198,7 +199,7 @@ public class CBJettyServer {
                 eventOriginFilter.setName("cb-event-origin");
                 FilterMapping eventOriginMapping = new FilterMapping();
                 eventOriginMapping.setFilterName(eventOriginFilter.getName());
-                eventOriginMapping.setPathSpecs(new String[] {webSocketPath, eventsPathSpec});
+                eventOriginMapping.setPathSpec(eventsPathSpec);
                 eventOriginMapping.setDispatcherTypes(EnumSet.of(DispatcherType.REQUEST));
                 servletContextHandler.getServletHandler().prependFilter(eventOriginFilter);
                 servletContextHandler.getServletHandler().prependFilterMapping(eventOriginMapping);

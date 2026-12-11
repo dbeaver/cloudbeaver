@@ -16,7 +16,6 @@
  */
 package io.cloudbeaver.test.platform;
 
-import io.cloudbeaver.server.websockets.CBEventOriginFilter;
 import io.cloudbeaver.server.websockets.CBWebSocketTicketFilter;
 import io.cloudbeaver.server.websockets.CBWebSocketTicketServlet;
 import jakarta.servlet.DispatcherType;
@@ -56,11 +55,12 @@ import static org.junit.jupiter.api.Assertions.*;
 
 public class CBWebSocketTicketIntegrationTest {
     private static final String PUBLIC_ORIGIN = "https://public.example";
+    private static final String TICKET_PATH = "/api/event-ticket";
     private static final AtomicInteger UPGRADED = new AtomicInteger();
     private static CountDownLatch opened = new CountDownLatch(1);
 
     @Test
-    public void testTicketGateBeforeRealJettyUpgradeBehindRewritingProxy() throws Exception {
+    public void testTicketGateBeforeRealJettyUpgradeBehindLegacyProxy() throws Exception {
         UPGRADED.set(0);
         opened = new CountDownLatch(1);
         Server server = new Server(0);
@@ -73,10 +73,9 @@ public class CBWebSocketTicketIntegrationTest {
                 response.setStatus(204);
             }
         }), "/session");
-        context.addServlet(new ServletHolder(new CBWebSocketTicketServlet()), "/api/ws-ticket");
+        context.addServlet(new ServletHolder(new CBWebSocketTicketServlet()), TICKET_PATH);
         WebSocketUpgradeFilter.ensureFilter(context.getServletContext());
         prependFilter(context, new FilterHolder(new CBWebSocketTicketFilter()), "ticket");
-        prependFilter(context, new FilterHolder(new CBEventOriginFilter()), "origin");
         JakartaWebSocketServletContainerInitializer.configure(context, (servletContext, container) ->
             container.addEndpoint(ServerEndpointConfig.Builder.create(TestEndpoint.class, "/api/ws").build())
         );
@@ -89,12 +88,13 @@ public class CBWebSocketTicketIntegrationTest {
             client.send(HttpRequest.newBuilder(URI.create(base + "/session")).build(), HttpResponse.BodyHandlers.discarding());
             otherSession.send(HttpRequest.newBuilder(URI.create(base + "/session")).build(), HttpResponse.BodyHandlers.discarding());
             URI socket = URI.create(base.replace("http:", "ws:") + "/api/ws");
-            // All requests simulate the same rewritten Origin. Fetch Metadata is deliberately absent.
-            assertRejected(client, socket);
+            // Legacy Nginx forwards the public X-Origin on the ticket route but not the upgrade route.
+            // Fetch Metadata is deliberately absent on both routes.
+            assertRejected(client, socket, PUBLIC_ORIGIN);
             assertEquals(0, UPGRADED.get());
 
             HttpResponse<String> response = client.send(
-                HttpRequest.newBuilder(URI.create(base + "/api/ws-ticket"))
+                HttpRequest.newBuilder(URI.create(base + TICKET_PATH))
                     .header("Origin", PUBLIC_ORIGIN)
                     .header("X-Origin", PUBLIC_ORIGIN)
                     .header("X-CB-WebSocket-Ticket", "request")
@@ -104,8 +104,9 @@ public class CBWebSocketTicketIntegrationTest {
             assertEquals(200, response.statusCode());
             assertTrue(response.headers().firstValue("Access-Control-Allow-Origin").isEmpty());
             URI ticketSocket = URI.create(socket + "?ticket=" + response.body());
-            assertRejected(otherSession, ticketSocket);
-            WebSocket connected = connect(client, ticketSocket).join();
+            assertRejected(otherSession, ticketSocket, PUBLIC_ORIGIN);
+            assertRejected(client, ticketSocket, "http://public.example");
+            WebSocket connected = connect(client, ticketSocket, PUBLIC_ORIGIN).join();
             try {
                 // Receiving 101 on the client does not imply that Jetty has finished onOpen.
                 assertTrue(opened.await(5, TimeUnit.SECONDS), "Jetty did not invoke WebSocket onOpen");
@@ -113,11 +114,11 @@ public class CBWebSocketTicketIntegrationTest {
             } finally {
                 connected.abort();
             }
-            assertRejected(client, ticketSocket);
+            assertRejected(client, ticketSocket, PUBLIC_ORIGIN);
             assertEquals(1, UPGRADED.get());
 
             HttpResponse<Void> preflight = client.send(
-                HttpRequest.newBuilder(URI.create(base + "/api/ws-ticket"))
+                HttpRequest.newBuilder(URI.create(base + TICKET_PATH))
                     .header("Origin", PUBLIC_ORIGIN)
                     .header("Access-Control-Request-Method", "POST")
                     .header("Access-Control-Request-Headers", "X-CB-WebSocket-Ticket")
@@ -145,17 +146,16 @@ public class CBWebSocketTicketIntegrationTest {
         context.getServletHandler().prependFilterMapping(mapping);
     }
 
-    private static void assertRejected(@NotNull HttpClient client, @NotNull URI uri) {
-        CompletionException error = assertThrows(CompletionException.class, () -> connect(client, uri).join());
+    private static void assertRejected(@NotNull HttpClient client, @NotNull URI uri, @NotNull String origin) {
+        CompletionException error = assertThrows(CompletionException.class, () -> connect(client, uri, origin).join());
         WebSocketHandshakeException handshake = assertInstanceOf(WebSocketHandshakeException.class, error.getCause());
         assertEquals(403, handshake.getResponse().statusCode());
     }
 
     @NotNull
-    private static CompletableFuture<WebSocket> connect(@NotNull HttpClient client, @NotNull URI uri) {
+    private static CompletableFuture<WebSocket> connect(@NotNull HttpClient client, @NotNull URI uri, @NotNull String origin) {
         return client.newWebSocketBuilder()
-            .header("Origin", PUBLIC_ORIGIN)
-            .header("X-Origin", PUBLIC_ORIGIN)
+            .header("Origin", origin)
             .buildAsync(uri, new WebSocket.Listener() {});
     }
 

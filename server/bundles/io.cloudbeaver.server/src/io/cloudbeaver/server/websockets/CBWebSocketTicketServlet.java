@@ -72,8 +72,10 @@ public class CBWebSocketTicketServlet extends HttpServlet {
                 session.setAttribute(CBWebSocketTickets.SESSION_ATTRIBUTE, tickets);
             }
         }
+        String ticket = CBWebSocketTickets.generateTicket();
+        tickets.register(ticket, request.getHeader(HttpConstants.HEADER_ORIGIN));
         response.setContentType(HttpConstants.CONTENT_TYPE_TEXT_PLAIN);
-        response.getWriter().write(tickets.issue());
+        response.getWriter().write(ticket);
     }
 
     @Override

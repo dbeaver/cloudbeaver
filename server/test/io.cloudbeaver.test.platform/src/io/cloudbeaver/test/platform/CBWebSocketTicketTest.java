@@ -23,6 +23,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import org.jkiss.code.NotNull;
 import org.jkiss.dbeaver.model.websocket.WSConstants;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,8 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 public class CBWebSocketTicketTest {
+    private static final String ORIGIN = "https://app.example.com";
+
     private HttpServletRequest request;
     private HttpServletResponse response;
     private FilterChain chain;
@@ -62,49 +65,49 @@ public class CBWebSocketTicketTest {
 
     @Test
     public void testTicketIsOneUse() {
-        String ticket = tickets.issue();
+        String ticket = issueTicket(tickets);
         assertTrue(ticket.matches("[A-Za-z0-9_-]{43}"));
-        assertTrue(tickets.consume(ticket));
-        assertFalse(tickets.consume(ticket));
-        assertFalse(tickets.consume(null));
-        assertFalse(tickets.consume("unknown"));
+        assertTrue(tickets.consume(ticket, ORIGIN));
+        assertFalse(tickets.consume(ticket, ORIGIN));
+        assertFalse(tickets.consume(null, ORIGIN));
+        assertFalse(tickets.consume("unknown", ORIGIN));
     }
 
     @Test
     public void testTicketExpires() {
-        String ticket = tickets.issue();
+        String ticket = issueTicket(tickets);
         when(clock.millis()).thenReturn(31000L);
-        assertFalse(tickets.consume(ticket));
+        assertFalse(tickets.consume(ticket, ORIGIN));
     }
 
     @Test
     public void testConcurrentConsumption() {
-        String ticket = tickets.issue();
-        assertEquals(1, IntStream.range(0, 16).parallel().filter(i -> tickets.consume(ticket)).count());
+        String ticket = issueTicket(tickets);
+        assertEquals(1, IntStream.range(0, 16).parallel().filter(i -> tickets.consume(ticket, ORIGIN)).count());
     }
 
     @Test
     public void testBoundedTicketsAndMultipleTabs() {
-        String oldest = tickets.issue();
+        String oldest = issueTicket(tickets);
         String latest = oldest;
         for (int i = 0; i < 8; i++) {
-            latest = tickets.issue();
+            latest = issueTicket(tickets);
         }
-        assertFalse(tickets.consume(oldest));
-        assertTrue(tickets.consume(latest));
+        assertFalse(tickets.consume(oldest, ORIGIN));
+        assertTrue(tickets.consume(latest, ORIGIN));
     }
 
     @Test
     public void testIssueTicketWithoutFetchMetadata() throws Exception {
         when(request.getHeader(CBWebSocketTickets.REQUEST_HEADER)).thenReturn(CBWebSocketTickets.REQUEST_HEADER_VALUE);
         // A TLS-terminating proxy may rewrite Origin; issuing still requires a non-simple request.
-        when(request.getHeader("Origin")).thenReturn("https://app.example.com");
+        when(request.getHeader("Origin")).thenReturn(ORIGIN);
         StringWriter body = new StringWriter();
         when(response.getWriter()).thenReturn(new PrintWriter(body));
 
         new CBWebSocketTicketServlet().service(request, response);
 
-        assertTrue(tickets.consume(body.toString()));
+        assertTrue(tickets.consume(body.toString(), ORIGIN));
         verify(response).setHeader("Cache-Control", "no-store");
         verify(response, never()).setHeader(eq("Access-Control-Allow-Origin"), anyString());
     }
@@ -112,7 +115,7 @@ public class CBWebSocketTicketTest {
     @Test
     public void testSimpleCrossOriginRequestCannotIssueTicket() throws Exception {
         // Even when Origin has been rewritten to the application origin.
-        when(request.getHeader("Origin")).thenReturn("https://app.example.com");
+        when(request.getHeader("Origin")).thenReturn(ORIGIN);
         new CBWebSocketTicketServlet().service(request, response);
         verify(response).sendError(403);
         verify(response, never()).getWriter();
@@ -137,18 +140,27 @@ public class CBWebSocketTicketTest {
 
     @Test
     public void testUpgradeConsumesTicket() throws Exception {
-        String ticket = tickets.issue();
+        String ticket = issueTicket(tickets);
+        when(request.getHeader("Origin")).thenReturn(ORIGIN);
         when(request.getParameterValues("ticket")).thenReturn(new String[] { ticket });
         CBWebSocketTicketFilter filter = new CBWebSocketTicketFilter();
+
+        when(request.getHeader("Sec-Fetch-Site")).thenReturn("same-site");
+        filter.doFilter(request, response, chain);
+        verify(response).sendError(403);
+        verifyNoInteractions(chain);
+
+        when(request.getHeader("Sec-Fetch-Site")).thenReturn(null);
         filter.doFilter(request, response, chain);
         filter.doFilter(request, response, chain);
         verify(chain, times(1)).doFilter(request, response);
-        verify(response).sendError(403);
+        verify(response, times(2)).sendError(403);
     }
 
     @Test
     public void testOtherSessionTicketIsRejected() throws Exception {
-        String ticket = new CBWebSocketTickets(clock).issue();
+        String ticket = issueTicket(new CBWebSocketTickets(clock));
+        when(request.getHeader("Origin")).thenReturn(ORIGIN);
         when(request.getParameterValues("ticket")).thenReturn(new String[] { ticket });
         new CBWebSocketTicketFilter().doFilter(request, response, chain);
         verify(response).sendError(403);
@@ -164,12 +176,13 @@ public class CBWebSocketTicketTest {
 
     @Test
     public void testDuplicateTicketsAreRejected() throws Exception {
-        String ticket = tickets.issue();
+        String ticket = issueTicket(tickets);
+        when(request.getHeader("Origin")).thenReturn(ORIGIN);
         when(request.getParameterValues("ticket")).thenReturn(new String[] { ticket, ticket });
         new CBWebSocketTicketFilter().doFilter(request, response, chain);
         verify(response).sendError(403);
         verifyNoInteractions(chain);
-        assertTrue(tickets.consume(ticket));
+        assertTrue(tickets.consume(ticket, ORIGIN));
     }
 
     @Test
@@ -178,5 +191,12 @@ public class CBWebSocketTicketTest {
         new CBWebSocketTicketFilter().doFilter(request, response, chain);
         verify(chain).doFilter(request, response);
         verifyNoInteractions(response);
+    }
+
+    @NotNull
+    private static String issueTicket(@NotNull CBWebSocketTickets tickets) {
+        String ticket = CBWebSocketTickets.generateTicket();
+        tickets.register(ticket, ORIGIN);
+        return ticket;
     }
 }

@@ -25,6 +25,7 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Bounded, one-use tickets stored in the HTTP session, never in a cookie.
@@ -40,31 +41,36 @@ public final class CBWebSocketTickets {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final Clock clock;
-    private final Map<String, Long> tickets = new LinkedHashMap<>();
+    private final Map<String, Ticket> tickets = new LinkedHashMap<>();
 
     public CBWebSocketTickets(@NotNull Clock clock) {
         this.clock = clock;
     }
 
     @NotNull
-    public synchronized String issue() {
+    public static String generateTicket() {
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    public synchronized void register(@NotNull String ticket, @Nullable String origin) {
         long now = clock.millis();
-        tickets.values().removeIf(expiresAt -> expiresAt <= now);
+        tickets.values().removeIf(issued -> issued.expiresAt() <= now);
         while (tickets.size() >= MAX_TICKETS) {
             tickets.remove(tickets.keySet().iterator().next());
         }
-        byte[] bytes = new byte[32];
-        RANDOM.nextBytes(bytes);
-        String ticket = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        tickets.put(ticket, now + LIFETIME.toMillis());
-        return ticket;
+        tickets.put(ticket, new Ticket(origin, now + LIFETIME.toMillis()));
     }
 
-    public synchronized boolean consume(@Nullable String ticket) {
-        if (ticket == null) {
+    public synchronized boolean consume(@Nullable String ticket, @Nullable String origin) {
+        Ticket issued = tickets.get(ticket);
+        if (issued == null || !Objects.equals(issued.origin(), origin)) {
             return false;
         }
-        Long expiresAt = tickets.remove(ticket);
-        return expiresAt != null && expiresAt > clock.millis();
+        tickets.remove(ticket);
+        return issued.expiresAt() > clock.millis();
     }
+
+    private record Ticket(@Nullable String origin, long expiresAt) {}
 }

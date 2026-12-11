@@ -46,7 +46,7 @@ export class TransportSubject<T> extends Subject<T> {
           },
         },
       },
-      GlobalConstants.absoluteServiceHTTPUrl('ws-ticket'),
+      GlobalConstants.absoluteServiceHTTPUrl('event-ticket'),
     );
 
     this.poll = longPolling<T>({

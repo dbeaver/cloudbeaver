@@ -52,8 +52,7 @@ public class CBEventOriginFilter implements Filter {
     }
 
     public static boolean isAllowedOrigin(@NotNull HttpServletRequest request) {
-        String fetchSite = request.getHeader(HttpConstants.HEADER_SEC_FETCH_SITE);
-        if (fetchSite != null && REJECTED_FETCH_SITES.contains(fetchSite)) {
+        if (!isAllowedFetchSite(request)) {
             return false;
         }
 
@@ -73,6 +72,11 @@ public class CBEventOriginFilter implements Filter {
         } catch (IllegalArgumentException e) {
             return false;
         }
+    }
+
+    static boolean isAllowedFetchSite(@NotNull HttpServletRequest request) {
+        String fetchSite = request.getHeader(HttpConstants.HEADER_SEC_FETCH_SITE);
+        return fetchSite == null || !REJECTED_FETCH_SITES.contains(fetchSite);
     }
 
     @Nullable
