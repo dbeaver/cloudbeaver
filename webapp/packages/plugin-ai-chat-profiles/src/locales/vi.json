@@ -1,0 +1,6 @@
+{
+  "plugin_ai_chat_profile_group": "Cấu hình đang dùng",
+  "plugin_ai_chat_profile_change_fail": "Không thể đổi hồ sơ AI",
+  "plugin_ai_chat_profile_edit_credentials": "Chỉnh sửa thông tin xác thực cho {name}",
+  "plugin_ai_chat_profile_credentials_edit_fail": "Không thể chỉnh sửa thông tin xác thực của hồ sơ AI"
+}

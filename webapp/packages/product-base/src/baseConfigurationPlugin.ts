@@ -15,6 +15,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 import { baseHtmlPlugin } from './baseHtmlPlugin.js';
 import { copyAssetsPlugin, getIconSpriteAsset } from './copy-assets/copyAssetsPlugin.js';
+import { productCatalogs } from './localization/productCatalogs.js';
 import { manualChunks } from './manualChunks.js';
 import tailwindcss from '@tailwindcss/vite';
 import legacy from '@vitejs/plugin-legacy';
@@ -32,9 +33,10 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
         enableOverlay: true,
         prebuild: true,
       }) as Plugin),
-      // Production bundles already compile project references in `yarn build`.
+      // Production bundles already compile project references in `pnpm build`.
       apply: 'serve',
     },
+    productCatalogs(),
     manualChunks(),
     assetResolverPlugin({}),
     baseHtmlPlugin({

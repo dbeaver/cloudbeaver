@@ -1,0 +1,5 @@
+{
+  "plugin_datasource_context_switch_select_connection": "Selectați conexiunea",
+  "plugin_datasource_context_switch_select_container": "Selectați containerul",
+  "plugin_datasource_context_switch_select_container_tooltip": "Modificările vor fi aplicate tuturor scripturilor active asociate conexiunii \"{name}\""
+}

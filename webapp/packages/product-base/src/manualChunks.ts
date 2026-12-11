@@ -9,8 +9,10 @@ import { createHash } from 'node:crypto';
 import { basename, extname, relative, resolve } from 'node:path';
 import { normalizePath, type Plugin, type Rolldown } from 'vite';
 
-const localeModule = /[/\\]packages[/\\][^/\\]+[/\\]lib[/\\]locales[/\\](\w+)\.js$/;
+const catalogModule = '\0virtual:cloudbeaver-catalog';
+const catalogPrefix = `${catalogModule}/`;
 const minFeatureSize = 192 * 1024;
+const maxJavaScriptAssets = 30;
 
 export function manualChunks(): Plugin {
   let entries: { main: string; auxiliary: string[]; cwd: string } | undefined;
@@ -54,17 +56,19 @@ export function manualChunks(): Plugin {
                 includeDependenciesRecursively: false,
                 groups: [
                   {
-                    debugName: 'locales',
+                    debugName: 'messages',
                     name(id, context) {
-                      const locale = localeModule.exec(id)?.[1];
-                      return locale && getApplicationGraph(context)?.modules.has(id) ? `locales/${locale}` : null;
+                      return id.startsWith(catalogPrefix) && getApplicationGraph(context)?.modules.has(id)
+                        ? `messages/${id.slice(catalogPrefix.length)}`
+                        : null;
                     },
                     priority: 3,
                   },
                   {
                     debugName: 'initial',
                     name(id, context) {
-                      return getApplicationGraph(context)?.modules.has(id) ? getPackageGroup(id) : null;
+                      const name = getApplicationGraph(context)?.modules.has(id) ? getPackageGroup(id) : null;
+                      return name === 'dbeaver' ? 'core' : name;
                     },
                     tags: ['$initial'],
                     priority: 2,
@@ -81,7 +85,12 @@ export function manualChunks(): Plugin {
                     debugName: 'async',
                     name(id, context) {
                       const name = getApplicationGraph(context)?.modules.has(id) ? getPackageGroup(id) : null;
-                      return name ? `${name}-async` : null;
+
+                      if (name === 'plugins' || name === 'vendor') {
+                        return `${name}-async`;
+                      }
+
+                      return name ? 'shared-async' : null;
                     },
                   },
                 ],
@@ -90,6 +99,20 @@ export function manualChunks(): Plugin {
           },
         },
       };
+    },
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        if (!entries) {
+          return;
+        }
+
+        const count = Object.keys(bundle).filter(file => file.endsWith('.js')).length;
+
+        if (count > maxJavaScriptAssets) {
+          this.error(`The app build emitted ${count} JavaScript files; the limit is ${maxJavaScriptAssets}.`);
+        }
+      },
     },
   };
 }
@@ -154,6 +177,10 @@ function collectImports(context: Rolldown.ChunkingContext, roots: string[], foll
 }
 
 function getPackageGroup(id: string): string | null {
+  if (id === catalogModule) {
+    return 'core';
+  }
+
   const path = id.replaceAll('\\', '/');
 
   if (path.includes('/packages/core-')) {

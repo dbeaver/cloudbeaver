@@ -1,0 +1,9 @@
+{
+  "version": "Wersja",
+  "versions": "Wersje",
+  "version_date": "Data wydania",
+  "version_tag": "Tag",
+  "version_latest": "Najnowsza",
+  "version_current": "Bieżąca",
+  "versions_load_fail": "Nie udało się pobrać informacji o najnowszej wersji aplikacji"
+}

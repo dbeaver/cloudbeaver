@@ -32,4 +32,4 @@ After a successful load, `isLoaded()` should be `true` and `isOutdated()` should
 
 ## Keep the ESLint contract synchronized
 
-When changing the base `FormPart` API, update `webapp/packages/eslint-plugin/formPartContract.js` and its tests to match, then run `yarn workspace @cloudbeaver/eslint-plugin test` from `webapp/`.
+When changing the base `FormPart` API, update `webapp/packages/eslint-plugin/formPartContract.js` and its tests to match, then run `pnpm --filter @cloudbeaver/eslint-plugin test` from `webapp/`.

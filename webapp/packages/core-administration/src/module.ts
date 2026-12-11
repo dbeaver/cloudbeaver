@@ -6,12 +6,11 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
 import { PermissionsResource } from './PermissionsResource.js';
 import { ConfigurationWizardService } from './AdministrationScreen/ConfigurationWizard/ConfigurationWizardService.js';
 import { ConfigurationWizardScreenService } from './AdministrationScreen/ConfigurationWizard/ConfigurationWizardScreenService.js';
 import { AdministrationScreenService } from './AdministrationScreen/AdministrationScreenService.js';
-import { AdministrationLocaleService } from './AdministrationLocaleService.js';
 import { AdministrationItemService } from './AdministrationItem/AdministrationItemService.js';
 import { ServerConfigurationFeatureGroupsService } from './ServerConfigurationFeatureGroupsService.js';
 
@@ -20,7 +19,6 @@ export default ModuleRegistry.add({
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(Bootstrap, AdministrationLocaleService)
       .addSingleton(Dependency, proxy(ConfigurationWizardScreenService))
       .addSingleton(Dependency, proxy(PermissionsResource))
       .addSingleton(AdministrationItemService)

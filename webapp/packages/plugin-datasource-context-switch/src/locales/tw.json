@@ -1,0 +1,5 @@
+{
+  "plugin_datasource_context_switch_select_connection": "選取連線",
+  "plugin_datasource_context_switch_select_container": "選取容器",
+  "plugin_datasource_context_switch_select_container_tooltip": "變更將套用至所有與「{name}」連線相關聯的作用中指令碼"
+}

@@ -1,0 +1,5 @@
+{
+  "sql_editor_screen_no_context_title": "Error al abrir en una nueva pestaña",
+  "sql_editor_screen_no_context_message": "Seleccione una conexión para el editor SQL actual",
+  "sql_editor_screen_context_not_found": "No se encontró el contexto"
+}
