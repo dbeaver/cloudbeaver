@@ -10,7 +10,7 @@ const config: CodegenConfig = {
   },
   config: {
     skipTypename: true,
-    documentMode: 'string',
+    documentMode: 'plainString',
     useTypeImports: true,
     avoidOptionals: {
       field: false,
