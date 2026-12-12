@@ -39,6 +39,9 @@ import java.util.Map;
  */
 public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBruteForceProtected {
 
+    /**
+     * Updates local credentials and revokes other sessions atomically after revalidating the expected credential hash.
+     */
     public interface UserSessionInvalidator {
         void setCurrentUserCredentialsAndInvalidateOtherSessions(
             @NotNull String authProviderId,

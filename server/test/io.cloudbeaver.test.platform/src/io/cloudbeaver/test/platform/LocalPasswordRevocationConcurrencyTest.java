@@ -127,7 +127,10 @@ public class LocalPasswordRevocationConcurrencyTest extends CloudbeaverMockTest 
         Future<?> pendingChange = null;
         try {
             loginController.awaitReached();
-            pendingChange = executor.submit(() -> { changeCredentials(changeController); return null; });
+            pendingChange = executor.submit(() -> {
+                changeCredentials(changeController);
+                return null;
+            });
             changeController.awaitReached();
             assertBlocked(pendingChange);
         } finally {
@@ -165,7 +168,10 @@ public class LocalPasswordRevocationConcurrencyTest extends CloudbeaverMockTest 
         Future<?> pendingChange = null;
         try {
             refreshController.awaitReached();
-            pendingChange = executor.submit(() -> { changeCredentials(changeController); return null; });
+            pendingChange = executor.submit(() -> {
+                changeCredentials(changeController);
+                return null;
+            });
             changeController.awaitReached();
             assertBlocked(pendingChange);
         } finally {
@@ -185,7 +191,10 @@ public class LocalPasswordRevocationConcurrencyTest extends CloudbeaverMockTest 
     @Test
     public void concurrentChangeCannotUseAnOutdatedCredentialCheck() throws Exception {
         PausedController secondChange = new PausedController(() -> currentCredentials, false);
-        Future<?> pending = executor.submit(() -> { changeCredentials(secondChange); return null; });
+        Future<?> pending = executor.submit(() -> {
+            changeCredentials(secondChange);
+            return null;
+        });
         try {
             secondChange.awaitReached();
             changeCredentials(controller(() -> currentCredentials));

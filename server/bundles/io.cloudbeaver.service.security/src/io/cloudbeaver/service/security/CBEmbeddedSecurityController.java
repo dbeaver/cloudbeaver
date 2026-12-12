@@ -2912,7 +2912,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
             dbCon, "SELECT USER_ID FROM {table_prefix}CB_AUTH_TOKEN WHERE TOKEN_ID=?", accessToken
         );
         // Role resolution may use another connection; do it before locking CB_USER to avoid self-deadlock.
-        String updatedAuthRole = preserveAuthRole ? null : updateUserAuthRoleIfNeeded(tokenUserId, null);
+        final String updatedAuthRole = preserveAuthRole ? null : updateUserAuthRoleIfNeeded(tokenUserId, null);
         if (tokenUserId != null) {
             lockUserAuthentication(dbCon, tokenUserId);
         }
