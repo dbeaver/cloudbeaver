@@ -37,6 +37,14 @@ type AIEngineInfo @since(version: "23.2.2") {
     name: String!
     "Path to the AI engine icon."
     icon: String
+    "Source of model suggestions in the profile editor."
+    modelDiscoverySource: AIModelDiscoverySource
+}
+
+enum AIModelDiscoverySource {
+    CATALOG
+    ENDPOINT
+    MANUAL
 }
 
 type AIModelInfo @since(version: "26.2.0") {
@@ -312,8 +320,13 @@ extend type Query @since(version: "23.2.2") {
     aiSettings: AISettingsInfo!
     "Returns the properties of the specified AI engine for displaying it in the UI. In case settings are passed, fills it with defaults and returns back."
     aiListEngineProperties(engineId: ID!, profileId: ID, settings: AIEngineConfig): [ObjectPropertyInfo!]!
-    "Returns models available for the specified AI engine configuration."
-    aiListEngineModels(engineId: ID!, profileId: ID, settings: AIEngineConfig): [AIModelInfo!]! @since(version: "26.2.0")
+    "Returns model suggestions for the selected AI engine. Endpoint models require a saved profile and refreshCatalog: true."
+    aiListEngineModels(
+        engineId: ID!
+        profileId: ID
+        settings: AIEngineConfig @deprecated(reason: "26.3.1: settings are ignored; endpoint discovery uses the saved profile")
+        refreshCatalog: Boolean
+    ): [AIModelInfo!]! @since(version: "26.2.0")
 
     "Return the list of available AI functions."
     aiListFunctions: [AIFunction!] @since(version: "26.0.4")
