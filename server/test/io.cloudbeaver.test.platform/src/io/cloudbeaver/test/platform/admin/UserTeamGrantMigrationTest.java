@@ -22,9 +22,11 @@ import io.cloudbeaver.model.app.ServletAppConfiguration;
 import io.cloudbeaver.model.app.ServletApplication;
 import io.cloudbeaver.model.config.WebDatabaseConfig;
 import io.cloudbeaver.service.security.db.CBDatabase;
+import io.cloudbeaver.utils.ServletAppUtils;
 import org.jkiss.code.NotNull;
 import org.jkiss.dbeaver.DBException;
 import org.jkiss.dbeaver.ext.h2.model.H2SQLDialect;
+import org.jkiss.dbeaver.model.runtime.DBRProgressMonitor;
 import org.jkiss.dbeaver.model.runtime.VoidProgressMonitor;
 import org.jkiss.dbeaver.model.security.SMAdminController;
 import org.jkiss.dbeaver.model.security.SMTeamGrantType;
@@ -374,6 +376,14 @@ public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
             Connection connection = jdbcDriver.connect(url, new Properties());
             assertNotNull(connection);
             return new InternalProxyConnection(connection, databaseConfig);
+        }
+
+        @Override
+        protected void updateSchema(@NotNull DBRProgressMonitor monitor, @NotNull Connection connection) throws DBException {
+            try (var app = Mockito.mockStatic(ServletAppUtils.class, Mockito.withSettings().mockMaker("mock-maker-inline"))) {
+                app.when(ServletAppUtils::getServletApplication).thenReturn(getApplication());
+                super.updateSchema(monitor, connection);
+            }
         }
 
         void migrate(@NotNull Connection connection) throws DBException {
