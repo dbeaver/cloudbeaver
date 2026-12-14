@@ -16,13 +16,25 @@
  */
 package io.cloudbeaver.test.platform;
 
+import io.cloudbeaver.CloudbeaverMockTest;
+import io.cloudbeaver.model.WebConnectionInfo;
+import io.cloudbeaver.model.WebConnectionOriginInfo;
+import io.cloudbeaver.model.WebDatabaseAuthModel;
 import io.cloudbeaver.model.WebDatabaseDriverInfo;
 import io.cloudbeaver.model.WebNetworkHandlerDescriptor;
 import io.cloudbeaver.model.WebPropertyInfo;
 import io.cloudbeaver.model.session.WebSession;
+import io.cloudbeaver.server.WebAppUtils;
+import io.cloudbeaver.service.sql.WebSQLExecutionPlanNode;
+import io.cloudbeaver.utils.WebCommonUtils;
 import org.eclipse.core.runtime.RegistryFactory;
 import org.jkiss.code.NotNull;
+import org.jkiss.dbeaver.ext.postgresql.model.plan.PostgrePlanNodeText;
+import org.jkiss.dbeaver.model.DBPDataSourceContainer;
+import org.jkiss.dbeaver.model.DBPDataSourceOrigin;
+import org.jkiss.dbeaver.model.connection.DBPConnectionConfiguration;
 import org.jkiss.dbeaver.model.impl.PropertyDescriptor;
+import org.jkiss.dbeaver.model.impl.auth.AuthModelDatabaseNative;
 import org.jkiss.dbeaver.registry.DataSourceProviderRegistry;
 import org.jkiss.dbeaver.registry.network.NetworkHandlerRegistry;
 import org.junit.jupiter.api.Assertions;
@@ -32,7 +44,68 @@ import org.mockito.Mockito;
 
 import java.util.Arrays;
 
-class ConnectionMetadataLocalizationTest {
+class ConnectionMetadataLocalizationTest extends CloudbeaverMockTest {
+    @Test
+    void postgresAuthFormsUseCurrentSessionLocale() throws Exception {
+        var registry = DataSourceProviderRegistry.getInstance();
+        var driver = registry.findDriver("postgresql:postgres-jdbc");
+        Assertions.assertNotNull(driver);
+        var model = registry.getAuthModel(AuthModelDatabaseNative.ID);
+        Assertions.assertNotNull(model);
+
+        var session = session("en");
+        var container = Mockito.mock(DBPDataSourceContainer.class);
+        Mockito.when(container.getDriver()).thenReturn(driver);
+        Mockito.when(container.getConnectionConfiguration()).thenReturn(new DBPConnectionConfiguration());
+        var newConnection = new WebDatabaseAuthModel(session, model);
+        var credentialPrompt = new WebConnectionInfo(session, container);
+
+        assertCredentialsLabels(newConnection.getProperties(), "User name", "User password");
+        assertCredentialsLabels(credentialPrompt.getAuthProperties(), "User name", "User password");
+
+        Mockito.when(session.getLocale()).thenReturn("ru");
+
+        assertCredentialsLabels(newConnection.getProperties(), "Имя пользователя", "Пароль пользователя");
+        assertCredentialsLabels(credentialPrompt.getAuthProperties(), "Имя пользователя", "Пароль пользователя");
+    }
+
+    @Test
+    void executionPlanPropertiesUseCurrentSessionLocale() {
+        var session = session("en");
+        var node = new PostgrePlanNodeText(null, null, "Result  (cost=0.00..0.01 rows=1 width=4)", 0);
+        var plan = new WebSQLExecutionPlanNode(session, node, "1", null);
+
+        Assertions.assertEquals("Node Type", property(plan.getProperties(), "nodeType").getDisplayName());
+        Mockito.when(session.getLocale()).thenReturn("ru");
+        Assertions.assertEquals("Тип узла", property(plan.getProperties(), "nodeType").getDisplayName());
+    }
+
+    @Test
+    void objectDetailsUseCurrentSessionLocale() throws Exception {
+        var session = session("en");
+        var systemInformation = WebAppUtils.getWebApplication().getSystemInformationCollector();
+        var container = Mockito.mock(DBPDataSourceContainer.class);
+        var origin = Mockito.mock(DBPDataSourceOrigin.class);
+        Mockito.when(origin.getObjectDetails(session.getProgressMonitor(), session.getSessionContext(), container))
+            .thenReturn(systemInformation);
+        var connectionOrigin = new WebConnectionOriginInfo(session, container, origin);
+
+        Assertions.assertEquals("Java version", property(WebCommonUtils.getObjectProperties(session, systemInformation), "javaVersion")
+            .getDisplayName());
+        Assertions.assertEquals("Java version", property(connectionOrigin.getDetails(), "javaVersion").getDisplayName());
+
+        Mockito.when(session.getLocale()).thenReturn("ru");
+
+        Assertions.assertEquals("Версия Java", property(WebCommonUtils.getObjectProperties(session, systemInformation), "javaVersion")
+            .getDisplayName());
+        Assertions.assertEquals("Версия Java", property(connectionOrigin.getDetails(), "javaVersion").getDisplayName());
+    }
+
+    private static void assertCredentialsLabels(@NotNull WebPropertyInfo[] properties, @NotNull String user, @NotNull String password) {
+        Assertions.assertEquals(user, property(properties, "userName").getDisplayName());
+        Assertions.assertEquals(password, property(properties, "userPassword").getDisplayName());
+    }
+
     @Test
     void sslPropertiesUseSessionLocale() {
         requireMultilingualRegistry();
@@ -55,6 +128,24 @@ class ConnectionMetadataLocalizationTest {
         assertMetadata(property(vietnamese.getProperties(), "ssl.ca.cert.value"),
             "Chứng chỉ CA", "Chọn tệp chứng chỉ CA", "Thiết lập SSL");
         Assertions.assertFalse(Arrays.stream(russian.getProperties()).anyMatch(p -> p.getId().equals("ssl.ca.cert")));
+    }
+
+    @Test
+    void sharedSslMetadataFollowsSessionLanguageChanges() {
+        requireMultilingualRegistry();
+        var descriptor = NetworkHandlerRegistry.getInstance().getDescriptor("postgre_ssl");
+        Assertions.assertNotNull(descriptor);
+        var session = session("en");
+        var handler = new WebNetworkHandlerDescriptor(session, descriptor);
+        var certificate = property(handler.getProperties(), "ssl.ca.cert.value");
+
+        Assertions.assertEquals("Secure socket layer", handler.getDescription());
+        Assertions.assertEquals("CA Certificate", certificate.getDisplayName());
+
+        Mockito.when(session.getLocale()).thenReturn("ru");
+
+        Assertions.assertEquals("Защищённое соединение SSL", handler.getDescription());
+        Assertions.assertEquals("Корневой сертификат", certificate.getDisplayName());
     }
 
     @Test
