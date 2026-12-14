@@ -209,7 +209,6 @@ export function useGridSelectionContext(
   }
 
   function beginSelection(cell: IDraggingPosition | null) {
-    // The grid moves focus on mouse down, before selection is applied on mouse up.
     selectionStart.current = cell && { cell, focus: props.selectionAction.getFocusedElement() };
   }
 
