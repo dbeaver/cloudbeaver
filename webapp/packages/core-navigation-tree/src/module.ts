@@ -15,14 +15,12 @@ import { NavMetadataRefreshBootstrap } from './NodesManager/NavMetadataRefreshBo
 import { NavNodeInfoResource } from './NodesManager/NavNodeInfoResource.js';
 import { DBObjectResource } from './NodesManager/DBObjectResource.js';
 import { NavTreeSettingsService } from './NavTreeSettingsService.js';
-import { LocaleService } from './LocaleService.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/core-navigation-tree',
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(Bootstrap, LocaleService)
       .addSingleton(Bootstrap, NavMetadataRefreshBootstrap)
       .addSingleton(Bootstrap, proxy(NavNodeManagerService))
       .addSingleton(Dependency, proxy(NavTreeSettingsService))

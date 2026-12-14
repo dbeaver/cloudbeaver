@@ -138,11 +138,7 @@ export const Options: TabContainerPanelComponent<IConnectionFormProps> = observe
 
   let properties = authModel?.properties;
 
-  if (
-    connectionInfoAuthPropertiesResource.data?.authProperties &&
-    connectionInfoAuthPropertiesResource.data.authProperties.length > 0 &&
-    optionsPart.state.authModelId === connectionInfoAuthResource.data?.authModel
-  ) {
+  if (connectionInfoAuthPropertiesResource.data?.authProperties && optionsPart.state.authModelId === connectionInfoAuthResource.data?.authModel) {
     properties = connectionInfoAuthPropertiesResource.data.authProperties;
   }
 

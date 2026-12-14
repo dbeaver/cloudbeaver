@@ -1,0 +1,4 @@
+{
+  "plugin_resource_manager_administration_settings_enable": "Activează {alias:plugin_resource_manager_title}",
+  "plugin_resource_manager_administration_settings_enable_description": "Activează funcționalitatea {alias:plugin_resource_manager_title}"
+}

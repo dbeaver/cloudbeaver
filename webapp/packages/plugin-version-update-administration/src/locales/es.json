@@ -1,0 +1,6 @@
+{
+  "plugin_version_update_administration_version_selector_label": "Versión",
+  "plugin_version_update_administration_recommendations_label": "Recomendaciones",
+  "plugin_version_update_administration_recommendations": "Recomendamos encarecidamente evitar volver a una versión anterior del producto. No podemos garantizar el correcto funcionamiento de la aplicación tras este procedimiento.",
+  "plugin_version_update_administration_tab_title": "Actualización de versión"
+}

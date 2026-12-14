@@ -24,7 +24,6 @@ import { SqlDialectInfoService } from './SqlDialectInfoService.js';
 import { SqlDataSourceService } from './SqlDataSource/SqlDataSourceService.js';
 import { LocalStorageSqlDataSourceBootstrap } from './SqlDataSource/LocalStorage/LocalStorageSqlDataSourceBootstrap.js';
 import { MenuBootstrap } from './MenuBootstrap.js';
-import { LocaleService } from './LocaleService.js';
 import { SqlEditorModel } from './SqlEditorModel/SqlEditorModel.js';
 import { SqlEditorModelService } from './SqlEditorModel/SqlEditorModelService.js';
 import { SqlEditorPermissionService } from './SqlEditorPermissionService.js';
@@ -35,7 +34,6 @@ export default ModuleRegistry.add({
   configure: serviceCollection => {
     serviceCollection
       .addTransient(SqlEditorModel)
-      .addSingleton(Bootstrap, LocaleService)
       .addSingleton(Bootstrap, proxy(LocalStorageSqlDataSourceBootstrap))
       .addSingleton(Bootstrap, proxy(MenuBootstrap))
       .addSingleton(Bootstrap, proxy(OutputMenuBootstrap))

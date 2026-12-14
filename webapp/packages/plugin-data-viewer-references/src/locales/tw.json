@@ -1,0 +1,6 @@
+{
+  "plugin_data_viewer_references": "參照",
+  "plugin_data_viewer_references_no_references": "找不到參照",
+  "plugin_data_viewer_references_no_reference": "找不到參照",
+  "plugin_data_viewer_references_no_target_node": "找不到目標節點"
+}

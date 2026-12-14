@@ -1,0 +1,7 @@
+{
+  "plugin_sql_editor_navigation_tab_action_sql_editor_new": "SQL",
+  "plugin_sql_editor_navigation_tab_action_sql_editor_new_tooltip": "SQL エディターを開く",
+  "plugin_sql_editor_navigation_tab_action_sql_editor_new_tooltip_context": "{connection} の SQL エディターを開く",
+  "plugin_sql_editor_navigation_tab_data_source_save_confirmation_title": "変更を保存",
+  "plugin_sql_editor_navigation_tab_data_source_save_confirmation_message": "変更を保存しますか？"
+}

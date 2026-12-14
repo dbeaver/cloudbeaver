@@ -1,0 +1,6 @@
+{
+  "plugin_ai_chat_profile_group": "現在の構成",
+  "plugin_ai_chat_profile_change_fail": "AI プロファイルの変更に失敗しました",
+  "plugin_ai_chat_profile_edit_credentials": "{name} の認証情報を編集",
+  "plugin_ai_chat_profile_credentials_edit_fail": "AI プロファイルの認証情報の編集に失敗しました"
+}

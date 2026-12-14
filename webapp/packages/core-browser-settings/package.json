@@ -17,13 +17,12 @@
   "scripts": {
     "build": "tsc -b",
     "clean": "rimraf --glob lib",
-    "lint": "eslint ./src/ --ext .ts,.tsx",
+    "lint": "oxlint ./src/",
     "test": "dbeaver-test",
     "validate-dependencies": "core-cli-validate-dependencies"
   },
   "dependencies": {
     "@cloudbeaver/core-di": "workspace:*",
-    "@cloudbeaver/core-localization": "workspace:*",
     "@cloudbeaver/core-settings": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
     "tslib": "^2"

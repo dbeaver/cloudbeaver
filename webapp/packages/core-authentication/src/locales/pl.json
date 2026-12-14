@@ -1,0 +1,14 @@
+{
+  "core_authentication_auth_settings_group": "Uwierzytelnianie",
+  "settings_authentication_disable_anonymous_access_name": "Wyłącz dostęp anonimowy",
+  "settings_authentication_disable_anonymous_access_description": "Wyłącz funkcję dostępu anonimowego",
+  "core_authentication_password_policy_min_length": "Hasło musi mieć co najmniej {min} znaków",
+  "core_authentication_password_policy_upper_lower_case": "Hasło musi zawierać wielkie i małe litery",
+  "core_authentication_password_policy_min_digits": "Hasło musi zawierać co najmniej {min} cyfr",
+  "core_authentication_password_policy_min_special_characters": "Hasło musi zawierać co najmniej {min} znaków specjalnych",
+  "core_authentication_role_administrator": "Administrator",
+  "core_authentication_role_manager": "Menedżer",
+  "core_authentication_role_editor": "Edytor",
+  "core_authentication_role_viewer": "Przeglądający",
+  "core_authentication_role_developer": "Programista"
+}

@@ -1,34 +1,46 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
-import { getCloudBeaverDeps } from './getCloudBeaverDeps.js';
-import { resolvePathWithPnpApi } from './resolvePathWithPnpApi.js';
-
 export function scanCloudbeaverDeps(packagePath: string): string[] {
-  const packageJson = JSON.parse(fs.readFileSync(packagePath, 'utf-8'));
-  const deps = new Set<string>();
-  const list = [packageJson.name];
+  const seen = new Set<string>();
+  const pending = [fs.realpathSync(packagePath)];
 
-  while (list.length) {
-    const dependency = list.shift();
-
-    if (!deps.has(dependency)) {
-      const packagePath = path.join(resolvePathWithPnpApi(dependency), 'package.json');
-      const packageJson = JSON.parse(fs.readFileSync(packagePath, 'utf-8'));
-
-      const allDependencies = getCloudBeaverDeps(packageJson);
-      list.push(...allDependencies.dependencies, ...allDependencies.peerDependencies);
+  for (const manifest of pending) {
+    if (seen.has(manifest)) {
+      continue;
     }
 
-    deps.add(dependency);
+    seen.add(manifest);
+
+    const { dependencies, peerDependencies } = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+    const require = createRequire(manifest);
+
+    for (const name of Object.keys({ ...dependencies, ...peerDependencies })) {
+      if (!name.startsWith('@cloudbeaver/')) {
+        continue;
+      }
+
+      // Some packages do not export package.json, and their entry point may not be built yet.
+      const dependencyManifest = require.resolve
+        .paths(name)
+        ?.map(directory => path.join(directory, name, 'package.json'))
+        .find(candidate => fs.existsSync(candidate));
+
+      if (!dependencyManifest) {
+        throw new Error(`Could not find ${name} from ${manifest}`);
+      }
+
+      pending.push(fs.realpathSync(dependencyManifest));
+    }
   }
 
-  return Array.from(deps.keys());
+  return Array.from(seen, manifest => path.dirname(manifest));
 }

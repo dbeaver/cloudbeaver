@@ -1,0 +1,6 @@
+{
+  "plugin_data_viewer_references": "Referințe",
+  "plugin_data_viewer_references_no_references": "Nu s-au găsit referințe",
+  "plugin_data_viewer_references_no_reference": "Nu s-a găsit nicio referință",
+  "plugin_data_viewer_references_no_target_node": "Nodul destinație nu a fost găsit"
+}

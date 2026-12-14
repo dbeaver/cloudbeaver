@@ -4,7 +4,7 @@
     "vscjava.vscode-java-pack",
     "yaozheng.vscode-pde",
     "arcanis.vscode-zipfs",
-    "dbaeumer.vscode-eslint",
+    "oxc.oxc-vscode",
     "ecmel.vscode-html-css",
     "GraphQL.vscode-graphql",
     "ms-vscode.js-debug",
@@ -18,7 +18,6 @@
     "yzhang.markdown-all-in-one",
     "GraphQL.vscode-graphql-syntax",
     "mrmlnc.vscode-json5",
-    "esbenp.prettier-vscode",
     "devnaumov.licensify"
   ]
 }

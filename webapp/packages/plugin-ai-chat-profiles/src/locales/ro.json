@@ -1,0 +1,6 @@
+{
+  "plugin_ai_chat_profile_group": "Configurație activă",
+  "plugin_ai_chat_profile_change_fail": "Schimbarea profilului IA a eșuat",
+  "plugin_ai_chat_profile_edit_credentials": "Editează datele de autentificare pentru {name}",
+  "plugin_ai_chat_profile_credentials_edit_fail": "Editarea datelor de autentificare ale profilului IA a eșuat"
+}

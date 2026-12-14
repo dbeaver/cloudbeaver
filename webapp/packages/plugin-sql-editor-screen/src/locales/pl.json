@@ -1,0 +1,5 @@
+{
+  "sql_editor_screen_no_context_title": "Błąd otwierania w nowej karcie",
+  "sql_editor_screen_no_context_message": "Wybierz połączenie dla bieżącego edytora SQL",
+  "sql_editor_screen_context_not_found": "Nie znaleziono kontekstu"
+}

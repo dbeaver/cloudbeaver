@@ -7,5 +7,8 @@
  */
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
+import type { AdministrationTabList as AdministrationTabListComponent } from './AdministrationTabList.js';
 
-export const AdministrationTabList = importLazyComponent(() => import('./AdministrationTabList.js').then(m => m.AdministrationTabList));
+export const AdministrationTabList: typeof AdministrationTabListComponent = importLazyComponent(() =>
+  import('./AdministrationTabList.js').then(m => m.AdministrationTabList),
+);

@@ -52,7 +52,6 @@ export * from './EConnectionFeature.js';
 export * from './ConnectionsSettingsService.js';
 export * from './ConnectionToolsResource.js';
 export * from './ContainerResource.js';
-export * from './ConnectionsLocaleService.js';
 export * from './createConnectionFolderParam.js';
 export * from './DatabaseAuthModelsResource.js';
 export * from './ConnectionPublicSecretsResource.js';
