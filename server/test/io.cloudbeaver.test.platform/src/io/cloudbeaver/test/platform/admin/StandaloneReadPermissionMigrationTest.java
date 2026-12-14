@@ -89,6 +89,21 @@ public class StandaloneReadPermissionMigrationTest extends CloudbeaverMockTest {
     }
 
     @Test
+    public void grantsReadToSeparateAnonymousTeam() throws Exception {
+        var database = new UserTeamGrantMigrationTest.TestDatabase(DEFAULT_TEAM, "guests", false);
+        try (var connection = database.connect()) {
+            createVersion31Fixture(connection);
+            try (var statement = connection.createStatement()) {
+                statement.execute("INSERT INTO CB_TEAM VALUES ('guests'), ('unrelated')");
+            }
+
+            database.migrate(connection);
+
+            assertEquals(Set.of(DEFAULT_TEAM, "guests", OTHER_TEAM), readSubjects(connection));
+        }
+    }
+
+    @Test
     public void doesNotBackfillMultiNodeRoles() throws Exception {
         var database = new UserTeamGrantMigrationTest.TestDatabase(DEFAULT_TEAM, true);
         try (var connection = database.connect()) {

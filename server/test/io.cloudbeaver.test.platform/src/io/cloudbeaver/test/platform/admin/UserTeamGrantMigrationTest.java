@@ -207,6 +207,8 @@ public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
             statement.execute("CREATE TABLE CB_USER_TEAM (USER_ID VARCHAR(128) NOT NULL, " +
                 "TEAM_ID VARCHAR(128) NOT NULL, TEAM_ROLE VARCHAR(128), GRANT_TIME TIMESTAMP NOT NULL, " +
                 "GRANTED_BY VARCHAR(128) NOT NULL, PRIMARY KEY (USER_ID, TEAM_ID))");
+            statement.execute("CREATE TABLE CB_TEAM (TEAM_ID VARCHAR(128) PRIMARY KEY)");
+            statement.execute("INSERT INTO CB_TEAM VALUES ('configured-default'), ('other-team')");
             statement.execute("CREATE TABLE CB_AUTH_PERMISSIONS (SUBJECT_ID VARCHAR(128) NOT NULL, " +
                 "PERMISSION_ID VARCHAR(64) NOT NULL, GRANT_TIME TIMESTAMP NOT NULL, GRANTED_BY VARCHAR(128) NOT NULL, " +
                 "PRIMARY KEY (SUBJECT_ID, PERMISSION_ID))");
@@ -335,7 +337,11 @@ public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
         }
 
         TestDatabase(@NotNull String defaultTeam, boolean multiNode) throws DBException {
-            super(mockApplication(defaultTeam, multiNode), new WebDatabaseConfig());
+            this(defaultTeam, defaultTeam, multiNode);
+        }
+
+        TestDatabase(@NotNull String defaultTeam, @NotNull String anonymousTeam, boolean multiNode) throws DBException {
+            super(mockApplication(defaultTeam, anonymousTeam, multiNode), new WebDatabaseConfig());
             dialect = new H2SQLDialect();
             SMAdminController controller = Mockito.mock(SMAdminController.class);
             Mockito.when(controller.findTeam(defaultTeam)).thenReturn(Mockito.mock(SMTeam.class));
@@ -343,10 +349,15 @@ public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
         }
 
         @NotNull
-        private static ServletApplication mockApplication(@NotNull String defaultTeam, boolean multiNode) {
+        private static ServletApplication mockApplication(
+            @NotNull String defaultTeam,
+            @NotNull String anonymousTeam,
+            boolean multiNode
+        ) {
             ServletApplication application = Mockito.mock(ServletApplication.class);
             ServletAppConfiguration config = Mockito.mock(ServletAppConfiguration.class);
             Mockito.when(config.getDefaultUserTeam()).thenReturn(defaultTeam);
+            Mockito.when(config.getAnonymousUserTeam()).thenReturn(anonymousTeam);
             Mockito.when(application.getAppConfiguration()).thenReturn(config);
             Mockito.when(application.isMultiNode()).thenReturn(multiNode);
             return application;

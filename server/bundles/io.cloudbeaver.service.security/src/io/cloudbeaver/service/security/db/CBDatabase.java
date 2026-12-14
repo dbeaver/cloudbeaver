@@ -146,28 +146,39 @@ public class CBDatabase extends InternalDB<WebDatabaseConfig> {
         @NotNull ServletApplication application,
         @NotNull Connection connection
     ) throws SQLException {
-        String defaultTeam = application.getAppConfiguration().getDefaultUserTeam();
-        if (CommonUtils.isEmpty(defaultTeam)) {
-            return;
-        }
+        var config = application.getAppConfiguration();
         String permission = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION;
-        if (JDBCUtils.executeQuery(
-            connection,
-            "SELECT PERMISSION_ID FROM {table_prefix}CB_AUTH_PERMISSIONS WHERE SUBJECT_ID=? AND PERMISSION_ID=?",
-            defaultTeam,
-            permission
-        ) != null) {
+        List<String> teams = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement("""
+            SELECT t.TEAM_ID
+            FROM {table_prefix}CB_TEAM t
+            LEFT JOIN {table_prefix}CB_AUTH_PERMISSIONS p ON p.SUBJECT_ID = t.TEAM_ID AND p.PERMISSION_ID = ?
+            WHERE t.TEAM_ID IN (?, ?) AND p.SUBJECT_ID IS NULL
+            """)) {
+            statement.setString(1, permission);
+            statement.setString(2, config.getDefaultUserTeam());
+            statement.setString(3, config.getAnonymousUserTeam());
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    teams.add(rows.getString(1));
+                }
+            }
+        }
+        if (teams.isEmpty()) {
             return;
         }
         try (PreparedStatement statement = connection.prepareStatement("""
             INSERT INTO {table_prefix}CB_AUTH_PERMISSIONS (SUBJECT_ID, PERMISSION_ID, GRANT_TIME, GRANTED_BY)
             VALUES (?, ?, ?, ?)
             """)) {
-            statement.setString(1, defaultTeam);
             statement.setString(2, permission);
             statement.setTimestamp(3, new Timestamp(System.currentTimeMillis()));
             statement.setString(4, INITIAL_DATA_GRANTOR);
-            statement.executeUpdate();
+            for (String team : teams) {
+                statement.setString(1, team);
+                statement.addBatch();
+            }
+            statement.executeBatch();
         }
     }
 
