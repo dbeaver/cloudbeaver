@@ -101,11 +101,14 @@ export class AIChatConversationsService extends Disposable {
       defaultConversation: computed,
       processing: computed,
     });
+  }
 
+  startSynchronization(): void {
+    this.reactionDisposer?.();
     this.reactionDisposer = reaction(
-      () => [this.aiChatService.isActive, this.aiChatContextService.isContextReady, this.aiChatContextService.currentContext] as const,
-      ([active, ready]) => {
-        if (active && ready) {
+      () => [this.aiChatService.isActive, this.aiChatContextService.currentContext] as const,
+      ([active]) => {
+        if (active) {
           this.ensureConversation().catch((exception: Error) => {
             this.notificationService.logException(exception, 'plugin_ai_chat_conversation_initialization_failed');
           });
@@ -115,8 +118,14 @@ export class AIChatConversationsService extends Disposable {
     );
   }
 
-  override dispose(): void {
+  stopSynchronization(): void {
     this.reactionDisposer?.();
+    this.reactionDisposer = null;
+    this.resetConversation();
+  }
+
+  override dispose(): void {
+    this.stopSynchronization();
   }
 
   selectConversation(conversationId: string | null): void {
@@ -188,7 +197,7 @@ export class AIChatConversationsService extends Disposable {
     const context = this.aiChatContextService.currentContext;
     await this.aiChatConversationsResource.load(ChatConversationConnectionKey(context?.connectionKey));
 
-    if (!this.currentConversationId) {
+    if (this.aiChatService.isActive && context === this.aiChatContextService.currentContext && !this.currentConversationId) {
       await this.createConversation(context?.connectionKey ?? null);
     }
   }

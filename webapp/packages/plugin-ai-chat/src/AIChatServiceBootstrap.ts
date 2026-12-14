@@ -16,6 +16,7 @@ import { NavigationTabsService } from '@cloudbeaver/plugin-navigation-tabs';
 import { MENU_APP_ACTIONS } from '@cloudbeaver/plugin-top-app-bar';
 
 import { AIChatService } from './AIChat/AIChatService.js';
+import { AIChatConversationsService } from './AIChat/AIChatConversation/AIChatConversationsService.js';
 import { ACTION_OPEN_AI_CHAT } from './actions/ACTION_OPEN_AI_CHAT.js';
 import { AIChatTabService } from './AIChatTabService.js';
 import { AIChatFunctionsService } from './AIChatFunctionsService.js';
@@ -29,6 +30,7 @@ const WelcomeAIChat = importLazyComponent(() => import('./WelcomeAIChat.js').the
   MenuService,
   ActionService,
   AIChatService,
+  AIChatConversationsService,
   UserInfoResource,
   SqlDataSourceService,
   NavigationTabsService,
@@ -43,6 +45,7 @@ export class AIChatServiceBootstrap extends Bootstrap {
     private readonly menuService: MenuService,
     private readonly actionService: ActionService,
     private readonly aiChatService: AIChatService,
+    private readonly aiChatConversationsService: AIChatConversationsService,
     private readonly userInfoResource: UserInfoResource,
     private readonly sqlDataSourceService: SqlDataSourceService,
     private readonly navigationTabsService: NavigationTabsService,
@@ -53,6 +56,8 @@ export class AIChatServiceBootstrap extends Bootstrap {
     private readonly aiChatAttachmentsImageHandlerService: AIChatAttachmentsImageHandlerService,
   ) {
     super();
+
+    this.handleTabsInit = this.handleTabsInit.bind(this);
   }
 
   override register(): void {
@@ -60,6 +65,8 @@ export class AIChatServiceBootstrap extends Bootstrap {
     this.aiChatAttachmentsService.register();
     this.aiChatAttachmentsImageHandlerService.register();
     this.aiChatAttachmentsPasteService.register();
+
+    this.navigationTabsService.onInit.addPostHandler(this.handleTabsInit);
 
     this.menuService.addCreator({
       menus: [MENU_APP_ACTIONS],
@@ -95,5 +102,17 @@ export class AIChatServiceBootstrap extends Bootstrap {
 
     this.aiChatTabService.register();
     this.navigationTabsService.welcomeContainer.add(WelcomeAIChat, undefined, () => !this.aiChatService.isEnabled);
+  }
+
+  override dispose(): void {
+    this.navigationTabsService.onInit.removePostHandler(this.handleTabsInit);
+  }
+
+  private handleTabsInit(initialized: boolean): void {
+    if (initialized) {
+      this.aiChatConversationsService.startSynchronization();
+    } else {
+      this.aiChatConversationsService.stopSynchronization();
+    }
   }
 }

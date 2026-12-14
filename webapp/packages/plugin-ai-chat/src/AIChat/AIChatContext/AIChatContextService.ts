@@ -6,23 +6,20 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { comparer, computed, makeObservable, reaction, type IReactionDisposer } from 'mobx';
+import { action, comparer, computed, makeObservable, observable, reaction, type IReactionDisposer } from 'mobx';
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { ProjectsService } from '@cloudbeaver/core-projects';
-import { ConnectionSchemaManagerService } from '@cloudbeaver/plugin-datasource-context-switch';
+import { UserConfigurationStorage, UserDataService } from '@cloudbeaver/core-authentication';
 import {
   ConnectionInfoActiveProjectKey,
   ConnectionInfoResource,
   createConnectionParam,
-  type IConnectionExecutionContextInfo,
   type IConnectionInfoParams,
+  isConnectionInfoParamEqual,
 } from '@cloudbeaver/core-connections';
+import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { SyncExecutor } from '@cloudbeaver/core-executor';
-import { UserConfigurationStorage, UserDataService, UserInfoResource } from '@cloudbeaver/core-authentication';
+import { ConnectionSchemaManagerService } from '@cloudbeaver/plugin-datasource-context-switch';
 import { NavigationTabsService } from '@cloudbeaver/plugin-navigation-tabs';
-import { SqlDataSourceService } from '@cloudbeaver/plugin-sql-editor';
-import { isSQLEditorTab } from '@cloudbeaver/plugin-sql-editor-navigation-tab';
 
 export interface IAIChatContextInfo {
   connectionKey: IConnectionInfoParams;
@@ -34,159 +31,99 @@ interface ISettings {
   context?: IAIChatContextInfo | null;
 }
 
-@injectable(() => [
-  ConnectionSchemaManagerService,
-  UserInfoResource,
-  ProjectsService,
-  UserDataService,
-  UserConfigurationStorage,
-  ConnectionInfoResource,
-  NavigationTabsService,
-  SqlDataSourceService,
-])
+@injectable(() => [ConnectionSchemaManagerService, NavigationTabsService, ConnectionInfoResource, UserDataService, UserConfigurationStorage])
 export class AIChatContextService extends Bootstrap {
-  onContextChange: SyncExecutor<IAIChatContextInfo | null>;
+  readonly onContextChange = new SyncExecutor<IAIChatContextInfo | null>();
 
   get currentContext(): IAIChatContextInfo | null {
-    if (!this.isContextReady) {
-      return null;
-    }
-
-    const context = this.settings.context;
-
-    if (
-      context &&
-      this.projectsService.activeProjects.some(project => project.id === context.connectionKey.projectId) &&
-      this.connectionInfoResource.has(context.connectionKey)
-    ) {
-      return context;
+    if (this.context && this.connectionInfoResource.isIntersect(ConnectionInfoActiveProjectKey, this.context.connectionKey)) {
+      return this.context;
     }
 
     return null;
-  }
-
-  get isContextReady(): boolean {
-    return (
-      this.userInfoResource.hasAccess() &&
-      (!this.userConfigurationStorage.isAvailable() || this.userConfigurationStorage.isLoaded()) &&
-      this.connectionInfoResource.isLoaded(ConnectionInfoActiveProjectKey)
-    );
   }
 
   private get settings(): ISettings {
     return this.userDataService.withStorage(this.userConfigurationStorage).getUserData<ISettings>('ai-chat-context', () => ({}));
   }
 
-  private reactionDisposer: IReactionDisposer | null;
-  private editorDisposer: IReactionDisposer | null;
+  private context: IAIChatContextInfo | null = null;
+  private contextDisposer?: IReactionDisposer;
+  private tabDisposer?: IReactionDisposer;
 
   constructor(
     private readonly connectionSchemaManagerService: ConnectionSchemaManagerService,
-    private readonly userInfoResource: UserInfoResource,
-    private readonly projectsService: ProjectsService,
+    private readonly navigationTabsService: NavigationTabsService,
+    private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly userDataService: UserDataService,
     private readonly userConfigurationStorage: UserConfigurationStorage,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly navigationTabsService: NavigationTabsService,
-    private readonly sqlDataSourceService: SqlDataSourceService,
   ) {
     super();
 
-    this.onContextChange = new SyncExecutor<IAIChatContextInfo | null>();
-    this.reactionDisposer = null;
-    this.editorDisposer = null;
-
-    makeObservable(this, {
-      currentContext: computed,
-      isContextReady: computed,
+    makeObservable<this, 'context' | 'handleTabsInit'>(this, {
+      context: observable.ref,
+      currentContext: computed.struct,
+      setContext: action,
+      handleTabsInit: action.bound,
     });
   }
 
   setContext(context: IAIChatContextInfo | null): void {
+    this.context = context;
     this.settings.context = context;
-  }
-
-  initialize(): void {
-    if (this.isContextReady && !this.settings.context) {
-      this.setContext(this.getContext());
-    }
   }
 
   getContext(): IAIChatContextInfo | null {
     const context = this.connectionSchemaManagerService.activeExecutionContext;
 
     if (context) {
-      return this.transformContext(context);
+      return {
+        connectionKey: createConnectionParam(context.projectId, context.connectionId),
+        catalog: context.defaultCatalog,
+        schema: context.defaultSchema,
+      };
     }
 
-    return null;
+    const connectionKey = this.connectionSchemaManagerService.activeConnectionKey;
+
+    return connectionKey ? { connectionKey } : null;
   }
 
-  override register(): void | Promise<void> {
-    this.reactionDisposer = reaction(
-      () => [this.userInfoResource.getId(), this.currentContext] as const,
-      ([, context]) => {
-        this.onContextChange.execute(context);
-      },
-      { equals: comparer.shallow },
+  override register(): void {
+    this.navigationTabsService.onInit.addHandler(this.handleTabsInit);
+    this.contextDisposer = reaction(
+      () => this.currentContext,
+      context => this.onContextChange.execute(context),
     );
+  }
 
-    let previousKey: IConnectionInfoParams | null | undefined;
+  private handleTabsInit(initialized: boolean): void {
+    this.tabDisposer?.();
+    this.context = null;
 
-    this.editorDisposer = reaction(
-      () => ({
-        userId: this.userInfoResource.getId(),
-        ready: this.isContextReady,
-        context: this.getEditorContext(),
-      }),
-      ({ userId, ready, context }, previous) => {
-        if (!ready || userId !== previous?.userId) {
-          previousKey = undefined;
-        }
+    if (!initialized) {
+      return;
+    }
 
-        if (!ready || context === undefined) {
+    this.tabDisposer = reaction(
+      () => this.getContext() ?? this.settings.context ?? null,
+      (context, previous) => {
+        // Keep a manual choice when only the editor's schema or catalog changes.
+        const sameConnection = context && previous && isConnectionInfoParamEqual(context.connectionKey, previous.connectionKey);
+
+        if (sameConnection && !comparer.structural(this.context, previous)) {
           return;
         }
 
-        const connectionKey = context?.connectionKey ?? null;
-
-        if (previousKey !== undefined && !comparer.structural(previousKey, connectionKey)) {
-          this.setContext(context);
-        }
-
-        previousKey = connectionKey;
+        this.context = context;
       },
       { equals: comparer.structural, fireImmediately: true },
     );
   }
 
-  private getEditorContext(): IAIChatContextInfo | null | undefined {
-    const tab = this.navigationTabsService.currentTab;
-
-    // The datasource is removed before the closing editor stops being the active tab.
-    if (tab && isSQLEditorTab(tab) && !this.sqlDataSourceService.get(tab.handlerState.editorId)) {
-      return undefined;
-    }
-
-    // null means "No connection"; undefined means the active tab has no connection selector.
-    return this.getContext() ?? (this.connectionSchemaManagerService.isConnectionChangeable ? null : undefined);
-  }
-
-  private transformContext(executionContext: IConnectionExecutionContextInfo): IAIChatContextInfo {
-    return {
-      connectionKey: createConnectionParam(executionContext.projectId, executionContext.connectionId),
-      catalog: executionContext.defaultCatalog,
-      schema: executionContext.defaultSchema,
-    };
-  }
-
   override dispose(): void {
-    if (this.reactionDisposer) {
-      this.reactionDisposer();
-    }
-
-    if (this.editorDisposer) {
-      this.editorDisposer();
-    }
+    this.navigationTabsService.onInit.removeHandler(this.handleTabsInit);
+    this.tabDisposer?.();
+    this.contextDisposer?.();
   }
 }

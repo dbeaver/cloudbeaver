@@ -6,13 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { computed, makeObservable, runInAction } from 'mobx';
+import { computed, makeObservable } from 'mobx';
 
 import { injectable } from '@cloudbeaver/core-di';
 import { UserConfigurationStorage, UserDataService } from '@cloudbeaver/core-authentication';
 import { FEATURE_AI_ID, ServerConfigResource } from '@cloudbeaver/core-root';
 
-import { AIChatContextService } from './AIChatContext/AIChatContextService.js';
 import { AIChatSettingsService } from '../AIChatSettingsService.js';
 
 const queryAiChatSettingsKey = 'ai-chat';
@@ -22,7 +21,7 @@ interface ISettings {
   metrics: boolean;
 }
 
-@injectable(() => [ServerConfigResource, UserDataService, AIChatContextService, AIChatSettingsService, UserConfigurationStorage])
+@injectable(() => [ServerConfigResource, UserDataService, AIChatSettingsService, UserConfigurationStorage])
 export class AIChatService {
   get settings(): ISettings {
     return this.userDataService.withStorage(this.userConfigurationStorage).getUserData(queryAiChatSettingsKey, getAiChatDefaultSettings);
@@ -43,7 +42,6 @@ export class AIChatService {
   constructor(
     private readonly serverConfigResource: ServerConfigResource,
     private readonly userDataService: UserDataService,
-    private readonly aiChatContextService: AIChatContextService,
     private readonly aiChatSettingsService: AIChatSettingsService,
     private readonly userConfigurationStorage: UserConfigurationStorage,
   ) {
@@ -56,13 +54,7 @@ export class AIChatService {
   }
 
   togglePanel(): void {
-    runInAction(() => {
-      this.settings.active = !this.settings.active;
-
-      if (this.settings.active) {
-        this.aiChatContextService.initialize();
-      }
-    });
+    this.settings.active = !this.settings.active;
   }
 
   toggleMetrics(): void {
