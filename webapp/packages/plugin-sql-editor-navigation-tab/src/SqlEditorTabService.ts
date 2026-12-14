@@ -513,7 +513,7 @@ export class SqlEditorTabService extends Bootstrap {
   private async handleCanTabClose(editorTab: ITab<ISqlEditorTabState>): Promise<boolean> {
     const state = editorTab.handlerState;
 
-    if (this.sqlQueryService.getActiveQueries(state.editorId).length && !(await this.confirmQueryCancellation(state))) {
+    if (this.sqlQueryService.getActiveQuerySources(state.editorId).length && !(await this.confirmQueryCancellation(state))) {
       return false;
     }
 
@@ -547,8 +547,8 @@ export class SqlEditorTabService extends Bootstrap {
     );
 
     try {
-      const queries = this.sqlQueryService.getActiveQueries(state.editorId);
-      await Promise.all(queries.map(query => query.cancelAndWait()));
+      const sources = this.sqlQueryService.getActiveQuerySources(state.editorId);
+      await Promise.all(sources.map(source => source.cancelQueryAndWait()));
 
       return true;
     } catch (exception: any) {

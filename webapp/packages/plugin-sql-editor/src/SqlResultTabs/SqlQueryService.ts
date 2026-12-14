@@ -24,7 +24,6 @@ import {
 
 import type { IResultGroup, ISqlEditorTabState } from '../ISqlEditorTabState.js';
 import { QueryDataSource } from '../QueryDataSource.js';
-import type { SqlQueryExecution } from '../SqlQueryExecution.js';
 import { SqlDataSourceService } from '../SqlDataSource/SqlDataSourceService.js';
 import { SqlQueryResultService } from './SqlQueryResultService.js';
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
@@ -119,7 +118,7 @@ export class SqlQueryService {
     return this.statisticsMap.get(tabId);
   }
 
-  getActiveQueries(editorId: string): SqlQueryExecution[] {
+  getActiveQuerySources(editorId: string): QueryDataSource[] {
     const context = this.sqlDataSourceService.get(editorId)?.executionContext;
     const executionContext = context && this.connectionExecutionContextService.get(context.id);
 
@@ -129,7 +128,7 @@ export class SqlQueryService {
 
     // A running script may only have a statistics tab until its first result arrives.
     return this.tableViewerStorageService.values.flatMap(({ source }) =>
-      source instanceof QueryDataSource && source.executionContext === executionContext && source.activeQuery ? [source.activeQuery] : [],
+      source instanceof QueryDataSource && source.executionContext === executionContext && source.isQueryRunning ? [source] : [],
     );
   }
 
