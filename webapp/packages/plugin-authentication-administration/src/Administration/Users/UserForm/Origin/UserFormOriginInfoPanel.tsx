@@ -117,12 +117,12 @@ export const UserFormOriginInfoPanel: TabContainerPanelComponent<UserFormProps> 
         {origin && (
           <Fragment>
             <Container gap>
-              <Container gap keepSize>
+              <Container gap>
                 <ObjectPropertyInfoForm
                   properties={originDetails || empty}
                   emptyPlaceholder="authentication_administration_user_auth_method_no_details"
                   readOnly
-                  small
+                  tiny
                   autoHide
                 />
               </Container>

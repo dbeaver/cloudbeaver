@@ -13,14 +13,12 @@ import { UserProfileFormInfoPartBootstrap } from './UserProfileForm/UserInfoPart
 import { UserProfileFormAuthenticationPartBootstrap } from './UserProfileForm/UserAuthenticationPart/UserProfileFormAuthenticationPartBootstrap.js';
 import { UserProfileFormAuthenticationService } from './UserProfileForm/UserAuthenticationPart/UserProfileFormAuthenticationService.js';
 import { PluginBootstrap } from './PluginBootstrap.js';
-import { LocaleService } from './LocaleService.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-user-profile',
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(Bootstrap, LocaleService)
       .addSingleton(Bootstrap, PluginBootstrap)
       .addSingleton(Bootstrap, proxy(UserProfileFormAuthenticationPartBootstrap))
       .addSingleton(Bootstrap, proxy(UserProfileFormInfoPartBootstrap))

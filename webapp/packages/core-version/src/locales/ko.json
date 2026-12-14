@@ -1,0 +1,9 @@
+{
+  "version": "버전",
+  "versions": "버전 목록",
+  "version_date": "출시일",
+  "version_tag": "태그",
+  "version_latest": "최신",
+  "version_current": "현재",
+  "versions_load_fail": "최신 앱 버전 정보를 가져오지 못했습니다"
+}

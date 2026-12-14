@@ -32,9 +32,6 @@
       "path": "../core-executor"
     },
     {
-      "path": "../core-localization"
-    },
-    {
       "path": "../core-projects"
     },
     {
@@ -59,14 +56,6 @@
       "path": "../plugin-data-grid"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["**/node_modules", "lib/**/*"]
 }

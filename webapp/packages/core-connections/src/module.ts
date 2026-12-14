@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
 import { NavNodeExtensionsService } from './NavTree/NavNodeExtensionsService.js';
 import { DBDriverResource } from './DBDriverResource.js';
 import { DatabaseAuthModelsResource } from './DatabaseAuthModelsResource.js';
@@ -15,7 +15,6 @@ import { ConnectionToolsResource } from './ConnectionToolsResource.js';
 import { ConnectionsSettingsService } from './ConnectionsSettingsService.js';
 import { ConnectionStateEventHandler } from './ConnectionStateEventHandler.js';
 import { ConnectionsManagerService } from './ConnectionsManagerService.js';
-import { ConnectionsLocaleService } from './ConnectionsLocaleService.js';
 import { ConnectionPublicSecretsResource } from './ConnectionPublicSecretsResource.js';
 import { ConnectionInfoResource } from './ConnectionInfoResource.js';
 import { ConnectionInfoProviderPropertiesResource } from './ConnectionInfoProviderPropertiesResource.js';
@@ -41,7 +40,6 @@ export default ModuleRegistry.add({
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(Bootstrap, ConnectionsLocaleService)
       .addSingleton(Dependency, proxy(ConnectionsSettingsService))
       .addSingleton(Dependency, proxy(ConnectionDialectResource))
       .addSingleton(Dependency, proxy(DBDriverResource))

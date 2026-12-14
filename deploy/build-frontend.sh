@@ -7,24 +7,24 @@ mkdir -p ./cloudbeaver/web
 
 cd ../../cloudbeaver/webapp
 
-yarn install --immutable
-yarn clear
+pnpm install --frozen-lockfile
+pnpm clear
 
 cd common-react
-yarn clear
+pnpm clear
 
 cd ../common-typescript
-yarn clear
+pnpm clear
 
 cd ../packages/product-default
-yarn run bundle
+pnpm run bundle
 
 if [[ "$?" -ne 0 ]] ; then
   echo 'Application build failed'; exit $rc
 fi
 
 cd ../../
-yarn test
+pnpm test
 
 if [[ "$?" -ne 0 ]] ; then
   echo 'Frontend tests failed'; exit $rc

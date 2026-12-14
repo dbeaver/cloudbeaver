@@ -1,0 +1,5 @@
+{
+  "plugin_navigation_tree_rm_delete_resource": "Resursă",
+  "plugin_navigation_tree_rm_delete_folder_warning": "Toate fișierele, inclusiv scripturile, și subdosarele din dosarele selectate vor fi, de asemenea, șterse.",
+  "plugin_navigation_tree_rm_delete_confirmation_message": "Urmează să ștergeți resursa \"{name}\". Sigur doriți să continuați?"
+}

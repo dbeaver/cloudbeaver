@@ -8,7 +8,6 @@
 
 import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
 import { PluginBootstrap } from './PluginBootstrap.js';
-import { AuthenticationLocaleService } from './AuthenticationLocaleService.js';
 import { UsersTableOptionsPanelService } from './Administration/Users/UsersTable/UsersTableOptionsPanelService.js';
 import { CreateUserService } from './Administration/Users/UsersTable/CreateUserService.js';
 import { AdministrationUsersManagementService } from './AdministrationUsersManagementService.js';
@@ -43,7 +42,6 @@ export default ModuleRegistry.add({
       .addSingleton(Bootstrap, UserFormConnectionAccessPartBootstrap)
       .addSingleton(Bootstrap, proxy(UsersAdministrationService))
       .addSingleton(Bootstrap, TeamOptionsTabService)
-      .addSingleton(Bootstrap, AuthenticationLocaleService)
       .addSingleton(Bootstrap, GrantedUsersTabService)
       .addSingleton(Bootstrap, GrantedConnectionsTabService)
       .addSingleton(TeamsAdministrationService)

@@ -1,0 +1,5 @@
+{
+  "plugin_connection_search_action_search_label": "Znajdź bazę danych",
+  "plugin_connection_search_settings_disable": "Wyłącz \"{alias:plugin_connection_search_action_search_label}\"",
+  "plugin_connection_search_settings_disable_description": "Wyłącz możliwość wyszukiwania połączeń pod określonym adresem"
+}

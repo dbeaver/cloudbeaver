@@ -58,7 +58,7 @@ export const UsersPage = observer<Props>(function UsersPage({ param }) {
           </Group>
         )}
 
-        <UsersTableFilters filters={filters} actionsSlot={<RefreshUsersButton onUpdate={table.update} />} />
+        <UsersTableFilters filters={filters} roles={authRolesResource.data} actionsSlot={<RefreshUsersButton onUpdate={table.update} />} />
 
         <Placeholder container={createUserService.toolsContainer} param={param} />
 

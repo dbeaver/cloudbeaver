@@ -1,0 +1,4 @@
+{
+  "plugin_resource_manager_administration_settings_enable": "تمكين {alias:plugin_resource_manager_title}",
+  "plugin_resource_manager_administration_settings_enable_description": "تمكين وظيفة {alias:plugin_resource_manager_title}"
+}

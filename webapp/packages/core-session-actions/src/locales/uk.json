@@ -1,0 +1,7 @@
+{
+  "core_session_actions_open_url_title": "Відкрити зовнішнє посилання",
+  "core_session_actions_open_url_message": "Застосунок хоче відкрити зовнішнє посилання. Бажаєте продовжити?",
+  "core_session_actions_open_url_button": "Відкрити посилання",
+  "core_session_actions_open_url_error": "Не вдалося відкрити URL-адресу",
+  "core_session_actions_popup_blocked": "Браузер заблокував спливне вікно. Дозвольте спливні вікна для цього сайту."
+}

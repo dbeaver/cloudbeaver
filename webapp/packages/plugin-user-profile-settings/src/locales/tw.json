@@ -1,0 +1,7 @@
+{
+  "plugin_user_profile_settings_tab_label": "偏好設定",
+  "plugin_user_profile_settings_action_description": "使用者偏好設定",
+  "plugin_user_profile_settings_save_success": "偏好設定已成功儲存",
+  "plugin_user_profile_settings_save_fail": "無法儲存偏好設定",
+  "plugin_user_profile_settings_restore_defaults": "還原預設值"
+}

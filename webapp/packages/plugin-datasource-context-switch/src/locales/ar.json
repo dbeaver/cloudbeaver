@@ -1,0 +1,5 @@
+{
+  "plugin_datasource_context_switch_select_connection": "حدد اتصالاً",
+  "plugin_datasource_context_switch_select_container": "حدد حاوية",
+  "plugin_datasource_context_switch_select_container_tooltip": "ستُطبق التغييرات على جميع البرامج النصية النشطة المرتبطة بالاتصال \"{name}\""
+}
