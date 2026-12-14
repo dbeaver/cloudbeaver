@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { SettingsManagerService, SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema, schemaExtra } from '@cloudbeaver/core-utils';
 
@@ -16,17 +16,16 @@ const settingsSchema = schema.object({
 export type BrowserSettingsSchema = typeof settingsSchema;
 export type CookiesSettings = schema.infer<BrowserSettingsSchema>;
 
-@injectable(() => [SettingsProviderService, SettingsManagerService])
 export class BrowserSettingsService {
+  private readonly settingsProviderService = inject(SettingsProviderService);
+  private readonly settingsManagerService = inject(SettingsManagerService);
+
   get disabled(): boolean {
     return this.settings.getValue('core.browser.cookies.disabled');
   }
   readonly settings: SettingsProvider<BrowserSettingsSchema>;
 
-  constructor(
-    private readonly settingsProviderService: SettingsProviderService,
-    private readonly settingsManagerService: SettingsManagerService,
-  ) {
+  constructor() {
     this.settings = this.settingsProviderService.createSettings(settingsSchema);
     this.registerSettings();
   }

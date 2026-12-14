@@ -10,7 +10,7 @@ import { useEffect, useRef } from 'react';
 
 import { useObjectRef, useResource } from '@cloudbeaver/core-blocks';
 import { ConnectionInfoResource, createConnectionParam } from '@cloudbeaver/core-connections';
-import { IServiceProvider, useService } from '@cloudbeaver/core-di';
+import { useService, useContainer } from '@cloudbeaver/core-di';
 import { AsyncTaskInfoEventHandler, AsyncTaskInfoService } from '@cloudbeaver/core-root';
 import { GraphQLService } from '@cloudbeaver/core-sdk';
 import { isObjectsEqual } from '@cloudbeaver/core-utils';
@@ -38,7 +38,7 @@ export function useGroupingDataModel(
   state: IGroupingQueryState & IDVResultSetGroupingPresentationState,
 ): IGroupingDataModel {
   const tableViewerStorageService = useService(TableViewerStorageService);
-  const serviceProvider = useService(IServiceProvider);
+  const serviceProvider = useContainer();
   const graphQLService = useService(GraphQLService);
   const asyncTaskInfoService = useService(AsyncTaskInfoService);
   const dataViewerSettingsService = useService(DataViewerSettingsService);

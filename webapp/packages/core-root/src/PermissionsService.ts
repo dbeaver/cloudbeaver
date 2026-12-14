@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
 import { CachedResource } from '@cloudbeaver/core-resource';
 
@@ -15,20 +15,17 @@ import { SessionPermissionsResource } from './SessionPermissionsResource.js';
 
 export enum EPermission {}
 
-@injectable(() => [SessionPermissionsResource, ServerConfigResource, ServerLicenseStatusResource])
 export class PermissionsService {
+  private readonly sessionPermissionsResource = inject(SessionPermissionsResource);
+  private readonly serverConfigResource = inject(ServerConfigResource);
+  private readonly serverLicenseStatusResource = inject(ServerLicenseStatusResource);
+
   get publicDisabled(): boolean {
     return (
       this.serverConfigResource.configurationMode ||
       (this.serverLicenseStatusResource?.licenseRequired && !this.serverLicenseStatusResource.licenseValid)
     );
   }
-
-  constructor(
-    private readonly sessionPermissionsResource: SessionPermissionsResource,
-    private readonly serverConfigResource: ServerConfigResource,
-    private readonly serverLicenseStatusResource: ServerLicenseStatusResource,
-  ) {}
 
   requirePublic<T>(resource: CachedResource<any, any, T, any, any>, map?: (param: void) => T): this {
     resource.preloadResource(this.serverLicenseStatusResource, () => {}).before(ExecutorInterrupter.interrupter(() => this.publicDisabled));

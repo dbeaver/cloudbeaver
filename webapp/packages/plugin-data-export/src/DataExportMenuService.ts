@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { ConnectionInfoResource, DATA_CONTEXT_CONNECTION } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { DATA_CONTEXT_NAV_NODE, EObjectFeature } from '@cloudbeaver/core-navigation-tree';
@@ -27,16 +27,13 @@ import type { IDataQueryOptions } from '@cloudbeaver/plugin-sql-editor';
 
 const DataExportDialog = importLazyComponent(() => import('./Dialog/DataExportDialog.js').then(module => module.DataExportDialog));
 
-@injectable(() => [CommonDialogService, ActionService, MenuService, LocalizationService, DataViewerService, ConnectionInfoResource])
 export class DataExportMenuService {
-  constructor(
-    private readonly commonDialogService: CommonDialogService,
-    private readonly actionService: ActionService,
-    private readonly menuService: MenuService,
-    private readonly localizationService: LocalizationService,
-    private readonly dataViewerService: DataViewerService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-  ) {}
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly actionService = inject(ActionService);
+  private readonly menuService = inject(MenuService);
+  private readonly localizationService = inject(LocalizationService);
+  private readonly dataViewerService = inject(DataViewerService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
 
   register(): void {
     this.menuService.addCreator({

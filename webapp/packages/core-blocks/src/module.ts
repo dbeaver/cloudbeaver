@@ -6,10 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { ModuleRegistry } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/core-blocks',
-
-  configure: () => {},
-});
+export default Layer.module();

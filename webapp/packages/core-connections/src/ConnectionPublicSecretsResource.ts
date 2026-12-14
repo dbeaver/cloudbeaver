@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { toJS } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { GraphQLService, type SecretInfo } from '@cloudbeaver/core-sdk';
 import { schemaValidationError } from '@cloudbeaver/core-utils';
@@ -24,20 +24,20 @@ import {
 
 export type PublicSecretInfo = SecretInfo;
 
-@injectable(() => [GraphQLService, ConnectionInfoResource])
 export class ConnectionPublicSecretsResource extends CachedMapResource<IConnectionInfoParams, PublicSecretInfo[]> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private connectionInfoResource: ConnectionInfoResource,
-  ) {
+  private readonly graphQLService = inject(GraphQLService);
+  private connectionInfoResource = inject(ConnectionInfoResource);
+
+  constructor() {
     super();
-    this.sync(connectionInfoResource, key => {
+
+    this.sync(this.connectionInfoResource, key => {
       const connectionInfoProjectKey = this.aliases.isAlias(key, ConnectionInfoProjectKey);
       const connectionInfoActiveProjectKey = this.aliases.isAlias(key, ConnectionInfoActiveProjectKey);
 
       if (connectionInfoProjectKey) {
         return resourceKeyList(
-          connectionInfoResource
+          this.connectionInfoResource
             .get(connectionInfoProjectKey as any as ResourceKeyList<any>)
             ?.filter(isDefined)
             .map(createConnectionParam),
@@ -46,7 +46,7 @@ export class ConnectionPublicSecretsResource extends CachedMapResource<IConnecti
 
       if (connectionInfoActiveProjectKey) {
         return resourceKeyList(
-          connectionInfoResource
+          this.connectionInfoResource
             .get(connectionInfoActiveProjectKey as any as ResourceKeyList<any>)
             ?.filter(isDefined)
             .map(createConnectionParam),

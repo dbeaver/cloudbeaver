@@ -7,7 +7,7 @@
  */
 
 import { DATA_CONTEXT_CONNECTION, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { ACTION_OPEN, ActionService, menuItemsPlaceAfter, MenuSeparatorItem, MenuService } from '@cloudbeaver/core-view';
 import { DATA_CONTEXT_NAV_NODE, EObjectFeature } from '@cloudbeaver/core-navigation-tree';
@@ -32,29 +32,15 @@ import { ConnectionViewResource } from './ConnectionViewResource.js';
 
 const ConnectionViewForm = importLazyComponent(() => import('./ConnectionViewForm.js').then(m => m.ConnectionViewForm));
 
-@injectable(() => [
-  ActionService,
-  MenuService,
-  PluginConnectionsSettingsService,
-  PermissionsService,
-  ConnectionFormService,
-  ProjectInfoResource,
-  ConnectionViewService,
-  ConnectionViewResource,
-])
 export class ConnectionViewPluginBootstrap extends Bootstrap {
-  constructor(
-    private readonly actionService: ActionService,
-    private readonly menuService: MenuService,
-    private readonly pluginConnectionsSettingsService: PluginConnectionsSettingsService,
-    private readonly permissionsService: PermissionsService,
-    private readonly connectionFormService: ConnectionFormService,
-    private readonly projectInfoResource: ProjectInfoResource,
-    private readonly connectionViewService: ConnectionViewService,
-    private readonly connectionViewResource: ConnectionViewResource,
-  ) {
-    super();
-  }
+  private readonly actionService = inject(ActionService);
+  private readonly menuService = inject(MenuService);
+  private readonly pluginConnectionsSettingsService = inject(PluginConnectionsSettingsService);
+  private readonly permissionsService = inject(PermissionsService);
+  private readonly connectionFormService = inject(ConnectionFormService);
+  private readonly projectInfoResource = inject(ProjectInfoResource);
+  private readonly connectionViewService = inject(ConnectionViewService);
+  private readonly connectionViewResource = inject(ConnectionViewResource);
 
   override register(): void {
     this.menuService.addCreator({

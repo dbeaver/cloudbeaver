@@ -5,16 +5,15 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { uuid } from '@cloudbeaver/core-utils';
 import { type IDatabaseDataModel, TableViewerStorageService } from '@cloudbeaver/plugin-data-viewer';
 
 import type { IResultGroup, IResultTab, ISqlEditorTabState, IStatisticsTab } from '../ISqlEditorTabState.js';
 import type { QueryDataSource } from '../QueryDataSource.js';
 
-@injectable(() => [TableViewerStorageService])
 export class SqlQueryResultService {
-  constructor(private readonly tableViewerStorageService: TableViewerStorageService) {}
+  private readonly tableViewerStorageService = inject(TableViewerStorageService);
 
   getSelectedGroup(editorState: ISqlEditorTabState): IResultGroup | null {
     const currentTab = editorState.tabs.find(tab => tab.id === editorState.currentTabId);

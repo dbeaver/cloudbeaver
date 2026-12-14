@@ -6,9 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { inject } from '@cloudbeaver/core-di';
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { isConnectionInfoParamEqual, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import {
   CachedMapResource,
   isResourceAlias,
@@ -32,13 +32,12 @@ export const ChatConversationConnectionKey = resourceKeyListAliasFactory(
   }),
 );
 
-@injectable(() => [GraphQLService, UserInfoResource])
 export class AIChatConversationsResource extends CachedMapResource<string, AIChatConversationInfo> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    userInfoResource: UserInfoResource,
-  ) {
+  private readonly graphQLService = inject(GraphQLService);
+
+  constructor() {
     super();
+    const userInfoResource = inject(UserInfoResource);
 
     userInfoResource.onUserChange.addHandler(() => {
       this.clear();

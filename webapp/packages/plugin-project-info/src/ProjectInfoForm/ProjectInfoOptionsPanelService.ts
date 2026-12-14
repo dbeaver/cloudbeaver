@@ -6,17 +6,16 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { inject } from '@cloudbeaver/core-di';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { BaseOptionsPanelService, OptionsPanelService } from '@cloudbeaver/core-ui';
 
 const ProjectInfoForm = importLazyComponent(() => import('./ProjectInfoForm.js').then(m => m.ProjectInfoForm));
 const panelGetter = () => ProjectInfoForm;
 
-@injectable(() => [OptionsPanelService])
 export class ProjectInfoOptionsPanelService extends BaseOptionsPanelService<string | undefined> {
-  constructor(optionsPanelService: OptionsPanelService) {
-    super(optionsPanelService, panelGetter);
+  constructor() {
+    super(inject(OptionsPanelService), panelGetter);
   }
 
   override open(tabId?: string): Promise<boolean> {

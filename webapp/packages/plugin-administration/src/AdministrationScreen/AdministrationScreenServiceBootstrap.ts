@@ -1,13 +1,13 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import { AdministrationScreenService } from '@cloudbeaver/core-administration';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { ServerConfigResource } from '@cloudbeaver/core-root';
 import { ScreenService } from '@cloudbeaver/core-routing';
 
@@ -16,15 +16,10 @@ const ConfigurationWizardScreen = importLazyComponent(() =>
   import('./ConfigurationWizard/ConfigurationWizardScreen.js').then(m => m.ConfigurationWizardScreen),
 );
 
-@injectable(() => [ScreenService, AdministrationScreenService, ServerConfigResource])
 export class AdministrationScreenServiceBootstrap extends Bootstrap {
-  constructor(
-    private readonly screenService: ScreenService,
-    private readonly administrationScreenService: AdministrationScreenService,
-    private readonly serverConfigResource: ServerConfigResource,
-  ) {
-    super();
-  }
+  private readonly screenService = inject(ScreenService);
+  private readonly administrationScreenService = inject(AdministrationScreenService);
+  private readonly serverConfigResource = inject(ServerConfigResource);
 
   override register(): void {
     const canActivate = () => this.administrationScreenService.handleCanActivate.bind(this.administrationScreenService);

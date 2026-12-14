@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { CachedDataResource } from '@cloudbeaver/core-resource';
 import { GraphQLService, type SessionStateFragment } from '@cloudbeaver/core-sdk';
@@ -21,23 +21,22 @@ export interface ISessionAction {
   [key: string]: any;
 }
 
-@injectable(() => [GraphQLService, SessionEventSource, SessionInfoEventHandler, ServerConfigResource, LocalizationService])
 export class SessionResource extends CachedDataResource<SessionState | null> {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly sessionInfoEventHandler = inject(SessionInfoEventHandler);
+  private readonly localizationService = inject(LocalizationService);
+
   private action: ISessionAction | null;
 
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    sessionEventSource: SessionEventSource,
-    private readonly sessionInfoEventHandler: SessionInfoEventHandler,
-    serverConfigResource: ServerConfigResource,
-    private readonly localizationService: LocalizationService,
-  ) {
+  constructor() {
     super(() => null);
+    const sessionEventSource = inject(SessionEventSource);
+    const serverConfigResource = inject(ServerConfigResource);
 
     this.handleSessionStateEvent = this.handleSessionStateEvent.bind(this);
 
     sessionEventSource.onActivate.addHandler(() => this.load());
-    sessionInfoEventHandler.onEvent(ServerEventId.CbSessionState, this.handleSessionStateEvent, undefined, this);
+    this.sessionInfoEventHandler.onEvent(ServerEventId.CbSessionState, this.handleSessionStateEvent, undefined, this);
 
     this.action = null;
     this.sync(

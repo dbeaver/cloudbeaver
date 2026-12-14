@@ -6,14 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { VersionService } from './VersionService.js';
 import { VersionResource } from './VersionResource.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/core-version',
-
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(Dependency, proxy(VersionResource)).addSingleton(VersionService).addSingleton(VersionResource);
-  },
-});
+export default Layer.module(VersionResource, VersionService);

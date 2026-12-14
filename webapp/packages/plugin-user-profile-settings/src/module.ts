@@ -6,13 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { ModuleRegistry, Bootstrap } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { UserProfileSettingsPluginBootstrap } from './UserProfileSettingsPluginBootstrap.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-user-profile-settings',
-
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(Bootstrap, UserProfileSettingsPluginBootstrap);
-  },
-});
+export default Layer.module(UserProfileSettingsPluginBootstrap);

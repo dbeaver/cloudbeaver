@@ -7,7 +7,6 @@
  */
 import { observable, runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { uuid } from '@cloudbeaver/core-utils';
 
 export interface DialogOptions {
@@ -44,7 +43,6 @@ export interface DialogResult<TResult = void> {
   result?: TResult;
 }
 
-@injectable()
 export class CommonDialogService {
   dialogs: Array<DialogInternal<any>> = observable([], { deep: false });
 

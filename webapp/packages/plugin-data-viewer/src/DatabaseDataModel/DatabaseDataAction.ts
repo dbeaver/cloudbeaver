@@ -8,31 +8,27 @@
 import { makeObservable, observable } from 'mobx';
 
 import type { IDatabaseDataAction, IDatabaseDataActionClass } from './IDatabaseDataAction.js';
-import type { IDatabaseDataResult } from './IDatabaseDataResult.js';
-import type { IDatabaseDataSource } from './IDatabaseDataSource.js';
-import { Disposable } from '@cloudbeaver/core-di';
+import { IDatabaseDataResult } from './IDatabaseDataResult.js';
+import { IDatabaseDataSource } from './IDatabaseDataSource.js';
+import { Disposable, inject } from '@cloudbeaver/core-di';
 
 export abstract class DatabaseDataAction<TOptions, TResult extends IDatabaseDataResult>
   extends Disposable
   implements IDatabaseDataAction<TOptions, TResult>
 {
+  readonly source = inject(IDatabaseDataSource) as unknown as IDatabaseDataSource<TOptions, TResult>;
+  result = inject(IDatabaseDataResult) as TResult;
   resultIndex: number;
 
-  readonly source: IDatabaseDataSource<TOptions, TResult>;
-
-  constructor(
-    source: IDatabaseDataSource<TOptions, TResult>,
-    public result: TResult,
-  ) {
+  constructor() {
     super();
-    this.source = source;
-    this.resultIndex = source.results.indexOf(result);
+    this.resultIndex = this.source.results.indexOf(this.result);
 
     this.updateResult = this.updateResult.bind(this);
     this.updateResults = this.updateResults.bind(this);
     this.afterResultUpdate = this.afterResultUpdate.bind(this);
 
-    source.onResultsUpdate.addHandler(this.updateResults).addPostHandler(this.afterResultUpdate);
+    this.source.onResultsUpdate.addHandler(this.updateResults).addPostHandler(this.afterResultUpdate);
 
     makeObservable(this, {
       result: observable.ref,

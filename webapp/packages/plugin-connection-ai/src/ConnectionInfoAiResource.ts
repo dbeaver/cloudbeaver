@@ -6,9 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { inject } from '@cloudbeaver/core-di';
 import { runInAction, toJS } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import {
   CachedMapResource,
   isResourceAlias,
@@ -28,12 +28,11 @@ import { GraphQLService, type AiDataSourceSettingsInput, type ConnectionInfoAiSe
 
 export type ConnectionInfoAiSettings = ConnectionInfoAiSettingsFragment;
 
-@injectable(() => [GraphQLService, ConnectionInfoResource])
 export class ConnectionInfoAiResource extends CachedMapResource<IConnectionInfoParams, ConnectionInfoAiSettings> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-  ) {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+
+  constructor() {
     super();
 
     this.sync(this.connectionInfoResource);

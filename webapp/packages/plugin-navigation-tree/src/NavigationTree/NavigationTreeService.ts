@@ -5,6 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { action, makeObservable } from 'mobx';
 
 import {
@@ -14,7 +15,6 @@ import {
   type IConnectionInfoParams,
   NavNodeExtensionsService,
 } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor, type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 import { EObjectFeature, NavNodeInfoResource, NavNodeManagerService, NavTreeResource, ROOT_NODE_PATH } from '@cloudbeaver/core-navigation-tree';
 import {
@@ -39,27 +39,19 @@ interface INavigationNodeShowData {
   path: string[];
 }
 
-@injectable(() => [
-  NavNodeManagerService,
-  ConnectionsManagerService,
-  ConnectionInfoResource,
-  NavNodeExtensionsService,
-  NavNodeInfoResource,
-  NavTreeResource,
-])
 export class NavigationTreeService extends View<string> {
+  private readonly navNodeManagerService = inject(NavNodeManagerService);
+  private readonly connectionsManagerService = inject(ConnectionsManagerService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly navNodeExtensionsService = inject(NavNodeExtensionsService);
+  private readonly navNodeInfoResource = inject(NavNodeInfoResource);
+  private readonly navTreeResource = inject(NavTreeResource);
+
   readonly treeState: MetadataMap<string, ITreeNodeState>;
   readonly nodeSelectionTask: ISyncExecutor<INavigationNodeSelectionData>;
   readonly showNodeExecutor: IExecutor<INavigationNodeShowData>;
 
-  constructor(
-    private readonly navNodeManagerService: NavNodeManagerService,
-    private readonly connectionsManagerService: ConnectionsManagerService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly navNodeExtensionsService: NavNodeExtensionsService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
-    private readonly navTreeResource: NavTreeResource,
-  ) {
+  constructor() {
     super();
 
     this.treeState = new MetadataMap<string, ITreeNodeState>(() => ({

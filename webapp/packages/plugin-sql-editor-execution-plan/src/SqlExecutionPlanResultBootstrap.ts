@@ -6,19 +6,18 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { SqlResultTabsService } from '@cloudbeaver/plugin-sql-editor';
 
 import { SqlExecutionPlanService } from './SqlExecutionPlanService.js';
 
 const SqlExecutionPlanPanel = importLazyComponent(() => import('./SqlExecutionPlanPanel.js').then(module => module.SqlExecutionPlanPanel));
 
-@injectable(() => [SqlResultTabsService, SqlExecutionPlanService])
 export class SqlExecutionPlanResultBootstrap extends Bootstrap {
-  constructor(
-    private readonly sqlResultTabsService: SqlResultTabsService,
-    private readonly sqlExecutionPlanService: SqlExecutionPlanService,
-  ) {
+  private readonly sqlResultTabsService = inject(SqlResultTabsService);
+  private readonly sqlExecutionPlanService = inject(SqlExecutionPlanService);
+
+  constructor() {
     super();
 
     this.sqlResultTabsService.onResultTabClose.addHandler(({ state, tabId }) => {

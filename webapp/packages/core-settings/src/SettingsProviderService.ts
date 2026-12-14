@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { schema } from '@cloudbeaver/core-utils';
 
 import { SettingsProvider } from './SettingsProvider.js';
@@ -15,7 +15,6 @@ import { SettingsResolverService } from './SettingsResolverService.js';
 import { UserSettingsResolverService } from './UserSettingsResolverService.js';
 import { SettingsResolverSource } from './SettingsResolverSource.js';
 
-@injectable(() => [SettingsResolverService, UserSettingsResolverService])
 export class SettingsProviderService {
   get schema(): schema.ZodObject {
     return this.mergedSchema;
@@ -25,7 +24,10 @@ export class SettingsProviderService {
   }
   private mergedSchema: schema.ZodObject;
   private resolver: SettingsResolverSource;
-  constructor(settingsResolverService: SettingsResolverService, userSettingsResolverService: UserSettingsResolverService) {
+  constructor() {
+    const settingsResolverService = inject(SettingsResolverService);
+    const userSettingsResolverService = inject(UserSettingsResolverService);
+
     this.mergedSchema = schema.object({});
     this.resolver = new SettingsResolverSource();
 

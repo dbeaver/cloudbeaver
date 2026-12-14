@@ -5,17 +5,18 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { computed, makeObservable } from 'mobx';
 import type { SubscribeState } from 'router5';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type IExecutionContextProvider, type IExecutor } from '@cloudbeaver/core-executor';
 
 import { RouterService, type RouterTransitionData } from '../RouterService.js';
 import type { IScreen, ScreenRoute } from './IScreen.js';
 
-@injectable(() => [RouterService])
 export class ScreenService {
+  readonly routerService = inject(RouterService);
+
   get screen(): IScreen<any> | undefined {
     return this.getScreenByRoute(this.routerService.route);
   }
@@ -25,7 +26,7 @@ export class ScreenService {
   private readonly screens: Map<string, IScreen<any>>;
   private readonly routeScreenMap: Map<string, string>;
 
-  constructor(readonly routerService: RouterService) {
+  constructor() {
     this.routeChange = new Executor();
     this.screens = new Map<string, IScreen<any>>();
     this.routeScreenMap = new Map<string, string>();

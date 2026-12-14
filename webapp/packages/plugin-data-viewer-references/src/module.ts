@@ -6,18 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { ModuleRegistry, Bootstrap, proxy, Dependency } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 
 import { DataViewerReferencesBootstrap } from './DataViewerReferencesBootstrap.js';
 import { DataViewerReferencesSettingsService } from './DataViewerReferencesSettingsService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-data-viewer-references',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, DataViewerReferencesBootstrap)
-      .addSingleton(Dependency, proxy(DataViewerReferencesSettingsService))
-      .addSingleton(DataViewerReferencesSettingsService);
-  },
-});
+export default Layer.module(DataViewerReferencesBootstrap, DataViewerReferencesSettingsService);

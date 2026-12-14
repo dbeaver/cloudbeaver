@@ -5,24 +5,21 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { ConnectionInfoResource, EConnectionFeature } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { DATA_CONTEXT_NAV_NODES, ENodeFeature, type NavNode, NavTreeResource, NavTreeSettingsService } from '@cloudbeaver/core-navigation-tree';
 import { ACTION_DELETE, ActionService, MenuService } from '@cloudbeaver/core-view';
 import { NodeDeletionService } from '@cloudbeaver/plugin-navigation-tree';
 
 import { MENU_OBJECT_VIEWER_FOOTER } from './MENU_OBJECT_VIEWER_FOOTER.js';
 
-@injectable(() => [NavTreeResource, NodeDeletionService, NavTreeSettingsService, MenuService, ActionService, ConnectionInfoResource])
 export class ObjectPropertyTableFooterService {
-  constructor(
-    private readonly navTreeResource: NavTreeResource,
-    private readonly nodeDeletionService: NodeDeletionService,
-    private readonly navTreeSettingsService: NavTreeSettingsService,
-    private readonly menuService: MenuService,
-    private readonly actionService: ActionService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-  ) {}
+  private readonly navTreeResource = inject(NavTreeResource);
+  private readonly nodeDeletionService = inject(NodeDeletionService);
+  private readonly navTreeSettingsService = inject(NavTreeSettingsService);
+  private readonly menuService = inject(MenuService);
+  private readonly actionService = inject(ActionService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
 
   registerFooterActions() {
     this.menuService.addCreator({

@@ -6,20 +6,17 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { inject } from '@cloudbeaver/core-di';
 import { ConnectionInfoResource, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
 import { type NavigatorViewSettings } from '@cloudbeaver/core-root';
 
 import { ConnectionViewResource } from './ConnectionViewResource.js';
 
-@injectable(() => [ConnectionInfoResource, NavNodeManagerService, ConnectionViewResource])
 export class ConnectionViewService {
-  constructor(
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly navNodeManagerService: NavNodeManagerService,
-    private readonly connectionViewResource: ConnectionViewResource,
-  ) {}
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly navNodeManagerService = inject(NavNodeManagerService);
+  private readonly connectionViewResource = inject(ConnectionViewResource);
 
   async changeConnectionView(connectionKey: IConnectionInfoParams, settings: NavigatorViewSettings): Promise<void> {
     const view = await this.connectionViewResource.changeConnectionView(connectionKey, settings);

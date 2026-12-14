@@ -1,101 +1,81 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { describe } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
-// import { coreAdministrationManifest } from '@cloudbeaver/core-administration';
-// import { coreAppManifest } from '@cloudbeaver/core-app';
-// import { coreAuthenticationManifest } from '@cloudbeaver/core-authentication';
-// import { mockAuthentication } from '@cloudbeaver/core-authentication/__custom_mocks__/mockAuthentication.js';
-// import { coreBrowserManifest } from '@cloudbeaver/core-browser';
-// import { coreClientActivityManifest } from '@cloudbeaver/core-client-activity';
-// import { coreConnectionsManifest } from '@cloudbeaver/core-connections';
-// import { coreDialogsManifest } from '@cloudbeaver/core-dialogs';
-// import { coreEventsManifest } from '@cloudbeaver/core-events';
-// import { coreLocalizationManifest } from '@cloudbeaver/core-localization';
-// import { coreNavigationTree } from '@cloudbeaver/core-navigation-tree';
-// import { coreProjectsManifest } from '@cloudbeaver/core-projects';
-// import { coreRootManifest } from '@cloudbeaver/core-root';
-// import { createGQLEndpoint } from '@cloudbeaver/core-root/__custom_mocks__/createGQLEndpoint.js';
-// import '@cloudbeaver/core-root/__custom_mocks__/expectWebsocketClosedMessage.js';
-// import { mockAppInit } from '@cloudbeaver/core-root/__custom_mocks__/mockAppInit.js';
-// import { mockGraphQL } from '@cloudbeaver/core-root/__custom_mocks__/mockGraphQL.js';
-// import { coreRoutingManifest } from '@cloudbeaver/core-routing';
-// import { coreSDKManifest } from '@cloudbeaver/core-sdk';
-// import { coreSettingsManifest } from '@cloudbeaver/core-settings';
-// import { coreStorageManifest } from '@cloudbeaver/core-storage';
-// import { coreUIManifest } from '@cloudbeaver/core-ui';
-// import { coreViewManifest } from '@cloudbeaver/core-view';
-// import { navigationTabsPlugin } from '@cloudbeaver/plugin-navigation-tabs';
-// import { createApp, getService } from '@cloudbeaver/tests-runner';
+import { createContainer, Layer } from '@cloudbeaver/core-di';
+import { NotificationService } from '@cloudbeaver/core-events';
 
-// import { navigationTreePlugin } from '../../manifest.js';
-// import { NavNodeViewService } from './NavNodeViewService.js';
+import { NavNodeViewService } from './NavNodeViewService.js';
 
-// const endpoint = createGQLEndpoint();
-// mockGraphQL(...mockAppInit(endpoint), ...mockAuthentication(endpoint));
-// const app = createApp(
-//   navigationTreePlugin,
-//   coreLocalizationManifest,
-//   coreEventsManifest,
-//   coreRootManifest,
-//   coreSDKManifest,
-//   coreBrowserManifest,
-//   coreSettingsManifest,
-//   coreViewManifest,
-//   coreAuthenticationManifest,
-//   coreProjectsManifest,
-//   coreUIManifest,
-//   coreStorageManifest,
-//   coreRoutingManifest,
-//   coreAdministrationManifest,
-//   coreConnectionsManifest,
-//   coreDialogsManifest,
-//   navigationTabsPlugin,
-//   coreNavigationTree,
-//   coreAppManifest,
-//   coreClientActivityManifest,
-// );
+function setup() {
+  const notificationService = { logError: vi.fn() };
+  const container = createContainer(Layer.wire(Layer.classes(NavNodeViewService), Layer.mock(NotificationService, notificationService)));
 
-// describe('filterDuplicates', () => {
-//   test('Filter duplicates', async () => {
-//     const navNodeViewService = getService(app, NavNodeViewService);
+  return { service: container.get(NavNodeViewService), notificationService };
+}
 
-//     const { nodes, duplicates } = navNodeViewService.filterDuplicates(['0', '1', '2', '3', '0', '3']);
+describe('NavNodeViewService', () => {
+  describe('filterDuplicates', () => {
+    test('removes every copy of a duplicated node', () => {
+      const { service } = setup();
 
-//     expect(nodes).toEqual(['1', '2']);
-//     expect(duplicates).toEqual(['0', '3']);
-//   });
+      const { nodes, duplicates } = service.filterDuplicates(['0', '1', '2', '3', '0', '3']);
 
-//   test('No duplicates', async () => {
-//     const navNodeViewService = getService(app, NavNodeViewService);
-//     const { nodes, duplicates } = navNodeViewService.filterDuplicates(['1', '2', '0']);
+      expect([...nodes]).toEqual(['1', '2']);
+      expect([...duplicates]).toEqual(['0', '3']);
+    });
 
-//     expect(nodes).toEqual(['1', '2', '0']);
-//     expect(duplicates).toEqual([]);
-//   });
+    test('keeps a list without duplicates as is', () => {
+      const { service } = setup();
 
-//   test('Empty list', async () => {
-//     const navNodeViewService = getService(app, NavNodeViewService);
+      const { nodes, duplicates } = service.filterDuplicates(['1', '2', '0']);
 
-//     const { nodes, duplicates } = navNodeViewService.filterDuplicates([]);
+      expect([...nodes]).toEqual(['1', '2', '0']);
+      expect(duplicates.size).toBe(0);
+    });
 
-//     expect(nodes).toEqual([]);
-//     expect(duplicates).toEqual([]);
-//   });
+    test('returns empty sets for an empty list', () => {
+      const { service } = setup();
 
-//   test('Only duplicates', async () => {
-//     const navNodeViewService = getService(app, NavNodeViewService);
+      const { nodes, duplicates } = service.filterDuplicates([]);
 
-//     const { nodes, duplicates } = navNodeViewService.filterDuplicates(['0', '1', '0', '1', '2', '3', '2', '3']);
+      expect(nodes.size).toBe(0);
+      expect(duplicates.size).toBe(0);
+    });
+  });
 
-//     expect(nodes).toEqual([]);
-//     expect(duplicates).toEqual(['0', '1', '2', '3']);
-//   });
-// });
+  describe('getFolders', () => {
+    test('hides duplicates and reports them once per node', () => {
+      const { service, notificationService } = setup();
 
-describe.skip('NavNodeViewService', () => {});
+      expect(service.getFolders('root', ['a', 'b', 'a'])).toEqual(['b']);
+      expect(service.getFolders('root', ['a', 'b', 'a'])).toEqual(['b']);
+
+      expect(notificationService.logError).toHaveBeenCalledTimes(1);
+      expect(notificationService.logError).toHaveBeenCalledWith(expect.objectContaining({ title: 'Node key duplication', details: 'a' }));
+    });
+
+    test('reports again after the notification is closed', () => {
+      const { service, notificationService } = setup();
+
+      service.getFolders('root', ['a', 'a']);
+      notificationService.logError.mock.calls[0]![0].onClose();
+      service.getFolders('root', ['a', 'a']);
+
+      expect(notificationService.logError).toHaveBeenCalledTimes(2);
+    });
+
+    test('applies custom transforms after duplicates are removed', () => {
+      const { service } = setup();
+
+      service.addTransform({ order: 1, transformer: (_, children) => children?.map(child => child.toUpperCase()) });
+
+      expect(service.getFolders('root', ['a', 'b', 'b'])).toEqual(['A']);
+    });
+  });
+});

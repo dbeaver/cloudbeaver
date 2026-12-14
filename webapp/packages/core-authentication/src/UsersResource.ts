@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import {
   CachedMapAllKey,
   CachedMapResource,
@@ -62,18 +62,17 @@ interface UserCreateOptions {
   enabled?: boolean;
 }
 
-@injectable(() => [GraphQLService, ServerConfigResource, AuthProviderService, AuthInfoService, SessionPermissionsResource])
 export class UsersResource extends CachedMapResource<string, AdminUser, UserResourceIncludes> {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly serverConfigResource = inject(ServerConfigResource);
+  private readonly authProviderService = inject(AuthProviderService);
+  private readonly authInfoService = inject(AuthInfoService);
+
   readonly onUserCreate: Executor<AdminUser>;
 
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly serverConfigResource: ServerConfigResource,
-    private readonly authProviderService: AuthProviderService,
-    private readonly authInfoService: AuthInfoService,
-    sessionPermissionsResource: SessionPermissionsResource,
-  ) {
+  constructor() {
     super();
+    const sessionPermissionsResource = inject(SessionPermissionsResource);
 
     this.onUserCreate = new Executor();
 

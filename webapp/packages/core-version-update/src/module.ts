@@ -6,13 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { ModuleRegistry } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { VersionUpdateService } from './VersionUpdateService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/core-version-update',
-
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(VersionUpdateService);
-  },
-});
+export default Layer.module(VersionUpdateService);

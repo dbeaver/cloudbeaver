@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { MenuCustomItem, MenuService } from '@cloudbeaver/core-view';
 
 import { DATA_CONTEXT_DV_DDM } from '../../../../DatabaseDataModel/DataContext/DATA_CONTEXT_DV_DDM.js';
@@ -15,11 +15,8 @@ import { DATA_VIEWER_DATA_MODEL_ACTIONS_MENU } from '../DATA_VIEWER_DATA_MODEL_A
 
 const FetchSizeAction = importLazyComponent(() => import('./FetchSizeAction.js').then(module => module.FetchSizeAction));
 
-@injectable(() => [MenuService])
 export class TableFetchSizeActionBootstrap extends Bootstrap {
-  constructor(private readonly menuService: MenuService) {
-    super();
-  }
+  private readonly menuService = inject(MenuService);
 
   override register() {
     this.registerGeneralActions();

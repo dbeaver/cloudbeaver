@@ -5,21 +5,20 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 
+import { inject } from '@cloudbeaver/core-di';
 import type { IUserDataStorage } from './IUserDataStorage.js';
 import { LocalUserDataStorage } from './LocalUserDataStorage.js';
 import type { UserDataStore } from './UserDataStore.js';
 import { UserInfoResource } from './UserInfoResource.js';
 
-@injectable(() => [UserInfoResource, LocalUserDataStorage])
 export class UserDataService {
+  private readonly userInfoResource = inject(UserInfoResource);
+  private readonly localUserDataStorage = inject(LocalUserDataStorage);
+
   private readonly stores: Map<IUserDataStorage, UserDataStore>;
 
-  constructor(
-    private readonly userInfoResource: UserInfoResource,
-    private readonly localUserDataStorage: LocalUserDataStorage,
-  ) {
+  constructor() {
     this.stores = new Map();
     this.registerStorage(this.localUserDataStorage);
   }

@@ -23,9 +23,9 @@ export function getConnectionAiScopePart(formState: IFormState<IConnectionFormSt
     return new ConnectionAiScopePart(
       formState,
       getConnectionFormOptionsPart(formState),
-      provider.getService(ConnectionInfoAiResource),
-      provider.getService(ConnectionInfoAiScopeResource),
-      provider.getService(ConnectionInfoResource),
+      provider.getUnsafe(ConnectionInfoAiResource),
+      provider.getUnsafe(ConnectionInfoAiScopeResource),
+      provider.getUnsafe(ConnectionInfoResource),
     );
   });
 }

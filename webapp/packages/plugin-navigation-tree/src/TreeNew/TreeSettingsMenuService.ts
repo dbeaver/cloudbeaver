@@ -5,8 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { injectable } from '@cloudbeaver/core-di';
 import { ActionService, type IAction, MenuService } from '@cloudbeaver/core-view';
 
 import { DATA_CONTEXT_TREE_SETTINGS } from './DATA_CONTEXT_TREE.js';
@@ -19,12 +19,9 @@ import { TREE_SETTINGS_FILTER_ENABLED } from './useTreeFilter.js';
 export const TREE_SETTINGS_SHOW_DESCRIPTIONS = 'tree.showDescriptions';
 export const TREE_SETTINGS_SAVE_STATE = 'tree.saveState';
 
-@injectable(() => [ActionService, MenuService])
 export class TreeSettingsMenuService {
-  constructor(
-    private readonly actionService: ActionService,
-    private readonly menuService: MenuService,
-  ) { }
+  private readonly actionService = inject(ActionService);
+  private readonly menuService = inject(MenuService);
 
   register(): void {
     this.actionService.addHandler({

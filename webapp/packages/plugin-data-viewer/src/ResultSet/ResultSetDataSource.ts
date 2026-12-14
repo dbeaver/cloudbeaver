@@ -8,7 +8,7 @@
 import { autorun, type IReactionDisposer, makeObservable, observable } from 'mobx';
 
 import type { IConnectionExecutionContext, IConnectionExecutionContextInfo } from '@cloudbeaver/core-connections';
-import type { IServiceProvider } from '@cloudbeaver/core-di';
+import type { Container } from '@cloudbeaver/core-di';
 import type { ITask } from '@cloudbeaver/core-executor';
 import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
 import type { GraphQLService, SqlRowIdentifier, SqlRowIdentifierState } from '@cloudbeaver/core-sdk';
@@ -56,7 +56,7 @@ export abstract class ResultSetDataSource<TOptions extends IDatabaseDataOptions 
   private readonly persistConstraintsDisposer: IReactionDisposer;
 
   constructor(
-    override readonly serviceProvider: IServiceProvider,
+    override readonly serviceProvider: Container<any>,
     protected graphQLService: GraphQLService,
     protected asyncTaskInfoService: AsyncTaskInfoService,
   ) {

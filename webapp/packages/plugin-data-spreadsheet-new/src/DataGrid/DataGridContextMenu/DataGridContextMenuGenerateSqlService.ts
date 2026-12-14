@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { SqlResultSetGeneratorId, type SqlQueryGeneratorOptions, type SqlResultRow } from '@cloudbeaver/core-sdk';
@@ -43,25 +43,14 @@ import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
 import { getDefaultQueryGeneratorOptions, SqlGenerationService, SqlGeneratorsResource, DDL_GENERATOR_ID } from '@cloudbeaver/plugin-sql-generator';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 
-@injectable(() => [
-  ActionService,
-  MenuService,
-  SqlGenerationService,
-  NotificationService,
-  SqlGeneratorsResource,
-  LocalizationService,
-  NavNodeInfoResource,
-])
 export class DataGridContextMenuGenerateSqlService {
-  constructor(
-    private readonly actionService: ActionService,
-    private readonly menuService: MenuService,
-    private readonly sqlGenerationService: SqlGenerationService,
-    private readonly notificationService: NotificationService,
-    private readonly sqlGeneratorsResource: SqlGeneratorsResource,
-    private readonly localizationService: LocalizationService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
-  ) {}
+  private readonly actionService = inject(ActionService);
+  private readonly menuService = inject(MenuService);
+  private readonly sqlGenerationService = inject(SqlGenerationService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly sqlGeneratorsResource = inject(SqlGeneratorsResource);
+  private readonly localizationService = inject(LocalizationService);
+  private readonly navNodeInfoResource = inject(NavNodeInfoResource);
 
   register(): void {
     this.menuService.addCreator({

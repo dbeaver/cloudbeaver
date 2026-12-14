@@ -6,9 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { inject } from '@cloudbeaver/core-di';
 import type { ComponentType } from 'react';
 
-import { injectable } from '@cloudbeaver/core-di';
 import type { TranslateFn } from '@cloudbeaver/core-localization';
 import type { AiFunction, AiFunctionCall } from '@cloudbeaver/core-sdk';
 import { schema } from '@cloudbeaver/core-utils';
@@ -57,11 +57,10 @@ interface IAIChatFunctionInteractionHandler {
 
 type AIFunctionHandler = IAIChatFunctionActionHandler | IAIChatFunctionInteractionHandler;
 
-@injectable(() => [AIFunctionsResource])
 export class AIChatFunctionRegistryService {
-  private readonly handlers = new Map<string, AIFunctionHandler>();
+  private readonly aiFunctionsResource = inject(AIFunctionsResource);
 
-  constructor(private readonly aiFunctionsResource: AIFunctionsResource) {}
+  private readonly handlers = new Map<string, AIFunctionHandler>();
 
   registerAction<T>(definition: IAIChatFunctionAction<T>): void {
     this.addHandler(

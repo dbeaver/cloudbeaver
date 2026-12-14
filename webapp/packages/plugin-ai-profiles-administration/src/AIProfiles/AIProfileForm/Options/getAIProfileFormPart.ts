@@ -18,9 +18,9 @@ const DATA_CONTEXT_AI_PROFILE_FORM_PART = createDataContext<AIProfileFormPart>('
 export function getAIProfileFormPart(formState: IFormState<IAIProfileFormState>): AIProfileFormPart {
   return formState.getPart(DATA_CONTEXT_AI_PROFILE_FORM_PART, context => {
     const di = context.get(DATA_CONTEXT_DI_PROVIDER)!;
-    const aiProfilesResource = di.getService(AIProfilesResource);
-    const aiProfileCredentialsService = di.getService(AIProfileCredentialsService);
-    const aiEnginePropertiesResource = di.getService(AIEnginePropertiesResource);
+    const aiProfilesResource = di.getUnsafe(AIProfilesResource);
+    const aiProfileCredentialsService = di.getUnsafe(AIProfileCredentialsService);
+    const aiEnginePropertiesResource = di.getUnsafe(AIEnginePropertiesResource);
 
     return new AIProfileFormPart(
       formState,

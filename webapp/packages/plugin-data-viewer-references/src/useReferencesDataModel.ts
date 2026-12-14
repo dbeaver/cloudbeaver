@@ -12,7 +12,7 @@ import { useEffect } from 'react';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 import { useObjectRef, useResource } from '@cloudbeaver/core-blocks';
 import { ConnectionExecutionContextService, ConnectionInfoResource, createConnectionParam } from '@cloudbeaver/core-connections';
-import { IServiceProvider, useService } from '@cloudbeaver/core-di';
+import { useService, useContainer } from '@cloudbeaver/core-di';
 import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
 import { GraphQLService, type SqlDataFilterConstraint, type SqlReferenceColumnMapping } from '@cloudbeaver/core-sdk';
 import { isObjectsEqual } from '@cloudbeaver/core-utils';
@@ -45,7 +45,7 @@ export function useReferencesDataModel(
   state: IDataViewerReferencesPresentationState,
 ): IReferencesDataModel {
   const tableViewerStorageService = useService(TableViewerStorageService);
-  const serviceProvider = useService(IServiceProvider);
+  const serviceProvider = useContainer();
   const graphQLService = useService(GraphQLService);
   const asyncTaskInfoService = useService(AsyncTaskInfoService);
   const dataViewerSettingsService = useService(DataViewerSettingsService);

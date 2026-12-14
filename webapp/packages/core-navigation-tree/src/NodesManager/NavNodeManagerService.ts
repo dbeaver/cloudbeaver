@@ -8,7 +8,7 @@
 import { action } from 'mobx';
 
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import {
   Executor,
   type IExecutionContextProvider,
@@ -106,20 +106,20 @@ export interface INavNodeCache {
   canMove: boolean;
 }
 
-@injectable(() => [NavTreeResource, NavNodeInfoResource, ProjectsNavNodeService, NavigationService])
 export class NavNodeManagerService extends Bootstrap {
+  readonly navTreeResource = inject(NavTreeResource);
+  readonly navNodeInfoResource = inject(NavNodeInfoResource);
+  private readonly projectsNavNodeService = inject(ProjectsNavNodeService);
+
   readonly onCanOpen: ISyncExecutor<INodeNavigationData>;
   readonly navigator: IExecutor<INodeNavigationData>;
   readonly onMove: IExecutor<INodeMoveData>;
   private readonly syncNodeInfoCache: MetadataMap<string, INavNodeCache>;
 
-  constructor(
-    readonly navTreeResource: NavTreeResource,
-    readonly navNodeInfoResource: NavNodeInfoResource,
-    private readonly projectsNavNodeService: ProjectsNavNodeService,
-    navigationService: NavigationService,
-  ) {
+  constructor() {
     super();
+    const navigationService = inject(NavigationService);
+
     this.syncNodeInfoCache = new MetadataMap(() => ({ canOpen: false, canMove: false }));
     this.onMove = new Executor<INodeMoveData>(null, (current, next) => current.type === next.type && current.targetNode === next.targetNode);
     this.onCanOpen = new SyncExecutor<INodeNavigationData>({

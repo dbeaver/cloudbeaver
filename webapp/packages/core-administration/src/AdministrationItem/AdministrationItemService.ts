@@ -7,7 +7,6 @@
  */
 import { makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor, type IExecutorHandler } from '@cloudbeaver/core-executor';
 import type { RouterState } from '@cloudbeaver/core-routing';
 
@@ -28,7 +27,6 @@ interface IActivationData {
   outsideAdminPage: boolean;
 }
 
-@injectable()
 export class AdministrationItemService {
   items: IAdministrationItem[] = [];
 

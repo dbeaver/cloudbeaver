@@ -5,11 +5,11 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { action, computed, makeObservable, observable, runInAction } from 'mobx';
 
 import { AdministrationScreenService } from '@cloudbeaver/core-administration';
 import { AppAuthService, UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 import { ProjectsService } from '@cloudbeaver/core-projects';
@@ -37,8 +37,14 @@ const MULTI_PROJECTS = '@://multi_projects//';
 
 const NAVIGATION_TABS_BASE_KEY = 'navigation_tabs';
 
-@injectable(() => [NotificationService, StorageService, UserInfoResource, ProjectsService, AdministrationScreenService, AppAuthService])
 export class NavigationTabsService extends View<ITab> {
+  private readonly notificationService = inject(NotificationService);
+  private readonly storageService = inject(StorageService);
+  private readonly userInfoResource = inject(UserInfoResource);
+  private readonly projectsService = inject(ProjectsService);
+  private readonly administrationScreenService = inject(AdministrationScreenService);
+  private readonly appAuthService = inject(AppAuthService);
+
   get currentTab(): ITab | undefined {
     if (this.currentTabId) {
       return this.getTab(this.currentTabId);
@@ -113,14 +119,7 @@ export class NavigationTabsService extends View<ITab> {
   private readonly tempHistoryState: TempMap<string, INavigatorHistory>;
   private readonly metadata: MetadataMap<string, ITabMetadata>;
 
-  constructor(
-    private readonly notificationService: NotificationService,
-    private readonly storageService: StorageService,
-    private readonly userInfoResource: UserInfoResource,
-    private readonly projectsService: ProjectsService,
-    private readonly administrationScreenService: AdministrationScreenService,
-    private readonly appAuthService: AppAuthService,
-  ) {
+  constructor() {
     super();
 
     this.handlers = new Map<string, TabHandler>();

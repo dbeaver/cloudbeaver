@@ -21,9 +21,9 @@ export function getConnectionViewPart(formState: IFormState<IConnectionFormState
   return formState.getPart(DATA_CONTEXT_CONNECTION_FORM_VIEW_PART, context => {
     const di = context.get(DATA_CONTEXT_DI_PROVIDER)!;
     const optionsPart = getConnectionFormOptionsPart(formState);
-    const connectionViewService = di.getService(ConnectionViewService);
-    const connectionViewResource = di.getService(ConnectionViewResource);
-    const defaultNavigatorSettingsResource = di.getService(DefaultNavigatorSettingsResource);
+    const connectionViewService = di.getUnsafe(ConnectionViewService);
+    const connectionViewResource = di.getUnsafe(ConnectionViewResource);
+    const defaultNavigatorSettingsResource = di.getUnsafe(DefaultNavigatorSettingsResource);
 
     return new ConnectionViewPart(formState, optionsPart, connectionViewService, connectionViewResource, defaultNavigatorSettingsResource);
   });

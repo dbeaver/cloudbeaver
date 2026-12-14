@@ -5,8 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { ConnectionInfoResource, createConnectionParam, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { Executor, type IExecutionContextProvider, type IExecutor } from '@cloudbeaver/core-executor';
 import { NavigationService } from '@cloudbeaver/core-ui';
@@ -58,29 +58,20 @@ export interface ISQLEditorAction extends ISQLEditorActionContext {
   resultId: string;
 }
 
-@injectable(() => [
-  NavigationTabsService,
-  NotificationService,
-  SqlEditorTabService,
-  SqlResultTabsService,
-  ConnectionInfoResource,
-  NavigationService,
-  SqlDataSourceService,
-  SqlQueryService,
-])
 export class SqlEditorNavigatorService {
+  private readonly navigationTabsService = inject(NavigationTabsService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly sqlEditorTabService = inject(SqlEditorTabService);
+  private readonly sqlResultTabsService = inject(SqlResultTabsService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly sqlDataSourceService = inject(SqlDataSourceService);
+  private readonly sqlQueryService = inject(SqlQueryService);
+
   private readonly navigator: IExecutor<ISQLCreateAction | ISQLEditorAction>;
 
-  constructor(
-    private readonly navigationTabsService: NavigationTabsService,
-    private readonly notificationService: NotificationService,
-    private readonly sqlEditorTabService: SqlEditorTabService,
-    private readonly sqlResultTabsService: SqlResultTabsService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    navigationService: NavigationService,
-    private readonly sqlDataSourceService: SqlDataSourceService,
-    private readonly sqlQueryService: SqlQueryService,
-  ) {
+  constructor() {
+    const navigationService = inject(NavigationService);
+
     this.navigator = new Executor<ISQLCreateAction | ISQLEditorAction>(null, (active, current) => active.type === current.type)
       .before(navigationService.navigationTask)
       .addHandler(this.navigateHandler.bind(this));

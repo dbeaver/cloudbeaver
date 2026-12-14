@@ -7,22 +7,17 @@
  */
 
 import { DATA_CONTEXT_CONNECTION } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { ActionService, MenuService } from '@cloudbeaver/core-view';
 import { DATA_CONTEXT_NAV_NODE, EObjectFeature } from '@cloudbeaver/core-navigation-tree';
 
 import { ACTION_CONNECTION_PREFERENCES } from './actions/ACTION_CONNECTION_PREFERENCES.js';
 import { ConnectionPreferencesPanelService } from './ConnectionPreferencesPanelService.js';
 
-@injectable(() => [ActionService, MenuService, ConnectionPreferencesPanelService])
 export class ConnectionPreferencesBootstrap extends Bootstrap {
-  constructor(
-    private readonly actionService: ActionService,
-    private readonly menuService: MenuService,
-    private readonly connectionPreferencesPanelService: ConnectionPreferencesPanelService,
-  ) {
-    super();
-  }
+  private readonly actionService = inject(ActionService);
+  private readonly menuService = inject(MenuService);
+  private readonly connectionPreferencesPanelService = inject(ConnectionPreferencesPanelService);
 
   override register(): void {
     this.menuService.addCreator({

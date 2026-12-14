@@ -5,11 +5,11 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { computed, makeObservable } from 'mobx';
 
 import { ProcessSnackbar } from '@cloudbeaver/core-blocks';
 import type { IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { AsyncTaskInfoService, EAdminPermission, SessionPermissionsResource } from '@cloudbeaver/core-root';
 import { type DataTransferImportSettings, GraphQLService } from '@cloudbeaver/core-sdk';
@@ -17,8 +17,13 @@ import { getProgressPercent } from '@cloudbeaver/core-utils';
 
 import { DataImportSettingsService } from './DataImportSettingsService.js';
 
-@injectable(() => [DataImportSettingsService, NotificationService, GraphQLService, AsyncTaskInfoService, SessionPermissionsResource])
 export class DataImportService {
+  private readonly dataImportSettingsService = inject(DataImportSettingsService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly asyncTaskInfoService = inject(AsyncTaskInfoService);
+  private readonly sessionPermissionsResource = inject(SessionPermissionsResource);
+
   get disabled(): boolean {
     if (this.sessionPermissionsResource.has(EAdminPermission.admin)) {
       return false;
@@ -27,13 +32,7 @@ export class DataImportService {
     return this.dataImportSettingsService.disabled;
   }
 
-  constructor(
-    private readonly dataImportSettingsService: DataImportSettingsService,
-    private readonly notificationService: NotificationService,
-    private readonly graphQLService: GraphQLService,
-    private readonly asyncTaskInfoService: AsyncTaskInfoService,
-    private readonly sessionPermissionsResource: SessionPermissionsResource,
-  ) {
+  constructor() {
     makeObservable(this, {
       disabled: computed,
     });
