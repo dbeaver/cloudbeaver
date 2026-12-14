@@ -228,9 +228,8 @@ export const CellRenderer = observer<Props>(function CellRenderer({ rowIdx, colI
         'data-column-index': colIdx,
         onKeyDown: state.keyDown,
         onMouseDown: event => {
-          if (event.button === 0) {
-            selectionContext.setSelectionAnchor(cellContext.cell, event.ctrlKey || event.metaKey || event.shiftKey);
-          }
+          const multiple = event.button === 0 && (event.ctrlKey || event.metaKey) && !event.shiftKey;
+          selectionContext.setSelectionAnchor(multiple ? cellContext.cell : undefined);
         },
         onMouseUp: state.mouseUp,
         onContextMenu: state.openContextMenu,

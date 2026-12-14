@@ -14,7 +14,7 @@ import type { IDraggingPosition } from '../useGridDragging.js';
 export interface IDataGridSelectionContext {
   selectedCells: Map<string, IGridDataKey[]>;
   clearSelection: VoidFunction;
-  setSelectionAnchor: (cell: IGridDataKey | undefined, extend: boolean) => void;
+  setSelectionAnchor: (target: IGridDataKey | undefined) => void;
   select: (cell: IDraggingPosition, multiple: boolean, range: boolean, temporary: boolean) => void;
   selectColumn: (colIdx: number, multiple: boolean) => void;
   selectTable: () => void;
