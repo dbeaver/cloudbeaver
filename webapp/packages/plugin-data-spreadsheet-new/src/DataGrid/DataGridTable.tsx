@@ -244,17 +244,7 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
 
   const gridSelectedCellCopy = useGridSelectedCellsCopy(tableData, selectionAction, gridSelectionContext);
   const gridSelectedCellPaste = useGridSelectedCellsPaste(tableData, selectionAction as unknown as ResultSetSelectAction);
-  const { onMouseDownHandler, onMouseMoveHandler } = useGridDragging({
-    onDragStart: startPosition => {
-      handlers.selectCell(startPosition);
-    },
-    onDragOver: (startPosition, currentPosition, event) => {
-      gridSelectionContext.selectRange(startPosition, currentPosition, event.ctrlKey || event.metaKey, true);
-    },
-    onDragEnd: (startPosition, currentPosition, event) => {
-      gridSelectionContext.selectRange(startPosition, currentPosition, event.ctrlKey || event.metaKey, false);
-    },
-  });
+  const selectionHandlers = useGridDragging(gridSelectionContext, handlers.selectCell);
 
   useCaptureViewContext((context, id) => {
     context.set(DATA_CONTEXT_DV_PRESENTATION, { type: DataViewerPresentationType.Data }, id);
@@ -413,11 +403,10 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
     );
   }
 
-  const cell = useCreateGridReactiveValue(
-    getCell,
-    (onValueChange, rowIdx, colIdx) => reaction(() => getCell(rowIdx, colIdx), onValueChange),
-    [tableData, formatting],
-  );
+  const cell = useCreateGridReactiveValue(getCell, (onValueChange, rowIdx, colIdx) => reaction(() => getCell(rowIdx, colIdx), onValueChange), [
+    tableData,
+    formatting,
+  ]);
 
   function getCellText(rowIdx: number, colIdx: number) {
     const row = tableData.rows[rowIdx];
@@ -672,8 +661,7 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
                   tabIndex={-1}
                   {...rest}
                   className={clsx('data-grid__container', 'theme-typography--caption', className)}
-                  onMouseDown={onMouseDownHandler}
-                  onMouseMove={onMouseMoveHandler}
+                  {...selectionHandlers}
                 >
                   <DataGrid
                     ref={dataGridRef}

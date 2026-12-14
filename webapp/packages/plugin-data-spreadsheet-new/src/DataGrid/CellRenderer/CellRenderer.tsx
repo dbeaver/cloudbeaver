@@ -135,38 +135,6 @@ export const CellRenderer = observer<Props>(function CellRenderer({ rowIdx, colI
 
   const state = useObjectRef(
     () => ({
-      mouseUp(event: React.MouseEvent<HTMLDivElement>) {
-        if (
-          // !this.dataGridContext.isGridInFocus()
-          EventContext.has(event, EventStopPropagationFlag) ||
-          // Preventing selection being reset on right-click
-          event.button === 2
-        ) {
-          return;
-        }
-
-        const isCurrentCellSelected = this.selectionContext.isSelected(this.rowIdx, this.colIdx);
-        const isModifyingSelection = event.ctrlKey || event.metaKey || event.shiftKey;
-        const hasSelection = this.selectionContext.selectedCells.size > 0;
-
-        if (!isCurrentCellSelected || isModifyingSelection) {
-          this.selectionContext.select(
-            {
-              colIdx: this.colIdx,
-              rowIdx: this.rowIdx,
-            },
-            event.ctrlKey || event.metaKey,
-            event.shiftKey,
-            false,
-          );
-
-          return;
-        }
-
-        if (hasSelection) {
-          this.selectionContext.clearSelection();
-        }
-      },
       keyDown(event: React.KeyboardEvent<HTMLDivElement>) {
         if (isBindingPressed(event, KEY_BINDING_OPEN_CELL_CONTEXT_MENU) && this.cellContext.cell) {
           event.preventDefault();
@@ -186,15 +154,7 @@ export const CellRenderer = observer<Props>(function CellRenderer({ rowIdx, colI
         const isCurrentCellSelected = this.selectionContext.isSelected(this.rowIdx, this.colIdx);
 
         if (!isCurrentCellSelected) {
-          this.selectionContext.select(
-            {
-              colIdx: this.colIdx,
-              rowIdx: this.rowIdx,
-            },
-            false,
-            false,
-            false,
-          );
+          this.selectionContext.select(this.cellContext.position);
         }
 
         this.tableMenuContext.openMenu(this.cellContext.cell, event);
@@ -204,11 +164,10 @@ export const CellRenderer = observer<Props>(function CellRenderer({ rowIdx, colI
       colIdx,
       rowIdx,
       selectionContext,
-      dataGridContext,
       cellContext,
       tableMenuContext,
     },
-    ['keyDown', 'mouseUp', 'openContextMenu'],
+    ['keyDown', 'openContextMenu'],
   );
 
   const formatting = getComputed(
@@ -227,7 +186,6 @@ export const CellRenderer = observer<Props>(function CellRenderer({ rowIdx, colI
         'data-row-index': rowIdx,
         'data-column-index': colIdx,
         onKeyDown: state.keyDown,
-        onMouseUp: state.mouseUp,
         onContextMenu: state.openContextMenu,
       })}
     </CellContext.Provider>

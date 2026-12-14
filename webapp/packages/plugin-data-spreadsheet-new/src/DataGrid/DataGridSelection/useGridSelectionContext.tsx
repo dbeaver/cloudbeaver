@@ -6,19 +6,18 @@
  * you may not use this file except in compliance with the License.
  */
 import { action, observable } from 'mobx';
-import { useState } from 'react';
 
-import { useObjectRef } from '@cloudbeaver/core-blocks';
+import { useObjectRef, useObservableRef } from '@cloudbeaver/core-blocks';
+import type { ICellPosition } from '@cloudbeaver/plugin-data-grid';
 import { type IGridColumnKey, type IGridDataKey, type IGridRowKey, GridDataKeysUtils, GridSelectAction } from '@cloudbeaver/plugin-data-viewer';
 
 import { isColumnInfo, type IColumnInfo, type ITableData } from '../TableDataContext.js';
-import type { IDraggingPosition } from '../useGridDragging.js';
-import type { IDataGridSelectionContext } from './DataGridSelectionContext.js';
+import type { IDataGridSelectionContext, ISelectionGesture } from './DataGridSelectionContext.js';
 
 interface IGridSelectionState {
-  range: boolean;
   temporarySelection: Map<string, IGridDataKey[]>;
-  lastSelectedCell: IDraggingPosition | null;
+  lastSelectedCell: ICellPosition | null;
+  startRangeAt(cell: ICellPosition): void;
 }
 
 export function useGridSelectionContext(
@@ -28,12 +27,16 @@ export function useGridSelectionContext(
 ): IDataGridSelectionContext {
   const props = useObjectRef({ tableData, selectionAction, getHeaderOrder });
 
-  const [state] = useState<IGridSelectionState>(() =>
-    observable({
-      range: false,
+  const state = useObservableRef<IGridSelectionState>(
+    () => ({
       temporarySelection: new Map<string, IGridDataKey[]>(),
       lastSelectedCell: null,
+      startRangeAt(cell) {
+        this.lastSelectedCell = cell;
+      },
     }),
+    { temporarySelection: observable, lastSelectedCell: observable.ref, startRangeAt: action.bound },
+    false,
   );
 
   const selectRows = action(function selectRows(
@@ -120,8 +123,7 @@ export function useGridSelectionContext(
     }
   });
 
-  function selectRange(startPosition: IDraggingPosition, lastPosition: IDraggingPosition, multiple: boolean, temporary = false) {
-    state.range = temporary;
+  function selectRange(startPosition: ICellPosition, lastPosition: ICellPosition, multiple: boolean, temporary = false) {
     const startColumn = props.tableData.getColumn(startPosition.colIdx);
     const lastColumn = props.tableData.getColumn(lastPosition.colIdx);
 
@@ -207,40 +209,34 @@ export function useGridSelectionContext(
     return props.selectionAction.isElementSelected({ row, column });
   }
 
-  function selectCell(key: IGridDataKey, multiple: boolean) {
-    const { temporarySelection } = state;
+  function toggleCell(key: IGridDataKey, initialFocus: IGridDataKey | null) {
     const { selectionAction } = props;
-    temporarySelection.clear();
 
-    const selected = selectionAction.isElementSelected(key);
-
-    if (!multiple) {
-      selectionAction.clear();
-      return;
+    if (!selectionAction.isSelected() && initialFocus && !GridDataKeysUtils.isElementsKeyEqual(initialFocus, key)) {
+      selectionAction.set(initialFocus, true);
     }
 
-    const focusedElement = selectionAction.getFocusedElement();
-
-    if (selectionAction.elements.length === 0 && focusedElement) {
-      selectionAction.set(focusedElement, true);
-    }
-
-    selectionAction.set(key, !selected);
+    selectionAction.set(key, !selectionAction.isElementSelected(key));
   }
 
-  function select(cell: IDraggingPosition, multiple: boolean, range: boolean, temporary: boolean) {
-    const { lastSelectedCell } = state;
+  function beginSelection(origin: ICellPosition): ISelectionGesture {
+    return { origin, initialFocus: props.selectionAction.getFocusedElement() };
+  }
 
-    if (!temporary) {
-      state.lastSelectedCell = cell;
-    }
+  const cancelSelection = action(function cancelSelection() {
+    state.temporarySelection.clear();
+  });
+
+  const completeSelection: IDataGridSelectionContext['completeSelection'] = action(function completeSelection(
+    { origin: cell, initialFocus },
+    { multiple, range },
+  ) {
+    const { lastSelectedCell } = state;
+    state.startRangeAt(cell);
+    state.temporarySelection.clear();
 
     if (range && lastSelectedCell) {
-      selectRange(lastSelectedCell, cell, multiple, temporary);
-      return;
-    }
-
-    if (state.range) {
+      selectRange(lastSelectedCell, cell, multiple);
       return;
     }
 
@@ -258,14 +254,13 @@ export function useGridSelectionContext(
     }
 
     if (isIndexColumn) {
-      selectRows(row, row, undefined, multiple, temporary);
-      return;
+      selectRows(row, row, undefined, multiple);
+    } else if (!multiple) {
+      props.selectionAction.clear();
+    } else if (column.key !== null) {
+      toggleCell({ row, column: column.key }, initialFocus);
     }
-
-    if (column.key !== null) {
-      selectCell({ row, column: column.key }, multiple);
-    }
-  }
+  });
 
   function getFocusedElementPosition() {
     const element = props.selectionAction.getFocusedElement();
@@ -280,23 +275,22 @@ export function useGridSelectionContext(
     return { rowIdx: row, columnIdx: column };
   }
 
-  function clearSelection() {
-    state.temporarySelection.clear();
-    props.selectionAction.clear();
-  }
-
   return useObjectRef<IDataGridSelectionContext>(
     () => ({
       get selectedCells() {
         return props.selectionAction.selectedElements;
       },
-      select,
+      beginSelection,
+      completeSelection,
+      cancelSelection,
+      select(cell) {
+        completeSelection(beginSelection(cell), { multiple: false, range: false });
+      },
       selectColumn,
       selectTable,
       getFocusedElementPosition,
       isSelected,
       selectRange,
-      clearSelection,
     }),
     false,
   );
