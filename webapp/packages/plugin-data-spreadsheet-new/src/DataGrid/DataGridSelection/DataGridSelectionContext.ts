@@ -7,20 +7,15 @@
  */
 import { createContext } from 'react';
 
-import type { ICellPosition } from '@cloudbeaver/plugin-data-grid';
 import type { IGridDataKey } from '@cloudbeaver/plugin-data-viewer';
 
-export interface ISelectionGesture {
-  origin: ICellPosition;
-  initialFocus: IGridDataKey | null;
-}
+import type { IDraggingPosition } from '../useGridDragging.js';
 
 export interface IDataGridSelectionContext {
   selectedCells: Map<string, IGridDataKey[]>;
-  beginSelection: (origin: ICellPosition) => ISelectionGesture;
-  completeSelection: (gesture: ISelectionGesture, modifiers: { multiple: boolean; range: boolean }) => void;
-  cancelSelection: VoidFunction;
-  select: (cell: ICellPosition) => void;
+  clearSelection: VoidFunction;
+  beginSelection: (cell: IDraggingPosition | null) => void;
+  select: (cell: IDraggingPosition, multiple: boolean, range: boolean, temporary: boolean) => void;
   selectColumn: (colIdx: number, multiple: boolean) => void;
   selectTable: () => void;
   isSelected: (rowIdx: number, colIdx: number) => boolean;
@@ -28,7 +23,7 @@ export interface IDataGridSelectionContext {
     rowIdx: number;
     columnIdx: number;
   } | null;
-  selectRange: (startPosition: ICellPosition, lastPosition: ICellPosition, multiple: boolean, temporary: boolean) => void;
+  selectRange: (startPosition: IDraggingPosition, lastPosition: IDraggingPosition, multiple: boolean, temporary: boolean) => void;
 }
 
 export const DataGridSelectionContext = createContext<IDataGridSelectionContext>(undefined as any);

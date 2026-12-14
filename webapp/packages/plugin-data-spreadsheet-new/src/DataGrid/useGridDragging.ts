@@ -5,157 +5,194 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect } from 'react';
 
-import { EventContext, EventStopPropagationFlag } from '@cloudbeaver/core-events';
-import type { ICellPosition } from '@cloudbeaver/plugin-data-grid';
+import { useObjectRef } from '@cloudbeaver/core-blocks';
 
-import type { IDataGridSelectionContext, ISelectionGesture } from './DataGridSelection/DataGridSelectionContext.js';
+export interface IDraggingPosition {
+  rowIdx: number;
+  colIdx: number;
+}
 
-interface IMouseGesture {
-  selection: ISelectionGesture;
-  startX: number;
-  startY: number;
-  dragTarget: ICellPosition | null;
+interface IMousePosition {
+  x: number;
+  y: number;
+}
+
+type DraggingCallback = (
+  startPosition: IDraggingPosition,
+  currentPosition: IDraggingPosition,
+  event: React.MouseEvent<HTMLDivElement> | MouseEvent,
+) => void;
+
+interface IDraggingState {
+  startDraggingCell: IDraggingPosition | null;
+  currentDraggingCell: IDraggingPosition | null;
+  startMousePosition: IMousePosition | null;
+  dragging: boolean;
+  mouseDown: boolean;
+}
+
+interface IDraggingCallbacks {
+  onDragStart?: (startPosition: IDraggingPosition, event: React.MouseEvent<HTMLDivElement> | MouseEvent) => void;
+  onDragOver?: DraggingCallback;
+  onDragEnd?: DraggingCallback;
 }
 
 const THRESHOLD = 10;
 const BODY_DRAGGING_ATTRIBUTE = 'data-grid-dragging';
 
-function getCellPositionFromEvent(event: React.MouseEvent<HTMLDivElement>): ICellPosition | undefined {
-  const cell = event.target instanceof Element ? event.target.closest<HTMLElement>('[role="gridcell"]') : null;
+function getDelta(startPosition: IMousePosition | null, currentPosition: IMousePosition | null) {
+  if (!startPosition || !currentPosition) {
+    return null;
+  }
 
-  if (!cell || !event.currentTarget.contains(cell)) {
+  const xDelta = Math.abs(startPosition.x - currentPosition.x);
+  const yDelta = Math.abs(startPosition.y - currentPosition.y);
+
+  return Math.max(xDelta, yDelta);
+}
+
+function getCellPositionFromEvent(event: React.MouseEvent<HTMLDivElement>) {
+  const target = event.target as HTMLElement;
+  const cell = target.closest('[role="gridcell"]') as HTMLElement | null;
+
+  if (!cell) {
     return;
   }
 
-  const { rowIndex, columnIndex } = cell.dataset;
+  const rowIdx = cell.getAttribute('data-row-index');
+  const columnIdx = cell.getAttribute('data-column-index');
 
-  if (!rowIndex || !columnIndex) {
+  if (!rowIdx || !columnIdx) {
     return;
   }
 
-  return { rowIdx: Number(rowIndex), colIdx: Number(columnIndex) };
+  return {
+    rowIdx: Number(rowIdx),
+    colIdx: Number(columnIdx),
+  };
 }
 
-function isSameCell(a: ICellPosition, b: ICellPosition) {
-  return a.rowIdx === b.rowIdx && a.colIdx === b.colIdx;
+function isDraggingStarted(delta: number | null, threshold: number) {
+  if (delta === null) {
+    return false;
+  }
+
+  return delta > threshold;
 }
 
-export function useGridDragging(
-  selection: IDataGridSelectionContext,
-  onDragStart: (position: ICellPosition) => void,
-): Pick<React.DOMAttributes<HTMLDivElement>, 'onMouseDownCapture' | 'onMouseMove' | 'onMouseUp'> {
-  const active = useRef<IMouseGesture | null>(null);
+export function useGridDragging(props: IDraggingCallbacks) {
+  const callbacks = useObjectRef(props);
 
-  const endGesture = useCallback(() => {
-    const gesture = active.current;
+  const state = useObjectRef<IDraggingState>(
+    () => ({
+      startDraggingCell: null,
+      currentDraggingCell: null,
+      startMousePosition: null,
+      dragging: false,
+      mouseDown: false,
+    }),
+    false,
+  );
 
-    if (gesture) {
-      active.current = null;
-      document.body.removeAttribute(BODY_DRAGGING_ATTRIBUTE);
-    }
+  const onMouseDownHandler = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
+    const position = getCellPositionFromEvent(event);
 
-    return gesture;
-  }, []);
-
-  const cancelGesture = useCallback(() => {
-    if (endGesture()) {
-      selection.cancelSelection();
-    }
-  }, [endGesture, selection]);
-
-  function onMouseDownCapture(event: React.MouseEvent<HTMLDivElement>) {
-    cancelGesture();
-
-    if (event.button !== 0) {
+    if (!position) {
       return;
     }
 
-    const origin = getCellPositionFromEvent(event);
+    state.mouseDown = true;
+    state.startMousePosition = { x: event.pageX, y: event.pageY };
+    state.startDraggingCell = { colIdx: position.colIdx, rowIdx: position.rowIdx };
+    document.body.setAttribute(BODY_DRAGGING_ATTRIBUTE, '');
+  }, []);
 
-    if (origin) {
-      // Start before the grid moves focus to the pressed cell.
-      active.current = { selection: selection.beginSelection(origin), startX: event.clientX, startY: event.clientY, dragTarget: null };
-      document.body.setAttribute(BODY_DRAGGING_ATTRIBUTE, '');
-    }
-  }
-
-  function onMouseMove(event: React.MouseEvent<HTMLDivElement>) {
-    const gesture = active.current;
-
-    if (!gesture) {
+  const onMouseMoveHandler = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
+    if (!state.mouseDown) {
       return;
     }
 
     const position = getCellPositionFromEvent(event);
 
-    if (!position || (gesture.dragTarget && isSameCell(gesture.dragTarget, position))) {
+    if (!position) {
       return;
     }
 
-    if (!gesture.dragTarget) {
-      const delta = Math.max(Math.abs(gesture.startX - event.clientX), Math.abs(gesture.startY - event.clientY));
+    if (!state.dragging) {
+      const delta = getDelta(state.startMousePosition, { x: event.pageX, y: event.pageY });
 
-      if (delta <= THRESHOLD) {
+      if (!isDraggingStarted(delta, THRESHOLD)) {
         return;
       }
 
-      onDragStart(gesture.selection.origin);
-    }
+      if (callbacks.onDragStart && state.startDraggingCell) {
+        callbacks.onDragStart(state.startDraggingCell, event);
+      }
 
-    gesture.dragTarget = position;
-    selection.selectRange(gesture.selection.origin, position, event.ctrlKey || event.metaKey, true);
-  }
+      state.dragging = true;
 
-  function onMouseUp(event: React.MouseEvent<HTMLDivElement>) {
-    if (!active.current || event.button !== 0) {
       return;
     }
 
-    if (EventContext.has(event, EventStopPropagationFlag)) {
-      cancelGesture();
+    // check if the new cell is equal to the previous cell
+    if (position.rowIdx === state.currentDraggingCell?.rowIdx && position.colIdx === state.currentDraggingCell.colIdx) {
       return;
     }
 
-    if (active.current.dragTarget) {
+    state.currentDraggingCell = { colIdx: position.colIdx, rowIdx: position.rowIdx };
+
+    if (callbacks.onDragOver) {
+      callbacks.onDragOver(
+        {
+          colIdx: state.startDraggingCell!.colIdx,
+          rowIdx: state.startDraggingCell!.rowIdx,
+        },
+        {
+          colIdx: position.colIdx,
+          rowIdx: position.rowIdx,
+        },
+        event,
+      );
+    }
+  }, []);
+
+  const onMouseUpHandler = useCallback((event: React.MouseEvent<HTMLDivElement> | MouseEvent) => {
+    state.mouseDown = false;
+    state.startMousePosition = null;
+    document.body.removeAttribute(BODY_DRAGGING_ATTRIBUTE);
+
+    if (!state.dragging || !state.startDraggingCell || !state.currentDraggingCell) {
       return;
     }
 
-    const cell = getCellPositionFromEvent(event);
-    const gesture = endGesture()!;
-
-    if (cell && isSameCell(gesture.selection.origin, cell)) {
-      selection.completeSelection(gesture.selection, { multiple: event.ctrlKey || event.metaKey, range: event.shiftKey });
-    } else {
-      selection.cancelSelection();
+    if (callbacks.onDragEnd) {
+      callbacks.onDragEnd(
+        {
+          colIdx: state.startDraggingCell.colIdx,
+          rowIdx: state.startDraggingCell.rowIdx,
+        },
+        {
+          colIdx: state.currentDraggingCell.colIdx,
+          rowIdx: state.currentDraggingCell.rowIdx,
+        },
+        event,
+      );
     }
-  }
+
+    state.dragging = false;
+    state.startMousePosition = null;
+    state.currentDraggingCell = null;
+  }, []);
 
   useEffect(() => {
-    function finishDrag(event: MouseEvent) {
-      if (event.button !== 0) {
-        return;
-      }
+    document.addEventListener('mouseup', onMouseUpHandler);
+    return () => document.removeEventListener('mouseup', onMouseUpHandler);
+  }, [onMouseUpHandler]);
 
-      const gesture = endGesture();
-
-      if (gesture?.dragTarget) {
-        selection.selectRange(gesture.selection.origin, gesture.dragTarget, event.ctrlKey || event.metaKey, false);
-      } else if (gesture) {
-        selection.cancelSelection();
-      }
-    }
-
-    document.addEventListener('mouseup', finishDrag);
-    window.addEventListener('blur', cancelGesture);
-
-    return () => {
-      document.removeEventListener('mouseup', finishDrag);
-      window.removeEventListener('blur', cancelGesture);
-      cancelGesture();
-    };
-  }, [cancelGesture, endGesture, selection]);
-
-  return { onMouseDownCapture, onMouseMove, onMouseUp };
+  return {
+    onMouseDownHandler,
+    onMouseMoveHandler,
+  };
 }
