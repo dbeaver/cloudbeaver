@@ -10,7 +10,6 @@ import { AdministrationItemService, AdministrationItemType } from '@cloudbeaver/
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import type { IEditableSettingsSource } from '@cloudbeaver/core-settings';
 
 import { SettingsAdministrationService } from './SettingsAdministrationService.js';
 
@@ -41,7 +40,7 @@ export class SettingsAdministrationPluginBootstrap extends Bootstrap {
         }
 
         const displayed = this.settingsAdministrationService.tabsContainer.getDisplayed();
-        const edited = displayed.some(tab => (tab.options?.source as IEditableSettingsSource).isEdited());
+        const edited = displayed.some(tab => tab.options?.source?.isEdited());
 
         if (edited) {
           const { status } = await this.commonDialogService.open(ConfirmationDialog, {
