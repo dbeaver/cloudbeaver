@@ -10,14 +10,7 @@ import { makeObservable, observable } from 'mobx';
 import { createConnectionParam, type IConnectionExecutionContextInfo } from '@cloudbeaver/core-connections';
 import type { IServiceProvider } from '@cloudbeaver/core-di';
 import { executorHandlerFilter, type IExecutorHandler, type ITask } from '@cloudbeaver/core-executor';
-import {
-  AsyncTask,
-  AsyncTaskInfoEventHandler,
-  AsyncTaskInfoService,
-  ClientEventId,
-  ServerEventId,
-  type IBaseAsyncTaskEvent,
-} from '@cloudbeaver/core-root';
+import { AsyncTaskInfoEventHandler, AsyncTaskInfoService, ClientEventId, ServerEventId, type IBaseAsyncTaskEvent } from '@cloudbeaver/core-root';
 import {
   GraphQLService,
   ResultDataFormat,
@@ -41,7 +34,7 @@ import {
 } from '@cloudbeaver/plugin-data-viewer';
 import { DialogueStateResult, type CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { ConfirmationDialog } from '@cloudbeaver/core-blocks';
-import { renderQueryParamsForConfirmation } from './renderQueryParamsForConfirmation.js';
+import { SqlQueryExecution } from './SqlQueryExecution.js';
 
 export interface IDataQueryOptions extends IDatabaseDataOptions {
   query: string;
@@ -56,16 +49,17 @@ export class QueryDataSource<TOptions extends IDataQueryOptions = IDataQueryOpti
   override requestInfo: IQueryRequestInfo;
 
   override get canCancel(): boolean {
-    return this.currentTask?.cancellable || false;
+    return !this.cancelled && !!this.currentTask?.cancellable;
   }
 
   override get cancelled(): boolean {
-    return this.currentTask?.cancelled || false;
+    return this.activeQuery?.cancelled ?? (this.queryCancelled || !!this.currentTask?.cancelled);
   }
 
   private previousQueryParameters: Record<string, any> | null;
   private currentQueryParameters: Record<string, any> | null;
-  private currentQueryAsyncTask: AsyncTask | null;
+  activeQuery: SqlQueryExecution | null = null;
+  private queryCancelled = false;
   private queryParamsEventHandler: IExecutorHandler<IBaseAsyncTaskEvent, any>;
   constructor(
     override readonly serviceProvider: IServiceProvider,
@@ -89,18 +83,19 @@ export class QueryDataSource<TOptions extends IDataQueryOptions = IDataQueryOpti
       query: '',
     };
 
-    this.currentQueryAsyncTask = null;
     this.setFeature(DatabaseDataFeature.QueryResult);
 
     this.handleQueryParamsEvent = this.handleQueryParamsEvent.bind(this);
     this.queryParamsEventHandler = executorHandlerFilter(
-      event => event.id === ServerEventId.CbSessionTaskQueryParamsConfirmationRequest && event.taskId === this.currentQueryAsyncTask?.info?.id,
+      event => event.id === ServerEventId.CbSessionTaskQueryParamsConfirmationRequest && event.taskId === this.activeQuery?.serverTask.info?.id,
       this.handleQueryParamsEvent,
     );
 
     asyncTaskInfoService.onExecuteEvent.addHandler(this.queryParamsEventHandler);
 
-    makeObservable(this, {
+    makeObservable<this, 'queryCancelled'>(this, {
+      activeQuery: observable.ref,
+      queryCancelled: observable,
       currentTask: observable.ref,
     });
   }
@@ -110,8 +105,15 @@ export class QueryDataSource<TOptions extends IDataQueryOptions = IDataQueryOpti
   }
 
   override async cancel(): Promise<void> {
+    const query = this.activeQuery;
+    const task = this.currentTask;
     await super.cancel();
-    await this.currentTask?.cancel();
+
+    if (query) {
+      await query.cancel();
+    } else {
+      await task?.cancel();
+    }
   }
 
   override refreshData(): Promise<void> {
@@ -174,6 +176,7 @@ export class QueryDataSource<TOptions extends IDataQueryOptions = IDataQueryOpti
           return taskInfo;
         });
 
+        this.queryCancelled = false;
         this.currentTask = executionContext.run(
           async () => {
             const info = await this.asyncTaskInfoService.run(task);
@@ -238,8 +241,7 @@ export class QueryDataSource<TOptions extends IDataQueryOptions = IDataQueryOpti
     }
 
     const task = this.asyncTaskInfoService.create(() => this.executeQuery(executionContextInfo, options, firstResultId, limit));
-    this.currentQueryAsyncTask = task;
-
+    this.queryCancelled = false;
     this.currentTask = executionContext.run(
       async () => {
         const info = await this.asyncTaskInfoService.run(task);
@@ -247,15 +249,19 @@ export class QueryDataSource<TOptions extends IDataQueryOptions = IDataQueryOpti
 
         return result;
       },
-      () => this.asyncTaskInfoService.cancel(task.id),
-      () => {
-        this.asyncTaskInfoService.remove(task.id);
-        this.currentQueryAsyncTask = null;
-      },
+      () => (task.pending ? task.cancelAsync() : undefined),
+      () => this.asyncTaskInfoService.remove(task.id),
     );
 
+    const query = new SqlQueryExecution(task, this.currentTask);
+    this.activeQuery = query;
+
     try {
-      const response = await this.currentTask;
+      const response = await query.result;
+
+      if (!response) {
+        return prevResults;
+      }
 
       const results = this.innerGetResults(executionContextInfo, response, limit);
       this.clearError();
@@ -268,6 +274,9 @@ export class QueryDataSource<TOptions extends IDataQueryOptions = IDataQueryOpti
     } catch (exception: any) {
       this.error = exception;
       throw exception;
+    } finally {
+      this.queryCancelled = query.cancelled;
+      this.activeQuery = null;
     }
   }
 
@@ -332,8 +341,12 @@ export class QueryDataSource<TOptions extends IDataQueryOptions = IDataQueryOpti
         ? createConnectionParam(this.executionContext.context.projectId, this.executionContext.context.connectionId)
         : null;
 
-      // TODO: this UI thing should be moved outside of the `plugin-sql-editor` package to use sql editor component for preview
-      //       it is partially fixed, but still this UI code should be somewhere else
+      const { renderQueryParamsForConfirmation } = await import('./renderQueryParamsForConfirmation.js');
+
+      if (event.taskId !== this.activeQuery?.serverTask.info?.id || this.activeQuery.cancelled) {
+        return;
+      }
+
       const dialogPromise = this.commonDialogService.open(ConfirmationDialog, {
         title: queryParamsEvent.title,
         message: queryParamsEvent.message,
@@ -343,6 +356,10 @@ export class QueryDataSource<TOptions extends IDataQueryOptions = IDataQueryOpti
       });
 
       const { status } = await dialogPromise;
+
+      if (event.taskId !== this.activeQuery?.serverTask.info?.id || this.activeQuery.cancelled) {
+        return;
+      }
 
       if (status === DialogueStateResult.Resolved) {
         this.currentQueryParameters = { ...parametersState };
@@ -356,7 +373,7 @@ export class QueryDataSource<TOptions extends IDataQueryOptions = IDataQueryOpti
         parameters: this.currentQueryParameters,
       });
     } else {
-      await this.currentQueryAsyncTask?.cancelAsync();
+      await this.activeQuery?.cancel();
     }
   }
 

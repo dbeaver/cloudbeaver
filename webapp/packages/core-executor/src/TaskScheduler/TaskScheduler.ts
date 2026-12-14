@@ -105,11 +105,6 @@ export class TaskScheduler<TIdentifier = void> {
     }
   }
 
-  async waitForTasks(id: TIdentifier): Promise<void> {
-    const tasks = this.queue.filter(container => container.id === id).map(container => container.task);
-    await Promise.allSettled(tasks);
-  }
-
   async wait(): Promise<void> {
     const queueList = this.queue.slice();
 

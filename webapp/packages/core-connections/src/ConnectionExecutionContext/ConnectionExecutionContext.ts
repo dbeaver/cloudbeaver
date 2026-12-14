@@ -78,17 +78,12 @@ export class ConnectionExecutionContext implements IConnectionExecutionContext {
     await this.scheduler.cancel(this.contextId);
   }
 
-  async cancelAndWait(): Promise<void> {
-    await this.cancel();
-    await this.scheduler.waitForTasks(this.contextId);
-  }
-
   async destroy(): Promise<void> {
     if (!this.context) {
       return;
     }
 
-    await this.cancelAndWait();
+    await this.cancel();
     await this.connectionExecutionContextResource.destroy(this.contextId);
   }
 

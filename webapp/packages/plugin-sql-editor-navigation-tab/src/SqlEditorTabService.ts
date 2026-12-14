@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { computed, makeObservable, observable } from 'mobx';
+import { computed, makeObservable, observable, when } from 'mobx';
 
 import { ConfirmationDialog, importLazyComponent, ProcessSnackbar } from '@cloudbeaver/core-blocks';
 import {
@@ -41,13 +41,13 @@ import { isArraysEqual } from '@cloudbeaver/core-utils';
 import { type ITab, type ITabOptions, NavigationTabsService, TabHandler } from '@cloudbeaver/plugin-navigation-tabs';
 import {
   ESqlDataSourceFeatures,
-  getSqlEditorName,
   type ISQLDatasourceUpdateData,
   type ISqlEditorTabState,
   SQL_EDITOR_TAB_STATE_SCHEMA,
   SqlDataSourceService,
   SqlEditorModelService,
   SqlEditorService,
+  SqlQueryService,
   SqlResultTabsService,
 } from '@cloudbeaver/plugin-sql-editor';
 
@@ -72,6 +72,7 @@ const SqlEditorTab = importLazyComponent(() => import('./SqlEditorTab.js').then(
   CommonDialogService,
   SqlEditorModelService,
   LocalizationService,
+  SqlQueryService,
 ])
 export class SqlEditorTabService extends Bootstrap {
   get sqlEditorTabs(): ITab<ISqlEditorTabState>[] {
@@ -96,6 +97,7 @@ export class SqlEditorTabService extends Bootstrap {
     private readonly commonDialogService: CommonDialogService,
     private readonly sqlEditorModelService: SqlEditorModelService,
     private readonly localizationService: LocalizationService,
+    private readonly sqlQueryService: SqlQueryService,
   ) {
     super();
 
@@ -498,7 +500,7 @@ export class SqlEditorTabService extends Bootstrap {
           continue;
         }
 
-        const canDisconnect = await this.handleCanTabClose(tab, true);
+        const canDisconnect = await this.canDisposeEditor(tab);
 
         if (!canDisconnect) {
           ExecutorInterrupter.interrupt(contexts);
@@ -508,40 +510,57 @@ export class SqlEditorTabService extends Bootstrap {
     }
   }
 
-  private async handleCanTabClose(editorTab: ITab<ISqlEditorTabState>, ignoreClosingQuery = false): Promise<boolean> {
-    const dataSource = this.sqlDataSourceService.get(editorTab.handlerState.editorId);
-    const context = dataSource?.executionContext;
-    const executionContext = context && this.connectionExecutionContextService.get(context.id);
+  private async handleCanTabClose(editorTab: ITab<ISqlEditorTabState>): Promise<boolean> {
+    const state = editorTab.handlerState;
 
-    if (!ignoreClosingQuery && executionContext?.executing) {
-      const { status } = await this.commonDialogService.open(ConfirmationDialog, {
-        title: this.localizationService.translate('plugin_sql_editor_navigation_tab_close_confirmation_title', undefined, {
-          name: getSqlEditorName(editorTab.handlerState, dataSource),
-        }),
-        message: 'plugin_sql_editor_navigation_tab_close_confirmation_message',
-        confirmActionText: 'ui_close',
-      });
-
-      if (status !== DialogueStateResult.Resolved) {
-        return false;
-      }
-
-      const { notification } = this.notificationService.processNotification(
-        () => ProcessSnackbar,
-        {},
-        {
-          title: 'plugin_sql_editor_navigation_tab_canceling_query',
-          message: getSqlEditorName(editorTab.handlerState, dataSource),
-        },
-      );
-
-      try {
-        await executionContext.cancelAndWait();
-      } finally {
-        notification.close();
-      }
+    if (this.sqlQueryService.getActiveQueries(state.editorId).length && !(await this.confirmQueryCancellation(state))) {
+      return false;
     }
 
+    // Let saves and transaction operations finish before destroy() cancels the context.
+    const context = this.sqlDataSourceService.get(state.editorId)?.executionContext;
+    const executionContext = context && this.connectionExecutionContextService.get(context.id);
+
+    if (executionContext?.executing) {
+      await when(() => !executionContext.executing);
+    }
+
+    return this.canDisposeEditor(editorTab);
+  }
+
+  private async confirmQueryCancellation(state: ISqlEditorTabState): Promise<boolean> {
+    const name = this.sqlEditorService.getName(state);
+    const { status } = await this.commonDialogService.open(ConfirmationDialog, {
+      title: this.localizationService.translate('plugin_sql_editor_navigation_tab_close_confirmation_title', undefined, { name }),
+      message: 'plugin_sql_editor_navigation_tab_close_confirmation_message',
+      confirmActionText: 'ui_close',
+    });
+
+    if (status !== DialogueStateResult.Resolved) {
+      return false;
+    }
+
+    const { notification } = this.notificationService.processNotification(
+      () => ProcessSnackbar,
+      {},
+      { title: 'ui_processing_canceling', message: name },
+    );
+
+    try {
+      const queries = this.sqlQueryService.getActiveQueries(state.editorId);
+      await Promise.all(queries.map(query => query.cancelAndWait()));
+
+      return true;
+    } catch (exception: any) {
+      this.notificationService.logException(exception, 'plugin_sql_editor_navigation_tab_cancel_failed');
+
+      return false;
+    } finally {
+      notification.close();
+    }
+  }
+
+  private async canDisposeEditor(editorTab: ITab<ISqlEditorTabState>): Promise<boolean> {
     const canCloseTabs = await this.sqlResultTabsService.canCloseResultTabs(editorTab.handlerState);
 
     if (!canCloseTabs) {
@@ -553,6 +572,8 @@ export class SqlEditorTabService extends Bootstrap {
     if (ExecutorInterrupter.isInterrupted(contexts)) {
       return false;
     }
+
+    const dataSource = this.sqlDataSourceService.get(editorTab.handlerState.editorId);
 
     if (dataSource?.isSaved === false && !dataSource?.isReadonly()) {
       const { status, result } = await this.commonDialogService.open(ConfirmationDialog, {

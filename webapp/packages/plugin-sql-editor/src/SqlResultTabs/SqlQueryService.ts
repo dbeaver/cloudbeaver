@@ -24,6 +24,7 @@ import {
 
 import type { IResultGroup, ISqlEditorTabState } from '../ISqlEditorTabState.js';
 import { QueryDataSource } from '../QueryDataSource.js';
+import type { SqlQueryExecution } from '../SqlQueryExecution.js';
 import { SqlDataSourceService } from '../SqlDataSource/SqlDataSourceService.js';
 import { SqlQueryResultService } from './SqlQueryResultService.js';
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
@@ -116,6 +117,20 @@ export class SqlQueryService {
 
   getStatistics(tabId: string): IQueryExecutionStatistics | undefined {
     return this.statisticsMap.get(tabId);
+  }
+
+  getActiveQueries(editorId: string): SqlQueryExecution[] {
+    const context = this.sqlDataSourceService.get(editorId)?.executionContext;
+    const executionContext = context && this.connectionExecutionContextService.get(context.id);
+
+    if (!executionContext) {
+      return [];
+    }
+
+    // A running script may only have a statistics tab until its first result arrives.
+    return this.tableViewerStorageService.values.flatMap(({ source }) =>
+      source instanceof QueryDataSource && source.executionContext === executionContext && source.activeQuery ? [source.activeQuery] : [],
+    );
   }
 
   initDatabaseDataModels(editorState: ISqlEditorTabState) {
@@ -229,6 +244,13 @@ export class SqlQueryService {
       this.sqlQueryResultService.updateGroupTabs(editorState, model, tabGroup.groupId, true);
 
       await model.setCountGain(this.dataViewerSettingsService.getDefaultRowsCount()).setSlice(0).request();
+
+      if (source.cancelled && isNewTabCreated) {
+        this.sqlQueryResultService.removeGroup(editorState, tabGroup.groupId);
+        await model.dispose();
+
+        return;
+      }
 
       model.setName(this.sqlQueryResultService.getTabNameForOrder(tabGroup.nameOrder, 0, model.source.getResults().length));
       this.sqlQueryResultService.updateGroupTabs(editorState, model, tabGroup.groupId);
@@ -355,7 +377,10 @@ export class SqlQueryService {
           }
         }
 
-        const cancelled = model.source.cancelled;
+        if (source.cancelled) {
+          options?.onQueryExecuted?.(query, i, false);
+          break;
+        }
 
         statistics.executedQueries++;
         statistics.executeTime += source.requestInfo.requestDuration;
@@ -377,10 +402,6 @@ export class SqlQueryService {
         }
 
         options?.onQueryExecuted?.(query, i, true);
-
-        if (cancelled) {
-          break;
-        }
       }
 
       statistics.modelId = null;
