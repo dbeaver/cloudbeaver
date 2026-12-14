@@ -85,6 +85,7 @@ export const ChangePassword = observer(function ChangePassword() {
               <InputField
                 type="password"
                 name="oldPassword"
+                autoComplete="current-password"
                 state={state}
                 readOnly={disabled}
                 mapValue={(value?: string) => value?.trim() ?? ''}
@@ -111,6 +112,7 @@ export const ChangePassword = observer(function ChangePassword() {
                 ref={passwordRepeatValidation.ref}
                 type="password"
                 name="repeatedPassword"
+                autoComplete="new-password"
                 state={state}
                 readOnly={disabled}
                 mapValue={(value?: string) => value?.trim() ?? ''}

@@ -567,7 +567,7 @@ public class WebConnectionInfo {
             return requiredAuthProvider;
         }
         if (connectionConfiguration.getAuthModel() instanceof DBAAuthModelExternal<?> externalAuthModel) {
-            return externalAuthModel.getRequiredExternalAuth(connectionConfiguration);
+            return externalAuthModel.getRequiredExternalAuth(dataSourceContainer, connectionConfiguration);
         }
         return null;
     }

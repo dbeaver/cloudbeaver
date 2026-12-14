@@ -55,9 +55,6 @@ packageExtensions:
   '@material/touch-target@*':
     dependencies:
       '@material/base': '*'
-  '@typescript-eslint/type-utils@*':
-    dependencies:
-      '@typescript-eslint/types': '*'
   vite-multiple-assets@*:
     dependencies:
       mime-types: '*'

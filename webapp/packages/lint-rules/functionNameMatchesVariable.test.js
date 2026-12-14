@@ -8,8 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { RuleTester } from 'eslint';
-import parser from '@typescript-eslint/parser';
+import { RuleTester } from 'oxlint/plugins-dev';
 
 import plugin from './plugin.js';
 import rule from './functionNameMatchesVariable.js';
@@ -18,10 +17,10 @@ RuleTester.describe = describe;
 RuleTester.it = it;
 
 const ruleTester = new RuleTester({
-  languageOptions: { parser, parserOptions: { ecmaFeatures: { jsx: true } } },
+  languageOptions: { parserOptions: { lang: 'tsx' } },
 });
 
-const error = { messageId: 'nameMismatch', data: { functionName: 'Inner', variableName: 'Component' }, type: 'Identifier' };
+const error = { messageId: 'nameMismatch', data: { functionName: 'Inner', variableName: 'Component' } };
 
 ruleTester.run('function-name-matches-variable', rule, {
   valid: [

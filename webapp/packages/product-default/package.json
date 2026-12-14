@@ -22,7 +22,7 @@
     "build": "rimraf --glob dist && pnpm --filter @cloudbeaver/core-sdk run gql:gen && tsc -b",
     "bundle": "pnpm run build && vite build --mode production",
     "dev": "pnpm run build && concurrently -P -k \"pnpm --filter @cloudbeaver/core-sdk run gql:gen:dev\" \"vite {@}\"",
-    "lint": "eslint ./src/ --ext .ts,.tsx",
+    "lint": "oxlint ./src/",
     "version:set": "core-cli-set-version",
     "validate-dependencies": "core-cli-validate-dependencies"
   },

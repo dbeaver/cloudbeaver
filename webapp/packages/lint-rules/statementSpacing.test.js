@@ -8,8 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { RuleTester } from 'eslint';
-import parser from '@typescript-eslint/parser';
+import { RuleTester } from 'oxlint/plugins-dev';
 
 import plugin from './plugin.js';
 import statementSpacing from './statementSpacing.js';
@@ -19,9 +18,8 @@ RuleTester.it = it;
 
 const ruleTester = new RuleTester({
   languageOptions: {
-    parser,
-    ecmaVersion: 'latest',
     sourceType: 'module',
+    parserOptions: { lang: 'ts' },
   },
 });
 
@@ -94,7 +92,7 @@ ruleTester.run('statement-spacing', statementSpacing, {
     {
       code: 'function run() {\n  initialize();\n  prepare();\n  return result;\n}',
       output: 'function run() {\n  initialize();\n  prepare();\n\n  return result;\n}',
-      errors: [{ ...missingBlankLine, line: 4, column: 3 }],
+      errors: [{ ...missingBlankLine, line: 4, column: 2 }],
     },
     {
       code: 'initialize();\nif (ready) return result;',
@@ -114,12 +112,12 @@ ruleTester.run('statement-spacing', statementSpacing, {
     {
       code: 'initialize();\n// A documented step.\n/* Additional context. */\nif (ready) {}',
       output: 'initialize();\n\n// A documented step.\n/* Additional context. */\nif (ready) {}',
-      errors: [{ ...missingBlankLine, line: 2, column: 1 }],
+      errors: [{ ...missingBlankLine, line: 2, column: 0 }],
     },
     {
       code: 'if (ready) {} // Previous step.\n// Next step.\nfinish();',
       output: 'if (ready) {} // Previous step.\n\n// Next step.\nfinish();',
-      errors: [{ ...missingBlankLine, line: 2, column: 1 }],
+      errors: [{ ...missingBlankLine, line: 2, column: 0 }],
     },
     {
       code: 'function run() {\r\n  initialize();\r\n  prepare();\r\n  return result;\r\n}',
