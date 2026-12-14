@@ -7,7 +7,7 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { IconButton } from '@dbeaver/ui-kit';
+import { UnstyledButton } from '@dbeaver/ui-kit';
 
 import { IconOrImage } from '../IconOrImage.js';
 import { useTranslate } from '../localization/useTranslate.js';
@@ -40,9 +40,14 @@ export const Tag = observer(function Tag<T extends string | number>({ id, label,
       <div className={s(styles, { tagContent: true })}>{label}</div>
       {onRemove && (
         <div className={s(styles, { tagActions: true })}>
-          <IconButton type="button" size="small" variant="secondary" aria-label={`${translate('ui_remove')} ${label}`} onClick={() => onRemove(id)}>
+          <UnstyledButton
+            type="button"
+            className={s(styles, { tagAction: true })}
+            aria-label={`${translate('ui_remove')} ${label}`}
+            onClick={() => onRemove(id)}
+          >
             <IconOrImage className={s(styles, { iconOrImage: true })} icon="cross" />
-          </IconButton>
+          </UnstyledButton>
         </div>
       )}
     </li>
