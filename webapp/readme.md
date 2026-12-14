@@ -133,9 +133,7 @@ check its [migration guide](https://vite.dev/guide/migration) and preserve these
   entries and their dependencies. Large lazy features use separate chunks for
   modules reached through a single dynamic entry. The remaining lazy application
   modules are grouped into `shared-async`, `plugins-async`, and `vendor-async`.
-  The application build allows at most 30 emitted JavaScript files, including
-  language catalogs but not the separately built service worker. The Lingui
-  catalog loader stays in the startup `core` chunk, while the compiled
+  The Lingui catalog loader stays in the startup `core` chunk, while the compiled
   catalogs load on demand from `messages/<language>` chunks. Each catalog
   includes its English fallbacks. Compare the HTML entry's static imports and
   the requests made by the running app, including the SSO pages.

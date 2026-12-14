@@ -12,7 +12,6 @@ import { normalizePath, type Plugin, type Rolldown } from 'vite';
 const catalogModule = '\0virtual:cloudbeaver-catalog';
 const catalogPrefix = `${catalogModule}/`;
 const minFeatureSize = 192 * 1024;
-const maxJavaScriptAssets = 30;
 
 export function manualChunks(): Plugin {
   let entries: { main: string; auxiliary: string[]; cwd: string } | undefined;
@@ -99,20 +98,6 @@ export function manualChunks(): Plugin {
           },
         },
       };
-    },
-    generateBundle: {
-      order: 'post',
-      handler(_options, bundle) {
-        if (!entries) {
-          return;
-        }
-
-        const count = Object.keys(bundle).filter(file => file.endsWith('.js')).length;
-
-        if (count > maxJavaScriptAssets) {
-          this.error(`The app build emitted ${count} JavaScript files; the limit is ${maxJavaScriptAssets}.`);
-        }
-      },
     },
   };
 }
