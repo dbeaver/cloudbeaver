@@ -22,6 +22,7 @@ import io.cloudbeaver.model.session.WebSession;
 import io.cloudbeaver.server.CBConstants;
 import io.cloudbeaver.service.sql.WebServiceBindingSQL;
 import io.cloudbeaver.test.platform.CloudbeaverDBTest;
+import org.jkiss.code.NotNull;
 import org.jkiss.dbeaver.DBException;
 import org.jkiss.dbeaver.model.auth.SMObjectType;
 import org.jkiss.dbeaver.model.security.SMConstants;
@@ -35,6 +36,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -51,7 +54,7 @@ public class DirectDataReadPermissionTest extends CloudbeaverDBTest {
     private final WebSession session = Mockito.mock(WebSession.class);
 
     @Test
-    public void deniesDirectSqlAndResultExportsInSameContextAfterRevocation() throws Exception {
+    public void deniesDirectSqlAndResultReadsInSameContextAfterRevocation() throws Exception {
         var app = CEAppStarter.getTestApp();
         var controller = app.getSecurityController();
         String team = app.getAppConfiguration().getAnonymousUserTeam();
@@ -65,18 +68,19 @@ public class DirectDataReadPermissionTest extends CloudbeaverDBTest {
 
         var processor = WebServiceBindingSQL.getSQLProcessor(webConnectionInfo);
         var context = processor.createContext(null, "PUBLIC", globalProject.getId());
-        String taskId = clientWrapper.asyncSqlExecute(globalProject, context, databaseContainer.getId(), "SELECT 1");
-        clientWrapper.waitTaskCompleted(taskId);
         try {
+            String taskId = clientWrapper.asyncSqlExecute(globalProject, context, databaseContainer.getId(), "SELECT 1 AS C");
+            clientWrapper.waitTaskCompleted(taskId);
             String resultsId = clientWrapper.readTaskResultId(taskId);
             Assertions.assertNotNull(resultsId);
-            Map<String, Object> exportVariables = Map.of(
+            Map<String, Object> resultVariables = Map.of(
                 "projectId", globalProject.getId(),
                 "connectionId", databaseContainer.getId(),
                 "contextId", context.getId(),
-                "resultsId", resultsId,
-                "parameters", Map.of("processorId", "stream_consumer:stream.csv", "processorProperties", Map.of())
+                "resultsId", resultsId
             );
+            var exportVariables = new HashMap<>(resultVariables);
+            exportVariables.put("parameters", Map.of("processorId", "stream_consumer:stream.csv", "processorProperties", Map.of()));
             Map<String, Object> export = client.sendQuery(EXPORT_RESULTS, exportVariables);
             var downloadId = clientWrapper.waitTaskCompleted((String) export.get("id")).get("taskResult");
             Assertions.assertNotNull(downloadId);
@@ -88,6 +92,8 @@ public class DirectDataReadPermissionTest extends CloudbeaverDBTest {
             DBException denied = Assertions.assertThrows(DBException.class, () ->
                 clientWrapper.asyncSqlExecute(globalProject, context, databaseContainer.getId(), "SELECT 1"));
             Assertions.assertEquals("Access denied", denied.getMessage());
+
+            assertResultReadsDenied(resultVariables);
 
             DBException exportDenied = Assertions.assertThrows(DBException.class, () ->
                 client.sendQuery(EXPORT_RESULTS, exportVariables));
@@ -105,6 +111,28 @@ public class DirectDataReadPermissionTest extends CloudbeaverDBTest {
             controller.setSubjectPermissions(team, original, "test");
             controller.deleteAllObjectPermissions(databaseContainer.getId(), SMObjectType.datasource);
             webSession.refreshUserPermissions();
+        }
+    }
+
+    private void assertResultReadsDenied(@NotNull Map<String, Object> variables) {
+        String operation = """
+            %s($projectId: ID!, $contextId: ID!, $connectionId: ID!, $resultsId: ID!) {
+              result: %s(projectId: $projectId, contextId: $contextId, connectionId: $connectionId, %s
+            }
+            """;
+        for (String query : List.of(
+            operation.formatted("query", "asyncSqlGroupingResultSet",
+                "originalResultsId: $resultsId, columnNames: [\"C\"], functions: [\"COUNT(*)\"]) { id }"),
+            operation.formatted("mutation", "asyncSqlRowDataCount", "resultsId: $resultsId) { id }"),
+            operation.formatted("mutation", "sqlReadLobValue", "resultsId: $resultsId, lobColumnIndex: 0, row: {data: [1]})"),
+            operation.formatted("mutation", "sqlReadStringValue", "resultsId: $resultsId, columnIndex: 0, row: {data: [1]})"),
+            operation.formatted("query", "sqlGenerateResultSetQuery",
+                "resultsId: $resultsId, generatorId: dataInsert, selectedRows: [{data: [1]}])"),
+            operation.formatted("mutation", "updateResultsDataBatch", "resultsId: $resultsId) { __typename }"),
+            operation.formatted("mutation", "asyncUpdateResultsDataBatch", "resultsId: $resultsId) { id }")
+        )) {
+            DBException denied = Assertions.assertThrows(DBException.class, () -> client.sendQuery(query, variables), query);
+            Assertions.assertEquals("Access denied", denied.getMessage(), query);
         }
     }
 
