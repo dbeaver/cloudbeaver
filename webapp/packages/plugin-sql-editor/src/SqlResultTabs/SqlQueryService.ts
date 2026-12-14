@@ -126,7 +126,6 @@ export class SqlQueryService {
       return [];
     }
 
-    // A running script may only have a statistics tab until its first result arrives.
     return this.tableViewerStorageService.values.flatMap(({ source }) =>
       source instanceof QueryDataSource && source.executionContext === executionContext && source.isQueryRunning ? [source] : [],
     );

@@ -151,19 +151,16 @@ export class QueryDataSource<TOptions extends IDataQueryOptions = IDataQueryOpti
 
     if (!serverTask.info) {
       if (!serverTask.pending) {
-        // The query is still queued locally.
         await query.result.cancel();
         return;
       }
 
-      // Wait for the server id so a failed cancellation can be retried.
       await serverTask.run();
     }
 
     if (serverTask.pending) {
       await serverTask.cancelAsync();
     } else if (this.activeQuery === query) {
-      // SQL has finished. Stop the script after the result arrives.
       this.queryStop = 'requested';
     }
   }
@@ -322,7 +319,6 @@ export class QueryDataSource<TOptions extends IDataQueryOptions = IDataQueryOpti
       if (!response || (task.cancelled && !response.results.length)) {
         this.queryStop = 'cancelled';
 
-        // Refresh must use the query and filters that produced the retained rows.
         if (this.lastSuccessfulRequest) {
           const { options, parameters, offset, count } = this.lastSuccessfulRequest;
           this.prevOptions = options;
