@@ -26,7 +26,7 @@ import type { NavNode, NavNodeInfo } from './EntityTypes.js';
 import { EObjectFeature } from './EObjectFeature.js';
 import { NavNodeInfoResource, ROOT_NODE_PATH } from './NavNodeInfoResource.js';
 import { navNodeMoveContext } from './navNodeMoveContext.js';
-import { type INavNodeRefreshOptions, NavTreeResource } from './NavTreeResource.js';
+import { NavTreeResource } from './NavTreeResource.js';
 import { NodeManagerUtils } from './NodeManagerUtils.js';
 import { ProjectsNavNodeService } from './ProjectsNavNodeService.js';
 
@@ -196,8 +196,12 @@ export class NavNodeManagerService extends Bootstrap {
     await this.navTreeResource.refreshTree(navNodeId);
   }
 
-  async refreshNode(navNodeId: string, options?: INavNodeRefreshOptions): Promise<void> {
-    await this.navTreeResource.refreshNode(navNodeId, false, options);
+  async refreshTreeWithDeferredInvalidation(navNodeId: string): Promise<void> {
+    await this.navTreeResource.refreshTreeWithDeferredInvalidation(navNodeId);
+  }
+
+  async refreshNode(navNodeId: string): Promise<void> {
+    await this.navTreeResource.refreshNode(navNodeId);
   }
 
   getTree(navNodeId: string): string[] | undefined;

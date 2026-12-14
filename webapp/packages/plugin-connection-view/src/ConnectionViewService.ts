@@ -22,27 +22,32 @@ export class ConnectionViewService {
   ) {}
 
   async changeConnectionView(connectionKey: IConnectionInfoParams, settings: NavigatorViewSettings): Promise<void> {
-    const { hideFolders } = (await this.connectionViewResource.load(connectionKey)).navigatorSettings;
     const view = await this.connectionViewResource.changeConnectionView(connectionKey, settings);
 
     if (settings.userSettings === false && view.navigatorSettings.userSettings) {
       return;
     }
 
-    await this.syncNode(connectionKey, hideFolders !== view.navigatorSettings.hideFolders);
+    await this.syncNode(connectionKey);
   }
 
   async clearConnectionView(connectionKey: IConnectionInfoParams): Promise<void> {
-    const { hideFolders } = (await this.connectionViewResource.load(connectionKey)).navigatorSettings;
-    const view = await this.connectionViewResource.clearConnectionView(connectionKey);
-    await this.syncNode(connectionKey, hideFolders !== view.navigatorSettings.hideFolders);
+    await this.connectionViewResource.clearConnectionView(connectionKey);
+    await this.syncNode(connectionKey);
   }
 
-  private async syncNode(connectionKey: IConnectionInfoParams, folderVisibilityChanged: boolean) {
+  private async syncNode(connectionKey: IConnectionInfoParams) {
     const connection = await this.connectionInfoResource.load(connectionKey);
 
     if (connection.nodePath && connection.connected) {
-      await this.navNodeManagerService.refreshNode(connection.nodePath, { refreshCachedChildren: folderVisibilityChanged });
+      const children = this.navNodeManagerService.getTree(connection.nodePath);
+
+      // Direct items can keep their IDs and stale children when the view changes.
+      if (!children || children.some(id => !this.navNodeManagerService.getNode(id)?.folder)) {
+        await this.navNodeManagerService.refreshTreeWithDeferredInvalidation(connection.nodePath);
+      } else {
+        await this.navNodeManagerService.refreshNode(connection.nodePath);
+      }
     }
   }
 }

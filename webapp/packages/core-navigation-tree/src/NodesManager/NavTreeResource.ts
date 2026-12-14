@@ -48,11 +48,6 @@ type NavNodeChildrenQuery = fake & NodePath;
 
 interface INodeMetadata extends ICachedResourceMetadata {
   withDetails: boolean;
-  refreshWithParent?: boolean;
-}
-
-export interface INavNodeRefreshOptions {
-  refreshCachedChildren?: boolean;
 }
 
 export interface INavNodeMoveData {
@@ -184,35 +179,35 @@ export class NavTreeResource extends CachedMapResource<string, string[], Record<
     });
   }
 
-  async refreshNode(navNodeId: string, silent = false, options: INavNodeRefreshOptions = {}): Promise<void> {
-    const refreshChildren = await this.performUpdate(navNodeId, [], async () => {
+  async refreshTreeWithDeferredInvalidation(navNodeId: string): Promise<void> {
+    await this.refreshTree(navNodeId, true);
+
+    const pending = this.scheduler.activeList.flatMap(key => {
+      const nodeIds = ResourceKeyUtils.toArray(this.aliases.transformToKey(key));
+      const matches = nodeIds.some(nodeId => nodeId === navNodeId || this.navNodeInfoResource.getParents(nodeId).includes(navNodeId));
+
+      return matches ? [this.scheduler.waitRelease(key)] : [];
+    });
+
+    await Promise.all(pending);
+
+    const nodes = this.getNestedChildren(navNodeId).filter(id => id === navNodeId || this.has(id));
+
+    this.markOutdated(resourceKeyList(nodes));
+  }
+
+  async refreshNode(navNodeId: string, silent = false): Promise<void> {
+    await this.performUpdate(navNodeId, [], async () => {
       await this.graphQLService.sdk.navRefreshNode({
         nodePath: navNodeId,
       });
 
-      if (!silent && !options.refreshCachedChildren) {
+      if (!silent) {
         this.markOutdated(navNodeId);
       }
 
       await this.onNodeRefresh.execute(navNodeId);
-
-      return !silent && options.refreshCachedChildren;
     });
-
-    if (refreshChildren) {
-      // A read from the old view can still write to the cache after the server refresh.
-      const prefix = navNodeId + '/';
-      const pending = this.scheduler.activeList.filter(key =>
-        ResourceKeyUtils.some(this.aliases.transformToKey(key), path => path === navNodeId || path.startsWith(prefix)),
-      );
-
-      await Promise.all(pending.map(key => this.scheduler.waitRelease(key)));
-      this.metadata.update(resourceKeyList(this.keys.filter(path => path.startsWith(prefix))), metadata => {
-        metadata.refreshWithParent = true;
-      });
-
-      this.markOutdated(navNodeId);
-    }
   }
 
   markTreeOutdated(navNodeId: ResourceKeySimple<string>): void {
@@ -551,19 +546,6 @@ export class NavTreeResource extends CachedMapResource<string, string[], Record<
       for (const pageArgs of pages) {
         this.offsetPagination.setPage(...pageArgs);
       }
-
-      // Only children returned in the new view can still be expanded at this path.
-      const retained = resourceKeyList(
-        values.flatMap(page => page.navNodeChildren.map(node => node.uri)).filter(uri => this.metadata.get(uri).refreshWithParent),
-      );
-
-      if (retained.length) {
-        this.metadata.update(retained, metadata => {
-          metadata.refreshWithParent = false;
-        });
-
-        this.markOutdated(retained);
-      }
     });
 
     return this.data;
@@ -576,7 +558,7 @@ export class NavTreeResource extends CachedMapResource<string, string[], Record<
     if (isResourceKeyList(navNode)) {
       prevChildren = navNode.concat();
     } else {
-      prevChildren = [navNode, ...(this.get(navNode) || [])];
+      prevChildren = [navNode];
     }
 
     nestedChildren.push(...prevChildren);
