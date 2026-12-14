@@ -7,17 +7,22 @@
  */
 import { action, observable } from 'mobx';
 
-import { useObjectRef } from '@cloudbeaver/core-blocks';
+import { useObservableRef } from '@cloudbeaver/core-blocks';
 import { type IGridColumnKey, type IGridDataKey, type IGridRowKey, GridDataKeysUtils, GridSelectAction } from '@cloudbeaver/plugin-data-viewer';
 
 import { isColumnInfo, type IColumnInfo, type ITableData } from '../TableDataContext.js';
-import type { IDraggingPosition } from '../useGridDragging.js';
 import type { IDataGridSelectionContext } from './DataGridSelectionContext.js';
 
-interface IGridSelectionState {
+interface IDataGridSelectionContextPrivate extends IDataGridSelectionContext {
+  tableData: ITableData;
+  selectionAction: GridSelectAction;
+  getHeaderOrder: () => string[];
   range: boolean;
   temporarySelection: Map<string, IGridDataKey[]>;
   selectionAnchor: IGridDataKey | null;
+  selectRows: (startRow: IGridRowKey, lastRow: IGridRowKey, columns?: IGridColumnKey[], multiple?: boolean, temporary?: boolean) => void;
+  getColumnsInSelectionRange: (startColIdx: string, endColIdx: string) => IColumnInfo[];
+  selectCell: (key: IGridDataKey, multiple: boolean) => void;
 }
 
 export function useGridSelectionContext(
@@ -25,313 +30,283 @@ export function useGridSelectionContext(
   selectionAction: GridSelectAction,
   getHeaderOrder: () => string[],
 ): IDataGridSelectionContext {
-  const props = useObjectRef({ tableData, selectionAction, getHeaderOrder });
+  return useObservableRef<IDataGridSelectionContextPrivate>(
+    () => ({
+      range: false,
+      temporarySelection: new Map<string, IGridDataKey[]>(),
+      selectionAnchor: null,
+      get selectedCells(): Map<string, IGridDataKey[]> {
+        return this.selectionAction.selectedElements;
+      },
+      selectRows(startRow, lastRow, columns = [], multiple = false, temporary = false) {
+        const startPosition = this.tableData.getRowIndexFromKey(startRow);
+        const lastPosition = this.tableData.getRowIndexFromKey(lastRow);
 
-  return useObjectRef(() => createGridSelectionContext(props), false);
-}
+        const firstRowIndex = Math.min(startPosition, lastPosition);
+        const lastRowIndex = Math.max(startPosition, lastPosition);
 
-export function createGridSelectionContext(props: {
-  tableData: ITableData;
-  selectionAction: GridSelectAction;
-  getHeaderOrder: () => string[];
-}): IDataGridSelectionContext {
-  const state: IGridSelectionState = {
-    range: false,
-    temporarySelection: observable.map(),
-    selectionAnchor: null,
-  };
+        let selected = multiple || columns.length === 0;
+        const rowsSelection: IGridDataKey[][] = [];
+        const columnsToSelect: Array<IGridColumnKey | undefined> = columns.length > 0 ? columns : [undefined];
 
-  const selectRows = action(function selectRows(
-    startRow: IGridRowKey,
-    lastRow: IGridRowKey,
-    columns: IGridColumnKey[] = [],
-    multiple = false,
-    temporary = false,
-  ) {
-    const { selectionAction } = props;
-    const { temporarySelection } = state;
+        for (let rowIndex = firstRowIndex; rowIndex <= lastRowIndex; rowIndex++) {
+          const row = this.tableData.getRow(rowIndex)!;
 
-    const startPosition = props.tableData.getRowIndexFromKey(startRow);
-    const lastPosition = props.tableData.getRowIndexFromKey(lastRow);
-
-    const firstRowIndex = Math.min(startPosition, lastPosition);
-    const lastRowIndex = Math.max(startPosition, lastPosition);
-
-    let selected = multiple || columns.length === 0;
-    const rowsSelection: IGridDataKey[][] = [];
-    const columnsToSelect: Array<IGridColumnKey | undefined> = columns.length > 0 ? columns : [undefined];
-
-    for (let rowIndex = firstRowIndex; rowIndex <= lastRowIndex; rowIndex++) {
-      const row = props.tableData.getRow(rowIndex)!;
-
-      if (selected) {
-        for (const column of columnsToSelect) {
-          if (!selectionAction.isElementSelected({ row, column })) {
-            selected = false;
-            break;
-          }
-        }
-      }
-
-      if (temporary) {
-        rowsSelection.push(selectionAction.getRowSelection(row));
-      }
-    }
-
-    temporarySelection.clear();
-
-    if (!multiple) {
-      selectionAction.clear();
-    }
-
-    if (temporary) {
-      const rowSelection = columns;
-
-      if (columns.length === 0) {
-        for (const column of props.tableData.columns) {
-          if (column.key !== null) {
-            rowSelection.push(column.key);
-          }
-        }
-      }
-
-      let i = 0;
-
-      for (let rowIdx = firstRowIndex; rowIdx <= lastRowIndex; rowIdx++) {
-        const row = props.tableData.getRow(rowIdx)!;
-        const newElements = rowSelection
-          .filter(element => !rowsSelection[i]!.some(column => GridDataKeysUtils.isEqual(column.column, element)))
-          .map<IGridDataKey>(column => ({ row, column }));
-
-        temporarySelection.set(
-          GridDataKeysUtils.serialize(row),
-          [...rowsSelection[i]!, ...newElements].filter(column => {
-            if (selected) {
-              return !rowSelection.some(key => GridDataKeysUtils.isEqual(key, column.column));
+          if (selected) {
+            for (const column of columnsToSelect) {
+              if (!this.selectionAction.isElementSelected({ row, column })) {
+                selected = false;
+                break;
+              }
             }
+          }
 
-            return true;
-          }),
+          if (temporary) {
+            rowsSelection.push(this.selectionAction.getRowSelection(row));
+          }
+        }
+
+        this.temporarySelection.clear();
+
+        if (!multiple) {
+          this.selectionAction.clear();
+        }
+
+        if (temporary) {
+          const rowSelection = columns;
+
+          if (columns.length === 0) {
+            for (const column of this.tableData.columns) {
+              if (column.key !== null) {
+                rowSelection.push(column.key);
+              }
+            }
+          }
+
+          let i = 0;
+
+          for (let rowIdx = firstRowIndex; rowIdx <= lastRowIndex; rowIdx++) {
+            const row = this.tableData.getRow(rowIdx)!;
+            const newElements = rowSelection
+              .filter(element => !rowsSelection[i]!.some(column => GridDataKeysUtils.isEqual(column.column, element)))
+              .map<IGridDataKey>(column => ({ row, column }));
+
+            this.temporarySelection.set(
+              GridDataKeysUtils.serialize(row),
+              [...rowsSelection[i]!, ...newElements].filter(column => {
+                if (selected) {
+                  return !rowSelection.some(key => GridDataKeysUtils.isEqual(key, column.column));
+                }
+
+                return true;
+              }),
+            );
+
+            i++;
+          }
+
+          return;
+        }
+
+        for (let rowIndex = firstRowIndex; rowIndex <= lastRowIndex; rowIndex++) {
+          const row = this.tableData.getRow(rowIndex);
+
+          for (const column of columnsToSelect) {
+            this.selectionAction.set({ row, column }, !selected);
+          }
+        }
+      },
+      selectRange(startPosition, lastPosition, multiple, temporary = false) {
+        this.range = temporary;
+        this.temporarySelection.clear();
+        const startColumn = this.tableData.getColumn(startPosition.colIdx);
+        const lastColumn = this.tableData.getColumn(lastPosition.colIdx);
+
+        if (!startColumn?.key || !lastColumn?.key) {
+          return;
+        }
+
+        const columnsInRange = this.getColumnsInSelectionRange(
+          GridDataKeysUtils.serialize(startColumn.key),
+          GridDataKeysUtils.serialize(lastColumn.key),
         );
 
-        i++;
-      }
+        const isIndexColumnInRange = this.tableData.isIndexColumnInRange(columnsInRange);
+        const startRow = this.tableData.getRow(startPosition.rowIdx);
+        const lastRow = this.tableData.getRow(lastPosition.rowIdx);
 
-      return;
-    }
+        if (startRow && lastRow) {
+          if (!temporary) {
+            this.selectionAnchor = { row: startRow, column: startColumn.key };
+          }
 
-    for (let rowIndex = firstRowIndex; rowIndex <= lastRowIndex; rowIndex++) {
-      const row = props.tableData.getRow(rowIndex);
+          this.selectRows(
+            startRow,
+            lastRow,
+            isIndexColumnInRange ? undefined : columnsInRange.filter(column => column.key !== null).map(column => column.key!),
+            multiple,
+            temporary,
+          );
+        }
+      },
+      getColumnsInSelectionRange(startColIdx, endColIdx) {
+        const visualOrder = this.getHeaderOrder();
 
-      for (const column of columnsToSelect) {
-        selectionAction.set({ row, column }, !selected);
-      }
-    }
-  });
+        const startVisualPos = visualOrder.indexOf(startColIdx);
+        const endVisualPos = visualOrder.indexOf(endColIdx);
 
-  const selectRange = action(function selectRange(
-    startPosition: IDraggingPosition,
-    lastPosition: IDraggingPosition,
-    multiple: boolean,
-    temporary = false,
-  ) {
-    state.range = temporary;
-    state.temporarySelection.clear();
-    const startColumn = props.tableData.getColumn(startPosition.colIdx);
-    const lastColumn = props.tableData.getColumn(lastPosition.colIdx);
+        if (startVisualPos === -1 || endVisualPos === -1) {
+          return [];
+        }
 
-    if (!startColumn?.key || !lastColumn?.key) {
-      return;
-    }
+        const minVisualPos = Math.min(startVisualPos, endVisualPos);
+        const maxVisualPos = Math.max(startVisualPos, endVisualPos);
+        const dataIndicesInRange = visualOrder.slice(minVisualPos, maxVisualPos + 1);
 
-    const columnsInRange = getColumnsInSelectionRange(GridDataKeysUtils.serialize(startColumn.key), GridDataKeysUtils.serialize(lastColumn.key));
-    const isIndexColumnInRange = props.tableData.isIndexColumnInRange(columnsInRange);
-    const startRow = props.tableData.getRow(startPosition.rowIdx);
-    const lastRow = props.tableData.getRow(lastPosition.rowIdx);
+        return dataIndicesInRange
+          .map(key => this.tableData.getColumn(this.tableData.getColumnIndexFromColumnKey({ index: Number(key) })))
+          .filter(isColumnInfo);
+      },
+      selectColumn(colIdx, multiple) {
+        this.selectionAnchor = null;
+        this.temporarySelection.clear();
 
-    if (startRow && lastRow) {
-      if (!temporary) {
-        state.selectionAnchor = { row: startRow, column: startColumn.key };
-      }
+        const column = this.tableData.getColumn(colIdx)?.key ?? undefined;
 
-      selectRows(
-        startRow,
-        lastRow,
-        isIndexColumnInRange ? undefined : columnsInRange.filter(column => column.key !== null).map(column => column.key!),
-        multiple,
-        temporary,
-      );
-    }
-  });
+        const selected = this.selectionAction.isElementSelected({ column });
 
-  function getColumnsInSelectionRange(startColIdx: string, endColIdx: string): IColumnInfo[] {
-    const { getHeaderOrder, tableData } = props;
+        if (!multiple) {
+          this.selectionAction.clear();
+        }
 
-    const visualOrder = getHeaderOrder();
+        this.selectionAction.set({ column }, !selected);
+      },
+      selectTable() {
+        this.selectionAnchor = null;
+        this.temporarySelection.clear();
+        this.selectionAction.set({}, true);
+      },
+      isSelected(rowIdx, colIdx) {
+        const column = this.tableData.getColumn(colIdx)?.key ?? undefined;
 
-    const startVisualPos = visualOrder.indexOf(startColIdx);
-    const endVisualPos = visualOrder.indexOf(endColIdx);
+        const row = this.tableData.getRow(rowIdx);
 
-    if (startVisualPos === -1 || endVisualPos === -1) {
-      return [];
-    }
+        if (!row) {
+          return false;
+        }
 
-    const minVisualPos = Math.min(startVisualPos, endVisualPos);
-    const maxVisualPos = Math.max(startVisualPos, endVisualPos);
-    const dataIndicesInRange = visualOrder.slice(minVisualPos, maxVisualPos + 1);
+        const temporaryRowSelection = this.temporarySelection.get(GridDataKeysUtils.serialize(row));
 
-    return dataIndicesInRange.map(key => tableData.getColumn(tableData.getColumnIndexFromColumnKey({ index: Number(key) }))).filter(isColumnInfo);
-  }
+        if (temporaryRowSelection) {
+          if (column === undefined) {
+            return (temporaryRowSelection || []).length === this.tableData.columnKeys.length;
+          }
 
-  const selectColumn = action(function selectColumn(colIdx: number, multiple: boolean) {
-    const { selectionAction, tableData } = props;
+          return temporaryRowSelection.some(key => GridDataKeysUtils.isEqual(key.column, column));
+        }
 
-    state.selectionAnchor = null;
-    state.temporarySelection.clear();
+        return this.selectionAction.isElementSelected({ row, column });
+      },
+      ensureSelectionAnchor() {
+        if (!this.selectionAction.isSelected() || !this.selectionAnchor || !this.tableData.inBounds(this.selectionAnchor)) {
+          this.selectionAnchor = this.selectionAction.getFocusedElement();
+        }
+      },
+      selectCell(key, multiple) {
+        this.temporarySelection.clear();
 
-    const column = tableData.getColumn(colIdx)?.key ?? undefined;
+        const selected = this.selectionAction.isElementSelected(key);
 
-    const selected = selectionAction.isElementSelected({ column });
+        if (!multiple) {
+          this.selectionAction.clear();
+          this.selectionAnchor = key;
 
-    if (!multiple) {
-      selectionAction.clear();
-    }
+          return;
+        }
 
-    selectionAction.set({ column }, !selected);
-  });
+        if (
+          this.selectionAnchor &&
+          !this.selectionAction.isSelected() &&
+          this.tableData.inBounds(this.selectionAnchor) &&
+          !GridDataKeysUtils.isElementsKeyEqual(this.selectionAnchor, key)
+        ) {
+          this.selectionAction.set(this.selectionAnchor, true);
+        }
 
-  const selectTable = action(function selectTable() {
-    state.selectionAnchor = null;
-    state.temporarySelection.clear();
-    props.selectionAction.set({}, true);
-  });
+        this.selectionAction.set(key, !selected);
+        this.selectionAnchor = key;
+      },
+      select(cell, multiple, range, temporary) {
+        if (this.range) {
+          return;
+        }
 
-  function isSelected(rowIdx: number, colIdx: number) {
-    const column = props.tableData.getColumn(colIdx)?.key ?? undefined;
+        const column = this.tableData.getColumn(cell.colIdx);
 
-    const row = props.tableData.getRow(rowIdx);
+        if (!column) {
+          return;
+        }
 
-    if (!row) {
-      return false;
-    }
+        const isIndexColumn = this.tableData.isIndexColumn(column);
+        const row = this.tableData.getRow(cell.rowIdx);
 
-    const temporaryRowSelection = state.temporarySelection.get(GridDataKeysUtils.serialize(row));
+        if (!row) {
+          return;
+        }
 
-    if (temporaryRowSelection) {
-      if (column === undefined) {
-        return (temporaryRowSelection || []).length === props.tableData.columnKeys.length;
-      }
+        if (range && !isIndexColumn && column.key !== null) {
+          const anchor = this.selectionAnchor && this.tableData.inBounds(this.selectionAnchor) ? this.selectionAnchor : { row, column: column.key };
 
-      return temporaryRowSelection.some(key => GridDataKeysUtils.isEqual(key.column, column));
-    }
+          const rowIdx = this.tableData.getRowIndexFromKey(anchor.row);
+          const colIdx = this.tableData.getColumnIndexFromColumnKey(anchor.column);
 
-    return props.selectionAction.isElementSelected({ row, column });
-  }
+          this.selectRange({ rowIdx, colIdx }, cell, multiple, temporary);
 
-  function ensureSelectionAnchor() {
-    if (!props.selectionAction.isSelected() || !state.selectionAnchor || !props.tableData.inBounds(state.selectionAnchor)) {
-      state.selectionAnchor = props.selectionAction.getFocusedElement();
-    }
-  }
+          return;
+        }
 
-  const selectCell = action(function selectCell(key: IGridDataKey, multiple: boolean) {
-    const { temporarySelection, selectionAnchor } = state;
-    const { selectionAction } = props;
-    temporarySelection.clear();
+        if (isIndexColumn) {
+          this.selectionAnchor = null;
+          this.selectRows(row, row, undefined, multiple, temporary);
 
-    const selected = selectionAction.isElementSelected(key);
+          return;
+        }
 
-    if (!multiple) {
-      selectionAction.clear();
-      state.selectionAnchor = key;
+        if (column.key !== null) {
+          this.selectCell({ row, column: column.key }, multiple);
+        }
+      },
+      getFocusedElementPosition() {
+        const element = this.selectionAction.getFocusedElement();
 
-      return;
-    }
+        if (!element) {
+          return null;
+        }
 
-    if (
-      selectionAnchor &&
-      !selectionAction.isSelected() &&
-      props.tableData.inBounds(selectionAnchor) &&
-      !GridDataKeysUtils.isElementsKeyEqual(selectionAnchor, key)
-    ) {
-      selectionAction.set(selectionAnchor, true);
-    }
+        const column = this.tableData.getColumnIndexFromColumnKey(element.column);
+        const row = this.tableData.getRowIndexFromKey(element.row);
 
-    selectionAction.set(key, !selected);
-    state.selectionAnchor = key;
-  });
-
-  function select(cell: IDraggingPosition, multiple: boolean, range: boolean, temporary: boolean) {
-    if (state.range) {
-      return;
-    }
-
-    const column = props.tableData.getColumn(cell.colIdx);
-
-    if (!column) {
-      return;
-    }
-
-    const isIndexColumn = props.tableData.isIndexColumn(column);
-    const row = props.tableData.getRow(cell.rowIdx);
-
-    if (!row) {
-      return;
-    }
-
-    if (range && !isIndexColumn && column.key !== null) {
-      const anchor = state.selectionAnchor && props.tableData.inBounds(state.selectionAnchor) ? state.selectionAnchor : { row, column: column.key };
-
-      const rowIdx = props.tableData.getRowIndexFromKey(anchor.row);
-      const colIdx = props.tableData.getColumnIndexFromColumnKey(anchor.column);
-
-      selectRange({ rowIdx, colIdx }, cell, multiple, temporary);
-
-      return;
-    }
-
-    if (isIndexColumn) {
-      state.selectionAnchor = null;
-      selectRows(row, row, undefined, multiple, temporary);
-
-      return;
-    }
-
-    if (column.key !== null) {
-      selectCell({ row, column: column.key }, multiple);
-    }
-  }
-
-  function getFocusedElementPosition() {
-    const element = props.selectionAction.getFocusedElement();
-
-    if (!element) {
-      return null;
-    }
-
-    const column = props.tableData.getColumnIndexFromColumnKey(element.column);
-    const row = props.tableData.getRowIndexFromKey(element.row);
-
-    return { rowIdx: row, columnIdx: column };
-  }
-
-  const clearSelection = action(function clearSelection() {
-    state.selectionAnchor = null;
-    state.temporarySelection.clear();
-    props.selectionAction.clear();
-  });
-
-  return {
-    get selectedCells() {
-      return props.selectionAction.selectedElements;
+        return { rowIdx: row, columnIdx: column };
+      },
+      clearSelection() {
+        this.selectionAnchor = null;
+        this.temporarySelection.clear();
+        this.selectionAction.clear();
+      },
+    }),
+    {
+      tableData: observable.ref,
+      selectionAction: observable.ref,
+      temporarySelection: observable,
+      selectRows: action,
+      selectRange: action.bound,
+      selectColumn: action.bound,
+      selectTable: action.bound,
+      ensureSelectionAnchor: action.bound,
+      selectCell: action,
+      clearSelection: action.bound,
     },
-    ensureSelectionAnchor,
-    select,
-    selectColumn,
-    selectTable,
-    getFocusedElementPosition,
-    isSelected,
-    selectRange,
-    clearSelection,
-  };
+    { tableData, selectionAction, getHeaderOrder },
+    ['select', 'isSelected', 'getFocusedElementPosition'],
+  );
 }
