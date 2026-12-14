@@ -17,8 +17,7 @@ import type { IDataGridSelectionContext } from './DataGridSelectionContext.js';
 interface IGridSelectionState {
   range: boolean;
   temporarySelection: Map<string, IGridDataKey[]>;
-  lastSelectedCell: IDraggingPosition | null;
-  selectionAnchor: { target: IGridDataKey; focus: IGridDataKey } | null;
+  selectionAnchor: IGridDataKey | null;
 }
 
 export function useGridSelectionContext(
@@ -31,7 +30,7 @@ export function useGridSelectionContext(
   return useObjectRef(() => createGridSelectionContext(props), false);
 }
 
-function createGridSelectionContext(props: {
+export function createGridSelectionContext(props: {
   tableData: ITableData;
   selectionAction: GridSelectAction;
   getHeaderOrder: () => string[];
@@ -39,7 +38,6 @@ function createGridSelectionContext(props: {
   const state: IGridSelectionState = {
     range: false,
     temporarySelection: observable.map(),
-    lastSelectedCell: null,
     selectionAnchor: null,
   };
 
@@ -59,21 +57,25 @@ function createGridSelectionContext(props: {
     const firstRowIndex = Math.min(startPosition, lastPosition);
     const lastRowIndex = Math.max(startPosition, lastPosition);
 
-    let selected = true;
+    let selected = multiple || columns.length === 0;
     const rowsSelection: IGridDataKey[][] = [];
     const columnsToSelect: Array<IGridColumnKey | undefined> = columns.length > 0 ? columns : [undefined];
 
     for (let rowIndex = firstRowIndex; rowIndex <= lastRowIndex; rowIndex++) {
       const row = props.tableData.getRow(rowIndex)!;
 
-      for (const column of columnsToSelect) {
-        if (!selectionAction.isElementSelected({ row, column })) {
-          selected = false;
-          break;
+      if (selected) {
+        for (const column of columnsToSelect) {
+          if (!selectionAction.isElementSelected({ row, column })) {
+            selected = false;
+            break;
+          }
         }
       }
 
-      rowsSelection.push(selectionAction.getRowSelection(row));
+      if (temporary) {
+        rowsSelection.push(selectionAction.getRowSelection(row));
+      }
     }
 
     temporarySelection.clear();
@@ -127,8 +129,14 @@ function createGridSelectionContext(props: {
     }
   });
 
-  function selectRange(startPosition: IDraggingPosition, lastPosition: IDraggingPosition, multiple: boolean, temporary = false) {
+  const selectRange = action(function selectRange(
+    startPosition: IDraggingPosition,
+    lastPosition: IDraggingPosition,
+    multiple: boolean,
+    temporary = false,
+  ) {
     state.range = temporary;
+    state.temporarySelection.clear();
     const startColumn = props.tableData.getColumn(startPosition.colIdx);
     const lastColumn = props.tableData.getColumn(lastPosition.colIdx);
 
@@ -142,6 +150,10 @@ function createGridSelectionContext(props: {
     const lastRow = props.tableData.getRow(lastPosition.rowIdx);
 
     if (startRow && lastRow) {
+      if (!temporary) {
+        state.selectionAnchor = { row: startRow, column: startColumn.key };
+      }
+
       selectRows(
         startRow,
         lastRow,
@@ -150,7 +162,7 @@ function createGridSelectionContext(props: {
         temporary,
       );
     }
-  }
+  });
 
   function getColumnsInSelectionRange(startColIdx: string, endColIdx: string): IColumnInfo[] {
     const { getHeaderOrder, tableData } = props;
@@ -174,6 +186,7 @@ function createGridSelectionContext(props: {
   const selectColumn = action(function selectColumn(colIdx: number, multiple: boolean) {
     const { selectionAction, tableData } = props;
 
+    state.selectionAnchor = null;
     state.temporarySelection.clear();
 
     const column = tableData.getColumn(colIdx)?.key ?? undefined;
@@ -187,10 +200,11 @@ function createGridSelectionContext(props: {
     selectionAction.set({ column }, !selected);
   });
 
-  function selectTable() {
+  const selectTable = action(function selectTable() {
+    state.selectionAnchor = null;
     state.temporarySelection.clear();
     props.selectionAction.set({}, true);
-  }
+  });
 
   function isSelected(rowIdx: number, colIdx: number) {
     const column = props.tableData.getColumn(colIdx)?.key ?? undefined;
@@ -214,13 +228,14 @@ function createGridSelectionContext(props: {
     return props.selectionAction.isElementSelected({ row, column });
   }
 
-  function setSelectionAnchor(target: IGridDataKey | undefined) {
-    const focus = target && props.selectionAction.getFocusedElement();
-    state.selectionAnchor = target && focus && !GridDataKeysUtils.isElementsKeyEqual(focus, target) ? { target, focus } : null;
+  function ensureSelectionAnchor() {
+    if (!props.selectionAction.isSelected() || !state.selectionAnchor || !props.tableData.inBounds(state.selectionAnchor)) {
+      state.selectionAnchor = props.selectionAction.getFocusedElement();
+    }
   }
 
-  function selectCell(key: IGridDataKey, multiple: boolean, anchor: IGridSelectionState['selectionAnchor']) {
-    const { temporarySelection } = state;
+  const selectCell = action(function selectCell(key: IGridDataKey, multiple: boolean) {
+    const { temporarySelection, selectionAnchor } = state;
     const { selectionAction } = props;
     temporarySelection.clear();
 
@@ -228,29 +243,25 @@ function createGridSelectionContext(props: {
 
     if (!multiple) {
       selectionAction.clear();
+      state.selectionAnchor = key;
+
       return;
     }
 
-    if (anchor && !selectionAction.isSelected() && GridDataKeysUtils.isElementsKeyEqual(anchor.target, key)) {
-      selectionAction.set(anchor.focus, true);
+    if (
+      selectionAnchor &&
+      !selectionAction.isSelected() &&
+      props.tableData.inBounds(selectionAnchor) &&
+      !GridDataKeysUtils.isElementsKeyEqual(selectionAnchor, key)
+    ) {
+      selectionAction.set(selectionAnchor, true);
     }
 
     selectionAction.set(key, !selected);
-  }
+    state.selectionAnchor = key;
+  });
 
   function select(cell: IDraggingPosition, multiple: boolean, range: boolean, temporary: boolean) {
-    const { lastSelectedCell, selectionAnchor } = state;
-    state.selectionAnchor = null;
-
-    if (!temporary) {
-      state.lastSelectedCell = cell;
-    }
-
-    if (range && lastSelectedCell) {
-      selectRange(lastSelectedCell, cell, multiple, temporary);
-      return;
-    }
-
     if (state.range) {
       return;
     }
@@ -268,13 +279,26 @@ function createGridSelectionContext(props: {
       return;
     }
 
+    if (range && !isIndexColumn && column.key !== null) {
+      const anchor = state.selectionAnchor && props.tableData.inBounds(state.selectionAnchor) ? state.selectionAnchor : { row, column: column.key };
+
+      const rowIdx = props.tableData.getRowIndexFromKey(anchor.row);
+      const colIdx = props.tableData.getColumnIndexFromColumnKey(anchor.column);
+
+      selectRange({ rowIdx, colIdx }, cell, multiple, temporary);
+
+      return;
+    }
+
     if (isIndexColumn) {
+      state.selectionAnchor = null;
       selectRows(row, row, undefined, multiple, temporary);
+
       return;
     }
 
     if (column.key !== null) {
-      selectCell({ row, column: column.key }, multiple, range ? null : selectionAnchor);
+      selectCell({ row, column: column.key }, multiple);
     }
   }
 
@@ -291,17 +315,17 @@ function createGridSelectionContext(props: {
     return { rowIdx: row, columnIdx: column };
   }
 
-  function clearSelection() {
+  const clearSelection = action(function clearSelection() {
     state.selectionAnchor = null;
     state.temporarySelection.clear();
     props.selectionAction.clear();
-  }
+  });
 
   return {
     get selectedCells() {
       return props.selectionAction.selectedElements;
     },
-    setSelectionAnchor,
+    ensureSelectionAnchor,
     select,
     selectColumn,
     selectTable,

@@ -672,6 +672,11 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
                   tabIndex={-1}
                   {...rest}
                   className={clsx('data-grid__container', 'theme-typography--caption', className)}
+                  onMouseDownCapture={event => {
+                    if (event.button === 0 && (event.ctrlKey || event.metaKey || event.shiftKey)) {
+                      gridSelectionContext.ensureSelectionAnchor();
+                    }
+                  }}
                   onMouseDown={onMouseDownHandler}
                   onMouseMove={onMouseMoveHandler}
                 >
