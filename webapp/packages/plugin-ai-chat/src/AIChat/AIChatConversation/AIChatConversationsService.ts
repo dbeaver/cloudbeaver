@@ -48,8 +48,7 @@ export class AIChatConversationsService extends Disposable {
   readonly onCreateConversation: Executor<CreateConversationExecutorData>;
 
   get defaultConversation(): AIChatConversationInfo | null {
-    const context = this.aiChatContextService.currentContext;
-    const conversations = this.aiChatConversationsResource.get(ChatConversationConnectionKey(context?.connectionKey));
+    const conversations = this.aiChatConversationsResource.get(ChatConversationConnectionKey(this.connectionKey));
     const sorted = conversations.filter(isDefined).sort(compareConversations);
 
     return sorted[0] ?? null;
@@ -70,6 +69,10 @@ export class AIChatConversationsService extends Disposable {
     return false;
   }
 
+  private get connectionKey(): IConnectionInfoParams | undefined {
+    return this.aiChatContextService.currentContext?.connectionKey;
+  }
+
   private conversationId: string | null;
   private reactionDisposer: IReactionDisposer | null = null;
 
@@ -87,15 +90,14 @@ export class AIChatConversationsService extends Disposable {
     this.onCreateConversation = new Executor();
     this.conversationId = null;
 
-    this.aiChatContextService.onContextChange.addHandler(this.resetConversation.bind(this));
-
     this.aiChatConversationsResource.onItemDelete.addHandler(conversationId => {
       if (this.conversationId === conversationId) {
         this.resetConversation();
       }
     });
 
-    makeObservable<this, 'conversationId'>(this, {
+    makeObservable<this, 'conversationId' | 'connectionKey'>(this, {
+      connectionKey: computed.struct,
       conversationId: observable.ref,
       currentConversationId: computed,
       defaultConversation: computed,
@@ -106,8 +108,12 @@ export class AIChatConversationsService extends Disposable {
   startSynchronization(): void {
     this.reactionDisposer?.();
     this.reactionDisposer = reaction(
-      () => [this.aiChatService.isActive, this.aiChatContextService.currentContext] as const,
-      ([active]) => {
+      () => [this.aiChatService.isActive, this.connectionKey] as const,
+      ([active, key], previous) => {
+        if (previous && key !== previous[1]) {
+          this.resetConversation();
+        }
+
         if (active) {
           this.ensureConversation().catch((exception: Error) => {
             this.notificationService.logException(exception, 'plugin_ai_chat_conversation_initialization_failed');
@@ -194,11 +200,11 @@ export class AIChatConversationsService extends Disposable {
   }
 
   private async ensureConversation(): Promise<void> {
-    const context = this.aiChatContextService.currentContext;
-    await this.aiChatConversationsResource.load(ChatConversationConnectionKey(context?.connectionKey));
+    const key = this.connectionKey;
+    await this.aiChatConversationsResource.load(ChatConversationConnectionKey(key));
 
-    if (this.aiChatService.isActive && context === this.aiChatContextService.currentContext && !this.currentConversationId) {
-      await this.createConversation(context?.connectionKey ?? null);
+    if (this.aiChatService.isActive && key === this.connectionKey && !this.currentConversationId) {
+      await this.createConversation(key ?? null);
     }
   }
 
