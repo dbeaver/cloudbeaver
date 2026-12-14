@@ -48,6 +48,7 @@ export class AIChatContextService extends Bootstrap {
   }
 
   private context: IAIChatContextInfo | null = null;
+  private overriddenConnection: IConnectionInfoParams | null = null;
   private contextDisposer?: IReactionDisposer;
   private tabDisposer?: IReactionDisposer;
 
@@ -69,6 +70,7 @@ export class AIChatContextService extends Bootstrap {
   }
 
   setContext(context: IAIChatContextInfo | null): void {
+    this.overriddenConnection = this.getContext()?.connectionKey ?? null;
     this.context = context;
     this.settings.context = context;
   }
@@ -99,6 +101,7 @@ export class AIChatContextService extends Bootstrap {
 
   private handleTabsInit(initialized: boolean): void {
     this.tabDisposer?.();
+    this.overriddenConnection = null;
     this.context = null;
 
     if (!initialized) {
@@ -106,15 +109,23 @@ export class AIChatContextService extends Bootstrap {
     }
 
     this.tabDisposer = reaction(
-      () => this.getContext() ?? this.settings.context ?? null,
-      (context, previous) => {
-        // Keep a manual choice when only the editor's schema or catalog changes.
-        const sameConnection = context && previous && isConnectionInfoParamEqual(context.connectionKey, previous.connectionKey);
+      () => {
+        const context = this.getContext();
 
-        if (sameConnection && !comparer.structural(this.context, previous)) {
+        return { context, fallback: context ? null : (this.settings.context ?? null) };
+      },
+      ({ context, fallback }) => {
+        // A closing tab can lose its datasource before the next tab becomes active.
+        if (!context) {
+          this.context = fallback;
           return;
         }
 
+        if (this.overriddenConnection && isConnectionInfoParamEqual(context.connectionKey, this.overriddenConnection)) {
+          return;
+        }
+
+        this.overriddenConnection = null;
         this.context = context;
       },
       { equals: comparer.structural, fireImmediately: true },
