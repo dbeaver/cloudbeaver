@@ -74,9 +74,9 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
 
   constructor(serviceProvider: Container<any>) {
     this.serviceProvider = serviceProvider;
-    this.dataSourceScope = this.serviceProvider.createChildUnsafe(Layer.succeed(IDatabaseDataSource, this as unknown as IDatabaseDataSource), {
-      lazy: true,
-    });
+    const source = Layer.external(IDatabaseDataSource, () => this as unknown as IDatabaseDataSource);
+
+    this.dataSourceScope = this.serviceProvider.createChildUnsafe(source);
     this.actions = this.dataSourceScope.getUnsafe(IDatabaseDataActions) as unknown as IDatabaseDataActions<TOptions, TResult>;
 
     this.access = DatabaseDataAccessMode.Default;

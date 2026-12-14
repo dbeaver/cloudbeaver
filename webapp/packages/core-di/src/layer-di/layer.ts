@@ -419,6 +419,19 @@ export class Layer<in ROut = never, out RIn = never> {
   }
 
   /**
+   * Reads an externally owned value on each resolution, without caching or disposing it.
+   */
+  static external<S extends AnyServiceId>(service: S, read: () => ServiceType<S>): Layer<ServiceKey<S>, never> {
+    return new Layer({
+      _tag: 'Single',
+      id: Symbol(`external:${formatServiceId(service)}`),
+      token: service,
+      lifetime: 'transient',
+      build: read,
+    });
+  }
+
+  /**
    * Like `Layer.auto()`, but every resolution creates a new instance.
    */
   static transient<Ctor extends Constructor<any, any>>(ctor: Ctor & NoInfer<AutoInjectable<Ctor>>): Layer<ServiceKey<Ctor>, DepsKeys<AutoDeps<Ctor>>>;

@@ -15,6 +15,11 @@ import { IDatabaseDataResult } from './IDatabaseDataResult.js';
 import { IDatabaseDataSource } from './IDatabaseDataSource.js';
 import { Container, Disposable, formatServiceId, Layer, type ServiceId, inject } from '@cloudbeaver/core-di';
 
+interface IResultScope<TResult> {
+  readonly container: Container<any>;
+  result: TResult;
+}
+
 export class DatabaseDataActions<TOptions, TResult extends IDatabaseDataResult>
   extends Disposable
   implements IDatabaseDataActions<TOptions, TResult>
@@ -23,7 +28,7 @@ export class DatabaseDataActions<TOptions, TResult extends IDatabaseDataResult>
   private readonly serviceProvider: Container<any> = inject(Container);
 
   readonly registeredActions: Map<ServiceId<unknown>, ServiceId<unknown>[]>;
-  private resultScopes: Map<string, Container<any>>;
+  private resultScopes: Map<string, IResultScope<TResult>>;
 
   constructor() {
     super();
@@ -99,7 +104,7 @@ export class DatabaseDataActions<TOptions, TResult extends IDatabaseDataResult>
       throw new Error(`Result ${result.uniqueResultId} not found in the source`);
     }
 
-    const value = untracked(() => scope.getUnsafe(Action));
+    const value = untracked(() => scope.container.getUnsafe(Action));
 
     if (implementation && typeof implementation === 'function' && !(value instanceof implementation)) {
       throw new Error(`Action ${formatServiceId(Action)} not found for format ${this.source.dataFormat}`);
@@ -112,23 +117,24 @@ export class DatabaseDataActions<TOptions, TResult extends IDatabaseDataResult>
     const scopes = Array.from(this.resultScopes.entries()).filter(([key]) => !results.find(result => result.uniqueResultId === key));
 
     for (const [key, scope] of scopes) {
-      scope.dispose();
+      scope.container.dispose();
       this.resultScopes.delete(key);
     }
 
     for (const result of results) {
-      if (!this.resultScopes.has(result.uniqueResultId)) {
-        this.resultScopes.set(
-          result.uniqueResultId,
-          this.serviceProvider.createChildUnsafe(
-            Layer.merge(
-              Layer.succeed(IDatabaseDataResult, result),
-              Layer.succeed(IDatabaseDataSource, this.source as unknown as IDatabaseDataSource),
-            ),
-            { lazy: true },
-          ),
-        );
+      const existing = this.resultScopes.get(result.uniqueResultId);
+
+      if (existing) {
+        existing.result = result;
+        continue;
       }
+
+      const scope: IResultScope<TResult> = {
+        result,
+        container: this.serviceProvider.createChildUnsafe(Layer.external(IDatabaseDataResult, () => scope.result)),
+      };
+
+      this.resultScopes.set(result.uniqueResultId, scope);
     }
 
     return this;
@@ -136,7 +142,7 @@ export class DatabaseDataActions<TOptions, TResult extends IDatabaseDataResult>
 
   override dispose(): Promise<void> | void {
     for (const scope of this.resultScopes.values()) {
-      scope.dispose();
+      scope.container.dispose();
     }
 
     this.resultScopes.clear();
