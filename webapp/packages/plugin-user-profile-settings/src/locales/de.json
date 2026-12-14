@@ -1,0 +1,7 @@
+{
+  "plugin_user_profile_settings_tab_label": "Voreinstellungen",
+  "plugin_user_profile_settings_action_description": "Benutzervoreinstellungen",
+  "plugin_user_profile_settings_save_success": "Voreinstellungen erfolgreich gespeichert",
+  "plugin_user_profile_settings_save_fail": "Voreinstellungen konnten nicht gespeichert werden",
+  "plugin_user_profile_settings_restore_defaults": "Standardwerte wiederherstellen"
+}

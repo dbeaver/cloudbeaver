@@ -1,0 +1,6 @@
+{
+  "plugin_root_network_state_title": "Mod offline",
+  "plugin_root_network_state_description": "Aplicația este acum în modul offline, unele funcții sunt dezactivate",
+  "plugin_root_data_sync_title": "Sincronizarea datelor",
+  "plugin_root_data_sync_message": "Există actualizări ale datelor. Doriți să le aplicați? Unele date se pot pierde."
+}

@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -137,8 +137,8 @@ export function useFocus<T extends HTMLElement>({ autofocus, focusFirstChild, on
       reference.removeEventListener('focusin', focusHandler);
       reference.removeEventListener('focusout', blurHandler);
     };
-    // TODO: probably we need to create a PR to https://github.com/facebook/react/blob/main/packages/eslint-plugin-react-hooks for custom stable hooks
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // TODO: revisit this suppression when the hooks lint rule can recognize custom stable hooks.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [reference]);
 
   useLayoutEffect(

@@ -1,0 +1,9 @@
+{
+  "version": "バージョン",
+  "versions": "バージョン一覧",
+  "version_date": "リリース日",
+  "version_tag": "タグ",
+  "version_latest": "最新",
+  "version_current": "現在",
+  "versions_load_fail": "最新のアプリバージョン情報を取得できませんでした"
+}

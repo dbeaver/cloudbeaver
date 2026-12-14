@@ -8,7 +8,6 @@
 
 import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
 import { PluginBootstrap } from './PluginBootstrap.js';
-import { LocaleService } from './LocaleService.js';
 import { ServerConfigurationAdministrationNavService } from './ConfigurationWizard/ServerConfigurationAdministrationNavService.js';
 import { ServerConfigurationService } from './ConfigurationWizard/ServerConfiguration/ServerConfigurationService.js';
 import { ServerConfigurationFormService } from './ConfigurationWizard/ServerConfiguration/ServerConfigurationFormService.js';
@@ -27,7 +26,6 @@ export default ModuleRegistry.add({
     serviceCollection
       .addSingleton(Bootstrap, proxy(AdministrationScreenServiceBootstrap))
       .addSingleton(Bootstrap, proxy(ConfigurationWizardPagesBootstrapService))
-      .addSingleton(Bootstrap, LocaleService)
       .addSingleton(Bootstrap, proxy(PluginBootstrap))
       .addSingleton(AdministrationViewService)
       .addSingleton(PluginBootstrap)

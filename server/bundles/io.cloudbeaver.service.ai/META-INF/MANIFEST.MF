@@ -5,6 +5,7 @@ Bundle-SymbolicName: io.cloudbeaver.service.ai;singleton:=true
 Bundle-Version: 1.0.9.qualifier
 Bundle-Release-Date: 20261221
 Bundle-Vendor: DBeaver Corp
+Bundle-RequiredExecutionEnvironment: JavaSE-25
 Bundle-ActivationPolicy: lazy
 Automatic-Module-Name: io.cloudbeaver.service.ai
 Require-Bundle: org.jkiss.dbeaver.model.ai;visibility:=reexport,

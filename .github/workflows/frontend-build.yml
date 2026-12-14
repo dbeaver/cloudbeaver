@@ -43,33 +43,42 @@ jobs:
           project_deps_path: "./cloudbeaver/project.deps"
           token: ${{ secrets.DEVOPS_ISSUE_RO_TOKEN }}
 
-      - run: corepack enable
       - uses: actions/setup-node@v4
         with:
           node-version: "24.22.1"
-          cache: "yarn"
-          cache-dependency-path: |
-            cloudbeaver/webapp/yarn.lock
+
+      - name: Set up pnpm
+        id: pnpm
+        run: |
+          corepack enable pnpm
+          store_path="$(pnpm store path --silent)"
+          echo "store-path=$store_path" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm.outputs.store-path }}
+          key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cloudbeaver/webapp/pnpm-lock.yaml') }}
 
       - name: restore typescript cache
         uses: actions/cache@v4
         with:
           path: |
-            "cloudbeaver/webapp/common-*/**/*/lib"
-            "cloudbeaver/webapp/**/packages/*/dist"
-          key: ${{ runner.os }}-dist-${{ hashFiles('cloudbeaver/webapp/yarn.lock') }}
+            cloudbeaver/webapp/common-*/@dbeaver/*/lib
+            cloudbeaver/webapp/packages/*/dist
+          key: ${{ runner.os }}-dist-${{ hashFiles('cloudbeaver/webapp/pnpm-lock.yaml') }}
           restore-keys: |
             ${{ runner.os }}-dist-
 
+      - run: pnpm install --frozen-lockfile
+
       - if: inputs.clean-cache
-        run: yarn clear
+        run: pnpm --filter cloudbeaver-ce --filter common-react --filter common-typescript clear
 
-      - run: yarn install --immutable
-
-      - run: yarn bundle
+      - run: pnpm bundle
         working-directory: ./cloudbeaver/webapp/packages/product-default
 
-      - run: yarn test
+      - run: pnpm test
 
       # - name: Archive build artifacts
       #   uses: actions/upload-artifact@v4

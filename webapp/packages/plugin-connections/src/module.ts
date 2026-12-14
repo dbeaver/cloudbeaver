@@ -13,7 +13,6 @@ import { ConnectionsExplorerBootstrap } from './NavNodes/ConnectionsExplorerBoot
 import { PluginBootstrap } from './PluginBootstrap.js';
 import { ConnectionNavNodeService } from './NavNodes/ConnectionNavNodeService.js';
 import { ConnectionFoldersBootstrap } from './NavNodes/ConnectionFoldersBootstrap.js';
-import { LocaleService } from './LocaleService.js';
 import { ConnectionMenuBootstrap } from './ContextMenu/ConnectionMenuBootstrap.js';
 import { ConnectionOriginInfoTabService } from './ConnectionForm/OriginInfo/ConnectionOriginInfoTabService.js';
 import { ConnectionOptionsTabService } from './ConnectionForm/Options/ConnectionOptionsTabService.js';
@@ -38,7 +37,6 @@ export default ModuleRegistry.add({
       .addSingleton(Bootstrap, proxy(InitializationSettingsTabService))
       .addSingleton(Bootstrap, proxy(ConnectionOriginInfoTabService))
       .addSingleton(Bootstrap, proxy(ConnectionsExplorerBootstrap))
-      .addSingleton(Bootstrap, LocaleService)
       .addSingleton(Bootstrap, PluginBootstrap)
       .addSingleton(Dependency, proxy(ConnectionAuthService))
       .addSingleton(Dependency, proxy(PluginConnectionsSettingsService))

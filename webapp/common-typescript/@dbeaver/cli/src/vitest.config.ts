@@ -10,7 +10,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['**/lib/**/*.test.js'],
-    exclude: ['node_modules/**'],
+    exclude: ['**/node_modules/**'],
     isolate: false,
     watch: false,
   },

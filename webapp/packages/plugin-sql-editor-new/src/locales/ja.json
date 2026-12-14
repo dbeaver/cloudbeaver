@@ -1,0 +1,6 @@
+{
+  "plugin_sql_editor_new_merge_conflict_keep_current_label": "現在の内容を保持",
+  "plugin_sql_editor_new_merge_conflict_keep_current_tooltip": "現在の変更を保持",
+  "plugin_sql_editor_new_merge_conflict_accept_incoming_label": "受信した内容を採用",
+  "plugin_sql_editor_new_merge_conflict_accept_incoming_tooltip": "受信した変更を採用"
+}

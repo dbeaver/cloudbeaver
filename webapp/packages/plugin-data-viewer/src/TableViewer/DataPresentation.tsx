@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -42,7 +42,7 @@ export const DataPresentation = observer<Props>(function DataPresentation({
       return null;
     }
 
-    // eslint-disable-next-line react/no-unescaped-entities
+    // oxlint-disable-next-line react/no-unescaped-entities
     return <TextPlaceholder {...rest}>Current data can't be displayed by selected presentation</TextPlaceholder>;
   }
 

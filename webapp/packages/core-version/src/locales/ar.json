@@ -1,0 +1,9 @@
+{
+  "version": "الإصدار",
+  "versions": "الإصدارات",
+  "version_date": "تاريخ الإصدار",
+  "version_tag": "الوسم",
+  "version_latest": "الأحدث",
+  "version_current": "الحالي",
+  "versions_load_fail": "تعذر جلب معلومات أحدث إصدار من التطبيق"
+}
