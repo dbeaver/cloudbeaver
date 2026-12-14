@@ -78,6 +78,10 @@ jobs:
       - run: pnpm bundle
         working-directory: ./cloudbeaver/webapp/packages/product-default
 
+      - name: Bundle CloudBeaver DAM Remote
+        run: pnpm bundle
+        working-directory: ./cloudbeaver/webapp/packages/product-dam-remote
+
       - run: pnpm test
 
       # - name: Archive build artifacts
