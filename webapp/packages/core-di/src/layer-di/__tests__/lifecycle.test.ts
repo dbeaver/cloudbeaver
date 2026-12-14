@@ -8,17 +8,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  Bootstrap,
-  DIError,
-  Disposable,
-  Layer,
-  PreloadBootstrap,
-  createContainer,
-  startContainer,
-  type Inject,
-  type Scope,
-} from '../index.js';
+import { Bootstrap, DIError, Disposable, Layer, PreloadBootstrap, createContainer, startContainer, type Inject, type Scope } from '../index.js';
 
 describe('2-stage CloudBeaver Lifecycle, DAG-parallel load, and restart()', () => {
   it('completes all PreloadBootstrap phases before starting main Bootstrap phases and disposes LIFO', async () => {

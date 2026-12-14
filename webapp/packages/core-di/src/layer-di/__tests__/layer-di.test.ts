@@ -309,6 +309,41 @@ describe('Layer DI core abstractions', () => {
     expect(mermaid).toContain('-->');
   });
 
+  it('reads the current external value for new scoped services without taking ownership', () => {
+    const source = { dispose: vi.fn() };
+    const Source = createService<typeof source>('Source');
+    const Result = createService<string>('Result');
+    let result = 'first';
+
+    class Action {
+      readonly source = inject(Source);
+      readonly result = inject(Result);
+      readonly dispose = vi.fn();
+    }
+
+    class LateAction extends Action {}
+
+    const root = createContainer(
+      Layer.wire(
+        Layer.external(Source, () => source),
+        Layer.scopedService(Action),
+        Layer.scopedService(LateAction),
+      ),
+    );
+    const child = root.createChild(Layer.external(Result, () => result));
+    const action = child.get(Action);
+
+    expect(action.result).toBe('first');
+    result = 'refreshed';
+    expect(child.get(Action)).toBe(action);
+    expect(child.get(LateAction).result).toBe('refreshed');
+
+    child.dispose();
+    expect(action.dispose).toHaveBeenCalledOnce();
+    root.dispose();
+    expect(source.dispose).not.toHaveBeenCalled();
+  });
+
   it('supports Layer.classes(), Layer.transient(), Layer.scopedService(), Layer.scopedFactory(), and Container self-injection', async () => {
     const DataSource = createService<{ readonly id: string }>('DataSource');
     const DataAction = createService<{ readonly sourceId: string; readonly resolvedContainer: Container<any> }>('DataAction');
