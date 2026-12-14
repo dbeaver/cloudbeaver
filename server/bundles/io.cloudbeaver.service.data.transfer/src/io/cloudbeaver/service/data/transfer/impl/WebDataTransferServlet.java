@@ -59,7 +59,7 @@ public class WebDataTransferServlet extends WebServiceServletBase {
         if (taskInfo == null) {
             throw new DBWebException("Session task '" + dataFileId + "' not found");
         }
-        if (taskInfo.getResultsInfo() == null && !session.hasPermission(DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION)) {
+        if (!session.hasPermission(DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION)) {
             response.sendError(HttpServletResponse.SC_FORBIDDEN, "Access denied");
             return;
         }

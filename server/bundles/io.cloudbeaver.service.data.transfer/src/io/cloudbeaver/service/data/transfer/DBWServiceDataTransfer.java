@@ -73,7 +73,10 @@ public interface DBWServiceDataTransfer extends DBWService {
         @NotNull Path path) throws DBWebException;
 
     @NotNull
-    @WebAction(requireGlobalPermissions = RMConstants.PERMISSION_DATA_EDITOR_EXPORT)
+    @WebAction(
+        requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION,
+        requireGlobalPermissions = RMConstants.PERMISSION_DATA_EDITOR_EXPORT
+    )
     WebAsyncTaskInfo dataTransferExportDataFromResults(
         @NotNull WebSQLContextInfo sqlContextInfo,
         @NotNull String resultsId,
