@@ -494,7 +494,7 @@ export class SqlEditorTabService extends Bootstrap {
           continue;
         }
 
-        const canDisconnect = await this.handleCanTabClose(tab);
+        const canDisconnect = await this.canDisposeEditor(tab);
 
         if (!canDisconnect) {
           ExecutorInterrupter.interrupt(contexts);
@@ -504,7 +504,23 @@ export class SqlEditorTabService extends Bootstrap {
     }
   }
 
-  private async handleCanTabClose(editorTab: ITab<ISqlEditorTabState>) {
+  private handleCanTabClose(editorTab: ITab<ISqlEditorTabState>) {
+    const context = this.getExecutionContext(editorTab);
+
+    if (context && this.connectionExecutionContextService.get(context.id)?.executing) {
+      this.notificationService.logInfo({
+        uuid: 'sql-editor-close-busy',
+        title: 'plugin_sql_editor_navigation_tab_close_busy_title',
+        message: 'plugin_sql_editor_navigation_tab_close_busy_message',
+      });
+
+      return false;
+    }
+
+    return this.canDisposeEditor(editorTab);
+  }
+
+  private async canDisposeEditor(editorTab: ITab<ISqlEditorTabState>) {
     const canCloseTabs = await this.sqlResultTabsService.canCloseResultTabs(editorTab.handlerState);
 
     if (!canCloseTabs) {
