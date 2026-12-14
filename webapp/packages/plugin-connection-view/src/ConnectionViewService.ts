@@ -42,7 +42,6 @@ export class ConnectionViewService {
     if (connection.nodePath && connection.connected) {
       const children = this.navNodeManagerService.getTree(connection.nodePath);
 
-      // Direct items can keep their IDs and stale children when the view changes.
       if (!children || children.some(id => !this.navNodeManagerService.getNode(id)?.folder)) {
         await this.navNodeManagerService.refreshTreeWithDeferredInvalidation(connection.nodePath);
       } else {
