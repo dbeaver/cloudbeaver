@@ -7,6 +7,7 @@
  */
 
 import './module.js';
+export * from './AppQueryClient.js';
 export * from './DataSynchronization/DataSynchronizationQueue.js';
 export * from './DataSynchronization/DataSynchronizationService.js';
 export * from './DataSynchronization/ISynchronizationMessage.js';

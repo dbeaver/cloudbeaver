@@ -7,6 +7,7 @@
  */
 
 import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { AppQueryClient } from './AppQueryClient.js';
 import { ServerSettingsService } from './Settings/ServerSettingsService.js';
 import { WorkspaceConfigEventHandler } from './WorkspaceConfigEventHandler.js';
 import { WindowEventsService } from './WindowEventsService.js';
@@ -66,6 +67,7 @@ export default ModuleRegistry.add({
       .addSingleton(Dependency, proxy(SessionResource))
       .addSingleton(Dependency, proxy(ServerSettingsResource))
       .addSingleton(AsyncTaskInfoEventHandler)
+      .addSingleton(AppQueryClient)
       .addSingleton(ServerSettingsService)
       .addSingleton(ServerDefaultSettingsService)
       .addSingleton(WorkspaceConfigEventHandler)

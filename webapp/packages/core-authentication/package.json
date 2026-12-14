@@ -35,6 +35,7 @@
     "@cloudbeaver/core-storage": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
     "@dbeaver/js-helpers": "workspace:*",
+    "@tanstack/query-core": "5.108.7",
     "mobx": "^6",
     "tslib": "^2"
   },

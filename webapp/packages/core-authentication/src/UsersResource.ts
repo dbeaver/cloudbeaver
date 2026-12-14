@@ -37,6 +37,7 @@ import { AuthInfoService } from './AuthInfoService.js';
 import { AuthProviderService } from './AuthProviderService.js';
 import { compareUsersById, isNewUser, NEW_USER_SYMBOL, type AdminUserNew } from './compareUser.js';
 import type { IAuthCredentials } from './IAuthCredentials.js';
+import { UsersQueries } from './UsersQueries.js';
 
 export type AdminUser = AdminUserInfoFragment;
 export type AdminUserOrigin = AdminUserInfoFragment['origins'][number];
@@ -62,7 +63,7 @@ interface UserCreateOptions {
   enabled?: boolean;
 }
 
-@injectable(() => [GraphQLService, ServerConfigResource, AuthProviderService, AuthInfoService, SessionPermissionsResource])
+@injectable(() => [GraphQLService, ServerConfigResource, AuthProviderService, AuthInfoService, SessionPermissionsResource, UsersQueries])
 export class UsersResource extends CachedMapResource<string, AdminUser, UserResourceIncludes> {
   readonly onUserCreate: Executor<AdminUser>;
 
@@ -72,6 +73,7 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
     private readonly authProviderService: AuthProviderService,
     private readonly authInfoService: AuthInfoService,
     sessionPermissionsResource: SessionPermissionsResource,
+    private readonly usersQueries: UsersQueries,
   ) {
     super();
 
@@ -158,6 +160,7 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
 
     const userData = this.get(user.userId)!;
 
+    void this.usersQueries.invalidateLists();
     await this.onUserCreate.execute(userData);
 
     return userData;
@@ -174,8 +177,13 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
     }
   }
 
+  getNewUsers(): AdminUserNew[] {
+    return this.get(UsersResourceNewUsers).filter((user): user is AdminUserNew => user !== undefined && isNewUser(user));
+  }
+
   async grantTeam(userId: string, teamId: string, skipUpdate?: boolean): Promise<void> {
     await this.graphQLService.sdk.grantUserTeam({ userId, teamId });
+    void this.usersQueries.invalidateLists();
 
     if (!skipUpdate) {
       await this.refresh(userId);
@@ -184,6 +192,7 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
 
   async revokeTeam(userId: string, teamId: string, skipUpdate?: boolean): Promise<void> {
     await this.graphQLService.sdk.revokeUserTeam({ userId, teamId });
+    void this.usersQueries.invalidateLists();
 
     if (!skipUpdate) {
       await this.refresh(userId);
@@ -201,11 +210,14 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
     if (!skipUpdate) {
       this.markOutdated(userId);
     }
+
+    void this.usersQueries.invalidateLists();
   }
 
   async setAuthRole(userId: string, authRole?: string, skipUpdate?: boolean): Promise<void> {
     await this.performUpdate(userId, undefined, async () => {
       await this.graphQLService.sdk.setUserAuthRole({ userId, authRole });
+      void this.usersQueries.invalidateLists();
 
       const user = this.get(userId);
 
@@ -229,22 +241,34 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
       userId,
       credentials: processedCredentials.credentials,
     });
+
+    void this.usersQueries.invalidateLists();
   }
 
   async deleteCredentials(userId: string, providerId: string): Promise<void> {
     await this.graphQLService.sdk.deleteUserCredentials({ userId, providerId });
+    void this.usersQueries.invalidateLists();
     await this.refresh(userId);
   }
 
   async deleteUsers(key: ResourceKeySimple<string>): Promise<void> {
-    await ResourceKeyUtils.forEachAsync(key, async key => {
-      if (this.isActiveUser(key)) {
-        throw new Error("You can't delete current logged user");
-      }
+    let deleted = false;
 
-      await this.graphQLService.sdk.deleteUser({ userId: key });
-      this.delete(key);
-    });
+    try {
+      await ResourceKeyUtils.forEachAsync(key, async key => {
+        if (this.isActiveUser(key)) {
+          throw new Error("You can't delete current logged user");
+        }
+
+        await this.graphQLService.sdk.deleteUser({ userId: key });
+        deleted = true;
+        this.delete(key);
+      });
+    } finally {
+      if (deleted) {
+        void this.usersQueries.invalidateLists();
+      }
+    }
   }
 
   isActiveUser(userId: string): boolean {
