@@ -5,10 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, observable, set } from 'mobx';
-import { useState } from 'react';
+import { action, observable } from 'mobx';
 
-import { useObjectRef } from '@cloudbeaver/core-blocks';
+import { useObjectRef, useObservableRef } from '@cloudbeaver/core-blocks';
 import { type IGridColumnKey, type IGridDataKey, type IGridRowKey, GridDataKeysUtils, GridSelectAction } from '@cloudbeaver/plugin-data-viewer';
 
 import { isColumnInfo, type IColumnInfo, type ITableData } from '../TableDataContext.js';
@@ -19,7 +18,10 @@ interface IGridSelectionState {
   range: boolean;
   temporarySelection: Map<string, IGridDataKey[]>;
   lastSelectedCell: IDraggingPosition | null;
-  selectionStart: { cell: IDraggingPosition; focus: IGridDataKey | null } | null;
+  mouseDown: { cell: IDraggingPosition; previousFocus: IGridDataKey | null } | null;
+  setRange(temporary: boolean): void;
+  beginSelection(cell: IDraggingPosition | null): void;
+  finishSelection(cell: IDraggingPosition): void;
 }
 
 export function useGridSelectionContext(
@@ -29,13 +31,30 @@ export function useGridSelectionContext(
 ): IDataGridSelectionContext {
   const props = useObjectRef({ tableData, selectionAction, getHeaderOrder });
 
-  const [state] = useState<IGridSelectionState>(() =>
-    observable({
+  const state = useObservableRef<IGridSelectionState>(
+    () => ({
       range: false,
       temporarySelection: new Map<string, IGridDataKey[]>(),
       lastSelectedCell: null,
-      selectionStart: null,
+      mouseDown: null,
+      setRange(temporary) {
+        this.range = temporary;
+      },
+      beginSelection(cell) {
+        this.mouseDown = cell && { cell, previousFocus: props.selectionAction.getFocusedElement() };
+      },
+      finishSelection(cell) {
+        this.lastSelectedCell = cell;
+        this.mouseDown = null;
+      },
     }),
+    {
+      temporarySelection: observable,
+      setRange: action.bound,
+      beginSelection: action.bound,
+      finishSelection: action.bound,
+    },
+    false,
   );
 
   const selectRows = action(function selectRows(
@@ -123,7 +142,7 @@ export function useGridSelectionContext(
   });
 
   function selectRange(startPosition: IDraggingPosition, lastPosition: IDraggingPosition, multiple: boolean, temporary = false) {
-    set(state, 'range', temporary);
+    state.setRange(temporary);
     const startColumn = props.tableData.getColumn(startPosition.colIdx);
     const lastColumn = props.tableData.getColumn(lastPosition.colIdx);
 
@@ -229,10 +248,10 @@ export function useGridSelectionContext(
   }
 
   function select(cell: IDraggingPosition, multiple: boolean, range: boolean, temporary: boolean) {
-    const { lastSelectedCell, selectionStart: start } = state;
+    const { lastSelectedCell, mouseDown } = state;
 
     if (!temporary) {
-      set(state, { lastSelectedCell: cell, selectionStart: null });
+      state.finishSelection(cell);
     }
 
     if (range && lastSelectedCell) {
@@ -263,8 +282,11 @@ export function useGridSelectionContext(
     }
 
     if (column.key !== null) {
-      const focus = !range && start?.cell.rowIdx === cell.rowIdx && start.cell.colIdx === cell.colIdx ? start.focus : null;
-      selectCell({ row, column: column.key }, multiple, focus);
+      const isSameRow = mouseDown?.cell.rowIdx === cell.rowIdx;
+      const isSameColumn = mouseDown?.cell.colIdx === cell.colIdx;
+      const isCellClick = !range && isSameRow && isSameColumn;
+
+      selectCell({ row, column: column.key }, multiple, isCellClick ? mouseDown.previousFocus : null);
     }
   }
 
@@ -282,7 +304,7 @@ export function useGridSelectionContext(
   }
 
   function clearSelection() {
-    set(state, 'selectionStart', null);
+    state.beginSelection(null);
     state.temporarySelection.clear();
     props.selectionAction.clear();
   }
@@ -292,9 +314,7 @@ export function useGridSelectionContext(
       get selectedCells() {
         return props.selectionAction.selectedElements;
       },
-      beginSelection(cell) {
-        set(state, 'selectionStart', cell && { cell, focus: props.selectionAction.getFocusedElement() });
-      },
+      beginSelection: state.beginSelection,
       select,
       selectColumn,
       selectTable,
