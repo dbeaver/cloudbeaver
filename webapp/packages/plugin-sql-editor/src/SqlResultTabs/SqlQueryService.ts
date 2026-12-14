@@ -32,7 +32,7 @@ import { SqlEditorPermissionService } from '../SqlEditorPermissionService.js';
 
 interface IQueryExecutionOptions {
   onQueryExecutionStart?: (query: string, index: number) => void;
-  onQueryExecuted?: (query: string, index: number, success: boolean) => void;
+  onQueryExecuted?: (query: string, index: number, outcome: 'success' | 'error' | 'cancelled') => void;
 }
 
 export interface IQueryExecutionStatistics {
@@ -244,11 +244,15 @@ export class SqlQueryService {
 
       await model.setCountGain(this.dataViewerSettingsService.getDefaultRowsCount()).setSlice(0).request();
 
-      if (source.cancelled && isNewTabCreated) {
-        this.sqlQueryResultService.removeGroup(editorState, tabGroup.groupId);
-        await model.dispose();
+      if (source.cancelled) {
+        if (isNewTabCreated) {
+          this.sqlQueryResultService.removeGroup(editorState, tabGroup.groupId);
+          await model.dispose();
 
-        return;
+          return;
+        }
+
+        tabGroup.query = source.options?.query ?? query;
       }
 
       model.setName(this.sqlQueryResultService.getTabNameForOrder(tabGroup.nameOrder, 0, model.source.getResults().length));
@@ -351,7 +355,7 @@ export class SqlQueryService {
         try {
           await model.setCountGain(this.dataViewerSettingsService.getDefaultRowsCount()).setSlice(0).request();
         } catch (exception: any) {
-          options?.onQueryExecuted?.(query, i, false);
+          options?.onQueryExecuted?.(query, i, 'error');
 
           let resolution: SqlScriptErrorResolution = source.cancelled ? 'stop' : 'skip';
 
@@ -377,10 +381,11 @@ export class SqlQueryService {
         }
 
         if (source.cancelled) {
-          options?.onQueryExecuted?.(query, i, false);
+          options?.onQueryExecuted?.(query, i, 'cancelled');
           break;
         }
 
+        const stopRequested = source.stopRequested;
         statistics.executedQueries++;
         statistics.executeTime += source.requestInfo.requestDuration;
 
@@ -400,7 +405,11 @@ export class SqlQueryService {
           model = source = undefined;
         }
 
-        options?.onQueryExecuted?.(query, i, true);
+        options?.onQueryExecuted?.(query, i, 'success');
+
+        if (stopRequested) {
+          break;
+        }
       }
 
       statistics.modelId = null;

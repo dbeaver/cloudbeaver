@@ -518,7 +518,7 @@ export class SqlEditorTabService extends Bootstrap {
     }
 
     // Let saves and transaction operations finish before destroy() cancels the context.
-    const context = this.sqlDataSourceService.get(state.editorId)?.executionContext;
+    const context = this.getExecutionContext(editorTab);
     const executionContext = context && this.connectionExecutionContextService.get(context.id);
 
     if (executionContext?.executing) {

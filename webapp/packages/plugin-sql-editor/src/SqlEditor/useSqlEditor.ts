@@ -299,11 +299,11 @@ export function useSqlEditor(state: ISqlEditorTabState): ISQLEditorData {
                 const segment = queries[index]!;
                 this.onSegmentExecute.execute({ segment, type: 'start' });
               },
-              onQueryExecuted: (query, index, success) => {
+              onQueryExecuted: (query, index, outcome) => {
                 const segment = queries[index]!;
                 this.onSegmentExecute.execute({ segment, type: 'end' });
 
-                if (!success) {
+                if (outcome === 'error') {
                   this.onSegmentExecute.execute({ segment, type: 'error' });
                 }
               },
