@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { ConnectionInfoResource, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
+import { ConnectionInfoResource, EConnectionFeature, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
 import { injectable } from '@cloudbeaver/core-di';
 import { NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
 import { type NavigatorViewSettings } from '@cloudbeaver/core-root';
@@ -40,7 +40,11 @@ export class ConnectionViewService {
     const connection = await this.connectionInfoResource.load(connectionKey);
 
     if (connection.nodePath && connection.connected) {
-      await this.navNodeManagerService.refreshNode(connection.nodePath);
+      if (connection.features.includes(EConnectionFeature.flat)) {
+        await this.navNodeManagerService.refreshTreeWithDeferredInvalidation(connection.nodePath);
+      } else {
+        await this.navNodeManagerService.refreshNode(connection.nodePath);
+      }
     }
   }
 }
