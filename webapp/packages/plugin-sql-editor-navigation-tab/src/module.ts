@@ -10,14 +10,12 @@ import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
 import { SqlEditorTabService } from './SqlEditorTabService.js';
 import { SqlEditorNavigatorService } from './SqlEditorNavigatorService.js';
 import { SqlEditorBootstrap } from './SqlEditorBootstrap.js';
-import { LocaleService } from './LocaleService.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-sql-editor-navigation-tab',
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(Bootstrap, LocaleService)
       .addSingleton(Bootstrap, proxy(SqlEditorBootstrap))
       .addSingleton(Bootstrap, proxy(SqlEditorTabService))
       .addSingleton(SqlEditorTabService)

@@ -1,0 +1,6 @@
+{
+  "plugin_data_viewer_references": "参照",
+  "plugin_data_viewer_references_no_references": "参照が見つかりません",
+  "plugin_data_viewer_references_no_reference": "参照が見つかりません",
+  "plugin_data_viewer_references_no_target_node": "対象のノードが見つかりません"
+}

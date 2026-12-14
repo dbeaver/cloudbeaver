@@ -17,7 +17,7 @@
   "scripts": {
     "build": "tsc -b",
     "clean": "rimraf --glob lib",
-    "lint": "eslint ./src/ --ext .ts,.tsx",
+    "lint": "oxlint ./src/",
     "test": "dbeaver-test",
     "validate-dependencies": "core-cli-validate-dependencies"
   },
@@ -25,7 +25,6 @@
     "@cloudbeaver/core-authentication": "workspace:*",
     "@cloudbeaver/core-blocks": "workspace:*",
     "@cloudbeaver/core-di": "workspace:*",
-    "@cloudbeaver/core-localization": "workspace:*",
     "@cloudbeaver/core-resource": "workspace:*",
     "@cloudbeaver/core-root": "workspace:*",
     "@cloudbeaver/core-sdk": "workspace:*",

@@ -1,0 +1,7 @@
+{
+  "core_session_actions_open_url_title": "外部リンクを開く",
+  "core_session_actions_open_url_message": "アプリケーションが外部リンクを開こうとしています。続行しますか？",
+  "core_session_actions_open_url_button": "リンクを開く",
+  "core_session_actions_open_url_error": "URL を開けませんでした",
+  "core_session_actions_popup_blocked": "ブラウザーがポップアップをブロックしました。このサイトのポップアップを許可してください。"
+}

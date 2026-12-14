@@ -1,0 +1,5 @@
+{
+  "plugin_datasource_context_switch_select_connection": "연결 선택",
+  "plugin_datasource_context_switch_select_container": "컨테이너 선택",
+  "plugin_datasource_context_switch_select_container_tooltip": "변경 사항은 \"{name}\" 연결과 관련된 모든 활성 스크립트에 적용됩니다"
+}

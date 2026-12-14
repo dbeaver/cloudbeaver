@@ -35,9 +35,6 @@
       "path": "../core-extensions"
     },
     {
-      "path": "../core-localization"
-    },
-    {
       "path": "../core-projects"
     },
     {
@@ -59,15 +56,6 @@
       "path": "../core-utils"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*",
-    "lib/**/*"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["**/node_modules", "lib/**/*", "lib/**/*"]
 }

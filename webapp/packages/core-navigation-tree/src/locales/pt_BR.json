@@ -1,0 +1,9 @@
+{
+  "core_navigation_tree_navigation_tree_settings_group": "Árvore de navegação",
+  "core_navigation_tree_settings_children_limit": "Quantidade de nós a carregar",
+  "core_navigation_tree_settings_children_limit_description": "Quantidade de nós a carregar em uma única solicitação",
+  "core_navigation_tree_settings_editing": "Edição",
+  "core_navigation_tree_settings_editing_description": "Permitir editar nós, como renomeá-los",
+  "core_navigation_tree_settings_deleting": "Exclusão",
+  "core_navigation_tree_settings_deleting_description": "Permitir excluir nós"
+}

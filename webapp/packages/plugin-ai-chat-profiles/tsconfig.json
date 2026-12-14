@@ -32,9 +32,6 @@
       "path": "../core-executor"
     },
     {
-      "path": "../core-localization"
-    },
-    {
       "path": "../core-resource"
     },
     {
@@ -47,11 +44,6 @@
       "path": "../plugin-ai-profiles"
     }
   ],
-  "include": [
-    "src/**/*"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ]
+  "include": ["src/**/*"],
+  "exclude": ["**/node_modules", "lib/**/*"]
 }
