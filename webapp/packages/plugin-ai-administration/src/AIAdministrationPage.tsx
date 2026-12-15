@@ -8,7 +8,6 @@
 import {
   AdministrationFormSkeleton,
   AdministrationPageSkeleton,
-  withAdministrationLoading,
   AdministrationPageContent,
   AdministrationPageHeader,
   AdministrationPageTitle,
@@ -55,19 +54,19 @@ function renderActions(onCancel?: VoidFunction, onSave?: VoidFunction) {
   );
 }
 
-const AIAdministrationPageContent = observer<{
+export const AIAdministrationPage = observer<{
   formState: AdministrationAISettingsFormState;
-}>(function AIAdministrationPageContent({ formState }) {
+}>(function AIAdministrationPage({ formState }) {
   const translate = useTranslate();
   const notificationService = useService(NotificationService);
-  const profilesLoader = useResource(AIAdministrationPageContent, AIProfilesResource, CachedMapAllKey);
-  const aiEnginesResource = useResource(AIAdministrationPageContent, AiEnginesResource, undefined);
+  const profilesLoader = useResource(AIAdministrationPage, AIProfilesResource, CachedMapAllKey);
+  const aiEnginesResource = useResource(AIAdministrationPage, AiEnginesResource, undefined);
   const profiles = profilesLoader.data.filter(isDefined).sort(compareAIProfiles);
 
   const settingsInfoPart = getAdministrationAISettingsFormInfoPart(formState);
   const exception = getFirstException(formState.exception);
 
-  useAutoLoad(AIAdministrationPageContent, settingsInfoPart);
+  useAutoLoad(AIAdministrationPage, settingsInfoPart);
 
   const changed = settingsInfoPart.isChanged;
   const form = useForm({
@@ -137,13 +136,12 @@ const AIAdministrationPageContent = observer<{
   );
 });
 
-export const AIAdministrationPage = withAdministrationLoading(
+export const aiSettingsLoading = (
   <AdministrationPageSkeleton
     titleToken="ai_administration_settings"
     docLink={WEBSITE_LINKS.AI_SETTINGS_DOCUMENTATION_PAGE}
     actionsSlot={renderActions()}
   >
     <AdministrationFormSkeleton className="tw:max-w-sm tw:p-0!" />
-  </AdministrationPageSkeleton>,
-  AIAdministrationPageContent,
+  </AdministrationPageSkeleton>
 );

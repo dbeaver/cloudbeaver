@@ -6,6 +6,10 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { createElement } from 'react';
+
+import { AdministrationTablePageSkeleton } from '@cloudbeaver/core-administration';
+import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { AIAdministrationBootstrap, AIAdministrationTabsService, EAIAdministrationSub } from '@cloudbeaver/plugin-ai-administration';
@@ -27,6 +31,11 @@ export class AIProfilesAdministrationBootstrap extends Bootstrap {
       name: 'plugin_ai_administration_profiles_title',
       order: 2,
       panel: () => AIProfilesPanel,
+      loadingSlot: createElement(AdministrationTablePageSkeleton, {
+        docLink: WEBSITE_LINKS.AI_PROFILES_DOCUMENTATION_PAGE,
+        createActionToken: 'plugin_ai_administration_create_profile',
+        titleToken: 'plugin_ai_administration_profiles_title',
+      }),
     });
 
     this.aiAdministrationBootstrap.administrationItem.sub.push({ name: EAIAdministrationSub.Profiles });

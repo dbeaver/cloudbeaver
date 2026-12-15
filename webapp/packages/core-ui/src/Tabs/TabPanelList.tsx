@@ -48,7 +48,7 @@ export const TabPanelList = observer<React.PropsWithChildren<TabPanelListProps>>
         .map(
           generateTabElement(
             (tabInfo, key) => (
-              <TabPanel key={key} tabId={key} contents={contents} className={className} loadingSlot={getLoadingSlot?.(key)}>
+              <TabPanel key={key} tabId={key} contents={contents} className={className} loadingSlot={tabInfo.loadingSlot ?? getLoadingSlot?.(key)}>
                 {renderPanel(tabInfo, key)}
               </TabPanel>
             ),

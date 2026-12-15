@@ -7,10 +7,6 @@
  */
 
 import {
-  AdministrationFormSkeleton,
-  AdministrationPageSkeleton,
-  AdministrationSkeleton,
-  withAdministrationLoading,
   AdministrationPageContent,
   AdministrationPageHeader,
   AdministrationPageTitle,
@@ -32,10 +28,10 @@ import {
 import type { TabContainerPanelComponent } from '@cloudbeaver/core-ui';
 import { SystemInformationResource } from './SystemInformationResource.js';
 
-const SystemInformationContent: TabContainerPanelComponent<AdministrationItemContentProps> = observer(function SystemInformationContent() {
+export const SystemInformation: TabContainerPanelComponent<AdministrationItemContentProps> = observer(function SystemInformation() {
   const translate = useTranslate();
   const copy = useClipboard();
-  const systemInformationResource = useResource(SystemInformationContent, SystemInformationResource, undefined);
+  const systemInformationResource = useResource(SystemInformation, SystemInformationResource, undefined);
   const properties = systemInformationResource.data ?? [];
   const { categories, isUncategorizedExists } = useObjectPropertyCategories(properties);
 
@@ -81,15 +77,3 @@ const SystemInformationContent: TabContainerPanelComponent<AdministrationItemCon
     </>
   );
 });
-
-export const SystemInformation = withAdministrationLoading(
-  <AdministrationPageSkeleton
-    titleToken="plugin_system_information_administration_tab_title"
-    actionsSlot={<AdministrationSkeleton className="tw:h-8 tw:w-16" />}
-  >
-    <Group gap medium wrap>
-      <AdministrationFormSkeleton />
-    </Group>
-  </AdministrationPageSkeleton>,
-  SystemInformationContent,
-);

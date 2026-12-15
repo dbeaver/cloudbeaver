@@ -7,17 +7,22 @@
  */
 import { observer } from 'mobx-react-lite';
 
+import { Loader } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 
-import { AIAdministrationPage } from './AIAdministrationPage.js';
+import { AIAdministrationPage, aiSettingsLoading } from './AIAdministrationPage.js';
 import { AISettingsService } from './AISettingsService.js';
 
 export const AIAdministrationMainTabPanel = observer(function AIAdministrationMainTabPanel() {
   const aiSettingsService = useService(AISettingsService);
 
   if (!aiSettingsService.formState) {
-    return null;
+    return aiSettingsLoading;
   }
 
-  return <AIAdministrationPage formState={aiSettingsService.formState} />;
+  return (
+    <Loader suspense fallback={aiSettingsLoading}>
+      <AIAdministrationPage formState={aiSettingsService.formState} />
+    </Loader>
+  );
 });

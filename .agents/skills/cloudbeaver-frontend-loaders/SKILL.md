@@ -17,7 +17,7 @@ Start with the loaded screen. Identify what can appear immediately and what has 
 
 Trace the transition from route activation through the lazy import to the data request. For direct links and reloads, start at the initial HTML. A table skeleton inside a lazy tab cannot appear until the tab's code arrives.
 
-Use `TabPanel.loadingSlot` or `TabPanelList.getLoadingSlot` for the wait before the tab mounts. Let each tab declare its layout through its registration, as profile tabs do with `options.skeleton`. Keep feature IDs out of the parent.
+Use `TabPanel.loadingSlot` or `TabPanelList.getLoadingSlot` for the wait before the tab mounts. Register a fixed skeleton on the tab with `loadingSlot`. Use the list callback for layouts that depend on form state or tab options. Keep feature IDs out of the parent.
 
 If the detailed skeleton also loads lazily, render a simple fallback immediately. A thin bar over an empty page still looks like a blank frame. Reserve the header height and align the content across all three stages — the initial fallback, the local skeleton, and the loaded view. Show cached content directly.
 
@@ -25,7 +25,7 @@ If the detailed skeleton also loads lazily, render a simple fallback immediately
 
 Give the existing `Loader` a `fallback`. If none covers the pending region, wrap just that region. Keep ready controls outside it. Preserve the existing requests, `FormPart` lifecycle, cancellation, and Retry behavior. Use the loading state you already have instead of adding a readiness flag, effect, or second reload.
 
-- **Suspense.** Put `<Loader suspense fallback={<PanelSkeleton />}>` above the component that reads `resource.data`. If the parent reads it first, the parent can suspend before the loader mounts. Use `withAdministrationLoading` when the whole administration panel suspends on render. In Suspense mode, `fallback={null}` selects the default spinner.
+- **Suspense.** Put `<Loader suspense fallback={<PanelSkeleton />}>` above the component that reads `resource.data`. If the parent reads it first, the parent can suspend before the loader mounts. Check the existing tab boundary before adding a loader around a whole panel. In Suspense mode, `fallback={null}` selects the default spinner.
 - **Explicit state.** For a `useResource` result, pass `state={getLoaderState(resource)}` so React's development profiler cannot trigger the `data` getter. If the parent needs cached values, use `tryGetData`. If the first render is blank before the request starts, follow `TeamsPage` and pass `loading={!resource.isLoaded() && !resource.isError()}` so errors can surface.
 
 Distinguish pending, empty, and failed results. For example, Domain Manager shows setup choices only after confirming that no certificate is configured. Until then, reserve space for the certificate form.

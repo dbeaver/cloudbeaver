@@ -6,13 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import {
-  AdministrationTablePageSkeleton,
-  withAdministrationLoading,
-  AdministrationPageContent,
-  AdministrationPageHeader,
-  AdministrationPageTitle,
-} from '@cloudbeaver/core-administration';
+import { AdministrationPageContent, AdministrationPageHeader, AdministrationPageTitle } from '@cloudbeaver/core-administration';
 import { observer } from 'mobx-react-lite';
 import { useMemo } from 'react';
 
@@ -29,13 +23,13 @@ import { AIProfileFormService } from './AIProfileForm/AIProfileFormService.js';
 import { AIProfilesAdministrationTable } from './AIProfilesAdministrationTable.js';
 import { useAIProfilesTable } from './useAIProfilesTable.js';
 
-const AIProfilesPanelContent = observer(function AIProfilesPanelContent() {
+export const AIProfilesPanel = observer(function AIProfilesPanel() {
   const translate = useTranslate();
   const aiProfileFormService = useService(AIProfileFormService);
   const aiSettingsResource = useService(AISettingsResource);
 
-  useResource(AIProfilesPanelContent, AISettingsResource, undefined);
-  const profilesLoader = useResource(AIProfilesPanelContent, AIProfilesResource, CachedMapAllKey);
+  useResource(AIProfilesPanel, AISettingsResource, undefined);
+  const profilesLoader = useResource(AIProfilesPanel, AIProfilesResource, CachedMapAllKey);
   const profiles = profilesLoader.data.filter(isDefined);
   const filters = useAIProfilesTableFilters(profiles);
   const settingsLoaded = aiSettingsResource.isLoaded();
@@ -118,12 +112,3 @@ const AIProfilesPanelContent = observer(function AIProfilesPanelContent() {
     </>
   );
 });
-
-export const AIProfilesPanel = withAdministrationLoading(
-  <AdministrationTablePageSkeleton
-    docLink={WEBSITE_LINKS.AI_PROFILES_DOCUMENTATION_PAGE}
-    createActionToken="plugin_ai_administration_create_profile"
-    titleToken="plugin_ai_administration_profiles_title"
-  />,
-  AIProfilesPanelContent,
-);

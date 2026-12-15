@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { withAdministrationLoading } from '@cloudbeaver/core-administration';
 import { observer } from 'mobx-react-lite';
 
 import { Alert, StaticImage, useAutoLoad, useResource, useTranslate } from '@cloudbeaver/core-blocks';
@@ -23,7 +22,7 @@ import {
   type TeamInfo,
 } from '@cloudbeaver/core-authentication';
 import { ConnectionInfoOriginResource, ConnectionInfoResource, createConnectionParam, isCloudConnection } from '@cloudbeaver/core-connections';
-import { GrantManagementTable, type IGrantManagementTableColumn, GrantManagementTableSkeleton } from '@cloudbeaver/plugin-data-grid';
+import { GrantManagementTable, type IGrantManagementTableColumn } from '@cloudbeaver/plugin-data-grid';
 
 import { getConnectionFormAccessPart } from './getConnectionFormAccessPart.js';
 
@@ -42,36 +41,28 @@ const LAST_LOGIN_COLUMN: IGrantManagementTableColumn<AdminUser | TeamInfo> = {
 
 const COLUMNS: IGrantManagementTableColumn<AdminUser | TeamInfo>[] = [NAME_COLUMN, DESCRIPTION_COLUMN, LAST_LOGIN_COLUMN];
 
-const ConnectionAccessTableContent: TabContainerPanelComponent<IConnectionFormProps> = observer(function ConnectionAccessTableContent({
-  tabId,
-  formState,
-}) {
+export const ConnectionAccessTable: TabContainerPanelComponent<IConnectionFormProps> = observer(function ConnectionAccessTable({ tabId, formState }) {
   const translate = useTranslate();
   const { selected } = useTab(tabId);
   const accessPart = getConnectionFormAccessPart(formState);
 
-  useAutoLoad(ConnectionAccessTableContent, accessPart, selected);
+  useAutoLoad(ConnectionAccessTable, accessPart, selected);
 
-  const userLoader = useResource(
-    ConnectionAccessTableContent,
-    UsersResource,
-    CachedResourceOffsetPageListKey(0, 1000).setParent(UsersResourceFilterKey()),
-    {
-      active: selected,
-    },
-  );
+  const userLoader = useResource(ConnectionAccessTable, UsersResource, CachedResourceOffsetPageListKey(0, 1000).setParent(UsersResourceFilterKey()), {
+    active: selected,
+  });
 
-  const teamLoader = useResource(ConnectionAccessTableContent, TeamsResource, CachedMapAllKey, { active: selected });
+  const teamLoader = useResource(ConnectionAccessTable, TeamsResource, CachedMapAllKey, { active: selected });
 
   const optionsPart = getConnectionFormOptionsPart(formState);
   const connectionParam =
     optionsPart.state.connectionId !== undefined ? createConnectionParam(formState.state.projectId, optionsPart.state.connectionId) : null;
 
-  const connectionInfoResource = useResource(ConnectionAccessTableContent, ConnectionInfoResource, connectionParam, {
+  const connectionInfoResource = useResource(ConnectionAccessTable, ConnectionInfoResource, connectionParam, {
     active: selected,
   });
 
-  const originInfoResource = useResource(ConnectionAccessTableContent, ConnectionInfoOriginResource, connectionParam, {
+  const originInfoResource = useResource(ConnectionAccessTable, ConnectionInfoOriginResource, connectionParam, {
     active: selected,
   });
 
@@ -176,12 +167,3 @@ const ConnectionAccessTableContent: TabContainerPanelComponent<IConnectionFormPr
     </div>
   );
 });
-
-export const ConnectionAccessTable = withAdministrationLoading(
-  <div className="tw:flex tw:flex-1 tw:overflow-auto">
-    <ConnectionSectionWrapper>
-      <GrantManagementTableSkeleton />
-    </ConnectionSectionWrapper>
-  </div>,
-  ConnectionAccessTableContent,
-);

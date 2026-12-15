@@ -7,7 +7,7 @@
  */
 import { observable } from 'mobx';
 import { observer } from 'mobx-react-lite';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { Suspense, useContext, useEffect, useRef, useState } from 'react';
 
 import { type ILoadableState, uuid } from '@cloudbeaver/core-utils';
 
@@ -206,17 +206,16 @@ export const Loader = observer<Props>(function Loader({
   );
 
   const customFallback =
-    fallback !== null && cancelAction ? (
+    fallback === null ? undefined : (
       <>
         {fallback}
         {cancelAction}
       </>
-    ) : (
-      fallback
     );
 
   function renderWrappedChildren() {
-    const suspenseFallback = customFallback ?? (
+    const content = typeof children === 'function' ? children() : children;
+    const spinner = (
       <Loader
         message={message}
         hideMessage={hideMessage}
@@ -233,8 +232,8 @@ export const Loader = observer<Props>(function Loader({
 
     return (
       <LoaderContext.Provider value={contextState}>
-        <ErrorBoundary icon={small} inline={inline} remount suspenseFallback={suspenseFallback}>
-          {typeof children === 'function' ? children() : children}
+        <ErrorBoundary icon={small} inline={inline} remount suspenseFallback={customFallback}>
+          {customFallback ? content : <Suspense fallback={spinner}>{content}</Suspense>}
         </ErrorBoundary>
       </LoaderContext.Provider>
     );
@@ -257,7 +256,7 @@ export const Loader = observer<Props>(function Loader({
       return renderWrappedChildren();
     }
 
-    if (!debouncedLoading && fallback === null) {
+    if (!debouncedLoading && !customFallback) {
       return null;
     }
   }
@@ -272,7 +271,7 @@ export const Loader = observer<Props>(function Loader({
 
   refLoaderDisplayed.state = true;
 
-  if (customFallback !== null && !overlay) {
+  if (customFallback && !overlay) {
     return <LoaderContext.Provider value={contextState}>{customFallback}</LoaderContext.Provider>;
   }
 
