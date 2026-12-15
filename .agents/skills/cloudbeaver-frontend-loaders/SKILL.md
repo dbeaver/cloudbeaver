@@ -1,29 +1,47 @@
 ---
 name: cloudbeaver-frontend-loaders
-description: "Only for CloudBeaver frontend targets under webapp/, including repositories that inherit these workflows. Load when implementing or reviewing spinners, skeletons, or loading states, or fixing layout shifts during loading."
+description: "Only for CloudBeaver frontend UI under the owning repository's webapp/, including repositories explicitly inheriting this workflow. Load when building pages or tabs that load asynchronously, implementing or reviewing skeletons, spinners, or Loader fallbacks, or diagnosing flicker, blank frames, or layout shifts during loading."
 ---
 
-# CloudBeaver frontend loaders
+# CloudBeaver loading states
 
-## Choose feedback for the pending work
+Start with the loaded screen. Identify what can appear immediately and what has to wait. In Teams, for example, the title, search field, and toolbar can stay in place while the table loads.
 
-| Situation | Feedback | Why |
-| --- | --- | --- |
-| First load of a known page, tab, drawer, form, or table | Skeleton in the region that will receive content. In administration this includes direct links, reloads, and the route's lazy chunk. | The user sees where content will appear and the layout has room for it. |
-| Independent regions finish at different times | Render each ready region and keep the fallback inside the region that is still pending. A ready header, search field, or action can appear while its table loads. | Users can read or interact with ready content, and slow requests affect only their own region. |
-| Refresh, filtering, or revalidation with valid content already visible | Keep the current content and its outer layout. For a perceptible delay, show feedback in the toolbar or the control that started the request. | The user keeps their place and can see which action is pending. |
-| An action is running and its duration is unknown, such as Save, Delete, or Test Connection | Use the existing action's loading state or one local spinner in a reserved slot. | The spinner confirms that the action started and identifies what is busy. |
-| The operation reports measurable progress, such as an import | Use a labeled determinate progress indicator. Native `<progress>` takes `value` and `max`. | Progress gives the user information about how much work remains. |
+## Choose what to show
 
-## Keep geometry and behavior stable
+- **First load.** Show a skeleton where the page, tab, drawer, form, or table will appear. Give each independently loading region one visible fallback. Keep navigation available unless a pending check restricts access.
+- **Refresh or filtering.** Keep valid content visible. Preserve focus, scroll position, and selection where still applicable. Show activity on the control that started a slow request.
+- **Actions.** Use the button's busy state or a local spinner with an accessible name. For measurable progress, use a labeled `<progress>` with `value` and `max`.
 
-- Reuse the final layout, panel, and table containers. Match the placeholder's position, width, height, gaps, and wrapping to the real content at the same viewport. Keep action buttons in their final slots. When their labels or icons determine width, size the placeholder with the same translated button and icon.
-- Use the public `Skeleton` primitive from `@dbeaver/ui-kit`. One shape suffices for a table or content area. Give each region one visible skeleton, owned by the component that will fill it. The surrounding route and lazy-tab boundaries can reserve the layout with a quiet fallback while the region becomes available.
-- Trace the whole loading path from direct URL and initial HTML through lazy chunks to data. For admin navigation, pass a ready-to-render fallback to every boundary that can expose a spinner. Keep the menu interactive while unrelated sections load and honor loaders that determine navigation restrictions. Reuse the page and table layouts from `@cloudbeaver/core-administration`. A `Loader` with an explicit `fallback` can provide an error boundary while rendering a skeleton.
-- Pass `getLoaderState(resource)` to a state-driven `Loader`. React development profiling inspects props and can trigger the resource’s suspending `data` getter when the whole result is passed. Mount unrelated controls outside the data boundary. In CloudBeaver, reading `useResource().data` can suspend the component. Read it inside the region that waits for it, or use `tryGetData` with the resource's explicit loading and error states. Preserve permissions, action prerequisites, cancellation, retries, and the distinction between pending, empty, and failed results.
+## Cover the first frame
 
-## Make progress accessible and verify it
+Trace the transition from route activation through the lazy import to the data request. For direct links and reloads, start at the initial HTML. A table skeleton inside a lazy tab cannot appear until the tab's code arrives.
 
-- Hide decorative shapes from assistive technology with `aria-hidden="true"`. Use one localized, polite status announcement for the pending region when feedback is needed. Use `aria-busy` on a named region to defer announcements during updates, and clear it on completion. Keep any live status meant to announce loading outside the busy region.
-- Keep focus on the initiating control or its normal destination. Prefer static skeletons and respect `prefers-reduced-motion` for animated feedback. A standalone indeterminate indicator needs an accessible name. For native `<progress>`, omit `value` when progress is unknown.
-- Check cold navigation and reload with the code chunk and API response delayed independently. Verify that the menu, header, actions, and content edges stay within a few pixels of their settled positions at wide and narrow widths, including buttons with longer translations. Inspect the first painted frame for a spinner flash. Confirm that ready actions work and empty or error states replace the placeholder. Use frame-by-frame recordings or the browser's Layout Shifts track to find movement during and after navigation.
+Use `TabPanel.loadingSlot` or `TabPanelList.getLoadingSlot` for the wait before the tab mounts. Let each tab declare its layout through its registration, as profile tabs do with `options.skeleton`. Keep feature IDs out of the parent.
+
+If the detailed skeleton also loads lazily, render a simple fallback immediately. A thin bar over an empty page still looks like a blank frame. Reserve the header height and align the content across all three stages — the initial fallback, the local skeleton, and the loaded view. Show cached content directly.
+
+## Use the existing Loader
+
+Give the existing `Loader` a `fallback`. If none covers the pending region, wrap just that region. Keep ready controls outside it. Preserve the existing requests, `FormPart` lifecycle, cancellation, and Retry behavior. Use the loading state you already have instead of adding a readiness flag, effect, or second reload.
+
+- **Suspense.** Put `<Loader suspense fallback={<PanelSkeleton />}>` above the component that reads `resource.data`. If the parent reads it first, the parent can suspend before the loader mounts. Use `withAdministrationLoading` when the whole administration panel suspends on render. In Suspense mode, `fallback={null}` selects the default spinner.
+- **Explicit state.** For a `useResource` result, pass `state={getLoaderState(resource)}` so React's development profiler cannot trigger the `data` getter. If the parent needs cached values, use `tryGetData`. If the first render is blank before the request starts, follow `TeamsPage` and pass `loading={!resource.isLoaded() && !resource.isError()}` so errors can surface.
+
+Distinguish pending, empty, and failed results. For example, Domain Manager shows setup choices only after confirming that no certificate is configured. Until then, reserve space for the certificate form.
+
+## Match the loaded layout
+
+Use `Skeleton` from `@dbeaver/ui-kit`. In administration, reuse the page, form, and table skeletons from `@cloudbeaver/core-administration` where they fit. Share the real layout containers, spacing, and wrapping rules. Use the same loading path in administration and the configuration wizard, accounting for controls that only one mode shows.
+
+- **Tables.** Match the toolbar, notices, column headers, and a few rows at the real row height. Include selection or search only where present. Keep the skeleton independent of the heavy grid import.
+- **Forms and settings.** Match the field groups, label and input widths, sidebar, and space for extension fields. A few representative shapes per group are enough. One large rectangle hides the structure.
+- **Actions.** Share the buttons or action slot so icons and translated labels determine width. Disable actions until their data and permissions are ready. If only placeholders can render, reserve the same space without adding a panel behind them.
+
+The UI kit hides decorative shapes from assistive technology. Use one localized `role="status"` per pending region when needed. Keep it outside any region marked `aria-busy` and clear the busy state on completion. Prefer static shapes and respect reduced motion.
+
+## Verify the transition
+
+1. Open a direct link, reload, switch tabs, then revisit a cached tab. Delay JavaScript and API responses separately. Inspect the first painted frame and each transition for gaps, spinner flashes, and duplicate placeholders.
+2. Compare the header, actions, and first row or field at narrow and wide widths, including long translations. Check that positions stay within a few pixels throughout. Exercise affected modes and editions, including CE, EE, TE, and AWS where applicable.
+3. Check refresh, empty results, failure, Retry, and Cancel where available. Confirm that ready controls work and dependent actions stay disabled until safe. Compare unexpected behavior with the base branch before changing shared loading logic.
