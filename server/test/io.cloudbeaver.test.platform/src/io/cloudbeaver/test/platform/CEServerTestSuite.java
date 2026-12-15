@@ -22,6 +22,7 @@ import io.cloudbeaver.app.CEAppStarter;
 import io.cloudbeaver.model.WebConnectionInfoTest;
 import io.cloudbeaver.model.navigator.WebDatabaseObjectInfoTest;
 import io.cloudbeaver.model.navigator.WebNavigatorNodeInfoTest;
+import io.cloudbeaver.model.navigator.WebServiceNavigatorPermissionsTest;
 import io.cloudbeaver.model.rm.RMNIOTest;
 import io.cloudbeaver.model.rm.local.LocalResourceControllerTest;
 import io.cloudbeaver.model.rm.lock.RMLockTest;
@@ -80,6 +81,7 @@ import org.junit.platform.suite.api.Suite;
         WebDataSourceUtilsTest.class,
         WSEventHandlerWorkspaceConfigUpdateTest.class,
         WebNavigatorNodeInfoTest.class,
+        WebServiceNavigatorPermissionsTest.class,
         WebDatabaseObjectInfoTest.class,
         AIProfileCopyTest.class,
         WebAIConfigurationProfileTest.class,

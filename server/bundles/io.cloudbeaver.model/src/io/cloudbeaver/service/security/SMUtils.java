@@ -1,6 +1,6 @@
 /*
  * DBeaver - Universal Database Manager
- * Copyright (C) 2010-2024 DBeaver Corp and others
+ * Copyright (C) 2010-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -60,10 +60,20 @@ public class SMUtils {
     }
 
     public static List<AdminPermissionInfo> findPermissions(@NotNull String permissionsScope) {
+        return findPermissions(permissionsScope, true);
+    }
+
+    @NotNull
+    public static List<AdminPermissionInfo> findVisiblePermissions(@NotNull String permissionsScope) {
+        return findPermissions(permissionsScope, false);
+    }
+
+    @NotNull
+    private static List<AdminPermissionInfo> findPermissions(@NotNull String permissionsScope, boolean includeHidden) {
         List<AdminPermissionInfo> permissionInfos = new ArrayList<>();
         for (WebServiceDescriptor wsd : WebServiceRegistry.getInstance().getWebServices()) {
             for (WebPermissionDescriptor pd : wsd.getPermissions()) {
-                if (permissionsScope.equals(pd.getScope())) {
+                if (permissionsScope.equals(pd.getScope()) && (includeHidden || !pd.isHidden())) {
                     permissionInfos.add(new AdminPermissionInfo(pd));
                 }
             }
