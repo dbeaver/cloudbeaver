@@ -1,6 +1,6 @@
 /*
  * DBeaver - Universal Database Manager
- * Copyright (C) 2010-2024 DBeaver Corp
+ * Copyright (C) 2010-2026 DBeaver Corp
  *
  * All Rights Reserved.
  *
@@ -19,6 +19,8 @@ package io.cloudbeaver.service.ai.gql;
 import io.cloudbeaver.WebServiceUtils;
 import org.jkiss.code.NotNull;
 import org.jkiss.code.Nullable;
+import org.jkiss.dbeaver.DBException;
+import org.jkiss.dbeaver.model.ai.engine.AIEngineProperties;
 import org.jkiss.dbeaver.model.ai.registry.AIEngineDescriptor;
 import org.jkiss.dbeaver.model.meta.Property;
 
@@ -49,4 +51,19 @@ public class WebAIEngine {
         return WebServiceUtils.makeIconId(descriptor.getIcon());
     }
 
+    @NotNull
+    @Property
+    public ModelDiscoverySource getModelDiscoverySource() throws DBException {
+        AIEngineProperties properties = descriptor.createPropertiesInstance();
+        if (properties.getProfileModelCatalogProviderId() != null) {
+            return ModelDiscoverySource.CATALOG;
+        }
+        return properties.supportsProfileModelDiscoveryFromEndpoint() ? ModelDiscoverySource.ENDPOINT : ModelDiscoverySource.MANUAL;
+    }
+
+    public enum ModelDiscoverySource {
+        CATALOG,
+        ENDPOINT,
+        MANUAL
+    }
 }

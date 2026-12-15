@@ -1,0 +1,54 @@
+{
+  "name": "@cloudbeaver/product-dam-remote",
+  "type": "module",
+  "sideEffects": [
+    "./lib/module.js",
+    "./lib/index.js",
+    "src/**/*.ts",
+    "public/**/*",
+    "src/**/*.css"
+  ],
+  "version": "26.3.1",
+  "description": "CloudBeaver DAM Remote",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./dist/index.js",
+    "./*": "./*"
+  },
+  "browserslist": [
+    "extends @cloudbeaver/browserslist-config"
+  ],
+  "scripts": {
+    "build": "rimraf --glob dist && pnpm --filter @cloudbeaver/core-sdk run gql:gen && tsc -b",
+    "bundle": "pnpm run build && vite build --mode production",
+    "dev": "pnpm run build && concurrently -P -k \"pnpm --filter @cloudbeaver/core-sdk run gql:gen:dev\" \"vite {@}\"",
+    "lint": "oxlint ./src/",
+    "version:set": "core-cli-set-version",
+    "validate-dependencies": "core-cli-validate-dependencies"
+  },
+  "dependencies": {
+    "@cloudbeaver/core-browser": "workspace:*",
+    "@cloudbeaver/plugin-sso": "workspace:*",
+    "@cloudbeaver/plugin-tailwindcss-theme": "workspace:*",
+    "@cloudbeaver/product-base": "workspace:*",
+    "@cloudbeaver/product-dam-remote-impl": "workspace:*",
+    "react": "^19",
+    "react-dom": "^19",
+    "tslib": "^2",
+    "vite": "^8"
+  },
+  "product": {
+    "name": "CloudBeaver DAM Remote"
+  },
+  "devDependencies": {
+    "@cloudbeaver/browserslist-config": "workspace:*",
+    "@cloudbeaver/core-cli": "workspace:*",
+    "@cloudbeaver/tsconfig": "workspace:*",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "concurrently": "^10",
+    "rimraf": "^6",
+    "tailwindcss": "4.3.5",
+    "typescript": "^5"
+  }
+}
