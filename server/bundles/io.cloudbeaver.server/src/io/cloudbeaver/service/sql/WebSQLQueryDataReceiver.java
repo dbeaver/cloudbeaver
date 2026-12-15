@@ -87,6 +87,7 @@ class WebSQLQueryDataReceiver implements DBDDataReceiver {
         documentAttribute = null;
         documentIdAttributeName = null;
         DBCResultSetMetaData meta = dbResult.getMeta();
+        webResultSet.setMetaData(meta.getResultProperties());
         List<? extends DBCAttributeMetaData> attributes = meta.getAttributes();
 
         // Detect document attribute
@@ -202,7 +203,6 @@ class WebSQLQueryDataReceiver implements DBDDataReceiver {
         }
 
         webResultSet.setColumns(bindings);
-        webResultSet.setMetaData(dataFormat == WebDataFormat.document ? Map.of() : resultSet.getResultProperties());
         webResultSet.setRows(List.of(rows.toArray(new WebSQLQueryResultSetRow[0])));
         webResultSet.setHasChildrenCollection(resultSet instanceof DBDSubCollectionResultSet);
         webResultSet.setSupportsDataFilter(dataContainer.isFeatureSupported(DBSDataContainer.FEATURE_DATA_FILTER));
