@@ -16,7 +16,7 @@ import {
 } from '@cloudbeaver/core-administration';
 import { observer } from 'mobx-react-lite';
 
-import { Button, Form, useForm, useTranslate, getComputed, TextPlaceholder } from '@cloudbeaver/core-blocks';
+import { Button, Form, useForm, useTranslate, TextPlaceholder } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
@@ -33,7 +33,10 @@ export const SettingsAdministration = observer<AdministrationItemContentProps>(f
   const notificationService = useService(NotificationService);
   const [tabId, setTabId] = useState<string | null>(null);
   const translate = useTranslate();
-  const tabInfo = getComputed(() => (tabId ? settingsAdministrationService.tabsContainer.getTabInfo(tabId) : null));
+  const tabs = settingsAdministrationService.tabsContainer;
+  const tabIds = tabs.getIdList();
+  const selectedId = tabId && tabIds.includes(tabId) ? tabId : tabIds[0];
+  const tabInfo = selectedId ? tabs.getDisplayedTabInfo(selectedId) : undefined;
   const settingsSource = tabInfo?.options?.source;
   const accessor = tabInfo?.options?.accessor;
   const changed = settingsSource?.isEdited() || false;
@@ -69,9 +72,6 @@ export const SettingsAdministration = observer<AdministrationItemContentProps>(f
     setTabId(tab.tabId);
   }
 
-  const tabCount = settingsAdministrationService.tabsContainer.getDisplayed().length;
-  const hideSingleTab = tabCount === 1;
-
   const settingsContent = settingsSource ? (
     <Settings resolver={settingsResolverService} source={settingsSource} accessor={accessor} />
   ) : (
@@ -80,7 +80,7 @@ export const SettingsAdministration = observer<AdministrationItemContentProps>(f
 
   return (
     <AdministrationPageLayout>
-      <TabsState container={settingsAdministrationService.tabsContainer} currentTabId={tabId} onChange={handleTabChange}>
+      <TabsState container={tabs} currentTabId={selectedId ?? null} onChange={handleTabChange}>
         <Form context={form} contents>
           <AdministrationPageHeader
             actionsSlot={
@@ -110,16 +110,14 @@ export const SettingsAdministration = observer<AdministrationItemContentProps>(f
               {translate('plugin_settings_administration_drawer_item_title')}
             </AdministrationPageTitle>
           </AdministrationPageHeader>
-          <AdministrationPageNavigation hidden={hideSingleTab}>
+          <AdministrationPageNavigation hidden={tabIds.length <= 1}>
             <TabList aria-label={translate('plugin_settings_administration_drawer_item_title')} underline />
           </AdministrationPageNavigation>
           <AdministrationPageContent>
             {configurationWizard ? (
               settingsContent
             ) : (
-              <AdministrationFormLoading fallback={<SettingsAdministrationContentSkeleton />}>
-                {tabId === null && tabCount > 0 ? <SettingsAdministrationContentSkeleton /> : settingsContent}
-              </AdministrationFormLoading>
+              <AdministrationFormLoading fallback={<SettingsAdministrationContentSkeleton />}>{settingsContent}</AdministrationFormLoading>
             )}
           </AdministrationPageContent>
         </Form>

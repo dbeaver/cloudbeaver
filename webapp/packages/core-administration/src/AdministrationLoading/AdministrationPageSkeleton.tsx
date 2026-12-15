@@ -35,17 +35,11 @@ export function AdministrationPageSkeleton({ titleToken, docLink, children, navi
             <Translate token={titleToken} />
           </AdministrationPageTitle>
         ) : (
-          <Skeleton className="tw:my-1 tw:h-7 tw:w-44 tw:max-w-full" />
+          <Skeleton className="tw:my-[5px] tw:h-6 tw:w-44 tw:max-w-full" />
         )}
       </AdministrationPageHeader>
       {navigationSlot && <AdministrationPageNavigation>{navigationSlot}</AdministrationPageNavigation>}
-      <AdministrationPageContent>
-        {children ?? (
-          <AdministrationLoadingStatus className="tw:flex tw:flex-1 tw:min-h-0">
-            <Skeleton className="tw:flex-1" />
-          </AdministrationLoadingStatus>
-        )}
-      </AdministrationPageContent>
+      <AdministrationPageContent>{children ?? <AdministrationLoadingStatus />}</AdministrationPageContent>
     </AdministrationPageLayout>
   );
 }

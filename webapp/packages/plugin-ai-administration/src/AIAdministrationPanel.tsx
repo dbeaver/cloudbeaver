@@ -41,7 +41,7 @@ export const AIAdministrationPanel = observer<AdministrationItemContentProps>(fu
         <AdministrationPageNavigation hidden={hasOneTab}>
           <AdministrationTabList aria-label={translate('ai_administration_tab_title')} />
         </AdministrationPageNavigation>
-        <TabPanelList getLoadingSlot={() => null} contents />
+        <TabPanelList getLoadingSlot={() => <span data-administration-page-loading hidden />} contents />
       </TabsState>
     </AdministrationPageLayout>
   );

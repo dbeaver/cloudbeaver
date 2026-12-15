@@ -22,7 +22,11 @@ export const ServerConfigurationInfoSkeleton = observer(function ServerConfigura
   return (
     <ServerConfigurationInfoLayout>
       <AdministrationLoadingStatus>
-        <div className="tw:[&_input]:text-transparent! tw:[&_textarea]:text-transparent!" aria-hidden="true" inert>
+        <div
+          className="tw:[&_input]:text-transparent! tw:[&_textarea]:text-transparent! tw:[&_input:not([type=checkbox])]:bg-(--theme-background)! tw:[&_textarea]:bg-(--theme-background)!"
+          aria-hidden="true"
+          inert
+        >
           <ServerConfigurationInfoFields>
             {serverConfigurationService.serverInfoContainer.get().map(({ id, getLoadingSlot }) => (
               <Fragment key={id}>{getLoadingSlot?.()}</Fragment>

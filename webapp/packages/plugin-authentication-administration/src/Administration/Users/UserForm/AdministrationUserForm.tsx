@@ -77,7 +77,7 @@ export const AdministrationUserForm = observer<Props>(function AdministrationUse
       return <ConnectionAccessPlaceholder fullAccess={userFormInfoPart.state.teams.includes(EAdminPermission.admin)} />;
     }
 
-    return loadingSlots[tabId];
+    return loadingSlots[tabId] ?? detailsLoading;
   }
 
   return (

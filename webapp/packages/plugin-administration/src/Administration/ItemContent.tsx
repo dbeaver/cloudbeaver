@@ -31,8 +31,10 @@ export const ItemContent = observer<Props>(function ItemContent({ activeScreen, 
     return <TextPlaceholder>{translate('ui_page_not_found')}</TextPlaceholder>;
   }
 
+  const loadingSlot = configurationWizard ? undefined : <span data-administration-page-loading hidden />;
+
   if (administrationItemService.itemActivating) {
-    return configurationWizard ? <Loader /> : null;
+    return configurationWizard ? <Loader /> : loadingSlot;
   }
 
   if (activeScreen.sub) {
@@ -42,7 +44,7 @@ export const ItemContent = observer<Props>(function ItemContent({ activeScreen, 
       const Component = sub.getComponent ? sub.getComponent() : item.getContentComponent();
 
       return (
-        <TabPanel tabId={activeScreen.item} loadingSlot={configurationWizard ? undefined : null} contents>
+        <TabPanel tabId={activeScreen.item} loadingSlot={loadingSlot} contents>
           <Component item={item} sub={sub} param={activeScreen.param} configurationWizard={configurationWizard} />
         </TabPanel>
       );
@@ -52,7 +54,7 @@ export const ItemContent = observer<Props>(function ItemContent({ activeScreen, 
   const Component = item.getContentComponent();
 
   return (
-    <TabPanel tabId={activeScreen.item} loadingSlot={configurationWizard ? undefined : null} contents>
+    <TabPanel tabId={activeScreen.item} loadingSlot={loadingSlot} contents>
       <Component item={item} configurationWizard={configurationWizard} />
     </TabPanel>
   );

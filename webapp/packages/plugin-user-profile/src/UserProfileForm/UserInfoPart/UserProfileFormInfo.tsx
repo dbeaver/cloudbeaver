@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -33,7 +33,7 @@ export const UserProfileFormInfo: TabContainerPanelComponent = observer(function
   return (
     <ColoredContainer parent overflow compact vertical noWrap gap>
       <Container medium gap>
-        <Group form gap>
+        <Group className="tw:min-w-0" form gap>
           <Container wrap gap>
             <InputField type="text" name="userId" minLength={1} state={state} readOnly required tiny fill>
               {translate('plugin_user_profile_info_id')}
@@ -45,7 +45,7 @@ export const UserProfileFormInfo: TabContainerPanelComponent = observer(function
               {translate('authentication_user_role')}
             </InputField>
           </Container>
-          <Loader suspense inline>
+          <Loader fallback={null} suspense inline>
             <UserProfileFormInfoMetaParameters state={state} tabSelected={tab.selected} disabled={disabled} />
           </Loader>
         </Group>

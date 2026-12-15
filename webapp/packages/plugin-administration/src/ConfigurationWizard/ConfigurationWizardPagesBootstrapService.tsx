@@ -15,17 +15,12 @@ import { getFirstException } from '@cloudbeaver/core-utils';
 
 import { ADMINISTRATION_SERVER_CONFIGURATION_ITEM } from './ServerConfiguration/ADMINISTRATION_SERVER_CONFIGURATION_ITEM.js';
 import { ServerConfigurationFormStateManager } from './ServerConfiguration/ServerConfigurationFormStateManager.js';
+import { ServerConfigurationPage } from './ServerConfiguration/ServerConfigurationPage.js';
 import { ServerConfigurationService } from './ServerConfiguration/ServerConfigurationService.js';
+import { ServerConfigurationDrawerItem } from './ServerConfiguration/ServerConfigurationDrawerItem.js';
 
 const FinishPage = importLazyComponent(() => import('./Finish/FinishPage.js').then(m => m.FinishPage));
 const FinishPageDrawerItem = importLazyComponent(() => import('./Finish/FinishPageDrawerItem.js').then(m => m.FinishPageDrawerItem));
-const ServerConfigurationDrawerItem = importLazyComponent(() =>
-  import('./ServerConfiguration/ServerConfigurationDrawerItem.js').then(m => m.ServerConfigurationDrawerItem),
-);
-
-const ServerConfigurationPage = importLazyComponent(() =>
-  import('./ServerConfiguration/ServerConfigurationPage.js').then(m => m.ServerConfigurationPage),
-);
 
 const WelcomeDrawerItem = importLazyComponent(() => import('./Welcome/WelcomeDrawerItem.js').then(m => m.WelcomeDrawerItem));
 const WelcomePage = importLazyComponent(() => import('./Welcome/WelcomePage.js').then(m => m.WelcomePage));

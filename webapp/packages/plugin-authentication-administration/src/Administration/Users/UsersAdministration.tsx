@@ -36,13 +36,13 @@ export const UsersAdministration: AdministrationItemContentComponent = observer(
         <AdministrationPageNavigation>
           <UsersAdministrationTabs />
         </AdministrationPageNavigation>
-        <TabPanel tabId={EUsersAdministrationSub.Users} loadingSlot={null} contents>
+        <TabPanel tabId={EUsersAdministrationSub.Users} loadingSlot={<span data-administration-page-loading hidden />} contents>
           <UsersPage param={param} />
         </TabPanel>
-        <TabPanel tabId={EUsersAdministrationSub.Teams} loadingSlot={null} contents>
+        <TabPanel tabId={EUsersAdministrationSub.Teams} loadingSlot={<span data-administration-page-loading hidden />} contents>
           <TeamsPage />
         </TabPanel>
-        <TabPanelList getLoadingSlot={() => null} contents />
+        <TabPanelList getLoadingSlot={() => <span data-administration-page-loading hidden />} contents />
       </TabsState>
     </AdministrationPageLayout>
   );

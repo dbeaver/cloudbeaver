@@ -27,5 +27,5 @@ export const DrawerItem = observer<AdministrationItemDrawerProps>(function Drawe
     return drawerItem;
   }
 
-  return <Suspense fallback={<div className="tw:h-8 tw:shrink-0" aria-hidden="true" />}>{drawerItem}</Suspense>;
+  return <Suspense fallback={<span data-loading-drawer-item hidden />}>{drawerItem}</Suspense>;
 });

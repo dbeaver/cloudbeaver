@@ -6,7 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { AdministrationPageContent, AdministrationPageLayout, AdministrationPageNavigation } from '@cloudbeaver/core-administration';
+import {
+  AdministrationPageContent,
+  AdministrationPageLayout,
+  AdministrationPageNavigation,
+  AdministrationSkeleton,
+} from '@cloudbeaver/core-administration';
 
 import { ServerConfigurationInfoSkeleton } from './ServerConfigurationInfoSkeleton.js';
 import { ServerConfigurationPageHeader } from './ServerConfigurationPageHeader.js';
@@ -16,7 +21,11 @@ export function ServerConfigurationPageSkeleton(): React.JSX.Element {
     <AdministrationPageLayout>
       <ServerConfigurationPageHeader />
       <AdministrationPageNavigation>
-        <div className="tw:h-11" aria-hidden="true" />
+        <div className="tw:flex tw:h-11 tw:items-center tw:gap-6 tw:overflow-hidden" aria-hidden="true">
+          <AdministrationSkeleton className="tw:h-4 tw:w-36" />
+          <AdministrationSkeleton className="tw:h-4 tw:w-16" />
+          <AdministrationSkeleton className="tw:h-4 tw:w-28" />
+        </div>
       </AdministrationPageNavigation>
       <AdministrationPageContent>
         <ServerConfigurationInfoSkeleton />

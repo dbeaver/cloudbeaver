@@ -7,20 +7,15 @@
  */
 
 import { observer } from 'mobx-react-lite';
-import type { PropsWithChildren, ReactNode } from 'react';
 
 import { useAutoLoad } from '@cloudbeaver/core-blocks';
 import type { ILoadableState } from '@cloudbeaver/core-utils';
 
-interface Props extends PropsWithChildren {
+interface Props {
   loaders: ILoadableState[];
-  fallback?: ReactNode;
 }
 
-export const AdministrationItemResources = observer<Props>(function AdministrationItemResources({ loaders, fallback, children }) {
+export const AdministrationItemResources = observer<Props>(function AdministrationItemResources({ loaders }) {
   useAutoLoad(AdministrationItemResources, loaders);
-
-  const loading = loaders.some(loader => !loader.isLoaded() && !loader.isError() && !loader.lazy && loader.isLoadable?.() !== false);
-
-  return loading ? fallback : children;
+  return null;
 });

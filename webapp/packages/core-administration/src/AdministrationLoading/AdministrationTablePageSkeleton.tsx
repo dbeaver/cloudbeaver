@@ -28,7 +28,7 @@ export function AdministrationTablePageSkeleton({ titleToken, docLink, createAct
       actionsSlot={createActionToken ? <AdministrationTableActionsSkeleton createActionToken={createActionToken} deleteAction /> : false}
     >
       {children}
-      <div aria-hidden="true" className="tw:invisible tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-3">
+      <div aria-hidden="true" className="tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-3">
         <Skeleton className="tw:h-8 tw:w-full tw:max-w-sm" />
         {filterActionsSlot}
         <Skeleton className="tw:ml-auto tw:h-8 tw:w-[30px]" />

@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 import {
-  AdministrationSkeleton,
   AdministrationFormSkeleton,
   AdministrationPageSkeleton,
   withAdministrationLoading,
@@ -23,6 +22,7 @@ import {
   Form,
   StatusMessage,
   Text,
+  Translate,
   useAutoLoad,
   useForm,
   useResource,
@@ -141,8 +141,12 @@ export const AIAdministrationPage = withAdministrationLoading(
     docLink={WEBSITE_LINKS.AI_SETTINGS_DOCUMENTATION_PAGE}
     actionsSlot={
       <>
-        <AdministrationSkeleton className="tw:h-8 tw:w-[69px]" />
-        <AdministrationSkeleton className="tw:h-8 tw:w-16" />
+        <Button type="button" variant="secondary" disabled>
+          <Translate token="ui_processing_cancel" />
+        </Button>
+        <Button type="button" variant="primary" disabled>
+          <Translate token="ui_processing_save" />
+        </Button>
       </>
     }
   >

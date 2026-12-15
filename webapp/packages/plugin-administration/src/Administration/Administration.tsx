@@ -15,10 +15,9 @@ import {
   type IAdministrationItemRoute,
   AdministrationLoadingStatus,
 } from '@cloudbeaver/core-administration';
-import { Loader, s, SContext, SlideDialog, type StyleRegistry, ToolsActionStyles, ToolsPanelStyles, useS } from '@cloudbeaver/core-blocks';
+import { Loader, s, SContext, SlideDialog, type StyleRegistry, ToolsActionStyles, ToolsPanelStyles, Translate, useS } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { OptionsPanelService, TabList, TabListStyles, TabsState, VerticalTabsStyleRegistry } from '@cloudbeaver/core-ui';
-import type { ILoadableState } from '@cloudbeaver/core-utils';
 import { CaptureView } from '@cloudbeaver/core-view';
 import { SupportService } from '@cloudbeaver/core-support';
 
@@ -83,17 +82,14 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
   const OptionsPanel = optionsPanelService.getPanelComponent();
   const visibleItems = administrationItemService.getActiveItems(configurationWizard);
   const onlyActiveItem = administrationItemService.items.find(filterOnlyActive(configurationWizard));
-  const loaders: ILoadableState[] = [];
-  const requiredNavigationLoaders: ILoadableState[] = [];
+  const items = configurationWizard ? administrationItemService.items : administrationItemService.getUniqueItems(false);
+  const resources = items.flatMap(item => {
+    const loaders = item.getLoader?.();
+    return loaders ? [{ item, loaders: [loaders].flat() }] : [];
+  });
 
-  for (const item of administrationItemService.items) {
-    const itemLoaders = item.getLoader?.();
-    if (itemLoaders) {
-      // An exclusive item can disable other navigation links.
-      const target = !configurationWizard && item.isOnlyActive ? requiredNavigationLoaders : loaders;
-      target.push(...[itemLoaders].flat());
-    }
-  }
+  const loaders = resources.flatMap(resource => resource.loaders);
+  const navigationPending = loaders.some(loader => !loader.isLoaded() && !loader.isError() && !loader.lazy && loader.isLoadable?.() !== false);
 
   useLayoutEffect(() => {
     contentRef.current?.scrollTo({ top: 0, left: 0 });
@@ -137,18 +133,22 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
       {configurationWizard ? (
         <AdministrationItemResources loaders={loaders} />
       ) : (
-        <Suspense fallback={null}>
-          <AdministrationItemResources loaders={loaders} />
-        </Suspense>
+        resources.map(({ item, loaders }) => (
+          <Suspense key={item.name} fallback={null}>
+            <AdministrationItemResources loaders={loaders} />
+          </Suspense>
+        ))
       )}
       <TabsState currentTabId={activeScreen?.item} localState={administrationScreenService.itemState} orientation="vertical">
         {configurationWizard ? (
           navigation
         ) : (
           <Suspense fallback={navigationLoading}>
-            <AdministrationItemResources loaders={requiredNavigationLoaders} fallback={navigationLoading}>
+            <div className={s(styles, { navigation: true })}>
+              {navigationPending && <span data-loading-drawer-item hidden />}
               {navigation}
-            </AdministrationItemResources>
+              {navigationLoading}
+            </div>
           </Suspense>
         )}
         <div ref={contentRef} className={s(styles, { contentContainer: true })}>
@@ -156,7 +156,18 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
           <SContext registry={adminPageRegistry}>
             <div className={s(styles, { container: true })}>
               <div className={s(styles, { mainContent: true })}>
-                {configurationWizard ? itemContent : <Suspense fallback={null}>{itemContent}</Suspense>}
+                {configurationWizard ? (
+                  itemContent
+                ) : (
+                  <>
+                    <div role="status" className={s(styles, { pageLoading: true }, 'tw:motion-safe:animate-pulse')}>
+                      <span className="tw:sr-only">
+                        <Translate token="ui_processing_loading" />
+                      </span>
+                    </div>
+                    <Suspense fallback={<span data-administration-page-loading hidden />}>{itemContent}</Suspense>
+                  </>
+                )}
               </div>
               <SlideDialog open={optionsPanelService.active} onClose={close}>
                 <div className={s(styles, { content: true })}>

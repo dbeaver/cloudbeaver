@@ -13,6 +13,7 @@ import { useService } from '@cloudbeaver/core-di';
 import { TabList, TabPanelList, TabsState, VerticalTabsStyleRegistry } from '@cloudbeaver/core-ui';
 
 import style from './UserProfileOptionsPanel.module.css';
+import { UserProfileTabSkeleton } from './UserProfileTabSkeleton.js';
 import { UserProfileTabsService } from './UserProfileTabsService.js';
 
 export const UserProfileOptionsPanel = observer(function UserProfileOptionsPanel() {
@@ -33,7 +34,7 @@ export const UserProfileOptionsPanel = observer(function UserProfileOptionsPanel
           <TabList vertical />
         </SContext>
         <Container overflow vertical noWrap>
-          <TabPanelList />
+          <TabPanelList getLoadingSlot={() => <UserProfileTabSkeleton />} />
         </Container>
       </TabsState>
     </ColoredContainer>

@@ -43,7 +43,7 @@ export const ProductInfoPage: AdministrationItemContentComponent = observer(func
         <AdministrationPageNavigation>
           <AdministrationTabList aria-label={translate('administration_settings_menu_title')} />
         </AdministrationPageNavigation>
-        <TabPanelList getLoadingSlot={() => null} contents />
+        <TabPanelList getLoadingSlot={() => <span data-administration-page-loading hidden />} contents />
       </TabsState>
     </AdministrationPageLayout>
   );

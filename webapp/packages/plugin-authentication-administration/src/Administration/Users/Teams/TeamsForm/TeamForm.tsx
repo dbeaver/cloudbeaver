@@ -83,7 +83,7 @@ export const TeamForm = observer<Props>(function TeamForm({ state, onCancel }) {
       return <ConnectionAccessPlaceholder fullAccess={getTeamOptionsFormPart(state).state.teamPermissions.includes(EAdminPermission.admin)} />;
     }
 
-    return loadingSlots[tabId];
+    return loadingSlots[tabId] ?? loadingSlots['options'];
   }
 
   return (
