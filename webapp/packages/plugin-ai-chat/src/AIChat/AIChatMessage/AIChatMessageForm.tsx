@@ -9,11 +9,11 @@
 import { observer } from 'mobx-react-lite';
 import { Suspense, useContext, useRef, useState, type PropsWithChildren } from 'react';
 
-import { ActionIconButton, AutoResizeTextarea, Form, Placeholder, s, useExecutor, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { ActionIconButton, AutoResizeTextarea, Form, Placeholder, s, useExecutor, useS, useStateDelay, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { getOS, OperatingSystem } from '@cloudbeaver/core-utils';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { Command } from '@dbeaver/ui-kit';
+import { Command, Spinner } from '@dbeaver/ui-kit';
 
 import { AIChatConversationsService } from '../AIChatConversation/AIChatConversationsService.js';
 import { AIChatContext } from '../AIChatContext.js';
@@ -43,6 +43,10 @@ export const AIChatMessageForm = observer<PropsWithChildren<Props>>(function AIC
   });
 
   const state = aiChatInputService.getState(input);
+  const processing = aiChatConversationsService.processing;
+  const sending = state.submitting && !processing;
+  const delayedSending = useStateDelay(sending, sending ? 250 : 0);
+  const showSending = sending && delayedSending;
 
   useExecutor({
     executor: aiChatConversationsService.onNewConversation,
@@ -57,10 +61,10 @@ export const AIChatMessageForm = observer<PropsWithChildren<Props>>(function AIC
 
   async function sendMessage() {
     try {
-      const prompt = state.prompt.trim();
+      const prompt = state.prompt;
       const message = await aiChatInputService.submit(input, prompt);
 
-      if (message) {
+      if (message && state.prompt === prompt) {
         state.setPrompt('');
       }
     } catch (exception: any) {
@@ -98,7 +102,7 @@ export const AIChatMessageForm = observer<PropsWithChildren<Props>>(function AIC
         className="tw:flex tw:items-end tw:gap-2"
         disableEnterSubmit={disabled || cancelling}
         contents
-        onSubmit={aiChatConversationsService.processing ? cancel : sendMessage}
+        onSubmit={processing ? cancel : sendMessage}
       >
         <div {...dragHandlers} className={s(styles, { textareaContainer: true }, 'tw:relative')}>
           <Suspense fallback={null}>
@@ -110,7 +114,7 @@ export const AIChatMessageForm = observer<PropsWithChildren<Props>>(function AIC
             className={s(styles, { textarea: true })}
             placeholder={getPlaceholder()}
             value={state.prompt}
-            readOnly={aiChatConversationsService.processing}
+            readOnly={processing}
             autoFocus
             onChange={value => state.setPrompt(value)}
             onPaste={context.disabled ? undefined : onPaste}
@@ -120,15 +124,7 @@ export const AIChatMessageForm = observer<PropsWithChildren<Props>>(function AIC
           </Suspense>
           <div className={s(styles, { actions: true })}>
             <AIChatAttachmentsButton input={input} />
-            {!aiChatConversationsService.processing ? (
-              <ActionIconButton
-                name="/icons/send.svg"
-                aria-label={translate('plugin_ai_chat_send_message')}
-                disabled={disabled}
-                img
-                onClick={sendMessage}
-              />
-            ) : (
+            {processing && (
               <Command
                 className="tw:cursor-pointer tw:w-10 tw:h-10 tw:bg-[var(--theme-primary)] tw:rounded-md tw:flex tw:items-center tw:justify-center tw:focus:opacity-80 tw:hover:opacity-80 tw:transition-opacity tw:aria-disabled:cursor-default tw:aria-disabled:opacity-50"
                 aria-label={stopLabel}
@@ -140,9 +136,27 @@ export const AIChatMessageForm = observer<PropsWithChildren<Props>>(function AIC
                 <div className="tw:w-3 tw:h-3 tw:bg-[var(--theme-surface)] tw:rounded-xs" />
               </Command>
             )}
+            {showSending && (
+              <span className={s(styles, { sendSpinner: true })} aria-hidden="true">
+                <Spinner size="small" />
+              </span>
+            )}
+            {!processing && !showSending && (
+              <ActionIconButton
+                name="/icons/send.svg"
+                aria-label={translate('plugin_ai_chat_send_message')}
+                disabled={disabled}
+                type="button"
+                img
+                onClick={sendMessage}
+              />
+            )}
           </div>
         </div>
       </Form>
+      <span className="tw:sr-only" role="status">
+        {showSending && translate('plugin_ai_chat_sending_message')}
+      </span>
       {children}
     </div>
   );

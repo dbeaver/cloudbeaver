@@ -5,12 +5,12 @@ const config: CodegenConfig = {
   documents: './src/**/*.gql',
   generates: {
     './src/sdk.ts': {
-      plugins: [{ add: { content: '/* eslint-disable */' } }, 'typescript', 'typescript-operations', 'typescript-graphql-request'],
+      plugins: [{ add: { content: '/* oxlint-disable */' } }, 'typescript', 'typescript-operations', 'typescript-graphql-request'],
     },
   },
   config: {
     skipTypename: true,
-    documentMode: 'string',
+    documentMode: 'plainString',
     useTypeImports: true,
     avoidOptionals: {
       field: false,

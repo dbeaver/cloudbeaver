@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -23,7 +23,7 @@ export function debounceAsync<T extends (...args: any[]) => Promise<any>>(func: 
   let timeoutId: ReturnType<typeof setTimeout> | null;
 
   return function (this: any, ...args: Parameters<T>): Promise<ReturnType<T>> {
-    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    // oxlint-disable-next-line typescript/no-this-alias
     const context = this;
 
     return new Promise((resolve, reject) => {

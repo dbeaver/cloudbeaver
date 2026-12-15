@@ -1,0 +1,6 @@
+{
+  "plugin_sql_editor_new_merge_conflict_keep_current_label": "الاحتفاظ بالحالي",
+  "plugin_sql_editor_new_merge_conflict_keep_current_tooltip": "الاحتفاظ بالتغييرات الحالية",
+  "plugin_sql_editor_new_merge_conflict_accept_incoming_label": "قبول الوارد",
+  "plugin_sql_editor_new_merge_conflict_accept_incoming_tooltip": "قبول التغييرات الواردة"
+}

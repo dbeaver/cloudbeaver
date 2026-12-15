@@ -129,7 +129,7 @@ export function validateDependencies(currentPackageRoot: string) {
     }
 
     function validateDependency(dep: string, forceDev = false) {
-      if (dep.startsWith('node:') || dep === 'pnpapi') {
+      if (dep.startsWith('node:') || dep.startsWith('virtual:') || dep === 'pnpapi') {
         return;
       }
 

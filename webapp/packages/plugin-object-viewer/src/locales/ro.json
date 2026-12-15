@@ -1,0 +1,8 @@
+{
+  "plugin_object_viewer_properties_tab": "Proprietăți",
+  "plugin_object_viewer_object_info_tab": "Informații",
+  "plugin_object_viewer_table_name": "Nume",
+  "plugin_object_viewer_table_no_items": "Nu există elemente de afișat",
+  "plugin_object_viewer_error": "A apărut o eroare la încărcarea filei",
+  "plugin_object_viewer_delete_object_fail": "Ștergerea obiectului a eșuat"
+}

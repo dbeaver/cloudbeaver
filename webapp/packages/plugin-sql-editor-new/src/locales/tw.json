@@ -1,0 +1,6 @@
+{
+  "plugin_sql_editor_new_merge_conflict_keep_current_label": "保留目前內容",
+  "plugin_sql_editor_new_merge_conflict_keep_current_tooltip": "保留目前變更",
+  "plugin_sql_editor_new_merge_conflict_accept_incoming_label": "接受傳入內容",
+  "plugin_sql_editor_new_merge_conflict_accept_incoming_tooltip": "接受傳入變更"
+}

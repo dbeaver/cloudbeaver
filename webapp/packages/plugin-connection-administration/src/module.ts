@@ -9,7 +9,6 @@ import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
 
 import { ConnectionsAdministrationTabService } from './ConnectionsAdministrationTabService.js';
 import { ConnectionsAdministrationNavService } from './ConnectionsAdministrationNavService.js';
-import { LocaleService } from './LocaleService.js';
 import { ConnectionsAdministrationServiceBootstrap } from './ConnectionsAdministrationServiceBootstrap.js';
 
 export default ModuleRegistry.add({
@@ -17,7 +16,6 @@ export default ModuleRegistry.add({
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(Bootstrap, LocaleService)
       .addSingleton(Bootstrap, ConnectionsAdministrationServiceBootstrap)
       .addSingleton(ConnectionsAdministrationTabService)
       .addSingleton(ConnectionsAdministrationNavService);

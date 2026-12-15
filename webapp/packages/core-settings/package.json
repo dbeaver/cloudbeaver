@@ -18,7 +18,7 @@
   "scripts": {
     "build": "tsc -b",
     "clean": "rimraf --glob lib",
-    "lint": "eslint ./src/ --ext .ts,.tsx",
+    "lint": "oxlint ./src/",
     "test": "dbeaver-test",
     "validate-dependencies": "core-cli-validate-dependencies"
   },
@@ -38,6 +38,7 @@
     "@dbeaver/react-tests": "workspace:*",
     "rimraf": "^6",
     "typescript": "^5",
-    "vitest": "^4"
+    "vite": "^8",
+    "vitest": "^5"
   }
 }

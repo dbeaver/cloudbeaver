@@ -1,0 +1,9 @@
+{
+  "plugin_sql_editor_navigation_tab_action_sql_editor_new": "SQL",
+  "plugin_sql_editor_navigation_tab_action_sql_editor_new_tooltip": "SQL 편집기 열기",
+  "plugin_sql_editor_navigation_tab_action_sql_editor_new_tooltip_context": "{connection}의 SQL 편집기 열기",
+  "plugin_sql_editor_navigation_tab_data_source_save_confirmation_title": "변경 사항 저장",
+  "plugin_sql_editor_navigation_tab_data_source_save_confirmation_message": "변경 사항을 저장하시겠습니까?",
+  "plugin_sql_editor_navigation_tab_close_busy_title": "SQL 편집기에서 작업 실행 중",
+  "plugin_sql_editor_navigation_tab_close_busy_message": "실행 중인 작업을 중지하거나 작업이 끝날 때까지 기다린 후 탭을 닫으세요."
+}

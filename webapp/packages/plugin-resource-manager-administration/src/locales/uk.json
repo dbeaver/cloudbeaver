@@ -1,0 +1,4 @@
+{
+  "plugin_resource_manager_administration_settings_enable": "Увімкнути {alias:plugin_resource_manager_title}",
+  "plugin_resource_manager_administration_settings_enable_description": "Увімкнути функції {alias:plugin_resource_manager_title}"
+}

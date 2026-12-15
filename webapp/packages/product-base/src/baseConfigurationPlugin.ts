@@ -15,6 +15,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 import { baseHtmlPlugin } from './baseHtmlPlugin.js';
 import { copyAssetsPlugin, getIconSpriteAsset } from './copy-assets/copyAssetsPlugin.js';
+import { productCatalogs } from './localization/productCatalogs.js';
 import { manualChunks } from './manualChunks.js';
 import tailwindcss from '@tailwindcss/vite';
 import legacy from '@vitejs/plugin-legacy';
@@ -32,9 +33,10 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
         enableOverlay: true,
         prebuild: true,
       }) as Plugin),
-      // Production bundles already compile project references in `yarn build`.
+      // Production bundles already compile project references in `pnpm build`.
       apply: 'serve',
     },
+    productCatalogs(),
     manualChunks(),
     assetResolverPlugin({}),
     baseHtmlPlugin({
@@ -71,6 +73,12 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
               origin: /(^https?:\/\/(?:(?:[^:]+\.)?localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$|^vscode-webview:\/\/|^vscode-file:\/\/vscode-app)/,
             },
             proxy: {
+              // Event HTTP requests validate the browser's Origin against the public Host.
+              '^/api/(event-ticket|events)([/?]|$)': {
+                target: envServer,
+                changeOrigin: false,
+                secure: false,
+              },
               '/api': {
                 target: envServer,
                 changeOrigin: true,
@@ -85,7 +93,6 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
                 target: envServer?.replace('http:', 'ws:'),
                 changeOrigin: true,
                 ws: true,
-                rewriteWsOrigin: true,
                 secure: false,
               },
             },

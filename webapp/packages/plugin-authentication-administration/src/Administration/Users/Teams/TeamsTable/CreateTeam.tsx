@@ -29,7 +29,7 @@ export const CreateTeam: React.FC = observer(function CreateTeam() {
       <GroupTitle header keepSize>
         <Translate token="administration_teams_team_creation" />
       </GroupTitle>
-      <Container overflow vertical>
+      <Container overflow vertical noWrap>
         <AdministrationFormLoading fallback={<AdministrationFormSkeleton withActions />}>
           <TeamForm state={createTeamService.formState} onCancel={createTeamService.cancelCreate} />
         </AdministrationFormLoading>

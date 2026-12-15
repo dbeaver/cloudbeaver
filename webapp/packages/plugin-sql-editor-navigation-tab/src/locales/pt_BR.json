@@ -1,0 +1,9 @@
+{
+  "plugin_sql_editor_navigation_tab_action_sql_editor_new": "SQL",
+  "plugin_sql_editor_navigation_tab_action_sql_editor_new_tooltip": "Abrir editor SQL",
+  "plugin_sql_editor_navigation_tab_action_sql_editor_new_tooltip_context": "Abrir editor SQL para {connection}",
+  "plugin_sql_editor_navigation_tab_data_source_save_confirmation_title": "Salvar alterações",
+  "plugin_sql_editor_navigation_tab_data_source_save_confirmation_message": "Deseja salvar as alterações?",
+  "plugin_sql_editor_navigation_tab_close_busy_title": "O editor SQL está ocupado",
+  "plugin_sql_editor_navigation_tab_close_busy_message": "Interrompa a operação em andamento ou aguarde a conclusão e depois feche a aba."
+}

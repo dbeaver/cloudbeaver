@@ -1,0 +1,6 @@
+{
+  "plugin_ai_chat_profile_group": "目前的組態",
+  "plugin_ai_chat_profile_change_fail": "無法變更 AI 設定檔",
+  "plugin_ai_chat_profile_edit_credentials": "編輯 {name} 的認證資訊",
+  "plugin_ai_chat_profile_credentials_edit_fail": "無法編輯 AI 設定檔認證資訊"
+}
