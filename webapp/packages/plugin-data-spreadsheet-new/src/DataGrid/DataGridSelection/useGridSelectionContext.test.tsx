@@ -50,32 +50,33 @@ async function renderGrid(order = [0, 1, 2]) {
     const selection = useGridSelectionContext(table as ITableData, action, () => order.map(String));
 
     return (
-      <DataGrid
-        rowCount={{ get: () => rows.length, subscribe: () => () => {} }}
-        columnCount={{ get: () => columns.length, subscribe: () => () => {} }}
-        getHeaderOrder={() => order}
-        getHeaderHeight={() => 0}
-        getHeaderPinned={() => true}
-        getHeaderWidth={() => 80}
-        onFocus={({ rowIdx, colIdx }) => action.focus(cells[rowIdx * columns.length + colIdx]!)}
-        onCellMouseDown={selection.handleCellMouseDown}
-        cellElement={{
-          get: (rowIdx, colIdx, _, renderCell) =>
-            renderCell({
-              'data-cell': names[rowIdx * columns.length + colIdx],
-              onMouseUp: event => {
-                const multiple = event.ctrlKey || event.metaKey;
+      <div onMouseDownCapture={selection.captureAnchor}>
+        <DataGrid
+          rowCount={{ get: () => rows.length, subscribe: () => () => {} }}
+          columnCount={{ get: () => columns.length, subscribe: () => () => {} }}
+          getHeaderOrder={() => order}
+          getHeaderHeight={() => 0}
+          getHeaderPinned={() => true}
+          getHeaderWidth={() => 80}
+          onFocus={({ rowIdx, colIdx }) => action.focus(cells[rowIdx * columns.length + colIdx]!)}
+          cellElement={{
+            get: (rowIdx, colIdx, _, renderCell) =>
+              renderCell({
+                'data-cell': names[rowIdx * columns.length + colIdx],
+                onMouseUp: event => {
+                  const multiple = event.ctrlKey || event.metaKey;
 
-                if (!multiple && !event.shiftKey && selection.isSelected(rowIdx, colIdx)) {
-                  selection.clearSelection();
-                } else {
-                  selection.select({ rowIdx, colIdx }, multiple, event.shiftKey, false);
-                }
-              },
-            }),
-          subscribe: () => () => {},
-        }}
-      />
+                  if (!multiple && !event.shiftKey && selection.isSelected(rowIdx, colIdx)) {
+                    selection.clearSelection();
+                  } else {
+                    selection.select({ rowIdx, colIdx }, multiple, event.shiftKey, false);
+                  }
+                },
+              }),
+            subscribe: () => () => {},
+          }}
+        />
+      </div>
     );
   }
 
@@ -129,7 +130,7 @@ async function renderGrid(order = [0, 1, 2]) {
 
 const shift = { shiftKey: true };
 
-test('matches the pressed cell after columns are reordered', async () => {
+test('keeps the previous focus after columns are reordered', async () => {
   const { action, key, click } = await renderGrid([2, 0, 1]);
 
   click('A1');

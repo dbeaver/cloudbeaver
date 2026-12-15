@@ -671,6 +671,7 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
                   tabIndex={-1}
                   {...rest}
                   className={clsx('data-grid__container', 'theme-typography--caption', className)}
+                  onMouseDownCapture={gridSelectionContext.captureAnchor}
                   onMouseDown={onMouseDownHandler}
                   onMouseMove={onMouseMoveHandler}
                 >
@@ -702,7 +703,6 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
                     }}
                     columnSortingMultiple
                     onFocus={handleFocusChange}
-                    onCellMouseDown={gridSelectionContext.handleCellMouseDown}
                     onScrollToBottom={handleScrollToBottom}
                     onColumnSort={handleSort}
                     onCellChange={handleCellChange}
