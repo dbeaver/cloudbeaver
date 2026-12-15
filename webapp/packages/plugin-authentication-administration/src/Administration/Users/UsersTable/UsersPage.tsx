@@ -15,6 +15,7 @@ import {
   AdministrationPageTitle,
   AdministrationTableSkeleton,
 } from '@cloudbeaver/core-administration';
+import { AuthRolesResource } from '@cloudbeaver/core-authentication';
 import { Button, Group, Loader, Placeholder, s, Translate, useS } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
@@ -35,6 +36,7 @@ interface Props {
 
 export const UsersPage = observer<Props>(function UsersPage({ param }) {
   const createUserService = useService(CreateUserService);
+  const authRolesResource = useService(AuthRolesResource);
   const usersAdministrationService = useService(UsersAdministrationService);
   const styles = useS(style);
 
