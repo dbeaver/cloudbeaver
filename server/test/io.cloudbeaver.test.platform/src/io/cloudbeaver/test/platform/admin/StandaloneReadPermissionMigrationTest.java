@@ -74,7 +74,7 @@ public class StandaloneReadPermissionMigrationTest extends CloudbeaverMockTest {
 
             UserTeamGrantMigrationTest.assertVersion33(connection);
             assertEquals(Set.of(DEFAULT_TEAM, OTHER_TEAM), readSubjects(connection, PERMISSION));
-            assertEquals(Set.of(DEFAULT_TEAM, OTHER_TEAM), readSubjects(connection, METADATA_PERMISSION));
+            assertEquals(Set.of(DEFAULT_TEAM), readSubjects(connection, METADATA_PERMISSION));
             assertEquals("initial-data-configuration", JDBCUtils.<String>executeQuery(connection,
                 "SELECT GRANTED_BY FROM CB_AUTH_PERMISSIONS WHERE SUBJECT_ID=? AND PERMISSION_ID=?", DEFAULT_TEAM, PERMISSION));
 
@@ -93,63 +93,81 @@ public class StandaloneReadPermissionMigrationTest extends CloudbeaverMockTest {
 
     @Test
     public void grantsReadToSeparateAnonymousTeam() throws Exception {
-        var database = new UserTeamGrantMigrationTest.TestDatabase(DEFAULT_TEAM, "guests", false);
+        String anonymousTeam = "guest's;team";
+        var database = new UserTeamGrantMigrationTest.TestDatabase(DEFAULT_TEAM, anonymousTeam, false);
         try (var connection = database.connect()) {
             createVersion31Fixture(connection);
             try (var statement = connection.createStatement()) {
-                statement.execute("INSERT INTO CB_TEAM VALUES ('guests'), ('unrelated')");
+                statement.execute("INSERT INTO CB_TEAM VALUES ('guest''s;team'), ('unrelated')");
+                statement.execute("INSERT INTO CB_AUTH_SUBJECT VALUES ('guest''s;team', 'team'), ('unrelated', 'team')");
             }
 
             database.migrate(connection);
 
-            assertEquals(Set.of(DEFAULT_TEAM, "guests", OTHER_TEAM), readSubjects(connection, PERMISSION));
-            assertEquals(Set.of(DEFAULT_TEAM, "guests", OTHER_TEAM), readSubjects(connection, METADATA_PERMISSION));
+            assertEquals(Set.of(DEFAULT_TEAM, anonymousTeam, OTHER_TEAM), readSubjects(connection, PERMISSION));
+            assertEquals(Set.of(DEFAULT_TEAM, anonymousTeam), readSubjects(connection, METADATA_PERMISSION));
         }
     }
 
     @Test
-    public void doesNotBackfillMultiNodeRoles() throws Exception {
+    public void grantsReadWhenAnonymousTeamIsNotConfigured() throws Exception {
+        var database = new UserTeamGrantMigrationTest.TestDatabase(DEFAULT_TEAM, "", false);
+        try (var connection = database.connect()) {
+            createVersion31Fixture(connection);
+
+            database.migrate(connection);
+
+            assertEquals(Set.of(DEFAULT_TEAM, OTHER_TEAM), readSubjects(connection, PERMISSION));
+            assertEquals(Set.of(DEFAULT_TEAM), readSubjects(connection, METADATA_PERMISSION));
+        }
+    }
+
+    @Test
+    public void grantsReadToConfiguredTeamInMultiNodeMode() throws Exception {
         var database = new UserTeamGrantMigrationTest.TestDatabase(DEFAULT_TEAM, true);
         try (var connection = database.connect()) {
             createVersion31Fixture(connection);
             database.migrate(connection);
 
             UserTeamGrantMigrationTest.assertVersion33(connection);
-            assertEquals(Set.of(OTHER_TEAM), readSubjects(connection, PERMISSION));
+            assertEquals(Set.of(DEFAULT_TEAM, OTHER_TEAM), readSubjects(connection, PERMISSION));
+            assertEquals(Set.of(DEFAULT_TEAM), readSubjects(connection, METADATA_PERMISSION));
         }
     }
 
     @Test
-    public void copiesExistingReadGrantsWithoutRestoringRevokedGrantsOnRestart() throws Exception {
-        var database = new UserTeamGrantMigrationTest.TestDatabase(DEFAULT_TEAM);
+    public void grantsMetadataOnlyToConfiguredTeamsAndDoesNotRestoreRevokedGrantsOnRestart() throws Exception {
+        var database = new UserTeamGrantMigrationTest.TestDatabase(DEFAULT_TEAM, "guests", false);
         try (var connection = database.connect()) {
             createVersion31Fixture(connection);
             try (var statement = connection.createStatement()) {
                 statement.executeUpdate("UPDATE CB_SCHEMA_INFO SET VERSION=32");
                 statement.executeUpdate("INSERT INTO CB_AUTH_SUBJECT (SUBJECT_ID, SUBJECT_TYPE) VALUES ('explicit-user', 'user')");
+                statement.executeUpdate("INSERT INTO CB_AUTH_SUBJECT VALUES ('guests', 'team')");
+                statement.executeUpdate("INSERT INTO CB_TEAM VALUES ('guests')");
             }
+            insertPermission(connection, DEFAULT_TEAM, PERMISSION);
             insertPermission(connection, "explicit-user", PERMISSION);
-            insertPermission(connection, OTHER_TEAM, METADATA_PERMISSION);
 
             database.migrate(connection);
 
             UserTeamGrantMigrationTest.assertVersion33(connection);
-            assertEquals(Set.of(OTHER_TEAM, "explicit-user"), readSubjects(connection, PERMISSION));
-            assertEquals(Set.of(OTHER_TEAM, "explicit-user"), readSubjects(connection, METADATA_PERMISSION));
-            assertEquals("test", JDBCUtils.<String>executeQuery(connection,
-                "SELECT GRANTED_BY FROM CB_AUTH_PERMISSIONS WHERE SUBJECT_ID=? AND PERMISSION_ID=?", OTHER_TEAM, METADATA_PERMISSION));
+            assertEquals(Set.of(DEFAULT_TEAM, OTHER_TEAM, "explicit-user"), readSubjects(connection, PERMISSION));
+            assertEquals(Set.of(DEFAULT_TEAM, "guests"), readSubjects(connection, METADATA_PERMISSION));
+            assertEquals("initial-data-configuration", JDBCUtils.<String>executeQuery(connection,
+                "SELECT GRANTED_BY FROM CB_AUTH_PERMISSIONS WHERE SUBJECT_ID=? AND PERMISSION_ID=?", DEFAULT_TEAM, METADATA_PERMISSION));
 
             try (var statement = connection.prepareStatement(
                 "DELETE FROM CB_AUTH_PERMISSIONS WHERE SUBJECT_ID=? AND PERMISSION_ID=?"
             )) {
-                statement.setString(1, "explicit-user");
+                statement.setString(1, DEFAULT_TEAM);
                 statement.setString(2, METADATA_PERMISSION);
                 statement.executeUpdate();
             }
             database.restart(connection);
 
-            assertEquals(Set.of(OTHER_TEAM, "explicit-user"), readSubjects(connection, PERMISSION));
-            assertEquals(Set.of(OTHER_TEAM), readSubjects(connection, METADATA_PERMISSION));
+            assertEquals(Set.of(DEFAULT_TEAM, OTHER_TEAM, "explicit-user"), readSubjects(connection, PERMISSION));
+            assertEquals(Set.of("guests"), readSubjects(connection, METADATA_PERMISSION));
         }
     }
 
@@ -157,6 +175,12 @@ public class StandaloneReadPermissionMigrationTest extends CloudbeaverMockTest {
         UserTeamGrantMigrationTest.createVersion30Fixture(connection);
         try (var statement = connection.createStatement()) {
             statement.execute("UPDATE CB_SCHEMA_INFO SET VERSION=31");
+            statement.execute(
+                "CREATE TABLE CB_AUTH_SUBJECT (SUBJECT_ID VARCHAR(128) PRIMARY KEY, SUBJECT_TYPE VARCHAR(16) NOT NULL)"
+            );
+            statement.execute("INSERT INTO CB_AUTH_SUBJECT SELECT SUBJECT_ID, 'team' FROM CB_AUTH_PERMISSIONS");
+            statement.execute("INSERT INTO CB_AUTH_SUBJECT VALUES ('configured-default', 'team'), ('other-team', 'team')");
+            statement.execute("ALTER TABLE CB_AUTH_PERMISSIONS ADD FOREIGN KEY (SUBJECT_ID) REFERENCES CB_AUTH_SUBJECT (SUBJECT_ID)");
         }
         insertPermission(connection, OTHER_TEAM, PERMISSION);
     }
