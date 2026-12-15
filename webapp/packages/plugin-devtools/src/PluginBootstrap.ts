@@ -74,25 +74,13 @@ export class PluginBootstrap extends Bootstrap {
 
     this.menuService.addCreator({
       menus: [MENU_DEVTOOLS],
-      getItems: (context, items) => {
-        // const search = context.get(DATA_CONTEXT_MENU_SEARCH);
-
-        // if (search) {
-        //   return [
-        //     new SearchResourceMenuItem(),
-        //     ...this.getResources(this.app.getServices().filter(service => service.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()))),
-        //   ];
-        // }
-
-        return [
-          // new SearchResourceMenuItem(),
-          ACTION_DEVTOOLS_OVERRIDE,
-          ACTION_DEVTOOLS_MODE_DISTRIBUTED,
-          ACTION_DEVTOOLS_MODE_CONFIGURATION,
-          MENU_PLUGINS,
-          ...items,
-        ];
-      },
+      getItems: (context, items) => [
+        ACTION_DEVTOOLS_OVERRIDE,
+        ACTION_DEVTOOLS_MODE_DISTRIBUTED,
+        ACTION_DEVTOOLS_MODE_CONFIGURATION,
+        MENU_PLUGINS,
+        ...items,
+      ],
     });
 
     this.actionService.addHandler({

@@ -25,7 +25,8 @@ export abstract class DatabaseEditAction<
   TResult extends IDatabaseDataResult = IDatabaseDataResult,
 >
   extends DatabaseDataAction<any, TResult>
-  implements IDatabaseDataEditAction<TKey, TValue, TUpdate, TResult> {
+  implements IDatabaseDataEditAction<TKey, TValue, TUpdate, TResult>
+{
   static dataFormat: ResultDataFormat[] | null = null;
 
   readonly action: ISyncExecutor<IDatabaseDataEditActionData<TKey, TValue>>;

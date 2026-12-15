@@ -32,8 +32,7 @@ export class ExceptionsCatcherService extends Bootstrap {
 
   private readonly catcher = (event: Event | string, source?: string, lineno?: number, colno?: number, _error?: Error) => {
     if (_error) {
-      this.notificationService.logException(_error, 
-      _error.name || this.messageTitle);
+      this.notificationService.logException(_error, _error.name || this.messageTitle);
     } else {
       const message = String(event);
       this.notificationService.logError({

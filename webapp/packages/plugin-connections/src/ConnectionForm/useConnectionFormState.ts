@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useService, useContainer } from '@cloudbeaver/core-di';
 import { ConnectionFormState } from './ConnectionFormState.js';
 import { ConnectionFormService } from './ConnectionFormService.js';
@@ -23,25 +23,17 @@ const EMPTY_CONNECTION_INFO_PARAMS: IConnectionFormState = {
 export function useConnectionFormState(params: IConnectionInfoParams, configure?: (state: ConnectionFormState) => any): ConnectionFormState {
   const serviceProvider = useContainer();
   const connectionFormService = useService(ConnectionFormService);
-  const ref = useRef<ConnectionFormState>(null);
-
-  if (ref.current?.state.connectionId !== params.connectionId || ref.current?.state.projectId !== params.projectId) {
-    ref.current?.dispose();
-    ref.current = new ConnectionFormState(serviceProvider, connectionFormService, {
+  const formState = useMemo(() => {
+    const state = new ConnectionFormState(serviceProvider, connectionFormService, {
       ...EMPTY_CONNECTION_INFO_PARAMS,
       projectId: params.projectId,
       connectionId: params.connectionId,
     });
+    configure?.(state);
+    return state;
+  }, [serviceProvider, connectionFormService, params.projectId, params.connectionId]);
 
-    configure?.(ref.current);
-  }
+  useEffect(() => () => void formState.dispose(), [formState]);
 
-  useEffect(
-    () => () => {
-      ref.current?.dispose();
-    },
-    [],
-  );
-
-  return ref.current;
+  return formState;
 }

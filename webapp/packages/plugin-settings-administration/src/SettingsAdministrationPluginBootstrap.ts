@@ -36,7 +36,7 @@ export class SettingsAdministrationPluginBootstrap extends Bootstrap {
         }
 
         const displayed = this.settingsAdministrationService.tabsContainer.getDisplayed();
-        const edited = displayed.some(tab => (tab.options?.source as IEditableSettingsSource).isEdited());
+        const edited = displayed.some(tab => (tab.options?.source as IEditableSettingsSource | undefined)?.isEdited());
 
         if (edited) {
           const { status } = await this.commonDialogService.open(ConfirmationDialog, {

@@ -5,10 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Fill, PlaceholderContainer } from '@cloudbeaver/core-blocks';
+import { importLazyComponent, Fill, PlaceholderContainer } from '@cloudbeaver/core-blocks';
 
-import { AppStateMenu } from './AppStateMenu/AppStateMenu.js';
-import { MainMenu } from './MainMenu/MainMenu.js';
+const AppStateMenu = importLazyComponent(() => import('./AppStateMenu/AppStateMenu.js').then(m => m.AppStateMenu));
+const MainMenu = importLazyComponent(() => import('./MainMenu/MainMenu.js').then(m => m.MainMenu));
 
 export class TopNavService {
   readonly placeholder = new PlaceholderContainer();

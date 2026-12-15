@@ -7,7 +7,7 @@
  */
 import '@testing-library/jest-dom/vitest';
 import { cleanup, queries, type Queries, render, type RenderOptions, type RenderResult } from '@testing-library/react';
-import { Suspense } from 'react';
+import { createElement, Suspense } from 'react';
 
 import { Layer, ServiceProvider, type AnyLayer, type Container } from '@cloudbeaver/core-di';
 
@@ -23,11 +23,7 @@ function resetDocument() {
 }
 
 function ContainerWrapper(container: Container<any>): React.FC<React.PropsWithChildren> {
-  return ({ children }) => (
-    <Suspense fallback={null}>
-      <ServiceProvider container={container}>{children}</ServiceProvider>
-    </Suspense>
-  );
+  return ({ children }) => createElement(Suspense, { fallback: null }, createElement(ServiceProvider, { container }, children));
 }
 
 type App<

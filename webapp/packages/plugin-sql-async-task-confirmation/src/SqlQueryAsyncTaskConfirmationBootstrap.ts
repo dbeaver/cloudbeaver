@@ -18,7 +18,6 @@ import {
   AsyncTask,
 } from '@cloudbeaver/core-root';
 import type { WsSessionTaskConfirmationEvent, WsSessionTaskQueryConfirmationRequestEvent } from '@cloudbeaver/core-sdk';
-import { renderQueryForConfirmation } from './renderQueryForConfirmation.js';
 
 export class SqlQueryAsyncTaskConfirmationBootstrap extends Bootstrap {
   private readonly asyncTaskInfoService = inject(AsyncTaskInfoService);
@@ -40,6 +39,7 @@ export class SqlQueryAsyncTaskConfirmationBootstrap extends Bootstrap {
 
   private async handleEvent(event: IBaseAsyncTaskEvent) {
     const confirmationEvent = event as WsSessionTaskQueryConfirmationRequestEvent;
+    const { renderQueryForConfirmation } = await import('./renderQueryForConfirmation.js');
     const dialogPromise = this.commonDialogService.open(ConfirmationDialog, {
       title: confirmationEvent.title,
       message: confirmationEvent.message,

@@ -5,14 +5,14 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { ActionSnackbar } from '@cloudbeaver/core-blocks';
+import { importLazyComponent, ActionSnackbar } from '@cloudbeaver/core-blocks';
 import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { ENotificationType, NotificationService } from '@cloudbeaver/core-events';
 import { SessionExpireService } from '@cloudbeaver/core-root';
 import { RouterService } from '@cloudbeaver/core-routing';
 
-import { SessionExpiredDialog } from './SessionExpiredDialog.js';
+const SessionExpiredDialog = importLazyComponent(() => import('./SessionExpiredDialog.js').then(m => m.SessionExpiredDialog));
 
 export class SessionExpiredDialogBootstrap extends Bootstrap {
   private readonly routerService = inject(RouterService);

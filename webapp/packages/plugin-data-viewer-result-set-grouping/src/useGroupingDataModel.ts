@@ -70,7 +70,7 @@ export function useGroupingDataModel(
 
       source.setKeepExecutionContextOnDispose(true);
       const model = tableViewerStorageService.add(new DatabaseDataModel(source));
-      state.modelId = model.id;
+      state.setModelId(model.id);
 
       model.setAccess(DatabaseDataAccessMode.Readonly).setCountGain(dataViewerSettingsService.getDefaultRowsCount()).setSlice(0);
 

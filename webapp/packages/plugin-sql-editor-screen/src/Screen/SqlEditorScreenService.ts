@@ -5,12 +5,14 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { inject } from '@cloudbeaver/core-di';
 import { type IScreen, ScreenService } from '@cloudbeaver/core-routing';
 
 import type { ISqlEditorScreenParams } from './ISqlEditorScreenParams.js';
-import { SqlEditorScreen } from './SqlEditorScreen.js';
 import { SqlEditorScreenSettingsService } from '../SqlEditorScreenSettingsService.js';
+
+const SqlEditorScreen = importLazyComponent(() => import('./SqlEditorScreen.js').then(m => m.SqlEditorScreen));
 
 export class SqlEditorScreenService {
   private readonly screenService = inject(ScreenService);

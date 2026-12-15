@@ -14,7 +14,16 @@ import { asyncDisposeSymbol, disposeSymbol, throwDisposeErrors, type Disposer, t
 export type LifecycleStage = 'preload' | 'main';
 
 export type LifecycleStatus =
-  'idle' | 'preloading' | 'registering' | 'registered' | 'loading' | 'starting' | 'ready' | 'disposing' | 'disposed' | 'failed';
+  | 'idle'
+  | 'preloading'
+  | 'registering'
+  | 'registered'
+  | 'loading'
+  | 'starting'
+  | 'ready'
+  | 'disposing'
+  | 'disposed'
+  | 'failed';
 
 export interface IDisposableLike {
   dispose(): void | Promise<void>;

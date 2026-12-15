@@ -22,11 +22,6 @@ export function getAIProfileFormPart(formState: IFormState<IAIProfileFormState>)
     const aiProfileCredentialsService = di.getUnsafe(AIProfileCredentialsService);
     const aiEnginePropertiesResource = di.getUnsafe(AIEnginePropertiesResource);
 
-    return new AIProfileFormPart(
-      formState,
-      aiProfilesResource,
-      aiProfileCredentialsService,
-      aiEnginePropertiesResource,
-    );
+    return new AIProfileFormPart(formState, aiProfilesResource, aiProfileCredentialsService, aiEnginePropertiesResource);
   });
 }

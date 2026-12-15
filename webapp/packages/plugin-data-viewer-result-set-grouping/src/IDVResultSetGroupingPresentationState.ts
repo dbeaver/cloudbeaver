@@ -11,4 +11,5 @@ export interface IDVResultSetGroupingPresentationState extends IGroupingQuerySta
   presentationId: string;
   valuePresentationId: string | null;
   modelId: string;
+  setModelId(id: string): void;
 }

@@ -35,22 +35,22 @@ export class SystemThemeService extends Bootstrap {
   }
 
   override register(): void | Promise<void> {
-    const systemThemeService = this;
+    const getTheme = () => this.dynamicTheme;
     this.themeService.addTheme({
       id: 'system',
       name: 'ui_system_theme',
       get class(): string {
-        return systemThemeService.dynamicTheme?.class || '';
+        return getTheme()?.class || '';
       },
       get type() {
-        return systemThemeService.dynamicTheme?.type || 'light';
+        return getTheme()?.type || 'light';
       },
       loaded: false,
-      async loader() {
-        await systemThemeService.updateSystemTheme();
+      loader: async () => {
+        await this.updateSystemTheme();
 
-        if (systemThemeService.dynamicTheme) {
-          await systemThemeService.themeService.loadTheme(systemThemeService.dynamicTheme.id);
+        if (this.dynamicTheme) {
+          await this.themeService.loadTheme(this.dynamicTheme.id);
         }
       },
     });

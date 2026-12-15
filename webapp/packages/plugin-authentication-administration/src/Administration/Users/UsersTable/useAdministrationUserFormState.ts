@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import { useService, useContainer } from '@cloudbeaver/core-di';
 
@@ -16,23 +16,15 @@ import { AdministrationUserFormState } from '../UserForm/AdministrationUserFormS
 export function useAdministrationUserFormState(id: string | null, configure?: (state: AdministrationUserFormState) => any) {
   const administrationUserFormService = useService(AdministrationUserFormService);
   const serviceProvider = useContainer();
-  const ref = useRef<null | AdministrationUserFormState>(null);
-
-  if (ref.current?.state.userId !== id) {
-    ref.current?.dispose();
-    ref.current = new AdministrationUserFormState(serviceProvider, administrationUserFormService, {
+  const formState = useMemo(() => {
+    const state = new AdministrationUserFormState(serviceProvider, administrationUserFormService, {
       userId: id,
     });
+    configure?.(state);
+    return state;
+  }, [serviceProvider, administrationUserFormService, id]);
 
-    configure?.(ref.current);
-  }
+  useEffect(() => () => void formState.dispose(), [formState]);
 
-  useEffect(
-    () => () => {
-      ref.current?.dispose();
-    },
-    [],
-  );
-
-  return ref.current;
+  return formState;
 }
