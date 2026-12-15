@@ -29,7 +29,7 @@ export class UserProfileFormInfoPartBootstrap extends Bootstrap {
       icon: '/icons/plugin_user_profile_info.svg',
       order: 1,
       isHidden: () => this.userInfoResource.isAnonymous(),
-      options: { skeleton: { fields: 2, inline: true } },
+      options: { skeleton: { layout: 'details' } },
       panel: () => UserProfileFormInfo,
     });
   }

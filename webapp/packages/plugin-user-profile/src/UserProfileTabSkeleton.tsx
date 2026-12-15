@@ -6,54 +6,64 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { ColoredContainer, Container, Group, Translate } from '@cloudbeaver/core-blocks';
+import { ColoredContainer, Container, Field, Group, GroupTitle, Translate } from '@cloudbeaver/core-blocks';
 import { Skeleton } from '@dbeaver/ui-kit';
+
+import { UserProfileFieldsSkeleton } from './UserProfileFieldsSkeleton.js';
+import { UserProfileSettingsSkeleton } from './UserProfileSettingsSkeleton.js';
+import { UserProfileTableSkeleton } from './UserProfileTableSkeleton.js';
 
 export interface IUserProfileTabSkeletonProps {
   actions?: number;
-  fields?: number;
-  inline?: boolean;
-  search?: boolean;
-  columns?: number;
+  layout: 'details' | 'form' | 'settings' | 'searchableTable' | 'selectableTable';
 }
 
-export function UserProfileTabSkeleton({ actions = 0, fields = 0, inline, search, columns = 0 }: IUserProfileTabSkeletonProps): React.JSX.Element {
+export function UserProfileTabSkeleton({ actions = 0, layout }: IUserProfileTabSkeletonProps): React.JSX.Element {
   return (
-    <ColoredContainer role="status" parent compact vertical noWrap gap>
+    <ColoredContainer className={layout === 'form' ? 'tw:max-w-160' : undefined} role="status" parent compact vertical noWrap gap overflow>
       <span className="tw:sr-only">
         <Translate token="ui_processing_loading" />
       </span>
       {actions > 0 && (
-        <Group box keepSize>
-          <div className="tw:flex tw:items-center tw:gap-3 tw:h-10 tw:px-2">
-            {Array.from({ length: actions }, (_, i) => (
-              <Skeleton key={i} className="tw:h-5 tw:w-20" />
-            ))}
-          </div>
-        </Group>
+        <Container className="tw:h-11 tw:items-center tw:gap-3 tw:overflow-hidden" keepSize noWrap>
+          {Array.from({ length: actions }, (_, i) => (
+            <Skeleton key={i} className="tw:h-8 tw:w-20 tw:flex-none!" />
+          ))}
+        </Container>
       )}
-      {search && <Skeleton className="tw:h-8 tw:w-full tw:max-w-sm tw:shrink-0" />}
-      {fields > 0 && (
-        <Container medium gap aria-hidden="true" inert>
+      {layout === 'details' && (
+        <Container medium gap>
           <Group className="tw:min-w-0" form gap>
-            <div className={inline ? 'tw:flex tw:flex-wrap tw:gap-6' : 'tw:flex tw:flex-col tw:gap-4'}>
-              {Array.from({ length: fields }, (_, i) => (
-                <div key={i} className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-2">
-                  <Skeleton className="tw:my-[5px] tw:h-4 tw:w-20" />
-                  <Skeleton className="tw:h-8" />
-                </div>
-              ))}
+            <UserProfileFieldsSkeleton count={3} />
+            <UserProfileFieldsSkeleton />
+          </Group>
+          <Group box medium overflow>
+            <GroupTitle aria-hidden="true">
+              <Skeleton className="tw:h-5 tw:w-44" />
+            </GroupTitle>
+            <div className="tw:flex tw:items-center tw:gap-4 tw:px-6 tw:h-[71px]">
+              <Skeleton className="tw:size-8" />
+              <Skeleton className="tw:h-4 tw:w-1/3" />
+              <Skeleton className="tw:ml-auto tw:h-8 tw:w-16" />
             </div>
           </Group>
         </Container>
       )}
-      {columns > 0 && (
-        <div className="tw:grid tw:gap-5 tw:p-3" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
-          {Array.from({ length: columns * 5 }, (_, i) => (
-            <Skeleton key={i} className="tw:h-4 tw:w-3/4" />
+      {layout === 'form' && (
+        <Group form gap keepSize>
+          <GroupTitle aria-hidden="true">
+            <Skeleton className="tw:h-5 tw:w-40" />
+          </GroupTitle>
+          {[0, 1, 2].map(row => (
+            <Field key={row} small>
+              <Skeleton className="tw:mt-1 tw:mb-3.5 tw:h-4 tw:w-32" />
+              <Skeleton className="tw:h-8" />
+            </Field>
           ))}
-        </div>
+        </Group>
       )}
+      {layout === 'settings' && <UserProfileSettingsSkeleton />}
+      {(layout === 'searchableTable' || layout === 'selectableTable') && <UserProfileTableSkeleton layout={layout} />}
     </ColoredContainer>
   );
 }

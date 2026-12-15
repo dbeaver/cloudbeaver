@@ -46,7 +46,7 @@ export class UserProfileFormAuthenticationPartBootstrap extends Bootstrap {
       icon: '/icons/core_blocks_key.svg',
       order: 4,
       isHidden: () => this.userInfoResource.isAnonymous(),
-      options: { skeleton: { actions: 2, fields: 3 } },
+      options: { skeleton: { layout: 'form', actions: 2 } },
       panel: () => ChangePassword,
     });
   }

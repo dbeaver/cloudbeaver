@@ -12,8 +12,7 @@ import { UserInfoMetaParametersResource, UserInfoResource } from '@cloudbeaver/c
 import { ColoredContainer, Container, Group, GroupTitle, InputField, Loader, useResource, useTranslate } from '@cloudbeaver/core-blocks';
 import { type TabContainerPanelComponent, useTab } from '@cloudbeaver/core-ui';
 
-import { Skeleton } from '@dbeaver/ui-kit';
-
+import { UserProfileFieldsSkeleton } from '../../UserProfileFieldsSkeleton.js';
 import type { IUserProfileFormInfoState } from './IUserProfileFormInfoState.js';
 import { UserActiveAuthMethods } from './UserActiveAuthMethods/UserActiveAuthMethods.js';
 import { UserProfileFormInfoMetaParameters } from './UserProfileFormInfoMetaParameters.js';
@@ -48,7 +47,7 @@ export const UserProfileFormInfo: TabContainerPanelComponent = observer(function
             </InputField>
           </Container>
           <div className="tw:min-h-[66px] tw:empty:hidden">
-            <Loader suspense inline fallback={<Skeleton className="tw:h-[66px] tw:w-full" />}>
+            <Loader suspense inline fallback={<UserProfileFieldsSkeleton />}>
               <UserProfileFormInfoMetaParameters state={state} tabSelected={tab.selected} disabled={disabled} />
             </Loader>
           </div>
