@@ -8,6 +8,7 @@
 import { observer } from 'mobx-react-lite';
 
 import { AdministrationItemService, type IAdministrationItemRoute } from '@cloudbeaver/core-administration';
+import { AdministrationPageLayout } from '@cloudbeaver/core-administration/loading';
 import { TextPlaceholder, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { TabPanel } from '@cloudbeaver/core-ui';
@@ -33,7 +34,8 @@ export const ItemContent = observer<Props>(function ItemContent({ activeScreen, 
     return <TextPlaceholder>{translate('ui_page_not_found')}</TextPlaceholder>;
   }
 
-  const loadingSlot = <AdministrationContentSkeleton />;
+  const pageSkeleton = item.getLoadingSlot?.(activeScreen.sub ?? item.defaultSub ?? null);
+  const loadingSlot = pageSkeleton ? <AdministrationPageLayout>{pageSkeleton}</AdministrationPageLayout> : <AdministrationContentSkeleton />;
 
   if (administrationItemService.itemActivating) {
     return loadingSlot;

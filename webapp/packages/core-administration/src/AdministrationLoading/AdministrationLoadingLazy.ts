@@ -30,11 +30,3 @@ export const AdministrationPageSkeleton = lazySkeleton(
 );
 
 export const AdministrationTableSkeleton = lazySkeleton(() => import('./AdministrationTableSkeleton.js').then(m => m.AdministrationTableSkeleton));
-export const AdministrationTableActionsSkeleton = lazySkeleton(() =>
-  import('./AdministrationTableActionsSkeleton.js').then(m => m.AdministrationTableActionsSkeleton),
-);
-
-export const AdministrationTablePageSkeleton = lazySkeleton(
-  () => import('./AdministrationTablePageSkeleton.js').then(m => m.AdministrationTablePageSkeleton),
-  pageFallback,
-);

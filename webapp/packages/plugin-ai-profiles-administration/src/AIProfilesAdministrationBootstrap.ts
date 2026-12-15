@@ -8,10 +8,10 @@
 
 import { createElement } from 'react';
 
-import { AdministrationTablePageSkeleton } from '@cloudbeaver/core-administration';
-import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
+import { AdministrationTablePageSkeleton } from '@cloudbeaver/core-administration/loading';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
 import { AIAdministrationBootstrap, AIAdministrationTabsService, EAIAdministrationSub } from '@cloudbeaver/plugin-ai-administration';
 
 const AIProfilesPanel = importLazyComponent(() => import('./AIProfiles/AIProfilesPanel.js').then(module => module.AIProfilesPanel));

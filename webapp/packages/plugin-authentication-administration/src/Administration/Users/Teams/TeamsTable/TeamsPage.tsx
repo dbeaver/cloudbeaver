@@ -9,16 +9,12 @@
 import { observer } from 'mobx-react-lite';
 
 import { compareTeams, TeamsResource } from '@cloudbeaver/core-authentication';
+import { AdministrationPageHeader, AdministrationPageContent, AdministrationPageTitle } from '@cloudbeaver/core-administration';
+import { AdministrationTableActionsSkeleton } from '@cloudbeaver/core-administration/loading';
 import {
-  AdministrationPageHeader,
-  AdministrationPageContent,
-  AdministrationPageTitle,
-  AdministrationTableSkeleton,
-} from '@cloudbeaver/core-administration';
-import {
+  ExceptionMessage,
   Filter,
   IconOrImage,
-  Loader,
   Placeholder,
   s,
   ToolbarAction,
@@ -30,12 +26,10 @@ import {
 import { useService } from '@cloudbeaver/core-di';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
-import { getLoaderState } from '@cloudbeaver/core-utils';
+import { getFirstException } from '@cloudbeaver/core-utils';
 import { TableSelectionContext, useTableSelection } from '@cloudbeaver/plugin-data-grid';
 import { isDefined } from '@dbeaver/js-helpers';
 
-import { CreateTeamButton } from './CreateTeamButton.js';
-import { DeleteTeamsButton } from './DeleteTeamsButton.js';
 import { TeamsTable } from './TeamsTable.js';
 import style from '../../shared/UsersAdministration.module.css';
 import { TeamsAdministrationService } from '../TeamsAdministrationService.js';
@@ -47,31 +41,25 @@ export const TeamsPage = observer(function TeamsPage() {
   const translate = useTranslate();
   const styles = useS(style);
   const teamsAdministrationService = useService(TeamsAdministrationService);
-  const teamsLoader = useResource(TeamsPage, TeamsResource, CachedMapAllKey);
-  const teams = teamsLoader.tryGetData.filter(isDefined).sort(compareTeams);
+  const teamsLoader = useResource(TeamsPage, TeamsResource, CachedMapAllKey, { silent: true });
+  const error = getFirstException(teamsLoader.exception);
+  const teams = (error ? teamsLoader.tryGetData : teamsLoader.data).filter(isDefined).sort(compareTeams);
   const filters = useTeamsTableFilters(teams);
   const selection = useTableSelection(filters.filteredTeams.map(team => team.teamId));
   const table = useTeamsTable(selection);
 
-  const actionsLoading = (
-    <>
-      <DeleteTeamsButton />
-      <CreateTeamButton disabled />
-    </>
-  );
-
   return (
     <TeamsTableContext value={{ selection, table }}>
       <AdministrationPageHeader
-        actionsSlot={teamsLoader.isLoaded() ? <Placeholder container={teamsAdministrationService.actions} /> : actionsLoading}
-        actionsLoadingSlot={actionsLoading}
+        actionsSlot={<Placeholder container={teamsAdministrationService.actions} />}
+        actionsLoadingSlot={<AdministrationTableActionsSkeleton createActionToken="administration_teams_create" deleteAction />}
       >
         <AdministrationPageTitle docLink={WEBSITE_LINKS.TEAMS_DOCUMENTATION_PAGE}>
           {translate('administration_teams_tab_title')}
         </AdministrationPageTitle>
       </AdministrationPageHeader>
       <AdministrationPageContent>
-        <div className={s(styles, { toolbar: true })}>
+        <div className="tw:flex tw:flex-wrap tw:shrink-0 tw:items-center tw:gap-3">
           <Filter
             className="tw:w-full tw:max-w-sm"
             placeholder={translate('administration_teams_search_placeholder')}
@@ -91,15 +79,13 @@ export const TeamsPage = observer(function TeamsPage() {
         </div>
 
         <div className={s(styles, { tableContainer: true })}>
-          <Loader
-            state={getLoaderState(teamsLoader)}
-            loading={!teamsLoader.isLoaded() && !teamsLoader.isError()}
-            fallback={<AdministrationTableSkeleton />}
-          >
+          {error && !teamsLoader.isLoaded() ? (
+            <ExceptionMessage exception={error} onRetry={teamsLoader.reload} />
+          ) : (
             <TableSelectionContext value={selection}>
               <TeamsTable teams={filters.filteredTeams} />
             </TableSelectionContext>
-          </Loader>
+          )}
         </div>
       </AdministrationPageContent>
     </TeamsTableContext>

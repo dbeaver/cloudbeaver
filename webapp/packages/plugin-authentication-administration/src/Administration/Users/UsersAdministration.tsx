@@ -13,6 +13,8 @@ import {
   AdministrationPageNavigation,
   type AdministrationItemContentComponent,
 } from '@cloudbeaver/core-administration';
+import { AdministrationTablePageSkeleton } from '@cloudbeaver/core-administration/loading';
+import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
 import { useService } from '@cloudbeaver/core-di';
 import { type ITabData, TabPanel, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
 
@@ -46,7 +48,17 @@ export const UsersAdministration: AdministrationItemContentComponent = observer(
         <TabPanel tabId={EUsersAdministrationSub.Users} loadingSlot={headerLoading} contents>
           <UsersPage param={param} />
         </TabPanel>
-        <TabPanel tabId={EUsersAdministrationSub.Teams} loadingSlot={headerLoading} contents>
+        <TabPanel
+          tabId={EUsersAdministrationSub.Teams}
+          loadingSlot={
+            <AdministrationTablePageSkeleton
+              titleToken="administration_teams_tab_title"
+              createActionToken="administration_teams_create"
+              docLink={WEBSITE_LINKS.TEAMS_DOCUMENTATION_PAGE}
+            />
+          }
+          contents
+        >
           <TeamsPage />
         </TabPanel>
         <TabPanelList getLoadingSlot={() => headerLoading} contents />

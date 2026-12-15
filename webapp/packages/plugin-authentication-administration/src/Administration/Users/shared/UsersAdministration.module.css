@@ -6,15 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px 24px;
-  flex-shrink: 0;
-}
-
 .tableContainer {
   position: relative;
   flex: 1;
