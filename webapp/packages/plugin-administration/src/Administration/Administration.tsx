@@ -13,6 +13,7 @@ import {
   AdministrationFormSkeleton,
   AdministrationSkeleton,
   AdministrationScreenService,
+  filterConfigurationWizard,
   filterOnlyActive,
   type IAdministrationItemRoute,
 } from '@cloudbeaver/core-administration';
@@ -92,12 +93,22 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
 
   const OptionsPanel = optionsPanelService.getPanelComponent();
   const visibleItems = administrationItemService.getActiveItems(configurationWizard);
-  const onlyActiveItem = administrationItemService.items.find(filterOnlyActive(configurationWizard));
-  const loaders = administrationItemService.items.reduce<ILoadableState[]>((acc, item) => [...acc, item.getLoader?.() || []].flat(), []);
+  const items = administrationItemService.getUniqueItems(configurationWizard).filter(filterConfigurationWizard(configurationWizard));
+  const onlyActiveItem = items.find(filterOnlyActive(configurationWizard));
+  const loaders: ILoadableState[] = [];
+  let navigationPending = false;
+
+  for (const item of items) {
+    const loader = item.getLoader?.() ?? [];
+    const dependencies = Array.isArray(loader) ? loader : [loader];
+    loaders.push(...dependencies);
+
+    if (item.isOnlyActive) {
+      navigationPending ||= dependencies.some(state => !state.isLoaded() && !state.isError() && !state.lazy && state.isLoadable?.() !== false);
+    }
+  }
 
   useAutoLoad(Administration, loaders);
-
-  const navigationPending = loaders.some(loader => !loader.isLoaded() && !loader.isError() && !loader.lazy && loader.isLoadable?.() !== false);
 
   useLayoutEffect(() => {
     contentRef.current?.scrollTo({ top: 0, left: 0 });

@@ -7,12 +7,12 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { AdministrationFormLoading, AdministrationFormSkeleton } from '@cloudbeaver/core-administration';
-import { Button, Container, Form, s, StatusMessage, useFocus, useForm, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { AdministrationFormSkeleton } from '@cloudbeaver/core-administration';
+import { Button, Container, Form, Loader, s, StatusMessage, useAutoLoad, useFocus, useForm, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { FormMode, type IFormState, TabList, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
-import { getFirstException } from '@cloudbeaver/core-utils';
+import { getFirstException, getLoaderState } from '@cloudbeaver/core-utils';
 import { EAdminPermission } from '@cloudbeaver/core-root';
 
 import { ConnectionAccessPlaceholder } from '../shared/ConnectionAccessPlaceholder.js';
@@ -36,7 +36,11 @@ export const AdministrationUserForm = observer<Props>(function AdministrationUse
   const administrationUserFormService = useService(AdministrationUserFormService);
 
   const editing = state.mode === FormMode.Edit;
-  const waitingForInfo = !userFormInfoPart.isLoaded() && !userFormInfoPart.isError();
+  const loadError = userFormInfoPart.isError() && !state.isChanged;
+  const waitingForInfo = !userFormInfoPart.isLoaded() || loadError;
+
+  useAutoLoad(AdministrationUserForm, userFormInfoPart.promise ? [] : userFormInfoPart);
+
   const [focusedRef] = useFocus<HTMLFormElement>({ focusFirstChild: true });
 
   const form = useForm({
@@ -76,14 +80,14 @@ export const AdministrationUserForm = observer<Props>(function AdministrationUse
   }
 
   return (
-    <Form ref={waitingForInfo ? undefined : focusedRef} context={form} disabled={state.isDisabled || waitingForInfo} contents>
+    <Form ref={waitingForInfo ? undefined : focusedRef} context={form} disabled={!waitingForInfo && state.isDisabled} contents>
       <TabsState container={administrationUserFormService.parts} localState={state.parts} formState={state}>
         <Container noWrap vertical>
           <Container className={s(styles, { header: true })} gap keepSize noWrap>
             <Container className="tw:min-w-0" fill>
               <StatusMessage
                 className={s(styles, { statusMessage: true })}
-                exception={getFirstException(userFormInfoPart.exception)}
+                exception={loadError ? null : getFirstException(userFormInfoPart.exception)}
                 type={state.statusType}
                 message={state.statusMessage}
               />
@@ -92,23 +96,24 @@ export const AdministrationUserForm = observer<Props>(function AdministrationUse
             <Container keepSize noWrap center gap compact>
               {editing && (
                 <AdministrationUserFormDeleteButton
+                  disabled={waitingForInfo}
                   userId={userFormInfoPart.initialState.userId}
                   enabled={userFormInfoPart.initialState.enabled}
                   disableUser={userFormInfoPart.disableUser}
                 />
               )}
-              <Button type="button" disabled={state.isDisabled} variant="secondary" onClick={onClose}>
+              <Button type="button" disabled={!!state.savingPromise} variant="secondary" onClick={onClose}>
                 {translate('ui_processing_cancel')}
               </Button>
-              <Button type="button" disabled={state.isDisabled} onClick={() => form.submit()}>
+              <Button type="button" disabled={waitingForInfo || state.isDisabled} onClick={() => form.submit()}>
                 {translate(!editing ? 'ui_processing_create' : 'ui_processing_save')}
               </Button>
             </Container>
           </Container>
           <Container vertical>
-            <AdministrationFormLoading fallback={detailsLoading} state={userFormInfoPart}>
+            <Loader loading={waitingForInfo && !loadError} state={loadError ? getLoaderState(userFormInfoPart) : undefined} fallback={detailsLoading}>
               <TabPanelList getLoadingSlot={getTabLoadingSlot} />
-            </AdministrationFormLoading>
+            </Loader>
           </Container>
         </Container>
       </TabsState>

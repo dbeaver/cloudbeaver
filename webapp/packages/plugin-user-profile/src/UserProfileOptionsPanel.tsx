@@ -20,6 +20,11 @@ export const UserProfileOptionsPanel = observer(function UserProfileOptionsPanel
   const styles = useS(style);
   const userProfileTabsService = useService(UserProfileTabsService);
 
+  function getLoadingSlot(tabId: string) {
+    const options = userProfileTabsService.tabContainer.getTabInfo(tabId)?.options;
+    return options && <UserProfileTabSkeleton {...options.skeleton} />;
+  }
+
   return (
     <ColoredContainer className={s(styles, { userProfileOptionsPanel: true })} noWrap maximum>
       <TabsState
@@ -34,7 +39,7 @@ export const UserProfileOptionsPanel = observer(function UserProfileOptionsPanel
           <TabList vertical />
         </SContext>
         <Container overflow vertical noWrap>
-          <TabPanelList getLoadingSlot={() => <UserProfileTabSkeleton />} />
+          <TabPanelList getLoadingSlot={getLoadingSlot} />
         </Container>
       </TabsState>
     </ColoredContainer>

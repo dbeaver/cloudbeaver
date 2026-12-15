@@ -6,24 +6,29 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { importLazyComponent } from '@cloudbeaver/core-blocks';
+import { createElement, Suspense, type ComponentProps, type ComponentType } from 'react';
 
-export const AdministrationFormLoading = importLazyComponent(() => import('./AdministrationFormLoading.js').then(m => m.AdministrationFormLoading));
-export const AdministrationFormSkeleton = importLazyComponent(() =>
-  import('./AdministrationFormSkeleton.js').then(m => m.AdministrationFormSkeleton),
-);
-export const AdministrationLoadingStatus = importLazyComponent(() =>
-  import('./AdministrationLoadingStatus.js').then(m => m.AdministrationLoadingStatus),
-);
-export const AdministrationPageSkeleton = importLazyComponent(() =>
-  import('./AdministrationPageSkeleton.js').then(m => m.AdministrationPageSkeleton),
-);
-export const AdministrationTableSkeleton = importLazyComponent(() =>
-  import('./AdministrationTableSkeleton.js').then(m => m.AdministrationTableSkeleton),
-);
-export const AdministrationTableActionsSkeleton = importLazyComponent(() =>
+import { importLazyComponent } from '@cloudbeaver/core-blocks';
+import { Skeleton } from '@dbeaver/ui-kit';
+
+const fallback = createElement(Skeleton, { className: 'tw:w-full tw:h-1 tw:shrink-0' });
+
+function lazySkeleton<T extends ComponentType<any>>(load: () => Promise<T>): T {
+  const Component = importLazyComponent(load);
+
+  return function LoadingSkeleton(props: ComponentProps<T>) {
+    return createElement(Suspense, { fallback }, createElement(Component, props));
+  } as T;
+}
+
+export const AdministrationFormSkeleton = lazySkeleton(() => import('./AdministrationFormSkeleton.js').then(m => m.AdministrationFormSkeleton));
+export const AdministrationLoadingStatus = lazySkeleton(() => import('./AdministrationLoadingStatus.js').then(m => m.AdministrationLoadingStatus));
+export const AdministrationPageSkeleton = lazySkeleton(() => import('./AdministrationPageSkeleton.js').then(m => m.AdministrationPageSkeleton));
+export const AdministrationTableSkeleton = lazySkeleton(() => import('./AdministrationTableSkeleton.js').then(m => m.AdministrationTableSkeleton));
+export const AdministrationTableActionsSkeleton = lazySkeleton(() =>
   import('./AdministrationTableActionsSkeleton.js').then(m => m.AdministrationTableActionsSkeleton),
 );
-export const AdministrationTablePageSkeleton = importLazyComponent(() =>
+
+export const AdministrationTablePageSkeleton = lazySkeleton(() =>
   import('./AdministrationTablePageSkeleton.js').then(m => m.AdministrationTablePageSkeleton),
 );

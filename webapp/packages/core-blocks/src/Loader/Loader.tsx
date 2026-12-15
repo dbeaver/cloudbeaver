@@ -197,8 +197,26 @@ export const Loader = observer<Props>(function Loader({
     }
   });
 
+  const cancelAction = onCancel && (
+    <div className={s(style, { actions: true })}>
+      <Button type="button" disabled={cancelDisabled} onClick={onCancel}>
+        <Translate token="ui_processing_cancel" />
+      </Button>
+    </div>
+  );
+
+  const customFallback =
+    fallback !== null && cancelAction ? (
+      <>
+        {fallback}
+        {cancelAction}
+      </>
+    ) : (
+      fallback
+    );
+
   function renderWrappedChildren() {
-    const suspenseFallback = fallback ?? (
+    const suspenseFallback = customFallback ?? (
       <Loader
         message={message}
         hideMessage={hideMessage}
@@ -254,8 +272,8 @@ export const Loader = observer<Props>(function Loader({
 
   refLoaderDisplayed.state = true;
 
-  if (fallback !== null && !overlay) {
-    return <LoaderContext.Provider value={contextState}>{fallback}</LoaderContext.Provider>;
+  if (customFallback !== null && !overlay) {
+    return <LoaderContext.Provider value={contextState}>{customFallback}</LoaderContext.Provider>;
   }
 
   return (
@@ -269,13 +287,7 @@ export const Loader = observer<Props>(function Loader({
               <Translate token={message || 'ui_processing_loading'} />
             </div>
           )}
-          {onCancel && (
-            <div className={s(style, { actions: true })}>
-              <Button type="button" disabled={cancelDisabled} onClick={onCancel}>
-                <Translate token="ui_processing_cancel" />
-              </Button>
-            </div>
-          )}
+          {cancelAction}
         </div>
       </>
     </LoaderContext.Provider>

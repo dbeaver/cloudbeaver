@@ -6,10 +6,11 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { use } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import * as localization from '../localization/useTranslate.js';
 import { Loader } from './Loader.js';
 
 describe('Loader', () => {
@@ -138,6 +139,41 @@ describe('Loader', () => {
     );
 
     expect(screen.getByText('Form skeleton')).toBeVisible();
+  });
+
+  it('keeps Cancel next to a custom fallback and respects cancelDisabled', ({ onTestFinished }) => {
+    const translate = vi.spyOn(localization, 'useTranslate').mockReturnValue(token => token);
+    onTestFinished(() => translate.mockRestore());
+
+    const onCancel = vi.fn();
+    const state = { isLoaded: () => false, isLoading: () => true, isError: () => false, load() {}, cancel: vi.fn() };
+    const props = { fallback: 'Table skeleton', onCancel, state };
+    const { rerender } = render(<Loader {...props} cancelDisabled />);
+
+    expect(screen.getByText('Table skeleton')).toBeVisible();
+    expect(screen.getByRole('button')).toBeDisabled();
+
+    rerender(<Loader {...props} />);
+    fireEvent.click(screen.getByRole('button'));
+    expect(onCancel).toHaveBeenCalledOnce();
+    expect(state.cancel).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the content and spinner visible for an overlay with a custom fallback', () => {
+    const { container } = render(
+      <Loader loading overlay small fallback={<div>Overlay skeleton</div>}>
+        <p>Visible during refresh</p>
+      </Loader>,
+    );
+
+    expect(screen.getByText('Visible during refresh')).toBeVisible();
+    expect(screen.queryByText('Overlay skeleton')).not.toBeInTheDocument();
+    expect(container.querySelector('.dbv-kit-spinner')).toBeVisible();
+  });
+
+  it('uses the default spinner without a fallback', () => {
+    const { container } = render(<Loader loading small />);
+    expect(container.querySelector('.dbv-kit-spinner')).toBeVisible();
   });
 
   it('keeps loaded content visible while refreshing', () => {

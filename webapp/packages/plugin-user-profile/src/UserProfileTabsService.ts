@@ -11,12 +11,13 @@ import { injectable } from '@cloudbeaver/core-di';
 import { Executor, ExecutorInterrupter, type IExecutor } from '@cloudbeaver/core-executor';
 import { TabsContainer } from '@cloudbeaver/core-ui';
 
+import type { IUserProfileTabSkeletonProps } from './UserProfileTabSkeleton.js';
 import { UserProfileOptionsPanelService } from './UserProfileOptionsPanelService.js';
 
 @injectable(() => [UserProfileOptionsPanelService])
 export class UserProfileTabsService {
   selectedTabId: string | null;
-  readonly tabContainer: TabsContainer;
+  readonly tabContainer: TabsContainer<void, { skeleton: IUserProfileTabSkeletonProps }>;
   readonly onBeforeTabChange: IExecutor<string>;
 
   constructor(private readonly userProfileOptionsPanelService: UserProfileOptionsPanelService) {

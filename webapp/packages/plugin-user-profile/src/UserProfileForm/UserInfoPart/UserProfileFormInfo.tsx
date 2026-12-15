@@ -9,8 +9,10 @@ import { toJS } from 'mobx';
 import { observer } from 'mobx-react-lite';
 
 import { UserInfoMetaParametersResource, UserInfoResource } from '@cloudbeaver/core-authentication';
-import { ColoredContainer, Container, Group, GroupTitle, InputField, useResource, useTranslate } from '@cloudbeaver/core-blocks';
+import { ColoredContainer, Container, Group, GroupTitle, InputField, Loader, useResource, useTranslate } from '@cloudbeaver/core-blocks';
 import { type TabContainerPanelComponent, useTab } from '@cloudbeaver/core-ui';
+
+import { Skeleton } from '@dbeaver/ui-kit';
 
 import type { IUserProfileFormInfoState } from './IUserProfileFormInfoState.js';
 import { UserActiveAuthMethods } from './UserActiveAuthMethods/UserActiveAuthMethods.js';
@@ -45,7 +47,11 @@ export const UserProfileFormInfo: TabContainerPanelComponent = observer(function
               {translate('authentication_user_role')}
             </InputField>
           </Container>
-          <UserProfileFormInfoMetaParameters state={state} tabSelected={tab.selected} disabled={disabled} />
+          <div className="tw:min-h-[66px] tw:empty:hidden">
+            <Loader suspense inline fallback={<Skeleton className="tw:h-[66px] tw:w-full" />}>
+              <UserProfileFormInfoMetaParameters state={state} tabSelected={tab.selected} disabled={disabled} />
+            </Loader>
+          </div>
         </Group>
         <Group box medium overflow>
           <GroupTitle>{translate('plugin_user_profile_auth_tokens')}</GroupTitle>
