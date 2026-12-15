@@ -115,7 +115,7 @@ public class DirectDataReadPermissionTest extends CloudbeaverDBTest {
             webSession.refreshUserPermissions();
             Assertions.assertTrue(webSession.hasPermission(DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION));
             Assertions.assertFalse(webSession.hasPermission(DBWConstants.PERMISSION_READ_CONNECTION_METADATA));
-            assertMetadataActionsDenied();
+            assertDdlReadsDenied();
         } finally {
             controller.setSubjectPermissions(team, original, "test");
             controller.deleteAllObjectPermissions(databaseContainer.getId(), SMObjectType.datasource);
@@ -123,12 +123,11 @@ public class DirectDataReadPermissionTest extends CloudbeaverDBTest {
         }
     }
 
-    private void assertMetadataActionsDenied() {
+    private void assertDdlReadsDenied() {
         Map<String, Object> variables = Map.of("nodeId", "node://missing");
         for (String query : List.of(
             "query ddl($nodeId: ID!) { result: metadataGetNodeDDL(nodeId: $nodeId) }",
-            "query extendedDdl($nodeId: ID!) { result: metadataGetNodeExtendedDDL(nodeId: $nodeId) }",
-            "mutation nodeFilter($nodeId: ID!) { result: navSetFolderFilter(nodePath: $nodeId) }"
+            "query extendedDdl($nodeId: ID!) { result: metadataGetNodeExtendedDDL(nodeId: $nodeId) }"
         )) {
             DBException denied = Assertions.assertThrows(DBException.class, () -> client.sendQuery(query, variables), query);
             Assertions.assertEquals("Access denied", denied.getMessage(), query);

@@ -56,15 +56,15 @@ public class AdminTeamPermissionsTest extends CloudbeaverMockTest {
     }
 
     @Test
-    public void testConnectionReadPermissionsAreHiddenButPreservedWhenEditingTeam() throws Exception {
+    public void testConnectionReadPermissionsAreMarkedHiddenAndPreservedWhenEditingTeam() throws Exception {
         WebGQLClient client = CEAppStarter.createClient();
         CEAppStarter.authenticateTestUser(client);
-        List<Map<String, Object>> listed = client.sendQuery("query { result: listPermissions { id } }", Map.of());
-        Assertions.assertTrue(listed.contains(Map.of("id", DBWConstants.PERMISSION_ADMIN)));
+        List<Map<String, Object>> listed = client.sendQuery("query { result: listPermissions { id hidden } }", Map.of());
+        Assertions.assertTrue(listed.contains(Map.of("id", DBWConstants.PERMISSION_ADMIN, "hidden", false)));
         String dataRead = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION;
         String metadataRead = DBWConstants.PERMISSION_READ_CONNECTION_METADATA;
-        Assertions.assertFalse(listed.contains(Map.of("id", dataRead)));
-        Assertions.assertFalse(listed.contains(Map.of("id", metadataRead)));
+        Assertions.assertTrue(listed.contains(Map.of("id", dataRead, "hidden", true)));
+        Assertions.assertTrue(listed.contains(Map.of("id", metadataRead, "hidden", true)));
 
         var controller = CEAppStarter.getTestApp().getSecurityController();
         String teamId = "hidden-permissions-" + UUID.randomUUID();

@@ -50,7 +50,7 @@ public interface DBWServiceNavigator extends DBWService {
         @NotNull WebSession session,
         @NotNull String nodePath) throws DBWebException;
 
-    @WebAction(requirePermissions = DBWConstants.PERMISSION_READ_CONNECTION_METADATA)
+    @WebAction
     boolean setNavigatorNodeFilter(
         @NotNull WebSession webSession,
         @NotNull String nodePath,

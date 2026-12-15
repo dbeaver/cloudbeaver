@@ -140,7 +140,7 @@ public class WebServiceAdmin implements DBWServiceAdmin {
     @Override
     public List<AdminPermissionInfo> listPermissions(@NotNull WebSession webSession) throws DBWebException {
         try {
-            return SMUtils.findVisiblePermissions(SMConstants.SUBJECT_PERMISSION_SCOPE);
+            return SMUtils.findPermissions(SMConstants.SUBJECT_PERMISSION_SCOPE);
         } catch (Exception e) {
             throw new DBWebException("Error reading permissions", e);
         }
@@ -368,8 +368,7 @@ public class WebServiceAdmin implements DBWServiceAdmin {
             webSession.getAdminSecurityController().setSubjectPermissions(subjectID, effectivePermissions, grantor.getUserId());
             Set<String> subjectPermissions = webSession.getAdminSecurityController().getSubjectPermissions(subjectID);
             webSession.refreshUserData();
-            // The client needs the complete saved permission set for subsequent team edits.
-            return SMUtils.findPermissions(SMConstants.SUBJECT_PERMISSION_SCOPE).stream()
+            return listPermissions(webSession).stream()
                 .filter(p -> subjectPermissions.contains(p.getId()))
                 .collect(Collectors.toList());
         } catch (Exception e) {

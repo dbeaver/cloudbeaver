@@ -20,7 +20,9 @@ import io.cloudbeaver.DBWConstants;
 import io.cloudbeaver.DBWebException;
 import io.cloudbeaver.model.rm.DBNResourceManagerResource;
 import io.cloudbeaver.model.session.WebSession;
-import io.cloudbeaver.service.navigator.impl.WebServiceNavigator;
+import io.cloudbeaver.service.navigator.DBWServiceNavigator;
+import io.cloudbeaver.service.navigator.WebServiceBindingNavigator;
+import org.jkiss.code.NotNull;
 import org.jkiss.dbeaver.model.navigator.DBNDatabaseNode;
 import org.jkiss.dbeaver.model.navigator.DBNModel;
 import org.junit.jupiter.api.Assertions;
@@ -36,7 +38,7 @@ public class WebServiceNavigatorPermissionsTest {
         var model = Mockito.mock(DBNModel.class);
         var databaseNode = Mockito.mock(DBNDatabaseNode.class);
         var resourceNode = Mockito.mock(DBNResourceManagerResource.class);
-        var navigator = new WebServiceNavigator();
+        DBWServiceNavigator navigator = new TestNavigatorBinding().getNavigator();
         String tablePath = "node://project/connection/table";
         String resourcePath = "node://project/resources/dataset";
         String permission = DBWConstants.PERMISSION_READ_CONNECTION_METADATA;
@@ -57,5 +59,12 @@ public class WebServiceNavigatorPermissionsTest {
 
         Mockito.when(session.getSessionPermissions()).thenReturn(Set.of(permission));
         Assertions.assertSame(databaseNode, navigator.getNavigatorNodeInfo(session, tablePath).getNode());
+    }
+
+    private static final class TestNavigatorBinding extends WebServiceBindingNavigator {
+        @NotNull
+        DBWServiceNavigator getNavigator() {
+            return getServiceImpl();
+        }
     }
 }
