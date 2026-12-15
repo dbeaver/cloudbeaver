@@ -89,8 +89,10 @@ interface IRuntimeState extends IBuildState {
   readonly compiled: ICompiledLayer;
   /** Built singletons and scoped services, by token. */
   readonly resolved: Map<AnyServiceId, unknown>;
-  readonly totalConstructMs: number;
+  totalConstructMs: number;
 }
+
+const CONTAINER_CONTRIBUTIONS = Symbol('container contributions');
 
 type LifecycleHook = 'register' | 'load' | 'start';
 
@@ -102,7 +104,7 @@ export class Container<in RProvided = never> {
 
   private readonly lifecycleListeners = new Set<() => void>();
 
-  private state: IRuntimeState;
+  private state!: IRuntimeState;
   private status: LifecycleStatus = 'idle';
   private error: unknown = undefined;
   private startPromise: Promise<this> | null = null;
@@ -115,7 +117,7 @@ export class Container<in RProvided = never> {
     private readonly parent?: Container<any>,
     private readonly options?: IContainerOptions,
   ) {
-    this.state = this.createRuntimeState();
+    this.initializeRuntimeState();
   }
 
   get isDisposed(): boolean {
@@ -172,6 +174,8 @@ export class Container<in RProvided = never> {
         if (register !== undefined && isPromiseLike(register(this.state.scope))) {
           throw new DIError('registerSync() encountered an async register() hook. Use `await container.start()` instead.');
         }
+
+        record.registered = true;
       }
 
       this.setStatus('registered');
@@ -197,7 +201,7 @@ export class Container<in RProvided = never> {
 
     try {
       constructEagerServices(this.state);
-      await this.runStage(stage, options?.loadStrategy ?? 'dag', false, scope);
+      await this.runStage(stage, options?.loadStrategy ?? 'dag', scope);
 
       if (!scope.isDisposed && stage === 'main') {
         this.totalStartMs = (this.totalStartMs ?? 0) + (nowMs() - startedAt);
@@ -442,13 +446,12 @@ export class Container<in RProvided = never> {
     const scope = this.state.scope;
     const loadStrategy = options?.loadStrategy ?? 'dag';
     const startedAt = nowMs();
-    const alreadyRegistered = this.status === 'registered';
 
     try {
       constructEagerServices(this.state);
 
       for (const stage of ['preload', 'main'] as const) {
-        await this.runStage(stage, loadStrategy, alreadyRegistered, scope);
+        await this.runStage(stage, loadStrategy, scope);
 
         if (scope.isDisposed) {
           return this;
@@ -469,7 +472,7 @@ export class Container<in RProvided = never> {
    * which happens when the container is disposed or restarted during startup.
    * The preload stage only reports `'preloading'`; the main stage reports each step.
    */
-  private async runStage(stage: LifecycleStage, loadStrategy: LoadStrategy, alreadyRegistered: boolean, scope: Scope): Promise<void> {
+  private async runStage(stage: LifecycleStage, loadStrategy: LoadStrategy, scope: Scope): Promise<void> {
     const records = this.recordsOf(stage);
 
     if (records.length === 0) {
@@ -486,10 +489,12 @@ export class Container<in RProvided = never> {
       this.setStatus('preloading');
     }
 
-    if (!alreadyRegistered) {
+    const pending = records.filter(record => !record.registered);
+
+    if (pending.length > 0) {
       reportMain('registering');
 
-      for (const record of records) {
+      for (const record of pending) {
         if (scope.isDisposed) {
           return;
         }
@@ -499,6 +504,8 @@ export class Container<in RProvided = never> {
         if (isPromiseLike(result)) {
           await result;
         }
+
+        record.registered = true;
       }
 
       if (scope.isDisposed) {
@@ -551,7 +558,7 @@ export class Container<in RProvided = never> {
   }
 
   private resetState(): void {
-    this.state = this.createRuntimeState();
+    this.initializeRuntimeState();
     this._generation += 1;
     this.error = undefined;
     this.totalStartMs = undefined;
@@ -625,7 +632,7 @@ export class Container<in RProvided = never> {
 
         return this.has(token) ? () => this.getUnsafe(token) : undefined;
       },
-      resolveMulti: token => [() => this.getAll(token)],
+      resolveMulti: token => new Map([[CONTAINER_CONTRIBUTIONS, () => this.getAll(token)]]),
     };
 
     const name = formatServiceId(node.token);
@@ -637,7 +644,7 @@ export class Container<in RProvided = never> {
     return built.instance;
   }
 
-  private createRuntimeState(): IRuntimeState {
+  private initializeRuntimeState(): void {
     const parent = this.parent;
     const buildState: IBuildState = {
       scope: new Scope(),
@@ -660,7 +667,7 @@ export class Container<in RProvided = never> {
         // A parent's scoped service gets its own instance in this container.
         return parent.findScopedNode(token) !== undefined ? () => this.getUnsafe(token) : () => parent.getUnsafe(token);
       },
-      resolveMulti: token => (parent === undefined ? [] : [() => parent.getAll(token)]),
+      resolveMulti: token => (parent === undefined ? new Map() : new Map([[CONTAINER_CONTRIBUTIONS, () => parent.getAll(token)]])),
     };
 
     const startedAt = nowMs();
@@ -670,6 +677,8 @@ export class Container<in RProvided = never> {
     });
 
     const state: IRuntimeState = { ...buildState, compiled, resolved: new Map(), totalConstructMs: 0 };
+    // Eager constructors can re-enter this container to resolve scoped dependencies.
+    this.state = state;
 
     if (!this.options?.lazy) {
       try {
@@ -685,7 +694,7 @@ export class Container<in RProvided = never> {
       }
     }
 
-    return { ...state, totalConstructMs: nowMs() - startedAt };
+    state.totalConstructMs = nowMs() - startedAt;
   }
 }
 

@@ -102,6 +102,68 @@ class UserService {
 }
 
 describe('Layer DI core abstractions', () => {
+  it('resolves scoped dependencies during eager construction in each container generation', async () => {
+    class Consumer {
+      readonly storage = inject(MemoryStorage);
+    }
+
+    const root = createContainer(Layer.wire(Layer.classes(Consumer), Layer.scopedService(MemoryStorage)));
+    const initial = root.get(Consumer).storage;
+    expect(initial).toBe(root.get(MemoryStorage));
+
+    const child = root.createChild(Layer.classes(Consumer));
+    expect(child.get(Consumer).storage).toBe(child.get(MemoryStorage));
+    expect(child.get(Consumer).storage).not.toBe(initial);
+    child.dispose();
+
+    await root.restart();
+    expect(root.get(Consumer).storage).toBe(root.get(MemoryStorage));
+    expect(root.get(Consumer).storage).not.toBe(initial);
+    root.dispose();
+  });
+
+  it('injects each nested contribution once, preserving order and distinct registrations of the same value', () => {
+    class Consumer {
+      readonly locales = injectAll(LocaleProviders);
+    }
+
+    const shared = () => 'en';
+    const nested = Layer.wire(Layer.contribute(LocaleProviders, shared), Layer.classes(Consumer));
+    const container = createContainer(
+      Layer.wire(
+        nested,
+        Layer.contribute(LocaleProviders, () => 'de'),
+        Layer.contribute(LocaleProviders, shared),
+      ),
+    );
+
+    expect(container.get(Consumer).locales.map(locale => locale())).toEqual(['en', 'de', 'en']);
+    expect(container.get(Consumer).locales).toEqual(container.getAll(LocaleProviders));
+    container.dispose();
+  });
+
+  it('decorates the original binding alongside another override and exposes the decorator to siblings', () => {
+    const info = vi.fn();
+    const track = vi.fn();
+    const base = Layer.wire(Layer.succeed(Logger, { info }), Layer.succeed(Analytics, { track: vi.fn() }));
+    const container = createContainer(
+      base.override(
+        Layer.make(Logger, [Logger] as const, original => ({ info: message => original.info(`wrapped ${message}`) })),
+        Layer.mock(Analytics, { track }),
+        Layer.make(ApiUrl, [Logger, Analytics] as const, (logger, analytics) => {
+          logger.info('init');
+          analytics.track('init');
+
+          return '/api';
+        }),
+      ),
+    );
+
+    expect(info).toHaveBeenCalledWith('wrapped init');
+    expect(track).toHaveBeenCalledWith('init');
+    container.dispose();
+  });
+
   it('supports single-source-of-truth static deps, optional(), and MultiServiceTag via Layer.auto', () => {
     const logs: string[] = [];
     const AppLayer = Layer.wire(

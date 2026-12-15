@@ -26,7 +26,7 @@ export type Thunk = () => unknown;
 /** Where a service being built looks up its dependencies. */
 export interface IEnvResolver {
   readonly resolveSingle: (token: AnyServiceId) => Thunk | undefined;
-  readonly resolveMulti: (token: AnyMultiServiceTag) => readonly Thunk[];
+  readonly resolveMulti: (token: AnyMultiServiceTag) => ReadonlyMap<symbol, Thunk>;
 }
 
 /** A service that is currently being built. Used for cycle detection and to collect its dependencies. */
@@ -39,6 +39,7 @@ export interface IStackEntry {
 
 /** A built instance that takes part in the lifecycle, inspection or disposal. */
 export interface IInstanceRecord {
+  registered?: boolean;
   readonly name: string;
   readonly instance: unknown;
   readonly stage: LifecycleStage;
@@ -186,7 +187,7 @@ function createDepResolver(env: IEnvResolver, ownerName: string, frame: IStackEn
     if (isMultiServiceTag(dep)) {
       const items: unknown[] = [];
 
-      for (const thunk of env.resolveMulti(dep)) {
+      for (const thunk of env.resolveMulti(dep).values()) {
         const value = thunk();
         // A parent container passes its whole `getAll()` result, which is a frozen array.
         const values = Array.isArray(value) && Object.isFrozen(value) ? value : [value];

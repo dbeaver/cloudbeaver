@@ -8,9 +8,37 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { App } from '../../App.js';
 import { Bootstrap, DIError, Disposable, Layer, PreloadBootstrap, createContainer, startContainer, type Inject, type Scope } from '../index.js';
 
 describe('2-stage CloudBeaver Lifecycle, DAG-parallel load, and restart()', () => {
+  it('keeps synchronous registrations through both stages of App.start()', async () => {
+    const events: string[] = [];
+    class Preload extends PreloadBootstrap {
+      override register(): void {
+        events.push('preload:register');
+      }
+      override load(): void {
+        events.push('preload:load');
+      }
+    }
+    class Main extends Bootstrap {
+      override register(): void {
+        events.push('main:register');
+      }
+      override load(): void {
+        events.push('main:load');
+      }
+    }
+
+    const app = new App([Layer.module(Preload, Main)]);
+    app.ensureContainer().registerSync();
+    expect(events).toEqual(['preload:register', 'main:register']);
+    await app.start();
+    expect(events).toEqual(['preload:register', 'main:register', 'preload:load', 'main:load']);
+    app.unload();
+  });
+
   it('completes all PreloadBootstrap phases before starting main Bootstrap phases and disposes LIFO', async () => {
     const events: string[] = [];
 

@@ -179,7 +179,12 @@ class LayerCompiler {
 
     for (const child of layers) {
       if (child._tag === 'Single') {
-        services.set(child.token, this.bindSingle(child, wireEnv, memo, overridden));
+        // A decorator reads its own token from the base, but its siblings see the replacement.
+        const childEnv = overridden
+          ? { ...wireEnv, resolveSingle: (token: AnyServiceId) => (token === child.token ? env.resolveSingle(token) : wireEnv.resolveSingle(token)) }
+          : wireEnv;
+
+        services.set(child.token, this.bindSingle(child, childEnv, memo, overridden));
         continue;
       }
 
@@ -252,7 +257,8 @@ function extendEnv(env: IEnvResolver, findSingle: (token: AnyServiceId) => Thunk
       const inherited = env.resolveMulti(token);
       const local = contributions().get(token);
 
-      return local === undefined ? inherited : [...inherited, ...local.values()];
+      // An enclosing wire already exports nested contributions. Merge by registration, not by value.
+      return local === undefined ? inherited : mergeMaps(inherited, local);
     },
   };
 }
