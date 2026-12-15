@@ -23,10 +23,13 @@ import io.cloudbeaver.auth.provider.rp.RPAuthProvider;
 import io.cloudbeaver.model.WebAsyncTaskInfo;
 import io.cloudbeaver.model.config.CBAppConfig;
 import io.cloudbeaver.model.session.WebSession;
+import io.cloudbeaver.registry.WebAuthProviderDescriptor;
 import io.cloudbeaver.service.auth.WebAsyncAuthJob;
 import io.cloudbeaver.test.WebGQLClient;
+import org.eclipse.core.runtime.Platform;
 import org.jkiss.code.NotNull;
 import org.jkiss.dbeaver.DBException;
+import org.jkiss.dbeaver.Log;
 import org.jkiss.dbeaver.model.auth.SMAuthStatus;
 import org.jkiss.dbeaver.model.data.json.JSONUtils;
 import org.jkiss.dbeaver.model.security.SMAuthProviderCustomConfiguration;
@@ -34,6 +37,8 @@ import org.jkiss.utils.SecurityUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -145,6 +150,27 @@ public class AuthenticationTest extends CloudbeaverMockTest {
         WebGQLClient client = CEAppStarter.createClient();
         Map<String, Object> authInfo = CEAppStarter.authenticateTestUser(client);
         Assertions.assertEquals(SMAuthStatus.SUCCESS.name(), JSONUtils.getString(authInfo, "authStatus"));
+    }
+
+    @Test
+    public void testLocalProviderFederationCheckDoesNotLogTypeMismatch() {
+        var configuration = Arrays.stream(
+                Platform.getExtensionRegistry().getConfigurationElementsFor(WebAuthProviderDescriptor.EXTENSION_ID)
+            )
+            .filter(element -> LocalAuthProvider.PROVIDER_ID.equals(element.getAttribute("id")))
+            .findFirst()
+            .orElseThrow();
+        var descriptor = new WebAuthProviderDescriptor(configuration);
+        var output = new ByteArrayOutputStream();
+        PrintStream previousLogWriter = Log.getLogWriter();
+        try {
+            Log.setLogWriter(output);
+            Assertions.assertFalse(descriptor.isFederated());
+        } finally {
+            Log.setLogWriter(previousLogWriter);
+        }
+        String log = output.toString(StandardCharsets.UTF_8);
+        Assertions.assertFalse(log.contains("doesn't match requested type"), log);
     }
 
 

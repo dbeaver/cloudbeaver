@@ -10,8 +10,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
-import { RuleTester } from 'eslint';
-import parser from '@typescript-eslint/parser';
+import { RuleTester } from 'oxlint/plugins-dev';
 
 import rule from './noSyncComponentImport.js';
 
@@ -27,7 +26,7 @@ for (const file of ['Component.tsx', 'Shared.ts', 'Shared.tsx', 'Component.view.
 }
 
 const filename = path.join(directory, 'index.ts');
-const ruleTester = new RuleTester({ languageOptions: { parser } });
+const ruleTester = new RuleTester({ languageOptions: { parserOptions: { lang: 'ts' } } });
 const error = { message: "Don't import/export .tsx files from .ts files directly, use React.lazy()." };
 
 ruleTester.run('no-sync-component-import', rule, {

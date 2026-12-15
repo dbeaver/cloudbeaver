@@ -31,7 +31,7 @@ CloudBeaver is an open-source, web-based database management application. Its mo
 
 ### Stack
 
-TypeScript ES modules, React, MobX, the project DI/module registry, GraphQL Code Generator, Vite, pnpm workspaces, Vitest and Testing Library, ESLint, Prettier, CSS Modules, and Tailwind-based theming.
+TypeScript ES modules, React, MobX, the project DI/module registry, GraphQL Code Generator, Vite, pnpm workspaces, Vitest and Testing Library, Oxlint, Oxfmt, CSS Modules, and Tailwind-based theming.
 
 ### Setup and common commands
 
@@ -49,6 +49,7 @@ pnpm install --frozen-lockfile
 
 # From webapp/: repository-wide checks.
 pnpm lint
+pnpm format:check
 pnpm test
 pnpm validate-dependencies
 
@@ -69,7 +70,7 @@ For a focused check, use a package's existing script, for example `pnpm --filter
 - Register services and bootstraps through the package's `src/module.ts`. Change product composition only when enabling or disabling a package for the CE product.
 - Put user-visible text in the package localization files and follow the neighboring `LocaleService` pattern; do not hardcode UI copy in components.
 - Add or change GraphQL operations as `.gql` files in `core-sdk`. Regenerate through `pnpm --filter @cloudbeaver/core-sdk gql:gen`; never edit the ignored generated `src/sdk.ts` manually.
-- Preserve valid license headers on existing source files. When modifying an existing source file, update the ending copyright year to the current four-digit calendar year while keeping its original starting year. For new source files, use the template below and replace `<CURRENT_YEAR>` with the current year; never leave the placeholder in committed code. Use the repository ESLint and Prettier configuration rather than manual formatting rules.
+- Preserve valid license headers on existing source files. When modifying an existing source file, update the ending copyright year to the current four-digit calendar year while keeping its original starting year. For new source files, use the template below and replace `<CURRENT_YEAR>` with the current year; never leave the placeholder in committed code. Use the lint and formatter configuration of the owning repository rather than manual formatting rules.
 - Do not edit or commit generated/install artifacts such as `node_modules/`, `.pnp.*`, `lib/`, `dist/`, `coverage/`, or `allure-results/`.
 - Add focused tests for behavior changes. Before handoff, run lint and tests for affected packages; run the repository-wide checks and product bundle for cross-cutting or product-composition changes.
 

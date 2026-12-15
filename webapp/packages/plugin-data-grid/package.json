@@ -17,8 +17,8 @@
   "scripts": {
     "build": "tsc -b",
     "clean": "rimraf --glob lib",
-    "lint": "eslint ./src/ --ext .ts,.tsx",
-    "lint-fix": "eslint ./src/ --ext .ts,.tsx --fix",
+    "lint": "oxlint ./src/",
+    "lint-fix": "oxlint ./src/ --fix",
     "test": "dbeaver-test",
     "validate-dependencies": "core-cli-validate-dependencies"
   },
