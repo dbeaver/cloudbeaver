@@ -77,8 +77,9 @@ import javax.sql.DataSource;
 public class CBDatabase extends InternalDB<WebDatabaseConfig> {
     private static final Log log = Log.getLog(CBDatabase.class);
 
-    private static final int CURRENT_SCHEMA_VERSION = 31;
-    private static final String SCHEMA_ID = "CB_CE";
+    private static final int CURRENT_SCHEMA_VERSION = 32;
+    static final String SCHEMA_ID = "CB_CE";
+    static final String INITIAL_DATA_GRANTOR = "initial-data-configuration";
 
     private static final SQLSchemaConfig SCHEMA_CREATE_CONFIG = new SQLSchemaConfig(
         SCHEMA_ID,
@@ -391,7 +392,7 @@ public class CBDatabase extends InternalDB<WebDatabaseConfig> {
                         adminSecurityController.setSubjectPermissions(
                             team.getTeamId(),
                             new ArrayList<>(team.getPermissions()),
-                            "initial-data-configuration"
+                            INITIAL_DATA_GRANTOR
                         );
                     }
                 }
