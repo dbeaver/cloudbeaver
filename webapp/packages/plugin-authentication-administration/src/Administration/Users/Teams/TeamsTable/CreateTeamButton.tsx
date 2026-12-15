@@ -14,7 +14,7 @@ import { useService } from '@cloudbeaver/core-di';
 import { CreateTeamService } from './CreateTeamService.js';
 import { useTeamsTableContext } from './TeamsTableContext.js';
 
-export const CreateTeamButton = observer(function CreateTeamButton() {
+export const CreateTeamButton = observer(function CreateTeamButton({ disabled }: { disabled?: boolean }) {
   const translate = useTranslate();
   const createTeamService = useService(CreateTeamService);
   const { table } = useTeamsTableContext();
@@ -23,7 +23,7 @@ export const CreateTeamButton = observer(function CreateTeamButton() {
     <Button
       variant="primary"
       title={translate('administration_teams_add_tooltip')}
-      disabled={!!createTeamService.formState || table.processing}
+      disabled={disabled || !!createTeamService.formState || table.processing}
       onClick={createTeamService.create}
     >
       {translate('administration_teams_create')}

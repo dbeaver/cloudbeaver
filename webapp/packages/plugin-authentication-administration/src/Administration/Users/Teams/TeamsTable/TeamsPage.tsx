@@ -13,15 +13,29 @@ import {
   AdministrationPageHeader,
   AdministrationPageContent,
   AdministrationPageTitle,
-  AdministrationTableActionsSkeleton,
+  AdministrationTableSkeleton,
 } from '@cloudbeaver/core-administration';
-import { Filter, IconOrImage, Placeholder, s, ToolbarAction, ToolbarActions, useResource, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import {
+  Filter,
+  IconOrImage,
+  Loader,
+  Placeholder,
+  s,
+  ToolbarAction,
+  ToolbarActions,
+  useResource,
+  useS,
+  useTranslate,
+} from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
+import { getLoaderState } from '@cloudbeaver/core-utils';
 import { TableSelectionContext, useTableSelection } from '@cloudbeaver/plugin-data-grid';
 import { isDefined } from '@dbeaver/js-helpers';
 
+import { CreateTeamButton } from './CreateTeamButton.js';
+import { DeleteTeamsButton } from './DeleteTeamsButton.js';
 import { TeamsTable } from './TeamsTable.js';
 import style from '../../shared/UsersAdministration.module.css';
 import { TeamsAdministrationService } from '../TeamsAdministrationService.js';
@@ -34,16 +48,23 @@ export const TeamsPage = observer(function TeamsPage() {
   const styles = useS(style);
   const teamsAdministrationService = useService(TeamsAdministrationService);
   const teamsLoader = useResource(TeamsPage, TeamsResource, CachedMapAllKey);
-  const teams = teamsLoader.data.filter(isDefined).sort(compareTeams);
+  const teams = teamsLoader.tryGetData.filter(isDefined).sort(compareTeams);
   const filters = useTeamsTableFilters(teams);
   const selection = useTableSelection(filters.filteredTeams.map(team => team.teamId));
   const table = useTeamsTable(selection);
 
+  const actionsLoading = (
+    <>
+      <DeleteTeamsButton />
+      <CreateTeamButton disabled />
+    </>
+  );
+
   return (
     <TeamsTableContext value={{ selection, table }}>
       <AdministrationPageHeader
-        actionsSlot={<Placeholder container={teamsAdministrationService.actions} />}
-        actionsLoadingSlot={<AdministrationTableActionsSkeleton createActionToken="administration_teams_create" deleteAction />}
+        actionsSlot={teamsLoader.isLoaded() ? <Placeholder container={teamsAdministrationService.actions} /> : actionsLoading}
+        actionsLoadingSlot={actionsLoading}
       >
         <AdministrationPageTitle docLink={WEBSITE_LINKS.TEAMS_DOCUMENTATION_PAGE}>
           {translate('administration_teams_tab_title')}
@@ -61,7 +82,7 @@ export const TeamsPage = observer(function TeamsPage() {
             <ToolbarAction
               aria-label={translate('administration_teams_refresh_tooltip')}
               title={translate('administration_teams_refresh_tooltip')}
-              disabled={table.processing}
+              disabled={!teamsLoader.isLoaded() || table.processing}
               onClick={table.update}
             >
               <IconOrImage className="tw:w-full tw:h-full" icon="refresh" viewBox="0 0 24 24" />
@@ -70,9 +91,15 @@ export const TeamsPage = observer(function TeamsPage() {
         </div>
 
         <div className={s(styles, { tableContainer: true })}>
-          <TableSelectionContext value={selection}>
-            <TeamsTable teams={filters.filteredTeams} />
-          </TableSelectionContext>
+          <Loader
+            state={getLoaderState(teamsLoader)}
+            loading={!teamsLoader.isLoaded() && !teamsLoader.isError()}
+            fallback={<AdministrationTableSkeleton />}
+          >
+            <TableSelectionContext value={selection}>
+              <TeamsTable teams={filters.filteredTeams} />
+            </TableSelectionContext>
+          </Loader>
         </div>
       </AdministrationPageContent>
     </TeamsTableContext>

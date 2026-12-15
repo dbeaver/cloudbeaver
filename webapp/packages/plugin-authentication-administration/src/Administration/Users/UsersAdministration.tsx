@@ -6,17 +6,14 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import { Suspense } from 'react';
 
 import {
   AdministrationSkeleton,
-  AdministrationTablePageSkeleton,
   AdministrationPageLayout,
   AdministrationPageNavigation,
   type AdministrationItemContentComponent,
 } from '@cloudbeaver/core-administration';
 import { useService } from '@cloudbeaver/core-di';
-import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
 import { type ITabData, TabPanel, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
 
 import { UsersAdministrationTabs } from './UsersAdministrationTabs.js';
@@ -49,19 +46,7 @@ export const UsersAdministration: AdministrationItemContentComponent = observer(
         <TabPanel tabId={EUsersAdministrationSub.Users} loadingSlot={headerLoading} contents>
           <UsersPage param={param} />
         </TabPanel>
-        <TabPanel
-          tabId={EUsersAdministrationSub.Teams}
-          loadingSlot={
-            <Suspense fallback={headerLoading}>
-              <AdministrationTablePageSkeleton
-                titleToken="administration_teams_tab_title"
-                docLink={WEBSITE_LINKS.TEAMS_DOCUMENTATION_PAGE}
-                createActionToken="administration_teams_create"
-              />
-            </Suspense>
-          }
-          contents
-        >
+        <TabPanel tabId={EUsersAdministrationSub.Teams} loadingSlot={headerLoading} contents>
           <TeamsPage />
         </TabPanel>
         <TabPanelList getLoadingSlot={() => headerLoading} contents />
