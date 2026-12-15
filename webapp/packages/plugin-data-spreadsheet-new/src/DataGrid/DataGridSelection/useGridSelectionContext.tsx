@@ -6,9 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 import { action, observable } from 'mobx';
-import { useState } from 'react';
+import { useRef } from 'react';
 
-import { useObjectRef } from '@cloudbeaver/core-blocks';
+import { useObjectRef, useObservableRef } from '@cloudbeaver/core-blocks';
 import { type IGridColumnKey, type IGridDataKey, type IGridRowKey, GridDataKeysUtils, GridSelectAction } from '@cloudbeaver/plugin-data-viewer';
 
 import { isColumnInfo, type IColumnInfo, type ITableData } from '../TableDataContext.js';
@@ -19,6 +19,8 @@ interface IGridSelectionState {
   range: boolean;
   temporarySelection: Map<string, IGridDataKey[]>;
   lastSelectedCell: IDraggingPosition | null;
+  setRange: (range: boolean) => void;
+  setLastSelectedCell: (cell: IDraggingPosition) => void;
 }
 
 export function useGridSelectionContext(
@@ -27,13 +29,22 @@ export function useGridSelectionContext(
   getHeaderOrder: () => string[],
 ): IDataGridSelectionContext {
   const props = useObjectRef({ tableData, selectionAction, getHeaderOrder });
+  const pendingClick = useRef<{ target: IGridDataKey; focus: IGridDataKey } | null>(null);
 
-  const [state] = useState<IGridSelectionState>(() =>
-    observable({
+  const state = useObservableRef<IGridSelectionState>(
+    () => ({
       range: false,
       temporarySelection: new Map<string, IGridDataKey[]>(),
       lastSelectedCell: null,
+      setRange(range) {
+        this.range = range;
+      },
+      setLastSelectedCell(cell) {
+        this.lastSelectedCell = cell;
+      },
     }),
+    { temporarySelection: observable },
+    false,
   );
 
   const selectRows = action(function selectRows(
@@ -121,7 +132,7 @@ export function useGridSelectionContext(
   });
 
   function selectRange(startPosition: IDraggingPosition, lastPosition: IDraggingPosition, multiple: boolean, temporary = false) {
-    state.range = temporary;
+    state.setRange(temporary);
     const startColumn = props.tableData.getColumn(startPosition.colIdx);
     const lastColumn = props.tableData.getColumn(lastPosition.colIdx);
 
@@ -207,7 +218,23 @@ export function useGridSelectionContext(
     return props.selectionAction.isElementSelected({ row, column });
   }
 
-  function selectCell(key: IGridDataKey, multiple: boolean) {
+  function handleCellMouseDown(target: IGridDataKey | undefined, event: React.MouseEvent) {
+    pendingClick.current = null;
+    const multiple = event.ctrlKey || event.metaKey;
+
+    if (!target || event.button !== 0 || !multiple || event.shiftKey) {
+      return;
+    }
+
+    // DataGrid calls onMouseDown before moving focus. Selection is applied on mouseup.
+    const focus = props.selectionAction.getFocusedElement();
+
+    if (focus && !GridDataKeysUtils.isElementsKeyEqual(focus, target)) {
+      pendingClick.current = { target, focus };
+    }
+  }
+
+  function selectCell(key: IGridDataKey, multiple: boolean, previousFocus: IGridDataKey | null) {
     const { temporarySelection } = state;
     const { selectionAction } = props;
     temporarySelection.clear();
@@ -219,10 +246,8 @@ export function useGridSelectionContext(
       return;
     }
 
-    const focusedElement = selectionAction.getFocusedElement();
-
-    if (selectionAction.elements.length === 0 && focusedElement) {
-      selectionAction.set(focusedElement, true);
+    if (previousFocus && !selectionAction.isSelected() && props.tableData.inBounds(previousFocus)) {
+      selectionAction.set(previousFocus, true);
     }
 
     selectionAction.set(key, !selected);
@@ -230,9 +255,11 @@ export function useGridSelectionContext(
 
   function select(cell: IDraggingPosition, multiple: boolean, range: boolean, temporary: boolean) {
     const { lastSelectedCell } = state;
+    const click = pendingClick.current;
+    pendingClick.current = null;
 
     if (!temporary) {
-      state.lastSelectedCell = cell;
+      state.setLastSelectedCell(cell);
     }
 
     if (range && lastSelectedCell) {
@@ -263,7 +290,9 @@ export function useGridSelectionContext(
     }
 
     if (column.key !== null) {
-      selectCell({ row, column: column.key }, multiple);
+      const key = { row, column: column.key };
+      const previousFocus = click && GridDataKeysUtils.isElementsKeyEqual(click.target, key) ? click.focus : null;
+      selectCell(key, multiple, previousFocus);
     }
   }
 
@@ -290,6 +319,7 @@ export function useGridSelectionContext(
       get selectedCells() {
         return props.selectionAction.selectedElements;
       },
+      handleCellMouseDown,
       select,
       selectColumn,
       selectTable,
