@@ -34,7 +34,7 @@ export const ServerConfigurationInfoFields = observer<Props>(function ServerConf
   const serverConfig = config ?? EMPTY_SERVER_CONFIG;
 
   return (
-    <Card aria-label={translate('administration_configuration_wizard_configuration_server_info')}>
+    <Card className="tw:w-full tw:max-w-160 tw:shrink-0" aria-label={translate('administration_configuration_wizard_configuration_server_info')}>
       <Container gap parent>
         <InputField type="text" name="serverName" state={serverConfig} disabled={loading} required medium>
           {translate('administration_configuration_wizard_configuration_server_name')}

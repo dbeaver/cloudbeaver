@@ -16,10 +16,10 @@ import {
 import { ServerConfigurationInfoSkeleton } from './ServerConfigurationInfoSkeleton.js';
 import { ServerConfigurationPageHeader } from './ServerConfigurationPageHeader.js';
 
-export function ServerConfigurationPageSkeleton(): React.JSX.Element {
+export function ServerConfigurationPageSkeleton({ configurationWizard }: { configurationWizard: boolean }): React.JSX.Element {
   return (
     <AdministrationPageLayout>
-      <ServerConfigurationPageHeader />
+      <ServerConfigurationPageHeader configurationWizard={configurationWizard} />
       <AdministrationPageNavigation>
         <div className="tw:flex tw:h-11 tw:items-center tw:gap-6 tw:overflow-hidden" aria-hidden="true">
           <AdministrationSkeleton className="tw:h-4 tw:w-36" />

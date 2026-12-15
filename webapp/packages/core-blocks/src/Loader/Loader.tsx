@@ -53,7 +53,7 @@ interface Props {
   className?: string;
   fullSize?: boolean;
   state?: LoaderState | LoaderState[];
-  /** Replaces the spinner during initial loading and Suspense. Pass null for a quiet fallback. */
+  /** Replaces the spinner during initial loading and Suspense. */
   fallback?: React.ReactNode;
   children?: (() => React.ReactNode) | React.ReactNode;
   onCancel?: () => void;
@@ -75,7 +75,7 @@ export const Loader = observer<Props>(function Loader({
   loading,
   inlineException,
   state,
-  fallback,
+  fallback = null,
   children,
   onCancel,
 }) {
@@ -198,23 +198,20 @@ export const Loader = observer<Props>(function Loader({
   });
 
   function renderWrappedChildren() {
-    const suspenseFallback =
-      fallback === undefined ? (
-        <Loader
-          message={message}
-          hideMessage={hideMessage}
-          hideException={hideException}
-          secondary={secondary}
-          small={small}
-          inline={inline}
-          fullSize={fullSize}
-          overlay={overlay}
-          className={className}
-          inlineException={inlineException}
-        />
-      ) : (
-        fallback
-      );
+    const suspenseFallback = fallback ?? (
+      <Loader
+        message={message}
+        hideMessage={hideMessage}
+        hideException={hideException}
+        secondary={secondary}
+        small={small}
+        inline={inline}
+        fullSize={fullSize}
+        overlay={overlay}
+        className={className}
+        inlineException={inlineException}
+      />
+    );
 
     return (
       <LoaderContext.Provider value={contextState}>
@@ -242,7 +239,7 @@ export const Loader = observer<Props>(function Loader({
       return renderWrappedChildren();
     }
 
-    if (!debouncedLoading && fallback === undefined) {
+    if (!debouncedLoading && fallback === null) {
       return null;
     }
   }
@@ -257,7 +254,7 @@ export const Loader = observer<Props>(function Loader({
 
   refLoaderDisplayed.state = true;
 
-  if (fallback !== undefined && !overlay) {
+  if (fallback !== null && !overlay) {
     return <LoaderContext.Provider value={contextState}>{fallback}</LoaderContext.Provider>;
   }
 

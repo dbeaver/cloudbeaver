@@ -16,10 +16,11 @@ import {
   AdministrationTableSkeleton,
 } from '@cloudbeaver/core-administration';
 import { AuthRolesResource } from '@cloudbeaver/core-authentication';
-import { Button, Group, Loader, Placeholder, s, Translate, useS } from '@cloudbeaver/core-blocks';
+import { Group, Loader, Placeholder, s, Translate, useS } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
 
+import { CreateUserButton } from './CreateUserButton.js';
 import { CreateUserService } from './CreateUserService.js';
 import { UsersTableFilters } from './Filters/UsersTableFilters.js';
 import { useUsersTableFilters } from './Filters/useUsersTableFilters.js';
@@ -48,9 +49,7 @@ export const UsersPage = observer<Props>(function UsersPage({ param }) {
       {usersAdministrationService.actions.getDisplayed({}).map(({ id, getLoadingSlot }) => (
         <Fragment key={id}>{getLoadingSlot?.()}</Fragment>
       ))}
-      <Button disabled>
-        <Translate token="authentication_administration_create_user" />
-      </Button>
+      <CreateUserButton disabled />
     </>
   );
 

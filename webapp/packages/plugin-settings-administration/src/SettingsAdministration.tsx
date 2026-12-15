@@ -71,12 +71,6 @@ export const SettingsAdministration = observer<AdministrationItemContentProps>(f
     setTabId(tab.tabId);
   }
 
-  const settingsContent = settingsSource ? (
-    <Settings resolver={settingsResolverService} source={settingsSource} accessor={accessor} />
-  ) : (
-    <TextPlaceholder>{translate('plugin_settings_administration_no_settings')}</TextPlaceholder>
-  );
-
   return (
     <AdministrationPageLayout>
       <TabsState container={tabs} currentTabId={selectedId ?? null} onChange={handleTabChange}>
@@ -113,13 +107,13 @@ export const SettingsAdministration = observer<AdministrationItemContentProps>(f
             <TabList aria-label={translate('plugin_settings_administration_drawer_item_title')} underline />
           </AdministrationPageNavigation>
           <AdministrationPageContent>
-            {configurationWizard ? (
-              settingsContent
-            ) : (
-              <Loader suspense fallback={<SettingsAdministrationContentSkeleton />}>
-                {settingsContent}
-              </Loader>
-            )}
+            <Loader fallback={<SettingsAdministrationContentSkeleton />} suspense>
+              {settingsSource ? (
+                <Settings resolver={settingsResolverService} source={settingsSource} accessor={accessor} />
+              ) : (
+                <TextPlaceholder>{translate('plugin_settings_administration_no_settings')}</TextPlaceholder>
+              )}
+            </Loader>
           </AdministrationPageContent>
         </Form>
       </TabsState>

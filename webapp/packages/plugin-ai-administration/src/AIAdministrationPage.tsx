@@ -42,6 +42,19 @@ import { getFirstException } from '@cloudbeaver/core-utils';
 import { isDefined } from '@dbeaver/js-helpers';
 import { AiEnginesResource } from '@cloudbeaver/plugin-ai';
 
+function renderActions(onCancel?: VoidFunction, onSave?: VoidFunction) {
+  return (
+    <>
+      <Button type="button" variant="secondary" disabled={!onCancel} onClick={onCancel}>
+        <Translate token="ui_processing_cancel" />
+      </Button>
+      <Button type="button" variant="primary" disabled={!onSave} onClick={onSave}>
+        <Translate token="ui_processing_save" />
+      </Button>
+    </>
+  );
+}
+
 const AIAdministrationPageContent = observer<{
   formState: AdministrationAISettingsFormState;
 }>(function AIAdministrationPageContent({ formState }) {
@@ -77,18 +90,7 @@ const AIAdministrationPageContent = observer<{
 
   return (
     <Form context={form} contents>
-      <AdministrationPageHeader
-        actionsSlot={
-          <>
-            <Button type="button" variant="secondary" disabled={!changed} onClick={handleReset}>
-              {translate('ui_processing_cancel')}
-            </Button>
-            <Button type="button" variant="primary" disabled={!changed} onClick={() => form.submit()}>
-              {translate('ui_processing_save')}
-            </Button>
-          </>
-        }
-      >
+      <AdministrationPageHeader actionsSlot={changed ? renderActions(handleReset, () => form.submit()) : renderActions()}>
         <AdministrationPageTitle docLink={WEBSITE_LINKS.AI_SETTINGS_DOCUMENTATION_PAGE}>
           {translate('ai_administration_settings')}
         </AdministrationPageTitle>
@@ -139,16 +141,7 @@ export const AIAdministrationPage = withAdministrationLoading(
   <AdministrationPageSkeleton
     titleToken="ai_administration_settings"
     docLink={WEBSITE_LINKS.AI_SETTINGS_DOCUMENTATION_PAGE}
-    actionsSlot={
-      <>
-        <Button type="button" variant="secondary" disabled>
-          <Translate token="ui_processing_cancel" />
-        </Button>
-        <Button type="button" variant="primary" disabled>
-          <Translate token="ui_processing_save" />
-        </Button>
-      </>
-    }
+    actionsSlot={renderActions()}
   >
     <AdministrationFormSkeleton className="tw:max-w-sm tw:p-0!" />
   </AdministrationPageSkeleton>,

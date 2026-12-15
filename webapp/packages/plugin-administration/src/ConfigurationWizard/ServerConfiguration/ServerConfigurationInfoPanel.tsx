@@ -9,7 +9,6 @@
 import { observer } from 'mobx-react-lite';
 
 import { ServerConfigurationInfoForm } from './Form/ServerConfigurationInfoForm.js';
-import { ServerConfigurationInfoLayout } from './ServerConfigurationInfoLayout.js';
 import { getServerConfigurationFormPart } from './getServerConfigurationFormPart.js';
 import type { ServerConfigurationFormProps } from './ServerConfigurationFormService.js';
 
@@ -19,9 +18,5 @@ export const ServerConfigurationInfoPanel = observer<ServerConfigurationFormProp
 }) {
   const part = getServerConfigurationFormPart(formState);
 
-  return (
-    <ServerConfigurationInfoLayout configurationWizard={configurationWizard}>
-      <ServerConfigurationInfoForm state={part.state} formState={formState} configurationWizard={configurationWizard} />
-    </ServerConfigurationInfoLayout>
-  );
+  return <ServerConfigurationInfoForm state={part.state} formState={formState} configurationWizard={configurationWizard} />;
 });

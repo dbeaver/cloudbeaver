@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { AdministrationFormLoading, AdministrationLoadingStatus } from '@cloudbeaver/core-administration';
+import { AdministrationFormLoading, AdministrationFormSkeleton } from '@cloudbeaver/core-administration';
 import { useService } from '@cloudbeaver/core-di';
 import { TabPanelList, useTabsState } from '@cloudbeaver/core-ui';
 
@@ -18,7 +18,7 @@ export function ServerConfigurationPanels({ part }: { part: ServerConfigurationF
   const serverConfigurationFormService = useService(ServerConfigurationFormService);
 
   function getLoadingSlot(tabId: string): React.ReactNode {
-    return serverConfigurationFormService.parts.getTabInfo(tabId)?.options?.getLoadingSlot() ?? <AdministrationLoadingStatus />;
+    return serverConfigurationFormService.parts.getTabInfo(tabId)?.options?.getLoadingSlot() ?? <AdministrationFormSkeleton />;
   }
 
   const fallback = getLoadingSlot(selected);

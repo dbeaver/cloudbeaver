@@ -13,19 +13,24 @@ import { Alert, Button, useTranslate } from '@cloudbeaver/core-blocks';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
 
 interface Props {
-  configurationWizard?: boolean;
+  configurationWizard: boolean;
   disabled?: boolean;
   onCancel?: VoidFunction;
   onSave?: VoidFunction;
 }
 
 export const ServerConfigurationPageHeader = observer<Props>(function ServerConfigurationPageHeader({
-  configurationWizard = false,
+  configurationWizard,
   disabled = true,
   onCancel,
   onSave,
 }) {
   const translate = useTranslate();
+  const title = (
+    <AdministrationPageTitle docLink={WEBSITE_LINKS.SERVER_CONFIGURATION_DOCUMENTATION_PAGE}>
+      {translate('administration_configuration_wizard_configuration')}
+    </AdministrationPageTitle>
+  );
 
   if (!configurationWizard) {
     return (
@@ -54,9 +59,7 @@ export const ServerConfigurationPageHeader = observer<Props>(function ServerConf
           </>
         }
       >
-        <AdministrationPageTitle docLink={WEBSITE_LINKS.SERVER_CONFIGURATION_DOCUMENTATION_PAGE}>
-          {translate('administration_configuration_wizard_configuration')}
-        </AdministrationPageTitle>
+        {title}
       </AdministrationPageHeader>
     );
   }
@@ -65,9 +68,7 @@ export const ServerConfigurationPageHeader = observer<Props>(function ServerConf
     <AdministrationPageHeader>
       <div className="tw:flex tw:flex-1 tw:min-w-0 tw:flex-col tw:gap-6">
         <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-2">
-          <AdministrationPageTitle docLink={WEBSITE_LINKS.SERVER_CONFIGURATION_DOCUMENTATION_PAGE}>
-            {translate('administration_configuration_wizard_configuration')}
-          </AdministrationPageTitle>
+          {title}
           <AdministrationPageDescription>{translate('administration_configuration_wizard_configuration_description')}</AdministrationPageDescription>
         </div>
         <Alert

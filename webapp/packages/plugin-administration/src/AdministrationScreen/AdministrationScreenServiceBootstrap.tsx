@@ -87,6 +87,7 @@ export class AdministrationScreenServiceBootstrap extends Bootstrap {
         },
       ],
       component: ConfigurationWizardScreen,
+      loadingSlot: <AdministrationRouteSkeleton />,
       onActivate: this.administrationScreenService.handleActivate.bind(this.administrationScreenService),
       onDeactivate: this.administrationScreenService.handleDeactivate.bind(this.administrationScreenService),
       canDeActivate: this.administrationScreenService.handleCanDeActivate.bind(this.administrationScreenService),

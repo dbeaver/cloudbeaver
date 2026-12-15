@@ -84,6 +84,35 @@ describe('Loader', () => {
     expect(screen.getByText('Loaded nested content')).toBeInTheDocument();
   });
 
+  it('shows the default spinner when the fallback is null', async () => {
+    const { promise, resolve } = Promise.withResolvers<string>();
+
+    function Content() {
+      return <p>{use(promise)}</p>;
+    }
+
+    const { container, rerender } = render(<Loader loading fallback={null} small />);
+    expect(container.querySelector('.dbv-kit-spinner')).toBeVisible();
+
+    await act(() => {
+      rerender(
+        <Loader fallback={null} small suspense>
+          <Content />
+        </Loader>,
+      );
+    });
+
+    expect(container.querySelector('.dbv-kit-spinner')).toBeVisible();
+
+    await act(async () => {
+      resolve('Loaded content');
+      await promise;
+    });
+
+    expect(container).toHaveTextContent('Loaded content');
+    expect(container.querySelector('.dbv-kit-spinner')).not.toBeInTheDocument();
+  });
+
   it('swaps an explicit loading fallback for the loaded content', () => {
     const { rerender } = render(
       <Loader fallback={<div>Form skeleton</div>} loading>

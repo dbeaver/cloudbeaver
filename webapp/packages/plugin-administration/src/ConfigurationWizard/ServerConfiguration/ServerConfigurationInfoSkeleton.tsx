@@ -13,27 +13,24 @@ import { AdministrationLoadingStatus } from '@cloudbeaver/core-administration';
 import { useService } from '@cloudbeaver/core-di';
 
 import { ServerConfigurationInfoFields } from './Form/ServerConfigurationInfoFields.js';
-import { ServerConfigurationInfoLayout } from './ServerConfigurationInfoLayout.js';
 import { ServerConfigurationService } from './ServerConfigurationService.js';
 
 export const ServerConfigurationInfoSkeleton = observer(function ServerConfigurationInfoSkeleton() {
   const serverConfigurationService = useService(ServerConfigurationService);
 
   return (
-    <ServerConfigurationInfoLayout>
-      <AdministrationLoadingStatus>
-        <div
-          className="tw:[&_input]:text-transparent! tw:[&_textarea]:text-transparent! tw:[&_input:not([type=checkbox])]:bg-(--theme-background)! tw:[&_textarea]:bg-(--theme-background)!"
-          aria-hidden="true"
-          inert
-        >
-          <ServerConfigurationInfoFields>
-            {serverConfigurationService.serverInfoContainer.get().map(({ id, getLoadingSlot }) => (
-              <Fragment key={id}>{getLoadingSlot?.()}</Fragment>
-            ))}
-          </ServerConfigurationInfoFields>
-        </div>
-      </AdministrationLoadingStatus>
-    </ServerConfigurationInfoLayout>
+    <AdministrationLoadingStatus className="tw:shrink-0">
+      <div
+        className="tw:[&_input]:text-transparent! tw:[&_textarea]:text-transparent! tw:[&_input:not([type=checkbox])]:bg-(--theme-background)! tw:[&_textarea]:bg-(--theme-background)!"
+        aria-hidden="true"
+        inert
+      >
+        <ServerConfigurationInfoFields>
+          {serverConfigurationService.serverInfoContainer.get().map(({ id, getLoadingSlot }) => (
+            <Fragment key={id}>{getLoadingSlot?.()}</Fragment>
+          ))}
+        </ServerConfigurationInfoFields>
+      </div>
+    </AdministrationLoadingStatus>
   );
 });

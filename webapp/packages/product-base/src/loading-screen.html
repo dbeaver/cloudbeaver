@@ -87,7 +87,7 @@
     }
   </style>
   <script>
-    if (/^#\/admin(?:[/?]|$)/.test(window.location.hash)) {
+    if (/^#\/(?:admin|setup)(?:[/?]|$)/.test(window.location.hash)) {
       document.getElementById('app-loading-screen').setAttribute('data-administration', '');
     }
   </script>

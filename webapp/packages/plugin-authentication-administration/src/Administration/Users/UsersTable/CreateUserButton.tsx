@@ -13,7 +13,7 @@ import { useService } from '@cloudbeaver/core-di';
 
 import { CreateUserService } from './CreateUserService.js';
 
-export const CreateUserButton = observer(function CreateUserButton() {
+export const CreateUserButton = observer(function CreateUserButton({ disabled }: { disabled?: boolean }) {
   const translate = useTranslate();
   const createUserService = useService(CreateUserService);
 
@@ -21,7 +21,7 @@ export const CreateUserButton = observer(function CreateUserButton() {
     <Button
       variant="primary"
       title={translate('authentication_administration_tools_add_tooltip')}
-      disabled={!!createUserService.formState}
+      disabled={disabled || !!createUserService.formState}
       onClick={createUserService.create}
     >
       {translate('authentication_administration_create_user')}

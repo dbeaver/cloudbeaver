@@ -10,7 +10,8 @@ import { useLayoutEffect, useRef } from 'react';
 
 import {
   AdministrationItemService,
-  AdministrationLoadingStatus,
+  AdministrationFormSkeleton,
+  AdministrationSkeleton,
   AdministrationScreenService,
   filterOnlyActive,
   type IAdministrationItemRoute,
@@ -96,8 +97,7 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
 
   useAutoLoad(Administration, loaders);
 
-  const navigationPending =
-    !configurationWizard && loaders.some(loader => !loader.isLoaded() && !loader.isError() && !loader.lazy && loader.isLoadable?.() !== false);
+  const navigationPending = loaders.some(loader => !loader.isLoaded() && !loader.isError() && !loader.lazy && loader.isLoadable?.() !== false);
 
   useLayoutEffect(() => {
     contentRef.current?.scrollTo({ top: 0, left: 0 });
@@ -113,7 +113,7 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
     <CaptureView view={administrationViewService} className={s(styles, { captureView: true })}>
       <AdministrationCaptureViewContext />
       <TabsState currentTabId={activeScreen?.item} localState={administrationScreenService.itemState} orientation="vertical">
-        <Loader loading={navigationPending} fallback={configurationWizard ? undefined : <AdministrationNavigationSkeleton />}>
+        <Loader loading={navigationPending} fallback={<AdministrationNavigationSkeleton />}>
           <SContext registry={tabsRegistry}>
             <TabList aria-label="Administration items" data-dialog-persistent-element vertical>
               {visibleItems.map(item => (
@@ -128,7 +128,7 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
 
               {!configurationWizard && SupportInstruction && (
                 <div className="tw:mt-auto tw:p-2">
-                  <Loader fallback={null} suspense>
+                  <Loader fallback={<AdministrationSkeleton className="tw:h-4 tw:w-full" />} suspense>
                     <SupportInstruction />
                   </Loader>
                 </div>
@@ -145,7 +145,7 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
               </div>
               <SlideDialog open={optionsPanelService.active} onClose={close}>
                 <div className={s(styles, { content: true })}>
-                  <Loader fallback={configurationWizard ? undefined : <AdministrationLoadingStatus />} suspense>
+                  <Loader fallback={<AdministrationFormSkeleton withActions />} suspense>
                     <OptionsPanel />
                   </Loader>
                 </div>
