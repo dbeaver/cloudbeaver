@@ -45,6 +45,7 @@
     "rimraf": "^6",
     "tslib": "^2",
     "typescript": "^5",
-    "vitest": "^4"
+    "vite": "^8",
+    "vitest": "^5"
   }
 }
