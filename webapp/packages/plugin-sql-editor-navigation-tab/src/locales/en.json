@@ -6,5 +6,7 @@
   "plugin_sql_editor_navigation_tab_data_source_save_confirmation_message": "Do you want to save changes?",
   "plugin_sql_editor_navigation_tab_close_confirmation_title": "Close “{name}”?",
   "plugin_sql_editor_navigation_tab_close_confirmation_message": "Closing this tab will cancel query execution.",
-  "plugin_sql_editor_navigation_tab_cancel_failed": "Could not cancel query execution"
+  "plugin_sql_editor_navigation_tab_cancel_failed": "Could not cancel query execution",
+  "plugin_sql_editor_navigation_tab_close_busy_title": "SQL editor is busy",
+  "plugin_sql_editor_navigation_tab_close_busy_message": "Stop the running operation or wait for it to finish, then close the tab."
 }

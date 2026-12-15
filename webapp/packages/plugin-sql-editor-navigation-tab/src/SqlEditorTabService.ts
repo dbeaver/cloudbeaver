@@ -512,13 +512,24 @@ export class SqlEditorTabService extends Bootstrap {
 
   private async handleCanTabClose(editorTab: ITab<ISqlEditorTabState>): Promise<boolean> {
     const state = editorTab.handlerState;
+    const hasActiveQueries = this.sqlQueryService.getActiveQuerySources(state.editorId).length > 0;
 
-    if (this.sqlQueryService.getActiveQuerySources(state.editorId).length && !(await this.confirmQueryCancellation(state))) {
+    if (hasActiveQueries && !(await this.confirmQueryCancellation(state))) {
       return false;
     }
 
     const context = this.getExecutionContext(editorTab);
     const executionContext = context && this.connectionExecutionContextService.get(context.id);
+
+    if (executionContext?.executing && !hasActiveQueries) {
+      this.notificationService.logInfo({
+        uuid: 'sql-editor-close-busy',
+        title: 'plugin_sql_editor_navigation_tab_close_busy_title',
+        message: 'plugin_sql_editor_navigation_tab_close_busy_message',
+      });
+
+      return false;
+    }
 
     if (executionContext?.executing) {
       await when(() => !executionContext.executing);

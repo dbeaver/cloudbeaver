@@ -27,10 +27,10 @@
     "fast-deep-equal": "^3",
     "md5": "^2",
     "mobx": "^6",
-    "modern-screenshot": "4.6.8",
+    "modern-screenshot": "^4",
     "tslib": "^2",
     "underscore": "^1",
-    "vitest": "^4",
+    "vitest": "^5",
     "whatwg-mimetype": "^5",
     "zod": "^4",
     "zod-validation-error": "^5"
@@ -46,7 +46,8 @@
     "@types/whatwg-mimetype": "^5",
     "rimraf": "^6",
     "typescript": "^5",
-    "vitest": "^4",
+    "vite": "^8",
+    "vitest": "^5",
     "zod": "^4"
   }
 }

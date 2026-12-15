@@ -29,7 +29,7 @@ export interface IColumnInfo {
 }
 
 export interface ITableData {
-  formatting: GridConditionalFormattingAction;
+  formatting: GridConditionalFormattingAction | undefined;
   format: IDatabaseDataFormatAction<Partial<IGridDataKey>, IResultSetValue, IDatabaseResultSet>;
   dataContent: ResultSetDataContentAction;
   data: GridDataResultAction;

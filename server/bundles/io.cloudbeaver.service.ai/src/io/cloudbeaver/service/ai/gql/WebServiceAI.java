@@ -97,17 +97,15 @@ public class WebServiceAI implements DBWServiceAI {
     ) throws DBWebException {
         WebAIUtils.validateAiPluginEnabled();
         try {
-            AIConfigurationProfile profile = copyConfigurationProfile(
-                webSession.getProgressMonitor(),
-                getDefaultConfiguration(engineId, profileId)
-            );
+            DBRProgressMonitor monitor = webSession.getProgressMonitor();
+            AIConfigurationProfile profile = copyConfigurationProfile(monitor, getDefaultConfiguration(engineId, profileId));
 
             AIEngineProperties engineConfiguration;
             if (settingsInput != null) {
                 engineConfiguration = toEngineConfiguration(
-                    webSession.getProgressMonitor(),
+                    monitor,
                     profile,
-                    fillModelDefaults(webSession.getProgressMonitor(), profile, settingsInput)
+                    fillModelDefaults(monitor, profile.getConfiguration(), settingsInput)
                 );
             } else {
                 engineConfiguration = profile.getConfiguration();
@@ -127,20 +125,28 @@ public class WebServiceAI implements DBWServiceAI {
         @NotNull WebSession webSession,
         @NotNull String engineId,
         @Nullable String profileId,
-        @Nullable Map<String, Object> settingsInput
+        boolean refreshCatalog
     ) throws DBWebException {
         WebAIUtils.validateAiPluginEnabled();
         try {
-            AIConfigurationProfile sourceProfile = getDefaultConfiguration(engineId, profileId);
-            AIConfigurationProfile profile = profileId != null && !sourceProfile.isGlobal()
-                ? WebAIProfileUtils.getEffectiveProfile(webSession, sourceProfile)
-                : copyConfigurationProfile(webSession.getProgressMonitor(), sourceProfile);
-            AIEngineProperties configuration = settingsInput == null
-                ? profile.getConfiguration()
-                : toEngineConfiguration(webSession.getProgressMonitor(), profile, settingsInput);
-
-            try (AIEngine<?> engine = profile.getEngineDescriptor().createEngineInstance(configuration)) {
-                return engine.getModels(webSession.getProgressMonitor()).stream().map(WebAIModel::new).toList();
+            AIConfigurationProfile profile = getDefaultConfiguration(engineId, profileId);
+            AIEngineProperties configuration = profile.getConfiguration();
+            String providerId = configuration.getProfileModelCatalogProviderId();
+            DBRProgressMonitor monitor = webSession.getProgressMonitor();
+            if (providerId != null) {
+                return AIModelCatalog.getInstance().getProfileModels(monitor, providerId, refreshCatalog)
+                    .stream().map(WebAIModel::new).toList();
+            }
+            if (!refreshCatalog || profileId == null || !configuration.supportsProfileModelDiscoveryFromEndpoint()) {
+                return List.of();
+            }
+            AIConfigurationProfile effectiveProfile = WebAIProfileUtils.getEffectiveProfile(webSession, profile);
+            AIEngineProperties effectiveConfiguration = effectiveProfile.getConfiguration();
+            if (!profileId.equals(effectiveProfile.getProfileId()) || !effectiveConfiguration.supportsProfileModelDiscoveryFromEndpoint()) {
+                return List.of();
+            }
+            try (AIEngine<?> engine = effectiveProfile.getEngineDescriptor().createEngineInstance(effectiveConfiguration)) {
+                return engine.getModels(monitor).stream().map(WebAIModel::new).toList();
             }
         } catch (DBException e) {
             throw new DBWebException("Error getting AI engine models", e);
@@ -725,41 +731,27 @@ public class WebServiceAI implements DBWServiceAI {
     @NotNull
     private Map<String, Object> fillModelDefaults(
         @NotNull DBRProgressMonitor monitor,
-        @NotNull AIConfigurationProfile profile,
+        @NotNull AIEngineProperties configuration,
         @NotNull Map<String, Object> engineSettingsInput
-    ) throws DBException {
+    ) {
         // TODO: Think how default values can be set without modifying input map and not affecting the code model
         Map<String, Object> inputProperties = JSONUtils.getObject(engineSettingsInput, "properties");
 
-        AIEngineProperties configuration;
-        try {
-            configuration = profile.getConfiguration();
-
-            if (!configuration.isValidConfiguration()) {
-                inputProperties.put(AIConstants.AI_CONTEXT_SIZE_PROPERTY, AIConstants.DEFAULT_CONTEXT_WINDOW_SIZE);
-                return engineSettingsInput;
-            }
-        } catch (DBException e) {
-            throw new DBWebException("Error converting engine configuration", e);
-        }
-
-        if (!profile.getEngineDescriptor().isProvidesMetadata()) {
+        String providerId = configuration.getProfileModelCatalogProviderId();
+        if (providerId == null) {
             return engineSettingsInput;
         }
-        try (AIEngine<?> engine = profile.getEngineDescriptor().createEngineInstance(configuration)) {
+        try {
             Object modelId = inputProperties.get(AIConstants.AI_MODEL_PROPERTY);
-            AIModel model = engine.getModels(monitor)
+            AIModel model = AIModelCatalog.getInstance().getProfileModels(monitor, providerId, false)
                 .stream()
-                .filter(m -> Objects.equals(m.name(), modelId))
+                .filter(m -> Objects.equals(m.name(), modelId) || "google".equals(providerId) && ("models/" + m.name()).equals(modelId))
                 .findFirst()
                 .orElse(null);
 
             if (model != null) {
-                inputProperties.put(AIConstants.AI_CONTEXT_SIZE_PROPERTY, model.contextWindowSize());
-                inputProperties.put(AIConstants.AI_TEMPERATURE_PROPERTY, model.defaultTemperature());
-            } else {
-                inputProperties.put(AIConstants.AI_CONTEXT_SIZE_PROPERTY, AIConstants.DEFAULT_CONTEXT_WINDOW_SIZE);
-                log.info("Model " + modelId + " not found");
+                inputProperties.put(AIConstants.AI_CONTEXT_SIZE_PROPERTY, model.contextWindowSize() == null
+                    ? AIConstants.DEFAULT_CONTEXT_WINDOW_SIZE : model.contextWindowSize());
             }
         } catch (DBException e) {
             log.info("Error fetching models ", e);
