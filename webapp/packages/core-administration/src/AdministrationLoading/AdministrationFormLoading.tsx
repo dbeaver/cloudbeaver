@@ -6,28 +6,24 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { observer } from 'mobx-react-lite';
 import type { PropsWithChildren, ReactNode } from 'react';
 
-import { Loader } from '@cloudbeaver/core-blocks';
+import { Loader, useAutoLoad } from '@cloudbeaver/core-blocks';
 import type { ILoadableState } from '@cloudbeaver/core-utils';
 
-import { AdministrationFormContent } from './AdministrationFormContent.js';
-
-interface Props extends PropsWithChildren {
+export interface IAdministrationFormLoadingProps extends PropsWithChildren {
   fallback: ReactNode;
-  state?: ILoadableState;
+  state: ILoadableState;
 }
 
-export function AdministrationFormLoading({ children, fallback, state }: Props): React.JSX.Element {
+export const AdministrationFormLoading = observer<IAdministrationFormLoadingProps>(function AdministrationFormLoading({ children, fallback, state }) {
+  // An in-flight form part already owns its request. Passing its promise to useAutoLoad would suspend the whole form.
+  useAutoLoad(AdministrationFormLoading, state.promise ? [] : state);
+
   return (
-    <Loader fallback={fallback} suspense>
-      {state ? (
-        <AdministrationFormContent state={state} fallback={fallback}>
-          {children}
-        </AdministrationFormContent>
-      ) : (
-        children
-      )}
+    <Loader loading={!state.isLoaded() && !state.isError()} fallback={fallback}>
+      {children}
     </Loader>
   );
-}
+});

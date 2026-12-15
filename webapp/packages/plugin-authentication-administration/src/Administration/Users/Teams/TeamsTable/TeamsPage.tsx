@@ -14,8 +14,6 @@ import {
   AdministrationPageContent,
   AdministrationPageTitle,
   AdministrationTableActionsSkeleton,
-  AdministrationTablePageSkeleton,
-  withAdministrationLoading,
 } from '@cloudbeaver/core-administration';
 import { Filter, IconOrImage, Placeholder, s, ToolbarAction, ToolbarActions, useResource, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
@@ -31,11 +29,11 @@ import { useTeamsTableFilters } from './Filters/useTeamsTableFilters.js';
 import { TeamsTableContext } from './TeamsTableContext.js';
 import { useTeamsTable } from './useTeamsTable.js';
 
-const TeamsPageContent = observer(function TeamsPageContent() {
+export const TeamsPage = observer(function TeamsPage() {
   const translate = useTranslate();
   const styles = useS(style);
   const teamsAdministrationService = useService(TeamsAdministrationService);
-  const teamsLoader = useResource(TeamsPageContent, TeamsResource, CachedMapAllKey);
+  const teamsLoader = useResource(TeamsPage, TeamsResource, CachedMapAllKey);
   const teams = teamsLoader.data.filter(isDefined).sort(compareTeams);
   const filters = useTeamsTableFilters(teams);
   const selection = useTableSelection(filters.filteredTeams.map(team => team.teamId));
@@ -80,12 +78,3 @@ const TeamsPageContent = observer(function TeamsPageContent() {
     </TeamsTableContext>
   );
 });
-
-export const TeamsPage = withAdministrationLoading(
-  <AdministrationTablePageSkeleton
-    titleToken="administration_teams_tab_title"
-    docLink={WEBSITE_LINKS.TEAMS_DOCUMENTATION_PAGE}
-    createActionToken="administration_teams_create"
-  />,
-  TeamsPageContent,
-);

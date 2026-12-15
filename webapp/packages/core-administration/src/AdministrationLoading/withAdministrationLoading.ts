@@ -10,12 +10,8 @@ import { createElement, type ComponentType, type ReactNode } from 'react';
 
 import { Loader } from '@cloudbeaver/core-blocks';
 
-export function withAdministrationLoading<P extends object>(
-  fallback: ReactNode | ((props: P) => ReactNode),
-  Component: ComponentType<P>,
-): React.FC<P> {
+export function withAdministrationLoading<P extends object>(fallback: ReactNode, Component: ComponentType<P>): React.FC<P> {
   return function AdministrationLoading(props) {
-    const loadingSlot = typeof fallback === 'function' ? fallback(props) : fallback;
-    return createElement(Loader, { fallback: loadingSlot, suspense: true }, createElement(Component, props));
+    return createElement(Loader, { fallback, suspense: true }, createElement(Component, props));
   };
 }

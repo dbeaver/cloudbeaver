@@ -6,9 +6,17 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
+import { Suspense } from 'react';
 
-import { AdministrationPageLayout, AdministrationPageNavigation, type AdministrationItemContentComponent } from '@cloudbeaver/core-administration';
+import {
+  AdministrationSkeleton,
+  AdministrationTablePageSkeleton,
+  AdministrationPageLayout,
+  AdministrationPageNavigation,
+  type AdministrationItemContentComponent,
+} from '@cloudbeaver/core-administration';
 import { useService } from '@cloudbeaver/core-di';
+import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
 import { type ITabData, TabPanel, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
 
 import { UsersAdministrationTabs } from './UsersAdministrationTabs.js';
@@ -21,6 +29,8 @@ export const UsersAdministration: AdministrationItemContentComponent = observer(
   const usersAdministrationNavigationService = useService(UsersAdministrationNavigationService);
   const usersAdministrationService = useService(UsersAdministrationService);
   const subName = sub?.name || EUsersAdministrationSub.Users;
+
+  const headerLoading = <AdministrationSkeleton className="tw:row-start-1 tw:mb-6 tw:h-[34px] tw:w-44 tw:max-w-full" />;
 
   function openSub({ tabId }: ITabData) {
     if (subName === tabId) {
@@ -36,13 +46,25 @@ export const UsersAdministration: AdministrationItemContentComponent = observer(
         <AdministrationPageNavigation>
           <UsersAdministrationTabs />
         </AdministrationPageNavigation>
-        <TabPanel tabId={EUsersAdministrationSub.Users} loadingSlot={<span data-administration-page-loading hidden />} contents>
+        <TabPanel tabId={EUsersAdministrationSub.Users} loadingSlot={headerLoading} contents>
           <UsersPage param={param} />
         </TabPanel>
-        <TabPanel tabId={EUsersAdministrationSub.Teams} loadingSlot={<span data-administration-page-loading hidden />} contents>
+        <TabPanel
+          tabId={EUsersAdministrationSub.Teams}
+          loadingSlot={
+            <Suspense fallback={headerLoading}>
+              <AdministrationTablePageSkeleton
+                titleToken="administration_teams_tab_title"
+                docLink={WEBSITE_LINKS.TEAMS_DOCUMENTATION_PAGE}
+                createActionToken="administration_teams_create"
+              />
+            </Suspense>
+          }
+          contents
+        >
           <TeamsPage />
         </TabPanel>
-        <TabPanelList getLoadingSlot={() => <span data-administration-page-loading hidden />} contents />
+        <TabPanelList getLoadingSlot={() => headerLoading} contents />
       </TabsState>
     </AdministrationPageLayout>
   );

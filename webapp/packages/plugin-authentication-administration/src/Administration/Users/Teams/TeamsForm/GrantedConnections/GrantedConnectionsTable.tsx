@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { withAdministrationLoading } from '@cloudbeaver/core-administration';
 import { observer } from 'mobx-react-lite';
 
 import { useTab, useTabState, type TabContainerPanelComponent } from '@cloudbeaver/core-ui';
@@ -29,7 +28,6 @@ import { GrantManagementTable, type IGrantManagementTableColumn } from '@cloudbe
 
 import type { TeamFormProps } from '../TeamsAdministrationFormService.js';
 import type { GrantedConnectionsFormPart } from './GrantedConnectionsFormPart.js';
-import { ConnectionAccessPlaceholder } from '../../../shared/ConnectionAccessPlaceholder.js';
 import { getTeamOptionsFormPart } from '../Options/getTeamOptionsFormPart.js';
 
 const NAME_COLUMN: IGrantManagementTableColumn = { key: 'name', label: 'connections_connection_name' };
@@ -37,29 +35,26 @@ const ADDRESS_COLUMN: IGrantManagementTableColumn = { key: 'address', label: 'co
 
 const COLUMNS: IGrantManagementTableColumn[] = [NAME_COLUMN, ADDRESS_COLUMN];
 
-const GrantedConnectionsTableContent: TabContainerPanelComponent<TeamFormProps> = observer(function GrantedConnectionsTableContent({
-  tabId,
-  formState,
-}) {
+export const GrantedConnectionsTable: TabContainerPanelComponent<TeamFormProps> = observer(function GrantedConnectionsTable({ tabId, formState }) {
   const translate = useTranslate();
   const tabState = useTabState<GrantedConnectionsFormPart>();
   const teamOptionsPart = getTeamOptionsFormPart(formState);
   const { selected } = useTab(tabId);
 
-  const driverLoader = useResource(GrantedConnectionsTableContent, DBDriverResource, CachedMapAllKey, { active: selected });
-  const projects = useResource(GrantedConnectionsTableContent, ProjectInfoResource, CachedMapAllKey, { active: selected });
+  const driverLoader = useResource(GrantedConnectionsTable, DBDriverResource, CachedMapAllKey, { active: selected });
+  const projects = useResource(GrantedConnectionsTable, ProjectInfoResource, CachedMapAllKey, { active: selected });
 
   const loaded = tabState.isLoaded();
   const key = ConnectionInfoProjectKey(...(projects.data as Array<ProjectInfo | undefined>).filter(isGlobalProject).map(project => project.id));
 
-  const connectionLoader = useResource(GrantedConnectionsTableContent, ConnectionInfoCustomOptionsResource, key, { active: selected });
-  const connectionsOriginLoader = useResource(GrantedConnectionsTableContent, ConnectionInfoOriginResource, key, { active: selected });
+  const connectionLoader = useResource(GrantedConnectionsTable, ConnectionInfoCustomOptionsResource, key, { active: selected });
+  const connectionsOriginLoader = useResource(GrantedConnectionsTable, ConnectionInfoOriginResource, key, { active: selected });
 
   const connections = connectionLoader.data as ConnectionInfoCustomOptions[];
   const connectionsOrigins = (connectionsOriginLoader.data ?? []) as ConnectionInfoOrigin[];
 
-  useAutoLoad(GrantedConnectionsTableContent, tabState, selected && !loaded);
-  useAutoLoad(GrantedConnectionsTableContent, teamOptionsPart);
+  useAutoLoad(GrantedConnectionsTable, tabState, selected && !loaded);
+  useAutoLoad(GrantedConnectionsTable, teamOptionsPart);
 
   if (!selected) {
     return null;
@@ -68,7 +63,7 @@ const GrantedConnectionsTableContent: TabContainerPanelComponent<TeamFormProps> 
   const fullAccess = teamOptionsPart.state.teamPermissions.includes(EAdminPermission.admin);
 
   if (fullAccess) {
-    return <ConnectionAccessPlaceholder fullAccess />;
+    return <Alert className="tw:h-max">{translate('connections_connection_access_admin_info')}</Alert>;
   }
 
   function isGranted(connection: DatabaseConnectionCustomOptionsFragment) {
@@ -145,10 +140,3 @@ const GrantedConnectionsTableContent: TabContainerPanelComponent<TeamFormProps> 
     </div>
   );
 });
-
-export const GrantedConnectionsTable = withAdministrationLoading(
-  ({ formState }) => (
-    <ConnectionAccessPlaceholder fullAccess={getTeamOptionsFormPart(formState).state.teamPermissions.includes(EAdminPermission.admin)} />
-  ),
-  GrantedConnectionsTableContent,
-);

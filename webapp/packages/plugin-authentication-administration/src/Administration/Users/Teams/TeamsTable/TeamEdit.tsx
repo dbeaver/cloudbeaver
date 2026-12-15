@@ -5,11 +5,21 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { AdministrationFormLoading, AdministrationFormSkeleton } from '@cloudbeaver/core-administration';
+import { AdministrationFormSkeleton } from '@cloudbeaver/core-administration';
 import { observer } from 'mobx-react-lite';
 
 import { TeamsResource } from '@cloudbeaver/core-authentication';
-import { ColoredContainer, ConfirmationDialog, GroupBack, GroupTitle, Text, useExecutor, useResource, useTranslate } from '@cloudbeaver/core-blocks';
+import {
+  Loader,
+  ColoredContainer,
+  ConfirmationDialog,
+  GroupBack,
+  GroupTitle,
+  Text,
+  useExecutor,
+  useResource,
+  useTranslate,
+} from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
@@ -62,9 +72,9 @@ export const TeamEdit = observer<Props>(function TeamEdit({ item }) {
           </Text>
         </GroupBack>
       </GroupTitle>
-      <AdministrationFormLoading fallback={<AdministrationFormSkeleton withActions />}>
+      <Loader suspense fallback={<AdministrationFormSkeleton withActions />}>
         <TeamForm state={formState} onCancel={teamsTableOptionsPanelService.close} />
-      </AdministrationFormLoading>
+      </Loader>
     </ColoredContainer>
   );
 });

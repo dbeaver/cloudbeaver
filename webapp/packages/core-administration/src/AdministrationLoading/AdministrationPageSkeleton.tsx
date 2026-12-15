@@ -12,23 +12,19 @@ import { Translate } from '@cloudbeaver/core-blocks';
 
 import { AdministrationPageContent } from '../AdministrationPage/AdministrationPageContent.js';
 import { AdministrationPageHeader } from '../AdministrationPage/AdministrationPageHeader.js';
-import { AdministrationPageLayout } from '../AdministrationPage/AdministrationPageLayout.js';
-import { AdministrationPageNavigation } from '../AdministrationPage/AdministrationPageNavigation.js';
 import { AdministrationPageTitle } from '../AdministrationPage/AdministrationPageTitle.js';
-import styles from './AdministrationPageSkeleton.module.css';
 import { Skeleton } from '@dbeaver/ui-kit';
 import { AdministrationLoadingStatus } from './AdministrationLoadingStatus.js';
 
 interface Props extends PropsWithChildren {
   titleToken?: string;
   docLink?: string;
-  navigationSlot?: ReactNode;
   actionsSlot?: ReactNode;
 }
 
-export function AdministrationPageSkeleton({ titleToken, docLink, children, navigationSlot, actionsSlot }: Props): React.JSX.Element {
+export function AdministrationPageSkeleton({ titleToken, docLink, children, actionsSlot }: Props): React.JSX.Element {
   return (
-    <AdministrationPageLayout className={styles['page']}>
+    <>
       <AdministrationPageHeader actionsSlot={actionsSlot}>
         {titleToken ? (
           <AdministrationPageTitle docLink={docLink}>
@@ -38,8 +34,7 @@ export function AdministrationPageSkeleton({ titleToken, docLink, children, navi
           <Skeleton className="tw:my-[5px] tw:h-6 tw:w-44 tw:max-w-full" />
         )}
       </AdministrationPageHeader>
-      {navigationSlot && <AdministrationPageNavigation>{navigationSlot}</AdministrationPageNavigation>}
       <AdministrationPageContent>{children ?? <AdministrationLoadingStatus />}</AdministrationPageContent>
-    </AdministrationPageLayout>
+    </>
   );
 }

@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import type { ReactNode } from 'react';
 
 import { AdministrationFormLoading, AdministrationFormSkeleton } from '@cloudbeaver/core-administration';
 import { Button, Container, Form, s, StatusMessage, useFocus, useForm, useS, useTranslate } from '@cloudbeaver/core-blocks';
@@ -23,10 +22,6 @@ import { AdministrationUserFormService, type IUserFormState } from './Administra
 import { getUserFormInfoPart } from './Info/getUserFormInfoPart.js';
 
 const detailsLoading = <AdministrationFormSkeleton />;
-const loadingSlots: Record<string, ReactNode> = {
-  info: detailsLoading,
-  origin: detailsLoading,
-};
 
 interface Props {
   state: IFormState<IUserFormState>;
@@ -77,7 +72,7 @@ export const AdministrationUserForm = observer<Props>(function AdministrationUse
       return <ConnectionAccessPlaceholder fullAccess={userFormInfoPart.state.teams.includes(EAdminPermission.admin)} />;
     }
 
-    return loadingSlots[tabId] ?? detailsLoading;
+    return detailsLoading;
   }
 
   return (

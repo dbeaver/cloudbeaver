@@ -7,7 +7,7 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { AdministrationItemService, type IAdministrationItemRoute } from '@cloudbeaver/core-administration';
+import { AdministrationLoadingStatus, AdministrationItemService, type IAdministrationItemRoute } from '@cloudbeaver/core-administration';
 import { Loader, TextPlaceholder, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { TabPanel } from '@cloudbeaver/core-ui';
@@ -31,7 +31,9 @@ export const ItemContent = observer<Props>(function ItemContent({ activeScreen, 
     return <TextPlaceholder>{translate('ui_page_not_found')}</TextPlaceholder>;
   }
 
-  const loadingSlot = configurationWizard ? undefined : <span data-administration-page-loading hidden />;
+  const loadingSlot = configurationWizard ? undefined : (
+    <AdministrationLoadingStatus className="tw:h-0.5 tw:bg-(--theme-primary) tw:motion-safe:animate-pulse" />
+  );
 
   if (administrationItemService.itemActivating) {
     return configurationWizard ? <Loader /> : loadingSlot;

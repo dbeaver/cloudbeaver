@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 import {
-  AdministrationFormLoading,
   AdministrationPageContent,
   AdministrationPageHeader,
   AdministrationPageLayout,
@@ -16,7 +15,7 @@ import {
 } from '@cloudbeaver/core-administration';
 import { observer } from 'mobx-react-lite';
 
-import { Button, Form, useForm, useTranslate, TextPlaceholder } from '@cloudbeaver/core-blocks';
+import { Loader, Button, Form, useForm, useTranslate, TextPlaceholder } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
@@ -117,7 +116,9 @@ export const SettingsAdministration = observer<AdministrationItemContentProps>(f
             {configurationWizard ? (
               settingsContent
             ) : (
-              <AdministrationFormLoading fallback={<SettingsAdministrationContentSkeleton />}>{settingsContent}</AdministrationFormLoading>
+              <Loader suspense fallback={<SettingsAdministrationContentSkeleton />}>
+                {settingsContent}
+              </Loader>
             )}
           </AdministrationPageContent>
         </Form>

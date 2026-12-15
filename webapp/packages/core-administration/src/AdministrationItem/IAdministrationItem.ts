@@ -93,7 +93,6 @@ export interface IAdministrationItemOptions {
   getLoader?: () => ILoadableState[] | ILoadableState;
   getDrawerComponent: () => AdministrationItemDrawerComponent;
   getContentComponent: () => AdministrationItemContentComponent;
-  /** A synchronous fallback for the page while the item or its content is loading. */
   onLoad?: AdministrationItemEvent;
   onActivate?: AdministrationItemEvent;
   onDeActivate?: AdministrationItemEvent;

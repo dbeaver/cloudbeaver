@@ -8,6 +8,7 @@
 import { observer } from 'mobx-react-lite';
 
 import {
+  AdministrationPageSkeleton,
   AdministrationPageLayout,
   AdministrationPageNavigation,
   AdministrationTabList,
@@ -43,7 +44,7 @@ export const ProductInfoPage: AdministrationItemContentComponent = observer(func
         <AdministrationPageNavigation>
           <AdministrationTabList aria-label={translate('administration_settings_menu_title')} />
         </AdministrationPageNavigation>
-        <TabPanelList getLoadingSlot={() => <span data-administration-page-loading hidden />} contents />
+        <TabPanelList getLoadingSlot={() => <AdministrationPageSkeleton />} contents />
       </TabsState>
     </AdministrationPageLayout>
   );

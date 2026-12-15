@@ -12,7 +12,6 @@ export function AdministrationNavigationSkeleton(): React.JSX.Element {
   return (
     <div
       className="tw:w-60 tw:shrink-0 tw:overflow-hidden tw:border-e tw:border-(--theme-background) tw:bg-(--theme-surface) tw:px-5 tw:py-4"
-      data-administration-navigation-skeleton
       aria-hidden="true"
     >
       {Array.from({ length: 7 }, (_, row) => (

@@ -53,6 +53,7 @@ interface Props {
   className?: string;
   fullSize?: boolean;
   state?: LoaderState | LoaderState[];
+  /** Replaces the spinner during initial loading and Suspense. Pass null for a quiet fallback. */
   fallback?: React.ReactNode;
   children?: (() => React.ReactNode) | React.ReactNode;
   onCancel?: () => void;
@@ -197,31 +198,27 @@ export const Loader = observer<Props>(function Loader({
   });
 
   function renderWrappedChildren() {
+    const suspenseFallback =
+      fallback === undefined ? (
+        <Loader
+          message={message}
+          hideMessage={hideMessage}
+          hideException={hideException}
+          secondary={secondary}
+          small={small}
+          inline={inline}
+          fullSize={fullSize}
+          overlay={overlay}
+          className={className}
+          inlineException={inlineException}
+        />
+      ) : (
+        fallback
+      );
+
     return (
       <LoaderContext.Provider value={contextState}>
-        <ErrorBoundary
-          icon={small}
-          inline={inline}
-          remount
-          suspenseFallback={
-            fallback === undefined ? (
-              <Loader
-                message={message}
-                hideMessage={hideMessage}
-                hideException={hideException}
-                secondary={secondary}
-                small={small}
-                inline={inline}
-                fullSize={fullSize}
-                overlay={overlay}
-                className={className}
-                inlineException={inlineException}
-              />
-            ) : (
-              fallback
-            )
-          }
-        >
+        <ErrorBoundary icon={small} inline={inline} remount suspenseFallback={suspenseFallback}>
           {typeof children === 'function' ? children() : children}
         </ErrorBoundary>
       </LoaderContext.Provider>

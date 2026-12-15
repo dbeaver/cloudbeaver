@@ -56,7 +56,7 @@ describe('Loader', () => {
       return <p>{use(nestedFallback.promise)}</p>;
     }
 
-    await act(async () => {
+    await act(() => {
       render(
         <Loader fallback={<p>Page skeleton</p>} suspense>
           <Loader fallback={<NestedFallback />} suspense>
@@ -101,5 +101,25 @@ describe('Loader', () => {
 
     expect(screen.getByText('Form fields')).toBeInTheDocument();
     expect(screen.queryByText('Form skeleton')).not.toBeInTheDocument();
+
+    rerender(
+      <Loader loading fallback={<div>Form skeleton</div>}>
+        <p>Form fields</p>
+      </Loader>,
+    );
+
+    expect(screen.getByText('Form skeleton')).toBeVisible();
+  });
+
+  it('keeps loaded content visible while refreshing', () => {
+    const state = { isLoaded: () => true, isLoading: () => true, isError: () => false, load() {} };
+    render(
+      <Loader state={state} fallback="Loading">
+        Results
+      </Loader>,
+    );
+
+    expect(screen.getByText('Results')).toBeVisible();
+    expect(screen.queryByText('Loading')).not.toBeInTheDocument();
   });
 });

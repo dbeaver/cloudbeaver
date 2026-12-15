@@ -8,9 +8,9 @@
 import { observer } from 'mobx-react-lite';
 import type { ReactNode } from 'react';
 
-import { AdministrationFormLoading, AdministrationFormSkeleton } from '@cloudbeaver/core-administration';
+import { AdministrationFormSkeleton } from '@cloudbeaver/core-administration';
 
-import { Alert, Button, Container, Form, s, StatusMessage, useForm, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { Loader, Alert, Button, Container, Form, s, StatusMessage, useForm, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { ENotificationType, NotificationService } from '@cloudbeaver/core-events';
 import { EAdminPermission, ServerConfigResource } from '@cloudbeaver/core-root';
@@ -105,9 +105,9 @@ export const TeamForm = observer<Props>(function TeamForm({ state, onCancel }) {
             </Container>
           </Container>
           <Container className={s(styles, { panels: true })} vertical noWrap>
-            <AdministrationFormLoading fallback={loadingSlots['options']}>
+            <Loader suspense fallback={loadingSlots['options']}>
               <TabPanelList getLoadingSlot={getTabLoadingSlot} />
-            </AdministrationFormLoading>
+            </Loader>
           </Container>
         </Container>
       </TabsState>

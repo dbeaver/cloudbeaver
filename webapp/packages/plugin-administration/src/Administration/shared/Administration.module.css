@@ -46,35 +46,3 @@
 .loader {
   height: 100%;
 }
-
-.navigation {
-  display: contents;
-}
-
-.navigation:has([data-loading-drawer-item]) > :not([data-administration-navigation-skeleton]),
-.navigation:not(:has([data-loading-drawer-item])) > [data-administration-navigation-skeleton] {
-  display: none;
-}
-
-.pageLoading {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 2px;
-  background: var(--theme-primary);
-}
-
-.mainContent:not(:has([data-administration-page-loading])) > .pageLoading {
-  display: none;
-}
-
-/* Reserve the single-line header while the selected tab supplies its content. */
-.mainContent [data-administration-page-layout]:has([data-administration-page-loading]) {
-  grid-template-rows: minmax(58px, auto) auto minmax(0, 1fr);
-}
-
-/* On narrow pages the actions can wrap onto several lines. */
-@media (width < 1024px) {
-  .mainContent:has([data-administration-page-loading]) [data-administration-page-navigation] {
-    visibility: hidden;
-  }
-}
