@@ -54,6 +54,7 @@ export interface DataGridProps extends IDataGridCellContext, IDataGridRowContext
   onScroll?: (event: React.UIEvent<HTMLDivElement>) => void;
   onFocus?: (position: ICellPosition) => void;
   onEditorOpen?: (position: ICellPosition) => void;
+  onCellMouseDown?: (position: ICellPosition, event: React.MouseEvent<HTMLDivElement>) => void;
   onCellKeyDown?: (position: ICellPosition, event: DataGridCellKeyboardEvent) => void;
   className?: string;
   search?: {
@@ -113,6 +114,7 @@ export const DataGrid = forwardRef<DataGridRef, DataGridProps>(function DataGrid
     onHeaderKeyDown,
     children,
     className,
+    onCellMouseDown,
     onCellKeyDown,
     search: { isEnabled: searchEnabled, isReadOnly: searchReadOnly, storage: searchStorage } = {},
   },
@@ -249,15 +251,19 @@ export const DataGrid = forwardRef<DataGridRef, DataGridProps>(function DataGrid
     [rowsCount],
   );
 
+  function getCellPosition(args: CellSelectArgs<IInnerRow>): ICellPosition {
+    return { colIdx: dndHeaderContext.getDataColIdxByKey(args.column.key), rowIdx: args.rowIdx };
+  }
+
   function handleCellFocus(args: CellSelectArgs<IInnerRow, unknown>) {
     if (isReplacingRef.current) {
       return;
     }
-    onFocus?.({ colIdx: dndHeaderContext.getDataColIdxByKey(args.column.key), rowIdx: args.rowIdx });
+    onFocus?.(getCellPosition(args));
   }
 
   function handleCellKeyDown(args: CellSelectArgs<IInnerRow, unknown>, event: DataGridCellKeyboardEvent) {
-    onCellKeyDown?.({ colIdx: dndHeaderContext.getDataColIdxByKey(args.column.key), rowIdx: args.rowIdx }, event);
+    onCellKeyDown?.(getCellPosition(args), event);
   }
 
   // We need to patch auto-size width to avoid extremely large columns on table initialization
@@ -311,6 +317,7 @@ export const DataGrid = forwardRef<DataGridRef, DataGridProps>(function DataGrid
                 }}
                 onScroll={onScroll}
                 onSelectedCellChange={handleCellFocus}
+                onCellMouseDown={onCellMouseDown && ((args, event) => onCellMouseDown(getCellPosition(args), event))}
                 onCellKeyDown={handleCellKeyDown}
                 onColumnWidthsChange={setColumnWidths}
               />

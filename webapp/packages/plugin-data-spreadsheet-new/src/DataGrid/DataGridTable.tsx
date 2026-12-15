@@ -413,11 +413,10 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
     );
   }
 
-  const cell = useCreateGridReactiveValue(
-    getCell,
-    (onValueChange, rowIdx, colIdx) => reaction(() => getCell(rowIdx, colIdx), onValueChange),
-    [tableData, formatting],
-  );
+  const cell = useCreateGridReactiveValue(getCell, (onValueChange, rowIdx, colIdx) => reaction(() => getCell(rowIdx, colIdx), onValueChange), [
+    tableData,
+    formatting,
+  ]);
 
   function getCellText(rowIdx: number, colIdx: number) {
     const row = tableData.rows[rowIdx];
@@ -703,6 +702,7 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
                     }}
                     columnSortingMultiple
                     onFocus={handleFocusChange}
+                    onCellMouseDown={gridSelectionContext.handleCellMouseDown}
                     onScrollToBottom={handleScrollToBottom}
                     onColumnSort={handleSort}
                     onCellChange={handleCellChange}
