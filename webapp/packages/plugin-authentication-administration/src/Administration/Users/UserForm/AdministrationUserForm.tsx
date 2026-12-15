@@ -8,7 +8,7 @@
 import { observer } from 'mobx-react-lite';
 
 import { AdministrationFormSkeleton } from '@cloudbeaver/core-administration';
-import { Button, Container, Form, s, StatusMessage, useForm, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { Button, Container, Form, s, StatusMessage, useAutoLoad, useForm, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { FormMode, type IFormState, TabList, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
@@ -37,6 +37,9 @@ export const AdministrationUserForm = observer<Props>(function AdministrationUse
 
   const editing = state.mode === FormMode.Edit;
   const waitingForInfo = !userFormInfoPart.isLoaded() || (userFormInfoPart.isError() && !state.isChanged);
+
+  // Reload Info after saves on any tab without suspending the entire form.
+  useAutoLoad(AdministrationUserForm, userFormInfoPart.promise ? [] : userFormInfoPart);
 
   const form = useForm({
     async onSubmit() {
@@ -86,7 +89,7 @@ export const AdministrationUserForm = observer<Props>(function AdministrationUse
                 type={state.statusType}
                 message={state.statusMessage}
               />
-              <TabList className="tw:overflow-x-auto" disabled={waitingForInfo} underline big />
+              <TabList className="tw:overflow-x-auto" disabled={waitingForInfo && !userFormInfoPart.isError()} underline big />
             </Container>
             <Container keepSize noWrap center gap compact>
               {editing && (
