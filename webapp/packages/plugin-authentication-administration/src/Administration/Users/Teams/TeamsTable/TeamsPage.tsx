@@ -9,8 +9,12 @@
 import { observer } from 'mobx-react-lite';
 
 import { compareTeams, TeamsResource } from '@cloudbeaver/core-authentication';
-import { AdministrationPageHeader, AdministrationPageContent, AdministrationPageTitle } from '@cloudbeaver/core-administration';
-import { AdministrationTableActionsSkeleton } from '@cloudbeaver/core-administration/loading';
+import {
+  AdministrationPageHeader,
+  AdministrationPageContent,
+  AdministrationPageTitle,
+  AdministrationTableActionsSkeleton,
+} from '@cloudbeaver/core-administration';
 import { Filter, IconOrImage, Placeholder, s, ToolbarAction, ToolbarActions, useResource, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';

@@ -8,6 +8,8 @@
 import { observer } from 'mobx-react-lite';
 import { type ReactNode, useContext } from 'react';
 
+import { Loader } from '@cloudbeaver/core-blocks';
+
 import { generateTabElement } from './generateTabElement.js';
 import { TabPanel } from './TabPanel.js';
 import type { ITabInfo } from './TabsContainer/ITabsContainer.js';
@@ -40,6 +42,21 @@ export const TabPanelList = observer<React.PropsWithChildren<TabPanelListProps>>
     return <Panel tabId={key} {...state?.props} />;
   }
 
+  function renderLoadingSlot(tabInfo: ITabInfo, key: string) {
+    const LoadingPanel = tabInfo.loadingPanel?.();
+    const fallback = getLoadingSlot?.(key);
+
+    if (!LoadingPanel) {
+      return fallback;
+    }
+
+    return (
+      <Loader suspense fallback={fallback}>
+        <LoadingPanel />
+      </Loader>
+    );
+  }
+
   const displayed = state.container.getDisplayed(state.props);
 
   return (
@@ -48,7 +65,7 @@ export const TabPanelList = observer<React.PropsWithChildren<TabPanelListProps>>
         .map(
           generateTabElement(
             (tabInfo, key) => (
-              <TabPanel key={key} tabId={key} contents={contents} className={className} loadingSlot={tabInfo.loadingSlot ?? getLoadingSlot?.(key)}>
+              <TabPanel key={key} tabId={key} contents={contents} className={className} loadingSlot={renderLoadingSlot(tabInfo, key)}>
                 {renderPanel(tabInfo, key)}
               </TabPanel>
             ),

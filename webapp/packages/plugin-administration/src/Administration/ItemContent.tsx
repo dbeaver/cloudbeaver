@@ -6,9 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
+import { Suspense } from 'react';
 
-import { AdministrationItemService, type IAdministrationItemRoute } from '@cloudbeaver/core-administration';
-import { AdministrationPageLayout } from '@cloudbeaver/core-administration/loading';
+import { AdministrationItemService, type IAdministrationItemRoute, AdministrationPageLayout } from '@cloudbeaver/core-administration';
 import { TextPlaceholder, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { TabPanel } from '@cloudbeaver/core-ui';
@@ -34,8 +34,16 @@ export const ItemContent = observer<Props>(function ItemContent({ activeScreen, 
     return <TextPlaceholder>{translate('ui_page_not_found')}</TextPlaceholder>;
   }
 
-  const pageSkeleton = item.getLoadingSlot?.(activeScreen.sub ?? item.defaultSub ?? null);
-  const loadingSlot = pageSkeleton ? <AdministrationPageLayout>{pageSkeleton}</AdministrationPageLayout> : <AdministrationContentSkeleton />;
+  const LoadingComponent = item.getLoadingComponent?.();
+  const loadingSlot = LoadingComponent ? (
+    <Suspense fallback={<AdministrationContentSkeleton />}>
+      <AdministrationPageLayout>
+        <LoadingComponent sub={activeScreen.sub ?? item.defaultSub ?? null} />
+      </AdministrationPageLayout>
+    </Suspense>
+  ) : (
+    <AdministrationContentSkeleton />
+  );
 
   if (administrationItemService.itemActivating) {
     return loadingSlot;

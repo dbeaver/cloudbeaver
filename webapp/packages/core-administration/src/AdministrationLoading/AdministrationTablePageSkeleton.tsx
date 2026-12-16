@@ -13,7 +13,7 @@ import { Skeleton } from '@dbeaver/ui-kit';
 import { AdministrationTableActionsSkeleton } from './AdministrationTableActionsSkeleton.js';
 import { AdministrationTableSkeleton } from './AdministrationTableSkeleton.js';
 
-interface Props extends PropsWithChildren {
+export interface IAdministrationTablePageSkeletonProps extends PropsWithChildren {
   titleToken: string;
   docLink?: string;
   createActionToken?: string;
@@ -28,7 +28,7 @@ export function AdministrationTablePageSkeleton({
   actionsSlot = createActionToken && <AdministrationTableActionsSkeleton createActionToken={createActionToken} deleteAction />,
   filterActionsSlot,
   children,
-}: Props): React.JSX.Element {
+}: IAdministrationTablePageSkeletonProps): React.JSX.Element {
   return (
     <AdministrationPageSkeleton titleToken={titleToken} docLink={docLink} actionsSlot={actionsSlot}>
       {children}

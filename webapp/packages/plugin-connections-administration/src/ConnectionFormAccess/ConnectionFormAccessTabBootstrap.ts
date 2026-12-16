@@ -6,17 +6,18 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { createElement } from 'react';
-
-import { GrantManagementTableSkeleton } from '@cloudbeaver/plugin-data-grid';
 import { AdministrationScreenService } from '@cloudbeaver/core-administration';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { isGlobalProject, ProjectInfoResource } from '@cloudbeaver/core-projects';
 import { EAdminPermission, PermissionsService, SessionPermissionsResource } from '@cloudbeaver/core-root';
-import { ConnectionSectionWrapper, ConnectionFormService, getConnectionFormOptionsPart } from '@cloudbeaver/plugin-connections';
+import { ConnectionFormService, getConnectionFormOptionsPart } from '@cloudbeaver/plugin-connections';
 import { getConnectionFormAccessPart } from './getConnectionFormAccessPart.js';
 import { getCachedDataResourceLoaderState, getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
+
+const ConnectionAccessTableSkeleton = importLazyComponent(() =>
+  import('./ConnectionAccessTableSkeleton.js').then(m => m.ConnectionAccessTableSkeleton),
+);
 
 const ConnectionAccessTable = importLazyComponent(() => import('./ConnectionAccessTable.js').then(m => m.ConnectionAccessTable));
 
@@ -54,11 +55,7 @@ export class ConnectionFormAccessTabBootstrap extends Bootstrap {
         return !optionsPart?.state.driverId || this.administrationScreenService.isConfigurationMode;
       },
       panel: () => ConnectionAccessTable,
-      loadingSlot: createElement(
-        'div',
-        { className: 'tw:flex tw:flex-1 tw:overflow-auto' },
-        createElement(ConnectionSectionWrapper, null, createElement(GrantManagementTableSkeleton)),
-      ),
+      loadingPanel: () => ConnectionAccessTableSkeleton,
     });
   }
 

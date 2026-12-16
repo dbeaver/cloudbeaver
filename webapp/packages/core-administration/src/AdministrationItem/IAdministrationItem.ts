@@ -94,7 +94,7 @@ export interface IAdministrationItemOptions {
   getDrawerComponent: () => AdministrationItemDrawerComponent;
   getContentComponent: () => AdministrationItemContentComponent;
   /** Rendered inside AdministrationPageLayout while the page loads. */
-  getLoadingSlot?: (sub: string | null) => React.ReactNode;
+  getLoadingComponent?: () => React.ComponentType<{ sub: string | null }>;
   onLoad?: AdministrationItemEvent;
   onActivate?: AdministrationItemEvent;
   onDeActivate?: AdministrationItemEvent;

@@ -17,7 +17,7 @@ Start with the loaded screen. Identify what can appear immediately and what has 
 
 Trace the transition from route activation through the lazy import to the data request. For direct links and reloads, start at the initial HTML. A table skeleton inside a lazy tab cannot appear until the tab's code arrives.
 
-Use `TabPanel.loadingSlot` or `TabPanelList.getLoadingSlot` for the wait before the tab mounts. Register a fixed skeleton on the tab with `loadingSlot`. For a standalone administration page, register `getLoadingSlot` on the item. Use the list callback for layouts that depend on form state or tab options. Keep feature IDs out of the parent.
+Use `TabPanel.loadingSlot` or `TabPanelList.getLoadingSlot` for the wait before the tab mounts. Register `loadingPanel: () => PanelSkeleton` alongside `panel` on a tab, or `getLoadingComponent: () => PageSkeleton` alongside `getContentComponent` on an administration item. Keep the markup in TSX. Use `importLazyComponent` for custom layouts and `createTablePageSkeleton` for standard table pages. Use the list callback for layouts that depend on form state or tab options. Keep feature IDs out of the parent.
 
 If the detailed skeleton also loads lazily, render a simple fallback immediately. A thin bar over an empty page still looks like a blank frame. Reserve the header height and align the content across all three stages — the initial fallback, the local skeleton, and the loaded view. Show cached content directly.
 

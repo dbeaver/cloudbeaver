@@ -29,7 +29,7 @@ export interface ITabInfoOptions<TProps = void, TOptions extends Record<string, 
   generator?: (tabId: string, props?: TProps) => string[];
 
   tab?: () => TabContainerTabComponent<TProps> | React.ExoticComponent;
-  loadingSlot?: React.ReactNode;
+  loadingPanel?: () => React.ComponentType;
   panel: () => TabContainerPanelComponent<TProps> | React.ExoticComponent;
 
   stateGetter?: (props: TProps) => MetadataValueGetter<string, any>;

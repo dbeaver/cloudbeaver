@@ -17,8 +17,6 @@ import { TOP_NAV_BAR_SETTINGS_MENU } from '@cloudbeaver/plugin-settings-menu';
 
 import { AdministrationTopAppBarService } from './AdministrationScreen/AdministrationTopAppBar/AdministrationTopAppBarService.js';
 import { ServerConfigurationConfigurationService } from './ConfigurationWizard/ServerConfiguration/ServerConfigurationConfigurationService.js';
-import { ServerConfigurationInfoSkeleton } from './ConfigurationWizard/ServerConfiguration/ServerConfigurationInfoSkeleton.js';
-import { ServerConfigurationSecuritySkeleton } from './ConfigurationWizard/ServerConfiguration/ServerConfigurationSecuritySkeleton.js';
 import { ServerConfigurationFormService } from './ConfigurationWizard/ServerConfiguration/ServerConfigurationFormService.js';
 
 const AdministrationMenu = lazy(() => import('./AdministrationMenu/AdministrationMenu.js').then(m => ({ default: m.AdministrationMenu })));
@@ -27,6 +25,14 @@ const AdministrationTopAppBarHeader = lazy(() =>
 );
 
 const AppStateMenu = lazy(() => import('@cloudbeaver/plugin-top-app-bar').then(m => ({ default: m.AppStateMenu })));
+
+const ServerConfigurationInfoSkeleton = importLazyComponent(() =>
+  import('./ConfigurationWizard/ServerConfiguration/ServerConfigurationInfoSkeleton.js').then(m => m.ServerConfigurationInfoSkeleton),
+);
+
+const ServerConfigurationSecuritySkeleton = importLazyComponent(() =>
+  import('./ConfigurationWizard/ServerConfiguration/ServerConfigurationSecuritySkeleton.js').then(m => m.ServerConfigurationSecuritySkeleton),
+);
 
 const ServerConfigurationInfoPanel = importLazyComponent(() =>
   import('./ConfigurationWizard/ServerConfiguration/ServerConfigurationInfoPanel.js').then(m => m.ServerConfigurationInfoPanel),
@@ -88,7 +94,7 @@ export class PluginBootstrap extends Bootstrap {
       name: 'administration_configuration_wizard_configuration_server_info',
       order: 0,
       panel: () => ServerConfigurationInfoPanel,
-      options: { getLoadingSlot: () => <ServerConfigurationInfoSkeleton /> },
+      loadingPanel: () => ServerConfigurationInfoSkeleton,
     });
 
     this.serverConfigurationFormService.parts.add({
@@ -96,7 +102,7 @@ export class PluginBootstrap extends Bootstrap {
       name: 'administration_configuration_wizard_configuration_security',
       order: 3,
       panel: () => ServerConfigurationSecurityPanel,
-      options: { getLoadingSlot: () => <ServerConfigurationSecuritySkeleton /> },
+      loadingPanel: () => ServerConfigurationSecuritySkeleton,
     });
 
     this.serverConfigurationConfigurationService.register();

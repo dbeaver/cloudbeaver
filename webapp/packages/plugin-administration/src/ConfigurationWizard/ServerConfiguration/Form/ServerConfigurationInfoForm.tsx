@@ -6,6 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
+import { Suspense } from 'react';
 
 import { Placeholder, useResource, useTranslate, useFormCustomInputValidation } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
@@ -14,6 +15,7 @@ import type { IFormState } from '@cloudbeaver/core-ui';
 
 import type { IServerConfigurationPageState } from '../IServerConfigurationPageState.js';
 import { ServerConfigurationService } from '../ServerConfigurationService.js';
+import { ServerConfigurationExtraFieldsSkeleton } from './ServerConfigurationExtraFieldsSkeleton.js';
 import { ServerConfigurationInfoFields } from './ServerConfigurationInfoFields.js';
 import { isIp } from '@cloudbeaver/core-utils';
 
@@ -49,12 +51,14 @@ export const ServerConfigurationInfoForm = observer<Props>(function ServerConfig
       supportedHostsRef={validation}
       supportedHostsExample={constructSupportedHostsExample()}
     >
-      <Placeholder
-        container={serverConfigurationService.serverInfoContainer}
-        configurationWizard={configurationWizard}
-        state={state}
-        formState={formState}
-      />
+      <Suspense fallback={<ServerConfigurationExtraFieldsSkeleton />}>
+        <Placeholder
+          container={serverConfigurationService.serverInfoContainer}
+          configurationWizard={configurationWizard}
+          state={state}
+          formState={formState}
+        />
+      </Suspense>
     </ServerConfigurationInfoFields>
   );
 });

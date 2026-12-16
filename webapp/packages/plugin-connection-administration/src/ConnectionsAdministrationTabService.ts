@@ -6,22 +6,22 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { createElement, Fragment } from 'react';
-
 import {
-  AdministrationSkeleton,
   AdministrationItemService,
   type AdministrationItemSubCanActivateEvent,
   type AdministrationItemSubEvent,
   type AdministrationItemContentProps,
   type IAdministrationItem,
 } from '@cloudbeaver/core-administration';
-import { AdministrationPageNavigation } from '@cloudbeaver/core-administration/loading';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { injectable } from '@cloudbeaver/core-di';
 import { TabsContainer, type ITabInfoOptions } from '@cloudbeaver/core-ui';
 
 import { ADMINISTRATION_CONNECTIONS_ITEM } from './ADMINISTRATION_CONNECTIONS_ITEM.js';
+
+const ConnectionsAdministrationSkeleton = importLazyComponent(() =>
+  import('./ConnectionsAdministrationSkeleton.js').then(m => m.ConnectionsAdministrationSkeleton),
+);
 
 const ConnectionsAdministration = importLazyComponent(() => import('./ConnectionsAdministration.js').then(m => m.ConnectionsAdministration));
 
@@ -60,20 +60,7 @@ export class ConnectionsAdministrationTabService {
       order: 7,
       isHidden: () => this.item.sub.length === 0,
       getContentComponent: () => ConnectionsAdministration,
-      getLoadingSlot: sub => {
-        const loadingSlot = sub && this.tabsContainer.getTabInfo(sub)?.loadingSlot;
-
-        if (!loadingSlot) {
-          return null;
-        }
-
-        return createElement(
-          Fragment,
-          null,
-          createElement(AdministrationPageNavigation, null, createElement(AdministrationSkeleton, { className: 'tw:h-11 tw:w-44' })),
-          loadingSlot,
-        );
-      },
+      getLoadingComponent: () => ConnectionsAdministrationSkeleton,
       getDrawerComponent: () => ConnectionsDrawerItem,
     });
   }

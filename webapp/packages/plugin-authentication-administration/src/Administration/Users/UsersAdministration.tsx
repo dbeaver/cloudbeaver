@@ -13,8 +13,9 @@ import {
   AdministrationPageLayout,
   AdministrationPageNavigation,
   type AdministrationItemContentComponent,
+  AdministrationTableActionsSkeleton,
+  AdministrationTablePageSkeleton,
 } from '@cloudbeaver/core-administration';
-import { AdministrationTableActionsSkeleton, AdministrationTablePageSkeleton } from '@cloudbeaver/core-administration/loading';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
 import { useService } from '@cloudbeaver/core-di';
 import { type ITabData, TabPanel, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
