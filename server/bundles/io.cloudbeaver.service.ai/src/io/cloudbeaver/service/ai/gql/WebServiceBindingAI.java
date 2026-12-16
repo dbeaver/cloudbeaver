@@ -71,7 +71,7 @@ public class WebServiceBindingAI extends WebServiceBindingBase<DBWServiceAI> imp
                     getWebSession(env),
                     getArgumentVal(env, "engineId"),
                     getArgument(env, "profileId"),
-                    env.getArgument("settings")
+                    Boolean.TRUE.equals(env.getArgument("refreshCatalog"))
                 )
             ).dataFetcher("aiListFunctions", env -> getService(env).getFunctions(getWebSession(env))
             ).dataFetcher("aiListProfiles", env -> getService(env).getProfiles(getWebSession(env))

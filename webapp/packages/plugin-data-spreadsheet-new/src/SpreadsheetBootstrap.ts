@@ -9,7 +9,7 @@ import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { ExceptionsCatcherService } from '@cloudbeaver/core-events';
 import { ResultDataFormat } from '@cloudbeaver/core-sdk';
-import { ACTION_OPEN, ActionService, MenuService } from '@cloudbeaver/core-view';
+import { ACTION_OPEN, ActionService, menuExtractItems, MenuService } from '@cloudbeaver/core-view';
 import {
   DATA_CONTEXT_DV_ACTIONS,
   DATA_CONTEXT_DV_DDM,
@@ -30,7 +30,6 @@ import { DataGridContextMenuCellEditingService } from './DataGrid/DataGridContex
 import { DataGridContextMenuFilterService } from './DataGrid/DataGridContextMenu/DataGridContextMenuFilter/DataGridContextMenuFilterService.js';
 import { DataGridContextMenuOrderService } from './DataGrid/DataGridContextMenu/DataGridContextMenuOrderService.js';
 import { DataGridContextMenuSaveContentService } from './DataGrid/DataGridContextMenu/DataGridContextMenuSaveContentService.js';
-import { DataGridContextMenuGenerateSqlService } from './DataGrid/DataGridContextMenu/DataGridContextMenuGenerateSqlService.js';
 import { DataGridSettingsService } from './DataGridSettingsService.js';
 import { ACTION_DATA_GRID_PIN_COLUMN } from './DataGrid/Actions/Pin/ACTION_DATA_GRID_PIN_COLUMN.js';
 import { ACTION_DATA_GRID_UNPIN_COLUMN } from './DataGrid/Actions/Pin/ACTION_DATA_GRID_UNPIN_COLUMN.js';
@@ -49,7 +48,6 @@ const SpreadsheetGrid = importLazyComponent(() => import('./SpreadsheetGrid.js')
   DataGridContextMenuFilterService,
   DataGridContextMenuCellEditingService,
   DataGridContextMenuSaveContentService,
-  DataGridContextMenuGenerateSqlService,
   ActionService,
   MenuService,
   ExceptionsCatcherService,
@@ -62,7 +60,6 @@ export class SpreadsheetBootstrap extends Bootstrap {
     private readonly dataGridContextMenuFilterService: DataGridContextMenuFilterService,
     private readonly dataGridContextMenuCellEditingService: DataGridContextMenuCellEditingService,
     private readonly dataGridContextMenuSaveContentService: DataGridContextMenuSaveContentService,
-    private readonly dataGridContextMenuGenerateSqlService: DataGridContextMenuGenerateSqlService,
     private readonly actionService: ActionService,
     private readonly menuService: MenuService,
     exceptionsCatcherService: ExceptionsCatcherService,
@@ -86,20 +83,23 @@ export class SpreadsheetBootstrap extends Bootstrap {
     this.dataGridContextMenuFilterService.register();
     this.dataGridContextMenuCellEditingService.register();
     this.dataGridContextMenuSaveContentService.register();
-    this.dataGridContextMenuGenerateSqlService.register();
+
+    const TRAILING_ACTIONS = [
+      ACTION_DATA_GRID_FILTERS_RESET_OR_SORTING,
+      ACTION_DATA_GRID_PIN_COLUMN,
+      ACTION_DATA_GRID_UNPIN_COLUMN,
+      ACTION_DATA_GRID_UNPIN_ALL_COLUMNS,
+    ];
 
     this.menuService.addCreator({
       root: true,
       menus: [MENU_DV_CONTEXT_MENU],
       contexts: [DATA_CONTEXT_DV_SIMPLE, DATA_CONTEXT_DV_ACTIONS, DATA_CONTEXT_DV_DDM, DATA_CONTEXT_DV_DDM_RESULT_INDEX],
-      getItems: (context, items) => [
-        ACTION_OPEN,
-        ...items,
-        ACTION_DATA_GRID_FILTERS_RESET_OR_SORTING,
-        ACTION_DATA_GRID_PIN_COLUMN,
-        ACTION_DATA_GRID_UNPIN_COLUMN,
-        ACTION_DATA_GRID_UNPIN_ALL_COLUMNS,
-      ],
+      getItems: (context, items) => [ACTION_OPEN, ...items, ...TRAILING_ACTIONS],
+      orderItems: (context, items) => {
+        items.push(...menuExtractItems(items, TRAILING_ACTIONS));
+        return items;
+      },
     });
 
     this.actionService.addHandler({

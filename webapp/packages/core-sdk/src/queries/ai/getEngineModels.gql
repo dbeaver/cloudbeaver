@@ -1,5 +1,5 @@
-query getEngineModels($engineId: ID!, $profileId: ID, $settings: AIEngineConfig) {
-  models: aiListEngineModels(engineId: $engineId, profileId: $profileId, settings: $settings) {
+query getEngineModels($engineId: ID!, $profileId: ID, $refreshCatalog: Boolean) {
+  models: aiListEngineModels(engineId: $engineId, profileId: $profileId, refreshCatalog: $refreshCatalog) {
     id
     contextWindowSize
     defaultTemperature

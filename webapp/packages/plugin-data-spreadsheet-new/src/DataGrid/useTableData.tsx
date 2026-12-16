@@ -45,7 +45,7 @@ export function useTableData(
   resultIndex: number,
   gridDIVElement: React.RefObject<HTMLDivElement | null>,
 ): ITableData {
-  const formatting = model.source.getAction(resultIndex, GridConditionalFormattingAction);
+  const formatting = model.source.tryGetAction(resultIndex, GridConditionalFormattingAction);
   const format = model.source.getAction(resultIndex, IDatabaseDataFormatAction);
   const data = model.source.getAction(resultIndex, IDatabaseDataResultAction, GridDataResultAction);
   const editor = model.source.tryGetAction(resultIndex, IDatabaseDataEditAction, GridEditAction);

@@ -91,7 +91,7 @@ public interface DBWServiceSQL extends DBWService {
     ) throws DBWebException;
 
     @NotNull
-    @WebAction
+    @WebAction(requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION)
     String sqlGenerateResultSetQuery(
         @NotNull WebSession session,
         @NotNull WebSQLContextInfo sqlContext,
@@ -114,7 +114,10 @@ public interface DBWServiceSQL extends DBWService {
     @WebAction
     void setContextDefaults(@NotNull WebSQLContextInfo sqlContext, String catalogName, String schemaName) throws DBWebException;
 
-    @WebAction(requireGlobalPermissions = DBWConstants.GLOBAL_PERMISSION_SCRIPT_EXECUTE)
+    @WebAction(
+        requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION,
+        requireGlobalPermissions = DBWConstants.GLOBAL_PERMISSION_SCRIPT_EXECUTE
+    )
     WebAsyncTaskInfo asyncExecuteQuery(
         @NotNull WebSession webSession,
         @WebObjectId @NotNull String projectId,
@@ -127,7 +130,7 @@ public interface DBWServiceSQL extends DBWService {
         boolean useEvents
     ) throws DBException;
 
-    @WebAction
+    @WebAction(requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION)
     WebAsyncTaskInfo asyncReadDataFromContainer(
         @NotNull WebSQLContextInfo contextInfo,
         @NotNull String nodePath,
@@ -160,7 +163,10 @@ public interface DBWServiceSQL extends DBWService {
     /**
      * Updates result set data (sync function).
      */
-    @WebAction(requireGlobalPermissions = DBWConstants.GLOBAL_PERMISSION_DATA_EDITOR_EDITING)
+    @WebAction(
+        requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION,
+        requireGlobalPermissions = DBWConstants.GLOBAL_PERMISSION_DATA_EDITOR_EDITING
+    )
     @Deprecated // use async function
     WebSQLExecuteInfo updateResultsDataBatch(
         @NotNull WebSQLContextInfo contextInfo,
@@ -174,7 +180,10 @@ public interface DBWServiceSQL extends DBWService {
     /**
      * Creates async task for updating results data.
      */
-    @WebAction(requireGlobalPermissions = DBWConstants.GLOBAL_PERMISSION_DATA_EDITOR_EDITING)
+    @WebAction(
+        requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION,
+        requireGlobalPermissions = DBWConstants.GLOBAL_PERMISSION_DATA_EDITOR_EDITING
+    )
     WebAsyncTaskInfo asyncUpdateResultsDataBatch(
         @NotNull WebSession webSession,
         @NotNull WebSQLContextInfo contextInfo,
@@ -188,7 +197,7 @@ public interface DBWServiceSQL extends DBWService {
     /**
      * Reads cell LOB value from result set.
      */
-    @WebAction
+    @WebAction(requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION)
     String readLobValue(
         @NotNull WebSQLContextInfo contextInfo,
         @NotNull String resultsId,
@@ -196,7 +205,7 @@ public interface DBWServiceSQL extends DBWService {
         @NotNull WebSQLResultsRow row) throws DBWebException;
 
     @NotNull
-    @WebAction
+    @WebAction(requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION)
     String getCellValue(
         @NotNull WebSQLContextInfo contextInfo,
         @NotNull String resultsId,
@@ -215,13 +224,13 @@ public interface DBWServiceSQL extends DBWService {
     @WebAction
     WebSQLExecuteInfo asyncGetQueryResults(@NotNull WebSession webSession, @NotNull String taskId) throws DBWebException;
 
-    @WebAction
+    @WebAction(requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION)
     WebAsyncTaskInfo asyncSqlExplainExecutionPlan(
         @NotNull WebSQLContextInfo contextInfo,
         @NotNull String sql,
         @NotNull Map<String, Object> options) throws DBException;
 
-    @WebAction
+    @WebAction(requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION)
     WebSQLExecutionPlan asyncSqlExplainExecutionPlanResult(@NotNull WebSession webSession, @NotNull String taskId) throws DBWebException;
 
     @WebAction
@@ -238,7 +247,7 @@ public interface DBWServiceSQL extends DBWService {
                                 @Nullable List<String> functions,
                                 @Nullable Boolean showDuplicatesOnly) throws DBWebException;
 
-    @WebAction
+    @WebAction(requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION)
     WebAsyncTaskInfo getGroupingSqlResultSet(
         @NotNull WebSession webSession,
         @NotNull WebSQLContextInfo contextInfo,
@@ -252,32 +261,32 @@ public interface DBWServiceSQL extends DBWService {
         boolean isInteractive
     ) throws DBException;
 
-    @WebAction
+    @WebAction(requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION)
     WebAsyncTaskInfo getRowDataCount(@NotNull WebSession webSession, @NotNull WebSQLContextInfo contextInfo, @NotNull String resultsId) throws DBWebException;
 
     @Nullable
     @WebAction
     Long getRowDataCountResult(@NotNull WebSession webSession, @NotNull String taskId) throws DBWebException;
 
-    @WebAction
+    @WebAction(requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION)
     WebAsyncTaskInfo asyncSqlSetAutoCommit(
         @NotNull WebSession webSession,
         @NotNull WebSQLContextInfo contextInfo,
         boolean autoCommit
     ) throws DBWebException;
 
-    @WebAction
+    @WebAction(requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION)
     WebAsyncTaskInfo asyncSqlRollbackTransaction(
         @NotNull WebSession webSession,
         @NotNull WebSQLContextInfo contextInfo
     ) throws DBWebException;
 
-    @WebAction
+    @WebAction(requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION)
     WebAsyncTaskInfo asyncSqlCommitTransaction(
         @NotNull WebSession webSession,
         @NotNull WebSQLContextInfo sqlContext);
 
-    @WebAction
+    @WebAction(requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION)
     WebTransactionLogInfo getTransactionLogInfo(
         @NotNull WebSession webSession,
         @NotNull WebSQLContextInfo sqlContext

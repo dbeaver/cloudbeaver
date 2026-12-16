@@ -20,14 +20,14 @@
     "@cloudbeaver/core-di": "workspace:*",
     "@dbeaver/react-tests": "workspace:*",
     "@testing-library/dom": "^10",
-    "@testing-library/jest-dom": "^7",
+    "@testing-library/jest-dom": "^8",
     "@testing-library/react": "^16",
     "@testing-library/user-event": "^14",
     "mobx": "^6",
     "react": "^19",
     "react-dom": "^19",
     "tslib": "^2",
-    "vitest": "^4"
+    "vitest": "^5"
   },
   "sideEffects": [
     "./lib/module.js",
@@ -40,10 +40,11 @@
     "@cloudbeaver/tsconfig": "workspace:*",
     "@dbeaver/cli": "workspace:*",
     "@dbeaver/react-tests": "workspace:*",
-    "@types/node": "^22",
+    "@types/node": "^24",
     "@types/react": "^19",
     "rimraf": "^6",
     "typescript": "^5",
-    "vitest": "^4"
+    "vite": "^8",
+    "vitest": "^5"
   }
 }
