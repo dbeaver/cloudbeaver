@@ -22,6 +22,7 @@ import io.cloudbeaver.app.CEAppStarter;
 import io.cloudbeaver.model.WebConnectionInfoTest;
 import io.cloudbeaver.model.navigator.WebDatabaseObjectInfoTest;
 import io.cloudbeaver.model.navigator.WebNavigatorNodeInfoTest;
+import io.cloudbeaver.model.navigator.WebServiceNavigatorPermissionsTest;
 import io.cloudbeaver.model.rm.RMNIOTest;
 import io.cloudbeaver.model.rm.local.LocalResourceControllerTest;
 import io.cloudbeaver.model.rm.lock.RMLockTest;
@@ -31,12 +32,14 @@ import io.cloudbeaver.server.events.WSEventHandlerWorkspaceConfigUpdateTest;
 import io.cloudbeaver.service.ai.AIProfileCopyTest;
 import io.cloudbeaver.service.ai.WebAIConfigurationProfileTest;
 import io.cloudbeaver.service.ai.WebAIProfileUtilsTest;
+import io.cloudbeaver.service.ai.WebServiceAIModelListTest;
 import io.cloudbeaver.test.platform.admin.AdminAuthProviderConfigurationTest;
 import io.cloudbeaver.test.platform.admin.AdminCreateUserTest;
 import io.cloudbeaver.test.platform.admin.AdminImportUsersTest;
 import io.cloudbeaver.test.platform.admin.AdminLastLoginTimeTest;
 import io.cloudbeaver.test.platform.admin.AdminTeamPermissionsTest;
 import io.cloudbeaver.test.platform.admin.AdminUserTeamGrantTest;
+import io.cloudbeaver.test.platform.admin.StandaloneReadPermissionMigrationTest;
 import io.cloudbeaver.test.platform.admin.UserTeamGrantMigrationTest;
 import io.cloudbeaver.test.platform.fs.FileSystemMutationTest;
 import io.cloudbeaver.test.platform.fs.FileSystemSecurityTest;
@@ -67,6 +70,10 @@ import org.junit.platform.suite.api.Suite;
         ConnectionMetadataLocalizationTest.class,
         FileSystemMutationTest.class,
         FileSystemSecurityTest.class,
+        CBEventOriginFilterTest.class,
+        CBWebSocketTicketTest.class,
+        CBWebSocketTicketIntegrationTest.class,
+        CBEventsLongPollingServletTest.class,
         CBSecretControllerEmbeddedTest.class,
         WebSessionTest.class,
         WebSessionProjectTest.class,
@@ -75,20 +82,24 @@ import org.junit.platform.suite.api.Suite;
         WebDataSourceUtilsTest.class,
         WSEventHandlerWorkspaceConfigUpdateTest.class,
         WebNavigatorNodeInfoTest.class,
+        WebServiceNavigatorPermissionsTest.class,
         WebDatabaseObjectInfoTest.class,
         AIProfileCopyTest.class,
         WebAIConfigurationProfileTest.class,
         WebAIProfileUtilsTest.class,
+        WebServiceAIModelListTest.class,
         AdminAuthProviderConfigurationTest.class,
         AdminCreateUserTest.class,
         AdminImportUsersTest.class,
         AdminLastLoginTimeTest.class,
         AdminTeamPermissionsTest.class,
         AdminUserTeamGrantTest.class,
+        StandaloneReadPermissionMigrationTest.class,
         UserTeamGrantMigrationTest.class,
         BlankLineDelimiterTest.class,
         SQLParameterPreferencesTest.class,
         GenerateSQLResultSetTest.class,
+        DirectDataReadPermissionTest.class,
         WebSQLDataUpdateTest.class,
         WebSQLMetadataRefreshTest.class,
         WebSQLQueryDataContainerTest.class,

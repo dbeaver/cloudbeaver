@@ -73,6 +73,12 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
               origin: /(^https?:\/\/(?:(?:[^:]+\.)?localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$|^vscode-webview:\/\/|^vscode-file:\/\/vscode-app)/,
             },
             proxy: {
+              // Event HTTP requests validate the browser's Origin against the public Host.
+              '^/api/(event-ticket|events)([/?]|$)': {
+                target: envServer,
+                changeOrigin: false,
+                secure: false,
+              },
               '/api': {
                 target: envServer,
                 changeOrigin: true,
@@ -87,7 +93,6 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
                 target: envServer?.replace('http:', 'ws:'),
                 changeOrigin: true,
                 ws: true,
-                rewriteWsOrigin: true,
                 secure: false,
               },
             },
@@ -96,10 +101,6 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
             outDir: '../lib',
             minify: isProduction,
             emptyOutDir: true,
-            modulePreload: false,
-            /* We need to disable css splitting because of the issue with loading CSS for some chunks
-            (dbeaver/pro#5599), can be removed when dbeaver/pro#5204 is done */
-            cssCodeSplit: false,
             /* Imported or referenced assets that are smaller than this threshold will be inlined as base64 
             URLs to avoid extra http requests. Set to 0 to disable inlining altogether. */
             assetsInlineLimit: 0,

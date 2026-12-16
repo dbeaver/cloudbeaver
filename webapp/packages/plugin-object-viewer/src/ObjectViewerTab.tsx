@@ -8,8 +8,8 @@
 import { observer } from 'mobx-react-lite';
 import { useContext } from 'react';
 
-import { useObjectInfoTooltip } from '@cloudbeaver/core-blocks';
-import { ConnectionInfoResource, useConnectionTypeColor } from '@cloudbeaver/core-connections';
+import { useObjectInfoTooltip, useTranslate } from '@cloudbeaver/core-blocks';
+import { ConnectionInfoResource, ConnectionsSettingsService, useConnectionTypeColor } from '@cloudbeaver/core-connections';
 import { useDataContext } from '@cloudbeaver/core-data-context';
 import { useService } from '@cloudbeaver/core-di';
 import { NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
@@ -22,6 +22,8 @@ import { useNode } from '@cloudbeaver/plugin-navigation-tree';
 import type { IObjectViewerTabState } from './IObjectViewerTabState.js';
 
 export const ObjectViewerTab: TabHandlerTabComponent<IObjectViewerTabState> = observer(function ObjectViewerTab({ tab, onSelect, onClose }) {
+  const connectionsSettingsService = useService(ConnectionsSettingsService);
+  const translate = useTranslate();
   const connectionInfoResource = useService(ConnectionInfoResource);
   const navNodeManagerService = useService(NavNodeManagerService);
   const projectInfoResource = useService(ProjectInfoResource);
@@ -42,6 +44,14 @@ export const ObjectViewerTab: TabHandlerTabComponent<IObjectViewerTabState> = ob
   const tooltip = useObjectInfoTooltip(connection?.name, nodeInfo?.catalogId, nodeInfo?.schemaId, project?.name);
   const { selected } = useTab(tab.id);
   const typeColor = useConnectionTypeColor(tab.handlerState.connectionKey);
+
+  if (!connectionsSettingsService.canReadMetadata) {
+    return (
+      <Tab tabId={tab.id} onOpen={handleSelect} onClose={handleClose}>
+        <TabTitle>{translate('root_permission_denied')}</TabTitle>
+      </Tab>
+    );
+  }
 
   return (
     <Tab

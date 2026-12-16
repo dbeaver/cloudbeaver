@@ -13,6 +13,7 @@ import {
   ConnectionInfoActiveProjectKey,
   ConnectionInfoResource,
   connectionProvider,
+  ConnectionsSettingsService,
   createConnectionParam,
   executionContextProvider,
   type IConnectionInfoParams,
@@ -45,7 +46,10 @@ import { DBObjectPageService } from './ObjectPage/DBObjectPageService.js';
 import type { ObjectPage } from './ObjectPage/ObjectPage.js';
 import { objectViewerTabHandlerKey } from './objectViewerTabHandlerKey.js';
 
-const ObjectViewerPanel = importLazyComponent(() => import('./ObjectViewerPanel/ObjectViewerPanel.js').then(m => m.ObjectViewerPanel));
+const ObjectViewerPanelShield = importLazyComponent(() =>
+  import('./ObjectViewerPanel/ObjectViewerPanelShield.js').then(m => m.ObjectViewerPanelShield),
+);
+
 const ObjectViewerTab = importLazyComponent(() => import('./ObjectViewerTab.js').then(m => m.ObjectViewerTab));
 
 @injectable(() => [
@@ -58,6 +62,7 @@ const ObjectViewerTab = importLazyComponent(() => import('./ObjectViewerTab.js')
   NavTreeResource,
   ConnectionExecutionContextResource,
   NavNodeInfoResource,
+  ConnectionsSettingsService,
 ])
 export class ObjectViewerTabService {
   readonly tabHandler: TabHandler<IObjectViewerTabState>;
@@ -72,11 +77,12 @@ export class ObjectViewerTabService {
     private readonly navTreeResource: NavTreeResource,
     private readonly connectionExecutionContextResource: ConnectionExecutionContextResource,
     private readonly navNodeInfoResource: NavNodeInfoResource,
+    private readonly connectionsSettingsService: ConnectionsSettingsService,
   ) {
     this.tabHandler = this.navigationTabsService.registerTabHandler<IObjectViewerTabState>({
       key: objectViewerTabHandlerKey,
       getTabComponent: () => ObjectViewerTab,
-      getPanelComponent: () => ObjectViewerPanel,
+      getPanelComponent: () => ObjectViewerPanelShield,
       onRestore: this.restoreObjectTab.bind(this),
       onSelect: this.selectObjectTab.bind(this),
       onClose: this.closeObjectTab.bind(this),
@@ -146,7 +152,7 @@ export class ObjectViewerTabService {
 
     const isSupported = (): boolean => {
       const node = this.navNodeInfoResource.get(data.nodeId);
-      return NodeManagerUtils.isDatabaseObject(data.nodeId) && !isConnectionFolder(node);
+      return this.connectionsSettingsService.canReadMetadata && NodeManagerUtils.isDatabaseObject(data.nodeId) && !isConnectionFolder(node);
     };
 
     if (isSupported()) {

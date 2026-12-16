@@ -125,4 +125,3 @@ public class CBSchemaVersionManager implements SQLSchemaVersionManager {
         return schemaId;
     }
 }
-
