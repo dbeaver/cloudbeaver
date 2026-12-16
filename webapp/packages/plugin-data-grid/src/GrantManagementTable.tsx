@@ -195,6 +195,17 @@ export const GrantManagementTable = observer(function GrantManagementTable<T>({
     return translate(allColumns[colIdx]?.label) ?? '';
   }
 
+  function getHeaderWidth(colIdx: number) {
+    switch (allColumns[colIdx]?.key) {
+      case SELECT_COLUMN.key:
+        return ADMINISTRATION_TABLE_DEFAULT_SELECTION_COLUMN_WIDTH;
+      case STATUS_COLUMN_KEY:
+        return 'max-content';
+      default:
+        return 'auto';
+    }
+  }
+
   function getHeaderElement(colIdx: number) {
     if (colIdx === 0) {
       return <TableRowSelect isRoot />;
@@ -271,7 +282,7 @@ export const GrantManagementTable = observer(function GrantManagementTable<T>({
             getHeaderResizable={colIdx => colIdx > 1}
             getHeaderHeight={() => ADMINISTRATION_TABLE_DEFAULT_HEADER_HEIGHT}
             getRowHeight={() => ADMINISTRATION_TABLE_DEFAULT_ROW_HEIGHT}
-            getHeaderWidth={colIdx => (colIdx === 0 ? ADMINISTRATION_TABLE_DEFAULT_SELECTION_COLUMN_WIDTH : 'auto')}
+            getHeaderWidth={getHeaderWidth}
             getHeaderPinned={colIdx => colIdx <= 1}
             headerElement={headerElement}
             headerText={headerText}

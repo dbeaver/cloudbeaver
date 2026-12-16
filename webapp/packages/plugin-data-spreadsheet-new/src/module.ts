@@ -7,7 +7,6 @@
  */
 
 import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
-import { LocaleService } from './LocaleService.js';
 import { SpreadsheetBootstrap } from './SpreadsheetBootstrap.js';
 import { DataGridSettingsService } from './DataGridSettingsService.js';
 import { DataGridContextMenuSaveContentService } from './DataGrid/DataGridContextMenu/DataGridContextMenuSaveContentService.js';
@@ -23,7 +22,6 @@ export default ModuleRegistry.add({
     serviceCollection
       .addSingleton(Dependency, proxy(DataGridSettingsService))
       .addSingleton(Bootstrap, SpreadsheetBootstrap)
-      .addSingleton(Bootstrap, LocaleService)
       .addSingleton(DataGridContextMenuCellEditingService)
       .addSingleton(DataGridSettingsService)
       .addSingleton(DataGridContextMenuSaveContentService)

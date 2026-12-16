@@ -98,7 +98,7 @@ public class WebSQLExecutionPlanNode {
     @NotNull
     public WebPropertyInfo[] getProperties() {
         PropertyCollector propertyCollector = new PropertyCollector(node, false);
-        propertyCollector.collectProperties();
+        propertyCollector.collectProperties(webSession.getLocale());
         return Arrays.stream(propertyCollector.getProperties())
             .filter(p -> !(p instanceof ObjectPropertyDescriptor && p.isHidden()))
             .map(p -> new WebPropertyInfo(webSession, p, propertyCollector)).toArray(WebPropertyInfo[]::new);

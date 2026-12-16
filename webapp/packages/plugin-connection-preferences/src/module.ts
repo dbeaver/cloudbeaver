@@ -9,7 +9,6 @@
 import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
 
 import { ConnectionPreferencesBootstrap } from './ConnectionPreferencesBootstrap.js';
-import { LocaleService } from './LocaleService.js';
 import { ConnectionPreferencesPanelService } from './ConnectionPreferencesPanelService.js';
 import { ConnectionPreferencesFormService } from './ConnectionPreferencesForm/ConnectionPreferencesFormService.js';
 import { ConnectionPreferencesInfoTabService } from './ConnectionPreferencesForm/ConnectionPreferencesFormInfo/ConnectionPreferencesInfoTabService.js';
@@ -20,7 +19,6 @@ export default ModuleRegistry.add({
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(Bootstrap, LocaleService)
       .addSingleton(Bootstrap, proxy(ConnectionPreferencesBootstrap))
       .addSingleton(Bootstrap, proxy(ConnectionPreferencesInfoTabService))
       .addSingleton(ConnectionPreferencesInfoTabService)

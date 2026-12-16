@@ -60,11 +60,23 @@
                     <testRuntime>default</testRuntime>
                     <providerHint>junit6</providerHint>
                     <testClass>io.cloudbeaver.test.platform.CEServerTestSuite</testClass>
+                    <bundleStartLevel>
+                        <bundle>
+                            <id>org.jkiss.dbeaver.model</id>
+                            <level>1</level>
+                            <autoStart>true</autoStart>
+                        </bundle>
+                        <bundle>
+                            <id>org.apache.felix.scr</id>
+                            <level>2</level>
+                            <autoStart>true</autoStart>
+                        </bundle>
+                    </bundleStartLevel>
                     <appArgLine>-web-config workspace/conf/cloudbeaver.conf</appArgLine>
                     <environmentVariables>
                         <CLOUDBEAVER_WORKSPACE_LOCATION>target/workspace</CLOUDBEAVER_WORKSPACE_LOCATION>
                     </environmentVariables>
-                    <argLine>-Dlogback.configurationFile=workspace/conf/logback.xml ${debugArgs}</argLine>
+                    <argLine>-Dlogback.configurationFile=workspace/conf/logback.xml -Declipse.registry.MultiLanguage=true ${debugArgs}</argLine>
                 </configuration>
             </plugin>
         </plugins>

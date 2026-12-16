@@ -17,7 +17,7 @@
   "scripts": {
     "build": "tsc -b",
     "clean": "rimraf --glob lib",
-    "lint": "eslint ./src/ --ext .ts,.tsx",
+    "lint": "oxlint ./src/",
     "validate-dependencies": "core-cli-validate-dependencies"
   },
   "dependencies": {
@@ -28,7 +28,6 @@
     "@cloudbeaver/core-dialogs": "workspace:*",
     "@cloudbeaver/core-events": "workspace:*",
     "@cloudbeaver/core-executor": "workspace:*",
-    "@cloudbeaver/core-localization": "workspace:*",
     "@cloudbeaver/core-resource": "workspace:*",
     "@cloudbeaver/core-sdk": "workspace:*",
     "@cloudbeaver/core-ui": "workspace:*",

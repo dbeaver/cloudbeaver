@@ -7,7 +7,6 @@
  */
 
 import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
-import { LocaleService } from './LocaleService.js';
 import { AIChatTabService } from './AIChatTabService.js';
 import { AIChatSettingsService } from './AIChatSettingsService.js';
 import { AIChatService } from './AIChat/AIChatService.js';
@@ -33,7 +32,6 @@ export default ModuleRegistry.add({
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(Bootstrap, LocaleService)
       .addSingleton(Bootstrap, AIChatServiceBootstrap)
       .addSingleton(Bootstrap, proxy(AIChatContextService))
       .addSingleton(Dependency, proxy(AIChatSettingsService))

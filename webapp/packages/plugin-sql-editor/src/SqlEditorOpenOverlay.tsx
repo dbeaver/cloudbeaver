@@ -16,6 +16,7 @@ import {
   OverlayHeaderIcon,
   OverlayHeaderTitle,
   OverlayMessage,
+  Translate,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
 
@@ -37,7 +38,9 @@ export const SqlEditorOpenOverlay = observer<Props>(function SqlEditorOpenOverla
     <Overlay active={!dataSource?.isOpened()}>
       <OverlayHeader>
         <OverlayHeaderIcon icon={dataSource?.icon} />
-        <OverlayHeaderTitle>{translate('plugin_sql_editor_action_overlay_title')}</OverlayHeaderTitle>
+        <OverlayHeaderTitle>
+          <Translate token="plugin_sql_editor_action_overlay_title" />
+        </OverlayHeaderTitle>
       </OverlayHeader>
       <OverlayMessage>{translate('plugin_sql_editor_action_overlay_description')}</OverlayMessage>
       <OverlayActions>

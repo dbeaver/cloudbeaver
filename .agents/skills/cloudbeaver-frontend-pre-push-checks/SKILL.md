@@ -19,16 +19,16 @@ For working-tree preflight, also include staged, unstaged and untracked non-igno
 
 ## 2. Prepare
 
-Follow repository instructions and use its configured Node/Yarn versions. Run from the owning `webapp/` with installed dependencies and the applicable ESLint/Prettier configurations and ignores. For cross-repository frontend changes, check each owning repository using the intended dependency revisions.
+Follow repository instructions and use its configured Node/pnpm versions. Run from the owning `webapp/` with installed dependencies and its lint and formatter configurations and ignores. For cross-repository frontend changes, check each owning repository using the intended dependency revisions.
 
 ## 3. Run both checks
 
 Pass paths relative to `webapp/`, respecting each tool's configured scope and ignores:
 
-- **ESLint:** `yarn lint -- <files>`. Keep warnings non-blocking.
-- **Prettier:** `yarn prettier --check --ignore-unknown -- <files>`. Include supported non-code files; report ignored/unsupported files as skipped.
+- **Lint:** `pnpm lint -- <files>`. Keep warnings non-blocking.
+- **Format:** `pnpm format:check -- <files>`. Include supported non-code files; report ignored/unsupported files as skipped.
 
-ESLint does not run Prettier. Configuration changes may require broader checks under repository rules. Check first; apply `--fix` / `--write` only to intended files, review the diff and rerun affected checks. Preserve unrelated changes and resolve failures without suppressing rules or excluding failing files.
+Linting does not run the formatter. Configuration changes may require broader checks under repository rules. Check first; apply `--fix` / `--write` only to intended files, review the diff and rerun affected checks. Preserve unrelated changes and resolve failures without suppressing rules or excluding failing files.
 
 ## 4. Report the checked snapshot
 

@@ -1,0 +1,9 @@
+{
+  "plugin_settings_panel_empty": "Brak dostępnych ustawień",
+  "plugin_settings_panel_search": "Szukaj ustawień...",
+  "plugin_settings_panel_no_settings": "Nie znaleziono ustawień",
+  "plugin_settings_panel_group_empty": "Brak dostępnych ustawień",
+  "plugin_settings_panel_setting_reset": "Resetuj",
+  "plugin_settings_panel_setting_reset_tooltip": "Przywróć domyślne",
+  "plugin_settings_panel_setting_set_in_scope": "Ustawienie zostało skonfigurowane w bieżącym zakresie."
+}

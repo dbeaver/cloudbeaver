@@ -1,0 +1,6 @@
+{
+  "plugin_sql_editor_new_merge_conflict_keep_current_label": "Залишити поточні",
+  "plugin_sql_editor_new_merge_conflict_keep_current_tooltip": "Залишити поточні зміни",
+  "plugin_sql_editor_new_merge_conflict_accept_incoming_label": "Прийняти вхідні",
+  "plugin_sql_editor_new_merge_conflict_accept_incoming_tooltip": "Прийняти вхідні зміни"
+}

@@ -53,9 +53,10 @@ mkdir .\cloudbeaver\web
 
 cd ..\webapp
 
-call yarn
+call pnpm install --frozen-lockfile
+if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
 cd .\packages\product-default
-call yarn run bundle
+call pnpm run bundle
 
 if %ERRORLEVEL% neq 0 (
     echo 'Application build failed'
@@ -63,7 +64,7 @@ if %ERRORLEVEL% neq 0 (
 )
 
 cd ..\..\
-call yarn test
+call pnpm test
 
 if %ERRORLEVEL% neq 0 (
     echo 'Frontend tests failed'

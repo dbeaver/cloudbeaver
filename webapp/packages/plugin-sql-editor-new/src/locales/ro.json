@@ -1,0 +1,6 @@
+{
+  "plugin_sql_editor_new_merge_conflict_keep_current_label": "Păstrează versiunea curentă",
+  "plugin_sql_editor_new_merge_conflict_keep_current_tooltip": "Păstrează modificările curente",
+  "plugin_sql_editor_new_merge_conflict_accept_incoming_label": "Acceptă versiunea primită",
+  "plugin_sql_editor_new_merge_conflict_accept_incoming_tooltip": "Acceptă modificările primite"
+}

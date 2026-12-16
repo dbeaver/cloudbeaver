@@ -18,7 +18,7 @@ export function throttle<T extends (...args: any[]) => any>(f: T, delay: number,
     if (throttle) {
       if (tail) {
         functionArgs = args;
-        // eslint-disable-next-line @typescript-eslint/no-this-alias
+        // oxlint-disable-next-line typescript/no-this-alias
         thisObject = this;
         pending = true;
       }
@@ -61,7 +61,7 @@ export function throttleAsync<TResult, TArguments extends any[], T extends (...a
   return async function exec(this: any, ...args: TArguments): Promise<TResult> {
     if (throttle) {
       functionArgs = args;
-      // eslint-disable-next-line @typescript-eslint/no-this-alias
+      // oxlint-disable-next-line typescript/no-this-alias
       thisObject = this;
 
       if (_reject) {

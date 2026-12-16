@@ -11,6 +11,8 @@ import {
   type CachedResourceIncludeArgs,
   CachedTreeChildrenKey,
   CachedTreeResource,
+  type ICachedTreeData,
+  type ICachedResourceMetadata,
   isResourceAlias,
   type ResourceKey,
   resourceKeyList,
@@ -200,7 +202,10 @@ export class ResourceManagerResource extends CachedTreeResource<RmResourceInfo, 
     });
   }
 
-  protected async loader(key: ResourceKey<string>, includes: CachedResourceIncludeArgs<RmResourceInfo, ResourceInfoIncludes>) {
+  protected async loader(
+    key: ResourceKey<string>,
+    includes: CachedResourceIncludeArgs<RmResourceInfo, ResourceInfoIncludes>,
+  ): Promise<ICachedTreeData<RmResourceInfo, ICachedResourceMetadata>> {
     const resourcesList = new Map<string, RmResourceInfo>();
 
     await ResourceKeyUtils.forEachAsync(key, async key => {

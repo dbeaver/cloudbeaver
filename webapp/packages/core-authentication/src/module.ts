@@ -25,7 +25,6 @@ import { TeamsManagerService } from './TeamsManagerService.js';
 import { TeamRolesResource } from './TeamRolesResource.js';
 import { TeamInfoMetaParametersResource } from './TeamInfoMetaParametersResource.js';
 import { TeamMetaParametersResource } from './TeamMetaParametersResource.js';
-import { LocaleService } from './LocaleService.js';
 import { PasswordPolicyService } from './PasswordPolicyService.js';
 import { AuthRolesResource } from './AuthRolesResource.js';
 import { AuthSettingsService } from './AuthSettingsService.js';
@@ -41,7 +40,6 @@ export default ModuleRegistry.add({
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(Bootstrap, LocaleService)
       .addSingleton(Bootstrap, UserConfigurationBootstrap)
       .addSingleton(Dependency, proxy(AppAuthService))
       .addSingleton(Dependency, proxy(UsersResource))

@@ -75,7 +75,7 @@ public class WebDatabaseAuthModel {
     @Property
     public WebPropertyInfo[] getProperties() throws DBWebException {
 
-        DBPPropertySource credentialsSource = model.createCredentialsSource(null, null);
+        DBPPropertySource credentialsSource = model.createCredentialsSource(null, null, webSession.getLocale());
         Predicate<DBPPropertyDescriptor> predicate = CommonUtils.isEmpty(getRequiredAuth())
             ? p -> true
             : p -> WebCommonUtils.isAuthPropertyApplicable(p, webSession.getContextCredentialsProviders());

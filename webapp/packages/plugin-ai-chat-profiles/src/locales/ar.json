@@ -1,0 +1,6 @@
+{
+  "plugin_ai_chat_profile_group": "الإعداد النشط",
+  "plugin_ai_chat_profile_change_fail": "تعذر تغيير ملف تعريف الذكاء الاصطناعي",
+  "plugin_ai_chat_profile_edit_credentials": "تحرير بيانات اعتماد {name}",
+  "plugin_ai_chat_profile_credentials_edit_fail": "تعذر تحرير بيانات اعتماد ملف تعريف الذكاء الاصطناعي"
+}

@@ -1,0 +1,7 @@
+{
+  "plugin_user_profile_settings_tab_label": "Preferências",
+  "plugin_user_profile_settings_action_description": "Preferências do usuário",
+  "plugin_user_profile_settings_save_success": "Preferências salvas com sucesso",
+  "plugin_user_profile_settings_save_fail": "Não foi possível salvar as preferências",
+  "plugin_user_profile_settings_restore_defaults": "Restaurar padrões"
+}
