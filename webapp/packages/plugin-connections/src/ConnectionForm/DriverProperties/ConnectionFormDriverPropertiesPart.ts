@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { FormPart, type IFormState } from '@cloudbeaver/core-ui';
-import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
+import { executorHandlerFilter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { ConnectionInfoPropertiesResource, ConnectionInfoResource } from '@cloudbeaver/core-connections';
 import type { IConnectionFormState } from '../IConnectionFormState.js';
 import { runInAction, toJS } from 'mobx';
@@ -31,6 +31,7 @@ export class ConnectionFormDriverPropertiesPart extends FormPart<ConnectionPrope
     super(formState, getDefaultState());
 
     this.optionsPart.onDriverIdChange.addHandler(this.onDriverIdChangeHandler.bind(this));
+    formState.prepareTask.addHandler(executorHandlerFilter(() => this.isLoaded(), this.prepareProperties.bind(this)));
   }
 
   private async onDriverIdChangeHandler(driverId: string | undefined) {
@@ -75,8 +76,11 @@ export class ConnectionFormDriverPropertiesPart extends FormPart<ConnectionPrope
     contexts: IExecutionContextProvider<IFormState<IConnectionFormState>>,
   ): Promise<void> {}
 
-  protected override async prepare(): Promise<void> {
-    this.optionsPart.state.properties = await this.getPropertiesConfig();
+  private async prepareProperties(): Promise<void> {
+    const properties = await this.getPropertiesConfig();
+    runInAction(() => {
+      this.optionsPart.state.properties = properties;
+    });
   }
 
   protected override format(): void {
@@ -92,7 +96,7 @@ export class ConnectionFormDriverPropertiesPart extends FormPart<ConnectionPrope
   private async getPropertiesConfig() {
     const config = toJS(this.state);
 
-    if (!this.optionsPart.state.driverId) {
+    if (!this.optionsPart.state.driverId || Object.keys(config).length === 0) {
       return config;
     }
 
