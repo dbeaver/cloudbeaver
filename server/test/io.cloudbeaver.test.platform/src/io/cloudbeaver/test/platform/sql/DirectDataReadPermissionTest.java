@@ -88,6 +88,7 @@ public class DirectDataReadPermissionTest extends CloudbeaverDBTest {
             controller.setSubjectPermissions(team, restricted, "test");
             webSession.refreshUserPermissions();
             Assertions.assertFalse(webSession.hasPermission(DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION));
+            Assertions.assertTrue(webSession.hasPermission(DBWConstants.PERMISSION_READ_CONNECTION_METADATA));
 
             DBException denied = Assertions.assertThrows(DBException.class, () ->
                 clientWrapper.asyncSqlExecute(globalProject, context, databaseContainer.getId(), "SELECT 1"));
@@ -107,10 +108,29 @@ public class DirectDataReadPermissionTest extends CloudbeaverDBTest {
                 var response = http.send(request, HttpResponse.BodyHandlers.discarding());
                 Assertions.assertEquals(403, response.statusCode());
             }
+
+            var metadataRestricted = new ArrayList<>(original);
+            metadataRestricted.remove(DBWConstants.PERMISSION_READ_CONNECTION_METADATA);
+            controller.setSubjectPermissions(team, metadataRestricted, "test");
+            webSession.refreshUserPermissions();
+            Assertions.assertTrue(webSession.hasPermission(DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION));
+            Assertions.assertFalse(webSession.hasPermission(DBWConstants.PERMISSION_READ_CONNECTION_METADATA));
+            assertDdlReadsDenied();
         } finally {
             controller.setSubjectPermissions(team, original, "test");
             controller.deleteAllObjectPermissions(databaseContainer.getId(), SMObjectType.datasource);
             webSession.refreshUserPermissions();
+        }
+    }
+
+    private void assertDdlReadsDenied() {
+        Map<String, Object> variables = Map.of("nodeId", "node://missing");
+        for (String query : List.of(
+            "query ddl($nodeId: ID!) { result: metadataGetNodeDDL(nodeId: $nodeId) }",
+            "query extendedDdl($nodeId: ID!) { result: metadataGetNodeExtendedDDL(nodeId: $nodeId) }"
+        )) {
+            DBException denied = Assertions.assertThrows(DBException.class, () -> client.sendQuery(query, variables), query);
+            Assertions.assertEquals("Access denied", denied.getMessage(), query);
         }
     }
 

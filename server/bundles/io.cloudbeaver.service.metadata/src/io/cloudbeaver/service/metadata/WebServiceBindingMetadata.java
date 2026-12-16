@@ -1,6 +1,6 @@
 /*
  * DBeaver - Universal Database Manager
- * Copyright (C) 2010-2024 DBeaver Corp and others
+ * Copyright (C) 2010-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,13 +16,10 @@
  */
 package io.cloudbeaver.service.metadata;
 
-import graphql.schema.DataFetchingEnvironment;
-import io.cloudbeaver.model.session.WebSession;
 import io.cloudbeaver.service.DBWBindingContext;
 import io.cloudbeaver.service.WebServiceBindingBase;
 import io.cloudbeaver.service.metadata.impl.WebServiceMetadata;
-import org.jkiss.dbeaver.DBException;
-import org.jkiss.dbeaver.model.navigator.DBNNode;
+import org.jkiss.code.NotNull;
 
 /**
  * Web service implementation
@@ -36,24 +33,15 @@ public class WebServiceBindingMetadata extends WebServiceBindingBase<DBWServiceM
     }
 
     @Override
-    public void bindWiring(DBWBindingContext model) {
+    public void bindWiring(@NotNull DBWBindingContext model) {
         model.getQueryType()
             .dataFetcher("metadataGetNodeDDL", env -> getService(env).getNodeDDL(
                 getWebSession(env),
-                getNodeFromPath(env),
+                getArgumentVal(env, "nodeId"),
                 getArgument(env, "options"))
             ).dataFetcher("metadataGetNodeExtendedDDL", env -> getService(env).getNodeExtendedDDL(
                 getWebSession(env),
-                getNodeFromPath(env)
+                getArgumentVal(env, "nodeId")
             ));
-    }
-
-    private DBNNode getNodeFromPath(DataFetchingEnvironment env) throws DBException {
-        WebSession webSession = getWebSession(env);
-        String nodePath = getArgument(env, "nodeId");
-        if (nodePath == null) {
-            throw new DBException("Node path is null");
-        }
-        return webSession.getNavigatorModelOrThrow().getNodeByPath(webSession.getProgressMonitor(), nodePath);
     }
 }

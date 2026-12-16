@@ -11,17 +11,16 @@ import { use } from 'react';
 import { expect, test, vi } from 'vitest';
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
+import * as coreDi from '@cloudbeaver/core-di';
 
 import { TabPanelList } from './TabPanelList.js';
 import { TabsContainer } from './TabsContainer/TabsContainer.js';
 import { TabsState } from './TabsState.js';
 
-vi.mock('@cloudbeaver/core-di', async importOriginal => ({
-  ...(await importOriginal<typeof import('@cloudbeaver/core-di')>()),
-  useService: () => ({ mapStyles: (styles: unknown) => styles }),
-}));
+test('shows the list fallback until the selected tab skeleton is available', async ({ onTestFinished }) => {
+  const useService = vi.spyOn(coreDi, 'useService').mockReturnValue({ mapStyles: (styles: unknown) => styles });
+  onTestFinished(() => useService.mockRestore());
 
-test('shows the list fallback until the selected tab skeleton is available', async () => {
   const skeleton = Promise.withResolvers<React.FC>();
   const data = Promise.withResolvers<string>();
   const LoadingPanel = importLazyComponent(() => skeleton.promise);
