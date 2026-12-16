@@ -23,7 +23,7 @@ overrides:
   esbuild: 0.28.1
   form-data: '>=4.0.6'
   undici: '>=8.10.2'
-  tar: '>=7.5.21'
+  ws: '>=8.23.2 <9'
   js-yaml: '>=5.4.2'
   brace-expansion: '>=5.0.12'
   axios: '>=1.20.0'
@@ -251,7 +251,7 @@ importers:
         specifier: '>=5.1.2 <6'
         version: 5.1.2(@types/node@24.19.4)(happy-dom@21.0.4)(msw@3.0.10(@types/node@24.19.4)(graphql@16.15.0)(supports-color@11.0.0)(typescript@5.9.3)(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@11.0.0))(sass@1.109.0)(stylus@0.62.0(supports-color@11.0.0))(terser@5.51.4)(yaml@2.9.1)))(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@11.0.0))(sass@1.109.0)(stylus@0.62.0(supports-color@11.0.0))(terser@5.51.4)(yaml@2.9.1))
       ws:
-        specifier: ^8
+        specifier: '>=8.23.2 <9'
         version: 8.23.2
 
   common-react/@dbeaver/react-translate:
@@ -14350,7 +14350,7 @@ packages:
       '@fastify/websocket': ^10 || ^11
       crossws: ~0.3 || ~0.4
       graphql: ^15.10.1 || ^16 || ^17
-      ws: ^8
+      ws: '>=8.23.2 <9'
     peerDependenciesMeta:
       '@fastify/websocket':
         optional: true
@@ -14772,7 +14772,7 @@ packages:
   isomorphic-ws@5.0.0:
     resolution: {integrity: sha512-muId7Zzn9ywDsyXgTIafTry2sV3nySZeUDe6YedVd1Hvuuep5AsIlqK+XefWpYTyJG5e503F2xIuT2lcU6rCSw==}
     peerDependencies:
-      ws: '*'
+      ws: '>=8.23.2 <9'
 
   jake@10.9.4:
     resolution: {integrity: sha512-wpHYzhxiVQL+IV05BLE2Xn34zW1S223hvjtqk0+gsPrwd/8JNLXJgZZM/iPFsYc1xyphF+6M6EvdE5E9MBGkDA==}
