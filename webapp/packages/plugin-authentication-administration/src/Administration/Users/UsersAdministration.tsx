@@ -6,6 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
+import { Fragment } from 'react';
 
 import {
   AdministrationSkeleton,
@@ -13,7 +14,7 @@ import {
   AdministrationPageNavigation,
   type AdministrationItemContentComponent,
 } from '@cloudbeaver/core-administration';
-import { AdministrationTablePageSkeleton } from '@cloudbeaver/core-administration/loading';
+import { AdministrationTableActionsSkeleton, AdministrationTablePageSkeleton } from '@cloudbeaver/core-administration/loading';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
 import { useService } from '@cloudbeaver/core-di';
 import { type ITabData, TabPanel, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
@@ -31,6 +32,15 @@ export const UsersAdministration: AdministrationItemContentComponent = observer(
 
   const headerLoading = <AdministrationSkeleton className="tw:row-start-1 tw:mb-6 tw:h-[34px] tw:w-44 tw:max-w-full" />;
 
+  const actionsLoadingSlot = (
+    <>
+      {usersAdministrationService.actions.getDisplayed({}).map(({ id, getLoadingSlot }) => (
+        <Fragment key={id}>{getLoadingSlot?.()}</Fragment>
+      ))}
+      <AdministrationTableActionsSkeleton createActionToken="authentication_administration_create_user" />
+    </>
+  );
+
   function openSub({ tabId }: ITabData) {
     if (subName === tabId) {
       return;
@@ -45,8 +55,19 @@ export const UsersAdministration: AdministrationItemContentComponent = observer(
         <AdministrationPageNavigation>
           <UsersAdministrationTabs />
         </AdministrationPageNavigation>
-        <TabPanel tabId={EUsersAdministrationSub.Users} loadingSlot={headerLoading} contents>
-          <UsersPage param={param} />
+        <TabPanel
+          tabId={EUsersAdministrationSub.Users}
+          loadingSlot={
+            <AdministrationTablePageSkeleton
+              titleToken="authentication_administration_item_users"
+              docLink={WEBSITE_LINKS.USERS_DOCUMENTATION_PAGE}
+              actionsSlot={actionsLoadingSlot}
+              filterActionsSlot={<AdministrationSkeleton className="tw:size-8" />}
+            />
+          }
+          contents
+        >
+          <UsersPage param={param} actionsLoadingSlot={actionsLoadingSlot} />
         </TabPanel>
         <TabPanel
           tabId={EUsersAdministrationSub.Teams}

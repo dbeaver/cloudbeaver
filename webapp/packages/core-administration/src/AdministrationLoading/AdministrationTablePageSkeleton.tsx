@@ -17,16 +17,20 @@ interface Props extends PropsWithChildren {
   titleToken: string;
   docLink?: string;
   createActionToken?: string;
+  actionsSlot?: ReactNode;
   filterActionsSlot?: ReactNode;
 }
 
-export function AdministrationTablePageSkeleton({ titleToken, docLink, createActionToken, filterActionsSlot, children }: Props): React.JSX.Element {
+export function AdministrationTablePageSkeleton({
+  titleToken,
+  docLink,
+  createActionToken,
+  actionsSlot = createActionToken && <AdministrationTableActionsSkeleton createActionToken={createActionToken} deleteAction />,
+  filterActionsSlot,
+  children,
+}: Props): React.JSX.Element {
   return (
-    <AdministrationPageSkeleton
-      titleToken={titleToken}
-      docLink={docLink}
-      actionsSlot={createActionToken ? <AdministrationTableActionsSkeleton createActionToken={createActionToken} deleteAction /> : false}
-    >
+    <AdministrationPageSkeleton titleToken={titleToken} docLink={docLink} actionsSlot={actionsSlot}>
       {children}
       <div aria-hidden="true" className="tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-3">
         <Skeleton className="tw:h-8 tw:w-full tw:max-w-sm" />

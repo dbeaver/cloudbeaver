@@ -97,6 +97,8 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
 
   useAutoLoad(Administration, loaders);
 
+  const navigationLoading = loaders.some(loader => !loader.lazy && loader.isLoadable?.() !== false && !loader.isLoaded() && !loader.isError());
+
   useLayoutEffect(() => {
     contentRef.current?.scrollTo({ top: 0, left: 0 });
   }, [activeScreen?.item]);
@@ -111,7 +113,7 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
     <CaptureView view={administrationViewService} className={s(styles, { captureView: true })}>
       <AdministrationCaptureViewContext />
       <TabsState currentTabId={activeScreen?.item} localState={administrationScreenService.itemState} orientation="vertical">
-        <Loader suspense fallback={<AdministrationNavigationSkeleton />}>
+        <Loader loading={navigationLoading} fallback={<AdministrationNavigationSkeleton />}>
           <SContext registry={tabsRegistry}>
             <TabList aria-label="Administration items" data-dialog-persistent-element vertical>
               {visibleItems.map(item => (

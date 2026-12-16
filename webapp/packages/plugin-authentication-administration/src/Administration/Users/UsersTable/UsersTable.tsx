@@ -28,13 +28,13 @@ import { DataGrid, useCellCopy, useCreateGridReactiveValue } from '@cloudbeaver/
 import { UsersTableOptionsPanelService } from './UsersTableOptionsPanelService.js';
 import { UsersAdministrationService } from '../UsersAdministrationService.js';
 import { Command } from '@dbeaver/ui-kit';
-import type { useUsersTable } from './useUsersTable.js';
 import { UserTeamsCell } from './UserTeamsCell.js';
 
 interface Props {
-  table: ReturnType<typeof useUsersTable>;
+  users: AdminUserInfoFragment[];
   isManageable: boolean;
   displayAuthRole: boolean;
+  onLoadMore?: () => void;
 }
 
 const ID_COLUMN = { key: 'id', label: 'authentication_user_name', width: ADMINISTRATION_TABLE_DEFAULT_NAME_COLUMN_WIDTH };
@@ -46,8 +46,7 @@ const LAST_LOGIN_COLUMN = { key: 'lastLogin', label: 'plugin_authentication_admi
 
 const COLUMNS: IAdministrationTableColumn[] = [ID_COLUMN, TEAM_COLUMN, AUTH_COLUMN, LAST_LOGIN_COLUMN, ENABLED_COLUMN];
 
-export const UsersTable = observer<Props>(function UsersTable({ table, isManageable, displayAuthRole }) {
-  const { users, loadMore } = table;
+export const UsersTable = observer<Props>(function UsersTable({ users, isManageable, displayAuthRole, onLoadMore }) {
   const translate = useTranslate();
   const styles = useS(AdministrationTableStyles);
   const cellCopy = useCellCopy();
@@ -200,7 +199,7 @@ export const UsersTable = observer<Props>(function UsersTable({ table, isManagea
         headerElement={headerElement}
         cell={cell}
         className={s(styles, { table: true })}
-        onScrollToBottom={loadMore}
+        onScrollToBottom={onLoadMore}
         onCellKeyDown={cellCopy.handleKeyDown}
       />
     </AdministrationTable>

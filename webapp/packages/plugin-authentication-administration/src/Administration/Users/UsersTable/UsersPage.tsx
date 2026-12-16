@@ -7,17 +7,10 @@
  */
 
 import { observer } from 'mobx-react-lite';
-import { Fragment } from 'react';
 
 import { AuthRolesResource } from '@cloudbeaver/core-authentication';
-import {
-  AdministrationPageHeader,
-  AdministrationPageContent,
-  AdministrationPageTitle,
-  AdministrationTableSkeleton,
-} from '@cloudbeaver/core-administration';
-import { AdministrationTableActionsSkeleton } from '@cloudbeaver/core-administration/loading';
-import { Group, Loader, Placeholder, s, Translate, useAutoLoad, useResource, useS } from '@cloudbeaver/core-blocks';
+import { AdministrationPageHeader, AdministrationPageContent, AdministrationPageTitle } from '@cloudbeaver/core-administration';
+import { Group, Placeholder, s, Translate, useAutoLoad, useResource, useS } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
 import { Spinner } from '@dbeaver/ui-kit';
@@ -34,9 +27,10 @@ import style from '../shared/UsersAdministration.module.css';
 
 interface Props {
   param?: string | null;
+  actionsLoadingSlot: React.ReactNode;
 }
 
-export const UsersPage = observer<Props>(function UsersPage({ param }) {
+export const UsersPage = observer<Props>(function UsersPage({ param, actionsLoadingSlot }) {
   const createUserService = useService(CreateUserService);
   const authRolesResource = useResource(UsersPage, AuthRolesResource, undefined);
   const administrationUsersManagementService = useService(AdministrationUsersManagementService);
@@ -51,18 +45,9 @@ export const UsersPage = observer<Props>(function UsersPage({ param }) {
   const loading = table.loadableState.isLoading();
   const isManageable = !administrationUsersManagementService.externalUserProviderEnabled;
 
-  const actionsLoading = (
-    <>
-      {usersAdministrationService.actions.getDisplayed({}).map(({ id, getLoadingSlot }) => (
-        <Fragment key={id}>{getLoadingSlot?.()}</Fragment>
-      ))}
-      <AdministrationTableActionsSkeleton createActionToken="authentication_administration_create_user" />
-    </>
-  );
-
   return (
     <>
-      <AdministrationPageHeader actionsSlot={<Placeholder container={usersAdministrationService.actions} />} actionsLoadingSlot={actionsLoading}>
+      <AdministrationPageHeader actionsSlot={<Placeholder container={usersAdministrationService.actions} />} actionsLoadingSlot={actionsLoadingSlot}>
         <AdministrationPageTitle docLink={WEBSITE_LINKS.USERS_DOCUMENTATION_PAGE}>
           <Translate token="authentication_administration_item_users" />
         </AdministrationPageTitle>
@@ -79,9 +64,7 @@ export const UsersPage = observer<Props>(function UsersPage({ param }) {
         <Placeholder container={createUserService.toolsContainer} param={param} />
 
         <div className={s(styles, { tableContainer: true })}>
-          <Loader suspense fallback={<AdministrationTableSkeleton />}>
-            <UsersTable table={table} isManageable={isManageable} displayAuthRole={displayAuthRole} />
-          </Loader>
+          <UsersTable users={table.users} isManageable={isManageable} displayAuthRole={displayAuthRole} onLoadMore={table.loadMore} />
           <Spinner className="tw:absolute tw:bottom-4 tw:right-8" active={loading} />
         </div>
       </AdministrationPageContent>
