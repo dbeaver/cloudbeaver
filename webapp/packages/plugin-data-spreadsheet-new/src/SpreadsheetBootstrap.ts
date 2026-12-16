@@ -9,7 +9,7 @@ import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { ExceptionsCatcherService } from '@cloudbeaver/core-events';
 import { ResultDataFormat } from '@cloudbeaver/core-sdk';
-import { ACTION_OPEN, ActionService, MenuService } from '@cloudbeaver/core-view';
+import { ACTION_OPEN, ActionService, menuExtractItems, MenuService } from '@cloudbeaver/core-view';
 import {
   DATA_CONTEXT_DV_ACTIONS,
   DATA_CONTEXT_DV_DDM,
@@ -84,18 +84,22 @@ export class SpreadsheetBootstrap extends Bootstrap {
     this.dataGridContextMenuCellEditingService.register();
     this.dataGridContextMenuSaveContentService.register();
 
+    const TRAILING_ACTIONS = [
+      ACTION_DATA_GRID_FILTERS_RESET_OR_SORTING,
+      ACTION_DATA_GRID_PIN_COLUMN,
+      ACTION_DATA_GRID_UNPIN_COLUMN,
+      ACTION_DATA_GRID_UNPIN_ALL_COLUMNS,
+    ];
+
     this.menuService.addCreator({
       root: true,
       menus: [MENU_DV_CONTEXT_MENU],
       contexts: [DATA_CONTEXT_DV_SIMPLE, DATA_CONTEXT_DV_ACTIONS, DATA_CONTEXT_DV_DDM, DATA_CONTEXT_DV_DDM_RESULT_INDEX],
-      getItems: (context, items) => [
-        ACTION_OPEN,
-        ...items,
-        ACTION_DATA_GRID_FILTERS_RESET_OR_SORTING,
-        ACTION_DATA_GRID_PIN_COLUMN,
-        ACTION_DATA_GRID_UNPIN_COLUMN,
-        ACTION_DATA_GRID_UNPIN_ALL_COLUMNS,
-      ],
+      getItems: (context, items) => [ACTION_OPEN, ...items, ...TRAILING_ACTIONS],
+      orderItems: (context, items) => {
+        items.push(...menuExtractItems(items, TRAILING_ACTIONS));
+        return items;
+      },
     });
 
     this.actionService.addHandler({
