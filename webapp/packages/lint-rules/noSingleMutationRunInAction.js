@@ -96,6 +96,8 @@ export default {
       }
     }
 
-    return { ImportDeclaration: checkImport };
+    const visitors = { ImportDeclaration: checkImport };
+
+    return visitors;
   },
 };
