@@ -45,7 +45,7 @@ describe('Loader', () => {
     expect(screen.queryByText('Table skeleton')).not.toBeInTheDocument();
   });
 
-  it('uses the enclosing loading fallback while a nested fallback is still loading', async () => {
+  it('keeps the default spinner local while a nested fallback is still loading', async () => {
     const content = Promise.withResolvers<string>();
     const nestedFallback = Promise.withResolvers<string>();
 
@@ -67,7 +67,8 @@ describe('Loader', () => {
       );
     });
 
-    expect(screen.getByText('Page skeleton')).toBeInTheDocument();
+    expect(screen.queryByText('Page skeleton')).not.toBeInTheDocument();
+    expect(document.querySelector('.dbv-kit-spinner')).toBeVisible();
 
     await act(async () => {
       nestedFallback.resolve('Table skeleton');
@@ -75,7 +76,7 @@ describe('Loader', () => {
     });
 
     expect(screen.getByText('Table skeleton')).toBeInTheDocument();
-    expect(screen.queryByText('Page skeleton')).not.toBeInTheDocument();
+    expect(document.querySelector('.dbv-kit-spinner')).not.toBeInTheDocument();
 
     await act(async () => {
       content.resolve('Loaded nested content');

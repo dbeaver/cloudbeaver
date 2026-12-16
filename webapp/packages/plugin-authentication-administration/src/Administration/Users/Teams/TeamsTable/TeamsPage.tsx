@@ -11,22 +11,10 @@ import { observer } from 'mobx-react-lite';
 import { compareTeams, TeamsResource } from '@cloudbeaver/core-authentication';
 import { AdministrationPageHeader, AdministrationPageContent, AdministrationPageTitle } from '@cloudbeaver/core-administration';
 import { AdministrationTableActionsSkeleton } from '@cloudbeaver/core-administration/loading';
-import {
-  ExceptionMessage,
-  Filter,
-  IconOrImage,
-  Placeholder,
-  s,
-  ToolbarAction,
-  ToolbarActions,
-  useResource,
-  useS,
-  useTranslate,
-} from '@cloudbeaver/core-blocks';
+import { Filter, IconOrImage, Placeholder, s, ToolbarAction, ToolbarActions, useResource, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
-import { getFirstException } from '@cloudbeaver/core-utils';
 import { TableSelectionContext, useTableSelection } from '@cloudbeaver/plugin-data-grid';
 import { isDefined } from '@dbeaver/js-helpers';
 
@@ -41,9 +29,8 @@ export const TeamsPage = observer(function TeamsPage() {
   const translate = useTranslate();
   const styles = useS(style);
   const teamsAdministrationService = useService(TeamsAdministrationService);
-  const teamsLoader = useResource(TeamsPage, TeamsResource, CachedMapAllKey, { silent: true });
-  const error = getFirstException(teamsLoader.exception);
-  const teams = (error ? teamsLoader.tryGetData : teamsLoader.data).filter(isDefined).sort(compareTeams);
+  const teamsLoader = useResource(TeamsPage, TeamsResource, CachedMapAllKey);
+  const teams = teamsLoader.data.filter(isDefined).sort(compareTeams);
   const filters = useTeamsTableFilters(teams);
   const selection = useTableSelection(filters.filteredTeams.map(team => team.teamId));
   const table = useTeamsTable(selection);
@@ -70,7 +57,7 @@ export const TeamsPage = observer(function TeamsPage() {
             <ToolbarAction
               aria-label={translate('administration_teams_refresh_tooltip')}
               title={translate('administration_teams_refresh_tooltip')}
-              disabled={!teamsLoader.isLoaded() || table.processing}
+              disabled={table.processing}
               onClick={table.update}
             >
               <IconOrImage className="tw:w-full tw:h-full" icon="refresh" viewBox="0 0 24 24" />
@@ -79,13 +66,9 @@ export const TeamsPage = observer(function TeamsPage() {
         </div>
 
         <div className={s(styles, { tableContainer: true })}>
-          {error && !teamsLoader.isLoaded() ? (
-            <ExceptionMessage exception={error} onRetry={teamsLoader.reload} />
-          ) : (
-            <TableSelectionContext value={selection}>
-              <TeamsTable teams={filters.filteredTeams} />
-            </TableSelectionContext>
-          )}
+          <TableSelectionContext value={selection}>
+            <TeamsTable teams={filters.filteredTeams} />
+          </TableSelectionContext>
         </div>
       </AdministrationPageContent>
     </TeamsTableContext>

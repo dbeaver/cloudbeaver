@@ -9,25 +9,26 @@
 import { observer } from 'mobx-react-lite';
 import { Fragment } from 'react';
 
+import { AuthRolesResource } from '@cloudbeaver/core-authentication';
 import {
   AdministrationPageHeader,
   AdministrationPageContent,
   AdministrationPageTitle,
   AdministrationTableSkeleton,
 } from '@cloudbeaver/core-administration';
-import { AuthRolesResource } from '@cloudbeaver/core-authentication';
-import { Group, Loader, Placeholder, s, Translate, useS } from '@cloudbeaver/core-blocks';
+import { AdministrationTableActionsSkeleton } from '@cloudbeaver/core-administration/loading';
+import { Group, Loader, Placeholder, s, Translate, useAutoLoad, useResource, useS } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
+import { Spinner } from '@dbeaver/ui-kit';
 
-import { CreateUserButton } from './CreateUserButton.js';
+import { AdministrationUsersManagementService } from '../../../AdministrationUsersManagementService.js';
 import { CreateUserService } from './CreateUserService.js';
 import { UsersTableFilters } from './Filters/UsersTableFilters.js';
 import { useUsersTableFilters } from './Filters/useUsersTableFilters.js';
 import { RefreshUsersButton } from './RefreshUsersButton.js';
 import { useUsersTable } from './useUsersTable.js';
-import { UsersTableContent } from './UsersTableContent.js';
-import { UsersActions } from './UsersActions.js';
+import { UsersTable } from './UsersTable.js';
 import { UsersAdministrationService } from '../UsersAdministrationService.js';
 import style from '../shared/UsersAdministration.module.css';
 
@@ -37,25 +38,31 @@ interface Props {
 
 export const UsersPage = observer<Props>(function UsersPage({ param }) {
   const createUserService = useService(CreateUserService);
-  const authRolesResource = useService(AuthRolesResource);
+  const authRolesResource = useResource(UsersPage, AuthRolesResource, undefined);
+  const administrationUsersManagementService = useService(AdministrationUsersManagementService);
   const usersAdministrationService = useService(UsersAdministrationService);
   const styles = useS(style);
 
+  useAutoLoad(UsersPage, administrationUsersManagementService.loaders);
   const filters = useUsersTableFilters();
   const table = useUsersTable(filters);
+
+  const displayAuthRole = authRolesResource.data.length > 0;
+  const loading = table.loadableState.isLoading();
+  const isManageable = !administrationUsersManagementService.externalUserProviderEnabled;
 
   const actionsLoading = (
     <>
       {usersAdministrationService.actions.getDisplayed({}).map(({ id, getLoadingSlot }) => (
         <Fragment key={id}>{getLoadingSlot?.()}</Fragment>
       ))}
-      <CreateUserButton disabled />
+      <AdministrationTableActionsSkeleton createActionToken="authentication_administration_create_user" />
     </>
   );
 
   return (
     <>
-      <AdministrationPageHeader actionsSlot={<UsersActions fallback={actionsLoading} />} actionsLoadingSlot={actionsLoading}>
+      <AdministrationPageHeader actionsSlot={<Placeholder container={usersAdministrationService.actions} />} actionsLoadingSlot={actionsLoading}>
         <AdministrationPageTitle docLink={WEBSITE_LINKS.USERS_DOCUMENTATION_PAGE}>
           <Translate token="authentication_administration_item_users" />
         </AdministrationPageTitle>
@@ -72,9 +79,10 @@ export const UsersPage = observer<Props>(function UsersPage({ param }) {
         <Placeholder container={createUserService.toolsContainer} param={param} />
 
         <div className={s(styles, { tableContainer: true })}>
-          <Loader fallback={<AdministrationTableSkeleton />} suspense>
-            <UsersTableContent table={table} />
+          <Loader suspense fallback={<AdministrationTableSkeleton />}>
+            <UsersTable table={table} isManageable={isManageable} displayAuthRole={displayAuthRole} />
           </Loader>
+          <Spinner className="tw:absolute tw:bottom-4 tw:right-8" active={loading} />
         </div>
       </AdministrationPageContent>
     </>

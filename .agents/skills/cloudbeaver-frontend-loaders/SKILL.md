@@ -27,7 +27,7 @@ Give the existing `Loader` a `fallback`. If none covers the pending region, wrap
 
 - **Suspense.** Put `<Loader suspense fallback={<PanelSkeleton />}>` above the component that reads `resource.data`. If the parent reads it first, the parent can suspend before the loader mounts. Check the existing tab boundary before adding a loader around a whole panel. In Suspense mode, `fallback={null}` selects the default spinner.
 - **Tables.** Read `resource.data` under the parent Suspense boundary. A normal refresh keeps the loaded rows visible. Avoid passing the whole `useResource` result as a prop. React can read its `data` getter while comparing props in development.
-- **Errors.** If the page handles failures locally, use `silent: true`, show `ExceptionMessage` with Retry on first-load failure, and use `tryGetData` to keep cached rows visible when refresh fails. Make sure the user sees the refresh error.
+- **Errors and actions.** Keep the existing error boundary, Retry behavior, and button conditions. Adding a skeleton should not require changing how a page reads data, suppressing errors, or adding status messages. Keep any disabled placeholder controls in the skeleton.
 
 Distinguish pending, empty, and failed results. For example, Domain Manager shows setup choices only after confirming that no certificate is configured. Until then, reserve space for the certificate form.
 

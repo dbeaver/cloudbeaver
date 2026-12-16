@@ -15,28 +15,24 @@ import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
 import type { IServerConfig } from '../IServerConfigurationFormPartState.js';
 import { MIN_SESSION_EXPIRE_TIME } from './MIN_SESSION_EXPIRE_TIME.js';
 
-const EMPTY_SERVER_CONFIG: IServerConfig = { supportedHosts: '' };
-
 interface Props extends PropsWithChildren {
-  serverConfig?: IServerConfig;
+  serverConfig: IServerConfig;
   supportedHostsRef?: Ref<HTMLTextAreaElement>;
   supportedHostsExample?: string;
 }
 
 export const ServerConfigurationInfoFields = observer<Props>(function ServerConfigurationInfoFields({
-  serverConfig: config,
+  serverConfig,
   supportedHostsRef,
   supportedHostsExample,
   children,
 }) {
   const translate = useTranslate();
-  const loading = config === undefined;
-  const serverConfig = config ?? EMPTY_SERVER_CONFIG;
 
   return (
     <Card className="tw:w-full tw:max-w-160 tw:shrink-0" aria-label={translate('administration_configuration_wizard_configuration_server_info')}>
       <Container gap parent>
-        <InputField type="text" name="serverName" state={serverConfig} disabled={loading} required medium>
+        <InputField type="text" name="serverName" state={serverConfig} required medium>
           {translate('administration_configuration_wizard_configuration_server_name')}
         </InputField>
         <Textarea
@@ -45,7 +41,6 @@ export const ServerConfigurationInfoFields = observer<Props>(function ServerConf
           name="supportedHosts"
           rows={3}
           state={serverConfig}
-          disabled={loading}
           description={translate('administration_configuration_wizard_configuration_supported_hosts_description')}
           placeholder={supportedHostsExample}
         >
@@ -56,7 +51,6 @@ export const ServerConfigurationInfoFields = observer<Props>(function ServerConf
           type="number"
           name="sessionExpireTime"
           state={serverConfig}
-          disabled={loading}
           min={MIN_SESSION_EXPIRE_TIME}
           mapState={(v: number | undefined) => String((v === 0 ? 60000 : (v ?? 1800000)) / 1000 / 60)}
           mapValue={(v?: string) => (v === undefined ? 30 : Number(v) || 1) * 1000 * 60}
@@ -68,7 +62,6 @@ export const ServerConfigurationInfoFields = observer<Props>(function ServerConf
         <Switch
           name="forceHttps"
           state={serverConfig}
-          disabled={loading}
           description={
             <div className="tw:flex-col tw:gap-1 tw:flex tw:items-start">
               <span>{translate('administration_configuration_wizard_configuration_secure_cookies_description')}</span>
@@ -90,7 +83,7 @@ export const ServerConfigurationInfoFields = observer<Props>(function ServerConf
         >
           <div className="tw:flex tw:items-center tw:gap-1.5">
             {translate('administration_configuration_wizard_configuration_secure_cookies')}
-            {(loading || !serverConfig.forceHttps) && (
+            {!serverConfig.forceHttps && (
               <IconOrImage
                 title={translate('administration_configuration_wizard_configuration_secure_cookies_warning')}
                 icon="/icons/preload/warning_icon.svg"

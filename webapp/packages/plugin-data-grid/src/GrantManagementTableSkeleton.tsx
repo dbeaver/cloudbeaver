@@ -7,13 +7,17 @@
  */
 
 import { AdministrationTableSkeleton } from '@cloudbeaver/core-administration';
-
-import { GrantManagementTableLayout } from './GrantManagementTableLayout.js';
+import { Filter, useTranslate } from '@cloudbeaver/core-blocks';
 
 export function GrantManagementTableSkeleton(): React.JSX.Element {
+  const translate = useTranslate();
+
   return (
-    <GrantManagementTableLayout>
+    <div className="tw:flex-1 tw:flex tw:flex-col tw:gap-2 tw:min-w-0 tw:overflow-auto">
+      <div className="tw:flex tw:items-center tw:gap-6" inert>
+        <Filter placeholder={translate('ui_search')} disabled />
+      </div>
       <AdministrationTableSkeleton />
-    </GrantManagementTableLayout>
+    </div>
   );
 }

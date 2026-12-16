@@ -41,13 +41,13 @@ import { getFirstException } from '@cloudbeaver/core-utils';
 import { isDefined } from '@dbeaver/js-helpers';
 import { AiEnginesResource } from '@cloudbeaver/plugin-ai';
 
-function renderActions(onCancel?: VoidFunction, onSave?: VoidFunction) {
+function renderActions(disabled: boolean, onCancel?: VoidFunction, onSave?: VoidFunction) {
   return (
     <>
-      <Button type="button" variant="secondary" disabled={!onCancel} onClick={onCancel}>
+      <Button type="button" variant="secondary" disabled={disabled} onClick={onCancel}>
         <Translate token="ui_processing_cancel" />
       </Button>
-      <Button type="button" variant="primary" disabled={!onSave} onClick={onSave}>
+      <Button type="button" variant="primary" disabled={disabled} onClick={onSave}>
         <Translate token="ui_processing_save" />
       </Button>
     </>
@@ -89,7 +89,7 @@ export const AIAdministrationPage = observer<{
 
   return (
     <Form context={form} contents>
-      <AdministrationPageHeader actionsSlot={changed ? renderActions(handleReset, () => form.submit()) : renderActions()}>
+      <AdministrationPageHeader actionsSlot={renderActions(!changed, handleReset, () => form.submit())}>
         <AdministrationPageTitle docLink={WEBSITE_LINKS.AI_SETTINGS_DOCUMENTATION_PAGE}>
           {translate('ai_administration_settings')}
         </AdministrationPageTitle>
@@ -140,7 +140,7 @@ export const aiSettingsLoading = (
   <AdministrationPageSkeleton
     titleToken="ai_administration_settings"
     docLink={WEBSITE_LINKS.AI_SETTINGS_DOCUMENTATION_PAGE}
-    actionsSlot={renderActions()}
+    actionsSlot={renderActions(true)}
   >
     <AdministrationFormSkeleton className="tw:max-w-sm tw:p-0!" />
   </AdministrationPageSkeleton>

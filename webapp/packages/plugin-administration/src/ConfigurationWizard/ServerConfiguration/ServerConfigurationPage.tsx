@@ -15,7 +15,7 @@ import {
   type AdministrationItemContentComponent,
   ConfigurationWizardService,
 } from '@cloudbeaver/core-administration';
-import { ConfirmationDialog, Form, useFocus, useForm, useFormValidator, useTranslate } from '@cloudbeaver/core-blocks';
+import { ConfirmationDialog, Form, Loader, useFocus, useForm, useFormValidator, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
@@ -25,6 +25,7 @@ import { TabsState } from '@cloudbeaver/core-ui';
 import { getServerConfigurationFormPart } from './getServerConfigurationFormPart.js';
 import { ServerConfigurationFormService } from './ServerConfigurationFormService.js';
 import { ServerConfigurationFormStateManager } from './ServerConfigurationFormStateManager.js';
+import { ServerConfigurationInfoSkeleton } from './ServerConfigurationInfoSkeleton.js';
 import { ServerConfigurationPanels } from './ServerConfigurationPanels.js';
 import { ServerConfigurationPageHeader } from './ServerConfigurationPageHeader.js';
 import { ServerConfigurationPageSkeleton } from './ServerConfigurationPageSkeleton.js';
@@ -114,7 +115,9 @@ export const ServerConfigurationPage: AdministrationItemContentComponent = obser
             <AdministrationTabList aria-label={translate('administration_configuration_wizard_configuration')} />
           </AdministrationPageNavigation>
           <AdministrationPageContent>
-            <ServerConfigurationPanels part={part} />
+            <Loader suspense fallback={<ServerConfigurationInfoSkeleton />}>
+              <ServerConfigurationPanels part={part} />
+            </Loader>
           </AdministrationPageContent>
         </TabsState>
       </Form>

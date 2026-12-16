@@ -24,7 +24,7 @@ interface State {
   update: () => void;
 }
 
-export function useUsersTable(filters: IUserFilters): State {
+export function useUsersTable(filters: IUserFilters) {
   const searchFilter = filters.search.trim().toLowerCase();
   let enabledStateFilter: boolean | undefined;
 
@@ -58,10 +58,7 @@ export function useUsersTable(filters: IUserFilters): State {
         return pagination.hasNextPage;
       },
       get users() {
-        if (pagination.currentPage.options.offset === 0) {
-          // Suspend the table on the first page so pagination can keep showing the loaded rows.
-          void this.usersLoader.data;
-        }
+        usersLoader.data; // triggers suspense, behaves differently than forceSuspense action cause used on the getter level
 
         return filters.filterUsers(
           Array.from(

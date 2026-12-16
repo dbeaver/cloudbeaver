@@ -53,7 +53,6 @@ interface Props {
   className?: string;
   fullSize?: boolean;
   state?: LoaderState | LoaderState[];
-  /** Replaces the spinner during initial loading and Suspense. */
   fallback?: React.ReactNode;
   children?: (() => React.ReactNode) | React.ReactNode;
   onCancel?: () => void;
@@ -75,7 +74,7 @@ export const Loader = observer<Props>(function Loader({
   loading,
   inlineException,
   state,
-  fallback = null,
+  fallback,
   children,
   onCancel,
 }) {
@@ -197,43 +196,29 @@ export const Loader = observer<Props>(function Loader({
     }
   });
 
-  const cancelAction = onCancel && (
-    <div className={s(style, { actions: true })}>
-      <Button type="button" disabled={cancelDisabled} onClick={onCancel}>
-        <Translate token="ui_processing_cancel" />
-      </Button>
-    </div>
-  );
-
-  const customFallback =
-    fallback === null ? undefined : (
-      <>
-        {fallback}
-        {cancelAction}
-      </>
-    );
-
   function renderWrappedChildren() {
-    const content = typeof children === 'function' ? children() : children;
-    const spinner = (
-      <Loader
-        message={message}
-        hideMessage={hideMessage}
-        hideException={hideException}
-        secondary={secondary}
-        small={small}
-        inline={inline}
-        fullSize={fullSize}
-        overlay={overlay}
-        className={className}
-        inlineException={inlineException}
-      />
-    );
-
     return (
       <LoaderContext.Provider value={contextState}>
-        <ErrorBoundary icon={small} inline={inline} remount suspenseFallback={customFallback}>
-          {customFallback ? content : <Suspense fallback={spinner}>{content}</Suspense>}
+        <ErrorBoundary icon={small} inline={inline} remount>
+          <Suspense
+            fallback={
+              <Loader
+                fallback={fallback}
+                message={message}
+                hideMessage={hideMessage}
+                hideException={hideException}
+                secondary={secondary}
+                small={small}
+                inline={inline}
+                fullSize={fullSize}
+                overlay={overlay}
+                className={className}
+                inlineException={inlineException}
+              />
+            }
+          >
+            {typeof children === 'function' ? children() : children}
+          </Suspense>
         </ErrorBoundary>
       </LoaderContext.Provider>
     );
@@ -256,7 +241,7 @@ export const Loader = observer<Props>(function Loader({
       return renderWrappedChildren();
     }
 
-    if (!debouncedLoading && !customFallback) {
+    if (!debouncedLoading && fallback == null) {
       return null;
     }
   }
@@ -271,8 +256,21 @@ export const Loader = observer<Props>(function Loader({
 
   refLoaderDisplayed.state = true;
 
-  if (customFallback && !overlay) {
-    return <LoaderContext.Provider value={contextState}>{customFallback}</LoaderContext.Provider>;
+  const cancelAction = onCancel && (
+    <div className={s(style, { actions: true })}>
+      <Button type="button" disabled={cancelDisabled} onClick={onCancel}>
+        <Translate token="ui_processing_cancel" />
+      </Button>
+    </div>
+  );
+
+  if (fallback != null && !overlay) {
+    return (
+      <LoaderContext.Provider value={contextState}>
+        {fallback}
+        {cancelAction}
+      </LoaderContext.Provider>
+    );
   }
 
   return (

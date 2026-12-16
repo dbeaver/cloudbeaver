@@ -7,10 +7,8 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { AdministrationFormSkeleton } from '@cloudbeaver/core-administration';
 import {
   Container,
-  ExceptionMessage,
   FieldCheckbox,
   Group,
   GroupTitle,
@@ -45,14 +43,6 @@ export const UserFormInfo: TabContainerPanelComponent<UserFormProps> = observer(
   });
 
   useAutoLoad(UserFormInfo, [tabState, ...administrationUsersManagementService.loaders], tab.selected);
-
-  if (tabState.exception && !formState.isChanged) {
-    return <ExceptionMessage exception={tabState.exception} onRetry={() => tabState.reload()} />;
-  }
-
-  if (!tabState.isLoaded()) {
-    return <AdministrationFormSkeleton />;
-  }
 
   const disabled = tabState.isLoading();
   const userManagementDisabled = administrationUsersManagementService.externalUserProviderEnabled;

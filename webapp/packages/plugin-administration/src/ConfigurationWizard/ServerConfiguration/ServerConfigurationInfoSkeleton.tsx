@@ -20,17 +20,18 @@ export const ServerConfigurationInfoSkeleton = observer(function ServerConfigura
 
   return (
     <AdministrationLoadingStatus className="tw:shrink-0">
-      <div
-        className="tw:[&_input]:text-transparent! tw:[&_textarea]:text-transparent! tw:[&_input:not([type=checkbox])]:bg-(--theme-background)! tw:[&_textarea]:bg-(--theme-background)!"
+      <fieldset
+        className="tw:m-0 tw:min-w-0 tw:border-0 tw:p-0 tw:[&_input]:text-transparent! tw:[&_textarea]:text-transparent! tw:[&_input:not([type=checkbox])]:bg-(--theme-background)! tw:[&_textarea]:bg-(--theme-background)!"
         aria-hidden="true"
+        disabled
         inert
       >
-        <ServerConfigurationInfoFields>
+        <ServerConfigurationInfoFields serverConfig={{ supportedHosts: '' }}>
           {serverConfigurationService.serverInfoContainer.get().map(({ id, getLoadingSlot }) => (
             <Fragment key={id}>{getLoadingSlot?.()}</Fragment>
           ))}
         </ServerConfigurationInfoFields>
-      </div>
+      </fieldset>
     </AdministrationLoadingStatus>
   );
 });

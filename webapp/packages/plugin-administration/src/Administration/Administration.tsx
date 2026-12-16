@@ -13,7 +13,6 @@ import {
   AdministrationFormSkeleton,
   AdministrationSkeleton,
   AdministrationScreenService,
-  filterConfigurationWizard,
   filterOnlyActive,
   type IAdministrationItemRoute,
 } from '@cloudbeaver/core-administration';
@@ -93,20 +92,8 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
 
   const OptionsPanel = optionsPanelService.getPanelComponent();
   const visibleItems = administrationItemService.getActiveItems(configurationWizard);
-  const items = administrationItemService.getUniqueItems(configurationWizard).filter(filterConfigurationWizard(configurationWizard));
-  const onlyActiveItem = items.find(filterOnlyActive(configurationWizard));
-  const loaders: ILoadableState[] = [];
-  let navigationPending = false;
-
-  for (const item of items) {
-    const loader = item.getLoader?.() ?? [];
-    const dependencies = Array.isArray(loader) ? loader : [loader];
-    loaders.push(...dependencies);
-
-    if (item.isOnlyActive) {
-      navigationPending ||= dependencies.some(state => !state.isLoaded() && !state.isError() && !state.lazy && state.isLoadable?.() !== false);
-    }
-  }
+  const onlyActiveItem = administrationItemService.items.find(filterOnlyActive(configurationWizard));
+  const loaders = administrationItemService.items.reduce<ILoadableState[]>((acc, item) => [...acc, item.getLoader?.() || []].flat(), []);
 
   useAutoLoad(Administration, loaders);
 
@@ -124,7 +111,7 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
     <CaptureView view={administrationViewService} className={s(styles, { captureView: true })}>
       <AdministrationCaptureViewContext />
       <TabsState currentTabId={activeScreen?.item} localState={administrationScreenService.itemState} orientation="vertical">
-        <Loader loading={navigationPending} fallback={<AdministrationNavigationSkeleton />}>
+        <Loader suspense fallback={<AdministrationNavigationSkeleton />}>
           <SContext registry={tabsRegistry}>
             <TabList aria-label="Administration items" data-dialog-persistent-element vertical>
               {visibleItems.map(item => (

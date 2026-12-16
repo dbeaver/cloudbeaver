@@ -23,8 +23,6 @@ interface Props {
   isDefaultProfile: (profileId: string) => boolean;
 }
 
-export const AI_PROFILE_SCOPE_COLUMN = { key: 'scope', minWidth: 120, label: 'plugin_ai_profiles_scope' };
-
 export const AIProfilesAdministrationTable = observer<Props>(function AIProfilesAdministrationTable({
   profiles,
   deletionDisabled,
@@ -44,7 +42,9 @@ export const AIProfilesAdministrationTable = observer<Props>(function AIProfiles
       emptyPlaceholder="plugin_ai_administration_profiles_table_empty_placeholder"
       additionalColumns={[
         {
-          ...AI_PROFILE_SCOPE_COLUMN,
+          key: 'scope',
+          minWidth: 120,
+          label: 'plugin_ai_profiles_scope',
           compare: (a, b) =>
             translate(a.global ? 'plugin_ai_profiles_scope_global' : 'plugin_ai_profiles_scope_user').localeCompare(
               translate(b.global ? 'plugin_ai_profiles_scope_global' : 'plugin_ai_profiles_scope_user'),

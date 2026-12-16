@@ -36,10 +36,6 @@ export const AdministrationUserForm = observer<Props>(function AdministrationUse
   const administrationUserFormService = useService(AdministrationUserFormService);
 
   const editing = state.mode === FormMode.Edit;
-  const waitingForInfo = !userFormInfoPart.isLoaded() || (userFormInfoPart.isError() && !state.isChanged);
-
-  // Reload Info after saves on any tab without suspending the entire form.
-  useAutoLoad(AdministrationUserForm, userFormInfoPart.promise ? [] : userFormInfoPart);
 
   const form = useForm({
     async onSubmit() {
@@ -69,6 +65,8 @@ export const AdministrationUserForm = observer<Props>(function AdministrationUse
     },
   });
 
+  useAutoLoad(AdministrationUserForm, [userFormInfoPart]);
+
   function getTabLoadingSlot(tabId: string) {
     if (tabId === 'connections_access') {
       return <ConnectionAccessPlaceholder fullAccess={userFormInfoPart.state.teams.includes(EAdminPermission.admin)} />;
@@ -82,19 +80,18 @@ export const AdministrationUserForm = observer<Props>(function AdministrationUse
       <TabsState container={administrationUserFormService.parts} localState={state.parts} formState={state}>
         <Container noWrap vertical>
           <Container className={s(styles, { header: true })} gap keepSize noWrap>
-            <Container className="tw:min-w-0" fill>
+            <Container fill>
               <StatusMessage
                 className={s(styles, { statusMessage: true })}
-                exception={waitingForInfo ? null : getFirstException(userFormInfoPart.exception)}
+                exception={getFirstException(userFormInfoPart.exception)}
                 type={state.statusType}
                 message={state.statusMessage}
               />
-              <TabList className="tw:overflow-x-auto" disabled={waitingForInfo && !userFormInfoPart.isError()} underline big />
+              <TabList underline big />
             </Container>
             <Container keepSize noWrap center gap compact>
               {editing && (
                 <AdministrationUserFormDeleteButton
-                  disabled={waitingForInfo}
                   userId={userFormInfoPart.initialState.userId}
                   enabled={userFormInfoPart.initialState.enabled}
                   disableUser={userFormInfoPart.disableUser}
@@ -103,7 +100,7 @@ export const AdministrationUserForm = observer<Props>(function AdministrationUse
               <Button type="button" disabled={state.isDisabled} variant="secondary" onClick={onClose}>
                 {translate('ui_processing_cancel')}
               </Button>
-              <Button type="button" disabled={waitingForInfo || state.isDisabled} onClick={() => form.submit()}>
+              <Button type="button" disabled={state.isDisabled} onClick={() => form.submit()}>
                 {translate(!editing ? 'ui_processing_create' : 'ui_processing_save')}
               </Button>
             </Container>
