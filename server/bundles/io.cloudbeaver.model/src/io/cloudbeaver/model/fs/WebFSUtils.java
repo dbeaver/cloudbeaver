@@ -45,7 +45,7 @@ public class WebFSUtils {
         }
 
         try {
-            Path child = Path.of(childName);
+            Path child = parent.getFileSystem().getPath(childName);
             if (child.isAbsolute() || child.getNameCount() != 1) {
                 throw new DBException("Invalid file name");
             }

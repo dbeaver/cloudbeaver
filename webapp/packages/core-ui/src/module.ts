@@ -13,7 +13,6 @@ import { LeftBarPanelService } from './SideBarPanel/LeftBarPanelService.js';
 import { BottomPanelService } from './SideBarPanel/BottomPanelService.js';
 import { NavigationService } from './Screens/AppScreen/NavigationService.js';
 import { OptionsPanelService } from './Screens/AppScreen/OptionsPanelService.js';
-import { LocaleService } from './LocaleService.js';
 import { ClipboardBootstrap } from './Clipboard/ClipboardBootstrap.js';
 import { ClipboardService } from './Clipboard/ClipboardService.js';
 
@@ -23,7 +22,6 @@ export default ModuleRegistry.add({
   configure: serviceCollection => {
     serviceCollection
       .addSingleton(Bootstrap, proxy(ClipboardBootstrap))
-      .addSingleton(Bootstrap, LocaleService)
       .addSingleton(Bootstrap, proxy(TabsBootstrap))
       .addSingleton(ClipboardService)
       .addSingleton(TabsBootstrap)

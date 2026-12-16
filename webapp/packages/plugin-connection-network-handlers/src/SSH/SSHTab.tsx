@@ -22,7 +22,7 @@ export const SSHTab: TabContainerTabComponent<IConnectionFormProps> = observer(f
     <Tab {...props} title={handler.data?.description}>
       <TabIcon icon="/icons/plugin_connection_shield_terminal.svg" viewBox="0 0 16 16" />
       <TabTitle>
-        <Translate token={handler.data?.label || 'plugin_connection_network_handlers_ssh_tunnel_title'} />
+        <Translate token="plugin_connection_network_handlers_ssh_tunnel_title" />
       </TabTitle>
     </Tab>
   );

@@ -1,6 +1,6 @@
 /*
  * DBeaver - Universal Database Manager
- * Copyright (C) 2010-2025 DBeaver Corp and others
+ * Copyright (C) 2010-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -53,6 +53,7 @@ public class WebGroupPropertiesInfo<T extends PropertyDescriptor> {
     public List<WebPropertyInfo> getSettings() {
         return groups.stream()
             .flatMap(group -> group.getSettings().stream())
+            .filter(setting -> !setting.isDesktop())
             .map(setting -> new WebPropertyInfo(webSession, setting))
             .collect(Collectors.toList());
     }

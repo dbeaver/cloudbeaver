@@ -32,7 +32,11 @@ export const AuthenticationProviderCard = observer<Props>(function Authenticatio
   const disabled = missingFeatures.length > 0;
 
   const tooltip = disabled
-    ? translate('authentication_administration_providers_required_features', undefined, { features: missingFeatures.join(', ') })
+    ? translate('authentication_administration_providers_required_features', undefined, {
+        serverConfiguration: translate('administration_configuration_wizard_configuration'),
+        featuresTab: translate('administration_configuration_wizard_configuration_plugins'),
+        features: missingFeatures.join(', '),
+      })
     : undefined;
 
   if (serverConfig.enabledAuthProviders == null) {

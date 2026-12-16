@@ -1,0 +1,6 @@
+{
+  "plugin_ai_chat_profile_group": "Configuración activa",
+  "plugin_ai_chat_profile_change_fail": "No se pudo cambiar el perfil de IA",
+  "plugin_ai_chat_profile_edit_credentials": "Editar credenciales de {name}",
+  "plugin_ai_chat_profile_credentials_edit_fail": "No se pudieron editar las credenciales del perfil de IA"
+}

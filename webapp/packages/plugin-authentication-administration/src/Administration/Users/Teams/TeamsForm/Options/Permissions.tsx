@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -21,11 +21,12 @@ interface Props {
 export const Permissions = observer<Props>(function Permissions({ state, disabled }) {
   const translate = useTranslate();
   const permissionsResource = useResource(Permissions, PermissionsResource, CachedMapAllKey);
+  const visiblePermissions = permissionsResource.resource.values.filter(permission => !permission.hidden);
 
   return (
     <Group small gap>
       <GroupTitle>{translate('administration_teams_team_permissions')}</GroupTitle>
-      {permissionsResource.resource.values.map(permission => {
+      {visiblePermissions.map(permission => {
         const label = permission.label ?? permission.id;
 
         let caption = '';

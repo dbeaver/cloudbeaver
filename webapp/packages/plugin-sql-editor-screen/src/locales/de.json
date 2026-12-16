@@ -1,0 +1,5 @@
+{
+  "sql_editor_screen_no_context_title": "Fehler beim Öffnen in neuem Tab",
+  "sql_editor_screen_no_context_message": "Bitte wählen Sie eine Verbindung für den aktuellen SQL-Editor",
+  "sql_editor_screen_context_not_found": "Kontext nicht gefunden"
+}

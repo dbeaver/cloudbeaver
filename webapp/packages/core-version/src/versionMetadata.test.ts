@@ -37,6 +37,24 @@ describe('normalizeVersions', () => {
     expect(normalizeVersions([{ ...release, patches: [] }])).toEqual([{ ...release, patches: [] }]);
   });
 
+  test('preserves patch dates when supplied and leaves undated patches empty', () => {
+    const versions = normalizeVersions([
+      {
+        ...release,
+        patches: [
+          { patchNumber: 1, date: '2026-11-02', releaseNotes: 'Dated patch' },
+          { patchNumber: 2, releaseNotes: 'Undated patch' },
+        ],
+      },
+    ]);
+
+    expect(getVersionReleaseNotes(versions, '26.2.0.2').map(version => ({ number: version.number, date: version.date }))).toEqual([
+      { number: '26.2.0.2', date: '' },
+      { number: '26.2.0.1', date: '2026-11-02' },
+      { number: '26.2.0', date: '2026-11-01' },
+    ]);
+  });
+
   test('ignores invalid versions and patch numbers', () => {
     const versions = normalizeVersions([
       { ...release, number: 'invalid' },

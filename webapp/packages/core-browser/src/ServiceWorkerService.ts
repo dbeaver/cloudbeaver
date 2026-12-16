@@ -72,10 +72,9 @@ export class ServiceWorkerService extends Disposable {
         });
       }
 
-      await this.workbox?.update();
-
       if (this.registration?.active) {
-        // wait for update only for active service worker
+        await this.workbox?.update();
+
         if (this.registration.installing || this.registration.waiting) {
           // handled by refresh at 'controlling' event
           await new Promise(() => {});

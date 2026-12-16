@@ -1,0 +1,5 @@
+{
+  "core_ui_empty": "空",
+  "core_ui_form_save_error": "フォームの保存中にエラーが発生しました",
+  "core_ui_switch_tab_error": "フォームの検証中はタブを切り替えられません"
+}

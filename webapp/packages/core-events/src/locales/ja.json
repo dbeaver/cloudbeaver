@@ -1,0 +1,5 @@
+{
+  "core_events_notifications_settings_group": "通知",
+  "core_events_notifications_settings_pool_size": "通知の最大件数",
+  "core_events_notifications_settings_pool_size_description": "この件数を超えると、古い通知から削除されます"
+}

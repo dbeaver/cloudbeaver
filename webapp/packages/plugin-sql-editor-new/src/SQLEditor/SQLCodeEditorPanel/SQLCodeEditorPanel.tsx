@@ -26,6 +26,7 @@ import {
 import { useHighlightExtensions } from '../useHighlightExtensions.js';
 import { useSqlDialectAutocompletion } from '../useSqlDialectAutocompletion.js';
 import style from './SQLCodeEditorPanel.module.css';
+import { SQL_EDITOR_TAB_EXTENSION } from './SQL_EDITOR_TAB_EXTENSION.js';
 import { SqlEditorInfoBar } from './SqlEditorInfoBar.js';
 import { useSQLCodeEditorPanel } from './useSQLCodeEditorPanel.js';
 
@@ -43,6 +44,7 @@ export const SQLCodeEditorPanel: TabContainerPanelComponent<ISqlEditorModeProps>
   const panel = useSQLCodeEditorPanel(data, editor);
   const extensions = useCodemirrorExtensions(undefined, [
     ACTIVE_QUERY_EXTENSION,
+    SQL_EDITOR_TAB_EXTENSION,
     Prec.lowest(QUERY_STATUS_GUTTER_EXTENSION),
     EditorView.contentAttributes.of({ 'aria-label': translate('sql_editor_script_editor') }),
   ]);

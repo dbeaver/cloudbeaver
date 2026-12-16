@@ -1,11 +1,11 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_LOCALE } from './DEFAULT_LOCALE.js';
 import { type ILocale } from './ILocale.js';
@@ -17,6 +17,8 @@ describe('LocalizationService', () => {
   beforeEach(() => {
     service = new LocalizationService();
   });
+
+  afterEach(() => service.dispose());
 
   it('should initialize with default locale', () => {
     service.register();
@@ -64,12 +66,12 @@ describe('LocalizationService', () => {
     await expect(service.changeLocale('jp')).rejects.toThrowError("Language 'jp' is not supported");
   });
 
-  it('should translate a token with a fallback', () => {
+  it('should translate a token with a fallback', async () => {
     const token = 'greeting';
     const fallback = 'Hello, World!';
 
-    service.changeLocale('en');
-    service['localeMap'].set('en', new Map([[token, 'Hello']]));
+    service = new LocalizationService(() => Promise.resolve({ [token]: ['Hello'] }));
+    await service.load();
 
     const translation = service.translate(token, fallback);
     expect(translation).toBe('Hello');
@@ -83,24 +85,70 @@ describe('LocalizationService', () => {
     expect(translation).toBe(fallback);
   });
 
-  it('should replace args in the translation string', () => {
+  it('should replace args in the translation string', async () => {
     const token = 'welcome_message';
     const translationString = 'Welcome, {arg:name}!';
-    service['localeMap'].set('en', new Map([[token, translationString]]));
-    service.setLanguage('en');
-
+    service.addProvider(() => [[token, translationString]]);
+    await service.load();
     const translation = service.translate(token, undefined, { name: 'John' });
     expect(translation).toBe('Welcome, John!');
   });
 
-  it('should replace multiple args in the translation string', () => {
+  it('should replace multiple args in the translation string', async () => {
     const token = 'greeting_message';
     const translationString = 'Hello, {arg:firstName} {arg:lastName}!';
-    service['localeMap'].set('en', new Map([[token, translationString]]));
-    service.setLanguage('en');
-
+    service.addProvider(() => [[token, translationString]]);
+    await service.load();
     const translation = service.translate(token, undefined, { firstName: 'John', lastName: 'Doe' });
     expect(translation).toBe('Hello, John Doe!');
+  });
+
+  it('loads the selected catalog, preserves missing arguments, and reuses loaded languages', async () => {
+    const load = vi.fn((locale: string) => Promise.resolve({ label: [locale, ' ', ['count'] as [string]] }));
+    service = new LocalizationService(load);
+    service.register();
+    service.setLanguage('ru');
+    await service.load();
+    expect(load.mock.calls).toEqual([['ru']]);
+    expect(service.translate('label')).toBe('ru {arg:count}');
+    await service.changeLocale('fr');
+    await service.changeLocale('ru');
+    expect(service.translate('label', undefined, { count: 2 })).toBe('ru 2');
+    expect(load.mock.calls).toEqual([['ru'], ['fr']]);
+  });
+
+  it('keeps the most recently selected language when imports finish out of order', async () => {
+    const slow = Promise.withResolvers<{ label: string[] }>();
+    service = new LocalizationService(locale => (locale === 'ru' ? slow.promise : Promise.resolve({ label: [locale] })));
+    service.register();
+    const first = service.changeLocale('ru');
+    await service.changeLocale('fr');
+    slow.resolve({ label: ['ru'] });
+    await first;
+    expect(service.currentLanguage).toBe('fr');
+    expect(service.translate('label')).toBe('fr');
+  });
+
+  it('falls back to English for runtime providers on a non-English first load', async () => {
+    service.register();
+    service.addProvider(locale => (locale === 'en' ? [['extra', 'English fallback']] : []));
+    service.setLanguage('ru');
+    await service.load();
+    expect(service.translate('extra')).toBe('English fallback');
+  });
+
+  it('can retry a failed catalog import', async () => {
+    const load = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({ label: ['Bonjour'] });
+
+    service = new LocalizationService(load);
+    service.register();
+    await expect(service.changeLocale('fr')).rejects.toThrow('offline');
+    expect(service.currentLanguage).toBe('en');
+    await service.changeLocale('fr');
+    expect(service.translate('label')).toBe('Bonjour');
   });
 
   it('should return true for supported language', () => {

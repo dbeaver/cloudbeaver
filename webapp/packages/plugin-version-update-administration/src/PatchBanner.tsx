@@ -9,7 +9,7 @@ import { observer } from 'mobx-react-lite';
 import { useId } from 'react';
 
 import { AdministrationScreenService } from '@cloudbeaver/core-administration';
-import { Button, Icon, IconOrImage, s, useResource, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { Alert, Button, Icon, s, useResource, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import { VersionResource } from '@cloudbeaver/core-version';
@@ -38,35 +38,38 @@ export const PatchBanner = observer(function PatchBanner() {
   }
 
   return (
-    <section className={s(style, { banner: true })} aria-labelledby={titleId}>
-      <span className={s(style, { icon: true })} aria-hidden="true">
-        <IconOrImage icon="/icons/preload/info_icon.svg" width={24} />
-      </span>
-      <div className={s(style, { content: true })}>
-        <h2 id={titleId} className={s(style, { title: true })}>
+    <Alert
+      className={s(style, { banner: true })}
+      title={
+        <span id={titleId}>
           {title}
           <span className={s(style, { version: true })}>{version}</span>
-        </h2>
-        <p>{description}</p>
-      </div>
-      <Button
-        size="small"
-        variant="secondary"
-        aria-describedby={titleId}
-        onClick={() => administrationScreenService.navigateToItemSub(ProductInfoService.PAGE_NAME, 'version-update', version)}
-      >
-        {translate('plugin_version_update_administration_patch_details')}
-      </Button>
-      <IconButton
-        size="medium"
-        aria-label={translate('plugin_version_update_administration_patch_dismiss')}
-        title={translate('plugin_version_update_administration_patch_dismiss')}
-        onClick={patchBannerService.dismiss}
-      >
-        <span aria-hidden="true">
-          <Icon name="cross" className="tw:size-4" />
         </span>
-      </IconButton>
-    </section>
+      }
+      actionsSlot={
+        <>
+          <Button
+            size="small"
+            variant="secondary"
+            aria-describedby={titleId}
+            onClick={() => administrationScreenService.navigateToItemSub(ProductInfoService.PAGE_NAME, 'version-update', version)}
+          >
+            {translate('plugin_version_update_administration_patch_details')}
+          </Button>
+          <IconButton
+            size="medium"
+            aria-label={translate('plugin_version_update_administration_patch_dismiss')}
+            title={translate('plugin_version_update_administration_patch_dismiss')}
+            onClick={patchBannerService.dismiss}
+          >
+            <span aria-hidden="true">
+              <Icon name="cross" className="tw:size-4" />
+            </span>
+          </IconButton>
+        </>
+      }
+    >
+      <p className="tw:m-0">{description}</p>
+    </Alert>
   );
 });

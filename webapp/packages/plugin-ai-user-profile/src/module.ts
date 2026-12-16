@@ -12,7 +12,6 @@ import { AIUserProfileBootstrap } from './AIUserProfileBootstrap.js';
 import { AIProfileCredentialsFormTabBootstrap } from './AIProfileCredentialsForm/AIProfileCredentialsFormTabBootstrap.js';
 import { AIProfileCredentialsPanelService } from './AIProfileCredentialsPanelService.js';
 import { AIProfilesSettingsService } from './AIProfilesSettingsService.js';
-import { LocaleService } from './LocaleService.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-ai-user-profile',
@@ -23,7 +22,6 @@ export default ModuleRegistry.add({
       .addSingleton(AIProfilesSettingsService)
       .addSingleton(AIProfileCredentialsPanelService)
       .addSingleton(Bootstrap, AIProfileCredentialsFormTabBootstrap)
-      .addSingleton(Bootstrap, LocaleService)
       .addSingleton(Bootstrap, AIUserProfileBootstrap);
   },
 });

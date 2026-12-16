@@ -1,0 +1,13 @@
+/*
+ * CloudBeaver - Cloud Database Manager
+ * Copyright (C) 2026 DBeaver Corp and others
+ *
+ * Licensed under the Apache License, Version 2.0.
+ * you may not use this file except in compliance with the License.
+ */
+
+@import './common-react/tailwind.sources.css';
+
+/* Scan component templates, not every service, locale and generated SDK.
+   Register any utility strings stored outside TSX explicitly. */
+@source './packages/*/src/**/*.tsx';

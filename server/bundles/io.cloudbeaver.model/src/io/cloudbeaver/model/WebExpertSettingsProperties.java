@@ -19,6 +19,7 @@ package io.cloudbeaver.model;
 import org.jkiss.code.NotNull;
 import org.jkiss.code.Nullable;
 import org.jkiss.dbeaver.model.DBPObject;
+import org.jkiss.dbeaver.model.connection.DBPConnectionConfiguration;
 import org.jkiss.dbeaver.model.connection.DBPDriver;
 import org.jkiss.dbeaver.model.connection.DBPDriverConstants;
 import org.jkiss.dbeaver.model.meta.IPropertyValueListProvider;
@@ -34,6 +35,8 @@ public class WebExpertSettingsProperties implements DBPObject {
     public static final String PROP_AUTO_COMMIT = "autocommit";
     public static final String PROP_AUTO_COMMIT_MODE = "autoCommitMode";
     public static final String PROP_KEEP_ALIVE_INTERVAL = "keepAliveInterval";
+    public static final String PROP_CLOSE_IDLE_CONNECTION = "closeIdleConnection";
+    public static final String PROP_CLOSE_IDLE_INTERVAL = "closeIdle";
     public static final String PROP_DEFAULT_CATALOG = "defaultCatalogName";
     public static final String PROP_DEFAULT_SCHEMA = "defaultSchemaName";
 
@@ -48,9 +51,19 @@ public class WebExpertSettingsProperties implements DBPObject {
         return 0;
     }
 
+    @Property(order = 2, id = PROP_CLOSE_IDLE_CONNECTION)
+    public boolean isCloseIdleConnection() {
+        return DBPConnectionConfiguration.CLOSE_IDLE_CONNECTION_DEFAULT;
+    }
+
+    @Property(order = 3, id = PROP_CLOSE_IDLE_INTERVAL, min = 0, readOnlyExpr = "!object." + PROP_CLOSE_IDLE_CONNECTION)
+    public int getCloseIdle() {
+        return 0;
+    }
+
     @NotNull
     @Property(
-        order = 2,
+        order = 4,
         id = PROP_AUTO_COMMIT_MODE,
         visibleIf = AutoCommitFieldValidator.class,
         listProvider = AutoCommitListProvider.class
@@ -59,19 +72,19 @@ public class WebExpertSettingsProperties implements DBPObject {
         return AutoCommitMode.DEFAULT;
     }
 
-    @Property(order = 3, id = PROP_READ_ONLY, visibleIf = ReadOnlyFieldValidator.class)
+    @Property(order = 5, id = PROP_READ_ONLY, visibleIf = ReadOnlyFieldValidator.class)
     public boolean isReadOnly() {
         return false;
     }
 
     @Nullable
-    @Property(order = 4, id = PROP_DEFAULT_CATALOG, visibleIf = DefaultCatalogFieldVisibleValidator.class)
+    @Property(order = 6, id = PROP_DEFAULT_CATALOG, visibleIf = DefaultCatalogFieldVisibleValidator.class)
     public String getDefaultCatalog() {
         return null;
     }
 
     @Nullable
-    @Property(order = 5, id = PROP_DEFAULT_SCHEMA, visibleIf = DefaultSchemaFieldVisibleValidator.class)
+    @Property(order = 7, id = PROP_DEFAULT_SCHEMA, visibleIf = DefaultSchemaFieldVisibleValidator.class)
     public String getDefaultSchema() {
         return null;
     }

@@ -80,7 +80,6 @@ public class WebServiceNavigator implements DBWServiceNavigator {
             DBNNode[] nodeChildren;
             boolean isRootPath = CommonUtils.isEmpty(parentPath) || "/".equals(parentPath) || ROOT_DATABASES.equals(parentPath);
             DBNModel navigatorModel = session.getNavigatorModelOrThrow();
-            Set<String> applicableDrivers = WebServiceUtils.getApplicableDriversIds();
             if (isRootPath) {
                 DBNRoot rootNode = navigatorModel.getRoot();
                 nodeChildren = DBNUtils.getNodeChildrenFiltered(monitor, rootNode, true);
@@ -89,6 +88,7 @@ public class WebServiceNavigator implements DBWServiceNavigator {
                 if (parentNode == null) {
                     throw new DBWebException("Node '" + parentPath + "' not found");
                 }
+                checkDatabaseNodeAccess(session, parentNode);
                 if (!parentNode.hasChildren(false)) {
                     return EMPTY_NODE_LIST;
                 }
@@ -100,10 +100,15 @@ public class WebServiceNavigator implements DBWServiceNavigator {
             if (nodeChildren == null) {
                 return EMPTY_NODE_LIST;
             }
+            Set<String> applicableDrivers = WebServiceUtils.getApplicableDriversIds();
             List<WebNavigatorNodeInfo> result = new ArrayList<>();
             Set<String> nodeIds = new HashSet<>(); // filter duplicate node ids
+            boolean canReadDatabaseMetadata = session.hasPermission(DBWConstants.PERMISSION_READ_CONNECTION_METADATA);
 
             for (DBNNode node : nodeChildren) {
+                if (!canReadDatabaseMetadata && node instanceof DBNDatabaseNode) {
+                    continue;
+                }
                 // TODO: find a better way to filter out empty folder nodes for non-admin users
                 if (node instanceof DBNLocalFolder localFolderNode &&
                     localFolderNode.getDataSourceRegistry() instanceof WebGlobalProjectRegistryProxy globalProjectRegistryProxy
@@ -170,6 +175,7 @@ public class WebServiceNavigator implements DBWServiceNavigator {
                 throw new DBWebException("Node '" + nodePath + "' not found");
             }
 
+            checkDatabaseNodeAccess(session, node);
             List<WebNavigatorNodeInfo> nodeParents = new ArrayList<>();
             for (DBNNode parent = getLogicalParentNode(node);
                  parent != null && !(parent instanceof DBNRoot);
@@ -178,6 +184,7 @@ public class WebServiceNavigator implements DBWServiceNavigator {
                 if (parent instanceof DBNProjectDatabases) {
                     continue;
                 }
+                checkDatabaseNodeAccess(session, parent);
                 nodeParents.add(new WebNavigatorNodeInfo(session, parent));
             }
 
@@ -207,6 +214,7 @@ public class WebServiceNavigator implements DBWServiceNavigator {
             if (node == null) {
                 throw new DBWebException("Navigator node '"  + nodePath + "' not found");
             }
+            checkDatabaseNodeAccess(session, node);
             return new WebNavigatorNodeInfo(session, node);
         } catch (DBException e) {
             throw new DBWebException("Error getting navigator node '"  + nodePath + "'", e);
@@ -325,6 +333,7 @@ public class WebServiceNavigator implements DBWServiceNavigator {
             if (node == null) {
                 throw new DBWebException("Navigator node '"  + nodePath + "' not found");
             }
+            checkDatabaseNodeAccess(session, node);
             if (node instanceof DBNDataSource dbnDataSource) {
                 // Do not refresh entire tree - just clear child nodes
                 // Otherwise refresh may fail if navigator settings were changed.
@@ -362,6 +371,12 @@ public class WebServiceNavigator implements DBWServiceNavigator {
             return new WebNavigatorNodeInfo(session, node);
         } catch (DBException e) {
             throw new DBWebException("Error refreshing navigator node '"  + nodePath + "'", e);
+        }
+    }
+
+    private static void checkDatabaseNodeAccess(@NotNull WebSession session, @NotNull DBNNode node) throws DBWebException {
+        if (node instanceof DBNDatabaseNode && !session.hasPermission(DBWConstants.PERMISSION_READ_CONNECTION_METADATA)) {
+            throw new DBWebExceptionAccessDenied("Access denied");
         }
     }
 

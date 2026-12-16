@@ -68,6 +68,8 @@ import java.sql.Driver;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import javax.sql.DataSource;
 
@@ -77,8 +79,10 @@ import javax.sql.DataSource;
 public class CBDatabase extends InternalDB<WebDatabaseConfig> {
     private static final Log log = Log.getLog(CBDatabase.class);
 
-    private static final int CURRENT_SCHEMA_VERSION = 31;
-    private static final String SCHEMA_ID = "CB_CE";
+    private static final int CURRENT_SCHEMA_VERSION = 33;
+    private static final Pattern TEAM_LITERAL = Pattern.compile("'\\{(default_user_team|default_anonymous_user_team)\\}'");
+    static final String SCHEMA_ID = "CB_CE";
+    static final String INITIAL_DATA_GRANTOR = "initial-data-configuration";
 
     private static final SQLSchemaConfig SCHEMA_CREATE_CONFIG = new SQLSchemaConfig(
         SCHEMA_ID,
@@ -136,7 +140,27 @@ public class CBDatabase extends InternalDB<WebDatabaseConfig> {
         if (exclusiveConnection != null) {
             return exclusiveConnection;
         }
-        return new InternalProxyConnection(dataSource.getConnection(), databaseConfig);
+        return wrapConnection(dataSource.getConnection());
+    }
+
+    @NotNull
+    protected Connection wrapConnection(@NotNull Connection connection) {
+        return new InternalProxyConnection(connection, databaseConfig) {
+            @NotNull
+            @Override
+            protected String normalizeTableNames(@NotNull String sql) {
+                String normalized = super.normalizeTableNames(sql);
+                if (!normalized.contains("'{default_")) {
+                    return normalized;
+                }
+                var config = application.getAppConfiguration();
+                return TEAM_LITERAL.matcher(normalized).replaceAll(match -> {
+                    String team = "default_user_team".equals(match.group(1))
+                        ? config.getDefaultUserTeam() : config.getAnonymousUserTeam();
+                    return Matcher.quoteReplacement(dialect.getQuotedString(CommonUtils.notEmpty(team)));
+                });
+            }
+        };
     }
 
     public void initialize() throws DBException {
@@ -391,7 +415,7 @@ public class CBDatabase extends InternalDB<WebDatabaseConfig> {
                         adminSecurityController.setSubjectPermissions(
                             team.getTeamId(),
                             new ArrayList<>(team.getPermissions()),
-                            "initial-data-configuration"
+                            INITIAL_DATA_GRANTOR
                         );
                     }
                 }

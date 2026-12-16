@@ -1,0 +1,6 @@
+{
+  "plugin_ai_chat_profile_group": "Aktywna konfiguracja",
+  "plugin_ai_chat_profile_change_fail": "Nie udało się zmienić profilu SI",
+  "plugin_ai_chat_profile_edit_credentials": "Edytuj dane logowania dla {name}",
+  "plugin_ai_chat_profile_credentials_edit_fail": "Nie udało się edytować danych logowania profilu SI"
+}
