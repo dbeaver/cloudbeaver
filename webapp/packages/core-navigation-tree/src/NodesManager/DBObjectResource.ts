@@ -22,7 +22,6 @@ import {
   resourceKeyListAliasFactory,
   ResourceKeyUtils,
 } from '@cloudbeaver/core-resource';
-import { EAdminPermission, SessionPermissionsResource } from '@cloudbeaver/core-root';
 import { DetailsError, GraphQLService } from '@cloudbeaver/core-sdk';
 
 import type { DBObject } from './EntityTypes.js';
@@ -30,35 +29,15 @@ import { NavNodeInfoResource } from './NavNodeInfoResource.js';
 import { NavTreeResource } from './NavTreeResource.js';
 
 export const DBObjectParentKey = resourceKeyListAliasFactory('@db-object/parent', (parentId: string) => ({ parentId }));
-const DB_OBJECT_READ_PERMISSION = 'permission.connection.metadata.read';
 
-@injectable(() => [GraphQLService, NavNodeInfoResource, NavTreeResource, SessionPermissionsResource])
+@injectable(() => [GraphQLService, NavNodeInfoResource, NavTreeResource])
 export class DBObjectResource extends CachedMapResource<string, DBObject> {
-  private readAccessRevision = 0;
-
-  get readAccessVersion(): number {
-    return this.readAccessRevision;
-  }
-
-  get isReadAllowed(): boolean {
-    return this.sessionPermissionsResource.has(EAdminPermission.admin) || this.sessionPermissionsResource.has(DB_OBJECT_READ_PERMISSION);
-  }
-
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly navNodeInfoResource: NavNodeInfoResource,
     private readonly navTreeResource: NavTreeResource,
-    private readonly sessionPermissionsResource: SessionPermissionsResource,
   ) {
     super();
-
-    // Check the refreshed permission set after the session synchronization finishes.
-    this.sessionPermissionsResource.onDataUpdate.addHandler(() => {
-      if (!this.isReadAllowed) {
-        this.readAccessRevision++;
-        this.clear();
-      }
-    });
 
     this.aliases.add(DBObjectParentKey, param => resourceKeyList(navTreeResource.get(param.options.parentId) || []));
     // this.preloadResource(this.navNodeInfoResource);
@@ -81,11 +60,6 @@ export class DBObjectResource extends CachedMapResource<string, DBObject> {
     });
 
     this.beforeLoad.addHandler(async (originalKey, context) => {
-      if (!(await this.loadReadAccess())) {
-        ExecutorInterrupter.interrupt(context);
-        return;
-      }
-
       const parentKey = this.aliases.isAlias(originalKey, DBObjectParentKey);
       const pageKey =
         this.aliases.isAlias(originalKey, CachedResourceOffsetPageKey) || this.aliases.isAlias(originalKey, CachedResourceOffsetPageListKey);
@@ -132,38 +106,13 @@ export class DBObjectResource extends CachedMapResource<string, DBObject> {
     });
   }
 
-  async loadReadAccess(): Promise<boolean> {
-    await this.sessionPermissionsResource.load();
-    return this.isReadAllowed;
-  }
-
   protected async loader(originalKey: ResourceKey<string>): Promise<Map<string, DBObject>> {
-    const accessVersion = this.readAccessVersion;
-    // Do not repopulate the cleared cache with a response from before revocation.
-    const canKeepResult = () => {
-      if (this.isReadAllowed && this.readAccessVersion === accessVersion) {
-        return true;
-      }
-
-      this.markOutdated(originalKey);
-
-      return false;
-    };
-
-    if (!canKeepResult()) {
-      return this.data;
-    }
-
     const parentKey = this.aliases.isAlias(originalKey, DBObjectParentKey);
     const { isPageListKey, offset, limit } = getOffsetPageKeyInfo(this, originalKey, undefined, this.navTreeResource.childrenLimit);
 
     if (parentKey) {
       const nodeId = parentKey.options.parentId;
       const dbObjects = await this.loadFromChildren(nodeId, offset, limit);
-
-      if (!canKeepResult()) {
-        return this.data;
-      }
 
       runInAction(() => {
         const keys = dbObjects.map(dbObject => dbObject.uri);
@@ -183,19 +132,12 @@ export class DBObjectResource extends CachedMapResource<string, DBObject> {
 
     if (!isResourceAlias(originalKey)) {
       const values: DBObject[] = [];
-      const keys = ResourceKeyUtils.toList(originalKey);
-
-      for (const navNodeId of keys) {
-        if (!canKeepResult()) {
-          return this.data;
-        }
-
+      originalKey = ResourceKeyUtils.toList(originalKey);
+      await ResourceKeyUtils.forEachAsync(originalKey, async navNodeId => {
         values.push(await this.loadDBObjectInfo(navNodeId));
-      }
+      });
 
-      if (canKeepResult()) {
-        this.set(keys, values);
-      }
+      this.set(originalKey, values);
     }
 
     return this.data;
