@@ -7,7 +7,7 @@
  */
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 
 import { AIProfileCredentialsPanelService } from '../AIProfileCredentialsPanelService.js';
 
@@ -15,11 +15,8 @@ const AIProfileCredentialsTab = importLazyComponent(() =>
   import('../components/AIProfileCredentialsTab.js').then(module => module.AIProfileCredentialsTab),
 );
 
-@injectable(() => [AIProfileCredentialsPanelService])
 export class AIProfileCredentialsFormTabBootstrap extends Bootstrap {
-  constructor(private readonly aiProfileCredentialsPanelService: AIProfileCredentialsPanelService) {
-    super();
-  }
+  private readonly aiProfileCredentialsPanelService = inject(AIProfileCredentialsPanelService);
 
   override register(): void {
     this.aiProfileCredentialsPanelService.parts.add({

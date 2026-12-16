@@ -5,8 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { AdministrationScreenService } from '@cloudbeaver/core-administration';
-import { injectable } from '@cloudbeaver/core-di';
 
 import { ADMINISTRATION_AI_PAGE } from './ADMINISTRATION_AI_PAGE.js';
 
@@ -16,11 +16,10 @@ export enum EAIAdministrationSub {
   ToolsAndMcp = 'tools-and-mcp',
 }
 
-@injectable(() => [AdministrationScreenService])
 export class AIAdministrationNavigationService {
-  static ItemName = ADMINISTRATION_AI_PAGE;
+  private readonly administrationScreenService = inject(AdministrationScreenService);
 
-  constructor(private readonly administrationScreenService: AdministrationScreenService) {}
+  static ItemName = ADMINISTRATION_AI_PAGE;
 
   navToSub(sub: string): void {
     this.administrationScreenService.navigateToItemSub(AIAdministrationNavigationService.ItemName, sub);

@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import type { IServiceProvider } from '@cloudbeaver/core-di';
+import type { Container } from '@cloudbeaver/core-di';
 import { FormState } from '@cloudbeaver/core-ui';
 
 import type { IConnectionPreferencesFormState } from './IConnectionPreferencesFormState.js';
@@ -14,7 +14,7 @@ import type { ConnectionPreferencesFormService } from './ConnectionPreferencesFo
 
 export class ConnectionPreferencesFormState extends FormState<IConnectionPreferencesFormState> {
   constructor(
-    serviceProvider: IServiceProvider,
+    serviceProvider: Container<any>,
     connectionPreferencesFormService: ConnectionPreferencesFormService,
     config: IConnectionPreferencesFormState,
   ) {

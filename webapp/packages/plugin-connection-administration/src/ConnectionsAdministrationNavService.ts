@@ -6,14 +6,13 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { inject } from '@cloudbeaver/core-di';
 import { AdministrationScreenService } from '@cloudbeaver/core-administration';
-import { injectable } from '@cloudbeaver/core-di';
 
 import { ADMINISTRATION_CONNECTIONS_ITEM } from './ADMINISTRATION_CONNECTIONS_ITEM.js';
 
-@injectable(() => [AdministrationScreenService])
 export class ConnectionsAdministrationNavService {
-  constructor(private readonly administrationScreenService: AdministrationScreenService) {}
+  private readonly administrationScreenService = inject(AdministrationScreenService);
 
   navToRoot(): void {
     this.administrationScreenService.navigateToItem(ADMINISTRATION_CONNECTIONS_ITEM);

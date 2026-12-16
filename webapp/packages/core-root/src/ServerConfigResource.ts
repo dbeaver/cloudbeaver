@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { CachedDataResource } from '@cloudbeaver/core-resource';
 import { GraphQLService, type ServerConfigFragment, type ServerConfigInput } from '@cloudbeaver/core-sdk';
 
@@ -18,16 +18,15 @@ export const FEATURE_AI_ID = 'ai';
 
 export type ServerConfig = ServerConfigFragment;
 
-@injectable(() => [GraphQLService, DataSynchronizationService, ServerConfigEventHandler])
 export class ServerConfigResource extends CachedDataResource<ServerConfig | null> {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly dataSynchronizationService = inject(DataSynchronizationService);
+
   private readonly syncQueue: DataSynchronizationQueue;
 
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly dataSynchronizationService: DataSynchronizationService,
-    serverConfigEventHandler: ServerConfigEventHandler,
-  ) {
+  constructor() {
     super(() => null, undefined, []);
+    const serverConfigEventHandler = inject(ServerConfigEventHandler);
 
     this.syncQueue = new DataSynchronizationQueue(state => {
       if (state) {

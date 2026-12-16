@@ -6,15 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { NavigationTabsSettingsService } from './NavigationTabs/NavigationTabsSettingsService.js';
 import { NavigationTabsService } from './NavigationTabs/NavigationTabsService.js';
 import { PluginBootstrap } from './PluginBootstrap.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-navigation-tabs',
-
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(NavigationTabsSettingsService).addSingleton(NavigationTabsService).addSingleton(Bootstrap, PluginBootstrap);
-  },
-});
+export default Layer.module(NavigationTabsSettingsService, NavigationTabsService, PluginBootstrap);

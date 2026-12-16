@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { ServerSettingsService } from './Settings/ServerSettingsService.js';
 import { WorkspaceConfigEventHandler } from './WorkspaceConfigEventHandler.js';
 import { WindowEventsService } from './WindowEventsService.js';
@@ -42,62 +42,39 @@ import { AsyncTaskInfoEventHandler } from './AsyncTask/AsyncTaskInfoEventHandler
 import { ServerDefaultSettingsService } from './Settings/ServerDefaultSettingsService.js';
 import { ObjectSettingsEventHandler } from './ObjectSettingsEventHandler.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/core-root',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, proxy(NetworkStateService))
-      .addSingleton(Bootstrap, proxy(RootBootstrap))
-      .addSingleton(Bootstrap, proxy(SessionExpireService))
-      .addSingleton(Bootstrap, proxy(WindowEventsService))
-      .addSingleton(Dependency, proxy(ServerNodeService))
-      .addSingleton(Dependency, proxy(SessionActivityService))
-      .addSingleton(Dependency, proxy(SessionExpireEventService))
-      .addSingleton(Dependency, proxy(SessionDataResource))
-      .addSingleton(Dependency, proxy(SessionPermissionsResource))
-      .addSingleton(Dependency, proxy(ServerLicenseStatusResource))
-      .addSingleton(Dependency, proxy(ServerResourceQuotasResource))
-      .addSingleton(Dependency, proxy(ProductInfoResource))
-      .addSingleton(Dependency, proxy(PasswordPolicyResource))
-      .addSingleton(Dependency, proxy(ServerConfigResource))
-      .addSingleton(Dependency, proxy(DefaultNavigatorSettingsResource))
-      .addSingleton(Dependency, proxy(FeaturesResource))
-      .addSingleton(Dependency, proxy(SessionResource))
-      .addSingleton(Dependency, proxy(ServerSettingsResource))
-      .addSingleton(AsyncTaskInfoEventHandler)
-      .addSingleton(ServerSettingsService)
-      .addSingleton(ServerDefaultSettingsService)
-      .addSingleton(WorkspaceConfigEventHandler)
-      .addSingleton(WindowEventsService)
-      .addSingleton(ServerSettingsResource)
-      .addSingleton(SettingsTransformationService)
-      .addSingleton(ServerSettingsManagerService)
-      .addSingleton(SessionResource)
-      .addSingleton(SessionPermissionEventHandler)
-      .addSingleton(SessionPermissionsResource)
-      .addSingleton(SessionInfoEventHandler)
-      .addSingleton(SessionExpireService)
-      .addSingleton(SessionEventSource)
-      .addSingleton(SessionExpireEventService)
-      .addSingleton(SessionDataResource)
-      .addSingleton(SessionActivityService)
-      .addSingleton(SessionActionService)
-      .addSingleton(ServerResourceQuotasResource)
-      .addSingleton(ServerNodeService)
-      .addSingleton(ServerLicenseStatusResource)
-      .addSingleton(ServerConfigResource)
-      .addSingleton(RootBootstrap)
-      .addSingleton(ServerConfigEventHandler)
-      .addSingleton(ObjectSettingsEventHandler)
-      .addSingleton(QuotasService)
-      .addSingleton(ProductInfoResource)
-      .addSingleton(PermissionsService)
-      .addSingleton(NetworkStateService)
-      .addSingleton(PasswordPolicyResource)
-      .addSingleton(FeaturesResource)
-      .addSingleton(DefaultNavigatorSettingsResource)
-      .addSingleton(DataSynchronizationService)
-      .addSingleton(AsyncTaskInfoService);
-  },
-});
+export default Layer.module(
+  NetworkStateService,
+  RootBootstrap,
+  SessionExpireService,
+  WindowEventsService,
+  ServerNodeService,
+  SessionActivityService,
+  SessionExpireEventService,
+  SessionDataResource,
+  SessionPermissionsResource,
+  ServerLicenseStatusResource,
+  ServerResourceQuotasResource,
+  ProductInfoResource,
+  PasswordPolicyResource,
+  ServerConfigResource,
+  DefaultNavigatorSettingsResource,
+  FeaturesResource,
+  SessionResource,
+  ServerSettingsResource,
+  AsyncTaskInfoEventHandler,
+  ServerSettingsService,
+  ServerDefaultSettingsService,
+  WorkspaceConfigEventHandler,
+  SettingsTransformationService,
+  ServerSettingsManagerService,
+  SessionPermissionEventHandler,
+  SessionInfoEventHandler,
+  SessionEventSource,
+  SessionActionService,
+  ServerConfigEventHandler,
+  ObjectSettingsEventHandler,
+  QuotasService,
+  PermissionsService,
+  DataSynchronizationService,
+  AsyncTaskInfoService,
+);

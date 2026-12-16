@@ -5,11 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { action, makeObservable, observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
-
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import { DatabaseEditAction } from '../DatabaseEditAction.js';
 import {
   DatabaseEditChangeType,
@@ -48,7 +46,6 @@ export interface IGridEditApplyActionData extends IDatabaseDataEditApplyActionDa
 
 export type IGridEditActionData<TKey extends IGridDataKey = IGridDataKey, TCell = unknown> = IDatabaseDataEditActionData<TKey, TCell>;
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, IDatabaseDataResultAction, GridHistoryAction])
 export class GridEditAction<
   TColumn = unknown,
   TRow = unknown,
@@ -56,20 +53,14 @@ export class GridEditAction<
   TCell = unknown,
   TResult extends IDatabaseDataResult = IDatabaseDataResult,
 > extends DatabaseEditAction<TKey, TCell, IGridEditApplyActionData, TResult> {
-  protected readonly editorData: Map<string, IGridUpdate<TCell>>;
-  protected readonly data: GridDataResultAction<TColumn, TRow, TKey, TCell, TResult>;
-  protected readonly historyManager: GridEditHistoryManager<TKey, TCell>;
+  protected readonly editorData: Map<string, IGridUpdate<TCell>> = new Map();
+  protected readonly data = inject(IDatabaseDataResultAction) as unknown as GridDataResultAction<TColumn, TRow, TKey, TCell, TResult>;
+  protected readonly historyManager = new GridEditHistoryManager<TKey, TCell>(
+    inject(GridHistoryAction) as unknown as GridHistoryAction<IGridHistoryData<TKey, TCell>, TResult>,
+  );
 
-  constructor(
-    source: IDatabaseDataSource<any, TResult>,
-    result: TResult,
-    data: IDatabaseDataResultAction<TKey, TResult>,
-    history: GridHistoryAction<any, TResult>,
-  ) {
-    super(source, result);
-    this.editorData = new Map();
-    this.data = data as GridDataResultAction<TColumn, TRow, TKey, TCell, TResult>;
-    this.historyManager = new GridEditHistoryManager<TKey, TCell>(history as GridHistoryAction<IGridHistoryData<TKey, TCell>, TResult>);
+  constructor() {
+    super();
 
     makeObservable<this, 'editorData' | '_setRows' | '_addRows' | '_deleteRows' | '_revertChanges' | '_setCells'>(this, {
       editorData: observable,

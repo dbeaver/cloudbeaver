@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { TabsBootstrap } from './Tabs/TabsBootstrap.js';
 import { SideBarPanelService } from './SideBarPanel/SideBarPanelService.js';
 import { LeftBarPanelService } from './SideBarPanel/LeftBarPanelService.js';
@@ -16,20 +16,13 @@ import { OptionsPanelService } from './Screens/AppScreen/OptionsPanelService.js'
 import { ClipboardBootstrap } from './Clipboard/ClipboardBootstrap.js';
 import { ClipboardService } from './Clipboard/ClipboardService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/core-ui',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, proxy(ClipboardBootstrap))
-      .addSingleton(Bootstrap, proxy(TabsBootstrap))
-      .addSingleton(ClipboardService)
-      .addSingleton(TabsBootstrap)
-      .addSingleton(SideBarPanelService)
-      .addSingleton(LeftBarPanelService)
-      .addSingleton(BottomPanelService)
-      .addSingleton(NavigationService)
-      .addSingleton(OptionsPanelService)
-      .addSingleton(ClipboardBootstrap);
-  },
-});
+export default Layer.module(
+  ClipboardBootstrap,
+  TabsBootstrap,
+  ClipboardService,
+  SideBarPanelService,
+  LeftBarPanelService,
+  BottomPanelService,
+  NavigationService,
+  OptionsPanelService,
+);

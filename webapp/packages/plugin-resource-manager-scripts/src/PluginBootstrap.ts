@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { getCachedDataResourceLoaderState } from '@cloudbeaver/core-resource';
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { SideBarPanelService } from '@cloudbeaver/core-ui';
@@ -18,17 +18,12 @@ import { ResourceManagerScriptsService, SCRIPTS_TAB_ID } from './ResourceManager
 
 const ResourceManagerScripts = importLazyComponent(() => import('./ResourceManagerScripts.js').then(m => m.ResourceManagerScripts));
 
-@injectable(() => [UserInfoResource, SideBarPanelService, ResourceManagerScriptsService, MenuService, ActionService])
 export class PluginBootstrap extends Bootstrap {
-  constructor(
-    private readonly userInfoResource: UserInfoResource,
-    private readonly sideBarPanelService: SideBarPanelService,
-    private readonly resourceManagerScriptsService: ResourceManagerScriptsService,
-    private readonly menuService: MenuService,
-    private readonly actionService: ActionService,
-  ) {
-    super();
-  }
+  private readonly userInfoResource = inject(UserInfoResource);
+  private readonly sideBarPanelService = inject(SideBarPanelService);
+  private readonly resourceManagerScriptsService = inject(ResourceManagerScriptsService);
+  private readonly menuService = inject(MenuService);
+  private readonly actionService = inject(ActionService);
 
   override register(): void | Promise<void> {
     this.registerMenu();

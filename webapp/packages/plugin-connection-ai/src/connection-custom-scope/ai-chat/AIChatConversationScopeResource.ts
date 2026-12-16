@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { CachedMapResource, isResourceAlias, resourceKeyList, ResourceKeyUtils, type ResourceKey } from '@cloudbeaver/core-resource';
 import { type AiDatabaseScope, GraphQLService } from '@cloudbeaver/core-sdk';
 
@@ -17,12 +17,11 @@ export interface IAIChatConversationScope {
   scope: AiDatabaseScope | null;
 }
 
-@injectable(() => [GraphQLService, AIChatConversationsResource])
 export class AIChatConversationScopeResource extends CachedMapResource<string, IAIChatConversationScope> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly aiChatConversationsResource: AIChatConversationsResource,
-  ) {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly aiChatConversationsResource = inject(AIChatConversationsResource);
+
+  constructor() {
     super();
 
     this.sync(this.aiChatConversationsResource);

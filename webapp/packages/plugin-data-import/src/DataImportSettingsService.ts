@@ -1,11 +1,11 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { HIGHEST_SETTINGS_LAYER } from '@cloudbeaver/core-root';
 import {
   createSettingsOverrideResolver,
@@ -23,19 +23,18 @@ const defaultSettings = schema.object({
 export type DataImportSettings = schema.infer<typeof defaultSettings>;
 export type DataImportSettingsSchema = typeof defaultSettings;
 
-@injectable(() => [SettingsProviderService, SettingsManagerService, SettingsResolverService])
 export class DataImportSettingsService {
+  private readonly settingsProviderService = inject(SettingsProviderService);
+  private readonly settingsManagerService = inject(SettingsManagerService);
+  private readonly settingsResolverService = inject(SettingsResolverService);
+
   get disabled(): boolean {
     return this.settings.getValue('plugin.data-import.disabled');
   }
 
   readonly settings: SettingsProvider<typeof defaultSettings>;
 
-  constructor(
-    private readonly settingsProviderService: SettingsProviderService,
-    private readonly settingsManagerService: SettingsManagerService,
-    private readonly settingsResolverService: SettingsResolverService,
-  ) {
+  constructor() {
     // Some settings registered in plugin-data-editor-public-settings & permissions
     this.settings = this.settingsProviderService.createSettings(defaultSettings);
 

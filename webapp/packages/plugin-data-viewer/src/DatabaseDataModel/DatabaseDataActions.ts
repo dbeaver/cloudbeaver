@@ -13,21 +13,26 @@ import type { IDatabaseDataAction, IDatabaseDataActionClass } from './IDatabaseD
 import type { IDatabaseDataActions } from './IDatabaseDataActions.js';
 import { IDatabaseDataResult } from './IDatabaseDataResult.js';
 import { IDatabaseDataSource } from './IDatabaseDataSource.js';
-import { Disposable, injectable, IServiceProvider, withExternal, type IServiceScope, type SingleServiceType } from '@cloudbeaver/core-di';
+import { Container, Disposable, formatServiceId, Layer, type ServiceId, inject } from '@cloudbeaver/core-di';
 
-@injectable(() => [IDatabaseDataSource, IServiceProvider])
+interface IResultScope<TResult> {
+  readonly container: Container<any>;
+  result: TResult;
+}
+
 export class DatabaseDataActions<TOptions, TResult extends IDatabaseDataResult>
   extends Disposable
   implements IDatabaseDataActions<TOptions, TResult>
 {
-  readonly registeredActions: Map<SingleServiceType<unknown>, SingleServiceType<unknown>[]>;
-  private resultScopes: Map<string, IServiceScope>;
+  private readonly source = inject(IDatabaseDataSource) as unknown as IDatabaseDataSource<TOptions, TResult>;
+  private readonly serviceProvider: Container<any> = inject(Container);
 
-  constructor(
-    private readonly source: IDatabaseDataSource<TOptions, TResult>,
-    private readonly serviceProvider: IServiceProvider,
-  ) {
+  readonly registeredActions: Map<ServiceId<unknown>, ServiceId<unknown>[]>;
+  private resultScopes: Map<string, IResultScope<TResult>>;
+
+  constructor() {
     super();
+
     this.registeredActions = new Map();
     this.resultScopes = new Map();
 
@@ -37,7 +42,7 @@ export class DatabaseDataActions<TOptions, TResult extends IDatabaseDataResult>
     });
   }
 
-  registerAction<T>(service: SingleServiceType<any>, implementation: SingleServiceType<T>): this {
+  registerAction<T>(service: ServiceId<any>, implementation: ServiceId<T>): this {
     let implementations = this.registeredActions.get(service);
 
     if (!implementations) {
@@ -51,7 +56,8 @@ export class DatabaseDataActions<TOptions, TResult extends IDatabaseDataResult>
 
     return this;
   }
-  unregisterAction<T>(service: SingleServiceType<any>, implementation: SingleServiceType<T>): this {
+
+  unregisterAction<T>(service: ServiceId<any>, implementation: ServiceId<T>): this {
     const implementations = this.registeredActions.get(service);
 
     if (implementations) {
@@ -65,7 +71,7 @@ export class DatabaseDataActions<TOptions, TResult extends IDatabaseDataResult>
     return this;
   }
 
-  getConstructor<T extends IDatabaseDataAction<TOptions, TResult>>(service: SingleServiceType<T>): SingleServiceType<T> {
+  getConstructor<T extends IDatabaseDataAction<TOptions, TResult>>(service: ServiceId<T>): ServiceId<T> {
     const possibleImplementations = this.registeredActions
       .get(service)
       ?.filter(action => isActionSupportsFormat(action as any, this.source.dataFormat));
@@ -73,15 +79,15 @@ export class DatabaseDataActions<TOptions, TResult extends IDatabaseDataResult>
     const impl = possibleImplementations?.[possibleImplementations.length - 1];
 
     if (!impl) {
-      throw new Error(`Action ${service.name} not found for format ${this.source.dataFormat}`);
+      throw new Error(`Action ${formatServiceId(service)} not found for format ${this.source.dataFormat}`);
     }
 
-    return impl as SingleServiceType<T>;
+    return impl as ServiceId<T>;
   }
 
-  tryGet<T>(result: TResult, Action: SingleServiceType<T, any[]>): T | undefined;
-  tryGet<T>(result: TResult, Action: SingleServiceType<unknown>, implementation: SingleServiceType<T, any[]>): T | undefined;
-  tryGet<T>(result: TResult, Action: SingleServiceType<T, any[]>, implementation?: SingleServiceType<unknown>): T | undefined {
+  tryGet<T>(result: TResult, Action: ServiceId<T>): T | undefined;
+  tryGet<T>(result: TResult, Action: ServiceId<unknown>, implementation: ServiceId<T>): T | undefined;
+  tryGet<T>(result: TResult, Action: ServiceId<T>, implementation?: ServiceId<unknown>): T | undefined {
     try {
       return this.get(result, Action, implementation!) as T;
     } catch {
@@ -89,25 +95,19 @@ export class DatabaseDataActions<TOptions, TResult extends IDatabaseDataResult>
     }
   }
 
-  get<T>(result: TResult, Action: SingleServiceType<T, any[]>): T;
-  get<T>(result: TResult, Action: SingleServiceType<unknown>, implementation: SingleServiceType<T, any[]>): T;
-  get<T>(result: TResult, Action: SingleServiceType<T, any[]>, implementation?: SingleServiceType<unknown>): T {
+  get<T>(result: TResult, Action: ServiceId<T>): T;
+  get<T>(result: TResult, Action: ServiceId<unknown>, implementation: ServiceId<T>): T;
+  get<T>(result: TResult, Action: ServiceId<T>, implementation?: ServiceId<unknown>): T {
     const scope = this.resultScopes.get(result.uniqueResultId);
 
     if (!scope) {
       throw new Error(`Result ${result.uniqueResultId} not found in the source`);
     }
 
-    const value = untracked(() =>
-      scope.serviceProvider.getService(
-        withExternal(Action)
-          .set(IDatabaseDataResult, result)
-          .set(IDatabaseDataSource, this.source as unknown),
-      ),
-    );
+    const value = untracked(() => scope.container.getUnsafe(Action));
 
-    if (implementation && !(value instanceof implementation)) {
-      throw new Error(`Action ${Action.name} not found for format ${this.source.dataFormat}`);
+    if (implementation && typeof implementation === 'function' && !(value instanceof implementation)) {
+      throw new Error(`Action ${formatServiceId(Action)} not found for format ${this.source.dataFormat}`);
     }
 
     return value;
@@ -117,25 +117,36 @@ export class DatabaseDataActions<TOptions, TResult extends IDatabaseDataResult>
     const scopes = Array.from(this.resultScopes.entries()).filter(([key]) => !results.find(result => result.uniqueResultId === key));
 
     for (const [key, scope] of scopes) {
-      scope[Symbol.dispose]?.();
+      scope.container.dispose();
       this.resultScopes.delete(key);
     }
 
     for (const result of results) {
-      if (!this.resultScopes.has(result.uniqueResultId)) {
-        this.resultScopes.set(result.uniqueResultId, this.serviceProvider.createScope());
+      const existing = this.resultScopes.get(result.uniqueResultId);
+
+      if (existing) {
+        existing.result = result;
+        continue;
       }
+
+      const scope: IResultScope<TResult> = {
+        result,
+        container: this.serviceProvider.createChildUnsafe(Layer.external(IDatabaseDataResult, () => scope.result)),
+      };
+
+      this.resultScopes.set(result.uniqueResultId, scope);
     }
 
     return this;
   }
 
-  protected override dispose(): Promise<void> | void {
+  override dispose(): Promise<void> | void {
     for (const scope of this.resultScopes.values()) {
-      scope[Symbol.dispose]?.();
+      scope.container.dispose();
     }
 
     this.resultScopes.clear();
+    super.dispose();
   }
 }
 

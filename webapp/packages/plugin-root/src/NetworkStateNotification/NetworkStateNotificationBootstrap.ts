@@ -1,23 +1,23 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { type INotification, NotificationService } from '@cloudbeaver/core-events';
 import { NetworkStateService } from '@cloudbeaver/core-root';
 
-@injectable(() => [NotificationService, NetworkStateService])
 export class NetworkStateNotificationBootstrap extends Bootstrap {
+  private readonly notificationService = inject(NotificationService);
+  private readonly networkStateService = inject(NetworkStateService);
+
   private activeNotification: INotification | null;
 
-  constructor(
-    private readonly notificationService: NotificationService,
-    private readonly networkStateService: NetworkStateService,
-  ) {
+  constructor() {
     super();
+
     this.activeNotification = null;
   }
 

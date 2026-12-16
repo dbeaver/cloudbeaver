@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { ResultDataFormat } from '@cloudbeaver/core-sdk';
 
 import { ResultSetSelectAction } from '../../DatabaseDataModel/Actions/ResultSet/ResultSetSelectAction.js';
@@ -17,11 +17,8 @@ import { isBooleanValuePresentationAvailable } from './isBooleanValuePresentatio
 
 const BooleanValuePresentation = importLazyComponent(() => import('./BooleanValuePresentation.js').then(module => module.BooleanValuePresentation));
 
-@injectable(() => [DataValuePanelService])
 export class BooleanValuePresentationBootstrap extends Bootstrap {
-  constructor(private readonly dataValuePanelService: DataValuePanelService) {
-    super();
-  }
+  private readonly dataValuePanelService = inject(DataValuePanelService);
 
   override register(): void {
     this.dataValuePanelService.add({

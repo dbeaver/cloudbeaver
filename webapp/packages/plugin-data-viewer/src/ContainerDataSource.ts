@@ -8,7 +8,7 @@
 import { computed, makeObservable, observable } from 'mobx';
 
 import type { ConnectionExecutionContextService, IConnectionExecutionContext, IConnectionExecutionContextInfo } from '@cloudbeaver/core-connections';
-import type { IServiceProvider } from '@cloudbeaver/core-di';
+import type { Container } from '@cloudbeaver/core-di';
 import type { ITask } from '@cloudbeaver/core-executor';
 import type { AsyncTask, AsyncTaskInfoService } from '@cloudbeaver/core-root';
 import {
@@ -44,7 +44,7 @@ export class ContainerDataSource<TOptions extends IDataContainerOptions = IDataC
   }
 
   constructor(
-    serviceProvider: IServiceProvider,
+    serviceProvider: Container<any>,
     graphQLService: GraphQLService,
     asyncTaskInfoService: AsyncTaskInfoService,
     protected connectionExecutionContextService: ConnectionExecutionContextService,

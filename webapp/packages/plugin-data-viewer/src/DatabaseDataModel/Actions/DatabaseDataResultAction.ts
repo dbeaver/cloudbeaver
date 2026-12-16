@@ -9,7 +9,6 @@ import type { ResultDataFormat } from '@cloudbeaver/core-sdk';
 
 import { DatabaseDataAction } from '../DatabaseDataAction.js';
 import type { IDatabaseDataResult } from '../IDatabaseDataResult.js';
-import type { IDatabaseDataSource } from '../IDatabaseDataSource.js';
 import type { IDatabaseDataResultAction } from './IDatabaseDataResultAction.js';
 
 export abstract class DatabaseDataResultAction<TKey, TResult extends IDatabaseDataResult>
@@ -22,9 +21,6 @@ export abstract class DatabaseDataResultAction<TKey, TResult extends IDatabaseDa
     return !this.result.data;
   }
 
-  constructor(source: IDatabaseDataSource<any, TResult>, result: TResult) {
-    super(source, result);
-  }
   abstract getIdentifier(key: TKey): string;
   abstract serialize(key: TKey): string;
 }

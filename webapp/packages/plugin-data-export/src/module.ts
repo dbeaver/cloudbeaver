@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Dependency, ModuleRegistry, proxy, Bootstrap } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { DefaultExportOutputSettingsResource } from './Dialog/DefaultExportOutputSettingsResource.js';
 import { PluginBootstrap } from './PluginBootstrap.js';
 import { DataTransferProcessorsResource } from './DataTransferProcessorsResource.js';
@@ -14,18 +14,11 @@ import { DataExportService } from './DataExportService.js';
 import { DataExportProcessService } from './DataExportProcessService.js';
 import { DataExportMenuService } from './DataExportMenuService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-data-export',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Dependency, proxy(DefaultExportOutputSettingsResource))
-      .addSingleton(Dependency, proxy(DataTransferProcessorsResource))
-      .addSingleton(Bootstrap, PluginBootstrap)
-      .addSingleton(DataExportMenuService)
-      .addSingleton(DefaultExportOutputSettingsResource)
-      .addSingleton(DataTransferProcessorsResource)
-      .addSingleton(DataExportService)
-      .addSingleton(DataExportProcessService);
-  },
-});
+export default Layer.module(
+  DefaultExportOutputSettingsResource,
+  DataTransferProcessorsResource,
+  PluginBootstrap,
+  DataExportMenuService,
+  DataExportService,
+  DataExportProcessService,
+);

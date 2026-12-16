@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { PluginConnectionsSettingsService } from './PluginConnectionsSettingsService.js';
 import { PublicConnectionFormService } from './PublicConnectionForm/PublicConnectionFormService.js';
 import { ConnectionsExplorerBootstrap } from './NavNodes/ConnectionsExplorerBootstrap.js';
@@ -23,37 +23,20 @@ import { AdvancedSettingsTabService } from './ConnectionForm/AdvancedSettings/Ad
 import { ConnectionDetailsTabService } from './ConnectionForm/ConnectionDetails/ConnectionDetailsTabService.js';
 import { InitializationSettingsTabService } from './ConnectionForm/InitializationSettings/InitializationSettingsTabService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-connections',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, proxy(ConnectionDriverPropertiesTabService))
-      .addSingleton(Bootstrap, proxy(ConnectionFoldersBootstrap))
-      .addSingleton(Bootstrap, proxy(ConnectionMenuBootstrap))
-      .addSingleton(Bootstrap, proxy(ConnectionOptionsTabService))
-      .addSingleton(Bootstrap, proxy(ConnectionDetailsTabService))
-      .addSingleton(Bootstrap, proxy(AdvancedSettingsTabService))
-      .addSingleton(Bootstrap, proxy(InitializationSettingsTabService))
-      .addSingleton(Bootstrap, proxy(ConnectionOriginInfoTabService))
-      .addSingleton(Bootstrap, proxy(ConnectionsExplorerBootstrap))
-      .addSingleton(Bootstrap, PluginBootstrap)
-      .addSingleton(Dependency, proxy(ConnectionAuthService))
-      .addSingleton(Dependency, proxy(PluginConnectionsSettingsService))
-      .addSingleton(Dependency, proxy(ConnectionNavNodeService))
-      .addSingleton(ConnectionAuthService)
-      .addSingleton(PluginConnectionsSettingsService)
-      .addSingleton(PublicConnectionFormService)
-      .addSingleton(ConnectionsExplorerBootstrap)
-      .addSingleton(ConnectionNavNodeService)
-      .addSingleton(ConnectionFoldersBootstrap)
-      .addSingleton(ConnectionMenuBootstrap)
-      .addSingleton(ConnectionOriginInfoTabService)
-      .addSingleton(ConnectionOptionsTabService)
-      .addSingleton(ConnectionDetailsTabService)
-      .addSingleton(AdvancedSettingsTabService)
-      .addSingleton(InitializationSettingsTabService)
-      .addSingleton(ConnectionDriverPropertiesTabService)
-      .addSingleton(ConnectionFormService);
-  },
-});
+export default Layer.module(
+  ConnectionDriverPropertiesTabService,
+  ConnectionFoldersBootstrap,
+  ConnectionMenuBootstrap,
+  ConnectionOptionsTabService,
+  ConnectionDetailsTabService,
+  AdvancedSettingsTabService,
+  InitializationSettingsTabService,
+  ConnectionOriginInfoTabService,
+  ConnectionsExplorerBootstrap,
+  PluginBootstrap,
+  ConnectionAuthService,
+  PluginConnectionsSettingsService,
+  ConnectionNavNodeService,
+  PublicConnectionFormService,
+  ConnectionFormService,
+);

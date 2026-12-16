@@ -6,14 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 
 export const PANEL_ID_LEFT_SIDEBAR = 'dbeaver-left-sidebar';
 export const PANEL_ID_RIGHT_SIDEBAR = 'dbeaver-right-sidebar';
 export const PANEL_ID_MAIN_CONTENT = 'dbeaver-main-content';
 export const PANEL_ID_BOTTOM_PANEL = 'tools-panel';
 
-@injectable()
 export class AppScreenService {
   static screenName = 'app';
   readonly placeholder: PlaceholderContainer;

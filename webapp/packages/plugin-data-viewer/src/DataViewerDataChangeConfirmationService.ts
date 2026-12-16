@@ -5,8 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { ConfirmationDialog } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { executorHandlerFilter, ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
@@ -16,13 +16,12 @@ import { DatabaseDataSourceOperation } from './DatabaseDataModel/IDatabaseDataSo
 import { TableViewerStorageService } from './TableViewer/TableViewerStorageService.js';
 import { IDatabaseDataEditAction } from './DatabaseDataModel/Actions/IDatabaseDataEditAction.js';
 
-@injectable(() => [CommonDialogService, TableViewerStorageService, NotificationService])
 export class DataViewerDataChangeConfirmationService {
-  constructor(
-    private readonly commonDialogService: CommonDialogService,
-    private readonly tableViewerStorageService: TableViewerStorageService,
-    private readonly notificationService: NotificationService,
-  ) {
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly tableViewerStorageService = inject(TableViewerStorageService);
+  private readonly notificationService = inject(NotificationService);
+
+  constructor() {
     this.checkUnsavedData = this.checkUnsavedData.bind(this);
   }
 

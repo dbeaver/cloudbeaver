@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { UserSettingsService } from '@cloudbeaver/core-settings-user';
@@ -18,18 +18,13 @@ const UserProfileSettings = importLazyComponent(() => import('./UserProfileSetti
 
 const SETTINGS_TAB_ID = 'settings';
 
-@injectable(() => [UserProfileTabsService, MenuService, ActionService, UserProfileOptionsPanelService, UserSettingsService, CommonDialogService])
 export class UserProfileSettingsPluginBootstrap extends Bootstrap {
-  constructor(
-    private readonly userProfileTabsService: UserProfileTabsService,
-    private readonly menuService: MenuService,
-    private readonly actionService: ActionService,
-    private readonly userProfileOptionsPanelService: UserProfileOptionsPanelService,
-    private readonly userSettingsService: UserSettingsService,
-    private readonly commonDialogService: CommonDialogService,
-  ) {
-    super();
-  }
+  private readonly userProfileTabsService = inject(UserProfileTabsService);
+  private readonly menuService = inject(MenuService);
+  private readonly actionService = inject(ActionService);
+  private readonly userProfileOptionsPanelService = inject(UserProfileOptionsPanelService);
+  private readonly userSettingsService = inject(UserSettingsService);
+  private readonly commonDialogService = inject(CommonDialogService);
 
   override register(): void {
     this.userProfileOptionsPanelService.onClose.addHandler(this.confirmDiscardChanges.bind(this));

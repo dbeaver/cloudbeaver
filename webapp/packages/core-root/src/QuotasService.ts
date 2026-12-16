@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { isNumber } from '@dbeaver/js-helpers';
 
 import { ServerResourceQuotasResource } from './ServerResourceQuotasResource.js';
@@ -29,8 +29,9 @@ const DEFAULT_QUOTAS: IQuotas = {
   sqlBinaryPreviewMaxLength: 261120,
 };
 
-@injectable(() => [ServerResourceQuotasResource])
 export class QuotasService {
+  private readonly serverResourceQuotasResource = inject(ServerResourceQuotasResource);
+
   get quotas(): IQuotas {
     return {
       sqlMaxRunningQueries: this.getQuota('sqlMaxRunningQueries'),
@@ -40,8 +41,6 @@ export class QuotasService {
       sqlBinaryPreviewMaxLength: this.getQuota('sqlBinaryPreviewMaxLength'),
     };
   }
-
-  constructor(private readonly serverResourceQuotasResource: ServerResourceQuotasResource) {}
 
   /**
    * Quotas should be manually loaded from ServerResourceQuotasResource before using this method

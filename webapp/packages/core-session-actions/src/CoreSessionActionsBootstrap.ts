@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { ConfirmationDialog } from '@cloudbeaver/core-blocks';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
@@ -14,17 +14,15 @@ import { WindowsService } from '@cloudbeaver/core-routing';
 import { CbServerEventId, type WsOpenUrlEvent } from '@cloudbeaver/core-sdk';
 
 import { SessionActionsEventHandler } from './SessionActionsEventHandler.js';
-import { renderUrlConfirmationDetails } from './UrlConfirmationDetails.js';
 
-@injectable(() => [SessionActionsEventHandler, NotificationService, CommonDialogService, WindowsService, SessionResource])
 export class CoreSessionActionsBootstrap extends Bootstrap {
-  constructor(
-    private readonly sessionActionsEventHandler: SessionActionsEventHandler,
-    private readonly notificationService: NotificationService,
-    private readonly commonDialogService: CommonDialogService,
-    private readonly windowsService: WindowsService,
-    private readonly sessionResource: SessionResource,
-  ) {
+  private readonly sessionActionsEventHandler = inject(SessionActionsEventHandler);
+  private readonly notificationService = inject(NotificationService);
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly windowsService = inject(WindowsService);
+  private readonly sessionResource = inject(SessionResource);
+
+  constructor() {
     super();
 
     this.sessionActionsEventHandler.onEvent(CbServerEventId.CbOpenUrl, this.handleOpenUrlEvent.bind(this), undefined, this.sessionResource);
@@ -34,6 +32,7 @@ export class CoreSessionActionsBootstrap extends Bootstrap {
     const { url, timestamp, actionId } = event;
 
     try {
+      const { renderUrlConfirmationDetails } = await import('./UrlConfirmationDetails.js');
       const { status } = await this.commonDialogService.open(ConfirmationDialog, {
         title: 'core_session_actions_open_url_title',
         message: 'core_session_actions_open_url_message',

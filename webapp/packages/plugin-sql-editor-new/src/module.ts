@@ -6,14 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { PluginBootstrap } from './PluginBootstrap.js';
 import { SQLCodeEditorPanelService } from './SQLEditor/SQLCodeEditorPanel/SQLCodeEditorPanelService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-sql-editor-new',
-
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(Bootstrap, PluginBootstrap).addSingleton(SQLCodeEditorPanelService);
-  },
-});
+export default Layer.module(PluginBootstrap, SQLCodeEditorPanelService);

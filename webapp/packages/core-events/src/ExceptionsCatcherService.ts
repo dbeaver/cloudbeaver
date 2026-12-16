@@ -5,20 +5,17 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 
 import { NotificationService } from './NotificationService.js';
 
-@injectable(() => [NotificationService])
 export class ExceptionsCatcherService extends Bootstrap {
+  private readonly notificationService = inject(NotificationService);
+
   baseCatcher: OnErrorEventHandler | null = null;
 
   private readonly ignored: string[] = [];
   private readonly messageTitle = 'Uncaught exception';
-
-  constructor(private readonly notificationService: NotificationService) {
-    super();
-  }
 
   override register(): void {
     this.baseCatcher = window.onerror;
@@ -35,8 +32,7 @@ export class ExceptionsCatcherService extends Bootstrap {
 
   private readonly catcher = (event: Event | string, source?: string, lineno?: number, colno?: number, _error?: Error) => {
     if (_error) {
-      this.notificationService.logException(_error, 
-      _error.name || this.messageTitle);
+      this.notificationService.logException(_error, _error.name || this.messageTitle);
     } else {
       const message = String(event);
       this.notificationService.logError({

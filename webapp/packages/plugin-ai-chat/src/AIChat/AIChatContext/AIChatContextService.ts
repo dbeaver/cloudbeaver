@@ -8,7 +8,7 @@
 
 import { makeObservable, observable, reaction, type IReactionDisposer } from 'mobx';
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { ProjectsService } from '@cloudbeaver/core-projects';
 import { ConnectionSchemaManagerService } from '@cloudbeaver/plugin-datasource-context-switch';
 import {
@@ -28,8 +28,9 @@ export interface IAIChatContextInfo {
 
 const SYNC_CONTEXT_DELAY = 500;
 
-@injectable(() => [ConnectionSchemaManagerService, UserInfoResource, ProjectsService])
 export class AIChatContextService extends Bootstrap {
+  private readonly connectionSchemaManagerService = inject(ConnectionSchemaManagerService);
+
   onContextChange: SyncExecutor<IAIChatContextInfo | null>;
 
   get currentContext(): IAIChatContextInfo | null {
@@ -39,12 +40,10 @@ export class AIChatContextService extends Bootstrap {
   private context: IAIChatContextInfo | null = null;
   private reactionDisposer: IReactionDisposer | null;
 
-  constructor(
-    private readonly connectionSchemaManagerService: ConnectionSchemaManagerService,
-    userInfoResource: UserInfoResource,
-    projectsService: ProjectsService,
-  ) {
+  constructor() {
     super();
+    const userInfoResource = inject(UserInfoResource);
+    const projectsService = inject(ProjectsService);
 
     this.onContextChange = new SyncExecutor<IAIChatContextInfo | null>();
     this.reactionDisposer = null;

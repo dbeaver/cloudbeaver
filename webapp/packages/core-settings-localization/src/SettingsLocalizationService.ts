@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { computed, makeObservable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { DEFAULT_LOCALE } from '@cloudbeaver/core-localization';
 import { SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema } from '@cloudbeaver/core-utils';
@@ -19,14 +19,15 @@ const settingsSchema = schema.object({
 export type ILocalizationSettingsSchema = typeof settingsSchema;
 export type ILocalizationSettings = schema.infer<ILocalizationSettingsSchema>;
 
-@injectable(() => [SettingsProviderService])
 export class SettingsLocalizationService {
+  private readonly settingsProviderService = inject(SettingsProviderService);
+
   get language(): string {
     return this.settingsProvider.getValue('core.localization.language');
   }
   readonly settingsProvider: SettingsProvider<ILocalizationSettingsSchema>;
 
-  constructor(private readonly settingsProviderService: SettingsProviderService) {
+  constructor() {
     this.settingsProvider = this.settingsProviderService.createSettings(settingsSchema);
 
     makeObservable(this, {
