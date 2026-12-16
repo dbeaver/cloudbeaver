@@ -11,11 +11,11 @@ import { runInAction } from 'mobx';
 import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapResource, type ResourceKeySimple, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { EAdminPermission, SessionPermissionsResource } from '@cloudbeaver/core-root';
-import { GraphQLService, type AiEngineConfig, type AiModelInfo, type IObjectPropertyInfo } from '@cloudbeaver/core-sdk';
+import { GraphQLService, type AiEngineConfig, type GetEngineModelsQuery, type IObjectPropertyInfo } from '@cloudbeaver/core-sdk';
 
 export const MODEL_PROPERTY_ID = 'model';
 export const CONTEXT_WINDOW_SIZE_PROPERTY_ID = 'contextWindowSize';
-export const TEMPERATURE_PROPERTY_ID = 'temperature';
+export type AIProfileModel = GetEngineModelsQuery['models'][number];
 
 @injectable(() => [GraphQLService, SessionPermissionsResource])
 export class AIEnginePropertiesResource extends CachedMapResource<string, IObjectPropertyInfo[]> {
@@ -33,8 +33,8 @@ export class AIEnginePropertiesResource extends CachedMapResource<string, IObjec
     return properties;
   }
 
-  async loadModels(engineId: string, profileId?: string, settings?: AiEngineConfig): Promise<AiModelInfo[]> {
-    const { models } = await this.graphQLService.sdk.getEngineModels({ engineId, profileId, settings });
+  async loadModels(engineId: string, profileId?: string, refreshCatalog?: boolean): Promise<AIProfileModel[]> {
+    const { models } = await this.graphQLService.sdk.getEngineModels({ engineId, profileId, refreshCatalog });
     return models;
   }
 

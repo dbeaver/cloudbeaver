@@ -12,6 +12,7 @@
     "@wroud/ts-template": "^0",
     "happy-dom": "^21",
     "rimraf": "^6",
-    "vitest": "^4"
+    "vite": "^8",
+    "vitest": "^5"
   }
 }

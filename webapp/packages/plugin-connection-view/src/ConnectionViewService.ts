@@ -40,7 +40,13 @@ export class ConnectionViewService {
     const connection = await this.connectionInfoResource.load(connectionKey);
 
     if (connection.nodePath && connection.connected) {
-      await this.navNodeManagerService.refreshNode(connection.nodePath);
+      const children = this.navNodeManagerService.getTree(connection.nodePath);
+
+      if (!children || children.some(id => !this.navNodeManagerService.getNode(id)?.folder)) {
+        await this.navNodeManagerService.refreshTreeWithDeferredInvalidation(connection.nodePath);
+      } else {
+        await this.navNodeManagerService.refreshNode(connection.nodePath);
+      }
     }
   }
 }

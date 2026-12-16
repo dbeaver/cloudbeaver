@@ -66,7 +66,7 @@ public interface DBWServiceAI extends DBWService {
         @NotNull WebSession webSession,
         @NotNull String engineId,
         @Nullable String profileId,
-        @WebParameterSecure @Nullable Map<String, Object> engineSettings
+        boolean refreshCatalog
     ) throws DBWebException;
 
     @NotNull
