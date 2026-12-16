@@ -1,8 +1,9 @@
 fragment AdminPermissionInfo on AdminPermissionInfo {
-    id
-    label
-    description
+  id
+  label
+  description
+  hidden
 
-    #provider
-    category
+  #provider
+  category
 }

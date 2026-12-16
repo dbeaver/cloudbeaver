@@ -6,7 +6,8 @@
     <extension point="io.cloudbeaver.service">
         <service id="admin" label="User administration" description="User administration services" class="io.cloudbeaver.service.admin.WebServiceBindingAdmin">
             <permission id="admin" label="Admin Full Access" category="admin" scope="subject" description="Provides access to the CloudBeaver configuration"/>
-            <permission id="permission.data-editor.read" label="Direct Database Access" category="admin" scope="subject" description="Allows direct access to connection data, subject to other required permissions"/>
+            <permission id="permission.data-editor.read" label="Direct Database Access" category="admin" scope="subject" hidden="true" description="Allows direct access to connection data, subject to other required permissions"/>
+            <permission id="permission.connection.metadata.read" label="Read Connection Metadata" category="admin" scope="subject" hidden="true" description="Allows browsing the structure and reading the definitions of database objects, subject to other required permissions"/>
         </service>
     </extension>
 
