@@ -1,6 +1,6 @@
 /*
  * DBeaver - Universal Database Manager
- * Copyright (C) 2010-2025 DBeaver Corp and others
+ * Copyright (C) 2010-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -54,5 +54,11 @@ public class WSSessionTaskInfoEvent extends WSAbstractSessionEvent {
 
     public boolean isRunning() {
         return running;
+    }
+
+    @Override
+    public boolean isForceProcessed() {
+        // A task can finish before the server processes the client's task topic subscription.
+        return !running;
     }
 }
