@@ -67,35 +67,35 @@ export default {
     },
   },
   create(context) {
-    return {
-      ImportDeclaration(node) {
-        if (node.source.value !== 'mobx' || node.importKind === 'type') {
-          return;
+    function checkImport(node) {
+      if (node.source.value !== 'mobx' || node.importKind === 'type') {
+        return;
+      }
+
+      for (const variable of context.sourceCode.getDeclaredVariables(node)) {
+        const specifier = variable.defs[0].node;
+        const namespace = specifier.type === 'ImportNamespaceSpecifier';
+
+        if (!namespace && (specifier.importKind === 'type' || specifier.imported?.name !== 'runInAction')) {
+          continue;
         }
 
-        for (const variable of context.sourceCode.getDeclaredVariables(node)) {
-          const specifier = variable.defs[0].node;
-          const namespace = specifier.type === 'ImportNamespaceSpecifier';
+        for (const { identifier } of variable.references) {
+          const callee = namespace ? identifier.parent : identifier;
 
-          if (!namespace && (specifier.importKind === 'type' || specifier.imported?.name !== 'runInAction')) {
+          if (namespace && (callee.type !== 'MemberExpression' || callee.computed || callee.property.name !== 'runInAction')) {
             continue;
           }
 
-          for (const { identifier } of variable.references) {
-            const callee = namespace ? identifier.parent : identifier;
+          const call = callee.parent;
 
-            if (namespace && (callee.type !== 'MemberExpression' || callee.computed || callee.property.name !== 'runInAction')) {
-              continue;
-            }
-
-            const call = callee.parent;
-
-            if (call.type === 'CallExpression' && call.callee === callee && call.arguments.length === 1 && isSingleMutation(call.arguments[0])) {
-              context.report({ node: callee, messageId: 'singleMutation' });
-            }
+          if (call.type === 'CallExpression' && call.callee === callee && call.arguments.length === 1 && isSingleMutation(call.arguments[0])) {
+            context.report({ node: callee, messageId: 'singleMutation' });
           }
         }
-      },
-    };
+      }
+    }
+
+    return { ImportDeclaration: checkImport };
   },
 };
