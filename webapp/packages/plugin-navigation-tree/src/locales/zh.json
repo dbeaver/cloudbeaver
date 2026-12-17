@@ -1,4 +1,5 @@
 {
+  "plugin_navigation_tree_filtered": "已筛选",
   "plugin_navigation_tree_delete_success": "删除已成功完成",
   "plugin_navigation_tree_delete_partial": "删除已部分完成",
   "plugin_navigation_tree_delete_result": "已删除：所选 {total} 个对象中的 {count} 个。",

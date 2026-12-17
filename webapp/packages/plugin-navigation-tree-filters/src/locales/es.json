@@ -1,11 +1,22 @@
 {
   "plugin_navigation_tree_filters_title": "Filtros",
-  "plugin_navigation_tree_filters_info": "Puede usar máscaras (%, _ y *)",
+  "plugin_navigation_tree_filters_navigator": "Filtros del navegador",
+  "plugin_navigation_tree_filters_info": "En un patrón, % y * representan cualquier cantidad de caracteres y _ representa un solo carácter.",
+  "plugin_navigation_tree_filters_invalid": "Introduzca un patrón no vacío que aún no esté en esta lista.",
+  "plugin_navigation_tree_filters_placeholder": "Nombre o patrón",
+  "plugin_navigation_tree_filters_empty": "Sin patrones",
   "plugin_navigation_tree_filters_configuration": "Configurar filtro de \"{name}\"",
   "plugin_navigation_tree_filters_reset": "Restablecer filtro",
   "plugin_navigation_tree_filters_filter": "Filtro",
-  "plugin_navigation_tree_filters_include": "Incluir",
-  "plugin_navigation_tree_filters_exclude": "Excluir",
+  "plugin_navigation_tree_filters_include": "Mostrar solo",
+  "plugin_navigation_tree_filters_exclude": "Todos excepto",
   "plugin_navigation_tree_filters_submit_fail": "No se pudieron aplicar los filtros",
-  "plugin_navigation_tree_filters_reset_fail": "No se pudieron restablecer los filtros"
+  "plugin_navigation_tree_filters_reset_fail": "No se pudieron restablecer los filtros",
+  "plugin_navigation_tree_filters_scope": "Ámbito del filtro",
+  "plugin_navigation_tree_filters_user": "Usuario actual",
+  "plugin_navigation_tree_filters_shared": "Todos los usuarios",
+  "plugin_navigation_tree_filters_reset_user": "Restablecer los filtros del usuario actual",
+  "plugin_navigation_tree_filters_reset_shared": "Restablecer los filtros para todos los usuarios",
+  "plugin_navigation_tree_filters_hint": "Los filtros se aplican al navegador, las listas de objetos, las sugerencias SQL y las descripciones de esquemas del chat de IA. Las herramientas del chat aún pueden listar tablas ocultas. Los permisos no cambian.",
+  "plugin_navigation_tree_filters_load_fail": "No se pudieron cargar los filtros"
 }

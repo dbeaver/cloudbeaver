@@ -1,11 +1,22 @@
 {
   "plugin_navigation_tree_filters_title": "Filtri",
-  "plugin_navigation_tree_filters_info": "Puoi usare maschere (%,_and*)",
+  "plugin_navigation_tree_filters_navigator": "Filtri del navigatore",
+  "plugin_navigation_tree_filters_info": "In un modello, % e * sostituiscono un numero qualsiasi di caratteri e _ un solo carattere.",
+  "plugin_navigation_tree_filters_invalid": "Inserisci un modello non vuoto che non sia già presente in questo elenco.",
+  "plugin_navigation_tree_filters_placeholder": "Nome o modello",
+  "plugin_navigation_tree_filters_empty": "Nessun modello aggiunto",
   "plugin_navigation_tree_filters_configuration": "Configura il filtro \"{name}\"",
   "plugin_navigation_tree_filters_reset": "Reimposta filtro",
   "plugin_navigation_tree_filters_filter": "Filtro",
-  "plugin_navigation_tree_filters_include": "Includi",
-  "plugin_navigation_tree_filters_exclude": "Escludi",
+  "plugin_navigation_tree_filters_include": "Mostra solo",
+  "plugin_navigation_tree_filters_exclude": "Tutti tranne",
   "plugin_navigation_tree_filters_submit_fail": "Impossibile applicare i filtri",
-  "plugin_navigation_tree_filters_reset_fail": "Impossibile reimpostare i filtri"
+  "plugin_navigation_tree_filters_reset_fail": "Impossibile reimpostare i filtri",
+  "plugin_navigation_tree_filters_scope": "Ambito del filtro",
+  "plugin_navigation_tree_filters_user": "Utente corrente",
+  "plugin_navigation_tree_filters_shared": "Tutti gli utenti",
+  "plugin_navigation_tree_filters_reset_user": "Reimposta i filtri dell’utente corrente",
+  "plugin_navigation_tree_filters_reset_shared": "Reimposta i filtri per tutti gli utenti",
+  "plugin_navigation_tree_filters_hint": "I filtri si applicano al navigatore, agli elenchi di oggetti, ai suggerimenti SQL e alle descrizioni degli schemi per la chat IA. Gli strumenti della chat possono comunque elencare le tabelle nascoste. I permessi restano invariati.",
+  "plugin_navigation_tree_filters_load_fail": "Impossibile caricare i filtri"
 }

@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -13,85 +13,77 @@ import {
   CommonDialogFooter,
   CommonDialogHeader,
   CommonDialogWrapper,
-  Group,
-  Loader,
+  InfoItem,
+  Radio,
+  RadioGroup,
   s,
-  useAutoLoad,
   useS,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
 import type { DialogComponentProps } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
-import { type NavNode, NavTreeResource } from '@cloudbeaver/core-navigation-tree';
 
 import { FiltersTable } from './FiltersTable.js';
 import styles from './NavigationTreeFiltersDialog.module.css';
-import { useFilters } from './useFilters.js';
+import { type INavFiltersPayload, useNavFiltersDialog } from './useNavFiltersDialog.js';
 
-interface Payload {
-  node: NavNode;
-}
-
-export const NavigationTreeFiltersDialog = observer<DialogComponentProps<Payload>>(function NavigationTreeFiltersDialog({
-  rejectDialog,
-  resolveDialog,
-  payload,
-}) {
+export const NavigationTreeFiltersDialog = observer<DialogComponentProps<INavFiltersPayload>>(function NavigationTreeFiltersDialog(props) {
   const translate = useTranslate();
   const style = useS(styles);
-  const notificationService = useService(NotificationService);
-  const navTreeResource = useService(NavTreeResource);
-  const state = useFilters(payload.node.uri);
-
-  useAutoLoad(NavigationTreeFiltersDialog, state);
-
-  async function submit() {
-    try {
-      await navTreeResource.setFilter(payload.node.uri, state.filters.include, state.filters.exclude);
-      resolveDialog();
-    } catch (exception: any) {
-      notificationService.logException(exception, 'plugin_navigation_tree_filters_submit_fail');
-    }
-  }
+  const { part, path, disabled, canApply, select, close, submit } = useNavFiltersDialog(props);
 
   return (
-    <CommonDialogWrapper size="large">
+    <CommonDialogWrapper size="large" className={style['dialog']}>
       <CommonDialogHeader
-        title={translate('plugin_navigation_tree_filters_configuration', undefined, { name: payload.node.name })}
+        className={style['header']}
+        title={translate('plugin_navigation_tree_filters_configuration', undefined, { name: props.payload.node.name })}
+        subTitle={
+          <span className={style['path']} title={path}>
+            {path}
+          </span>
+        }
         icon="filter"
-        onReject={rejectDialog}
+        onReject={disabled ? undefined : close}
       />
-      <CommonDialogBody noOverflow noBodyPadding>
-        <Loader state={state}>
-          <Group box>
-            <div className={s(style, { tablesContainer: true })}>
-              <div className={s(style, { tableContainer: true })}>
-                <FiltersTable
-                  title={translate('plugin_navigation_tree_filters_include')}
-                  filters={state.filters.include}
-                  onAdd={state.include}
-                  onDelete={state.deleteInclude}
-                />
-              </div>
-              <div className={s(style, { tableContainer: true })}>
-                <FiltersTable
-                  title={translate('plugin_navigation_tree_filters_exclude')}
-                  filters={state.filters.exclude}
-                  onAdd={state.exclude}
-                  onDelete={state.deleteExclude}
-                />
-              </div>
+      <CommonDialogBody noOverflow>
+        <div className={s(style, { content: true })} inert={disabled}>
+          <div className={s(style, { scope: true })}>
+            {part.initialState.shared ? (
+              <RadioGroup name="scope" aria-label={translate('plugin_navigation_tree_filters_scope')} value={part.scope} onChange={select}>
+                <Radio value="user" small keepSize>
+                  {translate('plugin_navigation_tree_filters_user')}
+                </Radio>
+                <Radio value="shared" small keepSize>
+                  {translate('plugin_navigation_tree_filters_shared')}
+                </Radio>
+              </RadioGroup>
+            ) : (
+              translate('plugin_navigation_tree_filters_user')
+            )}
+          </div>
+          <div key={part.scope} className={s(style, { tablesContainer: true })}>
+            <FiltersTable title={translate('plugin_navigation_tree_filters_include')} part={part} list="include" />
+            <FiltersTable title={translate('plugin_navigation_tree_filters_exclude')} part={part} list="exclude" />
+          </div>
+          <div className={style['hints']}>
+            <div aria-live="polite">
+              {part.editValid ? (
+                <InfoItem info="plugin_navigation_tree_filters_info" icon="/icons/preload/info_icon_sm.svg" compact />
+              ) : (
+                <InfoItem className={style['error']} info="plugin_navigation_tree_filters_invalid" icon="/icons/preload/error_icon_sm.svg" compact />
+              )}
             </div>
-          </Group>
-        </Loader>
+            <InfoItem info="plugin_navigation_tree_filters_hint" icon="/icons/preload/info_icon_sm.svg" compact />
+          </div>
+        </div>
       </CommonDialogBody>
       <CommonDialogFooter>
         <div className={s(style, { footerContainer: true })}>
-          <Button variant="secondary" onClick={() => rejectDialog()}>
+          <Button variant="secondary" disabled={disabled} onClick={close}>
             {translate('ui_close')}
           </Button>
-          <Button onClick={submit}>{translate('ui_apply')}</Button>
+          <Button disabled={!canApply} loader onClick={submit}>
+            {translate('ui_apply')}
+          </Button>
         </div>
       </CommonDialogFooter>
     </CommonDialogWrapper>

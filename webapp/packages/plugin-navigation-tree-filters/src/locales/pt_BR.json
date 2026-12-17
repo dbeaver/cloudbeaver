@@ -1,11 +1,22 @@
 {
   "plugin_navigation_tree_filters_title": "Filtros",
-  "plugin_navigation_tree_filters_info": "Você pode usar máscaras (%, _ e *)",
+  "plugin_navigation_tree_filters_navigator": "Filtros do navegador",
+  "plugin_navigation_tree_filters_info": "Em um padrão, % e * representam qualquer quantidade de caracteres e _ representa um único caractere.",
+  "plugin_navigation_tree_filters_invalid": "Insira um padrão não vazio que ainda não esteja nesta lista.",
+  "plugin_navigation_tree_filters_placeholder": "Nome ou padrão",
+  "plugin_navigation_tree_filters_empty": "Nenhum padrão adicionado",
   "plugin_navigation_tree_filters_configuration": "Configurar filtro de \"{name}\"",
   "plugin_navigation_tree_filters_reset": "Redefinir filtro",
   "plugin_navigation_tree_filters_filter": "Filtro",
-  "plugin_navigation_tree_filters_include": "Incluir",
-  "plugin_navigation_tree_filters_exclude": "Excluir",
+  "plugin_navigation_tree_filters_include": "Mostrar apenas",
+  "plugin_navigation_tree_filters_exclude": "Todos, exceto",
   "plugin_navigation_tree_filters_submit_fail": "Não foi possível aplicar os filtros",
-  "plugin_navigation_tree_filters_reset_fail": "Não foi possível redefinir os filtros"
+  "plugin_navigation_tree_filters_reset_fail": "Não foi possível redefinir os filtros",
+  "plugin_navigation_tree_filters_scope": "Escopo do filtro",
+  "plugin_navigation_tree_filters_user": "Usuário atual",
+  "plugin_navigation_tree_filters_shared": "Todos os usuários",
+  "plugin_navigation_tree_filters_reset_user": "Redefinir filtros do usuário atual",
+  "plugin_navigation_tree_filters_reset_shared": "Redefinir filtros para todos os usuários",
+  "plugin_navigation_tree_filters_hint": "Os filtros se aplicam ao navegador, às listas de objetos, às sugestões SQL e às descrições de esquemas do chat de IA. As ferramentas do chat ainda podem listar tabelas ocultas. As permissões não mudam.",
+  "plugin_navigation_tree_filters_load_fail": "Falha ao carregar os filtros"
 }

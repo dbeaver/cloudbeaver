@@ -9,7 +9,17 @@ import { reaction } from 'mobx';
 import { observer } from 'mobx-react-lite';
 import { useState } from 'react';
 
-import { type IScrollState, Link, s, useControlledScroll, useExecutor, useS, useTable, useTranslate } from '@cloudbeaver/core-blocks';
+import {
+  type IScrollState,
+  Link,
+  s,
+  TextPlaceholder,
+  useControlledScroll,
+  useExecutor,
+  useS,
+  useTable,
+  useTranslate,
+} from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { type DBObject, NavTreeResource } from '@cloudbeaver/core-navigation-tree';
 import { useTabLocalState } from '@cloudbeaver/core-ui';
@@ -20,6 +30,7 @@ import { useNode } from '@cloudbeaver/plugin-navigation-tree';
 
 import { ObjectPropertyTableFooter } from '../ObjectPropertyTableFooter.js';
 import classes from './Table.module.css';
+import { FilteredTablePlaceholder } from './FilteredTablePlaceholder.js';
 import { ObjectMenuCell } from './ObjectMenuCell.js';
 import { SelectorFormatter } from './Columns/ColumnSelect/SelectorFormatter.js';
 import { createConnectionParam, useConnectionTypeColor } from '@cloudbeaver/core-connections';
@@ -149,25 +160,36 @@ export const Table = observer<ITableProps>(function Table({ objects, hasNextPage
   const connectionKey = node?.objectId && node.projectId ? createConnectionParam(node.projectId, node.objectId) : undefined;
   const typeColor = useConnectionTypeColor(connectionKey);
 
-  if (objects.length === 0) {
+  if (!node) {
     return null;
   }
 
+  const placeholder =
+    node.filtered && !hasNextPage ? (
+      <FilteredTablePlaceholder folder={node} />
+    ) : (
+      <TextPlaceholder>{translate('plugin_object_viewer_table_no_items')}</TextPlaceholder>
+    );
+
   return (
     <div ref={setTableContainerRef} className={s(styles, { container: true })}>
-      <DataGrid
-        className={s(styles, { dataGrid: true })}
-        cell={cell}
-        cellTooltip={cellTooltip}
-        getHeaderWidth={getHeaderWidth}
-        getHeaderResizable={getHeaderResizable}
-        columnCount={columnCount}
-        headerText={headerText}
-        getRowHeight={() => 40}
-        rowCount={rowCount}
-        onScrollToBottom={loadMore}
-        onCellKeyDown={cellCopy.handleKeyDown}
-      />
+      {objects.length === 0 ? (
+        placeholder
+      ) : (
+        <DataGrid
+          className={s(styles, { dataGrid: true })}
+          cell={cell}
+          cellTooltip={cellTooltip}
+          getHeaderWidth={getHeaderWidth}
+          getHeaderResizable={getHeaderResizable}
+          columnCount={columnCount}
+          headerText={headerText}
+          getRowHeight={() => 40}
+          rowCount={rowCount}
+          onScrollToBottom={loadMore}
+          onCellKeyDown={cellCopy.handleKeyDown}
+        />
+      )}
       {hasNextPage && (
         <div className={s(styles, { info: true })}>
           <Link title={translate('app_navigationTree_limited')} onClick={loadMore}>
@@ -175,7 +197,12 @@ export const Table = observer<ITableProps>(function Table({ objects, hasNextPage
           </Link>
         </div>
       )}
-      <ObjectPropertyTableFooter className={s(styles, { objectPropertyTableFooter: true })} state={tableState} style={{ background: typeColor }} />
+      <ObjectPropertyTableFooter
+        nodeId={node.uri}
+        className={s(styles, { objectPropertyTableFooter: true })}
+        state={tableState}
+        style={{ background: typeColor }}
+      />
     </div>
   );
 });

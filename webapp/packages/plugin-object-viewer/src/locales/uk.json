@@ -4,5 +4,6 @@
   "plugin_object_viewer_table_name": "Назва",
   "plugin_object_viewer_table_no_items": "Немає елементів для відображення",
   "plugin_object_viewer_error": "Під час завантаження вкладки сталася помилка",
-  "plugin_object_viewer_delete_object_fail": "Не вдалося видалити об’єкт"
+  "plugin_object_viewer_delete_object_fail": "Не вдалося видалити об’єкт",
+  "plugin_object_viewer_table_no_matches": "Немає об’єктів, що відповідають фільтрам"
 }

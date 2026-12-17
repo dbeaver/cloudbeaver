@@ -30,6 +30,7 @@ export * from './NavigationTree/ElementsTree/NavigationTreeNode/TreeNodeMenu/MEN
 export * from './NavigationTree/ElementsTree/NavigationTreeNode/NavigationNodeRendererLoader.js';
 export * from './NavigationTree/ElementsTree/NavigationTreeNode/isDraggingInsideProject.js';
 
+export * from './NavigationTree/ElementsTree/ACTION_RESET_FILTERS.js';
 export * from './NavigationTree/ElementsTree/DATA_CONTEXT_ELEMENTS_TREE.js';
 
 export * from './NavigationTree/ElementsTree/ElementsTreeLoader.js';

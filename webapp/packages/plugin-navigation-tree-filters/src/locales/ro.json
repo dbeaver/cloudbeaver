@@ -1,11 +1,22 @@
 {
   "plugin_navigation_tree_filters_title": "Filtre",
-  "plugin_navigation_tree_filters_info": "Puteți utiliza măști (%, _ și *)",
+  "plugin_navigation_tree_filters_navigator": "Filtre navigator",
+  "plugin_navigation_tree_filters_info": "Într-un model, % și * înlocuiesc orice număr de caractere, iar _ înlocuiește un singur caracter.",
+  "plugin_navigation_tree_filters_invalid": "Introduceți un model nevid care nu există deja în această listă.",
+  "plugin_navigation_tree_filters_placeholder": "Nume sau model",
+  "plugin_navigation_tree_filters_empty": "Niciun model adăugat",
   "plugin_navigation_tree_filters_configuration": "Configurează filtrul \"{name}\"",
   "plugin_navigation_tree_filters_reset": "Resetează filtrul",
   "plugin_navigation_tree_filters_filter": "Filtru",
-  "plugin_navigation_tree_filters_include": "Include",
-  "plugin_navigation_tree_filters_exclude": "Exclude",
+  "plugin_navigation_tree_filters_include": "Afișează doar",
+  "plugin_navigation_tree_filters_exclude": "Toate cu excepția",
   "plugin_navigation_tree_filters_submit_fail": "Aplicarea filtrelor a eșuat",
-  "plugin_navigation_tree_filters_reset_fail": "Resetarea filtrelor a eșuat"
+  "plugin_navigation_tree_filters_reset_fail": "Resetarea filtrelor a eșuat",
+  "plugin_navigation_tree_filters_scope": "Domeniul filtrului",
+  "plugin_navigation_tree_filters_user": "Utilizatorul curent",
+  "plugin_navigation_tree_filters_shared": "Toți utilizatorii",
+  "plugin_navigation_tree_filters_reset_user": "Resetează filtrele utilizatorului curent",
+  "plugin_navigation_tree_filters_reset_shared": "Resetează filtrele pentru toți utilizatorii",
+  "plugin_navigation_tree_filters_hint": "Filtrele se aplică în navigator, în listele de obiecte, în sugestiile SQL și în descrierile schemelor pentru chatul AI. Instrumentele de chat pot lista în continuare tabelele ascunse. Permisiunile rămân neschimbate.",
+  "plugin_navigation_tree_filters_load_fail": "Nu s-au putut încărca filtrele"
 }

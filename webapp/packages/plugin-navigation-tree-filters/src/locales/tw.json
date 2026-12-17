@@ -1,11 +1,22 @@
 {
   "plugin_navigation_tree_filters_title": "篩選器",
-  "plugin_navigation_tree_filters_info": "您可以使用萬用字元（%、_ 及 *）",
+  "plugin_navigation_tree_filters_navigator": "導覽器篩選器",
+  "plugin_navigation_tree_filters_info": "在比對模式中，% 和 * 可比對任意數量的字元，_ 可比對單一字元。",
+  "plugin_navigation_tree_filters_invalid": "請輸入非空白且不在此清單中的模式。",
+  "plugin_navigation_tree_filters_placeholder": "名稱或模式",
+  "plugin_navigation_tree_filters_empty": "尚未新增模式",
   "plugin_navigation_tree_filters_configuration": "設定「{name}」篩選器",
   "plugin_navigation_tree_filters_reset": "重設篩選器",
   "plugin_navigation_tree_filters_filter": "篩選器",
-  "plugin_navigation_tree_filters_include": "包含",
-  "plugin_navigation_tree_filters_exclude": "排除",
+  "plugin_navigation_tree_filters_include": "僅顯示",
+  "plugin_navigation_tree_filters_exclude": "顯示下列項目以外的所有項目",
   "plugin_navigation_tree_filters_submit_fail": "無法套用篩選器",
-  "plugin_navigation_tree_filters_reset_fail": "無法重設篩選器"
+  "plugin_navigation_tree_filters_reset_fail": "無法重設篩選器",
+  "plugin_navigation_tree_filters_scope": "篩選範圍",
+  "plugin_navigation_tree_filters_user": "目前使用者",
+  "plugin_navigation_tree_filters_shared": "所有使用者",
+  "plugin_navigation_tree_filters_reset_user": "重設目前使用者的篩選條件",
+  "plugin_navigation_tree_filters_reset_shared": "重設所有使用者的共用篩選條件",
+  "plugin_navigation_tree_filters_hint": "篩選器適用於導覽器、物件清單、SQL 自動完成建議和 AI 聊天使用的結構描述。聊天工具仍可列出隱藏的資料表。存取權限不變。",
+  "plugin_navigation_tree_filters_load_fail": "無法載入篩選條件"
 }
