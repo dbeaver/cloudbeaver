@@ -16,10 +16,10 @@
  */
 package io.cloudbeaver.auth.provider.local;
 
+import io.cloudbeaver.auth.CredentialsUpdater;
 import io.cloudbeaver.auth.SMBruteForceProtected;
 import io.cloudbeaver.model.session.WebSession;
-import io.cloudbeaver.registry.WebAuthProviderDescriptor;
-import io.cloudbeaver.registry.WebAuthProviderRegistry;
+import io.cloudbeaver.service.security.PasswordHasher;
 import org.jkiss.code.NotNull;
 import org.jkiss.code.Nullable;
 import org.jkiss.dbeaver.DBException;
@@ -40,21 +40,29 @@ public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBr
     public static final String PROVIDER_ID = LocalAuthProviderConstants.PROVIDER_ID;
     public static final String CRED_USER = LocalAuthProviderConstants.CRED_USER;
     public static final String CRED_PASSWORD = LocalAuthProviderConstants.CRED_PASSWORD;
-    public static final String CRED_VERSION = "$credentialVersion";
+    private static final int VERSION_MD5 = 0;
+    private static final int VERSION_ARGON2ID = 1;
+
+    @Override
+    public int getCredentialsVersion() {
+        return VERSION_ARGON2ID;
+    }
 
     @NotNull
     @Override
-    public String validateLocalAuth(@NotNull DBRProgressMonitor monitor,
-                                    @NotNull SMController securityController,
-                                    @NotNull SMAuthProviderCustomConfiguration providerConfig,
-                                    @NotNull Map<String, Object> userCredentials,
-                                    @Nullable String activeUserId) throws DBException {
-
-
+    public String validateLocalAuth(
+        @NotNull DBRProgressMonitor monitor,
+        @NotNull SMController securityController,
+        @NotNull SMAuthProviderCustomConfiguration providerConfig,
+        @NotNull Map<String, Object> userCredentials,
+        @Nullable String activeUserId
+    ) throws DBException {
         String userName = CommonUtils.toString(userCredentials.get(CRED_USER), null);
+        if (CommonUtils.isEmpty(userName)) {
+            throw new DBException("Invalid user name or password");
+        }
 
-        WebAuthProviderDescriptor authProvider = WebAuthProviderRegistry.getInstance().getAuthProvider(PROVIDER_ID);
-        Map<String, Object> storedCredentials = securityController.getUserCredentials(userName, authProvider.getId());
+        Map<String, Object> storedCredentials = securityController.getUserCredentials(userName, PROVIDER_ID);
         if (storedCredentials == null) {
             throw new DBException("Invalid user name or password");
         }
@@ -68,37 +76,61 @@ public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBr
             throw new DBException("No user password provided");
         }
         int version = getPasswordVersion(storedCredentials);
-        if (!verifyLoginPassword(userName, clientPassword, storedPasswordHash, version)) {
+        if (!verifyPassword(userName, clientPassword, storedPasswordHash, version)) {
             throw new DBException("Invalid user name or password");
         }
-        if (version == LocalPasswordHasher.VERSION_MD5 && securityController instanceof PasswordUpdater updater
-            && !updater.upgradeLocalPassword(userName, storedPasswordHash, clientPassword)) {
-            // Another login may have upgraded the password, or an administrator may have reset it.
-            var current = securityController.getUserCredentials(userName, PROVIDER_ID);
-            if (current == null || !verifyLoginPassword(
-                userName, clientPassword, CommonUtils.toString(current.get(CRED_PASSWORD)), getPasswordVersion(current)
-            )) {
-                throw new DBException("Invalid user name or password");
+        if (version != getCredentialsVersion() && securityController instanceof CredentialsUpdater updater) {
+            var replacement = credentialsWithPassword(storedCredentials, clientPassword);
+            if (!updater.replaceCredentialsIfUnchanged(userName, PROVIDER_ID, storedCredentials, replacement)) {
+                verifyConcurrentPasswordChange(securityController, userName, clientPassword);
             }
         }
 
         return activeUserId == null ? userName : activeUserId;
     }
 
-    private static boolean verifyLoginPassword(
+    @NotNull
+    private static Map<String, Object> credentialsWithPassword(
+        @NotNull Map<String, Object> storedCredentials,
+        @NotNull String password
+    ) throws DBException {
+        if (!(storedCredentials.get(CRED_USER) instanceof String user)) {
+            throw new DBException("Invalid user name or password");
+        }
+        return Map.of(CRED_USER, user, CRED_PASSWORD, password);
+    }
+
+    private static void verifyConcurrentPasswordChange(
+        @NotNull SMController securityController,
+        @NotNull String userName,
+        @NotNull String clientPassword
+    ) throws DBException {
+        // Another login may have upgraded the password, or an administrator may have reset it.
+        var current = securityController.getUserCredentials(userName, PROVIDER_ID);
+        if (current == null || !verifyPassword(
+            userName, clientPassword, CommonUtils.toString(current.get(CRED_PASSWORD)), getPasswordVersion(current)
+        )) {
+            throw new DBException("Invalid user name or password");
+        }
+    }
+
+    private static boolean verifyPassword(
         @NotNull String userName,
         @NotNull String clientPassword,
         @NotNull String storedHash,
         int version
     ) throws DBException {
-        // CB-5833: only login accepts a legacy hash salted with the lower-case user name.
-        return LocalPasswordHasher.verifyPassword(userName, clientPassword, storedHash, version)
-            || (version == LocalPasswordHasher.VERSION_MD5
-                && LocalPasswordHasher.verifyPassword(userName.toLowerCase(), clientPassword, storedHash, version));
+        return switch (version) {
+            // CB-5833: legacy hashes may use the lower-case user name as the salt.
+            case VERSION_MD5 -> PasswordHasher.verifyLegacyPassword(userName, clientPassword, storedHash)
+                || PasswordHasher.verifyLegacyPassword(userName.toLowerCase(), clientPassword, storedHash);
+            case VERSION_ARGON2ID -> PasswordHasher.verifyArgon2Password(clientPassword, storedHash);
+            default -> false;
+        };
     }
 
     private static int getPasswordVersion(@NotNull Map<String, Object> credentials) {
-        return CommonUtils.toInt(credentials.get(CRED_VERSION), -1);
+        return CommonUtils.toInt(credentials.get(CredentialsUpdater.CRED_VERSION), -1);
     }
 
     @Override
@@ -134,8 +166,7 @@ public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBr
         String userName = webSession.getUser().getUserId();
 
         SMController smController = webSession.getSecurityController();
-        WebAuthProviderDescriptor authProvider = WebAuthProviderRegistry.getInstance().getAuthProvider(PROVIDER_ID);
-        Map<String, Object> storedCredentials = smController.getCurrentUserCredentials(authProvider.getId());
+        Map<String, Object> storedCredentials = smController.getCurrentUserCredentials(PROVIDER_ID);
         if (CommonUtils.isEmpty(storedCredentials)) {
             throw new DBException("Invalid user name or password");
         }
@@ -146,13 +177,18 @@ public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBr
         if (CommonUtils.isEmpty(oldPassword)) {
             throw new DBException("No user password provided");
         }
-        if (!LocalPasswordHasher.verifyPassword(userName, oldPassword, storedPasswordHash, getPasswordVersion(storedCredentials))) {
+        if (!verifyPassword(userName, oldPassword, storedPasswordHash, getPasswordVersion(storedCredentials))) {
             throw new DBException("Invalid user name or password");
         }
 
-        storedCredentials.remove(CRED_VERSION);
-        storedCredentials.put(CRED_PASSWORD, newPassword);
-        smController.setCurrentUserCredentials(authProvider.getId(), storedCredentials);
+        var replacement = credentialsWithPassword(storedCredentials, newPassword);
+        if (smController instanceof CredentialsUpdater updater) {
+            if (!updater.replaceCredentialsIfUnchanged(userName, PROVIDER_ID, storedCredentials, replacement)) {
+                throw new DBException("Invalid user name or password");
+            }
+        } else {
+            smController.setCurrentUserCredentials(PROVIDER_ID, replacement);
+        }
         return true;
     }
 

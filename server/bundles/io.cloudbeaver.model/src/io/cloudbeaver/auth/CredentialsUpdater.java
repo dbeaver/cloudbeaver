@@ -14,15 +14,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.cloudbeaver.auth.provider.local;
+package io.cloudbeaver.auth;
 
 import org.jkiss.code.NotNull;
 import org.jkiss.dbeaver.DBException;
 
-public interface PasswordUpdater {
-    boolean upgradeLocalPassword(
+import java.util.Map;
+
+public interface CredentialsUpdater {
+    String CRED_VERSION = "version";
+
+    /** Encode and replace the complete set only if it still matches the verified storage snapshot. */
+    boolean replaceCredentialsIfUnchanged(
         @NotNull String userId,
-        @NotNull String legacyHash,
-        @NotNull String clientPassword
+        @NotNull String providerId,
+        @NotNull Map<String, Object> expectedCredentials,
+        @NotNull Map<String, Object> newCredentials
     ) throws DBException;
 }
