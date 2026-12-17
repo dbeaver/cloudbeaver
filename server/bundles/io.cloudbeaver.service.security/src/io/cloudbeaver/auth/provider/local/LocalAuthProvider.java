@@ -79,11 +79,8 @@ public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBr
         if (!verifyPassword(userName, clientPassword, storedPasswordHash, version)) {
             throw new DBException("Invalid user name or password");
         }
-        if (version != getCredentialsVersion() && securityController instanceof CredentialsUpdater updater) {
-            var replacement = credentialsWithPassword(storedCredentials, clientPassword);
-            if (!updater.replaceCredentialsIfUnchanged(userName, PROVIDER_ID, storedCredentials, replacement)) {
-                verifyConcurrentPasswordChange(securityController, userName, clientPassword);
-            }
+        if (version != getCredentialsVersion()) {
+            upgradeCredentials(securityController, userName, clientPassword, storedCredentials);
         }
 
         return activeUserId == null ? userName : activeUserId;
@@ -100,11 +97,19 @@ public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBr
         return Map.of(CRED_USER, user, CRED_PASSWORD, password);
     }
 
-    private static void verifyConcurrentPasswordChange(
+    private static void upgradeCredentials(
         @NotNull SMController securityController,
         @NotNull String userName,
-        @NotNull String clientPassword
+        @NotNull String clientPassword,
+        @NotNull Map<String, Object> storedCredentials
     ) throws DBException {
+        if (!(securityController instanceof CredentialsUpdater updater)) {
+            return;
+        }
+        var replacement = credentialsWithPassword(storedCredentials, clientPassword);
+        if (updater.replaceCredentialsIfUnchanged(userName, PROVIDER_ID, storedCredentials, replacement)) {
+            return;
+        }
         // Another login may have upgraded the password, or an administrator may have reset it.
         var current = securityController.getUserCredentials(userName, PROVIDER_ID);
         if (current == null || !verifyPassword(
