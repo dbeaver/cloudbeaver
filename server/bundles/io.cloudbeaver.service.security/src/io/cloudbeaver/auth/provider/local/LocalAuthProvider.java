@@ -90,7 +90,7 @@ public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBr
         @NotNull String clientPassword,
         @NotNull String storedHash,
         int version
-    ) {
+    ) throws DBException {
         // CB-5833: only login accepts a legacy hash salted with the lower-case user name.
         return LocalPasswordHasher.verifyPassword(userName, clientPassword, storedHash, version)
             || (version == LocalPasswordHasher.VERSION_MD5

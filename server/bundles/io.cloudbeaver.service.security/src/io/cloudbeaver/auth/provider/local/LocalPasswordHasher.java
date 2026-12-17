@@ -19,6 +19,7 @@ package io.cloudbeaver.auth.provider.local;
 import org.bouncycastle.crypto.generators.Argon2BytesGenerator;
 import org.bouncycastle.crypto.params.Argon2Parameters;
 import org.jkiss.code.NotNull;
+import org.jkiss.dbeaver.DBException;
 import org.jkiss.dbeaver.model.auth.AuthPropertyEncryption;
 
 import java.nio.charset.StandardCharsets;
@@ -26,6 +27,8 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 public final class LocalPasswordHasher {
     public static final int VERSION_MD5 = 0;
@@ -35,12 +38,25 @@ public final class LocalPasswordHasher {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int SALT_SIZE = 16;
     private static final int HASH_SIZE = 32;
+    // Each active Argon2id computation needs 19 MiB plus JVM overhead, including during password changes.
+    private static final Semaphore HASH_SLOTS = new Semaphore(Math.min(4, Runtime.getRuntime().availableProcessors()), true);
+    private static final int HASH_WAIT_SECONDS = 30;
+
+    public static final class HashUnavailableException extends DBException {
+        private HashUnavailableException() {
+            super("Password processing is busy. Try again later.");
+        }
+
+        private HashUnavailableException(@NotNull InterruptedException cause) {
+            super("Password processing was interrupted", cause);
+        }
+    }
 
     private LocalPasswordHasher() {
     }
 
     @NotNull
-    public static String hashPassword(@NotNull String clientPassword) {
+    public static String hashPassword(@NotNull String clientPassword) throws HashUnavailableException {
         byte[] salt = new byte[SALT_SIZE];
         RANDOM.nextBytes(salt);
         return Base64.getEncoder().encodeToString(argon2id(clientPassword, salt));
@@ -51,7 +67,7 @@ public final class LocalPasswordHasher {
         @NotNull String clientPassword,
         @NotNull String storedHash,
         int version
-    ) {
+    ) throws HashUnavailableException {
         return switch (version) {
             case VERSION_MD5 -> storedHash.equals(AuthPropertyEncryption.hash.encrypt(userName, clientPassword));
             case VERSION_ARGON2ID -> {
@@ -68,9 +84,26 @@ public final class LocalPasswordHasher {
         };
     }
 
+    @NotNull
+    private static byte[] argon2id(@NotNull String clientPassword, @NotNull byte[] salt) throws HashUnavailableException {
+        try {
+            if (!HASH_SLOTS.tryAcquire(HASH_WAIT_SECONDS, TimeUnit.SECONDS)) {
+                throw new HashUnavailableException();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new HashUnavailableException(e);
+        }
+        try {
+            return computeArgon2id(clientPassword, salt);
+        } finally {
+            HASH_SLOTS.release();
+        }
+    }
+
     // Version 1 stores salt || digest. Changing these parameters requires a new credential version.
     @NotNull
-    private static byte[] argon2id(@NotNull String clientPassword, @NotNull byte[] salt) {
+    private static byte[] computeArgon2id(@NotNull String clientPassword, @NotNull byte[] salt) {
         var generator = new Argon2BytesGenerator();
         generator.init(new Argon2Parameters.Builder(Argon2Parameters.ARGON2_id)
             .withVersion(Argon2Parameters.ARGON2_VERSION_13)

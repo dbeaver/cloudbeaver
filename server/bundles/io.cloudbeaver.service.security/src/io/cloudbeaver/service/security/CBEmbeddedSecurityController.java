@@ -1521,9 +1521,14 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         @NotNull String authProviderId,
         @NotNull Map<String, Object> credentials
     ) throws DBException {
+        // Do not hold a database connection while waiting for an Argon2id slot.
+        String localPasswordHash = LocalAuthProvider.PROVIDER_ID.equals(authProviderId)
+            && credentials.containsKey(LocalAuthProvider.CRED_PASSWORD)
+            ? LocalPasswordHasher.hashPassword(CommonUtils.toString(credentials.get(LocalAuthProvider.CRED_PASSWORD)))
+            : null;
         try (Connection dbCon = database.openConnection()) {
             try (JDBCTransaction txn = new JDBCTransaction(dbCon)) {
-                setUserCredentials(dbCon, userId, authProviderId, credentials);
+                setUserCredentials(dbCon, userId, authProviderId, credentials, localPasswordHash);
                 txn.commit();
             }
         } catch (SQLException e) {
@@ -1535,7 +1540,8 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         @NotNull Connection dbCon,
         @NotNull String userId,
         @NotNull String authProviderId,
-        @NotNull Map<String, Object> credentials
+        @NotNull Map<String, Object> credentials,
+        @Nullable String localPasswordHash
     ) throws DBException, SQLException {
         WebAuthProviderDescriptor authProvider = getAuthProvider(authProviderId);
         var existUserByCredentials = findUserByCredentials(dbCon, authProvider, credentials, false);
@@ -1557,12 +1563,12 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                 if (property == null) {
                     return null;
                 }
-                String encodedValue = CommonUtils.toString(cred.getValue());
                 if (isLocalPassword(authProviderId, propertyName)) {
                     return new Credential(
-                        propertyName, LocalPasswordHasher.hashPassword(encodedValue), LocalPasswordHasher.CURRENT_VERSION
+                        propertyName, Objects.requireNonNull(localPasswordHash), LocalPasswordHasher.CURRENT_VERSION
                     );
                 }
+                String encodedValue = CommonUtils.toString(cred.getValue());
                 return new Credential(propertyName, property.getEncryption().encrypt(finalUserId, encodedValue), 0);
             }).toList();
         } catch (Exception e) {
@@ -2349,6 +2355,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         }
         var authProgressMonitor = new LoggingProgressMonitor(log);
         boolean isMainSession = previousSmSessionId == null;
+        SMAuthInfo pendingAuth;
         try (Connection dbCon = database.openConnection()) {
             try (JDBCTransaction txn = new JDBCTransaction(dbCon)) {
                 Map<String, Object> securedUserIdentifyingCredentials = userCredentials;
@@ -2435,26 +2442,24 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                     );
                 }
                 txn.commit();
-                return finishAuthentication(
-                    SMAuthInfo.inProgress(
-                        authAttemptId,
-                        null,
-                        null,
-                        Map.of(
-                            new SMAuthConfigurationReference(authProviderId, authProviderConfigurationId),
-                            securedUserIdentifyingCredentials
-                        ),
-                        isMainSession,
-                        forceSessionsLogout,
-                        appSessionId
+                pendingAuth = SMAuthInfo.inProgress(
+                    authAttemptId,
+                    null,
+                    null,
+                    Map.of(
+                        new SMAuthConfigurationReference(authProviderId, authProviderConfigurationId),
+                        securedUserIdentifyingCredentials
                     ),
-                    true,
-                    forceSessionsLogout
+                    isMainSession,
+                    forceSessionsLogout,
+                    appSessionId
                 );
             }
         } catch (SQLException e) {
             throw new DBException(e.getMessage(), e);
         }
+        // Release the connection before password verification can queue behind other sign-ins.
+        return finishAuthentication(pendingAuth, true, forceSessionsLogout);
     }
 
     @NotNull
@@ -3109,16 +3114,23 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                     detectedAuthRole = autoAssign.getAuthRole();
                 }
 
-                var resolvedUser = findOrCreateExternalUserByCredentials(
-                    authProvider,
-                    authAttemptSessionInfo.getSessionParams(),
-                    providerAuthData,
-                    finishAuthMonitor,
-                    activeUserId,
-                    activeUserId == null,
-                    detectedAuthRole,
-                    providerConfig
-                );
+                ExternalUserLookup resolvedUser;
+                try {
+                    resolvedUser = findOrCreateExternalUserByCredentials(
+                        authProvider,
+                        authAttemptSessionInfo.getSessionParams(),
+                        providerAuthData,
+                        finishAuthMonitor,
+                        activeUserId,
+                        activeUserId == null,
+                        detectedAuthRole,
+                        providerConfig
+                    );
+                } catch (LocalPasswordHasher.HashUnavailableException e) {
+                    // A capacity timeout is not an incorrect password attempt for brute-force protection.
+                    updateAuthStatus(authId, SMAuthStatus.EXPIRED, dbStoredUserData, e.getMessage(), null);
+                    return SMAuthInfo.error(authId, e.getMessage(), isMainAuthSession, null, authInfo.getAppSessionId());
+                }
 
                 if (resolvedUser == null) {
                     var error = "Invalid user credentials";
@@ -3479,6 +3491,8 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         String userIdFromCredentials;
         try {
             userIdFromCredentials = smAuthProviderInstance.validateLocalAuth(progressMonitor, this, providerConfig, userCredentials, userId);
+        } catch (LocalPasswordHasher.HashUnavailableException e) {
+            throw e;
         } catch (DBException e) {
             log.debug("Local auth validation error", e);
             return null;

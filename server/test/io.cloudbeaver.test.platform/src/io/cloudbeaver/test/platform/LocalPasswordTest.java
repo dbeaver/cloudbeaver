@@ -27,6 +27,7 @@ import io.cloudbeaver.service.security.CBEmbeddedSecurityController;
 import io.cloudbeaver.service.security.EmbeddedSecurityControllerFactory;
 import org.jkiss.code.NotNull;
 import org.jkiss.dbeaver.DBException;
+import org.jkiss.dbeaver.model.auth.SMAuthStatus;
 import org.jkiss.dbeaver.model.auth.SMCredentials;
 import org.jkiss.dbeaver.model.runtime.VoidProgressMonitor;
 import org.jkiss.dbeaver.model.security.SMAuthProviderCustomConfiguration;
@@ -121,11 +122,45 @@ public class LocalPasswordTest extends CloudbeaverMockTest {
     }
 
     @Test
-    public void invalidFormatDoesNotFallBackToLegacy() {
+    public void invalidFormatDoesNotFallBackToLegacy() throws DBException {
         String legacy = SecurityUtils.makeDigest(userId, password);
         assertFalse(LocalPasswordHasher.verifyPassword(userId, password, legacy, 1));
         assertFalse(LocalPasswordHasher.verifyPassword(userId, password, legacy, 99));
         assertFalse(LocalPasswordHasher.verifyPassword(userId, password, "!", 1));
+    }
+
+    @Test
+    public void interruptedHashingDoesNotChangePassword() throws DBException {
+        var initial = credentials();
+        String hash = (String) initial.get(LocalAuthProvider.CRED_PASSWORD);
+        try {
+            Thread.currentThread().interrupt();
+            assertThrows(LocalPasswordHasher.HashUnavailableException.class, () -> setPassword(replacement));
+            assertTrue(Thread.currentThread().isInterrupted());
+            assertThrows(LocalPasswordHasher.HashUnavailableException.class, () ->
+                LocalPasswordHasher.verifyPassword(userId, password, hash, LocalPasswordHasher.VERSION_ARGON2ID));
+            assertTrue(Thread.currentThread().isInterrupted());
+        } finally {
+            Thread.interrupted();
+        }
+        assertEquals(initial, credentials());
+        login(password);
+    }
+
+    @Test
+    public void unavailableUpgradeDoesNotCountAsIncorrectPassword() throws Exception {
+        useLegacyPassword();
+        var busyController = Mockito.spy(controller);
+        Mockito.doThrow(LocalPasswordHasher.HashUnavailableException.class)
+            .when(busyController).upgradeLocalPassword(userId, SecurityUtils.makeDigest(userId, password), password);
+        var result = busyController.authenticate(
+            UUID.randomUUID().toString(), null, Map.of(), WebSession.CB_SESSION_TYPE,
+            LocalAuthProvider.PROVIDER_ID, null,
+            Map.of(LocalAuthProvider.CRED_USER, userId, LocalAuthProvider.CRED_PASSWORD, password), false
+        );
+        assertEquals(SMAuthStatus.ERROR, result.getAuthStatus());
+        assertEquals(SMAuthStatus.EXPIRED, controller.getAuthStatus(result.getAuthAttemptId()).getAuthStatus());
+        assertEquals(LocalPasswordHasher.VERSION_MD5, credentials().get(LocalAuthProvider.CRED_VERSION));
     }
 
     private void useLegacyPassword() throws SQLException {
