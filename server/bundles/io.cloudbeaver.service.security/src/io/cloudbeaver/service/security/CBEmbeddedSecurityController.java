@@ -670,7 +670,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         @NotNull String grantorId,
         @NotNull SMTeamGrantType grantType
     ) throws SQLException {
-        lockUserTeamGrants(dbCon, userId);
+        lockUser(dbCon, userId);
         Set<String> targetTeamIds = new LinkedHashSet<>(Arrays.asList(teamIds));
         String defaultUserTeam = getDefaultUserTeam();
         if (CommonUtils.isNotEmpty(defaultUserTeam)) {
@@ -714,7 +714,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         @NotNull String[] teamIds,
         @NotNull String grantorId
     ) throws SQLException {
-        lockUserTeamGrants(dbCon, userId);
+        lockUser(dbCon, userId);
         Map<String, UserTeamGrant> currentGrants = getCurrentUserTeamGrants(dbCon, userId);
         List<String> resultTeamIds = new ArrayList<>();
         boolean changed = false;
@@ -741,7 +741,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         @NotNull String userId,
         @NotNull String[] teamIds
     ) throws SQLException, DBCException {
-        lockUserTeamGrants(dbCon, userId);
+        lockUser(dbCon, userId);
         String defaultTeam = getDefaultUserTeam();
         if (ArrayUtils.contains(teamIds, defaultTeam)) {
             throw new SMException("Cannot delete default user team: " + defaultTeam);
@@ -766,8 +766,8 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         return changed;
     }
 
-    private void lockUserTeamGrants(@NotNull Connection dbCon, @NotNull String userId) throws SQLException {
-        // Serialize team grant updates for a user across application nodes without relying on database-specific lock syntax.
+    private void lockUser(@NotNull Connection dbCon, @NotNull String userId) throws SQLException {
+        // Serialize updates for a user across application nodes without relying on database-specific lock syntax.
         JDBCUtils.executeUpdate(
             dbCon,
             "UPDATE {table_prefix}CB_USER SET USER_ID=USER_ID WHERE USER_ID=?",
@@ -1518,35 +1518,79 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         @NotNull String authProviderId,
         @NotNull Map<String, Object> credentials
     ) throws DBException {
-        try (Connection dbCon = database.openConnection()) {
-            try (JDBCTransaction txn = new JDBCTransaction(dbCon)) {
-                setUserCredentials(dbCon, userId, authProviderId, credentials);
+        WebAuthProviderDescriptor authProvider = getAuthProvider(authProviderId);
+        if (authProvider.isCaseInsensitive() && !isSubjectExists(userId) && isSubjectExists(userId.toLowerCase())) {
+            log.warn("User with id '" + userId + "' not found, credentials will be set for the user: " + userId.toLowerCase());
+            userId = userId.toLowerCase();
+        }
+        // Linking an external identity to the active user must preserve their sessions.
+        boolean revokeSessions = !(authProvider.getInstance() instanceof SMAuthProviderExternal<?>);
+        var current = credentialsProvider.getActiveUserCredentials();
+        List<String> sessionIds = List.of();
+        try (Connection dbCon = database.openConnection(); JDBCTransaction txn = new JDBCTransaction(dbCon)) {
+            try {
+                if (revokeSessions) {
+                    lockUser(dbCon, userId);
+                    validateSelfServiceSession(dbCon, userId, current);
+                }
+                setUserCredentials(dbCon, userId, authProvider, credentials);
+                if (revokeSessions) {
+                    // Include expired access tokens whose refresh tokens may still be valid.
+                    sessionIds = JDBCUtils.queryStrings(
+                        dbCon, "SELECT DISTINCT SESSION_ID FROM {table_prefix}CB_AUTH_TOKEN WHERE USER_ID=?", userId
+                    );
+                    invalidateAllUserTokens(dbCon, userId);
+                }
                 txn.commit();
+            } catch (SQLException | DBException | RuntimeException e) {
+                try {
+                    txn.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                throw e;
             }
         } catch (SQLException e) {
             throw new DBCException("Error saving user credentials in database", e);
+        }
+        // An empty list would close every user's sessions.
+        if (!sessionIds.isEmpty()) {
+            application.getEventController().addEvent(new WSUserCloseSessionsEvent(sessionIds, getSmSessionId(), userId));
+        }
+    }
+
+    private void validateSelfServiceSession(
+        @NotNull Connection dbCon,
+        @NotNull String userId,
+        @Nullable SMCredentials current
+    ) throws SQLException, SMException {
+        if (current == null || !userId.equals(current.getUserId())) {
+            return;
+        }
+        // Another password change may have revoked this token while we waited for the user lock.
+        String sessionId = JDBCUtils.queryString(
+            dbCon,
+            "SELECT SESSION_ID FROM {table_prefix}CB_AUTH_TOKEN WHERE TOKEN_ID=? AND USER_ID=?",
+            current.getSmAccessToken(), userId
+        );
+        if (CommonUtils.isEmpty(sessionId)) {
+            throw new SMException("Session has been revoked");
         }
     }
 
     private void setUserCredentials(
         @NotNull Connection dbCon,
         @NotNull String userId,
-        @NotNull String authProviderId,
+        @NotNull WebAuthProviderDescriptor authProvider,
         @NotNull Map<String, Object> credentials
     ) throws DBException, SQLException {
-        WebAuthProviderDescriptor authProvider = getAuthProvider(authProviderId);
         var existUserByCredentials = findUserByCredentials(dbCon, authProvider, credentials, false);
         if (existUserByCredentials != null && !existUserByCredentials.equals(userId)) {
             throw new DBException("Another user is already linked to the specified credentials");
         }
         List<String[]> transformedCredentials;
-        if (authProvider.isCaseInsensitive() && !isSubjectExists(userId) && isSubjectExists(userId.toLowerCase())) {
-            log.warn("User with id '" + userId + "' not found, credentials will be set for the user: " + userId.toLowerCase());
-            userId = userId.toLowerCase();
-        }
         try {
             SMAuthCredentialsProfile credProfile = getCredentialProfileByParameters(authProvider, credentials.keySet());
-            String finalUserId = userId;
             transformedCredentials = credentials.entrySet().stream().map(cred -> {
                 String propertyName = cred.getKey();
                 AuthPropertyDescriptor property = credProfile.getCredentialParameter(propertyName);
@@ -1554,7 +1598,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                     return null;
                 }
                 String encodedValue = CommonUtils.toString(cred.getValue());
-                encodedValue = property.getEncryption().encrypt(finalUserId, encodedValue);
+                encodedValue = property.getEncryption().encrypt(userId, encodedValue);
                 return new String[]{propertyName, encodedValue};
             }).toList();
         } catch (Exception e) {
@@ -1583,7 +1627,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                 }
             }
         }
-        log.info(String.format("Set credentials for user: [userId=%s,providerId=%s]", userId, authProviderId));
+        log.info(String.format("Set credentials for user: [userId=%s,providerId=%s]", userId, authProvider.getId()));
     }
 
     @Override
@@ -2863,6 +2907,11 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
             }
         }
 
+        // Serialize token replacement with password changes before consuming the old pair.
+        String updatedAuthRole = preserveAuthRole ? authRole : updateUserAuthRoleIfNeeded(userId, null);
+        if (userId != null) {
+            lockUser(dbCon, userId);
+        }
         // Only the request that consumes the old token pair may create its replacement.
         try (PreparedStatement dbStat = dbCon.prepareStatement(
             "DELETE FROM {table_prefix}CB_AUTH_TOKEN " +
@@ -2874,10 +2923,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                 throw new SMException("Invalid or expired refresh token");
             }
         }
-        return generateNewSessionToken(
-            sessionId, userId,
-            preserveAuthRole ? authRole : updateUserAuthRoleIfNeeded(userId, null), dbCon, isServiceToken
-        );
+        return generateNewSessionToken(sessionId, userId, updatedAuthRole, dbCon, isServiceToken);
     }
 
     private void invalidateUserTokens(String smToken) throws DBCException {
@@ -2902,11 +2948,14 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
 
     private void invalidateAllUserTokens(@NotNull String userId) throws DBCException {
         try (Connection dbCon = database.openConnection()) {
-            JDBCUtils.executeStatement(
-                dbCon, "DELETE FROM {table_prefix}CB_AUTH_TOKEN WHERE USER_ID=?", userId);
+            invalidateAllUserTokens(dbCon, userId);
         } catch (SQLException e) {
             throw new DBCException("Session invalidation failed", e);
         }
+    }
+
+    private void invalidateAllUserTokens(@NotNull Connection dbCon, @NotNull String userId) throws SQLException {
+        JDBCUtils.executeStatement(dbCon, "DELETE FROM {table_prefix}CB_AUTH_TOKEN WHERE USER_ID=?", userId);
     }
 
     @NotNull
@@ -3238,7 +3287,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         boolean changed = false;
         try (Connection dbCon = database.openConnection()) {
             try (JDBCTransaction txn = new JDBCTransaction(dbCon)) {
-                lockUserTeamGrants(dbCon, userId);
+                lockUser(dbCon, userId);
                 Set<String> mappedTeamIds = new LinkedHashSet<>(Arrays.asList(teamIds));
                 Map<String, UserTeamGrant> currentGrants = getCurrentUserTeamGrants(dbCon, userId);
 
