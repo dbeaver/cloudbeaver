@@ -1765,7 +1765,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                         String credentialId = dbResult.getString(1);
                         credentials.put(credentialId, dbResult.getString(2));
                         if (isLocalPassword(authProvider.getId(), credentialId)) {
-                            credentials.put(LocalAuthProvider.CRED_PASSWORD_VERSION, dbResult.getInt(3));
+                            credentials.put(LocalAuthProvider.CRED_VERSION, dbResult.getInt(3));
                         }
                     }
 

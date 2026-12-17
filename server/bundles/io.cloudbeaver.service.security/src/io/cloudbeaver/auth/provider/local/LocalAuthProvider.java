@@ -40,7 +40,7 @@ public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBr
     public static final String PROVIDER_ID = LocalAuthProviderConstants.PROVIDER_ID;
     public static final String CRED_USER = LocalAuthProviderConstants.CRED_USER;
     public static final String CRED_PASSWORD = LocalAuthProviderConstants.CRED_PASSWORD;
-    public static final String CRED_PASSWORD_VERSION = "$passwordVersion";
+    public static final String CRED_VERSION = "$credentialVersion";
 
     @NotNull
     @Override
@@ -98,7 +98,7 @@ public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBr
     }
 
     private static int getPasswordVersion(@NotNull Map<String, Object> credentials) {
-        return CommonUtils.toInt(credentials.get(CRED_PASSWORD_VERSION), -1);
+        return CommonUtils.toInt(credentials.get(CRED_VERSION), -1);
     }
 
     @Override
@@ -150,7 +150,7 @@ public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBr
             throw new DBException("Invalid user name or password");
         }
 
-        storedCredentials.remove(CRED_PASSWORD_VERSION);
+        storedCredentials.remove(CRED_VERSION);
         storedCredentials.put(CRED_PASSWORD, newPassword);
         smController.setCurrentUserCredentials(authProvider.getId(), storedCredentials);
         return true;

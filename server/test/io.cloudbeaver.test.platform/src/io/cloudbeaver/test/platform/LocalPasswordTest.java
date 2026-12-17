@@ -73,7 +73,7 @@ public class LocalPasswordTest extends CloudbeaverMockTest {
         assertEquals(legacy, credentials());
         login(password);
         var upgraded = credentials();
-        assertEquals(1, upgraded.get(LocalAuthProvider.CRED_PASSWORD_VERSION));
+        assertEquals(1, upgraded.get(LocalAuthProvider.CRED_VERSION));
         assertNotEquals(legacy.get(LocalAuthProvider.CRED_PASSWORD), upgraded.get(LocalAuthProvider.CRED_PASSWORD));
         login(password);
         assertThrows(DBException.class, () -> login(replacement));
@@ -83,7 +83,7 @@ public class LocalPasswordTest extends CloudbeaverMockTest {
     @Test
     public void adminResetWinsOverConcurrentUpgrade() throws Exception {
         var initial = credentials();
-        assertEquals(1, initial.get(LocalAuthProvider.CRED_PASSWORD_VERSION));
+        assertEquals(1, initial.get(LocalAuthProvider.CRED_VERSION));
         setPassword(password);
         assertNotEquals(initial.get(LocalAuthProvider.CRED_PASSWORD), credentials().get(LocalAuthProvider.CRED_PASSWORD));
         useLegacyPassword();
@@ -112,9 +112,9 @@ public class LocalPasswordTest extends CloudbeaverMockTest {
         Mockito.when(session.getSecurityController()).thenReturn(controller);
         useLegacyPassword();
         assertThrows(DBException.class, () -> LocalAuthProvider.changeUserPassword(session, replacement, password));
-        assertEquals(0, credentials().get(LocalAuthProvider.CRED_PASSWORD_VERSION));
+        assertEquals(0, credentials().get(LocalAuthProvider.CRED_VERSION));
         assertTrue(LocalAuthProvider.changeUserPassword(session, password, replacement));
-        assertEquals(1, credentials().get(LocalAuthProvider.CRED_PASSWORD_VERSION));
+        assertEquals(1, credentials().get(LocalAuthProvider.CRED_VERSION));
         assertThrows(DBException.class, () -> LocalAuthProvider.changeUserPassword(session, password, replacement));
         assertTrue(LocalAuthProvider.changeUserPassword(session, replacement, password));
         login(password);
