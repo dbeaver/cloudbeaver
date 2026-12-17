@@ -18,6 +18,7 @@ package io.cloudbeaver.test.platform;
 
 import io.cloudbeaver.CloudbeaverMockTest;
 import io.cloudbeaver.app.CEAppStarter;
+import io.cloudbeaver.auth.SMTokenCredentialProvider;
 import io.cloudbeaver.auth.provider.local.LocalAuthProvider;
 import io.cloudbeaver.auth.provider.rp.RPAuthProvider;
 import io.cloudbeaver.model.WebAsyncTaskInfo;
@@ -36,16 +37,23 @@ import org.jkiss.dbeaver.model.security.SMAuthProviderCustomConfiguration;
 import org.jkiss.utils.SecurityUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.*;
 import java.util.stream.Collectors;
 
 public class AuthenticationTest extends CloudbeaverMockTest {
     private static final String TEST_UI_SETTING = "authenticationTest";
     private static final int MAX_UI_SETTINGS_BYTES = 64000;
+    private static final String GQL_CHANGE_PASSWORD = """
+        query changePassword($oldPassword: String!, $newPassword: String!) {
+          result: authChangeLocalPassword(oldPassword: $oldPassword, newPassword: $newPassword)
+        }""";
     private static final String GQL_OPEN_SESSION = """
         mutation openSession($defaultLocale: String) {
           result: openSession(defaultLocale: $defaultLocale) {
@@ -484,6 +492,92 @@ public class AuthenticationTest extends CloudbeaverMockTest {
             } finally {
                 client.sendQuery(GQL_DELETE_USER, Map.of("userId", userId));
             }
+        }
+    }
+
+    @ParameterizedTest(name = "Local password change revokes all user sessions (by admin: {0})")
+    @ValueSource(booleans = {false, true})
+    public void testLocalPasswordChangeRevokesAllUserSessions(boolean byAdmin) throws Exception {
+        var admin = CEAppStarter.createClient();
+        CEAppStarter.authenticateTestUser(admin);
+        String userId = "password-" + UUID.randomUUID();
+        String oldPassword = SecurityUtils.makeDigest(UUID.randomUUID().toString());
+        String newPassword = SecurityUtils.makeDigest(UUID.randomUUID().toString());
+        Map<String, Object> credentials = Map.of(
+            LocalAuthProvider.CRED_USER, userId, LocalAuthProvider.CRED_PASSWORD, oldPassword
+        );
+        admin.sendQuery(GQL_CREATE_USER, Map.of("userId", userId, "enabled", true, "authRole", "user"));
+        try {
+            admin.sendQuery(GQL_SET_USER_CREDENTIALS, Map.of(
+                "userId", userId, "providerId", LocalAuthProvider.PROVIDER_ID,
+                "credentials", Map.of(LocalAuthProvider.CRED_PASSWORD, oldPassword)
+            ));
+            var current = CEAppStarter.createClient();
+            var other = CEAppStarter.createClient();
+            CEAppStarter.authenticateTestUser(current, credentials);
+            CEAppStarter.authenticateTestUser(other, credentials);
+            var app = CEAppStarter.getTestApp();
+            var manager = app.getSessionManager();
+            String currentId = current.getSessionIdCookie();
+            String otherId = other.getSessionIdCookie();
+            Assertions.assertNotNull(manager.getSession(currentId));
+            Assertions.assertNotNull(manager.getSession(otherId));
+            var currentCredentials = manager.getSession(currentId).getUserContext().getActiveUserCredentials();
+            Assertions.assertNotNull(currentCredentials);
+            var currentController = app.createSecurityController(() -> currentCredentials);
+
+            // linkWithActiveUser uses the same method as a local password change.
+            currentController.setCurrentUserCredentials(RPAuthProvider.AUTH_PROVIDER, Map.of("user", userId));
+            Assertions.assertEquals(userId, currentController.getCurrentUserCredentials(RPAuthProvider.AUTH_PROVIDER).get("user"));
+            currentController.getTokenPermissions();
+            readUISettings(other);
+
+            // Keep a token pair independent of the browser sessions to check refresh after revocation.
+            var auth = app.createSecurityController(() -> null).authenticate(
+                UUID.randomUUID().toString(), null, Map.of(), WebSession.CB_SESSION_TYPE,
+                LocalAuthProvider.PROVIDER_ID, null, credentials, false
+            );
+            Assertions.assertNotNull(auth.getSmRefreshToken());
+            var controller = app.createSecurityController(new SMTokenCredentialProvider(auth.getSmAccessToken()));
+            Assertions.assertThrows(DBException.class, () -> current.sendQuery(
+                GQL_CHANGE_PASSWORD, Map.of("oldPassword", newPassword, "newPassword", oldPassword)
+            ));
+            readUISettings(current);
+            readUISettings(other);
+            currentController.getTokenPermissions();
+            controller.getTokenPermissions();
+
+            Boolean changed = byAdmin
+                ? admin.sendQuery(GQL_SET_USER_CREDENTIALS, Map.of(
+                    "userId", userId, "providerId", LocalAuthProvider.PROVIDER_ID,
+                    "credentials", Map.of(LocalAuthProvider.CRED_PASSWORD, newPassword)
+                ))
+                : current.sendQuery(GQL_CHANGE_PASSWORD, Map.of("oldPassword", oldPassword, "newPassword", newPassword));
+            Assertions.assertEquals(Boolean.TRUE, changed);
+            Assertions.assertThrows(DBException.class, currentController::getTokenPermissions);
+            Assertions.assertThrows(DBException.class, () ->
+                currentController.setCurrentUserCredentials(LocalAuthProvider.PROVIDER_ID, credentials)
+            );
+            Assertions.assertThrows(DBException.class, controller::getTokenPermissions);
+            Assertions.assertThrows(DBException.class, () -> controller.refreshSession(auth.getSmRefreshToken()));
+            Assertions.assertTimeoutPreemptively(Duration.ofSeconds(4), () -> {
+                while (manager.getSession(currentId) != null || manager.getSession(otherId) != null) {
+                    Thread.sleep(25);
+                }
+            });
+            Assertions.assertThrows(DBException.class, () -> readUISettings(other));
+            Assertions.assertThrows(DBException.class, () -> readUISettings(current));
+            readUISettings(admin);
+
+            Assertions.assertThrows(DBException.class, () ->
+                CEAppStarter.authenticateTestUser(CEAppStarter.createClient(), credentials)
+            );
+            var login = CEAppStarter.authenticateTestUser(CEAppStarter.createClient(), Map.of(
+                LocalAuthProvider.CRED_USER, userId, LocalAuthProvider.CRED_PASSWORD, newPassword
+            ));
+            Assertions.assertEquals(SMAuthStatus.SUCCESS.name(), JSONUtils.getString(login, "authStatus"));
+        } finally {
+            admin.sendQuery(GQL_DELETE_USER, Map.of("userId", userId));
         }
     }
 
