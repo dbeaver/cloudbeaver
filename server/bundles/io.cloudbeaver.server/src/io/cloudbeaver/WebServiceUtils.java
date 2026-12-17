@@ -141,8 +141,7 @@ public class WebServiceUtils extends WebCommonUtils {
         @Nullable WebPropertyFilter filter
     ) {
         PropertyCollector propertyCollector = new PropertyCollector(object, true);
-        propertyCollector.setLocale(session.getLocale());
-        propertyCollector.collectProperties();
+        propertyCollector.collectProperties(session.getLocale());
         List<WebPropertyInfo> webProps = new ArrayList<>();
         for (DBPPropertyDescriptor prop : propertyCollector.getProperties()) {
             if (filter != null && !CommonUtils.isEmpty(filter.getIds()) && !filter.getIds().contains(CommonUtils.toString(prop.getId()))) {
