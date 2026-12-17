@@ -13,6 +13,7 @@
     "lint": "oxlint ."
   },
   "devDependencies": {
+    "oxc-parser": "0.127.0",
     "oxlint": "1.96.0"
   }
 }

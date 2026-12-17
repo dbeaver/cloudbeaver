@@ -24,6 +24,7 @@ import { FEATURE_GROUP_AI_ID } from '@cloudbeaver/plugin-ai';
 import { ADMINISTRATION_AI_PAGE } from './ADMINISTRATION_AI_PAGE.js';
 import { AISettingsService } from './AISettingsService.js';
 import { EAIAdministrationSub } from './AIAdministrationNavigationService.js';
+import { AIAdministrationTabsService } from './AIAdministrationTabsService.js';
 
 const ServerConfigurationAISection = importLazyComponent(() =>
   import('./ServerConfiguration/ServerConfigurationAISection.js').then(m => m.ServerConfigurationAISection),
@@ -40,6 +41,7 @@ const AIDrawerItem = React.lazy(async () => {
 });
 
 @injectable(() => [
+  AIAdministrationTabsService,
   AdministrationItemService,
   ServerConfigResource,
   AISettingsService,
@@ -51,6 +53,7 @@ export class AIAdministrationBootstrap extends Bootstrap {
   administrationItem!: IAdministrationItem;
 
   constructor(
+    private readonly aiAdministrationTabsService: AIAdministrationTabsService,
     private readonly administrationItemService: AdministrationItemService,
     private readonly serverConfigResource: ServerConfigResource,
     private readonly aiSettingsService: AISettingsService,
@@ -95,7 +98,8 @@ export class AIAdministrationBootstrap extends Bootstrap {
       onDeActivate: this.aiSettingsService.dispose.bind(this.aiSettingsService),
       isHidden: () => !this.serverConfigResource.isFeatureEnabled(FEATURE_AI_ID, true),
     });
-  }
 
-  override async load(): Promise<void> {}
+    this.aiAdministrationTabsService.register();
+    this.administrationItem.sub.push({ name: EAIAdministrationSub.Settings });
+  }
 }

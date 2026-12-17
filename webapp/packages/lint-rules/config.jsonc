@@ -133,6 +133,7 @@
         "@cloudbeaver/require-function-declarations-in-components": "warn",
         "@cloudbeaver/no-conditional-empty-object-spread": "error",
         "@cloudbeaver/package-boundaries": "error",
+        "@cloudbeaver/single-plugin-bootstrap": "error",
         "@cloudbeaver/one-component-per-file": "error",
         "@cloudbeaver/function-name-matches-variable": "warn",
         "@cloudbeaver/exported-interface-name": "warn",

@@ -7,9 +7,9 @@
  */
 
 import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
-import { PluginBootstrap } from './PluginBootstrap.js';
+import { SqlEditorScreenBootstrap } from './SqlEditorScreenBootstrap.js';
 import { SqlEditorScreenSettingsService } from './SqlEditorScreenSettingsService.js';
-import { SqlEditorScreenBootstrap } from './Screen/SqlEditorScreenBootstrap.js';
+import { SqlEditorScreenRegistrationService } from './Screen/SqlEditorScreenRegistrationService.js';
 import { SqlEditorScreenService } from './Screen/SqlEditorScreenService.js';
 
 export default ModuleRegistry.add({
@@ -18,8 +18,8 @@ export default ModuleRegistry.add({
   configure: serviceCollection => {
     serviceCollection
       .addSingleton(Dependency, proxy(SqlEditorScreenSettingsService))
-      .addSingleton(Bootstrap, PluginBootstrap)
       .addSingleton(Bootstrap, SqlEditorScreenBootstrap)
+      .addSingleton(SqlEditorScreenRegistrationService)
       .addSingleton(SqlEditorScreenSettingsService)
       .addSingleton(SqlEditorScreenService);
   },

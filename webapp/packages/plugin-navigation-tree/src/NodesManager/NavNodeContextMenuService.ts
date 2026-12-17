@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { RenameDialog } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import {
@@ -56,7 +56,7 @@ export interface INodeMenuData {
   NavTreeSettingsService,
   ConnectionInfoResource,
 ])
-export class NavNodeContextMenuService extends Bootstrap {
+export class NavNodeContextMenuService {
   constructor(
     private readonly navNodeManagerService: NavNodeManagerService,
     private readonly notificationService: NotificationService,
@@ -67,11 +67,9 @@ export class NavNodeContextMenuService extends Bootstrap {
     private readonly navNodeInfoResource: NavNodeInfoResource,
     private readonly navTreeSettingsService: NavTreeSettingsService,
     private readonly connectionInfoResource: ConnectionInfoResource,
-  ) {
-    super();
-  }
+  ) {}
 
-  override register(): void {
+  register(): void {
     this.actionService.addHandler({
       id: 'nav-node-base-manage-menu',
       menus: [MENU_NAVIGATION_TREE_MANAGE],

@@ -28,7 +28,7 @@ import {
   objectSchemaProvider,
   objectSchemaSetter,
 } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { Executor, ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
@@ -70,7 +70,7 @@ const SqlEditorTab = importLazyComponent(() => import('./SqlEditorTab.js').then(
   CommonDialogService,
   SqlEditorModelService,
 ])
-export class SqlEditorTabService extends Bootstrap {
+export class SqlEditorTabService {
   get sqlEditorTabs(): ITab<ISqlEditorTabState>[] {
     return Array.from(this.navigationTabsService.findTabs<ISqlEditorTabState>(isSQLEditorTab));
   }
@@ -93,8 +93,6 @@ export class SqlEditorTabService extends Bootstrap {
     private readonly commonDialogService: CommonDialogService,
     private readonly sqlEditorModelService: SqlEditorModelService,
   ) {
-    super();
-
     this.onCanClose = new Executor();
 
     this.tabHandler = this.navigationTabsService.registerTabHandler<ISqlEditorTabState>({
@@ -129,7 +127,7 @@ export class SqlEditorTabService extends Bootstrap {
     });
   }
 
-  override register(): void {
+  register(): void {
     this.sqlDataSourceService.onUpdate.addHandler(this.syncDatasourceUpdate.bind(this));
     this.connectionsManagerService.onDisconnect.addHandler(this.disconnectHandler.bind(this));
     this.connectionInfoResource.onItemDelete.addHandler(this.handleConnectionDelete.bind(this));

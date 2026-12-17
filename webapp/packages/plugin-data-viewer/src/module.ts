@@ -7,16 +7,16 @@
  */
 
 import { Bootstrap, conditional, Dependency, external, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
-import { TextValuePresentationBootstrap } from './ValuePanelPresentation/TextValue/TextValuePresentationBootstrap.js';
-import { ImageValuePresentationBootstrap } from './ValuePanelPresentation/ImageValue/ImageValuePresentationBootstrap.js';
-import { BooleanValuePresentationBootstrap } from './ValuePanelPresentation/BooleanValue/BooleanValuePresentationBootstrap.js';
+import { TextValuePresentationService } from './ValuePanelPresentation/TextValue/TextValuePresentationService.js';
+import { ImageValuePresentationService } from './ValuePanelPresentation/ImageValue/ImageValuePresentationService.js';
+import { BooleanValuePresentationService } from './ValuePanelPresentation/BooleanValue/BooleanValuePresentationService.js';
 import { TableViewerStorageService } from './TableViewer/TableViewerStorageService.js';
 import { DataValuePanelService } from './TableViewer/ValuePanel/DataValuePanelService.js';
-import { DataValuePanelBootstrap } from './TableViewer/ValuePanel/DataValuePanelBootstrap.js';
+import { DataValuePanelRegistrationService } from './TableViewer/ValuePanel/DataValuePanelRegistrationService.js';
 import { TableHeaderService } from './TableViewer/TableHeader/TableHeaderService.js';
 import { TableFooterMenuService } from './TableViewer/TableFooter/TableFooterMenu/TableFooterMenuService.js';
-import { TableRefreshActionBootstrap } from './TableViewer/TableFooter/TableFooterMenu/RefreshAction/TableRefreshActionBootstrap.js';
-import { TableFetchSizeActionBootstrap } from './TableViewer/TableFooter/TableFooterMenu/FetchSizeAction/TableFetchSizeActionBootstrap.js';
+import { TableRefreshActionService } from './TableViewer/TableFooter/TableFooterMenu/RefreshAction/TableRefreshActionService.js';
+import { TableFetchSizeActionService } from './TableViewer/TableFooter/TableFooterMenu/FetchSizeAction/TableFetchSizeActionService.js';
 import { DataViewerViewService } from './TableViewer/DataViewerViewService.js';
 import { ResultSetTableFooterMenuService } from './ResultSet/ResultSetTableFooterMenuService.js';
 import { DataViewerTabService } from './DataViewerTabService.js';
@@ -61,26 +61,19 @@ export default ModuleRegistry.add({
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(Bootstrap, proxy(BooleanValuePresentationBootstrap))
-      .addSingleton(Bootstrap, proxy(DataValuePanelBootstrap))
       .addSingleton(Bootstrap, proxy(DataViewerBootstrap))
-      .addSingleton(Bootstrap, proxy(ImageValuePresentationBootstrap))
-      .addSingleton(Bootstrap, proxy(TableFetchSizeActionBootstrap))
-      .addSingleton(Bootstrap, proxy(TableHeaderService))
-      .addSingleton(Bootstrap, proxy(TableRefreshActionBootstrap))
-      .addSingleton(Bootstrap, proxy(TextValuePresentationBootstrap))
       .addSingleton(Dependency, proxy(DataViewerSettingsService))
       .addSingleton(DataPresentationService)
-      .addSingleton(TextValuePresentationBootstrap)
-      .addSingleton(ImageValuePresentationBootstrap)
-      .addSingleton(BooleanValuePresentationBootstrap)
+      .addSingleton(TextValuePresentationService)
+      .addSingleton(ImageValuePresentationService)
+      .addSingleton(BooleanValuePresentationService)
       .addSingleton(TableViewerStorageService)
       .addSingleton(DataValuePanelService)
-      .addSingleton(DataValuePanelBootstrap)
+      .addSingleton(DataValuePanelRegistrationService)
       .addSingleton(TableHeaderService)
       .addSingleton(TableFooterMenuService)
-      .addSingleton(TableRefreshActionBootstrap)
-      .addSingleton(TableFetchSizeActionBootstrap)
+      .addSingleton(TableRefreshActionService)
+      .addSingleton(TableFetchSizeActionService)
       .addSingleton(DataViewerViewService)
       .addSingleton(ResultSetTableFooterMenuService)
       .addSingleton(DataViewerTabService)

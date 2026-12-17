@@ -8,7 +8,7 @@
 
 import { ServerConfigurationFeatureGroupsService } from '@cloudbeaver/core-administration';
 import { DBDriverResource, FEATURE_GROUP_CONNECTIONS_ID } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { injectable } from '@cloudbeaver/core-di';
 import { DriverConfigurationType } from '@cloudbeaver/core-sdk';
 
 import { ConnectionFormService, getConnectionFormOptionsPart } from '@cloudbeaver/plugin-connections';
@@ -22,16 +22,14 @@ const SSHTab = importLazyComponent(() => import('./SSHTab.js').then(m => m.SSHTa
 const SSHPanel = importLazyComponent(() => import('./SSHPanel.js').then(m => m.SSHPanel));
 
 @injectable(() => [DBDriverResource, ConnectionFormService, ServerConfigurationFeatureGroupsService])
-export class ConnectionSSHTabService extends Bootstrap {
+export class ConnectionSSHTabService {
   constructor(
     private readonly dbDriverResource: DBDriverResource,
     private readonly connectionFormService: ConnectionFormService,
     private readonly serverConfigurationFeatureGroupsService: ServerConfigurationFeatureGroupsService,
-  ) {
-    super();
-  }
+  ) {}
 
-  override register(): void {
+  register(): void {
     this.serverConfigurationFeatureGroupsService.assignFeaturesToGroup(FEATURE_GROUP_CONNECTIONS_ID, [FEATURE_SSH_ID]);
 
     this.connectionFormService.parts.add({

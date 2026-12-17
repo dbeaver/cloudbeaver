@@ -7,17 +7,17 @@
  */
 
 import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
-import { SessionExpireWarningDialogBootstrap } from './SessionExpireWarningDialog/SessionExpireWarningDialogBootstrap.js';
-import { PluginBootstrap } from './PluginBootstrap.js';
-import { SessionExpiredDialogBootstrap } from './SessionExpireDialog/SessionExpiredDialogBootstrap.js';
+import { SessionExpireWarningDialogService } from './SessionExpireWarningDialog/SessionExpireWarningDialogService.js';
+import { SessionExpirationBootstrap } from './SessionExpirationBootstrap.js';
+import { SessionExpiredDialogService } from './SessionExpireDialog/SessionExpiredDialogService.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-session-expiration',
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(Bootstrap, SessionExpireWarningDialogBootstrap)
-      .addSingleton(Bootstrap, PluginBootstrap)
-      .addSingleton(Bootstrap, SessionExpiredDialogBootstrap);
+      .addSingleton(SessionExpireWarningDialogService)
+      .addSingleton(Bootstrap, SessionExpirationBootstrap)
+      .addSingleton(SessionExpiredDialogService);
   },
 });

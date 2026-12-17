@@ -11,7 +11,7 @@ import { SqlQueryService } from './SqlResultTabs/SqlQueryService.js';
 import { SqlScriptErrorService } from './SqlResultTabs/SqlScriptErrorService.js';
 import { SqlResultTabsService } from './SqlResultTabs/SqlResultTabsService.js';
 import { SqlQueryResultService } from './SqlResultTabs/SqlQueryResultService.js';
-import { OutputMenuBootstrap } from './SqlResultTabs/OutputLogs/OutputMenuBootstrap.js';
+import { OutputMenuService } from './SqlResultTabs/OutputLogs/OutputMenuService.js';
 import { OutputLogsService } from './SqlResultTabs/OutputLogs/OutputLogsService.js';
 import { OutputLogsResource } from './SqlResultTabs/OutputLogs/OutputLogsResource.js';
 import { OutputLogsEventHandler } from './SqlResultTabs/OutputLogs/OutputLogsEventHandler.js';
@@ -19,11 +19,11 @@ import { SqlEditorView } from './SqlEditorView.js';
 import { SqlEditorSettingsService } from './SqlEditorSettingsService.js';
 import { SqlEditorService } from './SqlEditorService.js';
 import { SqlEditorModeService } from './SqlEditorModeService.js';
-import { SqlEditorGroupTabsBootstrap } from './SqlEditorGroupTabsBootstrap.js';
+import { SqlEditorBootstrap } from './SqlEditorBootstrap.js';
 import { SqlDialectInfoService } from './SqlDialectInfoService.js';
 import { SqlDataSourceService } from './SqlDataSource/SqlDataSourceService.js';
-import { LocalStorageSqlDataSourceBootstrap } from './SqlDataSource/LocalStorage/LocalStorageSqlDataSourceBootstrap.js';
-import { MenuBootstrap } from './MenuBootstrap.js';
+import { LocalStorageSqlDataSourceService } from './SqlDataSource/LocalStorage/LocalStorageSqlDataSourceService.js';
+import { SqlEditorMenuService } from './SqlEditorMenuService.js';
 import { SqlEditorModel } from './SqlEditorModel/SqlEditorModel.js';
 import { SqlEditorModelService } from './SqlEditorModel/SqlEditorModelService.js';
 import { SqlEditorPermissionService } from './SqlEditorPermissionService.js';
@@ -34,17 +34,14 @@ export default ModuleRegistry.add({
   configure: serviceCollection => {
     serviceCollection
       .addTransient(SqlEditorModel)
-      .addSingleton(Bootstrap, proxy(LocalStorageSqlDataSourceBootstrap))
-      .addSingleton(Bootstrap, proxy(MenuBootstrap))
-      .addSingleton(Bootstrap, proxy(OutputMenuBootstrap))
-      .addSingleton(Bootstrap, proxy(SqlEditorGroupTabsBootstrap))
+      .addSingleton(Bootstrap, proxy(SqlEditorBootstrap))
       .addSingleton(Dependency, proxy(SqlEditorSettingsService))
       .addSingleton(Dependency, proxy(OutputLogsResource))
       .addSingleton(SqlQueryService)
       .addSingleton(SqlScriptErrorService)
       .addSingleton(SqlResultTabsService)
       .addSingleton(SqlQueryResultService)
-      .addSingleton(OutputMenuBootstrap)
+      .addSingleton(OutputMenuService)
       .addSingleton(OutputLogsService)
       .addSingleton(OutputLogsResource)
       .addSingleton(OutputLogsEventHandler)
@@ -52,12 +49,12 @@ export default ModuleRegistry.add({
       .addSingleton(SqlEditorSettingsService)
       .addSingleton(SqlEditorService)
       .addSingleton(SqlEditorModeService)
-      .addSingleton(SqlEditorGroupTabsBootstrap)
+      .addSingleton(SqlEditorBootstrap)
       .addSingleton(SqlDialectInfoService)
       .addSingleton(SqlDataSourceService)
-      .addSingleton(LocalStorageSqlDataSourceBootstrap)
+      .addSingleton(LocalStorageSqlDataSourceService)
       .addSingleton(SqlEditorModelService)
-      .addSingleton(MenuBootstrap)
+      .addSingleton(SqlEditorMenuService)
       .addSingleton(SqlEditorPermissionService);
   },
 });

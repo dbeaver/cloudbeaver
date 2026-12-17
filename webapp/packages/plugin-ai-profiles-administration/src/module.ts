@@ -10,7 +10,7 @@ import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-
 
 import { AIEnginePropertiesResource } from './AIProfiles/AIEnginePropertiesResource.js';
 import { AIProfileFormService } from './AIProfiles/AIProfileForm/AIProfileFormService.js';
-import { AIProfileFormTabBootstrap } from './AIProfiles/AIProfileForm/AIProfileFormTabBootstrap.js';
+import { AIProfileFormTabService } from './AIProfiles/AIProfileForm/AIProfileFormTabService.js';
 import { AIProfilesAdministrationBootstrap } from './AIProfilesAdministrationBootstrap.js';
 
 export default ModuleRegistry.add({
@@ -19,7 +19,7 @@ export default ModuleRegistry.add({
   configure: serviceCollection => {
     serviceCollection
       .addSingleton(Bootstrap, proxy(AIProfilesAdministrationBootstrap))
-      .addSingleton(Bootstrap, AIProfileFormTabBootstrap)
+      .addSingleton(AIProfileFormTabService)
       .addSingleton(Dependency, proxy(AIEnginePropertiesResource))
       .addSingleton(AIProfilesAdministrationBootstrap)
       .addSingleton(AIEnginePropertiesResource)

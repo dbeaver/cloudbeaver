@@ -9,12 +9,14 @@
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { AIAdministrationBootstrap, AIAdministrationTabsService, EAIAdministrationSub } from '@cloudbeaver/plugin-ai-administration';
+import { AIProfileFormTabService } from './AIProfiles/AIProfileForm/AIProfileFormTabService.js';
 
 const AIProfilesPanel = importLazyComponent(() => import('./AIProfiles/AIProfilesPanel.js').then(module => module.AIProfilesPanel));
 
-@injectable(() => [AIAdministrationBootstrap, AIAdministrationTabsService])
+@injectable(() => [AIProfileFormTabService, AIAdministrationBootstrap, AIAdministrationTabsService])
 export class AIProfilesAdministrationBootstrap extends Bootstrap {
   constructor(
+    private readonly aiProfileFormTabService: AIProfileFormTabService,
     private readonly aiAdministrationBootstrap: AIAdministrationBootstrap,
     private readonly aiAdministrationTabsService: AIAdministrationTabsService,
   ) {
@@ -30,5 +32,7 @@ export class AIProfilesAdministrationBootstrap extends Bootstrap {
     });
 
     this.aiAdministrationBootstrap.administrationItem.sub.push({ name: EAIAdministrationSub.Profiles });
+
+    this.aiProfileFormTabService.register();
   }
 }

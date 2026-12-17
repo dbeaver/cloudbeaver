@@ -10,7 +10,7 @@ import React from 'react';
 import { AdministrationItemService, type IAdministrationItem } from '@cloudbeaver/core-administration';
 import { type AdminUser, TeamsResource, UsersResource } from '@cloudbeaver/core-authentication';
 import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { injectable } from '@cloudbeaver/core-di';
 import { TabsContainer } from '@cloudbeaver/core-ui';
 
 import { EUsersAdministrationSub, UsersAdministrationNavigationService } from './UsersAdministrationNavigationService.js';
@@ -40,7 +40,7 @@ export interface IUsersActionButtonProps {
 }
 
 @injectable(() => [AdministrationItemService, TeamsResource, UsersResource])
-export class UsersAdministrationService extends Bootstrap {
+export class UsersAdministrationService {
   readonly tabsContainer: TabsContainer;
   readonly userDetailsInfoPlaceholder: PlaceholderContainer<IUserDetailsInfoProps>;
   readonly informationPlaceholder: PlaceholderContainer;
@@ -53,14 +53,13 @@ export class UsersAdministrationService extends Bootstrap {
     private readonly teamsResource: TeamsResource,
     private readonly usersResource: UsersResource,
   ) {
-    super();
     this.userDetailsInfoPlaceholder = new PlaceholderContainer();
     this.tabsContainer = new TabsContainer('Access Control');
     this.informationPlaceholder = new PlaceholderContainer();
     this.actionButtonsPlaceholder = new PlaceholderContainer();
   }
 
-  override register(): void {
+  register(): void {
     this.administrationItem = this.administrationItemService.create({
       name: UsersAdministrationNavigationService.ItemName,
       order: 4,

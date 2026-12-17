@@ -2706,6 +2706,9 @@ importers:
 
   packages/lint-rules:
     devDependencies:
+      oxc-parser:
+        specifier: 0.127.0
+        version: 0.127.0
       oxlint:
         specifier: 1.96.0
         version: 1.96.0

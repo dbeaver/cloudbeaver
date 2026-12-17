@@ -20,7 +20,6 @@ export default ModuleRegistry.add({
   configure: serviceCollection => {
     serviceCollection
       .addSingleton(Bootstrap, proxy(ConnectionPreferencesBootstrap))
-      .addSingleton(Bootstrap, proxy(ConnectionPreferencesInfoTabService))
       .addSingleton(ConnectionPreferencesInfoTabService)
       .addSingleton(ConnectionPreferencesBootstrap)
       .addSingleton(ConnectionPreferencesPanelService)

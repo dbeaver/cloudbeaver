@@ -6,19 +6,18 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
-import { PluginBootstrap } from './PluginBootstrap.js';
+import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
+import { AuthenticationAdministrationBootstrap } from './AuthenticationAdministrationBootstrap.js';
 import { UsersTableOptionsPanelService } from './Administration/Users/UsersTable/UsersTableOptionsPanelService.js';
 import { CreateUserService } from './Administration/Users/UsersTable/CreateUserService.js';
 import { AdministrationUsersManagementService } from './AdministrationUsersManagementService.js';
-import { CreateUserBootstrap } from './Administration/Users/UsersTable/CreateUserBootstrap.js';
+import { CreateUserActionService } from './Administration/Users/UsersTable/CreateUserActionService.js';
 import { UsersAdministrationService } from './Administration/Users/UsersAdministrationService.js';
-import { UserFormBaseBootstrap } from './Administration/Users/UserForm/UserFormBaseBootstrap.js';
 import { UsersAdministrationNavigationService } from './Administration/Users/UsersAdministrationNavigationService.js';
-import { UserFormOriginPartBootstrap } from './Administration/Users/UserForm/Origin/UserFormOriginPartBootstrap.js';
+import { UserFormOriginPartService } from './Administration/Users/UserForm/Origin/UserFormOriginPartService.js';
 import { UserFormInfoPartService } from './Administration/Users/UserForm/Info/UserFormInfoPartService.js';
-import { UserFormInfoPartBootstrap } from './Administration/Users/UserForm/Info/UserFormInfoPartBootstrap.js';
-import { UserFormConnectionAccessPartBootstrap } from './Administration/Users/UserForm/ConnectionAccess/UserFormConnectionAccessPartBootstrap.js';
+import { UserFormInfoPartRegistrationService } from './Administration/Users/UserForm/Info/UserFormInfoPartRegistrationService.js';
+import { UserFormConnectionAccessPartService } from './Administration/Users/UserForm/ConnectionAccess/UserFormConnectionAccessPartService.js';
 import { TeamsTableOptionsPanelService } from './Administration/Users/Teams/TeamsTable/TeamsTableOptionsPanelService.js';
 import { AdministrationUserFormService } from './Administration/Users/UserForm/AdministrationUserFormService.js';
 import { CreateTeamService } from './Administration/Users/Teams/TeamsTable/CreateTeamService.js';
@@ -34,16 +33,14 @@ export default ModuleRegistry.add({
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(Bootstrap, PluginBootstrap)
-      .addSingleton(Bootstrap, CreateUserBootstrap)
-      .addSingleton(Bootstrap, UserFormBaseBootstrap)
-      .addSingleton(Bootstrap, UserFormOriginPartBootstrap)
-      .addSingleton(Bootstrap, UserFormInfoPartBootstrap)
-      .addSingleton(Bootstrap, UserFormConnectionAccessPartBootstrap)
-      .addSingleton(Bootstrap, proxy(UsersAdministrationService))
-      .addSingleton(Bootstrap, TeamOptionsTabService)
-      .addSingleton(Bootstrap, GrantedUsersTabService)
-      .addSingleton(Bootstrap, GrantedConnectionsTabService)
+      .addSingleton(Bootstrap, AuthenticationAdministrationBootstrap)
+      .addSingleton(CreateUserActionService)
+      .addSingleton(UserFormOriginPartService)
+      .addSingleton(UserFormInfoPartRegistrationService)
+      .addSingleton(UserFormConnectionAccessPartService)
+      .addSingleton(TeamOptionsTabService)
+      .addSingleton(GrantedUsersTabService)
+      .addSingleton(GrantedConnectionsTabService)
       .addSingleton(TeamsAdministrationService)
       .addSingleton(UsersTableOptionsPanelService)
       .addSingleton(CreateUserService)

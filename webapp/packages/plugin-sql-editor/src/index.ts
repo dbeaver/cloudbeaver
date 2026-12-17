@@ -22,7 +22,10 @@ export * from './actions/ACTION_SQL_EDITOR_FORMAT.js';
 export * from './actions/ACTION_SQL_EDITOR_SHOW_OUTPUT.js';
 export * from './SqlDataSource/LocalStorage/ILocalStorageSqlDataSourceState.js';
 export * from './SqlDataSource/LocalStorage/LocalStorageSqlDataSource.js';
-export * from './SqlDataSource/LocalStorage/LocalStorageSqlDataSourceBootstrap.js';
+export {
+  LocalStorageSqlDataSourceService,
+  LocalStorageSqlDataSourceService as LocalStorageSqlDataSourceBootstrap,
+} from './SqlDataSource/LocalStorage/LocalStorageSqlDataSourceService.js';
 export * from './SqlDataSource/SqlDataSourceHistory/ISqlDataSourceHistoryState.js';
 export * from './SqlDataSource/SqlDataSourceHistory/createSqlDataSourceHistoryInitialState.js';
 export * from './SqlDataSource/BaseSqlDataSource.js';

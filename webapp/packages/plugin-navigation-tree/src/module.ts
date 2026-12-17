@@ -27,7 +27,6 @@ export default ModuleRegistry.add({
   configure: serviceCollection => {
     serviceCollection
       .addSingleton(Bootstrap, proxy(NavigationTreeBootstrap))
-      .addSingleton(Bootstrap, proxy(NavNodeContextMenuService))
       .addSingleton(Dependency, proxy(NavigationTreeSettingsService))
       .addSingleton(NavNodeViewService)
       .addSingleton(NavigationTreeSettingsService)

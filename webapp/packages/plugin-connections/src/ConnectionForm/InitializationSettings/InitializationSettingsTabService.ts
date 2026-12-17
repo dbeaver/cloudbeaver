@@ -7,19 +7,17 @@
  */
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { injectable } from '@cloudbeaver/core-di';
 
 import { ConnectionFormService } from '../ConnectionFormService.js';
 
 const InitializationSettings = importLazyComponent(() => import('./InitializationSettings.js').then(m => m.InitializationSettings));
 
 @injectable(() => [ConnectionFormService])
-export class InitializationSettingsTabService extends Bootstrap {
-  constructor(private readonly connectionFormService: ConnectionFormService) {
-    super();
-  }
+export class InitializationSettingsTabService {
+  constructor(private readonly connectionFormService: ConnectionFormService) {}
 
-  override register(): void {
+  register(): void {
     this.connectionFormService.parts.add({
       key: 'initialization_settings',
       name: 'plugin_connections_connection_form_part_initialization_settings',

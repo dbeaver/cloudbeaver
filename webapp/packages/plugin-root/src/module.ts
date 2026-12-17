@@ -7,19 +7,19 @@
  */
 
 import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
-import { PluginBootstrap } from './PluginBootstrap.js';
-import { ServerNodeChangedDialogBootstrap } from './ServerNodeChangedDialog/ServerNodeChangedDialogBootstrap.js';
-import { NetworkStateNotificationBootstrap } from './NetworkStateNotification/NetworkStateNotificationBootstrap.js';
-import { DataSynchronizationResolverBootstrap } from './DataSynchronization/DataSynchronizationResolverBootstrap.js';
+import { RootBootstrap } from './RootBootstrap.js';
+import { ServerNodeChangedDialogService } from './ServerNodeChangedDialog/ServerNodeChangedDialogService.js';
+import { NetworkStateNotificationService } from './NetworkStateNotification/NetworkStateNotificationService.js';
+import { DataSynchronizationResolverService } from './DataSynchronization/DataSynchronizationResolverService.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-root',
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(Bootstrap, DataSynchronizationResolverBootstrap)
-      .addSingleton(Bootstrap, PluginBootstrap)
-      .addSingleton(Bootstrap, ServerNodeChangedDialogBootstrap)
-      .addSingleton(Bootstrap, NetworkStateNotificationBootstrap);
+      .addSingleton(DataSynchronizationResolverService)
+      .addSingleton(Bootstrap, RootBootstrap)
+      .addSingleton(ServerNodeChangedDialogService)
+      .addSingleton(NetworkStateNotificationService);
   },
 });

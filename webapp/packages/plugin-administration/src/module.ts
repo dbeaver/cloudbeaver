@@ -7,7 +7,7 @@
  */
 
 import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
-import { PluginBootstrap } from './PluginBootstrap.js';
+import { AdministrationBootstrap } from './AdministrationBootstrap.js';
 import { ServerConfigurationAdministrationNavService } from './ConfigurationWizard/ServerConfigurationAdministrationNavService.js';
 import { ServerConfigurationService } from './ConfigurationWizard/ServerConfiguration/ServerConfigurationService.js';
 import { ServerConfigurationFormService } from './ConfigurationWizard/ServerConfiguration/ServerConfigurationFormService.js';
@@ -16,7 +16,7 @@ import { ServerConfigurationConfigurationService } from './ConfigurationWizard/S
 import { AdministrationTopAppBarService } from './AdministrationScreen/AdministrationTopAppBar/AdministrationTopAppBarService.js';
 import { ConfigurationWizardPagesBootstrapService } from './ConfigurationWizard/ConfigurationWizardPagesBootstrapService.js';
 import { WizardTopAppBarService } from './AdministrationScreen/ConfigurationWizard/WizardTopAppBar/WizardTopAppBarService.js';
-import { AdministrationScreenServiceBootstrap } from './AdministrationScreen/AdministrationScreenServiceBootstrap.js';
+import { AdministrationScreenRegistrationService } from './AdministrationScreen/AdministrationScreenRegistrationService.js';
 import { AdministrationViewService } from './Administration/AdministrationViewService.js';
 
 export default ModuleRegistry.add({
@@ -24,11 +24,9 @@ export default ModuleRegistry.add({
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(Bootstrap, proxy(AdministrationScreenServiceBootstrap))
-      .addSingleton(Bootstrap, proxy(ConfigurationWizardPagesBootstrapService))
-      .addSingleton(Bootstrap, proxy(PluginBootstrap))
+      .addSingleton(Bootstrap, proxy(AdministrationBootstrap))
       .addSingleton(AdministrationViewService)
-      .addSingleton(PluginBootstrap)
+      .addSingleton(AdministrationBootstrap)
       .addSingleton(ServerConfigurationAdministrationNavService)
       .addSingleton(ServerConfigurationService)
       .addSingleton(ServerConfigurationFormService)
@@ -37,6 +35,6 @@ export default ModuleRegistry.add({
       .addSingleton(AdministrationTopAppBarService)
       .addSingleton(ConfigurationWizardPagesBootstrapService)
       .addSingleton(WizardTopAppBarService)
-      .addSingleton(AdministrationScreenServiceBootstrap);
+      .addSingleton(AdministrationScreenRegistrationService);
   },
 });

@@ -7,8 +7,8 @@
  */
 
 import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
-import { UserLoadingErrorDialogBootstrap } from './UserLoadingErrorDialogBootstrap.js';
-import { PluginBootstrap } from './PluginBootstrap.js';
+import { UserLoadingErrorDialogService } from './UserLoadingErrorDialogService.js';
+import { AuthenticationBootstrap } from './AuthenticationBootstrap.js';
 import { AuthDialogService } from './Dialog/AuthDialogService.js';
 import { AuthenticationService } from './AuthenticationService.js';
 
@@ -17,11 +17,9 @@ export default ModuleRegistry.add({
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(Bootstrap, proxy(UserLoadingErrorDialogBootstrap))
-      .addSingleton(Bootstrap, proxy(PluginBootstrap))
-      .addSingleton(Bootstrap, proxy(AuthenticationService))
-      .addSingleton(UserLoadingErrorDialogBootstrap)
-      .addSingleton(PluginBootstrap)
+      .addSingleton(Bootstrap, proxy(AuthenticationBootstrap))
+      .addSingleton(UserLoadingErrorDialogService)
+      .addSingleton(AuthenticationBootstrap)
       .addSingleton(AuthDialogService)
       .addSingleton(AuthenticationService);
   },
