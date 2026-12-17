@@ -10,6 +10,8 @@ Bundle-ActivationPolicy: lazy
 Require-Bundle: org.jkiss.dbeaver.model.sql.jdbc;visibility:=reexport,
  org.jkiss.bundle.apache.dbcp;visibility:=reexport,
  io.cloudbeaver.model;visibility:=reexport
+Import-Package: org.bouncycastle.crypto.generators,
+ org.bouncycastle.crypto.params
 Export-Package: io.cloudbeaver.auth.provider.local,
  io.cloudbeaver.auth.provider.rp,
  io.cloudbeaver.service.security,

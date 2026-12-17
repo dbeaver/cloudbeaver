@@ -23,7 +23,6 @@ import io.cloudbeaver.registry.WebAuthProviderRegistry;
 import org.jkiss.code.NotNull;
 import org.jkiss.code.Nullable;
 import org.jkiss.dbeaver.DBException;
-import org.jkiss.dbeaver.model.auth.AuthPropertyEncryption;
 import org.jkiss.dbeaver.model.auth.SMAuthProvider;
 import org.jkiss.dbeaver.model.auth.SMSession;
 import org.jkiss.dbeaver.model.runtime.DBRProgressMonitor;
@@ -41,6 +40,7 @@ public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBr
     public static final String PROVIDER_ID = LocalAuthProviderConstants.PROVIDER_ID;
     public static final String CRED_USER = LocalAuthProviderConstants.CRED_USER;
     public static final String CRED_PASSWORD = LocalAuthProviderConstants.CRED_PASSWORD;
+    public static final String CRED_PASSWORD_VERSION = "$passwordVersion";
 
     @NotNull
     @Override
@@ -67,14 +67,38 @@ public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBr
         if (CommonUtils.isEmpty(clientPassword)) {
             throw new DBException("No user password provided");
         }
-        String clientPasswordHash = AuthPropertyEncryption.hash.encrypt(userName, clientPassword);
-        // we also need to check a hash with lower case (CB-5833)
-        String clientPasswordHashLowerCase = AuthPropertyEncryption.hash.encrypt(userName.toLowerCase(), clientPassword);
-        if (!storedPasswordHash.equals(clientPasswordHash) && !clientPasswordHashLowerCase.equals(storedPasswordHash)) {
+        int version = getPasswordVersion(storedCredentials);
+        if (!verifyLoginPassword(userName, clientPassword, storedPasswordHash, version)) {
             throw new DBException("Invalid user name or password");
+        }
+        if (version == LocalPasswordHasher.VERSION_MD5 && securityController instanceof PasswordUpdater updater
+            && !updater.upgradeLocalPassword(userName, storedPasswordHash, clientPassword)) {
+            // Another login may have upgraded the password, or an administrator may have reset it.
+            var current = securityController.getUserCredentials(userName, PROVIDER_ID);
+            if (current == null || !verifyLoginPassword(
+                userName, clientPassword, CommonUtils.toString(current.get(CRED_PASSWORD)), getPasswordVersion(current)
+            )) {
+                throw new DBException("Invalid user name or password");
+            }
         }
 
         return activeUserId == null ? userName : activeUserId;
+    }
+
+    private static boolean verifyLoginPassword(
+        @NotNull String userName,
+        @NotNull String clientPassword,
+        @NotNull String storedHash,
+        int version
+    ) {
+        // CB-5833: only login accepts a legacy hash salted with the lower-case user name.
+        return LocalPasswordHasher.verifyPassword(userName, clientPassword, storedHash, version)
+            || (version == LocalPasswordHasher.VERSION_MD5
+                && LocalPasswordHasher.verifyPassword(userName.toLowerCase(), clientPassword, storedHash, version));
+    }
+
+    private static int getPasswordVersion(@NotNull Map<String, Object> credentials) {
+        return CommonUtils.toInt(credentials.get(CRED_PASSWORD_VERSION), -1);
     }
 
     @Override
@@ -122,13 +146,11 @@ public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBr
         if (CommonUtils.isEmpty(oldPassword)) {
             throw new DBException("No user password provided");
         }
-        String oldPasswordHash = AuthPropertyEncryption.hash.encrypt(userName, oldPassword);
-        if (!storedPasswordHash.equals(oldPasswordHash)) {
+        if (!LocalPasswordHasher.verifyPassword(userName, oldPassword, storedPasswordHash, getPasswordVersion(storedCredentials))) {
             throw new DBException("Invalid user name or password");
         }
 
-        //String newPasswordHash = WebAuthProviderPropertyEncryption.hash.encrypt(userName, newPassword);
-
+        storedCredentials.remove(CRED_PASSWORD_VERSION);
         storedCredentials.put(CRED_PASSWORD, newPassword);
         smController.setCurrentUserCredentials(authProvider.getId(), storedCredentials);
         return true;

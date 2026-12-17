@@ -56,6 +56,7 @@ import org.junit.platform.suite.api.Suite;
     {
         // ConnectionsTest.class,
         AuthenticationTest.class,
+        LocalPasswordTest.class,
         ExternalUserTeamSynchronizationTest.class,
         WebAuthUtilsTest.class,
         TrustedTeamsUtilsTest.class,

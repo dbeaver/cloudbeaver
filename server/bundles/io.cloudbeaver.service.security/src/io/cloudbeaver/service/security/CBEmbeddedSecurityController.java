@@ -23,6 +23,9 @@ import com.google.gson.ToNumberPolicy;
 import com.google.gson.reflect.TypeToken;
 import io.cloudbeaver.DBWConstants;
 import io.cloudbeaver.auth.*;
+import io.cloudbeaver.auth.provider.local.LocalAuthProvider;
+import io.cloudbeaver.auth.provider.local.LocalPasswordHasher;
+import io.cloudbeaver.auth.provider.local.PasswordUpdater;
 import io.cloudbeaver.model.app.ServletAuthApplication;
 import io.cloudbeaver.model.app.ServletAuthConfiguration;
 import io.cloudbeaver.model.config.SMControllerConfiguration;
@@ -78,7 +81,7 @@ import java.util.stream.Collectors;
  * Server controller
  */
 public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
-    implements SMAdminController, SMAuthenticationManager {
+    implements SMAdminController, SMAuthenticationManager, PasswordUpdater {
 
     private static final Log log = Log.getLog(CBEmbeddedSecurityController.class);
 
@@ -1539,7 +1542,8 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         if (existUserByCredentials != null && !existUserByCredentials.equals(userId)) {
             throw new DBException("Another user is already linked to the specified credentials");
         }
-        List<String[]> transformedCredentials;
+        record Credential(@NotNull String name, @NotNull String value, int version) {}
+        List<Credential> transformedCredentials;
         if (authProvider.isCaseInsensitive() && !isSubjectExists(userId) && isSubjectExists(userId.toLowerCase())) {
             log.warn("User with id '" + userId + "' not found, credentials will be set for the user: " + userId.toLowerCase());
             userId = userId.toLowerCase();
@@ -1554,8 +1558,12 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                     return null;
                 }
                 String encodedValue = CommonUtils.toString(cred.getValue());
-                encodedValue = property.getEncryption().encrypt(finalUserId, encodedValue);
-                return new String[]{propertyName, encodedValue};
+                if (isLocalPassword(authProviderId, propertyName)) {
+                    return new Credential(
+                        propertyName, LocalPasswordHasher.hashPassword(encodedValue), LocalPasswordHasher.CURRENT_VERSION
+                    );
+                }
+                return new Credential(propertyName, property.getEncryption().encrypt(finalUserId, encodedValue), 0);
             }).toList();
         } catch (Exception e) {
             throw new DBCException(e.getMessage(), e);
@@ -1569,16 +1577,17 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         if (!CommonUtils.isEmpty(credentials)) {
             try (PreparedStatement dbStat = dbCon.prepareStatement(
                 "INSERT INTO {table_prefix}CB_USER_CREDENTIALS" +
-                    "(USER_ID,PROVIDER_ID,CRED_ID,CRED_VALUE) VALUES(?,?,?,?)")
+                    "(USER_ID,PROVIDER_ID,CRED_ID,CRED_VALUE,CRED_VERSION) VALUES(?,?,?,?,?)")
             ) {
-                for (String[] cred : transformedCredentials) {
+                for (Credential cred : transformedCredentials) {
                     if (cred == null) {
                         continue;
                     }
                     dbStat.setString(1, userId);
                     dbStat.setString(2, authProvider.getId());
-                    dbStat.setString(3, cred[0]);
-                    dbStat.setString(4, cred[1]);
+                    dbStat.setString(3, cred.name());
+                    dbStat.setString(4, cred.value());
+                    dbStat.setInt(5, cred.version());
                     dbStat.execute();
                 }
             }
@@ -1704,6 +1713,31 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         }
     }
 
+    private static boolean isLocalPassword(@NotNull String providerId, @NotNull String credentialId) {
+        return LocalAuthProvider.PROVIDER_ID.equals(providerId) && LocalAuthProvider.CRED_PASSWORD.equals(credentialId);
+    }
+
+    @Override
+    public boolean upgradeLocalPassword(
+        @NotNull String userId,
+        @NotNull String legacyHash,
+        @NotNull String clientPassword
+    ) throws DBException {
+        String resolvedId = isSubjectExists(userId) ? userId : userId.toLowerCase();
+        String hash = LocalPasswordHasher.hashPassword(clientPassword);
+        try (Connection dbCon = database.openConnection()) {
+            return JDBCUtils.executeUpdate(
+                dbCon,
+                "UPDATE {table_prefix}CB_USER_CREDENTIALS SET CRED_VALUE=?, CRED_VERSION=?, UPDATE_TIME=CURRENT_TIMESTAMP " +
+                    "WHERE USER_ID=? AND PROVIDER_ID=? AND CRED_ID=? AND CRED_VERSION=? AND CRED_VALUE=?",
+                hash, LocalPasswordHasher.CURRENT_VERSION, resolvedId, LocalAuthProvider.PROVIDER_ID,
+                LocalAuthProvider.CRED_PASSWORD, LocalPasswordHasher.VERSION_MD5, legacyHash
+            ) == 1;
+        } catch (SQLException e) {
+            throw new DBCException("Error upgrading local password", e);
+        }
+    }
+
     @Override
     public Map<String, Object> getUserCredentials(String userId, String authProviderId) throws DBCException {
         WebAuthProviderDescriptor authProvider = getAuthProvider(authProviderId);
@@ -1718,7 +1752,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
     private Map<String, Object> getUserCredentials(WebAuthProviderDescriptor authProvider, String userId) throws DBCException {
         try (Connection dbCon = database.openConnection()) {
             try (PreparedStatement dbStat = dbCon.prepareStatement(
-                "SELECT CRED_ID,CRED_VALUE FROM {table_prefix}CB_USER_CREDENTIALS\n" +
+                "SELECT CRED_ID,CRED_VALUE,CRED_VERSION FROM {table_prefix}CB_USER_CREDENTIALS\n" +
                     "WHERE USER_ID=? AND PROVIDER_ID=? AND CRED_ID<>?")) {
                 dbStat.setString(1, userId);
 
@@ -1728,7 +1762,11 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                 try (ResultSet dbResult = dbStat.executeQuery()) {
                     Map<String, Object> credentials = new LinkedHashMap<>();
                     while (dbResult.next()) {
-                        credentials.put(dbResult.getString(1), dbResult.getString(2));
+                        String credentialId = dbResult.getString(1);
+                        credentials.put(credentialId, dbResult.getString(2));
+                        if (isLocalPassword(authProvider.getId(), credentialId)) {
+                            credentials.put(LocalAuthProvider.CRED_PASSWORD_VERSION, dbResult.getInt(3));
+                        }
                     }
 
                     return credentials;
