@@ -50,7 +50,7 @@ import java.util.stream.Collectors;
 public class AuthenticationTest extends CloudbeaverMockTest {
     private static final String TEST_UI_SETTING = "authenticationTest";
     private static final int MAX_UI_SETTINGS_BYTES = 64000;
-    private static final String GQL_CHANGE_PASSWORD = """
+    private static final String GQL_UPDATE_LOCAL_CREDENTIALS = """
         query changePassword($oldPassword: String!, $newPassword: String!) {
           result: authChangeLocalPassword(oldPassword: $oldPassword, newPassword: $newPassword)
         }""";
@@ -540,19 +540,20 @@ public class AuthenticationTest extends CloudbeaverMockTest {
             Assertions.assertNotNull(auth.getSmRefreshToken());
             var controller = app.createSecurityController(new SMTokenCredentialProvider(auth.getSmAccessToken()));
             Assertions.assertThrows(DBException.class, () -> current.sendQuery(
-                GQL_CHANGE_PASSWORD, Map.of("oldPassword", newPassword, "newPassword", oldPassword)
+                GQL_UPDATE_LOCAL_CREDENTIALS, Map.of("oldPassword", newPassword, "newPassword", oldPassword)
             ));
             readUISettings(current);
             readUISettings(other);
             currentController.getTokenPermissions();
             controller.getTokenPermissions();
 
+            String loginId = byAdmin ? userId.toUpperCase(Locale.ROOT) : userId;
             Boolean changed = byAdmin
                 ? admin.sendQuery(GQL_SET_USER_CREDENTIALS, Map.of(
-                    "userId", userId, "providerId", LocalAuthProvider.PROVIDER_ID,
+                    "userId", loginId, "providerId", LocalAuthProvider.PROVIDER_ID,
                     "credentials", Map.of(LocalAuthProvider.CRED_PASSWORD, newPassword)
                 ))
-                : current.sendQuery(GQL_CHANGE_PASSWORD, Map.of("oldPassword", oldPassword, "newPassword", newPassword));
+                : current.sendQuery(GQL_UPDATE_LOCAL_CREDENTIALS, Map.of("oldPassword", oldPassword, "newPassword", newPassword));
             Assertions.assertEquals(Boolean.TRUE, changed);
             Assertions.assertThrows(DBException.class, currentController::getTokenPermissions);
             Assertions.assertThrows(DBException.class, () ->
@@ -573,7 +574,7 @@ public class AuthenticationTest extends CloudbeaverMockTest {
                 CEAppStarter.authenticateTestUser(CEAppStarter.createClient(), credentials)
             );
             var login = CEAppStarter.authenticateTestUser(CEAppStarter.createClient(), Map.of(
-                LocalAuthProvider.CRED_USER, userId, LocalAuthProvider.CRED_PASSWORD, newPassword
+                LocalAuthProvider.CRED_USER, loginId, LocalAuthProvider.CRED_PASSWORD, newPassword
             ));
             Assertions.assertEquals(SMAuthStatus.SUCCESS.name(), JSONUtils.getString(login, "authStatus"));
         } finally {
