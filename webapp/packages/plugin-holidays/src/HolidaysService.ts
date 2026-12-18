@@ -5,21 +5,19 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { injectable } from '@cloudbeaver/core-di';
 import { TopNavService } from '@cloudbeaver/plugin-top-app-bar';
 
 import { HolidayActionButtonLazy } from './HolidayActionButtonLazy.js';
 import type { IHoliday } from './IHoliday.js';
 
 @injectable(() => [TopNavService])
-export class HolidaysService extends Bootstrap {
+export class HolidaysService {
   private readonly holidays: IHoliday[] = [];
 
-  constructor(private readonly topNavService: TopNavService) {
-    super();
-  }
+  constructor(private readonly topNavService: TopNavService) {}
 
-  override register() {
+  register(): void {
     this.topNavService.placeholder.add(HolidayActionButtonLazy, 4);
   }
 

@@ -7,21 +7,23 @@
  */
 import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
 
-import { SqlExecutionPlanMenuBootstrap } from './SqlExecutionPlanMenuBootstrap.js';
-import { SqlExecutionPlanResultBootstrap } from './SqlExecutionPlanResultBootstrap.js';
+import { SqlExecutionPlanMenuService } from './SqlExecutionPlanMenuService.js';
+import { SqlExecutionPlanResultService } from './SqlExecutionPlanResultService.js';
 import { SqlExecutionPlanService } from './SqlExecutionPlanService.js';
-import { SqlExecutionPlanViewBootstrap } from './SqlExecutionPlanViewBootstrap.js';
+import { SqlExecutionPlanViewRegistrationService } from './SqlExecutionPlanViewRegistrationService.js';
 import { SqlExecutionPlanViewService } from './SqlExecutionPlanViewService.js';
+import { SqlEditorExecutionPlanBootstrap } from './SqlEditorExecutionPlanBootstrap.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-sql-editor-execution-plan',
 
   configure: serviceCollection => {
     serviceCollection
+      .addSingleton(Bootstrap, SqlEditorExecutionPlanBootstrap)
       .addSingleton(SqlExecutionPlanService)
       .addSingleton(SqlExecutionPlanViewService)
-      .addSingleton(Bootstrap, SqlExecutionPlanViewBootstrap)
-      .addSingleton(Bootstrap, SqlExecutionPlanMenuBootstrap)
-      .addSingleton(Bootstrap, SqlExecutionPlanResultBootstrap);
+      .addSingleton(SqlExecutionPlanViewRegistrationService)
+      .addSingleton(SqlExecutionPlanMenuService)
+      .addSingleton(SqlExecutionPlanResultService);
   },
 });

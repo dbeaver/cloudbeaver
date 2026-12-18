@@ -6,26 +6,24 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
 import { UserProfileTabsService } from './UserProfileTabsService.js';
 import { UserProfileOptionsPanelService } from './UserProfileOptionsPanelService.js';
-import { UserProfileFormInfoPartBootstrap } from './UserProfileForm/UserInfoPart/UserProfileFormInfoPartBootstrap.js';
-import { UserProfileFormAuthenticationPartBootstrap } from './UserProfileForm/UserAuthenticationPart/UserProfileFormAuthenticationPartBootstrap.js';
+import { UserProfileFormInfoPartService } from './UserProfileForm/UserInfoPart/UserProfileFormInfoPartService.js';
+import { UserProfileFormAuthenticationPartService } from './UserProfileForm/UserAuthenticationPart/UserProfileFormAuthenticationPartService.js';
 import { UserProfileFormAuthenticationService } from './UserProfileForm/UserAuthenticationPart/UserProfileFormAuthenticationService.js';
-import { PluginBootstrap } from './PluginBootstrap.js';
+import { UserProfileBootstrap } from './UserProfileBootstrap.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-user-profile',
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(Bootstrap, PluginBootstrap)
-      .addSingleton(Bootstrap, proxy(UserProfileFormAuthenticationPartBootstrap))
-      .addSingleton(Bootstrap, proxy(UserProfileFormInfoPartBootstrap))
+      .addSingleton(Bootstrap, UserProfileBootstrap)
       .addSingleton(UserProfileTabsService)
       .addSingleton(UserProfileOptionsPanelService)
-      .addSingleton(UserProfileFormInfoPartBootstrap)
-      .addSingleton(UserProfileFormAuthenticationPartBootstrap)
+      .addSingleton(UserProfileFormInfoPartService)
+      .addSingleton(UserProfileFormAuthenticationPartService)
       .addSingleton(UserProfileFormAuthenticationService);
   },
 });

@@ -9,7 +9,7 @@
 import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
 
 import { AIUserProfileBootstrap } from './AIUserProfileBootstrap.js';
-import { AIProfileCredentialsFormTabBootstrap } from './AIProfileCredentialsForm/AIProfileCredentialsFormTabBootstrap.js';
+import { AIProfileCredentialsFormTabService } from './AIProfileCredentialsForm/AIProfileCredentialsFormTabService.js';
 import { AIProfileCredentialsPanelService } from './AIProfileCredentialsPanelService.js';
 import { AIProfilesSettingsService } from './AIProfilesSettingsService.js';
 
@@ -21,7 +21,7 @@ export default ModuleRegistry.add({
       .addSingleton(Dependency, proxy(AIProfilesSettingsService))
       .addSingleton(AIProfilesSettingsService)
       .addSingleton(AIProfileCredentialsPanelService)
-      .addSingleton(Bootstrap, AIProfileCredentialsFormTabBootstrap)
+      .addSingleton(AIProfileCredentialsFormTabService)
       .addSingleton(Bootstrap, AIUserProfileBootstrap);
   },
 });

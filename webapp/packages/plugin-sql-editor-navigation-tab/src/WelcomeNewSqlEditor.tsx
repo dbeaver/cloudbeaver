@@ -9,11 +9,11 @@
 import { Cell, IconOrImage, useTranslate } from '@cloudbeaver/core-blocks';
 import { observer } from 'mobx-react-lite';
 import { useService } from '@cloudbeaver/core-di';
-import { SqlEditorBootstrap } from './SqlEditorBootstrap.js';
+import { SqlEditorNavigationTabBootstrap } from './SqlEditorNavigationTabBootstrap.js';
 import { ACTION_SQL_EDITOR_NEW } from './ACTION_SQL_EDITOR_NEW.js';
 
 export const WelcomeNewSqlEditor = observer(function WelcomeNewSqlEditor() {
-  const sqlEditorBootstrap = useService(SqlEditorBootstrap);
+  const sqlEditorNavigationTabBootstrap = useService(SqlEditorNavigationTabBootstrap);
   const translate = useTranslate();
 
   return (
@@ -23,7 +23,7 @@ export const WelcomeNewSqlEditor = observer(function WelcomeNewSqlEditor() {
       className="tw:cursor-pointer tw:rounded-sm tw:overflow-hidden"
       aria-label={translate(ACTION_SQL_EDITOR_NEW.info.tooltip)}
       big
-      onClick={() => sqlEditorBootstrap.openSQLEditor()}
+      onClick={() => sqlEditorNavigationTabBootstrap.openSQLEditor()}
     >
       {translate(ACTION_SQL_EDITOR_NEW.info.label)}
     </Cell>

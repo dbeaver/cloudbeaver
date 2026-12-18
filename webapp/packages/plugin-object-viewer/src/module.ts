@@ -11,8 +11,8 @@ import { ObjectViewerTabService } from './ObjectViewerTabService.js';
 import { ObjectViewerBootstrap } from './ObjectViewerBootstrap.js';
 import { ObjectPropertyTableFooterService } from './ObjectPropertiesPage/ObjectPropertyTable/ObjectPropertyTableFooterService.js';
 import { ObjectPropertiesPageService } from './ObjectPropertiesPage/ObjectPropertiesPageService.js';
-import { VirtualFolderViewBootstrap } from './ObjectPropertiesPage/NavNodeView/VirtualFolder/VirtualFolderViewBootstrap.js';
-import { NavNodeMetadataViewBootstrap } from './ObjectPropertiesPage/NavNodeView/NavNodeMetadata/NavNodeMetadataViewBootstrap.js';
+import { VirtualFolderViewService } from './ObjectPropertiesPage/NavNodeView/VirtualFolder/VirtualFolderViewService.js';
+import { NavNodeMetadataViewService } from './ObjectPropertiesPage/NavNodeView/NavNodeMetadata/NavNodeMetadataViewService.js';
 import { DBObjectPageService } from './ObjectPage/DBObjectPageService.js';
 
 export default ModuleRegistry.add({
@@ -21,8 +21,8 @@ export default ModuleRegistry.add({
   configure: serviceCollection => {
     serviceCollection
       .addSingleton(Bootstrap, ObjectViewerBootstrap)
-      .addSingleton(Bootstrap, VirtualFolderViewBootstrap)
-      .addSingleton(Bootstrap, NavNodeMetadataViewBootstrap)
+      .addSingleton(VirtualFolderViewService)
+      .addSingleton(NavNodeMetadataViewService)
       .addSingleton(ObjectViewerTabService)
       .addSingleton(ObjectPropertyTableFooterService)
       .addSingleton(ObjectPropertiesPageService)

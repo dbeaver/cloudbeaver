@@ -13,10 +13,12 @@ import { DATA_CONTEXT_NAV_NODE, EObjectFeature } from '@cloudbeaver/core-navigat
 
 import { ACTION_CONNECTION_PREFERENCES } from './actions/ACTION_CONNECTION_PREFERENCES.js';
 import { ConnectionPreferencesPanelService } from './ConnectionPreferencesPanelService.js';
+import { ConnectionPreferencesInfoTabService } from './ConnectionPreferencesForm/ConnectionPreferencesFormInfo/ConnectionPreferencesInfoTabService.js';
 
-@injectable(() => [ActionService, MenuService, ConnectionPreferencesPanelService])
+@injectable(() => [ConnectionPreferencesInfoTabService, ActionService, MenuService, ConnectionPreferencesPanelService])
 export class ConnectionPreferencesBootstrap extends Bootstrap {
   constructor(
+    private readonly connectionPreferencesInfoTabService: ConnectionPreferencesInfoTabService,
     private readonly actionService: ActionService,
     private readonly menuService: MenuService,
     private readonly connectionPreferencesPanelService: ConnectionPreferencesPanelService,
@@ -44,5 +46,7 @@ export class ConnectionPreferencesBootstrap extends Bootstrap {
         await this.connectionPreferencesPanelService.open(connectionKey);
       },
     });
+
+    this.connectionPreferencesInfoTabService.register();
   }
 }

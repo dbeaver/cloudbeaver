@@ -9,11 +9,11 @@
 import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
 import { PluginConnectionsSettingsService } from './PluginConnectionsSettingsService.js';
 import { PublicConnectionFormService } from './PublicConnectionForm/PublicConnectionFormService.js';
-import { ConnectionsExplorerBootstrap } from './NavNodes/ConnectionsExplorerBootstrap.js';
-import { PluginBootstrap } from './PluginBootstrap.js';
+import { ConnectionsExplorerService } from './NavNodes/ConnectionsExplorerService.js';
+import { ConnectionsBootstrap } from './ConnectionsBootstrap.js';
 import { ConnectionNavNodeService } from './NavNodes/ConnectionNavNodeService.js';
-import { ConnectionFoldersBootstrap } from './NavNodes/ConnectionFoldersBootstrap.js';
-import { ConnectionMenuBootstrap } from './ContextMenu/ConnectionMenuBootstrap.js';
+import { ConnectionFoldersService } from './NavNodes/ConnectionFoldersService.js';
+import { ConnectionMenuService } from './ContextMenu/ConnectionMenuService.js';
 import { ConnectionOriginInfoTabService } from './ConnectionForm/OriginInfo/ConnectionOriginInfoTabService.js';
 import { ConnectionOptionsTabService } from './ConnectionForm/Options/ConnectionOptionsTabService.js';
 import { ConnectionDriverPropertiesTabService } from './ConnectionForm/DriverProperties/ConnectionDriverPropertiesTabService.js';
@@ -28,26 +28,17 @@ export default ModuleRegistry.add({
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(Bootstrap, proxy(ConnectionDriverPropertiesTabService))
-      .addSingleton(Bootstrap, proxy(ConnectionFoldersBootstrap))
-      .addSingleton(Bootstrap, proxy(ConnectionMenuBootstrap))
-      .addSingleton(Bootstrap, proxy(ConnectionOptionsTabService))
-      .addSingleton(Bootstrap, proxy(ConnectionDetailsTabService))
-      .addSingleton(Bootstrap, proxy(AdvancedSettingsTabService))
-      .addSingleton(Bootstrap, proxy(InitializationSettingsTabService))
-      .addSingleton(Bootstrap, proxy(ConnectionOriginInfoTabService))
-      .addSingleton(Bootstrap, proxy(ConnectionsExplorerBootstrap))
-      .addSingleton(Bootstrap, PluginBootstrap)
+      .addSingleton(Bootstrap, ConnectionsBootstrap)
       .addSingleton(Dependency, proxy(ConnectionAuthService))
       .addSingleton(Dependency, proxy(PluginConnectionsSettingsService))
       .addSingleton(Dependency, proxy(ConnectionNavNodeService))
       .addSingleton(ConnectionAuthService)
       .addSingleton(PluginConnectionsSettingsService)
       .addSingleton(PublicConnectionFormService)
-      .addSingleton(ConnectionsExplorerBootstrap)
+      .addSingleton(ConnectionsExplorerService)
       .addSingleton(ConnectionNavNodeService)
-      .addSingleton(ConnectionFoldersBootstrap)
-      .addSingleton(ConnectionMenuBootstrap)
+      .addSingleton(ConnectionFoldersService)
+      .addSingleton(ConnectionMenuService)
       .addSingleton(ConnectionOriginInfoTabService)
       .addSingleton(ConnectionOptionsTabService)
       .addSingleton(ConnectionDetailsTabService)

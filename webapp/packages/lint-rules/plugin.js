@@ -14,6 +14,7 @@ import requireFunctionDeclarationsInComponents from './requireFunctionDeclaratio
 import noConditionalEmptyObjectSpread from './noConditionalEmptyObjectSpread.js';
 import noSingleMutationRunInAction from './noSingleMutationRunInAction.js';
 import packageBoundaries from './packageBoundaries.js';
+import singlePluginBootstrap from './singlePluginBootstrap.js';
 import oneComponentPerFile from './oneComponentPerFile.js';
 import functionNameMatchesVariable from './functionNameMatchesVariable.js';
 import exportedInterfaceName from './exportedInterfaceName.js';
@@ -33,6 +34,7 @@ const plugin = {
     'no-conditional-empty-object-spread': noConditionalEmptyObjectSpread,
     'no-single-mutation-run-in-action': noSingleMutationRunInAction,
     'package-boundaries': packageBoundaries,
+    'single-plugin-bootstrap': singlePluginBootstrap,
     'one-component-per-file': oneComponentPerFile,
     'function-name-matches-variable': functionNameMatchesVariable,
     'exported-interface-name': exportedInterfaceName,
@@ -51,6 +53,7 @@ Object.assign(plugin.configs, {
       '@cloudbeaver/no-conditional-empty-object-spread': 'error',
       '@cloudbeaver/no-single-mutation-run-in-action': 'error',
       '@cloudbeaver/package-boundaries': 'error',
+      '@cloudbeaver/single-plugin-bootstrap': 'error',
       '@cloudbeaver/one-component-per-file': 'error',
       '@cloudbeaver/function-name-matches-variable': 'warn',
     },

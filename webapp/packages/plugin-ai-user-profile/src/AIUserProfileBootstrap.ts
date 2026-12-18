@@ -15,12 +15,21 @@ import { UserProfileTabsService } from '@cloudbeaver/plugin-user-profile';
 
 import { AI_PROFILES_TAB_ID } from './AI_PROFILES_TAB_ID.js';
 import { AIProfilesSettingsService } from './AIProfilesSettingsService.js';
+import { AIProfileCredentialsFormTabService } from './AIProfileCredentialsForm/AIProfileCredentialsFormTabService.js';
 
 const AIProfilesPanel = importLazyComponent(() => import('./components/AIProfilesPanel.js').then(module => module.AIProfilesPanel));
 
-@injectable(() => [UserProfileTabsService, AppAuthService, ServerConfigResource, AIProfilesResource, AIProfilesSettingsService])
+@injectable(() => [
+  AIProfileCredentialsFormTabService,
+  UserProfileTabsService,
+  AppAuthService,
+  ServerConfigResource,
+  AIProfilesResource,
+  AIProfilesSettingsService,
+])
 export class AIUserProfileBootstrap extends Bootstrap {
   constructor(
+    private readonly aiProfileCredentialsFormTabService: AIProfileCredentialsFormTabService,
     private readonly userProfileTabsService: UserProfileTabsService,
     private readonly appAuthService: AppAuthService,
     private readonly serverConfigResource: ServerConfigResource,
@@ -31,6 +40,8 @@ export class AIUserProfileBootstrap extends Bootstrap {
   }
 
   override register(): void {
+    this.aiProfileCredentialsFormTabService.register();
+
     this.userProfileTabsService.tabContainer.add({
       key: AI_PROFILES_TAB_ID,
       name: 'plugin_ai_user_profile_tab_label',
