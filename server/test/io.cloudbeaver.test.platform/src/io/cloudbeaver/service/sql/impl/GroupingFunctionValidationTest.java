@@ -18,6 +18,7 @@ package io.cloudbeaver.service.sql.impl;
 
 import io.cloudbeaver.DBWebException;
 import org.jkiss.dbeaver.model.DBPEvaluationContext;
+import org.jkiss.dbeaver.model.DBPIdentifierCase;
 import org.jkiss.dbeaver.model.data.DBDAttributeBinding;
 import org.jkiss.dbeaver.model.sql.SQLDialect;
 import org.junit.jupiter.api.Assertions;
@@ -27,6 +28,26 @@ import org.mockito.Mockito;
 import java.util.List;
 
 public class GroupingFunctionValidationTest {
+    @Test
+    public void matchesUnquotedColumnsUsingDialectCase() throws Exception {
+        var attribute = Mockito.mock(DBDAttributeBinding.class);
+        var dialect = Mockito.mock(SQLDialect.class);
+
+        Mockito.when(attribute.getFullyQualifiedName(DBPEvaluationContext.UI)).thenReturn("SALARY");
+        Mockito.when(dialect.storesUnquotedCase()).thenReturn(DBPIdentifierCase.UPPER);
+        Assertions.assertDoesNotThrow(() -> WebServiceSQL.validateGroupingFunctions(
+            List.of("SUM(salary)"), new DBDAttributeBinding[]{attribute}, dialect));
+
+        Mockito.when(attribute.getFullyQualifiedName(DBPEvaluationContext.UI)).thenReturn("salary");
+        Mockito.when(dialect.storesUnquotedCase()).thenReturn(DBPIdentifierCase.LOWER);
+        Assertions.assertDoesNotThrow(() -> WebServiceSQL.validateGroupingFunctions(
+            List.of("AVG(SALARY)"), new DBDAttributeBinding[]{attribute}, dialect));
+
+        Mockito.when(dialect.storesUnquotedCase()).thenReturn(DBPIdentifierCase.UPPER);
+        Assertions.assertThrows(DBWebException.class, () -> WebServiceSQL.validateGroupingFunctions(
+            List.of("SUM(salary)"), new DBDAttributeBinding[]{attribute}, dialect));
+    }
+
     @Test
     public void acceptsDialectQuotedColumns() throws Exception {
         var attribute = Mockito.mock(DBDAttributeBinding.class);

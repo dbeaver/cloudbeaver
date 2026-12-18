@@ -849,7 +849,9 @@ public class WebServiceSQL implements DBWServiceSQL {
     }
 
     private static boolean matchesGroupingColumn(@NotNull String argument, @NotNull String column, @NotNull SQLDialect dialect) {
-        if (SIMPLE_GROUP_IDENTIFIER.matcher(argument).matches() && column.equals(argument)) {
+        if (SIMPLE_GROUP_IDENTIFIER.matcher(argument).matches()
+            && (column.equals(dialect.storesUnquotedCase().transform(argument))
+                || (dialect.useCaseInsensitiveNameLookup() && column.equalsIgnoreCase(argument)))) {
             return true;
         }
         String[][] quoteStrings = dialect.getIdentifierQuoteStrings();
