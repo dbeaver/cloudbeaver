@@ -66,6 +66,8 @@ import org.jkiss.utils.CommonUtils;
 import java.lang.reflect.InvocationTargetException;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Web service implementation
@@ -74,6 +76,10 @@ public class WebServiceSQL implements DBWServiceSQL {
 
     private static final Log log = Log.getLog(WebServiceSQL.class);
     public static final String DEFAULT_ENGINE_COMPLETION = "DEFAULT";
+    private static final Pattern GROUP_FUNCTION = Pattern.compile(
+        "(?is)\\s*(COUNT|SUM|AVG|MIN|MAX)\\s*\\(\\s*(DISTINCT\\s+)?(.+?)\\s*\\)\\s*"
+    );
+    private static final Pattern SIMPLE_GROUP_IDENTIFIER = Pattern.compile("[A-Za-z_][A-Za-z_0-9$]*");
 
     @Override
     public WebSQLContextInfo[] listContexts(
@@ -607,13 +613,7 @@ public class WebServiceSQL implements DBWServiceSQL {
         boolean readLogs,
         boolean useEvents
     ) throws DBException {
-        if (DBWorkbench.isDistributed() && !webSession.hasPermission(DBWConstants.PERMISSION_SQL_EXECUTE_QUERY)) {
-            throw new DBWebException("Permission denied");
-        }
-        if (!contextInfo.getProcessor().getConnection().getDataSourceContainer()
-            .hasModifyPermission(DBPDataSourcePermission.PERMISSION_EXECUTE_SCRIPTS)) {
-            throw new DBWebException("Script execution is restricted for this connection");
-        }
+        checkScriptExecutionPermissions(webSession, contextInfo);
         return WebSQLUtils.createAsyncTaskExecuteSqlQuery(
             webSession,
             contextInfo,
@@ -626,6 +626,31 @@ public class WebServiceSQL implements DBWServiceSQL {
         );
     }
 
+    private static void checkFilterPermissions(
+        @NotNull WebSQLContextInfo contextInfo,
+        @Nullable WebSQLDataFilter filter
+    ) throws DBWebException {
+        if (filter != null) {
+            filter.checkSqlPermissions(
+                contextInfo.getWebSession(),
+                contextInfo.getProcessor().getConnection().getDataSourceContainer()
+            );
+        }
+    }
+
+    private static void checkScriptExecutionPermissions(
+        @NotNull WebSession webSession,
+        @NotNull WebSQLContextInfo contextInfo
+    ) throws DBWebException {
+        if (DBWorkbench.isDistributed() && !webSession.hasPermission(DBWConstants.PERMISSION_SQL_EXECUTE_QUERY)) {
+            throw new DBWebException("Permission denied");
+        }
+        if (!contextInfo.getProcessor().getConnection().getDataSourceContainer()
+            .hasModifyPermission(DBPDataSourcePermission.PERMISSION_EXECUTE_SCRIPTS)) {
+            throw new DBWebException("Script execution is restricted for this connection");
+        }
+    }
+
     @Override
     public WebAsyncTaskInfo asyncReadDataFromContainer(
         @NotNull WebSQLContextInfo contextInfo,
@@ -633,7 +658,8 @@ public class WebServiceSQL implements DBWServiceSQL {
         @Nullable String resultId,
         @Nullable WebSQLDataFilter filter,
         @Nullable WebDataFormat dataFormat
-    ) {
+    ) throws DBWebException {
+        checkFilterPermissions(contextInfo, filter);
         WebAsyncTaskProcessor<String> runnable = new WebAsyncTaskProcessor<>() {
             @Override
             public void run(DBRProgressMonitor monitor) throws InvocationTargetException {
@@ -714,7 +740,9 @@ public class WebServiceSQL implements DBWServiceSQL {
         @NotNull WebSQLContextInfo contextInfo,
         @NotNull String sql,
         @NotNull Map<String, Object> configuration
-    ) {
+    ) throws DBWebException {
+        WebSession webSession = contextInfo.getWebSession();
+        checkScriptExecutionPermissions(webSession, contextInfo);
         WebAsyncTaskProcessor<String> runnable = new WebAsyncTaskProcessor<>() {
             @Override
             public void run(DBRProgressMonitor monitor) throws InvocationTargetException {
@@ -731,7 +759,7 @@ public class WebServiceSQL implements DBWServiceSQL {
                 }
             }
         };
-        return contextInfo.getProcessor().getWebSession().createAndRunAsyncTask("SQL query execution plan explain", runnable);
+        return webSession.createAndRunAsyncTask("SQL query execution plan explain", runnable);
     }
 
     @Override
@@ -782,19 +810,59 @@ public class WebServiceSQL implements DBWServiceSQL {
                 .map(SQLGroupingAttribute::makeBound)
                 .toList();
 
+            List<String> groupFunctions = functions == null
+                ? List.of(SQLGroupingQueryGenerator.DEFAULT_FUNCTION) : functions;
             var dataSource = contextInfo.getProcessor().getConnection().getDataSource();
+            SQLDialect dialect = getSqlDialectFromConnection(dataSource.getContainer());
+            validateGroupingFunctions(groupFunctions, resultsInfo.getAttributes(), dialect);
             var groupingQueryGenerator = new SQLGroupingQueryGenerator(
                 dataSource,
                 resultsInfo.getDataContainer(),
-                getSqlDialectFromConnection(dataSource.getContainer()),
+                dialect,
                 contextInfo.getProcessor().getSyntaxManager(),
                 groupingAttributes,
-                functions == null ? List.of(SQLGroupingQueryGenerator.DEFAULT_FUNCTION) : functions, // backward compatibility
+                groupFunctions,
                 CommonUtils.getBoolean(showDuplicatesOnly, false));
             return groupingQueryGenerator.generateGroupingQuery(resultsInfo.getQueryText());
         } catch (DBException e) {
             throw new DBWebException("Error on generating GROUP BY query", e);
         }
+    }
+
+    static void validateGroupingFunctions(
+        @NotNull List<String> functions,
+        @NotNull DBDAttributeBinding[] attributes,
+        @NotNull SQLDialect dialect
+    ) throws DBWebException {
+        for (String function : functions) {
+            Matcher match = GROUP_FUNCTION.matcher(function);
+            if (!match.matches()) {
+                throw new DBWebException("Invalid grouping function: " + function);
+            }
+            String argument = match.group(3).trim();
+            if ("*".equals(argument)
+                ? !"COUNT".equalsIgnoreCase(match.group(1)) || match.group(2) != null
+                : Arrays.stream(attributes).noneMatch(attribute -> matchesGroupingColumn(argument, WebSQLUtils.getColumnName(attribute), dialect))) {
+                throw new DBWebException("Invalid grouping function: " + function);
+            }
+        }
+    }
+
+    private static boolean matchesGroupingColumn(@NotNull String argument, @NotNull String column, @NotNull SQLDialect dialect) {
+        if (SIMPLE_GROUP_IDENTIFIER.matcher(argument).matches()
+            && (column.equals(dialect.storesUnquotedCase().transform(argument))
+                || (dialect.useCaseInsensitiveNameLookup() && column.equalsIgnoreCase(argument)))) {
+            return true;
+        }
+        String[][] quoteStrings = dialect.getIdentifierQuoteStrings();
+        if (quoteStrings != null) {
+            for (String[] quote : quoteStrings) {
+                if ((quote[0] + column.replace(quote[1], quote[1] + quote[1]) + quote[1]).equals(argument)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @Override
@@ -810,6 +878,7 @@ public class WebServiceSQL implements DBWServiceSQL {
         @Nullable WebDataFormat dataFormat,
         boolean isInteractive
     ) throws DBException {
+        checkFilterPermissions(contextInfo, filter);
         return WebSQLUtils.createAsyncTaskExecuteSqlQuery(
             webSession,
             contextInfo,

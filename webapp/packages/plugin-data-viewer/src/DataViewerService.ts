@@ -7,9 +7,9 @@
  */
 import { reaction } from 'mobx';
 
-import { ConnectionInfoResource, EConnectionFeature, type Connection } from '@cloudbeaver/core-connections';
+import { ConnectionInfoResource, EConnectionFeature, type Connection, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
 import { injectable } from '@cloudbeaver/core-di';
-import { EAdminPermission, SessionPermissionsResource } from '@cloudbeaver/core-root';
+import { EAdminPermission, ServerConfigResource, SessionPermissionsResource } from '@cloudbeaver/core-root';
 import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
 
 import { DataViewerSettingsService } from './DataViewerSettingsService.js';
@@ -21,7 +21,7 @@ export interface IErrorActionsContainerData {
   model: IDatabaseDataModel<any>;
 }
 
-@injectable(() => [DataViewerSettingsService, SessionPermissionsResource, ConnectionInfoResource])
+@injectable(() => [DataViewerSettingsService, SessionPermissionsResource, ConnectionInfoResource, ServerConfigResource])
 export class DataViewerService {
   readonly errorActionsContainer: PlaceholderContainer<IErrorActionsContainerData>;
 
@@ -41,6 +41,7 @@ export class DataViewerService {
     private readonly dataViewerSettingsService: DataViewerSettingsService,
     private readonly sessionPermissionsResource: SessionPermissionsResource,
     private readonly connectionInfoResource: ConnectionInfoResource,
+    private readonly serverConfigResource: ServerConfigResource,
   ) {
     this.errorActionsContainer = new PlaceholderContainer();
   }
@@ -58,6 +59,15 @@ export class DataViewerService {
     );
 
     model.onDispose.addHandler(() => dispose());
+  }
+
+  isSqlFilterEnabled(connectionKey: IConnectionInfoParams): boolean {
+    const connection = this.connectionInfoResource.get(connectionKey);
+
+    return !!connection
+      && this.dataViewerSettingsService.sqlFilterEnabled
+      && (!this.serverConfigResource.distributed || this.sessionPermissionsResource.has('sql-execute-query'))
+      && !connection.features.includes(EConnectionFeature.restrictScriptExecute);
   }
 
   isDataEditable(connection: Connection) {
