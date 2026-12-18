@@ -28,21 +28,27 @@ import java.util.List;
 
 public class WebGroupPropertiesInfoTest {
     @Test
-    public void settingCategoryMatchesGroupIdAcrossLocales() {
+    public void groupIdIsIndependentOfLocalizedCategory() {
         WebSession session = Mockito.mock(WebSession.class);
+        IConfigurationElement parent = Mockito.mock(IConfigurationElement.class, Mockito.RETURNS_DEEP_STUBS);
+        Mockito.when(parent.getAttribute("id")).thenReturn("editor");
         IConfigurationElement config = Mockito.mock(IConfigurationElement.class, Mockito.RETURNS_DEEP_STUBS);
-        Mockito.when(config.getAttribute("id")).thenReturn("data-editor");
-        Mockito.when(config.getAttribute("label")).thenReturn("Data Editor");
+        Mockito.when(config.getAttribute("id")).thenReturn("data");
         var group = new PropertyGroupDescriptor<PropertyDescriptor>(config);
+        group.setParentGroup(new PropertyGroupDescriptor<>(parent));
         PropertyDescriptor setting = Mockito.mock(PropertyDescriptor.class);
         Mockito.when(setting.getLocalizedCategory("en")).thenReturn("Data Editor");
         Mockito.when(setting.getLocalizedCategory("ru")).thenReturn("Редактор данных");
         group.addProperty(setting);
 
         var info = new WebGroupPropertiesInfo<>(session, List.of(group));
-        for (String locale : List.of("en", "ru")) {
-            Mockito.when(session.getLocale()).thenReturn(locale);
-            Assertions.assertEquals(info.getGroups().getFirst().getId(), info.getSettings().getFirst().getCategory());
-        }
+        var property = info.getSettings().getFirst();
+        Assertions.assertEquals("editor/data", property.getGroupId());
+        Mockito.when(session.getLocale()).thenReturn("en");
+        Assertions.assertEquals("Data Editor", property.getCategory());
+        Mockito.when(session.getLocale()).thenReturn("ru");
+        Assertions.assertEquals("Редактор данных", property.getCategory());
+        Assertions.assertEquals(info.getGroups().getFirst().getId(), property.getGroupId());
+        Assertions.assertNull(new WebPropertyInfo(session, setting).getGroupId());
     }
 }

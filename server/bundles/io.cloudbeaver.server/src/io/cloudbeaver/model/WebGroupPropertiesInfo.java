@@ -54,24 +54,7 @@ public class WebGroupPropertiesInfo<T extends PropertyDescriptor> {
         return groups.stream()
             .flatMap(group -> group.getSettings().stream()
                 .filter(setting -> !setting.isDesktop())
-                .map(setting -> new WebSettingInfo(webSession, setting, group.getFullId())))
+                .map(setting -> new WebPropertyInfo(webSession, setting, null, group.getFullId())))
             .collect(Collectors.toList());
-    }
-
-    public static final class WebSettingInfo extends WebPropertyInfo {
-        @NotNull
-        private final String groupId;
-
-        private WebSettingInfo(@NotNull WebSession session, @NotNull PropertyDescriptor setting, @NotNull String groupId) {
-            super(session, setting);
-            this.groupId = groupId;
-        }
-
-        @NotNull
-        @Override
-        @Property
-        public String getCategory() {
-            return groupId;
-        }
     }
 }
