@@ -8,8 +8,8 @@
   "plugin_navigation_tree_filters_configuration": "Cấu hình bộ lọc \"{name}\"",
   "plugin_navigation_tree_filters_reset": "Đặt lại bộ lọc",
   "plugin_navigation_tree_filters_filter": "Lọc",
-  "plugin_navigation_tree_filters_include": "Chỉ hiển thị",
-  "plugin_navigation_tree_filters_exclude": "Tất cả ngoại trừ",
+  "plugin_navigation_tree_filters_include": "Bao gồm",
+  "plugin_navigation_tree_filters_exclude": "Loại trừ",
   "plugin_navigation_tree_filters_submit_fail": "Không thể áp dụng bộ lọc",
   "plugin_navigation_tree_filters_reset_fail": "Không thể đặt lại bộ lọc",
   "plugin_navigation_tree_filters_scope": "Phạm vi bộ lọc",
@@ -17,6 +17,7 @@
   "plugin_navigation_tree_filters_shared": "Tất cả người dùng",
   "plugin_navigation_tree_filters_reset_user": "Đặt lại bộ lọc của người dùng hiện tại",
   "plugin_navigation_tree_filters_reset_shared": "Đặt lại bộ lọc chung cho tất cả người dùng",
-  "plugin_navigation_tree_filters_hint": "Bộ lọc áp dụng cho trình điều hướng, danh sách đối tượng, gợi ý SQL và mô tả lược đồ cho trò chuyện AI. Công cụ trò chuyện vẫn có thể liệt kê các bảng ẩn. Quyền truy cập không thay đổi.",
+  "plugin_navigation_tree_filters_hint": "Bộ lọc xác định những gì người dùng thấy trong trình điều hướng, danh sách đối tượng và gợi ý SQL. Quyền truy cập cơ sở dữ liệu không thay đổi.",
+  "plugin_navigation_tree_filters_ai_hint": "Các bộ lọc này không ảnh hưởng đến quyền truy cập của AI. Để thay đổi bộ lọc cho AI, hãy dùng AI Custom Scope.",
   "plugin_navigation_tree_filters_load_fail": "Không thể tải bộ lọc"
 }

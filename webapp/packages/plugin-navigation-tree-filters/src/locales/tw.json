@@ -8,8 +8,8 @@
   "plugin_navigation_tree_filters_configuration": "設定「{name}」篩選器",
   "plugin_navigation_tree_filters_reset": "重設篩選器",
   "plugin_navigation_tree_filters_filter": "篩選器",
-  "plugin_navigation_tree_filters_include": "僅顯示",
-  "plugin_navigation_tree_filters_exclude": "顯示下列項目以外的所有項目",
+  "plugin_navigation_tree_filters_include": "包含",
+  "plugin_navigation_tree_filters_exclude": "排除",
   "plugin_navigation_tree_filters_submit_fail": "無法套用篩選器",
   "plugin_navigation_tree_filters_reset_fail": "無法重設篩選器",
   "plugin_navigation_tree_filters_scope": "篩選範圍",
@@ -17,6 +17,7 @@
   "plugin_navigation_tree_filters_shared": "所有使用者",
   "plugin_navigation_tree_filters_reset_user": "重設目前使用者的篩選條件",
   "plugin_navigation_tree_filters_reset_shared": "重設所有使用者的共用篩選條件",
-  "plugin_navigation_tree_filters_hint": "篩選器適用於導覽器、物件清單、SQL 自動完成建議和 AI 聊天使用的結構描述。聊天工具仍可列出隱藏的資料表。存取權限不變。",
+  "plugin_navigation_tree_filters_hint": "篩選器決定使用者在導覽器、物件清單和 SQL 自動完成建議中看到哪些物件。資料庫權限維持不變。",
+  "plugin_navigation_tree_filters_ai_hint": "這些篩選器不會影響 AI 的存取範圍。若要變更 AI 的篩選條件，請使用 AI Custom Scope。",
   "plugin_navigation_tree_filters_load_fail": "無法載入篩選條件"
 }

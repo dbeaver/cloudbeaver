@@ -8,8 +8,8 @@
   "plugin_navigation_tree_filters_configuration": "Configurar filtro de \"{name}\"",
   "plugin_navigation_tree_filters_reset": "Restablecer filtro",
   "plugin_navigation_tree_filters_filter": "Filtro",
-  "plugin_navigation_tree_filters_include": "Mostrar solo",
-  "plugin_navigation_tree_filters_exclude": "Todos excepto",
+  "plugin_navigation_tree_filters_include": "Incluir",
+  "plugin_navigation_tree_filters_exclude": "Excluir",
   "plugin_navigation_tree_filters_submit_fail": "No se pudieron aplicar los filtros",
   "plugin_navigation_tree_filters_reset_fail": "No se pudieron restablecer los filtros",
   "plugin_navigation_tree_filters_scope": "Ámbito del filtro",
@@ -17,6 +17,7 @@
   "plugin_navigation_tree_filters_shared": "Todos los usuarios",
   "plugin_navigation_tree_filters_reset_user": "Restablecer los filtros del usuario actual",
   "plugin_navigation_tree_filters_reset_shared": "Restablecer los filtros para todos los usuarios",
-  "plugin_navigation_tree_filters_hint": "Los filtros se aplican al navegador, las listas de objetos, las sugerencias SQL y las descripciones de esquemas del chat de IA. Las herramientas del chat aún pueden listar tablas ocultas. Los permisos no cambian.",
+  "plugin_navigation_tree_filters_hint": "Los filtros determinan qué ven los usuarios en el navegador, las listas de objetos y las sugerencias SQL. Los permisos de la base de datos no cambian.",
+  "plugin_navigation_tree_filters_ai_hint": "Estos filtros no afectan al acceso de la IA. Para cambiar los filtros de la IA, use AI Custom Scope.",
   "plugin_navigation_tree_filters_load_fail": "No se pudieron cargar los filtros"
 }

@@ -8,8 +8,8 @@
   "plugin_navigation_tree_filters_configuration": "Filter für \"{name}\" konfigurieren",
   "plugin_navigation_tree_filters_reset": "Filter zurücksetzen",
   "plugin_navigation_tree_filters_filter": "Filter",
-  "plugin_navigation_tree_filters_include": "Nur anzeigen",
-  "plugin_navigation_tree_filters_exclude": "Alle außer",
+  "plugin_navigation_tree_filters_include": "Einschließen",
+  "plugin_navigation_tree_filters_exclude": "Ausschließen",
   "plugin_navigation_tree_filters_submit_fail": "Filter konnten nicht angewendet werden",
   "plugin_navigation_tree_filters_reset_fail": "Filter konnten nicht zurückgesetzt werden",
   "plugin_navigation_tree_filters_scope": "Geltungsbereich",
@@ -17,6 +17,7 @@
   "plugin_navigation_tree_filters_shared": "Alle Benutzer",
   "plugin_navigation_tree_filters_reset_user": "Filter des aktuellen Benutzers zurücksetzen",
   "plugin_navigation_tree_filters_reset_shared": "Filter für alle Benutzer zurücksetzen",
-  "plugin_navigation_tree_filters_hint": "Die Filter gelten im Navigator, in der Objektansicht, in SQL-Vorschlägen und in Schemabeschreibungen für den KI-Chat. Chat-Tools können ausgeblendete Tabellen weiterhin auflisten. Die Zugriffsrechte bleiben unverändert.",
+  "plugin_navigation_tree_filters_hint": "Filter bestimmen, was Benutzer im Navigator, in der Objektansicht und in SQL-Vorschlägen sehen. Die Datenbankberechtigungen bleiben unverändert.",
+  "plugin_navigation_tree_filters_ai_hint": "Diese Filter haben keinen Einfluss auf den Zugriff der KI. Verwenden Sie AI Custom Scope, um die Filter für die KI zu ändern.",
   "plugin_navigation_tree_filters_load_fail": "Filter konnten nicht geladen werden"
 }

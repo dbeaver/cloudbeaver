@@ -8,8 +8,8 @@
   "plugin_navigation_tree_filters_configuration": "Configure \"{name}\" filter",
   "plugin_navigation_tree_filters_reset": "Reset filter",
   "plugin_navigation_tree_filters_filter": "Filter",
-  "plugin_navigation_tree_filters_include": "Show only",
-  "plugin_navigation_tree_filters_exclude": "All except",
+  "plugin_navigation_tree_filters_include": "Include",
+  "plugin_navigation_tree_filters_exclude": "Exclude",
   "plugin_navigation_tree_filters_submit_fail": "Failed to apply filters",
   "plugin_navigation_tree_filters_reset_fail": "Failed to reset filters",
   "plugin_navigation_tree_filters_scope": "Filter scope",
@@ -17,6 +17,7 @@
   "plugin_navigation_tree_filters_shared": "All users",
   "plugin_navigation_tree_filters_reset_user": "Reset current user filters",
   "plugin_navigation_tree_filters_reset_shared": "Reset filters for all users",
-  "plugin_navigation_tree_filters_hint": "Filters apply to the Navigator, Object Viewer, SQL suggestions and schema descriptions in AI Chat. Chat tools can still list hidden tables. Database permissions stay the same.",
+  "plugin_navigation_tree_filters_hint": "Filters apply to the Navigator, Object Viewer and SQL suggestions. Database permissions stay the same.",
+  "plugin_navigation_tree_filters_ai_hint": "These filters don’t affect AI access. To change filters for AI, use AI Custom Scope.",
   "plugin_navigation_tree_filters_load_fail": "Failed to load filters"
 }

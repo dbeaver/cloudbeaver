@@ -8,8 +8,8 @@
   "plugin_navigation_tree_filters_configuration": "Configurează filtrul \"{name}\"",
   "plugin_navigation_tree_filters_reset": "Resetează filtrul",
   "plugin_navigation_tree_filters_filter": "Filtru",
-  "plugin_navigation_tree_filters_include": "Afișează doar",
-  "plugin_navigation_tree_filters_exclude": "Toate cu excepția",
+  "plugin_navigation_tree_filters_include": "Include",
+  "plugin_navigation_tree_filters_exclude": "Exclude",
   "plugin_navigation_tree_filters_submit_fail": "Aplicarea filtrelor a eșuat",
   "plugin_navigation_tree_filters_reset_fail": "Resetarea filtrelor a eșuat",
   "plugin_navigation_tree_filters_scope": "Domeniul filtrului",
@@ -17,6 +17,7 @@
   "plugin_navigation_tree_filters_shared": "Toți utilizatorii",
   "plugin_navigation_tree_filters_reset_user": "Resetează filtrele utilizatorului curent",
   "plugin_navigation_tree_filters_reset_shared": "Resetează filtrele pentru toți utilizatorii",
-  "plugin_navigation_tree_filters_hint": "Filtrele se aplică în navigator, în listele de obiecte, în sugestiile SQL și în descrierile schemelor pentru chatul AI. Instrumentele de chat pot lista în continuare tabelele ascunse. Permisiunile rămân neschimbate.",
+  "plugin_navigation_tree_filters_hint": "Filtrele determină ce văd utilizatorii în navigator, în listele de obiecte și în sugestiile SQL. Permisiunile bazei de date rămân neschimbate.",
+  "plugin_navigation_tree_filters_ai_hint": "Aceste filtre nu afectează accesul IA. Pentru a modifica filtrele pentru IA, folosiți AI Custom Scope.",
   "plugin_navigation_tree_filters_load_fail": "Nu s-au putut încărca filtrele"
 }

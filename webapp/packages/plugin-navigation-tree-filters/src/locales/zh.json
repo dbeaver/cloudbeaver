@@ -8,8 +8,8 @@
   "plugin_navigation_tree_filters_configuration": "配置 \"{name}\" 过滤器",
   "plugin_navigation_tree_filters_reset": "重置过滤器",
   "plugin_navigation_tree_filters_filter": "过滤器",
-  "plugin_navigation_tree_filters_include": "仅显示",
-  "plugin_navigation_tree_filters_exclude": "显示除以下项之外的所有项",
+  "plugin_navigation_tree_filters_include": "包含",
+  "plugin_navigation_tree_filters_exclude": "排除",
   "plugin_navigation_tree_filters_submit_fail": "应用过滤器失败",
   "plugin_navigation_tree_filters_reset_fail": "重置过滤器失败",
   "plugin_navigation_tree_filters_scope": "筛选范围",
@@ -17,6 +17,7 @@
   "plugin_navigation_tree_filters_shared": "所有用户",
   "plugin_navigation_tree_filters_reset_user": "重置当前用户的筛选器",
   "plugin_navigation_tree_filters_reset_shared": "重置所有用户的共用筛选器",
-  "plugin_navigation_tree_filters_hint": "过滤器适用于导航器、对象列表、SQL 补全建议和 AI 聊天所用的架构描述。聊天工具仍可列出隐藏的表。访问权限保持不变。",
+  "plugin_navigation_tree_filters_hint": "过滤器决定用户在导航器、对象列表和 SQL 补全建议中看到哪些对象。数据库权限保持不变。",
+  "plugin_navigation_tree_filters_ai_hint": "这些过滤器不会影响 AI 的访问范围。要更改 AI 的过滤条件，请使用 AI Custom Scope。",
   "plugin_navigation_tree_filters_load_fail": "无法加载筛选器"
 }

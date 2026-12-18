@@ -8,8 +8,8 @@
   "plugin_navigation_tree_filters_configuration": "Настроить фильтр «{name}»",
   "plugin_navigation_tree_filters_reset": "Сбросить фильтр",
   "plugin_navigation_tree_filters_filter": "Фильтр",
-  "plugin_navigation_tree_filters_include": "Показать только",
-  "plugin_navigation_tree_filters_exclude": "Все, кроме",
+  "plugin_navigation_tree_filters_include": "Включить",
+  "plugin_navigation_tree_filters_exclude": "Исключить",
   "plugin_navigation_tree_filters_submit_fail": "Не удалось применить фильтры",
   "plugin_navigation_tree_filters_reset_fail": "Не удалось сбросить фильтры",
   "plugin_navigation_tree_filters_scope": "Для кого действует фильтр",
@@ -17,6 +17,7 @@
   "plugin_navigation_tree_filters_shared": "Все пользователи",
   "plugin_navigation_tree_filters_reset_user": "Сбросить фильтры текущего пользователя",
   "plugin_navigation_tree_filters_reset_shared": "Сбросить фильтры для всех пользователей",
-  "plugin_navigation_tree_filters_hint": "Фильтры действуют в навигаторе, списках объектов, подсказках SQL и описаниях схем для AI-чата. Инструменты чата могут получить имена скрытых таблиц. Права доступа не меняются.",
+  "plugin_navigation_tree_filters_hint": "Фильтры действуют в навигаторе, списках объектов и подсказках SQL. Права доступа не меняются.",
+  "plugin_navigation_tree_filters_ai_hint": "Эти фильтры не влияют на доступ AI. Чтобы настроить фильтры для AI, используйте AI Custom Scope.",
   "plugin_navigation_tree_filters_load_fail": "Не удалось загрузить фильтры"
 }

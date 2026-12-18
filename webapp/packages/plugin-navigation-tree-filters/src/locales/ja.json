@@ -8,8 +8,8 @@
   "plugin_navigation_tree_filters_configuration": "「{name}」フィルターを設定",
   "plugin_navigation_tree_filters_reset": "フィルターをリセット",
   "plugin_navigation_tree_filters_filter": "フィルター",
-  "plugin_navigation_tree_filters_include": "次の項目のみ表示",
-  "plugin_navigation_tree_filters_exclude": "次の項目以外をすべて表示",
+  "plugin_navigation_tree_filters_include": "含める",
+  "plugin_navigation_tree_filters_exclude": "除外",
   "plugin_navigation_tree_filters_submit_fail": "フィルターの適用に失敗しました",
   "plugin_navigation_tree_filters_reset_fail": "フィルターのリセットに失敗しました",
   "plugin_navigation_tree_filters_scope": "フィルターの適用範囲",
@@ -17,6 +17,7 @@
   "plugin_navigation_tree_filters_shared": "すべてのユーザー",
   "plugin_navigation_tree_filters_reset_user": "現在のユーザーのフィルターをリセット",
   "plugin_navigation_tree_filters_reset_shared": "全ユーザー共通のフィルターをリセット",
-  "plugin_navigation_tree_filters_hint": "フィルターはナビゲーター、オブジェクト一覧、SQL の入力候補、AI チャット用のスキーマ説明に適用されます。チャットのツールでは非表示のテーブル名を取得できる場合があります。アクセス権限は変わりません。",
+  "plugin_navigation_tree_filters_hint": "フィルターはナビゲーター、オブジェクト一覧、SQL の入力候補に表示するオブジェクトを制御します。データベースの権限は変わりません。",
+  "plugin_navigation_tree_filters_ai_hint": "これらのフィルターは AI のアクセス範囲に影響しません。AI 用のフィルターを変更するには、AI Custom Scope を使用してください。",
   "plugin_navigation_tree_filters_load_fail": "フィルターの読み込みに失敗しました"
 }

@@ -73,6 +73,7 @@ export const NavigationTreeFiltersDialog = observer<DialogComponentProps<INavFil
               )}
             </div>
             <InfoItem info="plugin_navigation_tree_filters_hint" icon="/icons/preload/info_icon_sm.svg" compact />
+            <InfoItem info="plugin_navigation_tree_filters_ai_hint" icon="/icons/preload/info_icon_sm.svg" compact />
           </div>
         </div>
       </CommonDialogBody>

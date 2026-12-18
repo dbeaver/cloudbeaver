@@ -8,8 +8,8 @@
   "plugin_navigation_tree_filters_configuration": "Configura il filtro \"{name}\"",
   "plugin_navigation_tree_filters_reset": "Reimposta filtro",
   "plugin_navigation_tree_filters_filter": "Filtro",
-  "plugin_navigation_tree_filters_include": "Mostra solo",
-  "plugin_navigation_tree_filters_exclude": "Tutti tranne",
+  "plugin_navigation_tree_filters_include": "Includi",
+  "plugin_navigation_tree_filters_exclude": "Escludi",
   "plugin_navigation_tree_filters_submit_fail": "Impossibile applicare i filtri",
   "plugin_navigation_tree_filters_reset_fail": "Impossibile reimpostare i filtri",
   "plugin_navigation_tree_filters_scope": "Ambito del filtro",
@@ -17,6 +17,7 @@
   "plugin_navigation_tree_filters_shared": "Tutti gli utenti",
   "plugin_navigation_tree_filters_reset_user": "Reimposta i filtri dell’utente corrente",
   "plugin_navigation_tree_filters_reset_shared": "Reimposta i filtri per tutti gli utenti",
-  "plugin_navigation_tree_filters_hint": "I filtri si applicano al navigatore, agli elenchi di oggetti, ai suggerimenti SQL e alle descrizioni degli schemi per la chat IA. Gli strumenti della chat possono comunque elencare le tabelle nascoste. I permessi restano invariati.",
+  "plugin_navigation_tree_filters_hint": "I filtri determinano cosa vedono gli utenti nel navigatore, negli elenchi di oggetti e nei suggerimenti SQL. I permessi del database restano invariati.",
+  "plugin_navigation_tree_filters_ai_hint": "Questi filtri non influiscono sull’accesso dell’IA. Per modificare i filtri per l’IA, usa AI Custom Scope.",
   "plugin_navigation_tree_filters_load_fail": "Impossibile caricare i filtri"
 }
