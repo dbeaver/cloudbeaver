@@ -1,4 +1,5 @@
 {
+  "plugin_navigation_tree_filtered": "Filtrato",
   "plugin_navigation_tree_delete_success": "Eliminazione completata correttamente",
   "plugin_navigation_tree_delete_partial": "Eliminazione completata parzialmente",
   "plugin_navigation_tree_delete_result": "Eliminati: {count} di {total} oggetti selezionati.",

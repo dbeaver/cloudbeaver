@@ -150,13 +150,9 @@ export class NavNodeInfoResource extends CachedMapResource<string, NavNode, Reco
   }
 
   async loadNodeFilter(nodePath: string) {
-    const { navNodeInfo } = await this.graphQLService.sdk.navNodeInfo({
-      nodePath,
-      withDetails: false,
-      withFilters: true,
-    });
+    const { navNodeInfo } = await this.graphQLService.sdk.getNavigatorUserFilter({ nodePath });
 
-    return navNodeInfo.filter;
+    return navNodeInfo.userFilter;
   }
 
   private async loadNodeInfo(nodePath: string): Promise<NavNode> {

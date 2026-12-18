@@ -85,6 +85,7 @@
     "@cloudbeaver/plugin-data-spreadsheet-new": "workspace:*",
     "@cloudbeaver/plugin-data-viewer": "workspace:*",
     "@cloudbeaver/plugin-data-viewer-conditional-formatting": "workspace:*",
+    "@cloudbeaver/plugin-data-viewer-navigation-filters": "workspace:*",
     "@cloudbeaver/plugin-data-viewer-references": "workspace:*",
     "@cloudbeaver/plugin-data-viewer-request-query-viewer": "workspace:*",
     "@cloudbeaver/plugin-data-viewer-result-set-grouping": "workspace:*",

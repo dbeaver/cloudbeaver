@@ -203,6 +203,9 @@
       "path": "../plugin-data-viewer-conditional-formatting"
     },
     {
+      "path": "../plugin-data-viewer-navigation-filters"
+    },
+    {
       "path": "../plugin-data-viewer-references"
     },
     {
@@ -371,14 +374,6 @@
       "path": "../plugin-version-update-administration"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["**/node_modules", "lib/**/*"]
 }

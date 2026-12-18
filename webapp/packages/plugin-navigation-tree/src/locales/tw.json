@@ -1,4 +1,5 @@
 {
+  "plugin_navigation_tree_filtered": "已篩選",
   "plugin_navigation_tree_delete_success": "刪除已成功完成",
   "plugin_navigation_tree_delete_partial": "刪除已部分完成",
   "plugin_navigation_tree_delete_result": "已刪除：所選 {total} 個物件中的 {count} 個。",

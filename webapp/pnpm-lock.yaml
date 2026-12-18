@@ -5229,6 +5229,40 @@ importers:
         specifier: ^5
         version: 5.3.1(supports-color@11.0.0)(typescript@5.9.3)
 
+  packages/plugin-data-viewer-navigation-filters:
+    dependencies:
+      '@cloudbeaver/core-di':
+        specifier: workspace:*
+        version: link:../core-di
+      '@cloudbeaver/core-navigation-tree':
+        specifier: workspace:*
+        version: link:../core-navigation-tree
+      '@cloudbeaver/core-view':
+        specifier: workspace:*
+        version: link:../core-view
+      '@cloudbeaver/plugin-data-viewer':
+        specifier: workspace:*
+        version: link:../plugin-data-viewer
+      '@cloudbeaver/plugin-navigation-tree-filters':
+        specifier: workspace:*
+        version: link:../plugin-navigation-tree-filters
+      tslib:
+        specifier: ^2
+        version: 2.9.1
+    devDependencies:
+      '@cloudbeaver/core-cli':
+        specifier: workspace:*
+        version: link:../core-cli
+      '@cloudbeaver/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      rimraf:
+        specifier: ^6
+        version: 6.1.4
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
   packages/plugin-data-viewer-references:
     dependencies:
       '@cloudbeaver/core-blocks':
@@ -6508,9 +6542,18 @@ importers:
 
   packages/plugin-navigation-tree-filters:
     dependencies:
+      '@cloudbeaver/core-authentication':
+        specifier: workspace:*
+        version: link:../core-authentication
       '@cloudbeaver/core-blocks':
         specifier: workspace:*
         version: link:../core-blocks
+      '@cloudbeaver/core-connections':
+        specifier: workspace:*
+        version: link:../core-connections
+      '@cloudbeaver/core-data-context':
+        specifier: workspace:*
+        version: link:../core-data-context
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
@@ -6520,21 +6563,36 @@ importers:
       '@cloudbeaver/core-events':
         specifier: workspace:*
         version: link:../core-events
+      '@cloudbeaver/core-executor':
+        specifier: workspace:*
+        version: link:../core-executor
       '@cloudbeaver/core-localization':
         specifier: workspace:*
         version: link:../core-localization
       '@cloudbeaver/core-navigation-tree':
         specifier: workspace:*
         version: link:../core-navigation-tree
+      '@cloudbeaver/core-resource':
+        specifier: workspace:*
+        version: link:../core-resource
+      '@cloudbeaver/core-root':
+        specifier: workspace:*
+        version: link:../core-root
       '@cloudbeaver/core-sdk':
         specifier: workspace:*
         version: link:../core-sdk
+      '@cloudbeaver/core-ui':
+        specifier: workspace:*
+        version: link:../core-ui
       '@cloudbeaver/core-utils':
         specifier: workspace:*
         version: link:../core-utils
       '@cloudbeaver/core-view':
         specifier: workspace:*
         version: link:../core-view
+      '@cloudbeaver/plugin-navigation-tree':
+        specifier: workspace:*
+        version: link:../plugin-navigation-tree
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -6560,6 +6618,9 @@ importers:
       '@dbeaver/cli':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/cli
+      '@dbeaver/react-tests':
+        specifier: workspace:*
+        version: link:../../common-react/@dbeaver/react-tests
       '@types/react':
         specifier: ^19
         version: 19.3.3
@@ -6572,6 +6633,9 @@ importers:
       typescript-plugin-css-modules:
         specifier: ^5
         version: 5.3.1(supports-color@11.0.0)(typescript@5.9.3)
+      vitest:
+        specifier: '>=5.1.2 <6'
+        version: 5.1.2(@types/node@24.19.4)(happy-dom@21.0.4)(msw@3.0.10(@types/node@24.19.4)(graphql@16.15.0)(supports-color@11.0.0)(typescript@5.9.3)(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@11.0.0))(sass@1.109.0)(stylus@0.62.0(supports-color@11.0.0))(terser@5.51.4)(yaml@2.9.1)))(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@11.0.0))(sass@1.109.0)(stylus@0.62.0(supports-color@11.0.0))(terser@5.51.4)(yaml@2.9.1))
 
   packages/plugin-navigation-tree-rm:
     dependencies:
@@ -7681,6 +7745,9 @@ importers:
       '@cloudbeaver/plugin-data-viewer-conditional-formatting':
         specifier: workspace:*
         version: link:../plugin-data-viewer-conditional-formatting
+      '@cloudbeaver/plugin-data-viewer-navigation-filters':
+        specifier: workspace:*
+        version: link:../plugin-data-viewer-navigation-filters
       '@cloudbeaver/plugin-data-viewer-references':
         specifier: workspace:*
         version: link:../plugin-data-viewer-references

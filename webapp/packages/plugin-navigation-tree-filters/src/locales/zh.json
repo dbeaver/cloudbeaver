@@ -1,11 +1,23 @@
 {
   "plugin_navigation_tree_filters_title": "过滤器",
-  "plugin_navigation_tree_filters_info": "可使用通配符 (%,_和*)",
+  "plugin_navigation_tree_filters_navigator": "导航器筛选器",
+  "plugin_navigation_tree_filters_info": "在匹配模式中，% 和 * 匹配任意数量的字符，_ 匹配单个字符。",
+  "plugin_navigation_tree_filters_invalid": "请输入非空且不在此列表中的模式。",
+  "plugin_navigation_tree_filters_placeholder": "名称或模式",
+  "plugin_navigation_tree_filters_empty": "尚未添加模式",
   "plugin_navigation_tree_filters_configuration": "配置 \"{name}\" 过滤器",
   "plugin_navigation_tree_filters_reset": "重置过滤器",
   "plugin_navigation_tree_filters_filter": "过滤器",
   "plugin_navigation_tree_filters_include": "包含",
   "plugin_navigation_tree_filters_exclude": "排除",
   "plugin_navigation_tree_filters_submit_fail": "应用过滤器失败",
-  "plugin_navigation_tree_filters_reset_fail": "重置过滤器失败"
+  "plugin_navigation_tree_filters_reset_fail": "重置过滤器失败",
+  "plugin_navigation_tree_filters_scope": "筛选范围",
+  "plugin_navigation_tree_filters_user": "当前用户",
+  "plugin_navigation_tree_filters_shared": "所有用户",
+  "plugin_navigation_tree_filters_reset_user": "重置当前用户的筛选器",
+  "plugin_navigation_tree_filters_reset_shared": "重置所有用户的共用筛选器",
+  "plugin_navigation_tree_filters_hint": "过滤器决定用户在导航器、对象列表和 SQL 补全建议中看到哪些对象。数据库权限保持不变。",
+  "plugin_navigation_tree_filters_ai_hint": "这些过滤器不会影响 AI 的访问范围。要更改 AI 的过滤条件，请使用 AI Custom Scope。",
+  "plugin_navigation_tree_filters_load_fail": "无法加载筛选器"
 }

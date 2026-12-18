@@ -1,11 +1,23 @@
 {
   "plugin_navigation_tree_filters_title": "フィルター",
-  "plugin_navigation_tree_filters_info": "マスク（%、_、*）を使用できます",
+  "plugin_navigation_tree_filters_navigator": "ナビゲーターのフィルター",
+  "plugin_navigation_tree_filters_info": "パターンでは、% と * は 0 文字以上の任意の文字列に、_ は任意の 1 文字に一致します。",
+  "plugin_navigation_tree_filters_invalid": "このリストにまだない空でないパターンを入力してください。",
+  "plugin_navigation_tree_filters_placeholder": "名前またはパターン",
+  "plugin_navigation_tree_filters_empty": "パターンがありません",
   "plugin_navigation_tree_filters_configuration": "「{name}」フィルターを設定",
   "plugin_navigation_tree_filters_reset": "フィルターをリセット",
   "plugin_navigation_tree_filters_filter": "フィルター",
   "plugin_navigation_tree_filters_include": "含める",
   "plugin_navigation_tree_filters_exclude": "除外",
   "plugin_navigation_tree_filters_submit_fail": "フィルターの適用に失敗しました",
-  "plugin_navigation_tree_filters_reset_fail": "フィルターのリセットに失敗しました"
+  "plugin_navigation_tree_filters_reset_fail": "フィルターのリセットに失敗しました",
+  "plugin_navigation_tree_filters_scope": "フィルターの適用範囲",
+  "plugin_navigation_tree_filters_user": "現在のユーザー",
+  "plugin_navigation_tree_filters_shared": "すべてのユーザー",
+  "plugin_navigation_tree_filters_reset_user": "現在のユーザーのフィルターをリセット",
+  "plugin_navigation_tree_filters_reset_shared": "全ユーザー共通のフィルターをリセット",
+  "plugin_navigation_tree_filters_hint": "フィルターはナビゲーター、オブジェクト一覧、SQL の入力候補に表示するオブジェクトを制御します。データベースの権限は変わりません。",
+  "plugin_navigation_tree_filters_ai_hint": "これらのフィルターは AI のアクセス範囲に影響しません。AI 用のフィルターを変更するには、AI Custom Scope を使用してください。",
+  "plugin_navigation_tree_filters_load_fail": "フィルターの読み込みに失敗しました"
 }

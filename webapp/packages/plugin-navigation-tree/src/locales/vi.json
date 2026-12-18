@@ -1,4 +1,5 @@
 {
+  "plugin_navigation_tree_filtered": "Đã lọc",
   "plugin_navigation_tree_delete_success": "Đã xóa thành công",
   "plugin_navigation_tree_delete_partial": "Đã xóa một phần",
   "plugin_navigation_tree_delete_result": "Đã xóa: {count} trên {total} đối tượng đã chọn.",

@@ -1,4 +1,5 @@
 {
+  "plugin_navigation_tree_filtered": "Filtrowane",
   "plugin_navigation_tree_delete_success": "Usuwanie zakończone pomyślnie",
   "plugin_navigation_tree_delete_partial": "Usuwanie zakończone częściowo",
   "plugin_navigation_tree_delete_result": "Usunięto: {count} z {total} wybranych obiektów.",

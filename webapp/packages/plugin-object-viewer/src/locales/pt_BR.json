@@ -4,5 +4,6 @@
   "plugin_object_viewer_table_name": "Nome",
   "plugin_object_viewer_table_no_items": "Não há itens para exibir",
   "plugin_object_viewer_error": "Ocorreu um erro ao carregar a aba",
-  "plugin_object_viewer_delete_object_fail": "Não foi possível excluir o objeto"
+  "plugin_object_viewer_delete_object_fail": "Não foi possível excluir o objeto",
+  "plugin_object_viewer_table_no_matches": "Nenhum objeto corresponde aos filtros atuais"
 }

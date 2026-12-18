@@ -1,11 +1,23 @@
 {
   "plugin_navigation_tree_filters_title": "Filtres",
-  "plugin_navigation_tree_filters_info": "Vous pouvez utiliser des masques (%,_and*)",
+  "plugin_navigation_tree_filters_navigator": "Filtres du navigateur",
+  "plugin_navigation_tree_filters_info": "Dans un masque, % et * remplacent un nombre quelconque de caractères et _ un seul caractère.",
+  "plugin_navigation_tree_filters_invalid": "Saisissez un masque non vide qui ne figure pas déjà dans cette liste.",
+  "plugin_navigation_tree_filters_placeholder": "Nom ou masque",
+  "plugin_navigation_tree_filters_empty": "Aucun masque ajouté",
   "plugin_navigation_tree_filters_configuration": "Configurer le filtre \"{name}\"",
   "plugin_navigation_tree_filters_reset": "Réinitialiser le filtre",
   "plugin_navigation_tree_filters_filter": "Filtrer",
   "plugin_navigation_tree_filters_include": "Inclure",
   "plugin_navigation_tree_filters_exclude": "Exclure",
   "plugin_navigation_tree_filters_submit_fail": "Échec de l''application des filtres",
-  "plugin_navigation_tree_filters_reset_fail": "Échec de la réinitialisation des filtres"
+  "plugin_navigation_tree_filters_reset_fail": "Échec de la réinitialisation des filtres",
+  "plugin_navigation_tree_filters_scope": "Portée du filtre",
+  "plugin_navigation_tree_filters_user": "Utilisateur actuel",
+  "plugin_navigation_tree_filters_shared": "Tous les utilisateurs",
+  "plugin_navigation_tree_filters_reset_user": "Réinitialiser les filtres de l’utilisateur actuel",
+  "plugin_navigation_tree_filters_reset_shared": "Réinitialiser les filtres pour tous les utilisateurs",
+  "plugin_navigation_tree_filters_hint": "Les filtres déterminent ce que les utilisateurs voient dans le navigateur, les listes d’objets et les suggestions SQL. Les droits d’accès à la base de données restent inchangés.",
+  "plugin_navigation_tree_filters_ai_hint": "Ces filtres n’affectent pas les droits d’accès de l’IA. Pour modifier les filtres de l’IA, utilisez AI Custom Scope.",
+  "plugin_navigation_tree_filters_load_fail": "Échec du chargement des filtres"
 }
