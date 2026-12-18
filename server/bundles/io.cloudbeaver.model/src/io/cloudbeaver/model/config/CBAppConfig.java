@@ -1,6 +1,6 @@
 /*
  * DBeaver - Universal Database Manager
- * Copyright (C) 2010-2024 DBeaver Corp and others
+ * Copyright (C) 2010-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -279,7 +279,21 @@ public class CBAppConfig extends BaseWebAppConfiguration implements ServletAuthC
 
     @Override
     public String getDefaultAuthProvider() {
+        if (LocalAuthProviderConstants.PROVIDER_ID.equals(defaultAuthProvider)
+            && LocalAuthProviderConstants.V2_PROVIDER_ID.equals(getLocalAuthProviderId())) {
+            return LocalAuthProviderConstants.V2_PROVIDER_ID;
+        }
         return defaultAuthProvider;
+    }
+
+    @Nullable
+    public String getLocalAuthProviderId() {
+        String[] providers = getEnabledAuthProviders();
+        if (ArrayUtils.contains(providers, LocalAuthProviderConstants.V2_PROVIDER_ID)) {
+            return LocalAuthProviderConstants.V2_PROVIDER_ID;
+        }
+        return ArrayUtils.contains(providers, LocalAuthProviderConstants.PROVIDER_ID)
+            ? LocalAuthProviderConstants.PROVIDER_ID : null;
     }
 
     public void setDefaultAuthProvider(String defaultAuthProvider) {
@@ -289,9 +303,12 @@ public class CBAppConfig extends BaseWebAppConfiguration implements ServletAuthC
     @Override
     public String[] getEnabledAuthProviders() {
         if (enabledAuthProviders == null) {
-            // No config - enable all providers (+backward compatibility)
+            // No config - retain the legacy defaults without enabling the new local protocol.
             return WebAuthProviderRegistry.getInstance().getAuthProviders()
-                .stream().map(WebAuthProviderDescriptor::getId).toArray(String[]::new);
+                .stream()
+                .map(WebAuthProviderDescriptor::getId)
+                .filter(id -> !LocalAuthProviderConstants.V2_PROVIDER_ID.equals(id))
+                .toArray(String[]::new);
         }
         return enabledAuthProviders;
     }

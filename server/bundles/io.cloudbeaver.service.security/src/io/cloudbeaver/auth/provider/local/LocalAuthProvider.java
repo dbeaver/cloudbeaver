@@ -1,6 +1,6 @@
 /*
  * DBeaver - Universal Database Manager
- * Copyright (C) 2010-2024 DBeaver Corp and others
+ * Copyright (C) 2010-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -43,6 +43,29 @@ public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBr
     public static final String CRED_PASSWORD = LocalAuthProviderConstants.CRED_PASSWORD;
 
     @NotNull
+    protected String getProviderId() {
+        return PROVIDER_ID;
+    }
+
+    protected boolean matchesPassword(
+        @NotNull String userName,
+        @NotNull String clientPassword,
+        @NotNull String storedPasswordHash
+    ) {
+        return storedPasswordHash.equals(AuthPropertyEncryption.hash.encrypt(userName, clientPassword));
+    }
+
+    protected boolean matchesLoginPassword(
+        @NotNull String userName,
+        @NotNull String clientPassword,
+        @NotNull String storedPasswordHash
+    ) {
+        // Some legacy hashes were stored with a lower-case username (CB-5833).
+        return matchesPassword(userName, clientPassword, storedPasswordHash)
+            || matchesPassword(userName.toLowerCase(), clientPassword, storedPasswordHash);
+    }
+
+    @NotNull
     @Override
     public String validateLocalAuth(@NotNull DBRProgressMonitor monitor,
                                     @NotNull SMController securityController,
@@ -53,8 +76,7 @@ public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBr
 
         String userName = CommonUtils.toString(userCredentials.get(CRED_USER), null);
 
-        WebAuthProviderDescriptor authProvider = WebAuthProviderRegistry.getInstance().getAuthProvider(PROVIDER_ID);
-        Map<String, Object> storedCredentials = securityController.getUserCredentials(userName, authProvider.getId());
+        Map<String, Object> storedCredentials = securityController.getUserCredentials(userName, getProviderId());
         if (storedCredentials == null) {
             throw new DBException("Invalid user name or password");
         }
@@ -67,10 +89,7 @@ public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBr
         if (CommonUtils.isEmpty(clientPassword)) {
             throw new DBException("No user password provided");
         }
-        String clientPasswordHash = AuthPropertyEncryption.hash.encrypt(userName, clientPassword);
-        // we also need to check a hash with lower case (CB-5833)
-        String clientPasswordHashLowerCase = AuthPropertyEncryption.hash.encrypt(userName.toLowerCase(), clientPassword);
-        if (!storedPasswordHash.equals(clientPasswordHash) && !clientPasswordHashLowerCase.equals(storedPasswordHash)) {
+        if (!matchesLoginPassword(userName, clientPassword, storedPasswordHash)) {
             throw new DBException("Invalid user name or password");
         }
 
@@ -107,11 +126,23 @@ public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBr
     }
 
     public static boolean changeUserPassword(@NotNull WebSession webSession, @NotNull String oldPassword, @NotNull String newPassword) throws DBException {
+        return changeUserPassword(webSession, PROVIDER_ID, oldPassword, newPassword);
+    }
+
+    public static boolean changeUserPassword(
+        @NotNull WebSession webSession,
+        @NotNull String providerId,
+        @NotNull String oldPassword,
+        @NotNull String newPassword
+    ) throws DBException {
         String userName = webSession.getUser().getUserId();
 
         SMController smController = webSession.getSecurityController();
-        WebAuthProviderDescriptor authProvider = WebAuthProviderRegistry.getInstance().getAuthProvider(PROVIDER_ID);
-        Map<String, Object> storedCredentials = smController.getCurrentUserCredentials(authProvider.getId());
+        WebAuthProviderDescriptor descriptor = WebAuthProviderRegistry.getInstance().getAuthProvider(providerId);
+        if (descriptor == null || !(descriptor.getInstance() instanceof LocalAuthProvider provider)) {
+            throw new DBException("No local authentication provider");
+        }
+        Map<String, Object> storedCredentials = smController.getCurrentUserCredentials(providerId);
         if (CommonUtils.isEmpty(storedCredentials)) {
             throw new DBException("Invalid user name or password");
         }
@@ -122,15 +153,12 @@ public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBr
         if (CommonUtils.isEmpty(oldPassword)) {
             throw new DBException("No user password provided");
         }
-        String oldPasswordHash = AuthPropertyEncryption.hash.encrypt(userName, oldPassword);
-        if (!storedPasswordHash.equals(oldPasswordHash)) {
+        if (!provider.matchesPassword(userName, oldPassword, storedPasswordHash)) {
             throw new DBException("Invalid user name or password");
         }
 
-        //String newPasswordHash = WebAuthProviderPropertyEncryption.hash.encrypt(userName, newPassword);
-
         storedCredentials.put(CRED_PASSWORD, newPassword);
-        smController.setCurrentUserCredentials(authProvider.getId(), storedCredentials);
+        smController.setCurrentUserCredentials(providerId, storedCredentials);
         return true;
     }
 

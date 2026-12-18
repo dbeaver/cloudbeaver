@@ -22,8 +22,7 @@ import {
   type UserInfo,
 } from '@cloudbeaver/core-sdk';
 
-import { AUTH_PROVIDER_LOCAL_ID } from './AUTH_PROVIDER_LOCAL_ID.js';
-import { AuthProviderService } from './AuthProviderService.js';
+import { AuthProviderService, isLocalAuthProvider, prepareLocalPassword } from './AuthProviderService.js';
 import type { ELMRole } from './ELMRole.js';
 import type { IAuthCredentials } from './IAuthCredentials.js';
 
@@ -100,7 +99,7 @@ export class UserInfoResource extends CachedDataResource<UserInfo | null, void> 
   }
 
   hasToken(providerId: string, configurationId?: string): boolean {
-    if (providerId === AUTH_PROVIDER_LOCAL_ID) {
+    if (isLocalAuthProvider(providerId)) {
       return true;
     }
 
@@ -241,9 +240,20 @@ export class UserInfoResource extends CachedDataResource<UserInfo | null, void> 
 
   async updateLocalPassword(oldPassword: string, newPassword: string): Promise<void> {
     await this.performUpdate(undefined, [], async () => {
+      const providerId = this.authProviderService.getLocalProviderId();
+
+      if (providerId === undefined) {
+        throw new Error('Local authentication is disabled');
+      }
+
+      const [oldProof, newProof] = await Promise.all([
+        prepareLocalPassword(providerId, oldPassword),
+        prepareLocalPassword(providerId, newPassword),
+      ]);
+
       await this.graphQLService.sdk.authChangeLocalPassword({
-        oldPassword: this.authProviderService.hashValue(oldPassword),
-        newPassword: this.authProviderService.hashValue(newPassword),
+        oldPassword: oldProof,
+        newPassword: newProof,
       });
     });
   }

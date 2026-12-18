@@ -19,6 +19,7 @@ package io.cloudbeaver.service.admin.impl;
 import io.cloudbeaver.*;
 import io.cloudbeaver.auth.SMAuthProviderConfigurationValidator;
 import io.cloudbeaver.auth.provider.local.LocalAuthProvider;
+import io.cloudbeaver.auth.provider.local.LocalAuthProviderConstants;
 import io.cloudbeaver.model.WebPropertyInfo;
 import io.cloudbeaver.model.session.WebAuthInfo;
 import io.cloudbeaver.model.session.WebSession;
@@ -444,12 +445,13 @@ public class WebServiceAdmin implements DBWServiceAdmin {
         }
         webSession.addInfoMessage("Set credentials for user - " + userID);
 
-        // Check userId credential.
-        // FIXME: It is actually a hack. All crdentials must be passed from client
-        if (LocalAuthProvider.PROVIDER_ID.equals(providerId)) {
-            credentials.put(LocalAuthProvider.CRED_USER, userID);
-        }
         try {
+            if (LocalAuthProviderConstants.isLocalProvider(providerId)) {
+                if (!ServletAppUtils.getAuthApplication().getAuthConfiguration().isAuthProviderEnabled(providerId)) {
+                    throw new DBException("Local authentication provider is disabled");
+                }
+                credentials.put(LocalAuthProvider.CRED_USER, userID);
+            }
             webSession.getAdminSecurityController().setUserCredentials(userID, authProvider.getId(), credentials);
             return true;
         } catch (Exception e) {

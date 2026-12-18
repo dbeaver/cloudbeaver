@@ -235,8 +235,12 @@ public class WebServiceAuthImpl implements DBWServiceAuth {
         if (webSession.getUser() == null) {
             throw new DBWebException("User must be logged in");
         }
+        String providerId = CBApplication.getInstance().getAppConfiguration().getLocalAuthProviderId();
+        if (providerId == null) {
+            throw new DBWebException("Local authentication is disabled");
+        }
         try {
-            return LocalAuthProvider.changeUserPassword(webSession, oldPassword, newPassword);
+            return LocalAuthProvider.changeUserPassword(webSession, providerId, oldPassword, newPassword);
         } catch (DBException e) {
             throw new DBWebException("Error changing user password", e);
         }
