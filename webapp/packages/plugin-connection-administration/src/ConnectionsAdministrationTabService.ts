@@ -19,6 +19,10 @@ import { TabsContainer, type ITabInfoOptions } from '@cloudbeaver/core-ui';
 
 import { ADMINISTRATION_CONNECTIONS_ITEM } from './ADMINISTRATION_CONNECTIONS_ITEM.js';
 
+const ConnectionsAdministrationSkeleton = importLazyComponent(() =>
+  import('./ConnectionsAdministrationSkeleton.js').then(m => m.ConnectionsAdministrationSkeleton),
+);
+
 const ConnectionsAdministration = importLazyComponent(() => import('./ConnectionsAdministration.js').then(m => m.ConnectionsAdministration));
 
 const ConnectionsDrawerItem = importLazyComponent(() => import('./ConnectionsDrawerItem.js').then(m => m.ConnectionsDrawerItem));
@@ -56,6 +60,7 @@ export class ConnectionsAdministrationTabService {
       order: 7,
       isHidden: () => this.item.sub.length === 0,
       getContentComponent: () => ConnectionsAdministration,
+      getLoadingComponent: () => ConnectionsAdministrationSkeleton,
       getDrawerComponent: () => ConnectionsDrawerItem,
     });
   }

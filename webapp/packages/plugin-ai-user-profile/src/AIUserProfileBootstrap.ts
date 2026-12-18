@@ -38,6 +38,7 @@ export class AIUserProfileBootstrap extends Bootstrap {
       order: 4,
       getLoader: () => getCachedMapResourceLoaderState(this.aiProfilesResource, () => CachedMapAllKey),
       isHidden: () => !this.isAvailable(),
+      options: { skeleton: { layout: 'searchableTable', actions: 1 } },
       panel: () => AIProfilesPanel,
     });
   }

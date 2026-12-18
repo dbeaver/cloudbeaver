@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -12,6 +12,7 @@ import { UserInfoMetaParametersResource, UserInfoResource } from '@cloudbeaver/c
 import { ColoredContainer, Container, Group, GroupTitle, InputField, Loader, useResource, useTranslate } from '@cloudbeaver/core-blocks';
 import { type TabContainerPanelComponent, useTab } from '@cloudbeaver/core-ui';
 
+import { UserProfileFieldsSkeleton } from '../../UserProfileFieldsSkeleton.js';
 import type { IUserProfileFormInfoState } from './IUserProfileFormInfoState.js';
 import { UserActiveAuthMethods } from './UserActiveAuthMethods/UserActiveAuthMethods.js';
 import { UserProfileFormInfoMetaParameters } from './UserProfileFormInfoMetaParameters.js';
@@ -33,7 +34,7 @@ export const UserProfileFormInfo: TabContainerPanelComponent = observer(function
   return (
     <ColoredContainer parent overflow compact vertical noWrap gap>
       <Container medium gap>
-        <Group form gap>
+        <Group className="tw:min-w-0" form gap>
           <Container wrap gap>
             <InputField type="text" name="userId" minLength={1} state={state} readOnly required tiny fill>
               {translate('plugin_user_profile_info_id')}
@@ -45,9 +46,11 @@ export const UserProfileFormInfo: TabContainerPanelComponent = observer(function
               {translate('authentication_user_role')}
             </InputField>
           </Container>
-          <Loader suspense inline>
-            <UserProfileFormInfoMetaParameters state={state} tabSelected={tab.selected} disabled={disabled} />
-          </Loader>
+          <div className="tw:min-h-[66px] tw:empty:hidden">
+            <Loader suspense inline fallback={<UserProfileFieldsSkeleton />}>
+              <UserProfileFormInfoMetaParameters state={state} tabSelected={tab.selected} disabled={disabled} />
+            </Loader>
+          </div>
         </Group>
         <Group box medium overflow>
           <GroupTitle>{translate('plugin_user_profile_auth_tokens')}</GroupTitle>

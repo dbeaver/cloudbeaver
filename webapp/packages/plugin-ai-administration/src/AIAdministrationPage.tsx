@@ -5,9 +5,15 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import {
+  AdministrationFormSkeleton,
+  AdministrationPageSkeleton,
+  AdministrationPageContent,
+  AdministrationPageHeader,
+  AdministrationPageTitle,
+} from '@cloudbeaver/core-administration';
 import { observer } from 'mobx-react-lite';
 
-import { AdministrationPageContent, AdministrationPageHeader, AdministrationPageTitle } from '@cloudbeaver/core-administration';
 import {
   Alert,
   Button,
@@ -15,6 +21,7 @@ import {
   Form,
   StatusMessage,
   Text,
+  Translate,
   useAutoLoad,
   useForm,
   useResource,
@@ -33,6 +40,19 @@ import type { AdministrationAISettingsFormState } from './AISettingsForm/Adminis
 import { getFirstException } from '@cloudbeaver/core-utils';
 import { isDefined } from '@dbeaver/js-helpers';
 import { AiEnginesResource } from '@cloudbeaver/plugin-ai';
+
+function renderActions(disabled: boolean, onCancel?: VoidFunction, onSave?: VoidFunction) {
+  return (
+    <>
+      <Button type="button" variant="secondary" disabled={disabled} onClick={onCancel}>
+        <Translate token="ui_processing_cancel" />
+      </Button>
+      <Button type="button" variant="primary" disabled={disabled} onClick={onSave}>
+        <Translate token="ui_processing_save" />
+      </Button>
+    </>
+  );
+}
 
 export const AIAdministrationPage = observer<{
   formState: AdministrationAISettingsFormState;
@@ -69,18 +89,7 @@ export const AIAdministrationPage = observer<{
 
   return (
     <Form context={form} contents>
-      <AdministrationPageHeader
-        actionsSlot={
-          <>
-            <Button type="button" variant="secondary" disabled={!changed} onClick={handleReset}>
-              {translate('ui_processing_cancel')}
-            </Button>
-            <Button type="button" variant="primary" disabled={!changed} onClick={() => form.submit()}>
-              {translate('ui_processing_save')}
-            </Button>
-          </>
-        }
-      >
+      <AdministrationPageHeader actionsSlot={renderActions(!changed, handleReset, () => form.submit())}>
         <AdministrationPageTitle docLink={WEBSITE_LINKS.AI_SETTINGS_DOCUMENTATION_PAGE}>
           {translate('ai_administration_settings')}
         </AdministrationPageTitle>
@@ -126,3 +135,13 @@ export const AIAdministrationPage = observer<{
     </Form>
   );
 });
+
+export const aiSettingsLoading = (
+  <AdministrationPageSkeleton
+    titleToken="ai_administration_settings"
+    docLink={WEBSITE_LINKS.AI_SETTINGS_DOCUMENTATION_PAGE}
+    actionsSlot={renderActions(true)}
+  >
+    <AdministrationFormSkeleton className="tw:max-w-sm tw:p-0!" />
+  </AdministrationPageSkeleton>
+);

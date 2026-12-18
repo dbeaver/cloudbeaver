@@ -6,7 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import { useContext } from 'react';
+import { type ReactNode, useContext } from 'react';
+
+import { Loader } from '@cloudbeaver/core-blocks';
 
 import { generateTabElement } from './generateTabElement.js';
 import { TabPanel } from './TabPanel.js';
@@ -16,9 +18,15 @@ import { TabsContext } from './TabsContext.js';
 export interface TabPanelListProps {
   contents?: boolean;
   className?: string;
+  getLoadingSlot?: (tabId: string) => ReactNode;
 }
 
-export const TabPanelList = observer<React.PropsWithChildren<TabPanelListProps>>(function TabPanelList({ contents, children, className }) {
+export const TabPanelList = observer<React.PropsWithChildren<TabPanelListProps>>(function TabPanelList({
+  contents,
+  children,
+  className,
+  getLoadingSlot,
+}) {
   const state = useContext(TabsContext);
 
   if (!state) {
@@ -34,6 +42,21 @@ export const TabPanelList = observer<React.PropsWithChildren<TabPanelListProps>>
     return <Panel tabId={key} {...state?.props} />;
   }
 
+  function renderLoadingSlot(tabInfo: ITabInfo, key: string) {
+    const LoadingPanel = tabInfo.loadingPanel?.();
+    const fallback = getLoadingSlot?.(key);
+
+    if (!LoadingPanel) {
+      return fallback;
+    }
+
+    return (
+      <Loader suspense fallback={fallback}>
+        <LoadingPanel />
+      </Loader>
+    );
+  }
+
   const displayed = state.container.getDisplayed(state.props);
 
   return (
@@ -42,7 +65,7 @@ export const TabPanelList = observer<React.PropsWithChildren<TabPanelListProps>>
         .map(
           generateTabElement(
             (tabInfo, key) => (
-              <TabPanel key={key} tabId={key} contents={contents} className={className}>
+              <TabPanel key={key} tabId={key} contents={contents} className={className} loadingSlot={renderLoadingSlot(tabInfo, key)}>
                 {renderPanel(tabInfo, key)}
               </TabPanel>
             ),

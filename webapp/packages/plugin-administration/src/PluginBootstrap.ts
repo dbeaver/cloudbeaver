@@ -26,6 +26,14 @@ const AdministrationTopAppBarHeader = lazy(() =>
 
 const AppStateMenu = lazy(() => import('@cloudbeaver/plugin-top-app-bar').then(m => ({ default: m.AppStateMenu })));
 
+const ServerConfigurationInfoSkeleton = importLazyComponent(() =>
+  import('./ConfigurationWizard/ServerConfiguration/ServerConfigurationInfoSkeleton.js').then(m => m.ServerConfigurationInfoSkeleton),
+);
+
+const ServerConfigurationSecuritySkeleton = importLazyComponent(() =>
+  import('./ConfigurationWizard/ServerConfiguration/ServerConfigurationSecuritySkeleton.js').then(m => m.ServerConfigurationSecuritySkeleton),
+);
+
 const ServerConfigurationInfoPanel = importLazyComponent(() =>
   import('./ConfigurationWizard/ServerConfiguration/ServerConfigurationInfoPanel.js').then(m => m.ServerConfigurationInfoPanel),
 );
@@ -86,6 +94,7 @@ export class PluginBootstrap extends Bootstrap {
       name: 'administration_configuration_wizard_configuration_server_info',
       order: 0,
       panel: () => ServerConfigurationInfoPanel,
+      loadingPanel: () => ServerConfigurationInfoSkeleton,
     });
 
     this.serverConfigurationFormService.parts.add({
@@ -93,6 +102,7 @@ export class PluginBootstrap extends Bootstrap {
       name: 'administration_configuration_wizard_configuration_security',
       order: 3,
       panel: () => ServerConfigurationSecurityPanel,
+      loadingPanel: () => ServerConfigurationSecuritySkeleton,
     });
 
     this.serverConfigurationConfigurationService.register();

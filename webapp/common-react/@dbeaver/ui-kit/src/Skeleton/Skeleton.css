@@ -1,0 +1,14 @@
+/*
+ * CloudBeaver - Cloud Database Manager
+ * Copyright (C) 2020-2026 DBeaver Corp and others
+ *
+ * Licensed under the Apache License, Version 2.0.
+ * you may not use this file except in compliance with the License.
+ */
+
+@layer base {
+  .dbv-kit-skeleton {
+    border-radius: 4px;
+    background: var(--dbv-kit-skeleton-color, color-mix(in srgb, currentColor 12%, transparent));
+  }
+}

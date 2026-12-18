@@ -8,12 +8,14 @@
 import { observer } from 'mobx-react-lite';
 
 import {
+  AdministrationLoadingStatus,
   AdministrationPageContent,
+  AdministrationSkeleton,
   AdministrationPageHeader,
   AdministrationPageTitle,
   type AdministrationItemContentProps,
 } from '@cloudbeaver/core-administration';
-import { s, useResource, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { Loader, s, useResource, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import type { TabContainerPanelComponent } from '@cloudbeaver/core-ui';
@@ -28,12 +30,17 @@ export const VersionUpdate: TabContainerPanelComponent<AdministrationItemContent
   const translate = useTranslate();
   const style = useS(styles);
   const versionUpdateService = useService(VersionUpdateService);
-  useResource(VersionUpdate, VersionResource, CachedMapAllKey, {
+  const versionsLoader = useResource(VersionUpdate, VersionResource, CachedMapAllKey, {
     silent: true,
   });
 
   const GeneralInstructions = versionUpdateService.generalInstructionsGetter?.();
   const versions = versionUpdateService.availableVersions;
+  const loadingSlot = (
+    <AdministrationLoadingStatus className={s(style, { content: true })}>
+      <AdministrationSkeleton className="tw:h-16 tw:w-full" />
+    </AdministrationLoadingStatus>
+  );
 
   return (
     <>
@@ -43,15 +50,17 @@ export const VersionUpdate: TabContainerPanelComponent<AdministrationItemContent
         </AdministrationPageTitle>
       </AdministrationPageHeader>
       <AdministrationPageContent>
-        <div className={s(style, { content: true })}>
-          <VersionChecker />
-          {versions.length > 0 && (
-            <>
-              {GeneralInstructions && <GeneralInstructions />}
-              <VersionSelector versions={versions} />
-            </>
-          )}
-        </div>
+        <Loader loading={versionsLoader.isLoading() && !versionsLoader.isLoaded()} fallback={loadingSlot}>
+          <div className={s(style, { content: true })}>
+            <VersionChecker />
+            {versions.length > 0 && (
+              <>
+                {GeneralInstructions && <GeneralInstructions />}
+                <VersionSelector versions={versions} />
+              </>
+            )}
+          </div>
+        </Loader>
       </AdministrationPageContent>
     </>
   );

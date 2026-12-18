@@ -9,7 +9,12 @@
 import { observer } from 'mobx-react-lite';
 
 import { compareTeams, TeamsResource } from '@cloudbeaver/core-authentication';
-import { AdministrationPageHeader, AdministrationPageContent, AdministrationPageTitle } from '@cloudbeaver/core-administration';
+import {
+  AdministrationPageHeader,
+  AdministrationPageContent,
+  AdministrationPageTitle,
+  AdministrationTableActionsSkeleton,
+} from '@cloudbeaver/core-administration';
 import { Filter, IconOrImage, Placeholder, s, ToolbarAction, ToolbarActions, useResource, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
@@ -36,13 +41,16 @@ export const TeamsPage = observer(function TeamsPage() {
 
   return (
     <TeamsTableContext value={{ selection, table }}>
-      <AdministrationPageHeader actionsSlot={<Placeholder container={teamsAdministrationService.actions} />}>
+      <AdministrationPageHeader
+        actionsSlot={<Placeholder container={teamsAdministrationService.actions} />}
+        actionsLoadingSlot={<AdministrationTableActionsSkeleton createActionToken="administration_teams_create" deleteAction />}
+      >
         <AdministrationPageTitle docLink={WEBSITE_LINKS.TEAMS_DOCUMENTATION_PAGE}>
           {translate('administration_teams_tab_title')}
         </AdministrationPageTitle>
       </AdministrationPageHeader>
       <AdministrationPageContent>
-        <div className={s(styles, { toolbar: true })}>
+        <div className="tw:flex tw:flex-wrap tw:shrink-0 tw:items-center tw:gap-3">
           <Filter
             className="tw:w-full tw:max-w-sm"
             placeholder={translate('administration_teams_search_placeholder')}

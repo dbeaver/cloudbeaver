@@ -40,6 +40,7 @@ export class UserProfileSettingsPluginBootstrap extends Bootstrap {
       name: 'plugin_user_profile_settings_tab_label',
       icon: '/icons/core_blocks_sliders.svg',
       order: 3,
+      options: { skeleton: { layout: 'settings', actions: 3 } },
       panel: () => UserProfileSettings,
     });
 

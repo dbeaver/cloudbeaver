@@ -26,8 +26,8 @@ import { useStateDelay } from '../useStateDelay.js';
 type LoaderState =
   | ILoadableState
   | {
-    loading: boolean;
-  };
+      loading: boolean;
+    };
 
 interface Props {
   /** if false, nothing will be rendered, by default true */
@@ -53,6 +53,7 @@ interface Props {
   className?: string;
   fullSize?: boolean;
   state?: LoaderState | LoaderState[];
+  fallback?: React.ReactNode;
   children?: (() => React.ReactNode) | React.ReactNode;
   onCancel?: () => void;
 }
@@ -73,6 +74,7 @@ export const Loader = observer<Props>(function Loader({
   loading,
   inlineException,
   state,
+  fallback,
   children,
   onCancel,
 }) {
@@ -201,6 +203,7 @@ export const Loader = observer<Props>(function Loader({
           <Suspense
             fallback={
               <Loader
+                fallback={fallback}
                 message={message}
                 hideMessage={hideMessage}
                 hideException={hideException}
@@ -238,7 +241,7 @@ export const Loader = observer<Props>(function Loader({
       return renderWrappedChildren();
     }
 
-    if (!debouncedLoading) {
+    if (!debouncedLoading && fallback == null) {
       return null;
     }
   }
@@ -253,6 +256,23 @@ export const Loader = observer<Props>(function Loader({
 
   refLoaderDisplayed.state = true;
 
+  const cancelAction = onCancel && (
+    <div className={s(style, { actions: true })}>
+      <Button type="button" disabled={cancelDisabled} onClick={onCancel}>
+        <Translate token="ui_processing_cancel" />
+      </Button>
+    </div>
+  );
+
+  if (fallback != null && !overlay) {
+    return (
+      <LoaderContext.Provider value={contextState}>
+        {fallback}
+        {cancelAction}
+      </LoaderContext.Provider>
+    );
+  }
+
   return (
     <LoaderContext.Provider value={contextState}>
       <>
@@ -264,13 +284,7 @@ export const Loader = observer<Props>(function Loader({
               <Translate token={message || 'ui_processing_loading'} />
             </div>
           )}
-          {onCancel && (
-            <div className={s(style, { actions: true })}>
-              <Button type="button" disabled={cancelDisabled} onClick={onCancel}>
-                <Translate token="ui_processing_cancel" />
-              </Button>
-            </div>
-          )}
+          {cancelAction}
         </div>
       </>
     </LoaderContext.Provider>

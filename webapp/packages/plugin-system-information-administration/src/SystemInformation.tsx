@@ -6,14 +6,14 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { observer } from 'mobx-react-lite';
-
 import {
   AdministrationPageContent,
   AdministrationPageHeader,
   AdministrationPageTitle,
   type AdministrationItemContentProps,
 } from '@cloudbeaver/core-administration';
+import { observer } from 'mobx-react-lite';
+
 import {
   Button,
   Group,

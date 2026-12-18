@@ -12,6 +12,10 @@ import { injectable } from '@cloudbeaver/core-di';
 import { ServerConfigurationFormService } from './ServerConfigurationFormService.js';
 import type { IConfigurationPlaceholderProps } from './ServerConfigurationService.js';
 
+const ServerConfigurationFeaturesSkeleton = importLazyComponent(() =>
+  import('./ServerConfigurationFeaturesSkeleton.js').then(m => m.ServerConfigurationFeaturesSkeleton),
+);
+
 const ServerConfigurationConfigurationPanel = importLazyComponent(() =>
   import('./ServerConfigurationConfigurationPanel.js').then(m => m.ServerConfigurationConfigurationPanel),
 );
@@ -30,6 +34,7 @@ export class ServerConfigurationConfigurationService {
       name: 'administration_configuration_wizard_configuration_plugins',
       order: 1,
       panel: () => ServerConfigurationConfigurationPanel,
+      loadingPanel: () => ServerConfigurationFeaturesSkeleton,
     });
   }
 }

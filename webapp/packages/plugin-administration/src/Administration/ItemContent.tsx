@@ -6,11 +6,14 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
+import { Suspense } from 'react';
 
-import { AdministrationItemService, type IAdministrationItemRoute } from '@cloudbeaver/core-administration';
-import { Loader, TextPlaceholder, useTranslate } from '@cloudbeaver/core-blocks';
+import { AdministrationItemService, type IAdministrationItemRoute, AdministrationPageLayout } from '@cloudbeaver/core-administration';
+import { TextPlaceholder, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { TabPanel } from '@cloudbeaver/core-ui';
+
+import { AdministrationContentSkeleton } from './AdministrationContentSkeleton.js';
 
 interface Props {
   activeScreen: IAdministrationItemRoute | null;
@@ -31,8 +34,19 @@ export const ItemContent = observer<Props>(function ItemContent({ activeScreen, 
     return <TextPlaceholder>{translate('ui_page_not_found')}</TextPlaceholder>;
   }
 
+  const LoadingComponent = item.getLoadingComponent?.();
+  const loadingSlot = LoadingComponent ? (
+    <Suspense fallback={<AdministrationContentSkeleton />}>
+      <AdministrationPageLayout>
+        <LoadingComponent sub={activeScreen.sub ?? item.defaultSub ?? null} />
+      </AdministrationPageLayout>
+    </Suspense>
+  ) : (
+    <AdministrationContentSkeleton />
+  );
+
   if (administrationItemService.itemActivating) {
-    return <Loader />;
+    return loadingSlot;
   }
 
   if (activeScreen.sub) {
@@ -42,7 +56,7 @@ export const ItemContent = observer<Props>(function ItemContent({ activeScreen, 
       const Component = sub.getComponent ? sub.getComponent() : item.getContentComponent();
 
       return (
-        <TabPanel tabId={activeScreen.item} contents>
+        <TabPanel tabId={activeScreen.item} loadingSlot={loadingSlot} contents>
           <Component item={item} sub={sub} param={activeScreen.param} configurationWizard={configurationWizard} />
         </TabPanel>
       );
@@ -52,7 +66,7 @@ export const ItemContent = observer<Props>(function ItemContent({ activeScreen, 
   const Component = item.getContentComponent();
 
   return (
-    <TabPanel tabId={activeScreen.item} contents>
+    <TabPanel tabId={activeScreen.item} loadingSlot={loadingSlot} contents>
       <Component item={item} configurationWizard={configurationWizard} />
     </TabPanel>
   );

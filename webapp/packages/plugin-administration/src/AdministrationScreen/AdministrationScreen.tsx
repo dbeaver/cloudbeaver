@@ -1,20 +1,21 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { AdministrationScreenService } from '@cloudbeaver/core-administration';
 import { observer } from 'mobx-react-lite';
 import { useCallback } from 'react';
 
-import { AdministrationScreenService } from '@cloudbeaver/core-administration';
 import { Loader, usePermission } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { EAdminPermission } from '@cloudbeaver/core-root';
 import type { ScreenComponent } from '@cloudbeaver/core-routing';
 
 import { Administration } from '../Administration/Administration.js';
+import { AdministrationScreenSkeleton } from './AdministrationScreenSkeleton.js';
 import { AdministrationTopAppBar } from './AdministrationTopAppBar/AdministrationTopAppBar.js';
 import type { IAdministrationScreenParams } from './IAdministrationScreenParams.js';
 
@@ -24,13 +25,14 @@ export const AdministrationScreen: ScreenComponent<IAdministrationScreenParams> 
   const handleSelect = useCallback((item: string) => administrationScreenService.navigateToItem(item), [administrationScreenService]);
 
   const accessProvided = usePermission(EAdminPermission.admin);
+  const activeScreen = administrationScreenService.activeScreen;
 
   return (
     <>
       <AdministrationTopAppBar />
       {accessProvided && (
-        <Loader suspense>
-          <Administration configurationWizard={false} activeScreen={administrationScreenService.activeScreen} onItemSelect={handleSelect} />
+        <Loader fallback={<AdministrationScreenSkeleton />} suspense>
+          <Administration configurationWizard={false} activeScreen={activeScreen} onItemSelect={handleSelect} />
         </Loader>
       )}
     </>

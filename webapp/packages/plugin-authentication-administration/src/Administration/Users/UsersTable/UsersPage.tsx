@@ -27,9 +27,10 @@ import style from '../shared/UsersAdministration.module.css';
 
 interface Props {
   param?: string | null;
+  actionsLoadingSlot: React.ReactNode;
 }
 
-export const UsersPage = observer<Props>(function UsersPage({ param }) {
+export const UsersPage = observer<Props>(function UsersPage({ param, actionsLoadingSlot }) {
   const createUserService = useService(CreateUserService);
   const authRolesResource = useResource(UsersPage, AuthRolesResource, undefined);
   const administrationUsersManagementService = useService(AdministrationUsersManagementService);
@@ -46,7 +47,7 @@ export const UsersPage = observer<Props>(function UsersPage({ param }) {
 
   return (
     <>
-      <AdministrationPageHeader actionsSlot={<Placeholder container={usersAdministrationService.actions} />}>
+      <AdministrationPageHeader actionsSlot={<Placeholder container={usersAdministrationService.actions} />} actionsLoadingSlot={actionsLoadingSlot}>
         <AdministrationPageTitle docLink={WEBSITE_LINKS.USERS_DOCUMENTATION_PAGE}>
           <Translate token="authentication_administration_item_users" />
         </AdministrationPageTitle>

@@ -15,6 +15,10 @@ import { getConnectionFormAccessPart } from './getConnectionFormAccessPart.js';
 import { getCachedDataResourceLoaderState, getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 
+const ConnectionAccessTableSkeleton = importLazyComponent(() =>
+  import('./ConnectionAccessTableSkeleton.js').then(m => m.ConnectionAccessTableSkeleton),
+);
+
 const ConnectionAccessTable = importLazyComponent(() => import('./ConnectionAccessTable.js').then(m => m.ConnectionAccessTable));
 
 @injectable(() => [ConnectionFormService, AdministrationScreenService, SessionPermissionsResource, PermissionsService, ProjectInfoResource])
@@ -51,6 +55,7 @@ export class ConnectionFormAccessTabBootstrap extends Bootstrap {
         return !optionsPart?.state.driverId || this.administrationScreenService.isConfigurationMode;
       },
       panel: () => ConnectionAccessTable,
+      loadingPanel: () => ConnectionAccessTableSkeleton,
     });
   }
 

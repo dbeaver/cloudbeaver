@@ -8,8 +8,6 @@
 
 import { observer } from 'mobx-react-lite';
 
-import { Container } from '@cloudbeaver/core-blocks';
-
 import { ServerConfigurationInfoForm } from './Form/ServerConfigurationInfoForm.js';
 import { getServerConfigurationFormPart } from './getServerConfigurationFormPart.js';
 import type { ServerConfigurationFormProps } from './ServerConfigurationFormService.js';
@@ -20,9 +18,5 @@ export const ServerConfigurationInfoPanel = observer<ServerConfigurationFormProp
 }) {
   const part = getServerConfigurationFormPart(formState);
 
-  return (
-    <Container wrap gap grid medium keepSize>
-      <ServerConfigurationInfoForm state={part.state} formState={formState} configurationWizard={configurationWizard} />
-    </Container>
-  );
+  return <ServerConfigurationInfoForm state={part.state} formState={formState} configurationWizard={configurationWizard} />;
 });

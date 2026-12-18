@@ -13,11 +13,17 @@ import { useService } from '@cloudbeaver/core-di';
 import { TabList, TabPanelList, TabsState, VerticalTabsStyleRegistry } from '@cloudbeaver/core-ui';
 
 import style from './UserProfileOptionsPanel.module.css';
+import { UserProfileTabSkeleton } from './UserProfileTabSkeleton.js';
 import { UserProfileTabsService } from './UserProfileTabsService.js';
 
 export const UserProfileOptionsPanel = observer(function UserProfileOptionsPanel() {
   const styles = useS(style);
   const userProfileTabsService = useService(UserProfileTabsService);
+
+  function getLoadingSlot(tabId: string) {
+    const options = userProfileTabsService.tabContainer.getTabInfo(tabId)?.options;
+    return options && <UserProfileTabSkeleton {...options.skeleton} />;
+  }
 
   return (
     <ColoredContainer className={s(styles, { userProfileOptionsPanel: true })} noWrap maximum>
@@ -33,7 +39,7 @@ export const UserProfileOptionsPanel = observer(function UserProfileOptionsPanel
           <TabList vertical />
         </SContext>
         <Container overflow vertical noWrap>
-          <TabPanelList />
+          <TabPanelList getLoadingSlot={getLoadingSlot} />
         </Container>
       </TabsState>
     </ColoredContainer>

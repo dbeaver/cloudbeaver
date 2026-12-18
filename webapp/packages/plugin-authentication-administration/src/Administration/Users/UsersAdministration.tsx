@@ -6,8 +6,17 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
+import { Fragment } from 'react';
 
-import { AdministrationPageLayout, AdministrationPageNavigation, type AdministrationItemContentComponent } from '@cloudbeaver/core-administration';
+import {
+  AdministrationSkeleton,
+  AdministrationPageLayout,
+  AdministrationPageNavigation,
+  type AdministrationItemContentComponent,
+  AdministrationTableActionsSkeleton,
+  AdministrationTablePageSkeleton,
+} from '@cloudbeaver/core-administration';
+import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
 import { useService } from '@cloudbeaver/core-di';
 import { type ITabData, TabPanel, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
 
@@ -21,6 +30,17 @@ export const UsersAdministration: AdministrationItemContentComponent = observer(
   const usersAdministrationNavigationService = useService(UsersAdministrationNavigationService);
   const usersAdministrationService = useService(UsersAdministrationService);
   const subName = sub?.name || EUsersAdministrationSub.Users;
+
+  const headerLoading = <AdministrationSkeleton className="tw:row-start-1 tw:mb-6 tw:h-[34px] tw:w-44 tw:max-w-full" />;
+
+  const actionsLoadingSlot = (
+    <>
+      {usersAdministrationService.actions.getDisplayed({}).map(({ id, getLoadingSlot }) => (
+        <Fragment key={id}>{getLoadingSlot?.()}</Fragment>
+      ))}
+      <AdministrationTableActionsSkeleton createActionToken="authentication_administration_create_user" />
+    </>
+  );
 
   function openSub({ tabId }: ITabData) {
     if (subName === tabId) {
@@ -36,13 +56,34 @@ export const UsersAdministration: AdministrationItemContentComponent = observer(
         <AdministrationPageNavigation>
           <UsersAdministrationTabs />
         </AdministrationPageNavigation>
-        <TabPanel tabId={EUsersAdministrationSub.Users} contents>
-          <UsersPage param={param} />
+        <TabPanel
+          tabId={EUsersAdministrationSub.Users}
+          loadingSlot={
+            <AdministrationTablePageSkeleton
+              titleToken="authentication_administration_item_users"
+              docLink={WEBSITE_LINKS.USERS_DOCUMENTATION_PAGE}
+              actionsSlot={actionsLoadingSlot}
+              filterActionsSlot={<AdministrationSkeleton className="tw:size-8" />}
+            />
+          }
+          contents
+        >
+          <UsersPage param={param} actionsLoadingSlot={actionsLoadingSlot} />
         </TabPanel>
-        <TabPanel tabId={EUsersAdministrationSub.Teams} contents>
+        <TabPanel
+          tabId={EUsersAdministrationSub.Teams}
+          loadingSlot={
+            <AdministrationTablePageSkeleton
+              titleToken="administration_teams_tab_title"
+              createActionToken="administration_teams_create"
+              docLink={WEBSITE_LINKS.TEAMS_DOCUMENTATION_PAGE}
+            />
+          }
+          contents
+        >
           <TeamsPage />
         </TabPanel>
-        <TabPanelList contents />
+        <TabPanelList getLoadingSlot={() => headerLoading} contents />
       </TabsState>
     </AdministrationPageLayout>
   );

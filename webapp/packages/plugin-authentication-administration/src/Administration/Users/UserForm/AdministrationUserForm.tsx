@@ -7,16 +7,21 @@
  */
 import { observer } from 'mobx-react-lite';
 
+import { AdministrationFormSkeleton } from '@cloudbeaver/core-administration';
 import { Button, Container, Form, s, StatusMessage, useAutoLoad, useForm, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { FormMode, type IFormState, TabList, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
 import { getFirstException } from '@cloudbeaver/core-utils';
+import { EAdminPermission } from '@cloudbeaver/core-root';
 
+import { ConnectionAccessPlaceholder } from '../shared/ConnectionAccessPlaceholder.js';
 import style from './AdministrationUserForm.module.css';
 import { AdministrationUserFormDeleteButton } from './AdministrationUserFormDeleteButton.js';
 import { AdministrationUserFormService, type IUserFormState } from './AdministrationUserFormService.js';
 import { getUserFormInfoPart } from './Info/getUserFormInfoPart.js';
+
+const detailsLoading = <AdministrationFormSkeleton />;
 
 interface Props {
   state: IFormState<IUserFormState>;
@@ -62,6 +67,14 @@ export const AdministrationUserForm = observer<Props>(function AdministrationUse
 
   useAutoLoad(AdministrationUserForm, [userFormInfoPart]);
 
+  function getTabLoadingSlot(tabId: string) {
+    if (tabId === 'connections_access') {
+      return <ConnectionAccessPlaceholder fullAccess={userFormInfoPart.state.teams.includes(EAdminPermission.admin)} />;
+    }
+
+    return detailsLoading;
+  }
+
   return (
     <Form context={form} disabled={state.isDisabled} contents focusFirstChild>
       <TabsState container={administrationUserFormService.parts} localState={state.parts} formState={state}>
@@ -93,7 +106,7 @@ export const AdministrationUserForm = observer<Props>(function AdministrationUse
             </Container>
           </Container>
           <Container vertical>
-            <TabPanelList />
+            <TabPanelList getLoadingSlot={getTabLoadingSlot} />
           </Container>
         </Container>
       </TabsState>

@@ -31,7 +31,8 @@ export const Body = observer(function Body() {
   const ref = useRef<HTMLDivElement>(null);
   useResource(Body, SessionPermissionsResource, undefined);
   const screenService = useService(ScreenService);
-  const Screen = screenService.screen?.component;
+  const screen = screenService.screen;
+  const Screen = screen?.component;
   const { backendVersion } = useAppVersion();
 
   // TODO: must be loaded in place where it is used
@@ -51,7 +52,7 @@ export const Body = observer(function Body() {
 
   return (
     <DNDProvider>
-      <Loader className={s(styles, { loader: true })} suspense>
+      <Loader className={s(styles, { loader: true })} fallback={screen?.loadingSlot} suspense>
         <div
           ref={ref}
           className={s(
@@ -63,7 +64,7 @@ export const Body = observer(function Body() {
             'theme-text-on-surface',
           )}
         >
-          <Loader className={s(styles, { loader: true })} suspense>
+          <Loader className={s(styles, { loader: true })} fallback={screen?.loadingSlot} suspense>
             {Screen && <Screen {...screenService.routerService.params} />}
           </Loader>
           <Loader suspense overlay>
