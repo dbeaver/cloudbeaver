@@ -431,7 +431,7 @@ public class WebConnectionInfo {
             ? p -> WebCommonUtils.isAuthPropertyApplicable(p, credentialsProviders)
             : p -> true;
 
-        DBPPropertySource credentialsSource = authModel.createCredentialsSource(dataSourceContainer, configWithAuth);
+        DBPPropertySource credentialsSource = authModel.createCredentialsSource(dataSourceContainer, configWithAuth, session.getLocale());
         return Arrays.stream(credentialsSource.getProperties())
             .filter(predicate)
             .map(p -> new WebPropertyInfo(session, p, credentialsSource)).toArray(WebPropertyInfo[]::new);
