@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, computed, makeObservable, observable, runInAction } from 'mobx';
+import { action, computed, makeObservable, observable } from 'mobx';
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
@@ -92,9 +92,7 @@ export class NodeDeletionService {
     } catch (exception: any) {
       this.notificationService.logException(exception, 'plugin_navigation_tree_delete_incomplete');
     } finally {
-      runInAction(() => {
-        this.deleting = false;
-      });
+      this.deleting = false;
     }
   }
 

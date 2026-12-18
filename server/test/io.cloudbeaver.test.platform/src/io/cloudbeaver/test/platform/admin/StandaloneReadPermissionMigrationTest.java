@@ -58,7 +58,7 @@ public class StandaloneReadPermissionMigrationTest extends CloudbeaverMockTest {
         try (var connection = database.connect()) {
             database.migrate(connection);
 
-            UserTeamGrantMigrationTest.assertVersion33(connection);
+            UserTeamGrantMigrationTest.assertVersion34(connection);
             assertEquals(Set.of(), readSubjects(connection, PERMISSION));
             assertEquals(Set.of(), readSubjects(connection, METADATA_PERMISSION));
         }
@@ -72,7 +72,7 @@ public class StandaloneReadPermissionMigrationTest extends CloudbeaverMockTest {
 
             database.migrate(connection);
 
-            UserTeamGrantMigrationTest.assertVersion33(connection);
+            UserTeamGrantMigrationTest.assertVersion34(connection);
             assertEquals(Set.of(DEFAULT_TEAM, OTHER_TEAM), readSubjects(connection, PERMISSION));
             assertEquals(Set.of(DEFAULT_TEAM), readSubjects(connection, METADATA_PERMISSION));
             assertEquals("initial-data-configuration", JDBCUtils.<String>executeQuery(connection,
@@ -129,7 +129,7 @@ public class StandaloneReadPermissionMigrationTest extends CloudbeaverMockTest {
             createVersion31Fixture(connection);
             database.migrate(connection);
 
-            UserTeamGrantMigrationTest.assertVersion33(connection);
+            UserTeamGrantMigrationTest.assertVersion34(connection);
             assertEquals(Set.of(DEFAULT_TEAM, OTHER_TEAM), readSubjects(connection, PERMISSION));
             assertEquals(Set.of(DEFAULT_TEAM), readSubjects(connection, METADATA_PERMISSION));
         }
@@ -151,7 +151,7 @@ public class StandaloneReadPermissionMigrationTest extends CloudbeaverMockTest {
 
             database.migrate(connection);
 
-            UserTeamGrantMigrationTest.assertVersion33(connection);
+            UserTeamGrantMigrationTest.assertVersion34(connection);
             assertEquals(Set.of(DEFAULT_TEAM, OTHER_TEAM, "explicit-user"), readSubjects(connection, PERMISSION));
             assertEquals(Set.of(DEFAULT_TEAM, "guests"), readSubjects(connection, METADATA_PERMISSION));
             assertEquals("initial-data-configuration", JDBCUtils.<String>executeQuery(connection,
