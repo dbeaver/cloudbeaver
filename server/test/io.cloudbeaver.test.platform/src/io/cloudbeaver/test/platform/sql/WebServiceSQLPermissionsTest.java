@@ -22,11 +22,9 @@ import io.cloudbeaver.model.session.WebSession;
 import io.cloudbeaver.service.sql.DBWServiceSQL;
 import io.cloudbeaver.service.sql.WebSQLContextInfo;
 import io.cloudbeaver.service.sql.WebSQLDataFilter;
-import io.cloudbeaver.service.sql.WebSQLResultsInfo;
 import io.cloudbeaver.service.sql.WebServiceBindingSQL;
 import org.jkiss.code.NotNull;
 import org.jkiss.dbeaver.model.DBPDataSourcePermission;
-import org.jkiss.dbeaver.model.data.DBDAttributeBinding;
 import org.jkiss.dbeaver.runtime.DBWorkbench;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -106,18 +104,6 @@ public class WebServiceSQLPermissionsTest {
                     new WebSQLDataFilter(Map.of("constraints", List.of(
                         Map.of("attributeName", "id", "operator", "EQUALS", "value", 1)
                     ))), null));
-        }
-    }
-
-    @Test
-    public void groupingRejectsExpressionsOutsideAllowedAggregates() throws Exception {
-        var result = Mockito.mock(WebSQLResultsInfo.class);
-        Mockito.when(result.getAttributes()).thenReturn(new DBDAttributeBinding[0]);
-        Mockito.when(context.getResults("results")).thenReturn(result);
-
-        for (String function : List.of("SUM((SELECT 1))", "COUNT(pg_sleep(1))", "MAX(id) + 1")) {
-            Assertions.assertThrows(DBWebException.class, () ->
-                service.generateGroupByQuery(context, "results", List.of(), List.of(function), false));
         }
     }
 

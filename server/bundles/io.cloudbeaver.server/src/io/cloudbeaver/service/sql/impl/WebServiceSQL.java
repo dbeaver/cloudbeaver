@@ -77,8 +77,9 @@ public class WebServiceSQL implements DBWServiceSQL {
     private static final Log log = Log.getLog(WebServiceSQL.class);
     public static final String DEFAULT_ENGINE_COMPLETION = "DEFAULT";
     private static final Pattern GROUP_FUNCTION = Pattern.compile(
-        "(?i)\\s*(COUNT|SUM|AVG|MIN|MAX)\\s*\\(\\s*(DISTINCT\\s+)?(\\*|[A-Za-z_][A-Za-z_0-9$]*|\"(?:\"\"|[^\"])+\")\\s*\\)\\s*"
+        "(?is)\\s*(COUNT|SUM|AVG|MIN|MAX)\\s*\\(\\s*(DISTINCT\\s+)?(.+?)\\s*\\)\\s*"
     );
+    private static final Pattern SIMPLE_GROUP_IDENTIFIER = Pattern.compile("[A-Za-z_][A-Za-z_0-9$]*");
 
     @Override
     public WebSQLContextInfo[] listContexts(
@@ -811,25 +812,13 @@ public class WebServiceSQL implements DBWServiceSQL {
 
             List<String> groupFunctions = functions == null
                 ? List.of(SQLGroupingQueryGenerator.DEFAULT_FUNCTION) : functions;
-            for (String function : groupFunctions) {
-                Matcher match = GROUP_FUNCTION.matcher(function);
-                if (!match.matches()
-                    || ("*".equals(match.group(3)) && (!"COUNT".equalsIgnoreCase(match.group(1)) || match.group(2) != null))
-                    || (!"*".equals(match.group(3)) && Arrays.stream(resultsInfo.getAttributes())
-                        .noneMatch(attribute -> {
-                            String column = WebSQLUtils.getColumnName(attribute);
-                            return column.equals(match.group(3))
-                                || ('"' + column.replace("\"", "\"\"") + '"').equals(match.group(3));
-                        }))) {
-                    throw new DBWebException("Invalid grouping function: " + function);
-                }
-            }
-
             var dataSource = contextInfo.getProcessor().getConnection().getDataSource();
+            SQLDialect dialect = getSqlDialectFromConnection(dataSource.getContainer());
+            validateGroupingFunctions(groupFunctions, resultsInfo.getAttributes(), dialect);
             var groupingQueryGenerator = new SQLGroupingQueryGenerator(
                 dataSource,
                 resultsInfo.getDataContainer(),
-                getSqlDialectFromConnection(dataSource.getContainer()),
+                dialect,
                 contextInfo.getProcessor().getSyntaxManager(),
                 groupingAttributes,
                 groupFunctions,
@@ -838,6 +827,40 @@ public class WebServiceSQL implements DBWServiceSQL {
         } catch (DBException e) {
             throw new DBWebException("Error on generating GROUP BY query", e);
         }
+    }
+
+    static void validateGroupingFunctions(
+        @NotNull List<String> functions,
+        @NotNull DBDAttributeBinding[] attributes,
+        @NotNull SQLDialect dialect
+    ) throws DBWebException {
+        for (String function : functions) {
+            Matcher match = GROUP_FUNCTION.matcher(function);
+            if (!match.matches()) {
+                throw new DBWebException("Invalid grouping function: " + function);
+            }
+            String argument = match.group(3).trim();
+            if ("*".equals(argument)
+                ? !"COUNT".equalsIgnoreCase(match.group(1)) || match.group(2) != null
+                : Arrays.stream(attributes).noneMatch(attribute -> matchesGroupingColumn(argument, WebSQLUtils.getColumnName(attribute), dialect))) {
+                throw new DBWebException("Invalid grouping function: " + function);
+            }
+        }
+    }
+
+    private static boolean matchesGroupingColumn(@NotNull String argument, @NotNull String column, @NotNull SQLDialect dialect) {
+        if (SIMPLE_GROUP_IDENTIFIER.matcher(argument).matches() && column.equals(argument)) {
+            return true;
+        }
+        String[][] quoteStrings = dialect.getIdentifierQuoteStrings();
+        if (quoteStrings != null) {
+            for (String[] quote : quoteStrings) {
+                if ((quote[0] + column.replace(quote[1], quote[1] + quote[1]) + quote[1]).equals(argument)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @Override
