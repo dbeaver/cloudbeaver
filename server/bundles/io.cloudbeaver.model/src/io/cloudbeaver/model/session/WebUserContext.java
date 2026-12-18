@@ -87,7 +87,7 @@ public class WebUserContext implements SMCredentialsProvider {
      * @return - true if context changed
      * @throws DBException - if user already authorized and new token come from another user
      */
-    public boolean refresh(@NotNull SMAuthInfo smAuthInfo) throws DBException {
+    public synchronized boolean refresh(@NotNull SMAuthInfo smAuthInfo) throws DBException {
         if (smAuthInfo.getAuthPermissions() == null && !isAuthorizedInSecurityManager()) {
             throw new DBCException("Required information about session permissions is missing");
         }
@@ -111,25 +111,50 @@ public class WebUserContext implements SMCredentialsProvider {
         if (isNonAnonymousUserAuthorized && isSessionChanged && !Objects.equals(getUserId(), smAuthPermissions.getUserId())) {
             throw new DBCException("Another user is already logged in");
         }
-        this.smCredentials = new SMCredentials(
+        var proposedCredentials = new SMCredentials(
             smAccessToken,
             smAuthPermissions.getUserId(),
             smAuthPermissions.getSessionId(),
             smAuthPermissions.getPermissions()
         );
-        setRefreshToken(smRefreshToken);
-        setUserPermissions(smAuthPermissions.getPermissions());
-        this.adminSecurityController = application.getAdminSecurityController(this);
-        this.rmController = application.createResourceController(this, workspace);
-        if (isSessionChanged) {
-            if (smAuthPermissions.getUserId() != null) {
-                this.preferenceStore.updateAllUserPreferences(securityController.getCurrentUserParameters());
-            } else {
-                this.preferenceStore.updateAllUserPreferences(Map.of());
+        // Validate without publishing candidate credentials or permissions to this context.
+        // The synchronized session-ID getter makes a concurrent close event wait for activation:
+        // either revocation already committed and this check fails, or the event sees the installed ID.
+        var verifiedPermissions = application.createSecurityController(() -> proposedCredentials).getTokenPermissions();
+        if (!Objects.equals(smAuthPermissions.getSessionId(), verifiedPermissions.getSessionId()) ||
+            !Objects.equals(smAuthPermissions.getUserId(), verifiedPermissions.getUserId())
+        ) {
+            throw new DBCException("Token identity does not match the authentication result");
+        }
+        try {
+            this.smCredentials = new SMCredentials(
+                smAccessToken,
+                verifiedPermissions.getUserId(),
+                verifiedPermissions.getSessionId(),
+                verifiedPermissions.getPermissions()
+            );
+            this.smSessionId = verifiedPermissions.getSessionId();
+            setRefreshToken(smRefreshToken);
+            setUserPermissions(verifiedPermissions.getPermissions());
+            this.adminSecurityController = application.getAdminSecurityController(this);
+            this.rmController = application.createResourceController(this, workspace);
+            if (isSessionChanged) {
+                if (smAuthPermissions.getUserId() != null) {
+                    this.preferenceStore.updateAllUserPreferences(securityController.getCurrentUserParameters());
+                } else {
+                    this.preferenceStore.updateAllUserPreferences(Map.of());
+                }
+                setUser(smAuthPermissions.getUserId() == null ? null : new WebUser(securityController.getCurrentUser()));
+                refreshAccessibleProjects();
             }
-            this.smSessionId = smAuthPermissions.getSessionId();
-            setUser(smAuthPermissions.getUserId() == null ? null : new WebUser(securityController.getCurrentUser()));
-            refreshAccessibleProjects();
+        } catch (DBException | RuntimeException e) {
+            // Never retain partially installed authorization if initialization fails after token verification.
+            try {
+                reset();
+            } catch (DBException resetError) {
+                e.addSuppressed(resetError);
+            }
+            throw e;
         }
         return isSessionChanged;
     }
@@ -246,7 +271,7 @@ public class WebUserContext implements SMCredentialsProvider {
     }
 
     @Nullable
-    public String getSmSessionId() {
+    public synchronized String getSmSessionId() {
         return smSessionId;
     }
 

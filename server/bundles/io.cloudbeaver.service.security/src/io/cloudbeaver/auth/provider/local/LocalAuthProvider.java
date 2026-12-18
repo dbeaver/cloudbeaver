@@ -1,6 +1,6 @@
 /*
  * DBeaver - Universal Database Manager
- * Copyright (C) 2010-2024 DBeaver Corp and others
+ * Copyright (C) 2010-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,12 +31,24 @@ import org.jkiss.dbeaver.model.security.SMAuthProviderCustomConfiguration;
 import org.jkiss.dbeaver.model.security.SMController;
 import org.jkiss.utils.CommonUtils;
 
+import java.util.HashMap;
 import java.util.Map;
 
 /**
  * Local auth provider
  */
 public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBruteForceProtected {
+
+    /**
+     * Updates local credentials and revokes other sessions atomically after revalidating the expected credential hash.
+     */
+    public interface UserSessionInvalidator {
+        void setCurrentUserCredentialsAndInvalidateOtherSessions(
+            @NotNull String authProviderId,
+            @NotNull Map<String, Object> credentials,
+            @NotNull String expectedPasswordHash
+        ) throws DBException;
+    }
 
     public static final String PROVIDER_ID = LocalAuthProviderConstants.PROVIDER_ID;
     public static final String CRED_USER = LocalAuthProviderConstants.CRED_USER;
@@ -127,10 +139,14 @@ public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBr
             throw new DBException("Invalid user name or password");
         }
 
-        //String newPasswordHash = WebAuthProviderPropertyEncryption.hash.encrypt(userName, newPassword);
-
-        storedCredentials.put(CRED_PASSWORD, newPassword);
-        smController.setCurrentUserCredentials(authProvider.getId(), storedCredentials);
+        if (!(smController instanceof UserSessionInvalidator sessionInvalidator)) {
+            throw new DBException("Password change requires session revocation support");
+        }
+        Map<String, Object> newCredentials = new HashMap<>(storedCredentials);
+        newCredentials.put(CRED_PASSWORD, newPassword);
+        sessionInvalidator.setCurrentUserCredentialsAndInvalidateOtherSessions(
+            authProvider.getId(), newCredentials, storedPasswordHash
+        );
         return true;
     }
 
