@@ -7,7 +7,7 @@
  */
 import { reaction } from 'mobx';
 
-import { ConnectionInfoResource, EConnectionFeature, type Connection } from '@cloudbeaver/core-connections';
+import { ConnectionInfoResource, EConnectionFeature, type Connection, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
 import { injectable } from '@cloudbeaver/core-di';
 import { EAdminPermission, SessionPermissionsResource } from '@cloudbeaver/core-root';
 import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
@@ -58,6 +58,14 @@ export class DataViewerService {
     );
 
     model.onDispose.addHandler(() => dispose());
+  }
+
+  isSqlFilterEnabled(connectionKey: IConnectionInfoParams): boolean {
+    const connection = this.connectionInfoResource.get(connectionKey);
+
+    return !!connection
+      && this.sessionPermissionsResource.has('permission.sql.script.execution')
+      && !connection.features.includes(EConnectionFeature.restrictScriptExecute);
   }
 
   isDataEditable(connection: Connection) {
