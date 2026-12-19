@@ -87,6 +87,7 @@ class WebSQLQueryDataReceiver implements DBDDataReceiver {
         documentAttribute = null;
         documentIdAttributeName = null;
         DBCResultSetMetaData meta = dbResult.getMeta();
+        webResultSet.setMetaData(meta.getResultProperties());
         List<? extends DBCAttributeMetaData> attributes = meta.getAttributes();
 
         // Detect document attribute
