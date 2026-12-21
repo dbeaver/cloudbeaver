@@ -15,19 +15,21 @@ import {
   AuthProviderContext,
   AuthProviderService,
   AuthProvidersResource,
+  type IUserAuthConfiguration,
   type RequestedProvider,
   UserInfoResource,
   type UserLogoutInfo,
 } from '@cloudbeaver/core-authentication';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import { type DialogResult, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { Executor, ExecutorInterrupter, type IExecutionContextProvider, type IExecutorHandler } from '@cloudbeaver/core-executor';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import { type ISessionAction, ServerConfigResource, sessionActionContext, SessionActionService, SessionDataResource } from '@cloudbeaver/core-root';
 import { ScreenService, WindowsService } from '@cloudbeaver/core-routing';
+import { EServerErrorCode, GQLError, ServerInternalError } from '@cloudbeaver/core-sdk';
 import { NavigationService } from '@cloudbeaver/core-ui';
-import { uuid } from '@cloudbeaver/core-utils';
+import { errorOf, uuid } from '@cloudbeaver/core-utils';
 
 import { AuthDialogService } from './Dialog/AuthDialogService.js';
 import type { IAuthOptions } from './IAuthOptions.js';
@@ -163,10 +165,10 @@ export class AuthenticationService extends Bootstrap {
       return;
     }
 
-    const { providerId, configurationId } = options;
+    const selection = this.getFederatedSelection(options);
     options = observable(options);
 
-    if (!configurationId && this.serverConfigResource.redirectOnFederatedAuth) {
+    if (!options.configurationId && this.serverConfigResource.redirectOnFederatedAuth) {
       await this.authProvidersResource.load(CachedMapAllKey);
 
       const providers = this.authProvidersResource.getEnabledProviders();
@@ -188,16 +190,7 @@ export class AuthenticationService extends Bootstrap {
       return;
     }
 
-    const login =
-      providerId &&
-      configurationId &&
-      this.authProvidersResource.get(providerId)?.federated &&
-      this.authProvidersResource.isEnabled(providerId) &&
-      this.authProvidersResource.getConfiguration(providerId, configurationId)?.signInLink
-        ? this.authInfoService.federatedLogin(providerId, { configurationId, linkUser: false }).then(() => ({
-            status: this.userInfoResource.hasToken(providerId, configurationId) ? DialogueStateResult.Resolved : DialogueStateResult.Rejected,
-          }))
-        : this.authDialogService.showLoginForm(persistent, options);
+    const login = selection ? this.loginFederated(selection) : this.authDialogService.showLoginForm(persistent, options);
 
     const authPromise = login
       .then(async ({ status }) => {
@@ -218,6 +211,46 @@ export class AuthenticationService extends Bootstrap {
     this.authPromise = authPromise;
 
     await authPromise;
+  }
+
+  private getFederatedSelection({ providerId, configurationId }: IAuthOptions): IUserAuthConfiguration | undefined {
+    if (!providerId || !configurationId) {
+      return;
+    }
+
+    const provider = this.authProvidersResource.get(providerId);
+
+    if (!provider?.federated || !this.authProvidersResource.isEnabled(providerId)) {
+      return;
+    }
+
+    const configuration = this.authProvidersResource.getConfiguration(providerId, configurationId);
+
+    return configuration?.signInLink ? { providerId, configuration } : undefined;
+  }
+
+  private async loginFederated({ providerId, configuration }: IUserAuthConfiguration): Promise<DialogResult> {
+    const options = { configurationId: configuration.id, linkUser: false, cancelOnClose: true };
+
+    try {
+      await this.authInfoService.federatedLogin(providerId, options);
+    } catch (error) {
+      const serverError = errorOf(error, GQLError) ?? errorOf(error, ServerInternalError);
+
+      if (serverError?.errorCode !== EServerErrorCode.tooManySessions) {
+        throw error;
+      }
+
+      if (!(await this.authDialogService.confirmForceLogout())) {
+        return { status: DialogueStateResult.Rejected };
+      }
+
+      await this.authInfoService.federatedLogin(providerId, { ...options, forceSessionsLogout: true });
+    }
+
+    const authenticated = this.userInfoResource.hasToken(providerId, configuration.id);
+
+    return { status: authenticated ? DialogueStateResult.Resolved : DialogueStateResult.Rejected };
   }
 
   private async requireAuthentication() {

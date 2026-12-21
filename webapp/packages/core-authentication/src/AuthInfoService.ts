@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -37,8 +37,9 @@ export class AuthInfoService {
     return this.userInfoResource.data;
   }
 
-  federatedLogin(providerId: string, options: IFederatedLoginOptions): ITask<UserInfo | null> {
+  federatedLogin(providerId: string, { cancelOnClose, ...options }: IFederatedLoginOptions & { cancelOnClose?: boolean }): ITask<UserInfo | null> {
     let redirectWindow: Window | null = null;
+    let popupClosed: Promise<void> | undefined;
 
     const task = this.asyncTaskInfoService.create(async () => {
       const result = await this.userInfoResource.requestFederatedLogin(providerId, options);
@@ -52,8 +53,11 @@ export class AuthInfoService {
           height: 700,
         });
 
-        if (redirectWindow) {
-          redirectWindow.focus();
+        redirectWindow?.focus();
+
+        if (cancelOnClose) {
+          // A blocked popup is equivalent to closing it immediately.
+          popupClosed = redirectWindow ? this.windowsService.waitWindowsClose(redirectWindow) : Promise.resolve();
         }
       }
 
@@ -62,14 +66,27 @@ export class AuthInfoService {
 
     return new AutoRunningTask(
       async () => {
-        await this.asyncTaskInfoService.run(task);
-        await this.userInfoResource.syncData();
+        try {
+          await task.run();
 
-        if (redirectWindow) {
-          this.windowsService.close(redirectWindow);
+          const result = popupClosed ? await Promise.race([task.promise, popupClosed]) : await task.promise;
+
+          if (!result) {
+            if (task.pending) {
+              await task.cancelAsync();
+            }
+
+            return null;
+          }
+
+          await this.userInfoResource.syncData();
+
+          return this.userInfoResource.data;
+        } finally {
+          if (redirectWindow) {
+            this.windowsService.close(redirectWindow);
+          }
         }
-
-        return this.userInfoResource.data;
       },
       () => this.asyncTaskInfoService.cancel(task.id),
     );
