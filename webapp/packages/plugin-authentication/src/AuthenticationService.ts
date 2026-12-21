@@ -11,6 +11,7 @@ import { AdministrationScreenService } from '@cloudbeaver/core-administration';
 import {
   AppAuthService,
   AUTH_PROVIDER_LOCAL_ID,
+  AuthInfoService,
   AuthProviderContext,
   AuthProviderService,
   AuthProvidersResource,
@@ -38,6 +39,7 @@ export type AuthEventType = 'before' | 'after';
   ScreenService,
   AppAuthService,
   AuthDialogService,
+  AuthInfoService,
   UserInfoResource,
   NotificationService,
   AdministrationScreenService,
@@ -62,6 +64,7 @@ export class AuthenticationService extends Bootstrap {
     private readonly screenService: ScreenService,
     private readonly appAuthService: AppAuthService,
     private readonly authDialogService: AuthDialogService,
+    private readonly authInfoService: AuthInfoService,
     private readonly userInfoResource: UserInfoResource,
     private readonly notificationService: NotificationService,
     private readonly administrationScreenService: AdministrationScreenService,
@@ -160,9 +163,10 @@ export class AuthenticationService extends Bootstrap {
       return;
     }
 
+    const { providerId, configurationId } = options;
     options = observable(options);
 
-    if (this.serverConfigResource.redirectOnFederatedAuth) {
+    if (!configurationId && this.serverConfigResource.redirectOnFederatedAuth) {
       await this.authProvidersResource.load(CachedMapAllKey);
 
       const providers = this.authProvidersResource.getEnabledProviders();
@@ -184,8 +188,18 @@ export class AuthenticationService extends Bootstrap {
       return;
     }
 
-    const authPromise = this.authDialogService
-      .showLoginForm(persistent, options)
+    const login =
+      providerId &&
+      configurationId &&
+      this.authProvidersResource.get(providerId)?.federated &&
+      this.authProvidersResource.isEnabled(providerId) &&
+      this.authProvidersResource.getConfiguration(providerId, configurationId)?.signInLink
+        ? this.authInfoService.federatedLogin(providerId, { configurationId, linkUser: false }).then(() => ({
+            status: this.userInfoResource.hasToken(providerId, configurationId) ? DialogueStateResult.Resolved : DialogueStateResult.Rejected,
+          }))
+        : this.authDialogService.showLoginForm(persistent, options);
+
+    const authPromise = login
       .then(async ({ status }) => {
         if (status === DialogueStateResult.Rejected) {
           return status;
