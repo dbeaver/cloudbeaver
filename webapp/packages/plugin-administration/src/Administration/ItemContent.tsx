@@ -8,9 +8,11 @@
 import { observer } from 'mobx-react-lite';
 
 import { AdministrationItemService, type IAdministrationItemRoute } from '@cloudbeaver/core-administration';
-import { Loader, TextPlaceholder, useTranslate } from '@cloudbeaver/core-blocks';
+import { TextPlaceholder, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { TabPanel } from '@cloudbeaver/core-ui';
+
+import { AdministrationPageSkeleton } from './AdministrationPageSkeleton.js';
 
 interface Props {
   activeScreen: IAdministrationItemRoute | null;
@@ -32,7 +34,7 @@ export const ItemContent = observer<Props>(function ItemContent({ activeScreen, 
   }
 
   if (administrationItemService.itemActivating) {
-    return <Loader />;
+    return <AdministrationPageSkeleton />;
   }
 
   if (activeScreen.sub) {
@@ -42,7 +44,7 @@ export const ItemContent = observer<Props>(function ItemContent({ activeScreen, 
       const Component = sub.getComponent ? sub.getComponent() : item.getContentComponent();
 
       return (
-        <TabPanel tabId={activeScreen.item} contents>
+        <TabPanel tabId={activeScreen.item} fallback={<AdministrationPageSkeleton />} contents>
           <Component item={item} sub={sub} param={activeScreen.param} configurationWizard={configurationWizard} />
         </TabPanel>
       );
@@ -52,7 +54,7 @@ export const ItemContent = observer<Props>(function ItemContent({ activeScreen, 
   const Component = item.getContentComponent();
 
   return (
-    <TabPanel tabId={activeScreen.item} contents>
+    <TabPanel tabId={activeScreen.item} fallback={<AdministrationPageSkeleton />} contents>
       <Component item={item} configurationWizard={configurationWizard} />
     </TabPanel>
   );

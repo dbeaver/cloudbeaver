@@ -61,7 +61,6 @@ export function renderLayout(app: App): IRender {
                   <ErrorBoundary fallback={<HideAppLoadingScreen />} root>
                     <Suspense fallback={<Loader className={s(styles, { loader: true })} />}>
                       <BodyLazy />
-                      <HideAppLoadingScreen />
                     </Suspense>
                   </ErrorBoundary>
                 </ServiceProvider>

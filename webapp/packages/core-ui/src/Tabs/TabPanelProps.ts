@@ -10,6 +10,7 @@ import type { TabStoreState } from '@dbeaver/ui-kit';
 export interface TabPanelProps {
   tabId: string;
   contents?: boolean;
+  fallback?: React.ReactNode;
   className?: string;
   children?: React.ReactNode | ((state: TabStoreState) => React.ReactNode);
   lazy?: boolean;

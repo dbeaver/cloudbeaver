@@ -1,0 +1,19 @@
+/*
+ * CloudBeaver - Cloud Database Manager
+ * Copyright (C) 2020-2026 DBeaver Corp and others
+ *
+ * Licensed under the Apache License, Version 2.0.
+ * you may not use this file except in compliance with the License.
+ */
+
+@layer base.components {
+  .dbv-kit-skeleton {
+    height: 1em;
+    border-radius: var(--tw-radius-sm);
+    background-color: color-mix(in oklab, currentColor 10%, transparent);
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: var(--tw-animate-pulse);
+    }
+  }
+}
