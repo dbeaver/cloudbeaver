@@ -37,7 +37,7 @@ public final class WebSQLGroupingFunctions {
     }
 
     @NotNull
-    public static List<String> resolve(
+    public static List<String> validateOrDefault(
         @Nullable List<String> functions,
         @NotNull DBDAttributeBinding[] attributes,
         @NotNull SQLDialect dialect

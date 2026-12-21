@@ -812,7 +812,7 @@ public class WebServiceSQL implements DBWServiceSQL {
                 dialect,
                 contextInfo.getProcessor().getSyntaxManager(),
                 groupingAttributes,
-                WebSQLGroupingFunctions.resolve(functions, resultsInfo.getAttributes(), dialect),
+                WebSQLGroupingFunctions.validateOrDefault(functions, resultsInfo.getAttributes(), dialect),
                 CommonUtils.getBoolean(showDuplicatesOnly, false));
             return groupingQueryGenerator.generateGroupingQuery(resultsInfo.getQueryText());
         } catch (DBException e) {
