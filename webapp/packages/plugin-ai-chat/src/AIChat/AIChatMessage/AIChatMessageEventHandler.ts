@@ -18,8 +18,12 @@ type Event = IAiChatMessageChunkEvent | IAiChatMessageErrorEvent | IAiChatMessag
 
 @injectable(() => [SessionEventSource])
 export class AIChatMessageEventHandler extends TopicEventHandler<Event, ISessionEvent<CbEventTopic>, SessionEventId, string> {
-  constructor(sessionEventSource: SessionEventSource) {
+  constructor(private readonly sessionEventSource: SessionEventSource) {
     super(CbEventTopic.CbAi, sessionEventSource);
+  }
+
+  ensureSubscription(): Promise<void> {
+    return this.sessionEventSource.ensureTopicSubscription(CbEventTopic.CbAi);
   }
 
   map(event: any): Event {

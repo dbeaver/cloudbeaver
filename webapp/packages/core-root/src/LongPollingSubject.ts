@@ -45,7 +45,7 @@ export class LongPollingSubject<T> extends Subject<T> {
     });
   }
 
-  private async send(data: T): Promise<void> {
+  async send(data: T): Promise<void> {
     const response = await fetch(this.options.url, {
       method: 'POST',
       headers: {

@@ -243,14 +243,14 @@ export class AIChatMessagesResource extends CachedMapResource<string, AiMessage[
   }
 
   async processSendMessage<T>(conversationId: string, action: () => Promise<T>): Promise<T> {
-    const useId = this.trackUse(conversationId);
-    const message = await this.performUpdate(conversationId, undefined, action);
+    const useId = this.useTracker.use(conversationId);
 
-    if (useId) {
+    try {
+      await this.aiChatMessageEventHandler.ensureSubscription();
+      return await this.performUpdate(conversationId, undefined, action);
+    } finally {
       setTimeout(() => this.freeUse(conversationId, useId), 5000);
     }
-
-    return message;
   }
 
   async deleteMessage(conversationId: string, messageId: string): Promise<void> {
@@ -308,14 +308,6 @@ export class AIChatMessagesResource extends CachedMapResource<string, AiMessage[
     }
 
     this.set(conversationId, [...prevMessages, ...newMessages]);
-  }
-
-  private trackUse(conversationId: string) {
-    if (this.useTracker.isInUse(conversationId)) {
-      return;
-    }
-
-    return this.useTracker.use(conversationId);
   }
 
   private freeUse(conversationId: string, useId: string) {
