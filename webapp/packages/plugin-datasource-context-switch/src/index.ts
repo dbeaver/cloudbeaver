@@ -8,8 +8,5 @@
 
 import './module.js';
 
-export {
-  DatasourceContextSwitchBootstrap,
-  DatasourceContextSwitchBootstrap as ConnectionSchemaManagerBootstrap,
-} from './ConnectionSchemaManager/DatasourceContextSwitchBootstrap.js';
+export * from './ConnectionSchemaManager/DatasourceContextSwitchBootstrap.js';
 export * from './ConnectionSchemaManager/ConnectionSchemaManagerService.js';
