@@ -9,9 +9,10 @@
  * http://www.apache.org/licenses/LICENSE-2.0
  */
 import { computed, observable } from 'mobx';
+import { useCallback, useEffect, useMemo } from 'react';
 
-import { type AdminUser, UsersResource, UsersResourceListKey } from '@cloudbeaver/core-authentication';
-import { useObservableRef, useOffsetPagination, useResource } from '@cloudbeaver/core-blocks';
+import { type AdminUser, UsersResource, UsersResourceFilterKey } from '@cloudbeaver/core-authentication';
+import { useExecutor, useObservableRef, useOffsetPagination, useResource } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { isArraysEqual } from '@cloudbeaver/core-utils';
@@ -30,13 +31,34 @@ interface State {
 
 export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): State {
   const notificationService = useService(NotificationService);
-  const key = UsersResourceListKey({
-    filter: { userIdMask: filters.searchFilter, enabledState: filters.enabledFilter, authRoles: filters.roleFilter },
-    order: { field: sort.field, ascending: sort.order === 'asc' },
-  });
+  const { searchFilter, enabledFilter, roleFilter } = filters;
+  const { field, order } = sort;
+  const key = useMemo(
+    () => UsersResourceFilterKey(searchFilter, enabledFilter, roleFilter, { field, ascending: order === 'asc' }),
+    [searchFilter, enabledFilter, roleFilter, field, order],
+  );
 
   const pagination = useOffsetPagination(UsersResource, { key });
   const loader = useResource(useUsersTable, UsersResource, pagination.currentPage);
+  const { resource } = loader;
+
+  const invalidate = useCallback(async () => {
+    if (resource.isLoading(key)) {
+      await resource.waitLoad();
+    }
+
+    resource.markOutdated(key);
+  }, [resource, key]);
+
+  // An inactive filter does not receive user changes. Reload it when revisited.
+  useEffect(() => () => void invalidate(), [invalidate]);
+  useExecutor({ executor: resource.onUserCreate, handlers: [invalidate] });
+  useExecutor({ executor: resource.onItemDelete, handlers: [invalidate] });
+  useExecutor({
+    executor: resource.onDataOutdated,
+    handlers: [id => (typeof id === 'string' ? invalidate() : undefined)],
+  });
+
   const state = useObservableRef(
     () => ({
       get users() {
