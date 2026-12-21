@@ -56,6 +56,7 @@ import org.junit.platform.suite.api.Suite;
     {
         // ConnectionsTest.class,
         AuthenticationTest.class,
+        LocalPasswordTest.class,
         ExternalUserTeamSynchronizationTest.class,
         WebAuthUtilsTest.class,
         TrustedTeamsUtilsTest.class,
@@ -67,6 +68,7 @@ import org.junit.platform.suite.api.Suite;
         LocalResourceControllerTest.class,
         NoSessionTest.class,
         ConfigurationModeAccessTest.class,
+        ConnectionMetadataLocalizationTest.class,
         FileSystemMutationTest.class,
         FileSystemSecurityTest.class,
         CBEventOriginFilterTest.class,

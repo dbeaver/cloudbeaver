@@ -44,11 +44,11 @@ public class WebNetworkHandlerDescriptor {
     }
 
     public String getLabel() {
-        return descriptor.getLabel();
+        return descriptor.getLocalizedLabel(session.getLocale());
     }
 
     public String getDescription() {
-        return descriptor.getDescription();
+        return descriptor.getLocalizedDescription(session.getLocale());
     }
 
     public boolean isSecured() {

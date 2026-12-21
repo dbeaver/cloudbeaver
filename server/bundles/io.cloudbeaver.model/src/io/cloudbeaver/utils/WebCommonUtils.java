@@ -1,6 +1,6 @@
 /*
  * DBeaver - Universal Database Manager
- * Copyright (C) 2010-2024 DBeaver Corp and others
+ * Copyright (C) 2010-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -39,9 +39,9 @@ public class WebCommonUtils {
     }
 
     @NotNull
-    public static WebPropertyInfo[] getObjectProperties(WebSession session, DBPObject details) {
+    public static WebPropertyInfo[] getObjectProperties(@NotNull WebSession session, @NotNull DBPObject details) {
         PropertyCollector propertyCollector = new PropertyCollector(details, false);
-        propertyCollector.collectProperties();
+        propertyCollector.collectProperties(session.getLocale());
         return Arrays.stream(propertyCollector.getProperties())
             .filter(p -> !(p instanceof ObjectPropertyDescriptor objProp && objProp.isHidden()))
             .map(p -> new WebPropertyInfo(session, p, propertyCollector)).toArray(WebPropertyInfo[]::new);
