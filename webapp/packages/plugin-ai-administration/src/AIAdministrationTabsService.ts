@@ -5,6 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import type { IAdministrationItem } from '@cloudbeaver/core-administration';
 import { injectable } from '@cloudbeaver/core-di';
 import { TabsContainer } from '@cloudbeaver/core-ui';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
@@ -22,12 +23,14 @@ export class AIAdministrationTabsService {
     this.tabsContainer = new TabsContainer('AI Administration');
   }
 
-  register(): void {
+  register(administrationItem: IAdministrationItem): void {
     this.tabsContainer.add({
       key: EAIAdministrationSub.Settings,
       name: 'ui_settings',
       order: 1,
       panel: () => AIAdministrationMainTabPanel,
     });
+
+    administrationItem.sub.push({ name: EAIAdministrationSub.Settings });
   }
 }

@@ -58,16 +58,12 @@ function resolveClass(module, directory, name) {
 
   if (declaration) {
     const members = declaration.body.body;
-    const register = members.find(
-      member =>
-        member.kind === 'method' &&
-        member.key.name === 'register' &&
-        !member.static &&
-        !['private', 'protected'].includes(member.accessibility) &&
-        member.value.params.length === 0,
-    );
+    const methods = members.filter(member => member.kind === 'method' && !member.static && !['private', 'protected'].includes(member.accessibility));
 
-    return { name, members, register, imports: module.imports, isBootstrap: module.diName(declaration.superClass) === 'Bootstrap' };
+    const register = methods.find(member => member.key.name === 'register');
+    const load = methods.find(member => member.key.name === 'load' && member.value.params.length === 0);
+
+    return { name, members, register, load, imports: module.imports, isBootstrap: module.diName(declaration.superClass) === 'Bootstrap' };
   }
 }
 
@@ -111,6 +107,7 @@ export default {
       multiple:
         'A plugin can register at most one Bootstrap. Found {{count}}. Convert the others to services and call their register() methods from the plugin bootstrap.',
       extraClass: '{{service}} must not extend Bootstrap. Call its register() method from {{bootstrap}}.register().',
+      serviceLoad: 'Move the logic from {{service}}.load() into {{bootstrap}}.load(). Registration services should only implement register().',
       missingCall: '{{bootstrap}}.register() must call register() on the injected {{service}} instance.',
     },
   },
@@ -165,8 +162,14 @@ export default {
 
           if (target?.isBootstrap) {
             context.report({ node, messageId: 'extraClass', data });
-          } else if (target?.register && !preload.has(service) && !registered.has(target.name)) {
-            context.report({ node, messageId: 'missingCall', data });
+          } else if (target?.register && !preload.has(service)) {
+            if (target.load) {
+              context.report({ node, messageId: 'serviceLoad', data });
+            }
+
+            if (target.register.value.params.length === 0 && !registered.has(target.name)) {
+              context.report({ node, messageId: 'missingCall', data });
+            }
           }
         }
       },

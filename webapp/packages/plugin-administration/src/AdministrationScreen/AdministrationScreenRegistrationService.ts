@@ -8,7 +8,6 @@
 import { AdministrationScreenService } from '@cloudbeaver/core-administration';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { injectable } from '@cloudbeaver/core-di';
-import { ServerConfigResource } from '@cloudbeaver/core-root';
 import { ScreenService } from '@cloudbeaver/core-routing';
 
 const AdministrationScreen = importLazyComponent(() => import('./AdministrationScreen.js').then(m => m.AdministrationScreen));
@@ -16,12 +15,11 @@ const ConfigurationWizardScreen = importLazyComponent(() =>
   import('./ConfigurationWizard/ConfigurationWizardScreen.js').then(m => m.ConfigurationWizardScreen),
 );
 
-@injectable(() => [ScreenService, AdministrationScreenService, ServerConfigResource])
+@injectable(() => [ScreenService, AdministrationScreenService])
 export class AdministrationScreenRegistrationService {
   constructor(
     private readonly screenService: ScreenService,
     private readonly administrationScreenService: AdministrationScreenService,
-    private readonly serverConfigResource: ServerConfigResource,
   ) {}
 
   register(): void {
@@ -86,16 +84,5 @@ export class AdministrationScreenRegistrationService {
       onDeactivate: this.administrationScreenService.handleDeactivate.bind(this.administrationScreenService),
       canDeActivate: this.administrationScreenService.handleCanDeActivate.bind(this.administrationScreenService),
     });
-  }
-
-  async load(): Promise<void> {
-    await this.serverConfigResource.load();
-
-    if (
-      this.administrationScreenService.isConfigurationMode &&
-      !this.screenService.isActive(this.screenService.routerService.route, AdministrationScreenService.setupName)
-    ) {
-      this.administrationScreenService.navigateToRoot();
-    }
   }
 }

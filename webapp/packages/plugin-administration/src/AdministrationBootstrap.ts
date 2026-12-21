@@ -10,7 +10,7 @@ import { lazy } from 'react';
 import { AdministrationScreenService } from '@cloudbeaver/core-administration';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { EAdminPermission, PermissionsService } from '@cloudbeaver/core-root';
+import { EAdminPermission, PermissionsService, ServerConfigResource } from '@cloudbeaver/core-root';
 import { ScreenService } from '@cloudbeaver/core-routing';
 import { MenuBaseItem, menuExtractItems, MenuService } from '@cloudbeaver/core-view';
 import { TOP_NAV_BAR_SETTINGS_MENU } from '@cloudbeaver/plugin-settings-menu';
@@ -63,6 +63,7 @@ const ServerConfigurationUngroupedFeatures = importLazyComponent(() =>
 @injectable(() => [
   AdministrationScreenRegistrationService,
   ConfigurationWizardPagesBootstrapService,
+  ServerConfigResource,
   PermissionsService,
   ScreenService,
   AdministrationScreenService,
@@ -75,6 +76,7 @@ export class AdministrationBootstrap extends Bootstrap {
   constructor(
     private readonly administrationScreenRegistrationService: AdministrationScreenRegistrationService,
     private readonly configurationWizardPagesBootstrapService: ConfigurationWizardPagesBootstrapService,
+    private readonly serverConfigResource: ServerConfigResource,
     private readonly permissionsService: PermissionsService,
     private readonly screenService: ScreenService,
     private readonly administrationScreenService: AdministrationScreenService,
@@ -156,7 +158,14 @@ export class AdministrationBootstrap extends Bootstrap {
     });
   }
 
-  override load(): Promise<void> {
-    return this.administrationScreenRegistrationService.load();
+  override async load(): Promise<void> {
+    await this.serverConfigResource.load();
+
+    if (
+      this.administrationScreenService.isConfigurationMode &&
+      !this.screenService.isActive(this.screenService.routerService.route, AdministrationScreenService.setupName)
+    ) {
+      this.administrationScreenService.navigateToRoot();
+    }
   }
 }

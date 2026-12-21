@@ -99,7 +99,6 @@ export class AIAdministrationBootstrap extends Bootstrap {
       isHidden: () => !this.serverConfigResource.isFeatureEnabled(FEATURE_AI_ID, true),
     });
 
-    this.aiAdministrationTabsService.register();
-    this.administrationItem.sub.push({ name: EAIAdministrationSub.Settings });
+    this.aiAdministrationTabsService.register(this.administrationItem);
   }
 }

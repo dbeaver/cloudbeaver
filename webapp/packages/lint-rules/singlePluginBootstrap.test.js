@@ -50,7 +50,7 @@ ruleTester.run('single-plugin-bootstrap', rule, {
     {
       filename,
       code: `${imports}
-        class Preloader { register() {} }
+        class Preloader { register() {} load() {} }
         services.addSingleton(Bootstrap, PluginBootstrap).addSingleton(IPreloadService, proxy(Preloader)).addSingleton(Preloader);`,
     },
     {
@@ -63,8 +63,25 @@ ruleTester.run('single-plugin-bootstrap', rule, {
     { filename: '/workspace/packages/core-example/src/module.ts', code: multiple },
     { filename: '/workspace/packages/plugin-set-example/src/module.ts', code: 'import "@cloudbeaver/plugin-example/module";' },
     { filename: path.join(directory, 'example.test.ts'), code: multiple },
+    {
+      filename,
+      code: `class Main extends Bootstrap { override load() {} }
+        class SearchService { async load() {} }
+        services.addSingleton(Bootstrap, Main).addSingleton(SearchService);`,
+    },
   ],
   invalid: [
+    {
+      filename,
+      code: `class ScreenService { register() {} async load() {} }
+        class Main extends Bootstrap {
+          constructor(private readonly screen: ScreenService) { super(); }
+          override register() { this.screen.register(); }
+          override load() { return this.screen.load(); }
+        }
+        services.addSingleton(Bootstrap, Main).addSingleton(ScreenService);`,
+      errors: [{ messageId: 'serviceLoad', data: { service: 'ScreenService', bootstrap: 'Main' } }],
+    },
     { filename, code: `${imports} ${multiple}`, errors: [{ messageId: 'multiple', data: { count: 2 } }] },
     {
       filename: 'C:\\workspace\\packages\\plugin-example\\src\\module.ts',
