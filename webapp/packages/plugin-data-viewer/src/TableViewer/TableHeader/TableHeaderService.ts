@@ -61,6 +61,16 @@ export class TableHeaderService extends Bootstrap {
     );
   }
 
+  private hasActiveFilters({ source }: IDatabaseDataModel, resultIndex: number): boolean {
+    if (isResultSetDataSource(source) && source.options?.whereFilter) {
+      return true;
+    }
+
+    const constraints = source.tryGetAction(resultIndex, IDatabaseDataConstraintAction);
+
+    return !!constraints?.filterConstraints.length || !!constraints?.orderConstraints.length;
+  }
+
   override register(): void {
     this.tableHeaderPlaceholder.add(TableWhereFilter, 1, props => this.isSqlFilterHidden(props.model));
 
@@ -73,7 +83,7 @@ export class TableHeaderService extends Bootstrap {
         const model = context.get(DATA_CONTEXT_DV_DDM)!;
 
         if (action === DATA_VIEWER_CONSTRAINTS_DELETE_ACTION) {
-          return this.isSqlFilterHidden(model);
+          return this.isSqlFilterHidden(model) && !this.hasActiveFilters(model, context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!);
         }
 
         const allowedFeatures = [DatabaseDataFeature.DataEditor, DatabaseDataFeature.QueryResult];
@@ -143,7 +153,7 @@ export class TableHeaderService extends Bootstrap {
         }
       },
       isDisabled: (context, action) => {
-        const model = context.get(DATA_CONTEXT_DV_DDM)! as unknown as IDatabaseDataModel<ResultSetDataSource>;
+        const model = context.get(DATA_CONTEXT_DV_DDM)!;
         const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
 
         if (model.isLoading() || model.isDisabled(resultIndex)) {
@@ -151,15 +161,7 @@ export class TableHeaderService extends Bootstrap {
         }
 
         if (action === DATA_VIEWER_CONSTRAINTS_DELETE_ACTION) {
-          const constraints = model.source.tryGetAction(resultIndex, IDatabaseDataConstraintAction);
-
-          if (model.source.options?.whereFilter) {
-            return false;
-          }
-
-          if (constraints) {
-            return constraints.filterConstraints.length === 0 && constraints.orderConstraints.length === 0;
-          }
+          return !this.hasActiveFilters(model, resultIndex);
         }
 
         if (action === ACTION_UNDO) {
