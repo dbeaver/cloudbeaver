@@ -23,8 +23,6 @@ import { Spinner } from '@dbeaver/ui-kit';
 
 import { useStateDelay } from '../useStateDelay.js';
 
-export { Skeleton, SkeletonGroup, type SkeletonProps, type SkeletonGroupProps } from '@dbeaver/ui-kit';
-
 type LoaderState =
   | ILoadableState
   | {
