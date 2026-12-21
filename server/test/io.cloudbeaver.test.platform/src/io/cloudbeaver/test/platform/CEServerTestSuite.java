@@ -33,7 +33,6 @@ import io.cloudbeaver.service.ai.AIProfileCopyTest;
 import io.cloudbeaver.service.ai.WebAIConfigurationProfileTest;
 import io.cloudbeaver.service.ai.WebAIProfileUtilsTest;
 import io.cloudbeaver.service.ai.WebServiceAIModelListTest;
-import io.cloudbeaver.service.sql.impl.GroupingFunctionValidationTest;
 import io.cloudbeaver.test.platform.admin.AdminAuthProviderConfigurationTest;
 import io.cloudbeaver.test.platform.admin.AdminCreateUserTest;
 import io.cloudbeaver.test.platform.admin.AdminImportUsersTest;

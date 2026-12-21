@@ -14,9 +14,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.cloudbeaver.service.sql.impl;
+package io.cloudbeaver.test.platform.sql;
 
 import io.cloudbeaver.DBWebException;
+import io.cloudbeaver.service.sql.WebSQLGroupingFunctions;
 import org.jkiss.dbeaver.model.DBPEvaluationContext;
 import org.jkiss.dbeaver.model.DBPIdentifierCase;
 import org.jkiss.dbeaver.model.data.DBDAttributeBinding;
@@ -29,22 +30,42 @@ import java.util.List;
 
 public class GroupingFunctionValidationTest {
     @Test
+    public void distinguishesOmittedFunctionsFromEmptyList() throws DBWebException {
+        var dialect = Mockito.mock(SQLDialect.class);
+        var attributes = new DBDAttributeBinding[0];
+        Assertions.assertEquals(List.of("COUNT(*)"), WebSQLGroupingFunctions.resolve(null, attributes, dialect));
+        Assertions.assertEquals(List.of(), WebSQLGroupingFunctions.resolve(List.of(), attributes, dialect));
+    }
+
+    @Test
+    public void onlyCountAcceptsWildcardWithoutDistinct() throws DBWebException {
+        var dialect = Mockito.mock(SQLDialect.class);
+        var attributes = new DBDAttributeBinding[0];
+        var functions = List.of("count(*)");
+        Assertions.assertEquals(functions, WebSQLGroupingFunctions.resolve(functions, attributes, dialect));
+        for (String function : List.of("COUNT(DISTINCT *)", "SUM(*)", "UNKNOWN(*)")) {
+            Assertions.assertThrows(DBWebException.class, () ->
+                WebSQLGroupingFunctions.resolve(List.of("COUNT(*)", function), attributes, dialect));
+        }
+    }
+
+    @Test
     public void matchesUnquotedColumnsUsingDialectCase() throws Exception {
         var attribute = Mockito.mock(DBDAttributeBinding.class);
         var dialect = Mockito.mock(SQLDialect.class);
 
         Mockito.when(attribute.getFullyQualifiedName(DBPEvaluationContext.UI)).thenReturn("SALARY");
         Mockito.when(dialect.storesUnquotedCase()).thenReturn(DBPIdentifierCase.UPPER);
-        Assertions.assertDoesNotThrow(() -> WebServiceSQL.validateGroupingFunctions(
+        Assertions.assertDoesNotThrow(() -> WebSQLGroupingFunctions.resolve(
             List.of("SUM(salary)"), new DBDAttributeBinding[]{attribute}, dialect));
 
         Mockito.when(attribute.getFullyQualifiedName(DBPEvaluationContext.UI)).thenReturn("salary");
         Mockito.when(dialect.storesUnquotedCase()).thenReturn(DBPIdentifierCase.LOWER);
-        Assertions.assertDoesNotThrow(() -> WebServiceSQL.validateGroupingFunctions(
+        Assertions.assertDoesNotThrow(() -> WebSQLGroupingFunctions.resolve(
             List.of("AVG(SALARY)"), new DBDAttributeBinding[]{attribute}, dialect));
 
         Mockito.when(dialect.storesUnquotedCase()).thenReturn(DBPIdentifierCase.UPPER);
-        Assertions.assertThrows(DBWebException.class, () -> WebServiceSQL.validateGroupingFunctions(
+        Assertions.assertThrows(DBWebException.class, () -> WebSQLGroupingFunctions.resolve(
             List.of("SUM(salary)"), new DBDAttributeBinding[]{attribute}, dialect));
     }
 
@@ -54,15 +75,15 @@ public class GroupingFunctionValidationTest {
         var dialect = Mockito.mock(SQLDialect.class);
         Mockito.when(attribute.getFullyQualifiedName(DBPEvaluationContext.UI)).thenReturn("Order Total");
         Mockito.when(dialect.getIdentifierQuoteStrings()).thenReturn(new String[][]{{"`", "`"}});
-        Assertions.assertDoesNotThrow(() -> WebServiceSQL.validateGroupingFunctions(
+        Assertions.assertDoesNotThrow(() -> WebSQLGroupingFunctions.resolve(
             List.of("SUM(`Order Total`)"), new DBDAttributeBinding[]{attribute}, dialect));
 
         Mockito.when(dialect.getIdentifierQuoteStrings()).thenReturn(new String[][]{{"[", "]"}});
-        Assertions.assertDoesNotThrow(() -> WebServiceSQL.validateGroupingFunctions(
+        Assertions.assertDoesNotThrow(() -> WebSQLGroupingFunctions.resolve(
             List.of("AVG([Order Total])"), new DBDAttributeBinding[]{attribute}, dialect));
 
         Mockito.when(attribute.getFullyQualifiedName(DBPEvaluationContext.UI)).thenReturn("A]B");
-        Assertions.assertDoesNotThrow(() -> WebServiceSQL.validateGroupingFunctions(
+        Assertions.assertDoesNotThrow(() -> WebSQLGroupingFunctions.resolve(
             List.of("MAX([A]]B])"), new DBDAttributeBinding[]{attribute}, dialect));
     }
 
@@ -73,7 +94,7 @@ public class GroupingFunctionValidationTest {
         Mockito.when(attribute.getFullyQualifiedName(DBPEvaluationContext.UI)).thenReturn("Order Total");
         Mockito.when(dialect.getIdentifierQuoteStrings()).thenReturn(new String[][]{{"`", "`"}});
         for (String function : List.of("SUM(`Order Total` + 1)", "SUM((SELECT 1))", "COUNT(pg_sleep(1))", "MAX(id) + 1")) {
-            Assertions.assertThrows(DBWebException.class, () -> WebServiceSQL.validateGroupingFunctions(
+            Assertions.assertThrows(DBWebException.class, () -> WebSQLGroupingFunctions.resolve(
                 List.of(function), new DBDAttributeBinding[]{attribute}, dialect));
         }
     }
