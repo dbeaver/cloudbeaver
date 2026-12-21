@@ -9,8 +9,8 @@
 import { observer } from 'mobx-react-lite';
 import type { ComponentPropsWithRef, ReactNode } from 'react';
 
-import { Loader, Skeleton } from '@cloudbeaver/core-blocks';
-import { clsx } from '@dbeaver/ui-kit';
+import { Loader } from '@cloudbeaver/core-blocks';
+import { clsx, Skeleton } from '@dbeaver/ui-kit';
 
 export interface IAdministrationPageHeaderProps extends ComponentPropsWithRef<'header'> {
   actionsSlot?: ReactNode;
