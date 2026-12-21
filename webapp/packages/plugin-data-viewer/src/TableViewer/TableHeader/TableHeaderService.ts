@@ -24,6 +24,7 @@ import { DATA_CONTEXT_DV_DDM } from '../../DatabaseDataModel/DataContext/DATA_CO
 import { DATA_CONTEXT_DV_DDM_RESULT_INDEX } from '../../DatabaseDataModel/DataContext/DATA_CONTEXT_DV_DDM_RESULT_INDEX.js';
 import { DatabaseDataFeature } from '../../DatabaseDataModel/IDatabaseDataSource.js';
 import type { IDatabaseDataModel } from '../../DatabaseDataModel/IDatabaseDataModel.js';
+import { DataViewerService } from '../../DataViewerService.js';
 import { isResultSetDataSource, ResultSetDataSource } from '../../ResultSet/ResultSetDataSource.js';
 import { DATA_VIEWER_DATA_MODEL_TOOLS_MENU } from './DATA_VIEWER_DATA_MODEL_TOOLS_MENU.js';
 import { IDatabaseDataConstraintAction } from '../../DatabaseDataModel/Actions/IDatabaseDataConstraintAction.js';
@@ -38,7 +39,7 @@ export interface ITableHeaderPlaceholderProps {
   simple: boolean;
 }
 
-@injectable(() => [MenuService, ActionService, KeyBindingService])
+@injectable(() => [MenuService, ActionService, KeyBindingService, DataViewerService])
 export class TableHeaderService extends Bootstrap {
   readonly tableHeaderPlaceholder = new PlaceholderContainer<ITableHeaderPlaceholderProps>();
 
@@ -46,8 +47,15 @@ export class TableHeaderService extends Bootstrap {
     private readonly menuService: MenuService,
     private readonly actionService: ActionService,
     private readonly keyBindingService: KeyBindingService,
+    private readonly dataViewerService: DataViewerService,
   ) {
     super();
+  }
+
+  isSqlFilterVisible({ source }: IDatabaseDataModel): boolean {
+    return (
+      isResultSetDataSource(source) && !!source.options?.connectionKey && this.dataViewerService.isSqlFilterEnabled(source.options.connectionKey)
+    );
   }
 
   override register(): void {
@@ -62,8 +70,13 @@ export class TableHeaderService extends Bootstrap {
     this.actionService.addHandler({
       id: 'table-header-menu-base-handler',
       contexts: [DATA_CONTEXT_DV_DDM, DATA_CONTEXT_DV_DDM_RESULT_INDEX],
-      isHidden(context, action) {
+      isHidden: (context, action) => {
         const model = context.get(DATA_CONTEXT_DV_DDM)!;
+
+        if (action === DATA_VIEWER_CONSTRAINTS_DELETE_ACTION) {
+          return !this.isSqlFilterVisible(model);
+        }
+
         const allowedFeatures = [DatabaseDataFeature.DataEditor, DatabaseDataFeature.QueryResult];
         const isFeatureSupported = allowedFeatures.some(feature => model.source.hasFeature(feature));
         const isReadonly = model.isReadonly(context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!);

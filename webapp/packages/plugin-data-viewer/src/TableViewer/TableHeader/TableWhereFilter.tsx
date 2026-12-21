@@ -11,19 +11,13 @@ import { observer } from 'mobx-react-lite';
 import { type PlaceholderComponent } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 
-import { DataViewerService } from '../../DataViewerService.js';
-import { isResultSetDataSource } from '../../ResultSet/ResultSetDataSource.js';
-import type { ITableHeaderPlaceholderProps } from './TableHeaderService.js';
+import { TableHeaderService, type ITableHeaderPlaceholderProps } from './TableHeaderService.js';
 import { TableWhereFilterEditor } from './TableWhereFilterEditor.js';
 
 export const TableWhereFilter: PlaceholderComponent<ITableHeaderPlaceholderProps> = observer(function TableWhereFilter({ model, resultIndex }) {
-  const dataViewerService = useService(DataViewerService);
+  const tableHeaderService = useService(TableHeaderService);
 
-  if (
-    !isResultSetDataSource(model.source) ||
-    !model.source.options?.connectionKey ||
-    !dataViewerService.isSqlFilterEnabled(model.source.options.connectionKey)
-  ) {
+  if (!tableHeaderService.isSqlFilterVisible(model)) {
     return null;
   }
 
