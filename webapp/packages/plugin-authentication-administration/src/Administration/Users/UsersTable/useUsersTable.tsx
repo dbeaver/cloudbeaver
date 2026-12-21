@@ -31,8 +31,10 @@ interface State {
 
 export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): State {
   const notificationService = useService(NotificationService);
+
   const { searchFilter, enabledFilter, roleFilter } = filters;
   const { field, order } = sort;
+
   const key = useMemo(
     () => UsersResourceFilterKey(searchFilter, enabledFilter, roleFilter, { field, ascending: order === 'asc' }),
     [searchFilter, enabledFilter, roleFilter, field, order],
@@ -50,10 +52,11 @@ export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): Sta
     resource.markOutdated(key);
   }, [resource, key]);
 
-  // An inactive filter does not receive user changes. Reload it when revisited.
   useEffect(() => () => void invalidate(), [invalidate]);
+
   useExecutor({ executor: resource.onUserCreate, handlers: [invalidate] });
   useExecutor({ executor: resource.onItemDelete, handlers: [invalidate] });
+
   useExecutor({
     executor: resource.onDataOutdated,
     handlers: [id => (typeof id === 'string' ? invalidate() : undefined)],

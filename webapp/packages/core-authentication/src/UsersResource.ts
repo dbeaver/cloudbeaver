@@ -83,7 +83,6 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
     sessionPermissionsResource.onDataOutdated.addHandler(() => this.markOutdated());
     this.aliases.add(UsersResourceFilterKey, key => {
       if (key.options.order) {
-        // Use the server's order, not the insertion order of the user cache.
         const pageInfo = key.parent && this.offsetPagination.getPageInfo(key.parent);
         return resourceKeyList(pageInfo?.pages.flatMap(page => page.items) ?? []);
       }
