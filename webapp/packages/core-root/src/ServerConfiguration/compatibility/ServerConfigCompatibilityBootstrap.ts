@@ -45,16 +45,26 @@ export class ServerConfigCompatibilityBootstrap extends Bootstrap {
         }
 
         const isCurrent = () => session.active && !application.isDisposed && application.current === session;
+        this.serverConfigResource.bindDisplay({
+          result: () => (isCurrent() ? session.registry.get(state.query) : null),
+          display: () => (isCurrent() ? session.registry.get(state.display) : null),
+          update: value => {
+            if (isCurrent()) {
+              session.registry.set(state.display, value);
+            }
+          },
+        });
+
         this.unsubscribeRevision = session.registry.subscribe(state.revision, () => {
           if (isCurrent()) {
             this.serverConfigResource.acceptInvalidation();
           }
         });
+
         this.unsubscribeQuery = session.registry.subscribe(
           state.query,
           result => {
             if (isCurrent()) {
-              this.serverConfigResource.bindDisplay(() => (isCurrent() ? result : null));
               this.serverConfigResource.acceptStatus(result._tag === 'Success' && !result.waiting);
             }
           },

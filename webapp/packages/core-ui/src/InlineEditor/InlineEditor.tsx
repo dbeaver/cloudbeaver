@@ -8,9 +8,8 @@
 import { observer } from 'mobx-react-lite';
 import React, { type ChangeEvent, forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react';
 
-import { Icon, IconOrImage, Loader, s, useObjectRef, useS, useTranslate } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import { useSessionDialogs, Icon, IconOrImage, Loader, s, useObjectRef, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
 
 import { EditorDialog } from './EditorDialog.js';
 import styles from './InlineEditor.module.css';
@@ -75,11 +74,14 @@ export const InlineEditor = observer<IInlineEditorProps, HTMLInputElement>(
     const style = useS(styles);
     const translate = useTranslate();
 
-    const commonDialogService = useService(CommonDialogService);
+    const commonDialogService = useSessionDialogs();
 
-    const handleChange = useCallback((event: ChangeEvent<HTMLInputElement>) => {
-      props.onChange(event.target.value);
-    }, []);
+    const handleChange = useCallback(
+      (event: ChangeEvent<HTMLInputElement>) => {
+        props.onChange(event.target.value);
+      },
+      [props],
+    );
 
     const handlePopup = useCallback(async () => {
       const { status, result } = await commonDialogService.open(EditorDialog, props.value);
@@ -90,29 +92,35 @@ export const InlineEditor = observer<IInlineEditorProps, HTMLInputElement>(
       } else {
         props.onReject?.();
       }
-    }, []);
+    }, [commonDialogService, props]);
 
-    const handleKeyDown = useCallback((event: React.KeyboardEvent<HTMLInputElement>) => {
-      switch (event.key) {
-        case 'Enter':
-          if (!props.disableSave && props.onSave) {
-            props.onSave();
-          }
+    const handleKeyDown = useCallback(
+      (event: React.KeyboardEvent<HTMLInputElement>) => {
+        switch (event.key) {
+          case 'Enter':
+            if (!props.disableSave && props.onSave) {
+              props.onSave();
+            }
 
-          break;
-        case 'Escape':
-          props.onReject?.();
-          break;
-      }
-    }, []);
+            break;
+          case 'Escape':
+            props.onReject?.();
+            break;
+        }
+      },
+      [props],
+    );
 
     const inputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
       if (autofocus && !disabled) {
-        setTimeout(() => inputRef.current?.focus(), 100);
+        const timer = setTimeout(() => inputRef.current?.focus(), 100);
+        return () => clearTimeout(timer);
       }
-    }, [disabled]);
+
+      return undefined;
+    }, [autofocus, disabled]);
 
     useImperativeHandle(ref, () => inputRef.current!);
 

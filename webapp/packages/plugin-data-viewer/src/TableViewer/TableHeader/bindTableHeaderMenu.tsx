@@ -7,20 +7,22 @@
  */
 import { useBoundShellMenuBinding } from '@cloudbeaver/core-app';
 import type { PlaceholderComponent } from '@cloudbeaver/core-blocks';
-import { type IServiceProvider, useCurrentServiceProvider } from '@cloudbeaver/core-di';
+import { useEffectApplicationSessionOwner } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 
 import { BoundTableHeaderMenu, TableHeaderMenu } from './TableHeaderMenu.js';
 import type { ITableHeaderPlaceholderProps } from './TableHeaderService.js';
 
-export function bindTableHeaderMenu(provider: IServiceProvider): PlaceholderComponent<ITableHeaderPlaceholderProps> {
-  return function ProviderTableHeaderMenu(props) {
-    const currentProvider = useCurrentServiceProvider();
+export function bindTableHeaderMenu(
+  application: NonNullable<ReturnType<typeof useEffectApplicationSessionOwner>>,
+): PlaceholderComponent<ITableHeaderPlaceholderProps> {
+  return function ScopedTableHeaderMenu(props) {
+    const owner = useEffectApplicationSessionOwner();
     const binding = useBoundShellMenuBinding();
 
-    return currentProvider === provider && binding?.provider === provider && binding.loaderExpiry ? (
-      <BoundTableHeaderMenu {...props} binding={binding} />
-    ) : (
-      <TableHeaderMenu {...props} />
-    );
+    if (owner !== application) {
+      return null;
+    }
+
+    return binding?.loaderExpiry ? <BoundTableHeaderMenu {...props} binding={binding} /> : <TableHeaderMenu {...props} />;
   };
 }

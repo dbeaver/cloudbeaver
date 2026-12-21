@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import { createElement, useEffect, useState } from 'react';
+import { createElement, useEffect, useState, useSyncExternalStore } from 'react';
 
 import { ENotificationType, type INotificationProcessExtraProps, type NotificationComponent } from '@cloudbeaver/core-events';
 
@@ -21,11 +21,13 @@ import { SnackbarFooter } from './SnackbarMarkups/SnackbarFooter.js';
 import { SnackbarStatus } from './SnackbarMarkups/SnackbarStatus.js';
 import { SnackbarWrapper } from './SnackbarMarkups/SnackbarWrapper.js';
 
-export interface ProcessSnackbarProps extends INotificationProcessExtraProps {
+export type ProcessSnackbarProps = INotificationProcessExtraProps & {
   closeDelay?: number;
   displayDelay?: number;
   onCancel?: () => void | Promise<void>;
-}
+};
+
+const noSubscription = () => () => {};
 
 export const ProcessSnackbar: NotificationComponent<ProcessSnackbarProps> = observer(function ProcessSnackbar({
   closeDelay = 3000,
@@ -34,7 +36,7 @@ export const ProcessSnackbar: NotificationComponent<ProcessSnackbarProps> = obse
   state,
   onCancel,
 }) {
-  const { error, title, message, status } = state!;
+  const { error, title, message, status } = useSyncExternalStore(state!.subscribe ?? noSubscription, state!.getSnapshot ?? (() => state!));
 
   const translate = useTranslate();
   const details = useErrorDetails(error);

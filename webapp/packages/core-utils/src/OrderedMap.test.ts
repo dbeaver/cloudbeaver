@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -10,6 +10,26 @@ import { describe, expect, it } from 'vitest';
 import { OrderedMap } from './OrderedMap.js';
 
 describe('OrderedMap', () => {
+  it('publishes ordered snapshots atomically and leaves earlier snapshots intact', () => {
+    const map = new OrderedMap<number, string>(value => value.length);
+    map.addValue('one');
+    const original = map.getSnapshot();
+    const snapshots: string[][] = [];
+    const release = map.subscribe(() => snapshots.push(map.values));
+    map.bulkUpdate(['two', 'four', 'five']);
+    map.sort((a, b) => b.length - a.length);
+    map.bulkRewrite(['six', 'seven', 'eight']);
+    release();
+    map.removeAll();
+    expect(snapshots).toEqual([
+      ['one', 'four'],
+      ['four', 'one'],
+      ['six', 'seven'],
+    ]);
+
+    expect([...original.values()]).toEqual(['one']);
+  });
+
   it('should add and get items', () => {
     const map = new OrderedMap<number, string>();
     map.add(1, 'one');

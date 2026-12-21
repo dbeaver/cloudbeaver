@@ -7,37 +7,64 @@
  */
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
-import { SessionExpireService } from '@cloudbeaver/core-root';
-import { ApplicationRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationRegistration.js';
+import { Context } from 'effect';
+import {
+  Bootstrap,
+  ModuleRegistry,
+  value,
+  type ApplicationServices,
+  type RegisterAfterBootstrap,
+  type RegisterBootstrapSlot,
+} from '@cloudbeaver/core-di';
+import { ProductSession } from '@cloudbeaver/core-root/module';
+import { ProductConnections } from '@cloudbeaver/core-connections/module';
+import { acquireNavigationNodes, ProductNavigation } from '@cloudbeaver/core-navigation-tree/module';
+import { acquireNavigationTree } from '@cloudbeaver/plugin-navigation-tree/module';
+import { acquireSqlGenerators } from '@cloudbeaver/plugin-sql-generator/module';
+import { acquireEditorNavigation } from '@cloudbeaver/plugin-sql-editor-navigation-tab/module';
 import { ExtendedDDLQueries } from './ExtendedDDLViewer/ExtendedDDLQueries.js';
 import { DdlViewerBootstrap } from './DdlViewerBootstrap.js';
 import { DDLViewerFooterService } from './DdlViewer/DDLViewerFooterService.js';
-import { LocaleService } from './LocaleService.js';
+import { registerLocale } from './LocaleService.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-ddl-viewer',
 
-  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
-    if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(DdlViewerBootstrap).addSingleton(LocaleService);
-      registerBootstrapSlot(provider => {
-        const bootstrap = provider.getService(DdlViewerBootstrap);
-        const [registration] = provider.getServices(ApplicationRegistration);
+  configure: (
+    serviceCollection,
+    _registerAfterBootstrap?: RegisterAfterBootstrap,
+    registerBootstrapSlot?: RegisterBootstrapSlot,
+    services?: ApplicationServices,
+  ) => {
+    const tree = acquireNavigationTree(services);
+    const nodes = acquireNavigationNodes(services);
+    const generators = acquireSqlGenerators(services);
 
-        if (!registration) {
-          return bootstrap;
-        }
+    if (registerBootstrapSlot && services && tree && nodes && generators) {
+      const { application, expiry } = Context.getUnsafe(services, ProductSession);
+      const { connectionResource } = Context.getUnsafe(services, ProductConnections);
+      const { navTreeResource } = Context.getUnsafe(services, ProductNavigation);
+      const { navigator } = acquireEditorNavigation(services);
+      const footer = new DDLViewerFooterService(nodes.manager, tree.actions, tree.menus, navigator, connectionResource, generators.catalog);
+      const bootstrap = new DdlViewerBootstrap(tree.nodeView, footer);
+      serviceCollection
+        .addTransient(DdlViewerBootstrap, value(bootstrap))
+        .addTransient(DDLViewerFooterService, value(footer))
+        .addTransient(ExtendedDDLQueries, value(new ExtendedDDLQueries(navTreeResource)));
 
-        const expiry = provider.getService(SessionExpireService);
-        const panel = importLazyComponent(() => import('./DdlViewer/bindDDLViewerTabPanel.js').then(m => m.bindDDLViewerTabPanel(provider, expiry)));
+      registerBootstrapSlot(() => {
+        const panel = importLazyComponent(() =>
+          import('./DdlViewer/bindDDLViewerTabPanel.js').then(m => m.bindDDLViewerTabPanel(application, expiry, generators)),
+        );
 
         return { register: () => bootstrap.registerWithPanel(panel), load: () => bootstrap.load() };
       });
 
-      registerBootstrapSlot(provider => provider.getService(LocaleService));
+      registerBootstrapSlot(registerLocale);
+
+      return;
     } else {
-      serviceCollection.addSingleton(Bootstrap, DdlViewerBootstrap).addSingleton(Bootstrap, LocaleService);
+      serviceCollection.addSingleton(Bootstrap, DdlViewerBootstrap).addSingleton(Bootstrap, registerLocale);
     }
 
     serviceCollection.addSingleton(DDLViewerFooterService).addSingleton(ExtendedDDLQueries);

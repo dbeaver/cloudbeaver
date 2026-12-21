@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import { type ComponentProps, type ReactNode, useEffect, useState } from 'react';
+import { type ComponentProps, type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
 
 import { Select, Container, Group, GroupItem, GroupTitle, s, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
@@ -45,7 +45,7 @@ function useLegacyVersionInstruction(): RenderVersionInstruction {
 }
 
 export function createVersionSelector(
-  useVersionUpdate: () => Pick<VersionUpdateService, 'versionInstructionGetter' | 'instructionLink'>,
+  useVersionUpdate: () => Pick<VersionUpdateService, 'versionInstructionGetter' | 'subscribe' | 'getSnapshot'>,
   useInstruction: () => RenderVersionInstruction = useLegacyVersionInstruction,
   usePresentation: UseVersionSelectorPresentation = useLegacyVersionSelectorPresentation,
   Info: typeof VersionInfo = VersionInfo,
@@ -53,6 +53,7 @@ export function createVersionSelector(
 ): React.FC<Props> {
   return observer<Props>(function VersionSelector({ versions, latest }) {
     const versionUpdateService = useVersionUpdate();
+    const instructionLink = useSyncExternalStore(versionUpdateService.subscribe, versionUpdateService.getSnapshot);
     const renderInstruction = useInstruction();
     const { translate, renderSelect } = usePresentation();
     const style = useStyles(styles);
@@ -67,7 +68,6 @@ export function createVersionSelector(
 
     const version = versions.find(v => v.number === selected);
     const Instruction = versionUpdateService.versionInstructionGetter?.();
-    const instructionLink = versionUpdateService.instructionLink;
 
     return (
       <Container gap>

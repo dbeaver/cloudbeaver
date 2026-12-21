@@ -14,9 +14,9 @@ import { CachedResource } from '../CachedResource.js';
 import type { CachedResourceIncludeArgs, CachedResourceValueIncludes } from '../CachedResourceIncludes.js';
 import type { ICachedResourceMetadata } from '../ICachedResourceMetadata.js';
 import type { ResourceKey, ResourceKeySimple } from '../ResourceKey.js';
-import { resourceKeyAlias, ResourceKeyAlias } from '../ResourceKeyAlias.js';
+import { ResourceKeyAlias } from '../ResourceKeyAlias.js';
 import { isResourceKeyList, resourceKeyList, ResourceKeyList } from '../ResourceKeyList.js';
-import { ResourceKeyListAlias, resourceKeyListAlias, resourceKeyListAliasFactory } from '../ResourceKeyListAlias.js';
+import { ResourceKeyListAlias } from '../ResourceKeyListAlias.js';
 import { ResourceKeyUtils } from '../ResourceKeyUtils.js';
 import { CachedTreeMetadata } from './CachedTreeMetadata.js';
 import { CachedTreeUseTracker } from './CachedTreeUseTracker.js';
@@ -27,10 +27,8 @@ import type { ICachedTreeData } from './ICachedTreeData.js';
 import type { ICachedTreeElement } from './ICachedTreeElement.js';
 import type { ICachedTreeMoveData } from './ICachedTreeMoveData.js';
 
-export const CachedTreeRootValueKey = resourceKeyAlias('@cached-tree-resource/root-value');
-export const CachedTreeRootChildrenKey = resourceKeyListAlias('@cached-tree-resource/root-children');
-export const CachedTreeChildrenKey = resourceKeyListAliasFactory('@cached-tree-resource/children', (path: string) => ({ path }));
-export const CachedTreeParentsKey = resourceKeyListAliasFactory('@cached-tree-resource/parents', (path: string) => ({ path }));
+import { CachedTreeRootValueKey, CachedTreeRootChildrenKey, CachedTreeChildrenKey, CachedTreeParentsKey } from '../ResourceKeys.js';
+export { CachedTreeRootChildrenKey, CachedTreeChildrenKey } from '../ResourceKeys.js';
 
 /**
  * CachedTreeResource is a resource that stores data that has tree structure.

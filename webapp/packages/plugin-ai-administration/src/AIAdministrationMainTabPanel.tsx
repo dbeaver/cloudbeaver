@@ -5,19 +5,20 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
+import { useSyncExternalStore } from 'react';
 
 import { useService } from '@cloudbeaver/core-di';
 
 import { AIAdministrationPage } from './AIAdministrationPage.js';
 import { AISettingsService } from './AISettingsService.js';
 
-export const AIAdministrationMainTabPanel = observer(function AIAdministrationMainTabPanel() {
+export function AIAdministrationMainTabPanel(): React.JSX.Element | null {
   const aiSettingsService = useService(AISettingsService);
+  const formState = useSyncExternalStore(aiSettingsService.subscribe, aiSettingsService.getSnapshot);
 
-  if (!aiSettingsService.formState) {
+  if (!formState) {
     return null;
   }
 
-  return <AIAdministrationPage formState={aiSettingsService.formState} />;
-});
+  return <AIAdministrationPage formState={formState} />;
+}

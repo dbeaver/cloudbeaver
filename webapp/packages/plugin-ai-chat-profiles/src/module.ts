@@ -6,17 +6,60 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import { Context, Effect, Layer } from 'effect';
+import {
+  Bootstrap,
+  ModuleRegistry,
+  value,
+  type ApplicationServices,
+  type RegisterAfterBootstrap,
+  type RegisterBootstrapSlot,
+} from '@cloudbeaver/core-di';
+import { acquireAIChat } from '@cloudbeaver/plugin-ai-chat/module';
+import { acquireAIProfiles } from '@cloudbeaver/plugin-ai-profiles/module';
 import { AIChatConversationsResource, AIChatConversationsService } from '@cloudbeaver/plugin-ai-chat';
 import { AIDefaultProfileService, AIProfilesResource } from '@cloudbeaver/plugin-ai-profiles';
 
 import { AIChatConversationProfileService } from './AIChatConversationProfileService.js';
 import { PluginBootstrap } from './PluginBootstrap.js';
-import { LocaleService } from './LocaleService.js';
+import { registerLocale } from './LocaleService.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-ai-chat-profiles',
-  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
+  configure: (
+    serviceCollection,
+    _registerAfterBootstrap?: RegisterAfterBootstrap,
+    registerBootstrapSlot?: RegisterBootstrapSlot,
+    services?: ApplicationServices,
+  ) => {
+    const ai = acquireAIProfiles(services);
+
+    if (services && registerBootstrapSlot && ai) {
+      const { conversations, history, message } = acquireAIChat(services);
+      const service = new AIChatConversationProfileService(conversations, history, ai.defaults, ai.profiles);
+      const bootstrap = new PluginBootstrap(conversations, service, message, ai.credentials, ai.profiles);
+      ai.registration.acquire(
+        Layer.effectDiscard(
+          Effect.gen(function* retainConversationProfiles() {
+            yield* Effect.addFinalizer(() => Effect.sync(() => service[Symbol.dispose]()));
+            yield* Effect.addFinalizer(() => Effect.sync(() => bootstrap[Symbol.dispose]()));
+          }),
+        ),
+        Context.empty(),
+      );
+
+      serviceCollection.addTransient(AIChatConversationProfileService, value(service)).addTransient(PluginBootstrap, value(bootstrap));
+      registerBootstrapSlot(registerLocale);
+      registerBootstrapSlot(() => {
+        ai.defaults.register();
+        service.register();
+
+        return bootstrap;
+      });
+
+      return;
+    }
+
     serviceCollection.addSingleton(AIChatConversationProfileService, provider => {
       const service = new AIChatConversationProfileService(
         provider.getService(AIChatConversationsService),
@@ -35,12 +78,6 @@ export default ModuleRegistry.add({
       return service;
     });
 
-    if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(LocaleService).addSingleton(PluginBootstrap);
-      registerBootstrapSlot(provider => provider.getService(LocaleService));
-      registerBootstrapSlot(provider => provider.getService(PluginBootstrap));
-    } else {
-      serviceCollection.addSingleton(Bootstrap, LocaleService).addSingleton(Bootstrap, PluginBootstrap);
-    }
+    serviceCollection.addSingleton(Bootstrap, registerLocale).addSingleton(Bootstrap, PluginBootstrap);
   },
 });

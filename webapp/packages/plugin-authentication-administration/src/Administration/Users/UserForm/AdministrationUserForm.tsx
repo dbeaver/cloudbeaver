@@ -7,9 +7,19 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { Button, Container, Form, s, StatusMessage, useAutoLoad, useForm, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import {
+  useSessionNotifications,
+  Button,
+  Container,
+  Form,
+  s,
+  StatusMessage,
+  useAutoLoad,
+  useForm,
+  useS,
+  useTranslate,
+} from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
 import { FormMode, type IFormState, TabList, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
 import { getFirstException } from '@cloudbeaver/core-utils';
 
@@ -27,7 +37,7 @@ export const AdministrationUserForm = observer<Props>(function AdministrationUse
   const userFormInfoPart = getUserFormInfoPart(state);
   const styles = useS(style);
   const translate = useTranslate();
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
   const administrationUserFormService = useService(AdministrationUserFormService);
 
   const editing = state.mode === FormMode.Edit;

@@ -6,6 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { createElement } from 'react';
+import { NavigatorDefaultsBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/NavigatorDefaultsBootstrap.js';
 import { ConnectionNavigatorSettings, DATA_CONTEXT_CONNECTION, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
@@ -39,6 +41,7 @@ const ConnectionViewForm = importLazyComponent(() => import('./ConnectionViewFor
   ProjectInfoResource,
   ConnectionViewService,
   ConnectionNavigatorSettings,
+  NavigatorDefaultsBootstrap,
 ])
 export class ConnectionViewPluginBootstrap extends Bootstrap {
   constructor(
@@ -50,6 +53,7 @@ export class ConnectionViewPluginBootstrap extends Bootstrap {
     private readonly projectInfoResource: ProjectInfoResource,
     private readonly connectionViewService: ConnectionViewService,
     private readonly connectionNavigatorSettings: ConnectionNavigatorSettings,
+    private readonly navigatorDefaults: NavigatorDefaultsBootstrap,
   ) {
     super();
   }
@@ -155,7 +159,13 @@ export class ConnectionViewPluginBootstrap extends Bootstrap {
     });
 
     this.connectionFormService.connectionContainer.add(
-      ConnectionViewForm,
+      props =>
+        createElement(ConnectionViewForm, {
+          ...props,
+          view: this.connectionViewService,
+          settings: this.connectionNavigatorSettings,
+          defaults: this.navigatorDefaults,
+        }),
       undefined,
       props => !this.projectInfoResource.isProjectShared(props.formState.state.projectId),
     );

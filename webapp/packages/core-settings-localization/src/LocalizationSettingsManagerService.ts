@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -12,6 +12,7 @@ import type { ILocalizationSettingsSchema } from './SettingsLocalizationService.
 
 @injectable(() => [LocalizationService, SettingsManagerService])
 export class LocalizationSettingsManagerService extends Bootstrap {
+  private unregister?: () => void;
   constructor(
     private readonly localizationService: LocalizationService,
     private readonly settingsManagerService: SettingsManagerService,
@@ -20,11 +21,16 @@ export class LocalizationSettingsManagerService extends Bootstrap {
   }
 
   override register(): void {
-    this.registerSettings();
+    this.unregister ??= this.registerSettings();
+  }
+
+  protected override dispose(): void {
+    this.unregister?.();
+    this.unregister = undefined;
   }
 
   private registerSettings() {
-    this.settingsManagerService.registerSettings<ILocalizationSettingsSchema>(() => [
+    return this.settingsManagerService.registerSettings<ILocalizationSettingsSchema>(() => [
       {
         group: INTERFACE_SETTINGS_GROUP,
         key: 'core.localization.language',

@@ -9,6 +9,7 @@
 import { observer } from 'mobx-react-lite';
 
 import {
+  useSessionNotifications,
   Button,
   ColoredContainer,
   Container,
@@ -22,7 +23,6 @@ import {
   useTranslate,
 } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
 import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
 import { OptionsPanelService, TabList, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
 import { getFirstException } from '@cloudbeaver/core-utils';
@@ -35,7 +35,7 @@ const CREDENTIALS_TAB_ID = 'credentials';
 export const AIProfileCredentialsPanel = observer(function AIProfileCredentialsPanel() {
   const translate = useTranslate();
   const aiProfileCredentialsPanelService = useService(AIProfileCredentialsPanelService);
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
   const aiProfilesResource = useService(AIProfilesResource);
   const formState = aiProfileCredentialsPanelService.formState;
   const authorization = useAIProfileAuthorization(formState);

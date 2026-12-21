@@ -9,10 +9,9 @@
 import { observer } from 'mobx-react-lite';
 import { useState } from 'react';
 
-import { Button, ConfirmationDialog, Container, useTranslate } from '@cloudbeaver/core-blocks';
+import { useSessionNotifications, useSessionDialogs, Button, ConfirmationDialog, Container, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
 
 import { AIProfilesResource, type AIProfile } from '../AIProfilesResource.js';
 
@@ -23,8 +22,8 @@ interface Props {
 
 export const ConnectedSubscription = observer<Props>(function ConnectedSubscription({ profile, disabled }) {
   const translate = useTranslate();
-  const commonDialogService = useService(CommonDialogService);
-  const notificationService = useService(NotificationService);
+  const commonDialogService = useSessionDialogs();
+  const notificationService = useSessionNotifications();
   const aiProfilesResource = useService(AIProfilesResource);
   const [processing, setProcessing] = useState(false);
 

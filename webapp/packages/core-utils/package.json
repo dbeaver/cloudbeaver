@@ -24,6 +24,7 @@
   "dependencies": {
     "@dbeaver/js-helpers": "workspace:*",
     "@timohausmann/quadtree-ts": "^2",
+    "effect": "4.1.4",
     "fast-deep-equal": "^3",
     "md5": "^2",
     "mobx": "^6",

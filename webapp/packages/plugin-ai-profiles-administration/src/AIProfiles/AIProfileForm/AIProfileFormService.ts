@@ -6,10 +6,14 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { action, makeObservable, observable } from 'mobx';
+import { Equal } from 'effect';
+import { AtomRef } from 'effect/reactivity';
 
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
+import { injectable } from '@cloudbeaver/core-di';
+import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
+import { AIProfileCredentialsService, AIProfilesResource } from '@cloudbeaver/plugin-ai-profiles';
+import { AIEngineDescriptorAccess } from '../AIEngineDescriptorAccess.js';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { ExecutorInterrupter, type IExecutorHandler } from '@cloudbeaver/core-executor';
@@ -23,85 +27,144 @@ const AIProfileForm = importLazyComponent(() => import('./AIProfileForm.js').the
 
 const formGetter = () => AIProfileForm;
 
-@injectable(() => [LocalizationService, NotificationService, OptionsPanelService, IServiceProvider, CommonDialogService])
+@injectable(() => [
+  LocalizationService,
+  NotificationService,
+  OptionsPanelService,
+  CommonDialogService,
+  AIProfilesResource,
+  AIProfileCredentialsService,
+  AIEngineDescriptorAccess,
+  EffectCompatibilityBootstrap,
+])
 export class AIProfileFormService extends FormBaseService<IAIProfileFormState> {
-  formState: FormState<IAIProfileFormState> | null;
+  private readonly draft = AtomRef.make<FormState<IAIProfileFormState> | null>(null);
+  private detach?: () => void;
+  private retired = false;
+  private closing: Promise<void> = Promise.resolve();
+  private readonly confirmations = new Set<() => void>();
+  readonly subscribe = (listener: () => void): (() => void) => this.draft.subscribe(listener);
+  readonly getSnapshot = (): FormState<IAIProfileFormState> | null => this.draft.value;
+
+  get formState(): FormState<IAIProfileFormState> | null {
+    return this.draft.value;
+  }
 
   constructor(
     localizationService: LocalizationService,
     notificationService: NotificationService,
     private readonly optionsPanelService: OptionsPanelService,
-    private readonly serviceProvider: IServiceProvider,
     private readonly commonDialogService: CommonDialogService,
+    readonly aiProfilesResource: AIProfilesResource,
+    readonly aiProfileCredentialsService: AIProfileCredentialsService,
+    readonly aiEngineDescriptorAccess: AIEngineDescriptorAccess,
+    private readonly effects: EffectCompatibilityBootstrap,
   ) {
     super(localizationService, notificationService, 'AIProfileForm');
 
-    this.formState = null;
     this.optionsPanelService.closeTask.addHandler(this.closeHandler);
-
-    makeObservable(this, {
-      formState: observable.shallow,
-      open: action.bound,
-      close: action.bound,
-    });
   }
 
   async open(profileId: string | null, profileName?: string): Promise<boolean> {
-    if (this.optionsPanelService.isOpen(formGetter)) {
+    const session = this.effects.applicationIfInitialized?.current;
+
+    if (this.retired || !session?.active || this.optionsPanelService.isOpen(formGetter)) {
       return false;
     }
 
-    const opened = await this.optionsPanelService.open(formGetter);
+    const detach = session.subscribeRetirement(() => {
+      this.optionsPanelService.invalidate(formGetter);
+      void this.clearFormState().catch(error => console.error(error));
+    });
 
-    if (opened) {
-      this.formState?.dispose();
-      this.formState = new FormState<IAIProfileFormState>(this.serviceProvider, this, {
-        profileId: profileId ?? uuid(),
-        name: profileName ?? '',
-      }).setMode(profileId ? FormMode.Edit : FormMode.Create);
+    try {
+      return await this.optionsPanelService.open(formGetter, () => {
+        if (this.retired || !session.active || this.formState) {
+          return;
+        }
+
+        const form = new FormState<IAIProfileFormState>(this, {
+          profileId: profileId ?? uuid(),
+          name: profileName ?? '',
+        }).setMode(profileId ? FormMode.Edit : FormMode.Create);
+
+        this.detach = detach;
+        this.draft.set(Equal.byReferenceUnsafe(form));
+      });
+    } finally {
+      if (this.detach !== detach) {
+        detach();
+      }
     }
-
-    return opened;
   }
 
   async close(): Promise<void> {
-    await this.optionsPanelService.close();
+    if (this.optionsPanelService.isOpen(formGetter)) {
+      await this.optionsPanelService.close();
+    }
+  }
+
+  [Symbol.asyncDispose](): Promise<void> {
+    this.retired = true;
+    this.optionsPanelService.closeTask.removeHandler(this.closeHandler);
+    this.optionsPanelService.invalidate(formGetter);
+
+    return this.clearFormState();
   }
 
   private readonly closeHandler: IExecutorHandler<OptionsPanelCloseEventData> = async (data, contexts) => {
-    if (data === 'before') {
-      const confirmed = await this.showUnsavedChangesDialog();
+    const form = this.formState;
 
-      if (!confirmed) {
-        ExecutorInterrupter.interrupt(contexts);
-        return;
-      }
-
-      this.clearFormState();
-    }
-  };
-
-  private async showUnsavedChangesDialog(): Promise<boolean> {
-    if (!this.formState || !this.optionsPanelService.isOpen(formGetter)) {
-      return true;
+    if (!form || !this.optionsPanelService.isOpen(formGetter)) {
+      return;
     }
 
-    if (!this.formState.isChanged) {
-      return true;
+    if (data === 'after') {
+      await this.clearFormState();
+      return;
     }
 
-    const { status } = await this.commonDialogService.open(ConfirmationDialog, {
+    if (!form.isChanged) {
+      return;
+    }
+
+    const dialog = this.commonDialogService.open(ConfirmationDialog, {
       title: 'ui_discard_changes',
       message: 'ui_discard_changes_message',
       confirmActionText: 'ui_discard',
       cancelActionText: 'ui_keep_editing',
     });
 
-    return status !== DialogueStateResult.Rejected;
-  }
+    const dismiss = () => this.commonDialogService.rejectDialog(dialog);
+    this.confirmations.add(dismiss);
 
-  private clearFormState(): void {
-    this.formState?.dispose();
-    this.formState = null;
+    if (form !== this.formState) {
+      dismiss();
+    }
+
+    const { status } = await dialog.finally(() => this.confirmations.delete(dismiss));
+
+    if (status === DialogueStateResult.Rejected || this.formState !== form) {
+      ExecutorInterrupter.interrupt(contexts);
+    }
+  };
+
+  private clearFormState(): Promise<void> {
+    this.detach?.();
+    this.detach = undefined;
+
+    for (const dismiss of this.confirmations) {
+      dismiss();
+    }
+
+    this.confirmations.clear();
+    const form = this.formState;
+
+    if (form) {
+      this.draft.set(null);
+      this.closing = form.dispose();
+    }
+
+    return this.closing;
   }
 }

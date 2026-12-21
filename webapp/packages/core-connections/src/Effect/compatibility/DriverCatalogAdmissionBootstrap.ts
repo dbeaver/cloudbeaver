@@ -5,7 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { activeUserMetadataRevision } from '@cloudbeaver/core-authentication/Effect/state/activeUserState.js';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { serverSessionState, WorkspaceConfigEventHandler } from '@cloudbeaver/core-root';
@@ -21,14 +20,13 @@ import { driverCatalogPresentation } from './driverCatalogPresentation.js';
 import { DriverCatalogBootstrap } from './DriverCatalogBootstrap.js';
 import { DriverCatalogCompatibilityError } from './errors/DriverCatalogCompatibilityError.js';
 
-@injectable(() => [EffectCompatibilityBootstrap, DriverCatalogBootstrap, UserInfoResource, WorkspaceConfigEventHandler])
+@injectable(() => [EffectCompatibilityBootstrap, DriverCatalogBootstrap, WorkspaceConfigEventHandler])
 export class DriverCatalogAdmissionBootstrap extends Bootstrap {
   private unsubscribe?: () => void;
 
   constructor(
     private readonly runtime: EffectCompatibilityBootstrap,
     private readonly catalog: DriverCatalogBootstrap,
-    private readonly userInfoResource: UserInfoResource,
     private readonly events: WorkspaceConfigEventHandler,
   ) {
     super();
@@ -60,7 +58,7 @@ export class DriverCatalogAdmissionBootstrap extends Bootstrap {
 
         const catalog = this.catalog;
         const events = this.events;
-        const inputs = driverCatalogAdmission(target, this.userInfoResource, isCurrent);
+        const inputs = driverCatalogAdmission(target, isCurrent);
         const retain = (acquire: () => () => void) => Effect.acquireRelease(Effect.sync(acquire), release => Effect.sync(release));
 
         const invalidate = () => {

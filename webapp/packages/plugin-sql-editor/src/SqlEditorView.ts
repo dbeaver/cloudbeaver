@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { injectable } from '@cloudbeaver/core-di';
-import { ACTION_REDO, ACTION_SAVE, ACTION_UNDO, type IActiveView, View } from '@cloudbeaver/core-view';
+import { ACTION_REDO, ACTION_SAVE, ACTION_UNDO, type IActiveView, type IViewActionMembership, View } from '@cloudbeaver/core-view';
 import { type ITab, NavigationTabsService } from '@cloudbeaver/plugin-navigation-tabs';
 
 import { ACTION_SQL_EDITOR_EXECUTE } from './actions/ACTION_SQL_EDITOR_EXECUTE.js';
@@ -17,8 +17,11 @@ import { ACTION_SQL_EDITOR_SHOW_OUTPUT } from './actions/ACTION_SQL_EDITOR_SHOW_
 
 @injectable(() => [NavigationTabsService])
 export class SqlEditorView extends View<ITab> {
-  constructor(private readonly navigationTabsService: NavigationTabsService) {
-    super();
+  constructor(
+    private readonly navigationTabsService: NavigationTabsService,
+    actionMembership?: IViewActionMembership,
+  ) {
+    super(null, actionMembership);
     this.registerAction(
       ACTION_SQL_EDITOR_EXECUTE_NEW,
       ACTION_SQL_EDITOR_EXECUTE_SCRIPT,

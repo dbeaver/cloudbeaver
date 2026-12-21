@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { ActionService, KeyBindingService, MenuCheckboxItem, MenuService } from '@cloudbeaver/core-view';
+import { ActionService, type IKeyBindingHandlerOptions, KeyBindingService, MenuCheckboxItem, MenuService } from '@cloudbeaver/core-view';
 
 import { ACTION_SQL_EDITOR_SHOW_OUTPUT } from '../../actions/ACTION_SQL_EDITOR_SHOW_OUTPUT.js';
 import { KEY_BINDING_SQL_EDITOR_SHOW_OUTPUT } from '../../actions/bindings/KEY_BINDING_SQL_EDITOR_SHOW_OUTPUT.js';
@@ -35,7 +35,9 @@ export class OutputMenuBootstrap extends Bootstrap {
     super();
   }
 
-  override register(): void {
+  override register(
+    addBinding: (binding: IKeyBindingHandlerOptions) => void = binding => this.keyBindingService.addKeyBindingHandler(binding),
+  ): void {
     this.menuService.addCreator({
       menus: [OUTPUT_LOGS_MENU],
       observation: this.sqlDataSourceService.dataSourceObservation,
@@ -123,10 +125,10 @@ export class OutputMenuBootstrap extends Bootstrap {
       },
     });
 
-    this.registerOutputLogsAction();
+    this.registerOutputLogsAction(addBinding);
   }
 
-  private registerOutputLogsAction() {
+  private registerOutputLogsAction(addBinding: (binding: IKeyBindingHandlerOptions) => void) {
     this.actionService.addHandler({
       id: 'output-logs-handler',
       actions: [ACTION_SQL_EDITOR_SHOW_OUTPUT, ACTION_SQL_EDITOR_CLEAR_OUTPUT_LOGS],
@@ -160,7 +162,7 @@ export class OutputMenuBootstrap extends Bootstrap {
       getItems: (context, items) => [...items, ACTION_SQL_EDITOR_SHOW_OUTPUT],
     });
 
-    this.keyBindingService.addKeyBindingHandler({
+    addBinding({
       id: 'sql-editor-show-output',
       binding: KEY_BINDING_SQL_EDITOR_SHOW_OUTPUT,
       actions: [ACTION_SQL_EDITOR_SHOW_OUTPUT],

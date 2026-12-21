@@ -9,10 +9,10 @@
 import { observer } from 'mobx-react-lite';
 
 import { Menu, MenuProvider, MenuItem, MenuButton, MenuGroup, MenuGroupLabel } from '@dbeaver/ui-kit';
-import { ActionIconButton, ConfirmationDialogDelete, useTranslate } from '@cloudbeaver/core-blocks';
+import { useSessionDialogs, ActionIconButton, ConfirmationDialogDelete, useTranslate } from '@cloudbeaver/core-blocks';
 import type { TLocalizationToken } from '@cloudbeaver/core-localization';
 import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import type { IConnectionInfoParams } from '@cloudbeaver/core-connections';
 
 import { AIChatConversationsService } from './AIChatConversation/AIChatConversationsService.js';
@@ -35,7 +35,7 @@ enum EConversationGroup {
 export const AIChatConversationsHistory = observer<Props>(function AIChatConversationsHistory({ currentConnectionKey, disabled }) {
   const translate = useTranslate();
   const aiChatConversationsService = useService(AIChatConversationsService);
-  const commonDialogService = useService(CommonDialogService);
+  const commonDialogService = useSessionDialogs();
 
   const conversations = useConversationHistory(currentConnectionKey).sort(compareConversations);
 

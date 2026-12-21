@@ -8,9 +8,8 @@
 import { observer } from 'mobx-react-lite';
 import { useState } from 'react';
 
-import { Button, useExecutor, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { useSessionNotifications, Button, useExecutor, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
 import { DATA_CONTEXT_NAV_NODE, getNodesFromContext, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
 import { type TabContainerPanelComponent, useDNDBoxSnapshot } from '@cloudbeaver/core-ui';
 import { closeCompletion, EditorView, type IEditorRef, Prec, ReactCodemirrorPanel, useCodemirrorExtensions } from '@cloudbeaver/plugin-codemirror6';
@@ -30,7 +29,7 @@ import { SqlEditorInfoBar } from './SqlEditorInfoBar.js';
 import { useSQLCodeEditorPanel } from './useSQLCodeEditorPanel.js';
 
 export const SQLCodeEditorPanel: TabContainerPanelComponent<ISqlEditorModeProps> = observer(function SQLCodeEditorPanel({ data }) {
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
   const navNodeManagerService = useService(NavNodeManagerService);
   const translate = useTranslate();
 

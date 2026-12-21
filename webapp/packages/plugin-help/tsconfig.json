@@ -20,6 +20,9 @@
       "path": "../core-app"
     },
     {
+      "path": "../core-authentication"
+    },
+    {
       "path": "../core-blocks"
     },
     {

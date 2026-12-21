@@ -7,21 +7,12 @@
  */
 import type { ReactElement } from 'react';
 
-import type { IUserDataBinding } from '@cloudbeaver/core-blocks';
+import { useStyleTheme } from '@cloudbeaver/core-blocks';
+import { useBoundShellTheme, type ShellThemeReader } from './ShellThemeContext.js';
 
-import { LegacyShellTheme, type IShellThemeProps } from './LegacyShellTheme.js';
-import { type ShellThemeReader, useMatchingShellThemeBinding } from './ShellThemeContext.js';
+export function ShellTheme({ render }: { render: (theme: ShellThemeReader) => ReactElement }): ReactElement {
+  const shell = useBoundShellTheme();
+  const theme = useStyleTheme();
 
-interface IShellBindingProps extends IShellThemeProps {
-  renderWithSplitPreferences: (theme: ShellThemeReader, preferences: IUserDataBinding) => ReactElement;
-}
-
-export function ShellTheme({ render, renderWithSplitPreferences }: IShellBindingProps): ReactElement {
-  const binding = useMatchingShellThemeBinding();
-
-  if (binding) {
-    return binding.splitPreferences ? renderWithSplitPreferences(binding.theme, binding.splitPreferences) : render(binding.theme);
-  }
-
-  return <LegacyShellTheme render={render} />;
+  return render(shell ?? theme);
 }

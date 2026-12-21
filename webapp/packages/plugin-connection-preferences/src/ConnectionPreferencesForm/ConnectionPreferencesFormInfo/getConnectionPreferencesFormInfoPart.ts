@@ -6,8 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { ConnectionInfoResource } from '@cloudbeaver/core-connections';
-import { createDataContext, DATA_CONTEXT_DI_PROVIDER } from '@cloudbeaver/core-data-context';
+import { ConnectionPreferencesFormState } from '../ConnectionPreferencesFormState.js';
+import { createDataContext } from '@cloudbeaver/core-data-context';
 import type { IFormState } from '@cloudbeaver/core-ui';
 
 import { ConnectionPreferencesFormInfoPart } from './ConnectionPreferencesFormInfoPart.js';
@@ -16,8 +16,12 @@ import type { IConnectionPreferencesFormState } from '../IConnectionPreferencesF
 const DATA_CONTEXT_CONNECTION_PREFERENCES_FORM_INFO_PART = createDataContext<ConnectionPreferencesFormInfoPart>('Connection Preferences Info Part');
 
 export function getConnectionPreferencesFormInfoPart(formState: IFormState<IConnectionPreferencesFormState>): ConnectionPreferencesFormInfoPart {
-  return formState.getPart(DATA_CONTEXT_CONNECTION_PREFERENCES_FORM_INFO_PART, context => {
-    const di = context.get(DATA_CONTEXT_DI_PROVIDER)!;
-    return new ConnectionPreferencesFormInfoPart(formState, di.getService(ConnectionInfoResource));
-  });
+  if (!(formState instanceof ConnectionPreferencesFormState)) {
+    throw new Error('Connection preferences require a connection preferences draft');
+  }
+
+  return formState.getPart(
+    DATA_CONTEXT_CONNECTION_PREFERENCES_FORM_INFO_PART,
+    () => new ConnectionPreferencesFormInfoPart(formState, formState.lifetime),
+  );
 }

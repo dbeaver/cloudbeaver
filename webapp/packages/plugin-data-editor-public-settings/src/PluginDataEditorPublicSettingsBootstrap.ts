@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -13,12 +13,14 @@ import type { DataImportSettingsSchema } from '@cloudbeaver/plugin-data-import';
 
 @injectable(() => [SettingsManagerService])
 export class PluginDataEditorPublicSettingsBootstrap extends Bootstrap {
+  private releaseViewer?: () => void;
+  private releaseImport?: () => void;
   constructor(private readonly settingsManagerService: SettingsManagerService) {
     super();
   }
 
   override register(): void {
-    this.settingsManagerService.registerSettings<DataViewerSettingsSchema>(() => [
+    this.releaseViewer ??= this.settingsManagerService.registerSettings<DataViewerSettingsSchema>(() => [
       {
         key: 'plugin.data-viewer.disableEdit',
         access: {
@@ -51,7 +53,7 @@ export class PluginDataEditorPublicSettingsBootstrap extends Bootstrap {
       },
     ]);
 
-    this.settingsManagerService.registerSettings<DataImportSettingsSchema>(() => [
+    this.releaseImport ??= this.settingsManagerService.registerSettings<DataImportSettingsSchema>(() => [
       {
         group: DATA_EDITOR_SETTINGS_GROUP,
         key: 'plugin.data-import.disabled',
@@ -63,5 +65,10 @@ export class PluginDataEditorPublicSettingsBootstrap extends Bootstrap {
         },
       },
     ]);
+  }
+
+  protected override dispose(): void {
+    this.releaseImport?.();
+    this.releaseViewer?.();
   }
 }

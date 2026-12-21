@@ -6,18 +6,25 @@
  * you may not use this file except in compliance with the License.
  */
 import { action, autorun, computed, createAtom, observable, runInAction } from 'mobx';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { getComputed, type IFolderExplorerContext, useExecutor, useObjectRef, useObservableRef, useUserData } from '@cloudbeaver/core-blocks';
+import {
+  useSessionNotifications,
+  getComputed,
+  type IFolderExplorerContext,
+  useExecutor,
+  useObjectRef,
+  useObservableRef,
+  useUserData,
+} from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
 import { ExecutorInterrupter, type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 import { EObjectFeature, type NavNode, NavTreeResource, type ScopedNavigationBranch } from '@cloudbeaver/core-navigation-tree';
 
-import { ProjectsService } from '@cloudbeaver/core-projects';
+import { useActiveProjects } from '@cloudbeaver/core-projects';
 import { ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import type { IDNDData } from '@cloudbeaver/core-ui';
-import { type ILoadableState, MetadataMap, debounce } from '@cloudbeaver/core-utils';
+import { type ILoadableState, MetadataMap, isArraysEqual } from '@cloudbeaver/core-utils';
 
 import type { useNavigationNodes } from '../../NodesManager/useNavigationNodes.js';
 import { useNavigationSnapshotReader } from '../../NodesManager/useNavigationSnapshotReader.js';
@@ -151,9 +158,20 @@ export interface IElementsTree extends ILoadableState {
   loadPath: (path: string[], lastNode?: string, isCurrent?: () => boolean) => Promise<string | undefined>;
 }
 
+function useTreeContributions<T>(items: T[] = []): T[] {
+  const [previous, setPrevious] = useState(items);
+
+  if (!isArraysEqual(previous, items, Object.is, true)) {
+    setPrevious(items);
+    return items;
+  }
+
+  return previous;
+}
+
 export function useElementsTree(options: IOptions): IElementsTree {
-  const projectsService = useService(ProjectsService);
-  const notificationService = useService(NotificationService);
+  const activeProjects = useActiveProjects();
+  const notificationService = useSessionNotifications();
   const navTreeResource = useService(NavTreeResource);
   const actionReader = useObjectRef({ navigation: useNavigationSnapshotReader() });
   const { nodes } = options;
@@ -169,10 +187,10 @@ export function useElementsTree(options: IOptions): IElementsTree {
   );
 
   options = useObjectRef(options);
-  options.nodeInfoTransformers = useMemo(() => options.nodeInfoTransformers || [], [...(options.nodeInfoTransformers || [])]);
-  options.renderers = useMemo(() => options.renderers || [], [...(options.renderers || [])]);
-  options.filters = useMemo(() => options.filters || [], [...(options.filters || [])]);
-  options.expandStateGetters = useMemo(() => options.expandStateGetters || [], [...(options.expandStateGetters || [])]);
+  options.nodeInfoTransformers = useTreeContributions(options.nodeInfoTransformers);
+  options.renderers = useTreeContributions(options.renderers);
+  options.filters = useTreeContributions(options.filters);
+  options.expandStateGetters = useTreeContributions(options.expandStateGetters);
   const state = options.localState || localTreeNodesState;
 
   async function handleLoadChildren(id: string, manual: boolean, isCurrent = () => true): Promise<boolean> {
@@ -242,6 +260,7 @@ export function useElementsTree(options: IOptions): IElementsTree {
             loadingNodes.delete(nodeId);
           }
         });
+
         loadingNodes.set(nodeId, promise);
 
         promises.push(promise);
@@ -517,12 +536,12 @@ export function useElementsTree(options: IOptions): IElementsTree {
       },
       getExpanded(): string[] {
         return Array.from(this.state)
-          .filter(([key, state]) => state.expanded)
+          .filter(([, state]) => state.expanded)
           .map(([key]) => key);
       },
       getSelected(): string[] {
         return Array.from(this.state)
-          .filter(([key, state]) => state.selected)
+          .filter(([, state]) => state.selected)
           .map(([key]) => key);
       },
       isNodeSelected(nodeId: string): boolean {
@@ -653,10 +672,10 @@ export function useElementsTree(options: IOptions): IElementsTree {
           }
         }
       },
-      async click(node: NavNode, path: string[], leaf: boolean) {
+      async click(node: NavNode) {
         await options.onClick?.(node);
       },
-      async open(node: NavNode, path: string[], leaf: boolean) {
+      async open(node: NavNode) {
         await options.onOpen?.(node, false);
       },
       async expand(node: NavNode, state: boolean) {
@@ -802,16 +821,19 @@ export function useElementsTree(options: IOptions): IElementsTree {
     ['isLoaded'],
   );
 
+  const reload = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const root = options.root;
   useEffect(() => {
-    functionsRef.loadTree(options.root).catch(() => ({}));
-  }, [options.root]);
+    functionsRef.loadTree(root).catch(() => ({}));
+    return () => clearTimeout(reload.current);
+  }, [functionsRef, root]);
 
-  const loadTreeThreshold = useCallback(
-    debounce(function refreshRoot() {
-      functionsRef.loadTree(options.root).catch(() => ({}));
-    }, 500),
-    [],
-  );
+  const loadTreeThreshold = useCallback(() => {
+    clearTimeout(reload.current);
+    reload.current = setTimeout(() => {
+      functionsRef.loadTree(root).catch(() => ({}));
+    }, 500);
+  }, [functionsRef, root]);
 
   useExecutor({
     executor: navTreeResource.onDataOutdated,
@@ -820,16 +842,13 @@ export function useElementsTree(options: IOptions): IElementsTree {
 
   // TODO: trigger nav tree sync (navigationTreeProjectsExpandStateGetter is returning new state)
   //       we want to have abstraction
-  useExecutor({
-    executor: projectsService.onActiveProjectChange,
-    handlers: [
-      data => {
-        if (data.type === 'after') {
-          loadTreeThreshold();
-        }
-      },
-    ],
-  });
+  const lastProjects = useRef(activeProjects);
+  useEffect(() => {
+    if (lastProjects.current !== activeProjects) {
+      lastProjects.current = activeProjects;
+      loadTreeThreshold();
+    }
+  }, [activeProjects, loadTreeThreshold]);
 
   useExecutor({
     executor: navTreeResource.onNodesDeleted,

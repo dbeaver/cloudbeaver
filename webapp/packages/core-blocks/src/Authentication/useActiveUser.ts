@@ -5,18 +5,16 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { UserInfoResource } from '@cloudbeaver/core-authentication';
+import { activeUserQuery, readActiveUser } from '@cloudbeaver/core-authentication/Effect/state/ActiveUserQuery.js';
 import { ActiveUserReadSuperseded } from '@cloudbeaver/core-authentication/Effect/compatibility/readActiveUser.js';
-import { activeUserSnapshot } from '@cloudbeaver/core-authentication/Effect/state/activeUserState.js';
-import { useService } from '@cloudbeaver/core-di';
-import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
-import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
+import { activeIdentityRevision, activeUserSnapshot } from '@cloudbeaver/core-authentication/Effect/state/activeUserState.js';
+import { useEffectApplicationSessionOwner, useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import type { UserInfo } from '@cloudbeaver/core-sdk';
 import { LoadingError } from '@cloudbeaver/core-utils';
-import { useAtomValue } from '@effect/atom-react';
-import { Cause } from 'effect';
+import { RegistryContext, useAtomValue } from '@effect/atom-react';
+import { Cause, Effect } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
-import { useContext, useEffect, useMemo } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo } from 'react';
 
 import { ErrorContext } from '../ErrorContext.js';
 
@@ -28,29 +26,60 @@ export interface IActiveUserView {
   readonly read: () => UserInfo | null;
 }
 
-export type ActiveUserLoad = Pick<UserInfoResource, 'load'>;
+function useUserSession() {
+  const session = useEffectSession();
+  const application = useEffectApplicationSessionOwner();
+  const registry = useContext(RegistryContext);
+
+  return session?.active && application?.current === session && registry === session.registry ? session : null;
+}
+
+export function useActiveIdentityChange(onChange: () => void): void {
+  const session = useUserSession();
+  useLayoutEffect(() => {
+    if (!session?.active) {
+      return;
+    }
+
+    return session.registry.subscribe(activeIdentityRevision, () => {
+      if (session.active) {
+        onChange();
+      }
+    });
+  }, [session, onChange]);
+}
+
+export function useActiveUserAdmission(feature: { readonly enabled: boolean }): () => Promise<boolean> {
+  const session = useUserSession();
+
+  return useCallback(async () => {
+    if (!session?.active) {
+      return false;
+    }
+
+    try {
+      await Effect.runPromise(readActiveUser(session));
+      return session.active && feature.enabled;
+    } catch (error) {
+      if (!session.active) {
+        return false;
+      }
+
+      throw error;
+    }
+  }, [session, feature]);
+}
 
 export function useActiveUser(active = true): IActiveUserView {
-  const session = useEffectSession();
-  const userInfoResource = useService(UserInfoResource);
-
-  return useActiveUserInSession(session, userInfoResource, active);
-}
-
-export function useActiveUserWith(bindActiveUser: () => ActiveUserLoad, active = true): IActiveUserView {
-  const session = useEffectSession();
-
-  return useActiveUserInSession(session, bindActiveUser(), active);
-}
-
-function useActiveUserInSession(session: EffectSession | null, userInfoResource: ActiveUserLoad, active: boolean): IActiveUserView {
+  const session = useUserSession();
+  const query = useAtomValue(activeUserQuery);
   const value = useAtomValue(activeUserSnapshot);
   const snapshot = session?.active ? value : empty;
   const errors = useContext(ErrorContext);
   const { result } = snapshot;
   const { failed } = snapshot;
   const failure = useMemo(() => {
-    if (!active || !session?.active || !failed || result._tag !== 'Failure') {
+    if (!active || !query || !session?.active || !failed || result._tag !== 'Failure') {
       return null;
     }
 
@@ -63,19 +92,19 @@ function useActiveUserInSession(session: EffectSession | null, userInfoResource:
     return new LoadingError(
       () => {
         if (session.active && session.registry.get(activeUserSnapshot).result === result) {
-          void userInfoResource.load(true).catch(() => {});
+          void Effect.runPromise(query(true)).catch(() => {});
         }
       },
       undefined,
       { cause },
     );
-  }, [active, failed, result, session, userInfoResource]);
+  }, [active, failed, result, session, query]);
 
   useEffect(() => {
-    if (active && session?.active && !snapshot.fresh && !snapshot.loading && !failed) {
-      void userInfoResource.load().catch(() => {});
+    if (active && query && session?.active && !snapshot.fresh && !snapshot.loading && !failed) {
+      void Effect.runPromise(query()).catch(() => {});
     }
-  }, [active, failed, result, session, snapshot.fresh, snapshot.loading, userInfoResource]);
+  }, [active, failed, result, session, snapshot.fresh, snapshot.loading, query]);
 
   useEffect(() => {
     if (failure && session?.active && session.registry.get(activeUserSnapshot).result === result) {
@@ -84,16 +113,22 @@ function useActiveUserInSession(session: EffectSession | null, userInfoResource:
   }, [errors, failure, result, session]);
 
   return {
-    user: snapshot.user,
+    get user() {
+      return session?.active ? snapshot.user : null;
+    },
     loading: snapshot.loading,
     read() {
+      if (!session?.active) {
+        return null;
+      }
+
       if (failure) {
         throw failure;
       }
 
-      if (active && session?.active && !snapshot.loaded && !failed) {
+      if (active && query && session?.active && !snapshot.loaded && !failed) {
         throw Promise.resolve()
-          .then(() => (session.active ? userInfoResource.load() : undefined))
+          .then(() => (session.active ? Effect.runPromise(query()) : undefined))
           .catch(() => {});
       }
 

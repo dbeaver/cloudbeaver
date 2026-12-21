@@ -19,7 +19,13 @@ export class AIChatAttachmentsPasteService {
   ) {}
 
   register(): void {
-    this.aiChatInputService.onPaste.addHandler(data => this.handleInputPaste(data));
+    this.aiChatInputService.onPaste.addHandler(this.onPaste);
+  }
+
+  private readonly onPaste = (data: IAIChatInputPasteEvent) => this.handleInputPaste(data);
+
+  dispose(): void {
+    this.aiChatInputService.onPaste.removeHandler(this.onPaste);
   }
 
   private handleInputPaste({ input, event }: IAIChatInputPasteEvent): void {

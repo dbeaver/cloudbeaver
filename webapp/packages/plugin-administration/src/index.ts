@@ -26,7 +26,7 @@ export { getServerConfigurationFormPart } from './ConfigurationWizard/ServerConf
 export * from './ConfigurationWizard/ServerConfiguration/ServerConfigurationFormStateManager.js';
 export * from './ConfigurationWizard/ServerConfiguration/ServerConfigurationFormState.js';
 export * from './ConfigurationWizard/ServerConfigurationAdministrationNavService.js';
-export * from './ConfigurationWizard/ServerConfiguration/ADMINISTRATION_SERVER_CONFIGURATION_ITEM.js';
+export { ADMINISTRATION_SERVER_CONFIGURATION_ITEM } from '@cloudbeaver/core-administration';
 export * from './ConfigurationWizard/ServerConfiguration/IServerConfigurationFormPartState.js';
 export { WELCOME_WIZARD_PAGE_NAME } from './ConfigurationWizard/ConfigurationWizardPagesBootstrapService.js';
 export * from './ConfigurationWizard/ServerConfiguration/ConfigurationEditor.js';

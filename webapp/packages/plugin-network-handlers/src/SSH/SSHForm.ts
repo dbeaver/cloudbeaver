@@ -21,14 +21,13 @@ import {
   useServerConfig,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
 import { NetworkHandlerAuthType, type NetworkHandlerConfigInput } from '@cloudbeaver/core-sdk';
 
 import { sshAuthTypes } from './sshAuthTypes.js';
 import { SSHKeyUploader } from './SSHKeyUploader.js';
 import { SSH_TUNNEL_ID } from './SSH_TUNNEL_ID.js';
 import { useSSHConnectionTest } from './useSSHConnectionTest.js';
-import { ProjectInfoResource } from '@cloudbeaver/core-projects';
+import { useDisplayProject } from '@cloudbeaver/core-projects';
 
 export interface ISSHCredentialsSavingConfig {
   enabled: boolean;
@@ -72,8 +71,7 @@ export function createSSHForm(renderAuthType: (props: SSHAuthTypeSelectProps) =>
     const aliveIntervalLabel = translate('plugin_network_handlers_ssh_tunnel_advanced_settings_alive_interval');
     const connectTimeoutLabel = translate('plugin_network_handlers_ssh_tunnel_advanced_settings_connect_timeout');
     const { credentialsSavingEnabled } = useAdministrationSettings();
-    const projectInfoResource = useService(ProjectInfoResource);
-    const isSharedProject = projectInfoResource.isProjectShared(projectId ?? null);
+    const isSharedProject = useDisplayProject(projectId ?? null)?.shared === true;
     const showSaveCredentials = credentialsSavingEnabled && !sharedCredentials;
 
     const handleAuthTypeChange = useCallback(() => {

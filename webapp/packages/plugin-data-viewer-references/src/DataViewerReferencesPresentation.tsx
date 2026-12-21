@@ -12,10 +12,9 @@ import { useEffect } from 'react';
 
 import { Button, clsx } from '@dbeaver/ui-kit';
 import { CaptureViewScope } from '@cloudbeaver/core-view';
-import { IconOrImage, Select, TextPlaceholder, useTranslate } from '@cloudbeaver/core-blocks';
+import { useSessionNotifications, IconOrImage, Select, TextPlaceholder, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
-import { NotificationService } from '@cloudbeaver/core-events';
 import {
   type DataPresentationComponent,
   IDatabaseReferencesAction,
@@ -34,7 +33,7 @@ export const DataViewerReferencesPresentation: DataPresentationComponent = obser
 }) {
   const translate = useTranslate();
   const navNodeManagerService = useService(NavNodeManagerService);
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
 
   if (!isResultSetDataModel(model)) {
     throw new Error('DataViewerReferencesPresentation can only be used with ResultSetDataSource');

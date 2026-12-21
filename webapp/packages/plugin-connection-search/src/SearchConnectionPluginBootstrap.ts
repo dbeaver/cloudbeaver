@@ -5,7 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { ConnectionsManagerService } from '@cloudbeaver/core-connections';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { ProjectInfoResource } from '@cloudbeaver/core-projects';
 import { EAdminPermission, PermissionsService } from '@cloudbeaver/core-root';
@@ -16,21 +15,12 @@ import { ACTION_CONNECTION_SEARCH } from './Actions/ACTION_CONNECTION_SEARCH.js'
 import { ConnectionSearchSettingsService } from './ConnectionSearchSettingsService.js';
 import { ConnectionSearchService } from './Search/ConnectionSearchService.js';
 
-@injectable(() => [
-  PermissionsService,
-  ProjectInfoResource,
-  ConnectionSearchService,
-  ConnectionsManagerService,
-  MenuService,
-  ActionService,
-  ConnectionSearchSettingsService,
-])
+@injectable(() => [PermissionsService, ProjectInfoResource, ConnectionSearchService, MenuService, ActionService, ConnectionSearchSettingsService])
 export class SearchConnectionPluginBootstrap extends Bootstrap {
   constructor(
     private readonly permissionsService: PermissionsService,
     private readonly projectInfoResource: ProjectInfoResource,
     private readonly connectionSearchService: ConnectionSearchService,
-    private readonly connectionsManagerService: ConnectionsManagerService,
     private readonly menuService: MenuService,
     private readonly actionService: ActionService,
     private readonly connectionSearchSettingsService: ConnectionSearchSettingsService,
@@ -52,7 +42,7 @@ export class SearchConnectionPluginBootstrap extends Bootstrap {
       id: 'connection-search',
       actions: [ACTION_CONNECTION_SEARCH],
       isHidden: (context, action) => {
-        if (this.connectionsManagerService.createConnectionProjects.length === 0 || !this.permissionsService.has(EAdminPermission.admin)) {
+        if (!this.connectionSearchService.hasCreationProjects() || !this.permissionsService.has(EAdminPermission.admin)) {
           return true;
         }
 

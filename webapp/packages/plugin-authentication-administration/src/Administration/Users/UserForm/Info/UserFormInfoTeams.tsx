@@ -7,10 +7,8 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { compareTeams, TeamsResource, type TeamInfo } from '@cloudbeaver/core-authentication';
-import { FieldCheckbox, Group, GroupTitle, useResource, useServerConfig, useTranslate } from '@cloudbeaver/core-blocks';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
-import { isDefined } from '@dbeaver/js-helpers';
+import { compareTeams, type TeamInfo } from '@cloudbeaver/core-authentication';
+import { FieldCheckbox, Group, GroupTitle, useAdminTeams, useServerConfig, useTranslate } from '@cloudbeaver/core-blocks';
 
 import type { UserFormProps } from '../AdministrationUserFormService.js';
 import { useTeamGrantLabel, type ITeamGrantSource } from '../../useTeamGrantLabel.js';
@@ -27,11 +25,11 @@ export const UserFormInfoTeams = observer<Props>(function UserFormInfoTeams({ fo
   const translate = useTranslate();
   const getGrantLabel = useTeamGrantLabel();
   const serverConfigResource = useServerConfig();
-  const teamsLoader = useResource(UserFormInfoTeams, TeamsResource, CachedMapAllKey, { active: tabSelected });
+  const inventory = useAdminTeams(tabSelected);
   const userId = formState.state.userId || null;
   const grantedTeams = useAdminUserGrantedTeams(userId, tabSelected);
 
-  const teams = teamsLoader.data.filter(isDefined).sort(compareTeams);
+  const teams = inventory.slice().sort(compareTeams);
   const defaultTeam = serverConfigResource.data?.defaultUserTeam;
 
   function getLabel(team: TeamInfo): string {

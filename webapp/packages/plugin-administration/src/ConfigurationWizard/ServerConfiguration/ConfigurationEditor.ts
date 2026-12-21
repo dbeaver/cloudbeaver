@@ -9,6 +9,7 @@ import { Context, Effect, Exit, Layer, Scope } from 'effect';
 import { Atom, AtomRegistry } from 'effect/reactivity';
 
 import type { ProductSettingsCapture, ProductSettingsSource, ServerSettingsService } from '@cloudbeaver/core-root';
+import { readSessionReadiness } from '@cloudbeaver/core-root/Effect/state/sessionReadiness.js';
 import type { ConfigurationSession } from '@cloudbeaver/core-root/ServerConfiguration/compatibility/ConfigurationSession.js';
 import type { ConfigurationCommand } from '@cloudbeaver/core-root/ServerConfiguration/state/ConfigurationCommand.js';
 import type { ConfigurationWriteProgress } from '@cloudbeaver/core-root/ServerConfiguration/state/ConfigurationWriteAttempt.js';
@@ -41,7 +42,7 @@ export class ConfigurationEditing extends Context.Service<
     ) => Effect.Effect<ConfigurationEditor, Effect.Error<ReturnType<ServerSettingsService['createDraft']>>, Scope.Scope | AtomRegistry.AtomRegistry>;
   }
 >()('@cloudbeaver/plugin-administration/ConfigurationEditing') {
-  static layer(session: ConfigurationSession, settings: ServerSettingsService) {
+  static layer(session: ConfigurationSession, settings: ServerSettingsService): Layer.Layer<ConfigurationEditing> {
     return Layer.succeed(this, {
       open: (initial, wizard) =>
         Effect.flatMap(settings.createDraft(session), products => ConfigurationEditor.make(session, products, initial, wizard)),
@@ -107,7 +108,12 @@ export class ConfigurationEditor {
     this.changed = Atom.map(this.presentation, value => value.changed);
   }
 
-  static make(session: ConfigurationSession, products: ProductSettingsSource, initial: IServerConfigurationFormPartState, wizard: boolean) {
+  static make(
+    session: ConfigurationSession,
+    products: ProductSettingsSource,
+    initial: IServerConfigurationFormPartState,
+    wizard: boolean,
+  ): Effect.Effect<ConfigurationEditor, never, Scope.Scope | AtomRegistry.AtomRegistry> {
     return Effect.gen(function* acquireConfigurationEditor() {
       const registry = yield* AtomRegistry.AtomRegistry;
       const scope = yield* Effect.scope;
@@ -147,7 +153,7 @@ export class ConfigurationEditor {
     });
   }
 
-  get current() {
+  get current(): Atom.Type<ConfigurationEditor['snapshot']> {
     return this.closedPresentation?.snapshot ?? this.registry.get(this.snapshot);
   }
   get isChanged(): boolean {
@@ -191,6 +197,12 @@ export class ConfigurationEditor {
     Effect.runSync(Scope.addFinalizer(this.scope, Effect.sync(unsubscribe)));
 
     return unsubscribe;
+  }
+
+  async refreshSession(): Promise<void> {
+    this.assertActive();
+    await Effect.runPromise(readSessionReadiness(this.session.effectSession, true));
+    this.assertActive();
   }
 
   assertActive(): void {

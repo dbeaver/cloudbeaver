@@ -29,6 +29,7 @@ export function createGraphQLTransport(gqlEndpoint: string) {
   const protocolLayer = graphQLProtocolLayer(gqlEndpoint, { dispatch: client.fetchNative.bind(client) });
 
   return {
+    gqlEndpoint,
     client,
     sdk,
     protocolLayer,

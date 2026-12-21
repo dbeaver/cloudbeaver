@@ -21,6 +21,7 @@ const localStorageKey = 'local-storage-sql-data-source';
 @injectable(() => [SqlDataSourceService, StorageService])
 export class LocalStorageSqlDataSourceBootstrap extends Bootstrap {
   private readonly dataSourceStateState = new Map<string, ILocalStorageSqlDataSourceState>();
+  private readonly releaseStorage: () => Promise<void>;
 
   constructor(
     private readonly sqlDataSourceService: SqlDataSourceService,
@@ -34,7 +35,7 @@ export class LocalStorageSqlDataSourceBootstrap extends Bootstrap {
       dataSourceStateState: observable.deep,
     });
 
-    storageService.registerSettings(
+    this.releaseStorage = storageService.retainSettings(
       localStorageKey,
       this.dataSourceStateState,
       () => new Map(),
@@ -56,7 +57,7 @@ export class LocalStorageSqlDataSourceBootstrap extends Bootstrap {
           }
         } catch (e) {
           map.clear();
-          console.log(e);
+          console.warn(e);
         }
 
         return map;
@@ -64,6 +65,10 @@ export class LocalStorageSqlDataSourceBootstrap extends Bootstrap {
       this.bindState.bind(this), // we use indexed db, so we don't need to bind state on load
       'indexed',
     );
+  }
+
+  protected override dispose(): Promise<void> {
+    return this.releaseStorage();
   }
 
   override register(): void | Promise<void> {

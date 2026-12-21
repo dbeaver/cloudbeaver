@@ -9,22 +9,31 @@ import { injectable } from '@cloudbeaver/core-di';
 import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import { type ILoadableState, LoadingError } from '@cloudbeaver/core-utils';
-import { Cause } from 'effect';
+import { Cause, Effect } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 import { createAtom } from 'mobx';
 
 import type { IConnectionInfoParams } from '../../CONNECTION_INFO_PARAM_SCHEMA.js';
-import { ConnectionInfoResource } from '../../ConnectionInfoResource.js';
+import { cachedConnection } from '../state/connectionInventory.js';
 import { type ConnectionTools, connectionToolsQuery, type IConnectionToolsQuery } from '../state/connectionToolsQuery.js';
 
-@injectable(() => [EffectCompatibilityBootstrap, ConnectionInfoResource])
+@injectable(() => [EffectCompatibilityBootstrap])
 export class ConnectionToolsMenu {
   private readonly observations = new WeakMap<IConnectionToolsQuery, ReturnType<typeof createAtom>>();
 
-  constructor(
-    private readonly effects: EffectCompatibilityBootstrap,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-  ) {}
+  constructor(private readonly effects: EffectCompatibilityBootstrap) {}
+
+  get session(): EffectSession | undefined {
+    const session = this.effects.applicationIfInitialized?.current;
+    return session?.active ? session : undefined;
+  }
+
+  connected(key: IConnectionInfoParams): boolean {
+    const captured = this.capture(key);
+    captured?.read();
+
+    return !!captured && cachedConnection(captured.session, key)?.connected === true;
+  }
 
   get(key: IConnectionInfoParams): ConnectionTools | null {
     const captured = this.capture(key);
@@ -37,13 +46,13 @@ export class ConnectionToolsMenu {
     const read = () => captured?.read() ?? AsyncResult.success(null);
     const load = async () => {
       if (captured?.session.active) {
-        await captured.query.load();
+        await Effect.runPromise(captured.query.read());
       }
     };
 
     const reload = async () => {
       if (captured?.session.active) {
-        await captured.query.refresh();
+        await Effect.runPromise(captured.query.read(true));
       }
     };
 
@@ -52,8 +61,8 @@ export class ConnectionToolsMenu {
       get exception() {
         const result = read();
 
-        return result._tag === 'Failure'
-          ? new LoadingError(() => void reload().catch(() => {}), undefined, { cause: Cause.squash(result.cause) })
+        return captured && result._tag === 'Failure'
+          ? new LoadingError(() => void Effect.runPromiseExit(captured.query.retry(result)), undefined, { cause: Cause.squash(result.cause) })
           : null;
       },
       isLoading: () => read().waiting,
@@ -65,13 +74,13 @@ export class ConnectionToolsMenu {
   }
 
   private capture(key: IConnectionInfoParams) {
-    const session = this.effects.applicationIfInitialized?.current;
+    const session = this.session;
 
     if (!session?.active) {
       return null;
     }
 
-    const query = connectionToolsQuery(session, this.connectionInfoResource, key);
+    const query = connectionToolsQuery(session, key);
     const observation = this.observe(session, query);
 
     return {

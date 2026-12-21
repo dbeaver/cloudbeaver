@@ -5,38 +5,32 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { useContext } from 'react';
 
 import type { AdministrationItemDrawerComponent } from '@cloudbeaver/core-administration';
 import { useBoundShellTheme } from '@cloudbeaver/core-app';
-import { TranslationRenderContext, useSWithTheme } from '@cloudbeaver/core-blocks';
-import { type IServiceProvider, useCurrentServiceProvider } from '@cloudbeaver/core-di';
+import { useSWithTheme } from '@cloudbeaver/core-blocks';
+import { useEffectApplicationSessionOwner } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import type { TranslateFn } from '@cloudbeaver/core-localization';
 
 import { createProductInfoDrawerItem, ProductInfoDrawerItem } from './ProductInfoDrawerItem.js';
 
-export function bindProductInfoDrawerItem(provider: IServiceProvider): AdministrationItemDrawerComponent {
-  function useRootTranslation(): TranslateFn {
-    const translation = useContext(TranslationRenderContext);
+export function bindProductInfoDrawerItem(
+  application: NonNullable<ReturnType<typeof useEffectApplicationSessionOwner>>,
+  translate: TranslateFn,
+): AdministrationItemDrawerComponent {
+  const BoundDrawer = createProductInfoDrawerItem(
+    styles => useSWithTheme(useBoundShellTheme(), styles),
+    () => translate,
+  );
 
-    if (translation?.provider !== provider) {
-      throw new Error('Product Information drawer translation provider does not match its registration');
-    }
-
-    return translation.source.translate;
-  }
-
-  const BoundDrawer = createProductInfoDrawerItem(styles => useSWithTheme(useBoundShellTheme(), styles), useRootTranslation);
-
-  return function ProviderProductInfoDrawerItem(props) {
-    const currentProvider = useCurrentServiceProvider();
-    const translation = useContext(TranslationRenderContext);
+  return function ScopedProductInfoDrawerItem(props) {
+    const owner = useEffectApplicationSessionOwner();
     const theme = useBoundShellTheme();
 
-    return currentProvider === provider && translation?.provider === provider && theme ? (
-      <BoundDrawer {...props} />
-    ) : (
-      <ProductInfoDrawerItem {...props} />
-    );
+    if (owner !== application) {
+      return null;
+    }
+
+    return theme ? <BoundDrawer {...props} /> : <ProductInfoDrawerItem {...props} />;
   };
 }

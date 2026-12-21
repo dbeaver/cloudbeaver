@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { EAdminPermission, type ServerConfigResource } from '@cloudbeaver/core-root';
+import { EAdminPermission, type ServerConfig } from '@cloudbeaver/core-root';
 
 import { usePermission } from './usePermission.js';
 import { useServerConfig } from './useServerConfig.js';
@@ -14,12 +14,12 @@ interface IAdministrationSettings {
   credentialsSavingEnabled: boolean;
 }
 
-function getCredentialsSavingSetting(config: ServerConfigResource, isAdmin: boolean) {
-  if (config.configurationMode) {
+function getCredentialsSavingSetting(config: ServerConfig | null, isAdmin: boolean) {
+  if (config?.configurationMode) {
     return true;
   }
 
-  if (!config.adminCredentialsSaveEnabled!) {
+  if (!config?.adminCredentialsSaveEnabled) {
     return false;
   }
 
@@ -27,14 +27,14 @@ function getCredentialsSavingSetting(config: ServerConfigResource, isAdmin: bool
     return true;
   }
 
-  return config.publicCredentialsSaveEnabled!;
+  return config.publicCredentialsSaveEnabled ?? false;
 }
 
 export function useAdministrationSettings(): IAdministrationSettings {
   const isAdmin = usePermission(EAdminPermission.admin);
-  const { resource: serverConfigResource } = useServerConfig();
+  const { data } = useServerConfig();
 
   return {
-    credentialsSavingEnabled: getCredentialsSavingSetting(serverConfigResource, isAdmin),
+    credentialsSavingEnabled: getCredentialsSavingSetting(data, isAdmin),
   };
 }

@@ -9,11 +9,11 @@ import { EAdminPermission } from '@cloudbeaver/core-root';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import { serverSessionState } from '@cloudbeaver/core-root/Effect/state/serverSessionState.js';
 import type { AuthProviderConfigurationParametersFragment } from '@cloudbeaver/core-sdk';
-import { GraphQLRequestAdmission, sessionGraphQLTransport } from '@cloudbeaver/core-sdk/effect';
-import { Effect, Layer } from 'effect';
+import { GraphQLRequestAdmission } from '@cloudbeaver/core-sdk/effect';
+import { Effect } from 'effect';
 import { AsyncResult, Atom } from 'effect/reactivity';
 
-import { AuthenticationApi } from '../api/AuthenticationApi.js';
+import { sessionAuthentication } from '../composition/sessionAuthentication.js';
 import { AuthenticationProviders } from '../domain/AuthenticationProviders.js';
 
 interface IParameterSnapshot {
@@ -23,7 +23,6 @@ interface IParameterSnapshot {
 
 type Query = Atom.Atom<AsyncResult.AsyncResult<IParameterSnapshot, unknown>>;
 
-const capability = AuthenticationProviders.layer.pipe(Layer.provide(AuthenticationApi.layer));
 const queries = new WeakMap<EffectSession, (providerId: string) => Query>();
 const empty: IParameterSnapshot = { parameters: Object.freeze([]), isCurrent: () => false };
 export const emptyProviderConfigurationParameters: Query = Atom.make(AsyncResult.success(empty));
@@ -83,9 +82,9 @@ function createQuery(session: EffectSession, providerId: string): Query {
 
   return Atom.make(get => {
     const state = get(serverSessionState);
-    const transport = get(sessionGraphQLTransport);
+    const authentication = get(sessionAuthentication);
 
-    if (get.registry !== session.registry || !session.active || !state || !transport) {
+    if (get.registry !== session.registry || !session.active || !state || !authentication) {
       return Effect.succeed(empty);
     }
 
@@ -102,7 +101,7 @@ function createQuery(session: EffectSession, providerId: string): Query {
       if (
         !session.active ||
         registry.get(serverSessionState) !== state ||
-        registry.get(sessionGraphQLTransport) !== transport ||
+        registry.get(sessionAuthentication) !== authentication ||
         registry.get(state.revision) !== revision ||
         registry.get(state.permissions.revision) !== permissionRevision
       ) {
@@ -139,7 +138,7 @@ function createQuery(session: EffectSession, providerId: string): Query {
           parameters: Object.freeze(structuredClone(value) as unknown as AuthProviderConfigurationParametersFragment[]),
           isCurrent,
         };
-      }).pipe(Effect.provide(capability), Effect.provide(transport.protocolLayer)),
+      }).pipe(Effect.provide(authentication)),
     );
   });
 }

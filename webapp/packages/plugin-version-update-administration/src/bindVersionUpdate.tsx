@@ -5,11 +5,11 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { useContext } from 'react';
 
 import { useBoundShellTheme } from '@cloudbeaver/core-app';
-import { BoundSelect, TranslationRenderContext, useSWithTheme, useTranslate } from '@cloudbeaver/core-blocks';
-import { type IServiceProvider, useCurrentServiceProvider } from '@cloudbeaver/core-di';
+import { BoundSelect, useSWithTheme, type useTranslate } from '@cloudbeaver/core-blocks';
+import type { ProductSession } from '@cloudbeaver/core-root/module';
+import { useEffectApplicationSessionOwner } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import type { TranslateFn } from '@cloudbeaver/core-localization';
 import { useServerContainerIdSession } from '@cloudbeaver/core-root/ServerConfiguration/react/useServerContainerId.js';
 import type { VersionUpdateService } from '@cloudbeaver/core-version-update';
@@ -26,31 +26,24 @@ function useShellStyles(styles: Record<string, string>): Record<string, string> 
   return useSWithTheme(useBoundShellTheme(), styles);
 }
 
-export function bindVersionUpdate(provider: IServiceProvider, versionUpdate: VersionUpdateService): typeof VersionUpdate {
+export function bindVersionUpdate(
+  { application, localization }: Pick<ProductSession['Service'], 'application' | 'localization'>,
+  versionUpdate: VersionUpdateService,
+): typeof VersionUpdate {
   const useVersionUpdate = () => versionUpdate;
 
-  function useRootTranslationSource(): NonNullable<React.ContextType<typeof TranslationRenderContext>>['source'] {
-    const translation = useContext(TranslationRenderContext);
-
-    if (translation?.provider !== provider) {
-      throw new Error('Version Update translation provider does not match its registration');
-    }
-
-    return translation.source;
-  }
-
   function useRootTranslation(): TranslateFn {
-    return useRootTranslationSource().translate;
+    return localization.translate;
   }
 
   const useRootSelectorPresentation: UseVersionSelectorPresentation = () => {
-    const source = useRootTranslationSource();
+    const source = localization;
 
     return { translate: source.translate, renderSelect: props => <BoundSelect {...props} translationSource={source} /> };
   };
 
   function createPanels(
-    useTranslation: typeof useTranslate = useTranslate,
+    useTranslation: typeof useTranslate,
     useStyles?: typeof useShellStyles,
     useSelectorPresentation?: UseVersionSelectorPresentation,
   ) {
@@ -75,22 +68,19 @@ export function bindVersionUpdate(provider: IServiceProvider, versionUpdate: Ver
     };
   }
 
-  const legacyTranslation = createPanels();
   const rootTranslation = createPanels(useRootTranslation, undefined, useRootSelectorPresentation);
   const shellPresentation = createPanels(useRootTranslation, useShellStyles, useRootSelectorPresentation);
 
-  return function ProviderVersionUpdate(props) {
-    const currentProvider = useCurrentServiceProvider();
+  return function ScopedVersionUpdate(props) {
+    const owner = useEffectApplicationSessionOwner();
     const session = useServerContainerIdSession();
-    const translation = useContext(TranslationRenderContext);
     const theme = useBoundShellTheme();
 
-    if (currentProvider !== provider) {
-      return <VersionUpdate {...props} />;
+    if (owner !== application) {
+      return null;
     }
 
-    const translatedPanels = theme ? shellPresentation : rootTranslation;
-    const panels = translation?.provider === provider ? translatedPanels : legacyTranslation;
+    const panels = theme ? shellPresentation : rootTranslation;
     const Panel = session ? panels.sessionConfig : panels.legacyConfig;
 
     return <Panel {...props} />;

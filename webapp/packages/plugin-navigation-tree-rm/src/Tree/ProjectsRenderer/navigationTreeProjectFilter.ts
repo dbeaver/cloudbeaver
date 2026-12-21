@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import type { NavNode, ProjectsNavNodeService } from '@cloudbeaver/core-navigation-tree';
-import type { ProjectsService } from '@cloudbeaver/core-projects';
+import type { DirectoryProject } from '@cloudbeaver/core-projects';
 import { isRMProjectNode, resourceManagerNavigationUri, RESOURCES_NODE_PATH } from '@cloudbeaver/core-resource-manager';
 import { isDefined } from '@dbeaver/js-helpers';
 import type { IElementsTreeFilter } from '@cloudbeaver/plugin-navigation-tree';
@@ -14,7 +14,7 @@ import type { ResourceManagerService } from '@cloudbeaver/plugin-resource-manage
 
 export function navigationTreeProjectFilter(
   projectsNavNodeService: ProjectsNavNodeService,
-  projectsService: ProjectsService,
+  activeProjects: readonly DirectoryProject[],
   resourceManagerService: ResourceManagerService,
   resourceTypeId?: string,
 ): IElementsTreeFilter {
@@ -60,7 +60,7 @@ export function navigationTreeProjectFilter(
         if (isRMProjectNode(node)) {
           const project = projectsNavNodeService.getProject(node.uri);
 
-          if (!project || !projectsService.activeProjects.some(({ id }) => id === project.id)) {
+          if (!project || !activeProjects.some(({ id }) => id === project.id)) {
             return false;
           }
 

@@ -6,9 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import { importLazyComponent, useTranslate } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService } from '@cloudbeaver/core-dialogs';
+import { useSessionDialogs, importLazyComponent, useTranslate } from '@cloudbeaver/core-blocks';
 import { UnstyledButton } from '@dbeaver/ui-kit';
 
 import { skipNavStyles } from '@cloudbeaver/core-app';
@@ -17,7 +15,7 @@ const ShortcutsDialog = importLazyComponent(() => import('./Shortcuts/ShortcutsD
 
 export const SkipNavShortcutsLink = observer(function SkipNavShortcutsLink(): React.ReactElement {
   const translate = useTranslate();
-  const commonDialogService = useService(CommonDialogService);
+  const commonDialogService = useSessionDialogs();
 
   function handleClick() {
     commonDialogService.open(ShortcutsDialog, undefined);

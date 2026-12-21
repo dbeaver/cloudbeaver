@@ -10,10 +10,9 @@ import { observer } from 'mobx-react-lite';
 import { useMemo, useState } from 'react';
 import { runInAction } from 'mobx';
 
-import { Button, CommonDialogBody, CommonDialogFooter, Filter, Translate, useTranslate } from '@cloudbeaver/core-blocks';
+import { useSessionNotifications, Button, CommonDialogBody, CommonDialogFooter, Filter, Translate, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import type { DialogComponent } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
 import { NavTreeResource } from '@cloudbeaver/core-navigation-tree';
 import { MetadataMap } from '@cloudbeaver/core-utils';
 import {
@@ -45,7 +44,7 @@ export const AiScopeDialogContent: DialogComponent<IAiScopeDialogPayload, string
   const nodes = useNavigationNodes();
   const navTreeResource = useService(NavTreeResource);
   const { getChildren, getListing, loadChildren } = useNavigationBranchLoader();
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
 
   function isAllowed(id: string, getParents = nodes.getParents) {
     return (

@@ -6,9 +6,11 @@
  * you may not use this file except in compliance with the License.
  */
 import { ConnectionExecutionContexts, ConnectionExecutionContextService, ConnectionInfoResource } from '@cloudbeaver/core-connections';
-import type { IServiceProvider } from '@cloudbeaver/core-di';
+import type { ApplicationServices, IServiceProvider } from '@cloudbeaver/core-di';
 import { ApplicationRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationRegistration.js';
 import { Context, Effect, Layer } from 'effect';
+import { ProductConnections } from '@cloudbeaver/core-connections/module';
+import { productUI } from '@cloudbeaver/core-ui/module';
 
 import { SqlDataSourceService } from './SqlDataSourceService.js';
 
@@ -29,6 +31,19 @@ const sqlDataSourcesLayer = Layer.effect(
     );
   }),
 );
+
+export function acquireSqlDataSources(services?: ApplicationServices): SqlDataSourceService | undefined {
+  const ui = productUI(services);
+
+  if (!services || !ui) {
+    return undefined;
+  }
+
+  const { contexts, execution, connectionResource } = Context.getUnsafe(services, ProductConnections);
+  const inputs = SqlDataSourceInputs.of([contexts, execution, connectionResource]);
+
+  return Context.get(ui.registration.acquire(sqlDataSourcesLayer, Context.make(SqlDataSourceInputs, inputs)), ApplicationSqlDataSources);
+}
 
 export function resolveSqlDataSourceService(provider: IServiceProvider): SqlDataSourceService {
   const inputs = [

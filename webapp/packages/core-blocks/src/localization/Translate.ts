@@ -5,19 +5,16 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { createElement, memo, useContext } from 'react';
-
-import { useCurrentServiceProvider } from '@cloudbeaver/core-di';
+import { createElement, memo } from 'react';
 
 import { BoundTranslate } from './BoundTranslate.js';
 import { type ITranslateProps, LegacyTranslate } from './LegacyTranslate.js';
-import { TranslationRenderContext } from './TranslationRenderContext.js';
+import { useTranslationBinding } from './TranslationRenderContext.js';
 
 export const Translate = memo(function Translate(props: ITranslateProps) {
-  const binding = useContext(TranslationRenderContext);
-  const provider = useCurrentServiceProvider();
+  const binding = useTranslationBinding();
 
-  if (!binding || binding.provider !== provider) {
+  if (!binding) {
     return createElement(LegacyTranslate, { input: props });
   }
 

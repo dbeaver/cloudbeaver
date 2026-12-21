@@ -8,14 +8,12 @@
 
 import { observer } from 'mobx-react-lite';
 
-import { compareTeams, TeamsResource } from '@cloudbeaver/core-authentication';
+import { compareTeams } from '@cloudbeaver/core-authentication';
 import { AdministrationPageHeader, AdministrationPageContent, AdministrationPageTitle } from '@cloudbeaver/core-administration';
-import { Filter, IconOrImage, Placeholder, s, ToolbarAction, ToolbarActions, useResource, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { Filter, IconOrImage, Placeholder, s, ToolbarAction, ToolbarActions, useAdminTeams, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
-import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import { TableSelectionContext, useTableSelection } from '@cloudbeaver/plugin-data-grid';
-import { isDefined } from '@dbeaver/js-helpers';
 
 import { TeamsTable } from './TeamsTable.js';
 import style from '../../shared/UsersAdministration.module.css';
@@ -28,8 +26,7 @@ export const TeamsPage = observer(function TeamsPage() {
   const translate = useTranslate();
   const styles = useS(style);
   const teamsAdministrationService = useService(TeamsAdministrationService);
-  const teamsLoader = useResource(TeamsPage, TeamsResource, CachedMapAllKey);
-  const teams = teamsLoader.data.filter(isDefined).sort(compareTeams);
+  const teams = useAdminTeams().slice().sort(compareTeams);
   const filters = useTeamsTableFilters(teams);
   const selection = useTableSelection(filters.filteredTeams.map(team => team.teamId));
   const table = useTeamsTable(selection);

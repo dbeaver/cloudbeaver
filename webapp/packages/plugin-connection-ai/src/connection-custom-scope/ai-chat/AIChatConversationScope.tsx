@@ -10,12 +10,13 @@ import { observer } from 'mobx-react-lite';
 import { useContext, useMemo } from 'react';
 
 import { MenuItemRadio, MenuGroup, MenuGroupLabel } from '@dbeaver/ui-kit';
-import { RadioIndicator, useAutoLoad, useTranslate } from '@cloudbeaver/core-blocks';
+import { useSessionNotifications, useSessionDialogs, RadioIndicator, useAutoLoad, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { ConnectionInfoResource, ConnectionsManagerService, useConnectionContainers } from '@cloudbeaver/core-connections';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import { readConnectionEvidence, ConnectionsManagerService, useConnectionContainers } from '@cloudbeaver/core-connections';
+import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
+import { Effect } from 'effect';
+import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NodeManagerUtils } from '@cloudbeaver/core-navigation-tree';
-import { NotificationService } from '@cloudbeaver/core-events';
 import { AiDatabaseScope } from '@cloudbeaver/core-sdk';
 
 import { AIChatConversationsService, AIChatContext, type IAIChatConversationMenuProps } from '@cloudbeaver/plugin-ai-chat';
@@ -33,11 +34,11 @@ export const AIChatConversationScope = observer<IAIChatConversationMenuProps>(fu
   const context = useContext(AIChatContext);
   const { catalog, schema, disabled } = context;
   const translate = useTranslate();
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
   const connectionsManagerService = useService(ConnectionsManagerService);
-  const connectionInfoResource = useService(ConnectionInfoResource);
+  const session = useEffectSession();
   const connectionInfoAiResource = useService(ConnectionInfoAiResource);
-  const commonDialogService = useService(CommonDialogService);
+  const commonDialogService = useSessionDialogs();
   const aiChatConversationsService = useService(AIChatConversationsService);
   const conversationScope = useService(ConversationScope);
 
@@ -49,15 +50,15 @@ export const AIChatConversationScope = observer<IAIChatConversationMenuProps>(fu
   async function selectScope(scope: AiDatabaseScope) {
     const key = conversation.dataSourceId;
 
-    if (!key || !edit || !currentScope) {
+    if (!session?.active || !key || !edit || !currentScope) {
       return;
     }
 
     try {
       const access = connectionInfoAiResource.require(key);
       const current = () => access.current() && edit.current() && aiChatConversationsService.currentConversationId === conversation.id;
-      const connectionEvidence = await connectionInfoResource.readConnectionSummary(key);
-      const admitted = () => current() && connectionEvidence.isCurrent() && connectionInfoResource.isConnected(key);
+      const connectionEvidence = await Effect.runPromise(readConnectionEvidence(session, key));
+      const admitted = () => current() && connectionEvidence.isCurrent() && connectionEvidence.connection.connected;
 
       if (!admitted()) {
         return;
@@ -98,7 +99,9 @@ export const AIChatConversationScope = observer<IAIChatConversationMenuProps>(fu
         await edit.save(scope, undefined, admitted);
       }
     } catch (exception: any) {
-      notificationService.logException(exception, 'plugin_ai_chat_scope_change_fail');
+      if (session.active && edit.current()) {
+        notificationService.logException(exception, 'plugin_ai_chat_scope_change_fail');
+      }
     }
   }
 

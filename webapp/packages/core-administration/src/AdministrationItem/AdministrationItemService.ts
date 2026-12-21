@@ -71,9 +71,9 @@ export class AdministrationItemService {
     this.deActivationTask = new Executor();
 
     makeObservable<this, 'legacyItems' | 'legacyActivating' | 'legacyDeactivating'>(this, {
-      legacyItems: observable,
-      legacyActivating: observable,
-      legacyDeactivating: observable,
+      legacyItems: registry ? false : observable,
+      legacyActivating: activation ? false : observable,
+      legacyDeactivating: activation ? false : observable,
     });
 
     this.activationTask

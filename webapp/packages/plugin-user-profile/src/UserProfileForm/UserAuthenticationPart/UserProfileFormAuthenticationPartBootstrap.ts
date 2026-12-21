@@ -6,6 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
+import { createElement } from 'react';
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
@@ -26,6 +27,8 @@ const ChangePassword = importLazyComponent(() => import('./ChangePassword.js').t
   CommonDialogService,
 ])
 export class UserProfileFormAuthenticationPartBootstrap extends Bootstrap {
+  private readonly pending = new Set<() => void>();
+  private revision = 0;
   constructor(
     private readonly userProfileTabsService: UserProfileTabsService,
     private readonly userInfoResource: UserInfoResource,
@@ -37,8 +40,10 @@ export class UserProfileFormAuthenticationPartBootstrap extends Bootstrap {
   }
 
   override register(): void {
-    this.userProfileOptionsPanelService.onClose.addHandler(this.closeHandler.bind(this));
-    this.userProfileTabsService.onBeforeTabChange.addHandler(this.tabChangeHandler.bind(this));
+    const renderPassword = () => createElement(ChangePassword, { draft: this.userProfileFormAuthenticationService });
+    this.userProfileOptionsPanelService.onSessionReset.addHandler(this.cancelPending);
+    this.userProfileOptionsPanelService.onClose.addHandler(this.closeHandler);
+    this.userProfileTabsService.onBeforeTabChange.addHandler(this.tabChangeHandler);
 
     this.userProfileTabsService.tabContainer.add({
       key: 'authentication',
@@ -46,42 +51,81 @@ export class UserProfileFormAuthenticationPartBootstrap extends Bootstrap {
       icon: '/icons/core_blocks_key.svg',
       order: 4,
       isHidden: () => this.userInfoResource.isAnonymous(),
-      panel: () => ChangePassword,
+      panel: () => renderPassword,
     });
   }
 
-  private async closeHandler(_: unknown, contexts: IExecutionContextProvider<any>): Promise<void> {
-    const context = contexts.getContext(userProfileContext);
+  protected override dispose(): void {
+    this.userProfileOptionsPanelService.onSessionReset.removeHandler(this.cancelPending);
+    this.cancelPending();
+    this.userProfileOptionsPanelService.onClose.removeHandler(this.closeHandler);
+    this.userProfileTabsService.onBeforeTabChange.removeHandler(this.tabChangeHandler);
+    this.userProfileFormAuthenticationService.reset();
+  }
 
-    if (context.force) {
+  private readonly cancelPending = (): void => {
+    this.revision++;
+
+    for (const dismiss of this.pending) {
+      dismiss();
+    }
+
+    this.pending.clear();
+  };
+
+  private readonly closeHandler = async (phase: 'before' | 'after', contexts: IExecutionContextProvider<any>): Promise<void> => {
+    if (phase === 'after') {
+      this.cancelPending();
       this.userProfileFormAuthenticationService.reset();
+
       return;
     }
 
-    await this.confirmDiscardChanges(contexts);
-  }
+    const context = contexts.getContext(userProfileContext);
 
-  private async tabChangeHandler(_: string, contexts: IExecutionContextProvider<string>): Promise<void> {
-    await this.confirmDiscardChanges(contexts);
-  }
+    if (context.force) {
+      this.cancelPending();
+      this.userProfileFormAuthenticationService.reset();
 
-  private async confirmDiscardChanges(contexts: IExecutionContextProvider<any>): Promise<void> {
+      return;
+    }
+
+    await this.confirmDiscardChanges(contexts, false);
+  };
+
+  private readonly tabChangeHandler = async (_: string, contexts: IExecutionContextProvider<string>): Promise<void> => {
+    await this.confirmDiscardChanges(contexts, true);
+  };
+
+  private async confirmDiscardChanges(contexts: IExecutionContextProvider<any>, resetOnConfirm: boolean): Promise<void> {
     if (!this.userProfileFormAuthenticationService.isEdited()) {
       return;
     }
 
-    const { status } = await this.commonDialogService.open(ConfirmationDialog, {
+    const revision = this.revision;
+    const dialog = this.commonDialogService.open(ConfirmationDialog, {
       title: 'ui_discard_changes',
       message: 'ui_discard_changes_message',
       confirmActionText: 'ui_discard',
       cancelActionText: 'ui_keep_editing',
     });
 
-    if (status === DialogueStateResult.Rejected) {
+    const dismiss = () => this.commonDialogService.rejectDialog(dialog);
+    this.pending.add(dismiss);
+
+    if (revision !== this.revision) {
+      dismiss();
+    }
+
+    const { status } = await dialog.finally(() => this.pending.delete(dismiss));
+
+    if (revision !== this.revision || status === DialogueStateResult.Rejected) {
       ExecutorInterrupter.interrupt(contexts);
       return;
     }
 
-    this.userProfileFormAuthenticationService.reset();
+    if (resetOnConfirm) {
+      this.userProfileFormAuthenticationService.reset();
+    }
   }
 }

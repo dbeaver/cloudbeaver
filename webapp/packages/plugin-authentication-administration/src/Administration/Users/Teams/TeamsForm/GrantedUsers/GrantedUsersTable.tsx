@@ -5,25 +5,28 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import {
+  useAuthenticationAdministration,
+  Alert,
+  Checkbox,
+  StaticImage,
+  useAdminRoleList,
+  useAdminUserPicker,
+  useAutoLoad,
+  useAdminTeams,
+  useServerConfig,
+  useTranslate,
+} from '@cloudbeaver/core-blocks';
 
 import { useMemo } from 'react';
 import { computed } from 'mobx';
 import { observer } from 'mobx-react-lite';
 
 import { useTab, useTabState, type TabContainerPanelComponent } from '@cloudbeaver/core-ui';
-import { Alert, Checkbox, StaticImage, useAdminRoleList, useAutoLoad, useResource, useServerConfig, useTranslate } from '@cloudbeaver/core-blocks';
-import { CachedMapAllKey, CachedResourceOffsetPageListKey } from '@cloudbeaver/core-resource';
+
 import { GrantManagementTable, type IGrantManagementTableColumn } from '@cloudbeaver/plugin-data-grid';
 import { EAdminPermission } from '@cloudbeaver/core-root';
-import {
-  compareUsersById,
-  compareUsersByLastLogin,
-  TeamsResource,
-  USER_TEAM_ROLE_SUPERVISOR,
-  UsersResource,
-  UsersResourceFilterKey,
-  type AdminUser,
-} from '@cloudbeaver/core-authentication';
+import { compareUsersById, compareUsersByLastLogin, USER_TEAM_ROLE_SUPERVISOR, type AdminUser } from '@cloudbeaver/core-authentication';
 
 import type { TeamFormProps } from '../TeamsAdministrationFormService.js';
 import type { GrantedUsersFormPart } from './GrantedUsersFormPart.js';
@@ -60,10 +63,9 @@ export const GrantedUsersTable: TabContainerPanelComponent<TeamFormProps> = obse
 
   const active = selected && !isDefaultTeam;
   const teamRoles = useAdminRoleList('team', active);
-  const teamsResource = useResource(GrantedUsersTable, TeamsResource, CachedMapAllKey, { active });
-  const usersLoader = useResource(GrantedUsersTable, UsersResource, CachedResourceOffsetPageListKey(0, 1000).setParent(UsersResourceFilterKey()), {
-    active,
-  });
+  const teams = useAdminTeams(active);
+  const users = useAdminUserPicker(active);
+  const usersResource = useAuthenticationAdministration().users;
 
   const grantedUsersIdsMap = useMemo(() => computed(() => new Map(tabState.state.grantedUsers.map(user => [user.userId, user]))), [tabState]).get();
 
@@ -89,7 +91,7 @@ export const GrantedUsersTable: TabContainerPanelComponent<TeamFormProps> = obse
   }
 
   function isManageable(user: AdminUser) {
-    if (serverConfigResource.data?.distributed || !usersLoader.resource.isActiveUser(user.userId)) {
+    if (serverConfigResource.data?.distributed || !usersResource.isActiveUser(user.userId)) {
       return true;
     }
 
@@ -99,16 +101,14 @@ export const GrantedUsersTable: TabContainerPanelComponent<TeamFormProps> = obse
       return true;
     }
 
-    const currentTeam = teamsResource.resource.values.find(team => team.teamId === teamId);
+    const currentTeam = teams.find(team => team.teamId === teamId);
 
     if (!currentTeam) {
       return false;
     }
 
     const grantedTeams = new Set(user.grantedTeams);
-    const adminTeamsCount = teamsResource.resource.values.filter(
-      team => grantedTeams.has(team.teamId) && team.teamPermissions.includes(EAdminPermission.admin),
-    ).length;
+    const adminTeamsCount = teams.filter(team => grantedTeams.has(team.teamId) && team.teamPermissions.includes(EAdminPermission.admin)).length;
 
     return !currentTeam.teamPermissions.includes(EAdminPermission.admin) || adminTeamsCount > 1;
   }
@@ -135,7 +135,7 @@ export const GrantedUsersTable: TabContainerPanelComponent<TeamFormProps> = obse
 
   function getCell(user: AdminUser, colKey: string) {
     if (colKey === USER_ID_COLUMN.key) {
-      const isMe = usersLoader.resource.isActiveUser(user.userId);
+      const isMe = usersResource.isActiveUser(user.userId);
 
       let name = user.userId;
       let title = user.userId;
@@ -187,7 +187,7 @@ export const GrantedUsersTable: TabContainerPanelComponent<TeamFormProps> = obse
     return null;
   }
 
-  const items = (usersLoader.data.filter(user => user?.enabled) as AdminUser[]).sort(compareUsersById);
+  const items = users.filter(user => user.enabled).sort(compareUsersById);
 
   return (
     <GrantManagementTable

@@ -8,7 +8,7 @@
 import type { EffectSessionWork } from '@cloudbeaver/core-root/Effect/lifecycle/createScopedWork.js';
 import type { ProjectInfo } from '@cloudbeaver/core-sdk/effect/projects';
 import { Cause, type Context, Effect, Exit, Option, Semaphore } from 'effect';
-import { Atom, AsyncResult } from 'effect/reactivity';
+import { Atom, AsyncResult, type AtomRegistry } from 'effect/reactivity';
 
 import type { ProjectDirectory } from '../domain/ProjectDirectory.js';
 import type { ProjectDirectoryInputs } from './ProjectDirectoryInputs.js';
@@ -53,11 +53,46 @@ function immutableProjects(projects: readonly ProjectInfo[]): readonly ProjectIn
   );
 }
 
+type ProjectRead = Effect.Effect<readonly ProjectInfo[], ProjectFailure, AtomRegistry.AtomRegistry>;
+type DirectoryChange<A = void> = Effect.Effect<A, never, AtomRegistry.AtomRegistry>;
+
+export type ProjectDirectoryState = {
+  readonly sessionIncarnation: string;
+  readonly inputs: Atom.Writable<ProjectDirectoryInputs | null>;
+  readonly query: Atom.Atom<ProjectCache['result']>;
+  readonly projects: Atom.Atom<readonly ProjectInfo[]>;
+  readonly project: (id: string) => Atom.Atom<ProjectInfo | undefined>;
+  readonly revision: Atom.Atom<number>;
+  readonly clearRevision: Atom.Atom<number>;
+  readonly snapshot: Atom.Atom<
+    Readonly<{
+      result: ProjectCache['result'];
+      revision: number;
+      acceptedRevision: number;
+      needsRefresh: boolean;
+      current: boolean;
+      projects: readonly ProjectInfo[];
+      displayProjects: readonly ProjectInfo[];
+    }>
+  >;
+  readonly invalidate: DirectoryChange;
+  readonly clearSnapshot: DirectoryChange;
+  readonly readSnapshot: ProjectRead;
+  readonly readAdmittedSnapshot: ProjectRead;
+  readonly refreshSnapshot: ProjectRead;
+  readonly recordRemoval: (projectId: string, holdDisplay: boolean, event?: object) => DirectoryChange<ProjectRemovalToken>;
+  readonly isRemovalCurrent: (token: ProjectRemovalToken) => DirectoryChange<boolean>;
+  readonly approveRemoval: (token: ProjectRemovalToken) => DirectoryChange<boolean>;
+  readonly recordEvent: (projectId: string, kind: 'Added' | 'Updated', event: object) => DirectoryChange;
+  readonly captureSelection: (selected: readonly string[], removed: readonly string[]) => DirectoryChange<DirectoryChange<boolean>>;
+  readonly dispose: DirectoryChange;
+};
+
 export function createProjectDirectoryState(
   service: Context.Service.Shape<typeof ProjectDirectory>,
   work: EffectSessionWork,
   sessionIncarnation: string,
-) {
+): ProjectDirectoryState {
   const cache = Atom.make<ProjectCache>({
     result: AsyncResult.initial(),
     revision: 0,
@@ -191,18 +226,19 @@ export function createProjectDirectoryState(
       });
     });
 
-  const captureSelectionRemoval = (projectIds: readonly string[]) =>
-    Effect.gen(function* captureProjectSelectionRemoval() {
+  const captureSelection = (selected: readonly string[], removed: readonly string[]) =>
+    Effect.gen(function* captureProjectSelection() {
       const captured = yield* Atom.get(cache);
-      const evidence = projectIds.map(projectId => ({
+      const evidence = [...selected, ...removed].map((projectId, index) => ({
         projectId,
+        present: index < selected.length,
         token: captured.removals.get(projectId)?.token,
         creationEpoch: creationEpochs.get(projectId),
       }));
 
-      return Effect.gen(function* checkProjectSelectionRemoval() {
+      return Effect.gen(function* checkProjectSelection() {
         const current = yield* Atom.get(cache);
-        const projects = Option.getOrElse(AsyncResult.value(current.result), () => empty);
+        const ids = new Set(Option.getOrElse(AsyncResult.value(current.result), () => empty).map(project => project.id));
 
         return (
           active &&
@@ -211,7 +247,7 @@ export function createProjectDirectoryState(
             item =>
               current.removals.get(item.projectId)?.token === item.token &&
               creationEpochs.get(item.projectId) === item.creationEpoch &&
-              !projects.some(project => project.id === item.projectId),
+              ids.has(item.projectId) === item.present,
           )
         );
       });
@@ -301,6 +337,16 @@ export function createProjectDirectoryState(
               const accepted = Exit.map(result, projects =>
                 Object.freeze(projects.filter(project => latest.removals.get(project.id)?.retired !== true)),
               );
+
+              if (Exit.isSuccess(accepted)) {
+                const previous = new Set(Option.getOrElse(AsyncResult.value(latest.result), () => empty).map(project => project.id));
+
+                for (const project of accepted.value) {
+                  if (!previous.has(project.id)) {
+                    creationEpochs.set(project.id, ++epoch);
+                  }
+                }
+              }
 
               return [
                 true,
@@ -418,7 +464,7 @@ export function createProjectDirectoryState(
     isRemovalCurrent,
     approveRemoval,
     recordEvent,
-    captureSelectionRemoval,
+    captureSelection,
     dispose: Effect.gen(function* retireProjectState() {
       active = false;
       yield* clearSnapshot;
@@ -426,5 +472,3 @@ export function createProjectDirectoryState(
     }),
   };
 }
-
-export type ProjectDirectoryState = ReturnType<typeof createProjectDirectoryState>;

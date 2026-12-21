@@ -11,7 +11,7 @@ import React, { forwardRef, useContext } from 'react';
 import { s, TreeNodeContext, TreeNodeControl, TreeNodeName, useContextMenuPosition, useS } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { EventContext, EventStopPropagationFlag } from '@cloudbeaver/core-events';
-import { ProjectInfoResource } from '@cloudbeaver/core-projects';
+import { useDisplayProject } from '@cloudbeaver/core-projects';
 import { isRMProjectNode } from '@cloudbeaver/core-resource-manager';
 import { CaptureViewContext } from '@cloudbeaver/core-view';
 import {
@@ -29,14 +29,14 @@ import { DATA_CONTEXT_RESOURCE_MANAGER_TREE_RESOURCE_TYPE_ID } from '../DATA_CON
 import style from './NavigationNodeProjectControl.module.css';
 
 export const NavigationNodeProjectControl: NavTreeControlComponent = observer<NavTreeControlProps, HTMLDivElement>(
-  forwardRef(function NavigationNodeProjectControl({ node, dndElement, dndPlaceholder, className }, ref) {
+  forwardRef(function NavigationNodeProjectControl({ node, dndPlaceholder, className }, ref) {
     const styles = useS(style);
     const contextMenuPosition = useContextMenuPosition();
     const viewContext = useContext(CaptureViewContext);
     const elementsTreeContext = useContext(ElementsTreeContext);
     const treeNodeContext = useContext(TreeNodeContext);
 
-    const projectInfoResource = useService(ProjectInfoResource);
+    const project = useDisplayProject(node.projectId);
     const resourceManagerService = useService(ResourceManagerService);
 
     const { isOutdated } = useNode(node.uri);
@@ -71,8 +71,6 @@ export const NavigationNodeProjectControl: NavTreeControlComponent = observer<Na
 
     if (node.projectId && resourceType !== undefined) {
       if (isRMProjectNode(node)) {
-        const project = projectInfoResource.get(node.projectId);
-
         if (project) {
           const resourceFolder = resourceManagerService.getRootFolder(project, resourceType);
 

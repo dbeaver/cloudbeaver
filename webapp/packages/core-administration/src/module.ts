@@ -6,103 +6,154 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Context } from 'effect';
+import { Context, Effect, Layer } from 'effect';
 
-import { Bootstrap, ModuleRegistry, proxy, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
-import { PermissionsService, ServerConfigResource, SessionPermissionsResource } from '@cloudbeaver/core-root';
-import { ApplicationRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationRegistration.js';
-import { ScreenService } from '@cloudbeaver/core-routing';
-import { StorageService } from '@cloudbeaver/core-storage';
+import {
+  Bootstrap,
+  ModuleRegistry,
+  value,
+  type ApplicationServices,
+  proxy,
+  type RegisterAfterBootstrap,
+  type RegisterBootstrapSlot,
+} from '@cloudbeaver/core-di';
+import { ProductAuthentication } from '@cloudbeaver/core-authentication/module';
+import { ProductUI, productUI } from '@cloudbeaver/core-ui/module';
+import { ProductServer, ProductSession } from '@cloudbeaver/core-root/module';
+import { ProductRouting } from '@cloudbeaver/core-routing/module';
+import { ScreenRegistry } from '@cloudbeaver/core-routing';
 
 import { ConfigurationWizardService } from './AdministrationScreen/ConfigurationWizard/ConfigurationWizardService.js';
 import { ConfigurationWizardScreenService } from './AdministrationScreen/ConfigurationWizard/ConfigurationWizardScreenService.js';
+import {
+  configurationWizardRouteLayer,
+  ConfigurationWizardRouteInputs,
+} from './AdministrationScreen/ConfigurationWizard/configurationWizardRoute.js';
 import { AdministrationScreenService } from './AdministrationScreen/AdministrationScreenService.js';
-import { AdministrationLocaleService } from './AdministrationLocaleService.js';
+import { AdministrationScreenEvents } from './AdministrationScreen/AdministrationScreenEvents.js';
+import { administrationScreenRouteLayer, AdministrationScreenRouteInputs } from './AdministrationScreen/administrationScreenRoute.js';
+import { registerAdministrationPermissionUpdates } from './AdministrationScreen/registerAdministrationPermissionUpdates.js';
+import { registerAdministrationScreenStorage } from './AdministrationScreen/registerAdministrationScreenStorage.js';
+import { registerLocale } from './AdministrationLocaleService.js';
 import { AdministrationActivation } from './AdministrationItem/AdministrationActivation.js';
 import { AdministrationItemService } from './AdministrationItem/AdministrationItemService.js';
 import { administrationLayer, AdministrationPresentation } from './AdministrationItem/administrationPresentationLayer.js';
 import { AdministrationRegistry } from './AdministrationItem/AdministrationRegistry.js';
+import { ServerConfigurationFeatureGroups } from './ServerConfigurationFeatureGroups.js';
 import { ServerConfigurationFeatureGroupsService } from './ServerConfigurationFeatureGroupsService.js';
+
+class Administration extends Context.Service<Administration>()('cloudbeaver/Administration', {
+  make: Effect.gen(function* acquireAdministration() {
+    const { registration, notifications } = yield* ProductUI;
+    const { router, screens, registry } = yield* ProductRouting;
+    const { storage } = yield* ProductAuthentication;
+    const { config } = yield* ProductSession;
+    const { grants, permissions } = yield* ProductServer;
+    const administration = registration.acquire(administrationLayer, Context.empty());
+    const items = Context.get(administration, AdministrationRegistry);
+    const presentation = Context.get(administration, AdministrationPresentation);
+    const service = new AdministrationItemService(items, Context.get(administration, AdministrationActivation), presentation.signals);
+    const screen = new AdministrationScreenService(
+      grants,
+      permissions,
+      screens,
+      service,
+      storage.storage,
+      config,
+      notifications,
+      items,
+      presentation.navigationItems,
+      registry && registry.routeChange === screens.routeChange
+        ? inputs => {
+            registration.acquire(
+              administrationScreenRouteLayer,
+              Context.make(ScreenRegistry, registry).pipe(Context.add(AdministrationScreenRouteInputs, inputs)),
+            );
+          }
+        : undefined,
+      check => registerAdministrationPermissionUpdates(registration, grants.onDataUpdate, check),
+      retain => registerAdministrationScreenStorage(registration, retain),
+      Context.get(registration.acquire(AdministrationScreenEvents.layer, Context.empty()), AdministrationScreenEvents),
+    );
+
+    const wizard = new ConfigurationWizardService(service, screen, notifications, presentation.readUniqueWizardItems);
+    const groups = new ServerConfigurationFeatureGroupsService(
+      Context.get(registration.acquire(ServerConfigurationFeatureGroups.layer, Context.empty()), ServerConfigurationFeatureGroups),
+    );
+
+    const wizardScreen = new ConfigurationWizardScreenService(screen, screens, config, wizard);
+    yield* Effect.addFinalizer(() => Effect.sync(() => wizardScreen[Symbol.dispose]()));
+    const route = registry
+      ? {
+          register() {
+            registration.acquire(
+              configurationWizardRouteLayer,
+              Context.make(ScreenRegistry, registry).pipe(
+                Context.add(ConfigurationWizardRouteInputs, {
+                  administrationScreen: screen,
+                  serverConfig: config,
+                  wizard,
+                  isRouterActive: () => router.active,
+                }),
+              ),
+            );
+          },
+          load() {},
+        }
+      : wizardScreen;
+
+    return { service, screen, wizard, groups, wizardScreen, route, registration };
+  }),
+}) {
+  static readonly layer = Layer.effect(this, this.make);
+}
+
+export function acquireAdministrationScreen(services?: ApplicationServices): Administration['Service'] | undefined {
+  const ui = productUI(services);
+
+  if (!ui || !services) {
+    return undefined;
+  }
+
+  const inputs = Context.make(ProductUI, ui).pipe(
+    Context.add(ProductRouting, Context.getUnsafe(services, ProductRouting)),
+    Context.add(ProductAuthentication, Context.getUnsafe(services, ProductAuthentication)),
+    Context.add(ProductSession, Context.getUnsafe(services, ProductSession)),
+    Context.add(ProductServer, Context.getUnsafe(services, ProductServer)),
+  );
+
+  return Context.get(ui.registration.acquire(Administration.layer, inputs), Administration);
+}
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/core-administration',
+  configure: (
+    serviceCollection,
+    _registerAfterBootstrap?: RegisterAfterBootstrap,
+    registerBootstrapSlot?: RegisterBootstrapSlot,
+    services?: ApplicationServices,
+  ) => {
+    const admin = acquireAdministrationScreen(services);
 
-  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
-    if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(AdministrationLocaleService).addSingleton(AdministrationItemService, provider => {
-        const [registration] = provider.getServices(ApplicationRegistration);
+    if (registerBootstrapSlot && admin) {
+      serviceCollection
+        .addTransient(AdministrationItemService, value(admin.service))
+        .addTransient(AdministrationScreenService, value(admin.screen))
+        .addTransient(ConfigurationWizardService, value(admin.wizard))
+        .addTransient(ConfigurationWizardScreenService, value(admin.wizardScreen))
+        .addTransient(ServerConfigurationFeatureGroupsService, value(admin.groups));
 
-        if (!registration) {
-          return new AdministrationItemService();
-        }
-
-        const administration = registration.acquire(administrationLayer, Context.empty());
-
-        return new AdministrationItemService(
-          Context.get(administration, AdministrationRegistry),
-          Context.get(administration, AdministrationActivation),
-          Context.get(administration, AdministrationPresentation).signals,
-        );
-      });
-
-      registerBootstrapSlot(provider => provider.getService(AdministrationLocaleService));
-      registerBootstrapSlot(provider => provider.getService(ConfigurationWizardScreenService));
+      registerBootstrapSlot(registerLocale);
+      registerBootstrapSlot(() => admin.route);
     } else {
       serviceCollection
         .addSingleton(AdministrationItemService)
-        .addSingleton(Bootstrap, AdministrationLocaleService)
-        .addSingleton(Bootstrap, proxy(ConfigurationWizardScreenService));
-    }
-
-    serviceCollection.addSingleton(ServerConfigurationFeatureGroupsService);
-
-    if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(ConfigurationWizardService, provider => {
-        const items = provider.getService(AdministrationItemService);
-        const screen = provider.getService(AdministrationScreenService);
-        const notifications = provider.getService(NotificationService);
-        const [registration] = provider.getServices(ApplicationRegistration);
-        const presentation = registration
-          ? Context.get(registration.acquire(administrationLayer, Context.empty()), AdministrationPresentation)
-          : undefined;
-
-        return new ConfigurationWizardService(items, screen, notifications, presentation?.readUniqueWizardItems);
-      });
-    } else {
-      serviceCollection.addSingleton(ConfigurationWizardService);
-    }
-
-    serviceCollection.addSingleton(ConfigurationWizardScreenService);
-
-    if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(AdministrationScreenService, provider => {
-        const dependencies = [
-          provider.getService(SessionPermissionsResource),
-          provider.getService(PermissionsService),
-          provider.getService(ScreenService),
-          provider.getService(AdministrationItemService),
-          provider.getService(StorageService),
-          provider.getService(ServerConfigResource),
-          provider.getService(NotificationService),
-        ] as const;
-
-        const [registration] = provider.getServices(ApplicationRegistration);
-
-        if (!registration) {
-          return new AdministrationScreenService(...dependencies);
-        }
-
-        const administration = registration.acquire(administrationLayer, Context.empty());
-
-        return new AdministrationScreenService(
-          ...dependencies,
-          Context.get(administration, AdministrationRegistry),
-          Context.get(administration, AdministrationPresentation).navigationItems,
-        );
-      });
-    } else {
-      serviceCollection.addSingleton(AdministrationScreenService);
+        .addSingleton(Bootstrap, registerLocale)
+        .addSingleton(Bootstrap, proxy(ConfigurationWizardScreenService))
+        .addSingleton(ServerConfigurationFeatureGroupsService)
+        .addSingleton(ConfigurationWizardService)
+        .addSingleton(ConfigurationWizardScreenService)
+        .addSingleton(AdministrationScreenService);
     }
   },
 });

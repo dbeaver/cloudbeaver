@@ -8,9 +8,8 @@
 import { useAtomValue } from '@effect/atom-react';
 import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 
-import { useExecutor } from '@cloudbeaver/core-blocks';
+import { useSessionNotifications, useExecutor } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
 import { type NavigationListingDirectory, navigationListings, type ScopedNavigationBranch } from '@cloudbeaver/core-navigation-tree';
 import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 
@@ -33,8 +32,8 @@ export function useNavigationTreeBranches(
   const tree = useRef<IElementsTree>(null);
   const branches = useNavigationBranchLoader(admit);
   const nodes = useNavigationSnapshotReader();
-  const navigation = useService(NavigationTreeService);
-  const notifications = useService(NotificationService);
+  const navigationTreeService = useService(NavigationTreeService);
+  const notifications = useSessionNotifications();
 
   function releaseBranch(nodeId?: string) {
     const receiver = tree.current;
@@ -52,7 +51,7 @@ export function useNavigationTreeBranches(
   }
 
   useExecutor({
-    executor: navigation.showNodeExecutor,
+    executor: navigationTreeService.showNodeExecutor,
     handlers: [
       data => {
         const receiver = tree.current;

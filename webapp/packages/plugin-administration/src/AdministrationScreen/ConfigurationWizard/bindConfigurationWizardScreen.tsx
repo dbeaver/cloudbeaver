@@ -7,30 +7,28 @@
  */
 import type { AdministrationItemLookup } from '@cloudbeaver/core-administration';
 import { createPlaceholderWithExpiry } from '@cloudbeaver/core-blocks';
-import { type IServiceProvider, useCurrentServiceProvider } from '@cloudbeaver/core-di';
+import { useEffectApplicationSessionOwner } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 
 import { bindAdministration, type IAdministrationRenderBinding } from '../../Administration/bindAdministration.js';
 import { bindWizardStepper } from './bindWizardStepper.js';
-import { ConfigurationWizardScreen, createConfigurationWizardScreen } from './ConfigurationWizardScreen.js';
+import { createConfigurationWizardScreen } from './ConfigurationWizardScreen.js';
 import { ShellWizardTopAppBarHeader } from './WizardTopAppBar/ShellWizardTopAppBarHeader.js';
 import { createWizardTopAppBar } from './WizardTopAppBar/WizardTopAppBar.js';
 
 export function bindConfigurationWizardScreen(
-  provider: IServiceProvider,
+  application: NonNullable<ReturnType<typeof useEffectApplicationSessionOwner>>,
   binding: IAdministrationRenderBinding,
   wizardItems: AdministrationItemLookup,
 ): React.FC {
   const BoundWizard = createConfigurationWizardScreen(
-    bindAdministration(provider, binding),
+    bindAdministration(binding),
     () => wizardItems,
     () => binding.tabStateSource,
-    bindWizardStepper(provider, binding.wizardStepAvailability),
+    bindWizardStepper(binding.wizardStepAvailability),
     createWizardTopAppBar(() => binding.wizardTopAppBarPlaceholder, createPlaceholderWithExpiry(binding.sessionExpiry), ShellWizardTopAppBarHeader),
   );
 
-  return function ProviderConfigurationWizardScreen(props) {
-    const currentProvider = useCurrentServiceProvider();
-
-    return currentProvider === provider ? <BoundWizard {...props} /> : <ConfigurationWizardScreen {...props} />;
+  return function ScopedConfigurationWizardScreen(props) {
+    return useEffectApplicationSessionOwner() === application ? <BoundWizard {...props} /> : null;
   };
 }

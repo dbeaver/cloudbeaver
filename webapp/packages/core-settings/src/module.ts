@@ -6,28 +6,56 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import {
+  type IServiceCollection,
+  value,
+  Bootstrap,
+  ModuleRegistry,
+  type RegisterAfterBootstrap,
+  type RegisterBootstrapSlot,
+} from '@cloudbeaver/core-di';
 import { UserSettingsResolverService } from './UserSettingsResolverService.js';
 import { SettingsResolverService } from './SettingsResolverService.js';
 import { SettingsProviderService } from './SettingsProviderService.js';
 import { SettingsManagerService } from './SettingsManager/SettingsManagerService.js';
-import { LocaleService } from './LocaleService.js';
+import { registerLocale } from './LocaleService.js';
+
+export function createProductSettings(): {
+  resolver: SettingsResolverService;
+  userResolver: UserSettingsResolverService;
+  provider: SettingsProviderService;
+  manager: SettingsManagerService;
+} {
+  const resolver = new SettingsResolverService();
+  const userResolver = new UserSettingsResolverService();
+
+  return { resolver, userResolver, provider: new SettingsProviderService(resolver, userResolver), manager: new SettingsManagerService() };
+}
+
+export function bindProductSettings(services: IServiceCollection, source: ReturnType<typeof createProductSettings>): void {
+  services
+    .addTransient(SettingsResolverService, value(source.resolver))
+    .addTransient(UserSettingsResolverService, value(source.userResolver))
+    .addTransient(SettingsProviderService, value(source.provider))
+    .addTransient(SettingsManagerService, value(source.manager));
+}
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/core-settings',
 
   configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
     if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(LocaleService);
-      registerBootstrapSlot(provider => provider.getService(LocaleService));
+      registerBootstrapSlot(registerLocale);
     } else {
-      serviceCollection.addSingleton(Bootstrap, LocaleService);
+      serviceCollection.addSingleton(Bootstrap, registerLocale);
     }
 
-    serviceCollection
-      .addSingleton(UserSettingsResolverService)
-      .addSingleton(SettingsResolverService)
-      .addSingleton(SettingsProviderService)
-      .addSingleton(SettingsManagerService);
+    if (!serviceCollection.getDescriptors(SettingsResolverService).length) {
+      serviceCollection
+        .addSingleton(SettingsResolverService)
+        .addSingleton(UserSettingsResolverService)
+        .addSingleton(SettingsProviderService)
+        .addSingleton(SettingsManagerService);
+    }
   },
 });

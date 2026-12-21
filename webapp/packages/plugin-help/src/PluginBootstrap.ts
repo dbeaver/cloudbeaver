@@ -33,7 +33,8 @@ const WelcomeDocs = importLazyComponent(() => import('./WelcomeDocs.js').then(m 
   SkipNavService,
 ])
 export class PluginBootstrap extends Bootstrap {
-  private errorNotification: INotification<any> | null;
+  private errorNotification: Pick<INotification, 'close'> | null;
+  private retired = false;
   constructor(
     private readonly menuService: MenuService,
     private readonly screenService: ScreenService,
@@ -58,37 +59,56 @@ export class PluginBootstrap extends Bootstrap {
   }
 
   private addMultiTabSupportNotification() {
-    const displayErrorMessage = () => {
-      if (!this.screenService.routerService.active || this.errorNotification) {
-        return;
-      }
-
-      if (this.screenService.isActive(AppScreenService.screenName) && this.localStorageSaveService.storage === 'session') {
-        this.errorNotification = this.notificationService.customNotification(
-          () => ActionSnackbar,
-          {
-            actionText: 'plugin_help_multi_tab_support_load_settings',
-            onAction: () => {
-              this.localStorageSaveService.updateStorage('local');
-              this.errorNotification?.close(false);
-            },
-          },
-          {
-            type: ENotificationType.Error,
-            title: 'plugin_help_multi_tab_support_title',
-            message: 'plugin_help_multi_tab_support_description',
-            onClose: () => {
-              this.errorNotification = null;
-            },
-          },
-        );
-      }
-    };
-
-    this.localStorageSaveService.onStorageChange.addHandler(displayErrorMessage);
-
-    this.screenService.routeChange.addPostHandler(displayErrorMessage);
+    this.localStorageSaveService.onStorageChange.addHandler(this.displayErrorMessage);
+    this.screenService.routeChange.addPostHandler(this.displayErrorMessage);
   }
+
+  protected override dispose(): void {
+    this.retired = true;
+    this.localStorageSaveService.onStorageChange.removeHandler(this.displayErrorMessage);
+    this.screenService.routeChange.removePostHandler(this.displayErrorMessage);
+    this.errorNotification?.close(false);
+    this.errorNotification = null;
+  }
+
+  private readonly displayErrorMessage = (): void => {
+    if (this.retired || !this.screenService.routerService.active || this.errorNotification) {
+      return;
+    }
+
+    if (this.screenService.isActive(AppScreenService.screenName) && this.localStorageSaveService.storage === 'session') {
+      const notice = this.notificationService.customNotification(
+        () => ActionSnackbar,
+        {
+          actionText: 'plugin_help_multi_tab_support_load_settings',
+          onAction: () => {
+            if (this.retired || this.errorNotification !== notice) {
+              return;
+            }
+
+            this.localStorageSaveService.updateStorage('local');
+            notice.close(false);
+          },
+        },
+        {
+          type: ENotificationType.Error,
+          title: 'plugin_help_multi_tab_support_title',
+          message: 'plugin_help_multi_tab_support_description',
+          onClose: () => {
+            if (this.errorNotification === notice) {
+              this.errorNotification = null;
+            }
+          },
+        },
+      );
+
+      if (this.retired) {
+        notice.close(false);
+      } else {
+        this.errorNotification = notice;
+      }
+    }
+  };
 
   private addTopAppMenuItems() {
     this.menuService.addCreator({

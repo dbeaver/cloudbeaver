@@ -7,27 +7,13 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { useCurrentServiceProvider } from '@cloudbeaver/core-di';
 import type { TabContainerPanelComponent } from '@cloudbeaver/core-ui';
 
-import { DATA_CONTEXT_PUBLIC_CONNECTION_FORM_RENDER_BINDING } from '../../PublicConnectionForm/DATA_CONTEXT_PUBLIC_CONNECTION_FORM_RENDER_BINDING.js';
+import { connectionDraft } from '../ConnectionFormState.js';
 import type { IConnectionFormProps } from '../IConnectionFormState.js';
-import { AdvancedSettingsCompatibility } from './AdvancedSettingsCompatibility.js';
 import { BoundAdvancedSettings } from './BoundAdvancedSettings.js';
 
 export const AdvancedSettings: TabContainerPanelComponent<IConnectionFormProps> = observer(function AdvancedSettings({ formState }) {
-  const provider = useCurrentServiceProvider();
-  const binding = formState.dataContext.get(DATA_CONTEXT_PUBLIC_CONNECTION_FORM_RENDER_BINDING);
-
-  if (binding && binding.provider === provider) {
-    return (
-      <BoundAdvancedSettings
-        formState={formState}
-        providerPropertiesContainer={binding.providerPropertiesContainer}
-        connectionMetadataReader={binding.connectionMetadataReader}
-      />
-    );
-  }
-
-  return <AdvancedSettingsCompatibility formState={formState} />;
+  const { service } = connectionDraft(formState);
+  return <BoundAdvancedSettings formState={formState} providerPropertiesContainer={service.providerPropertiesContainer} />;
 });

@@ -5,10 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { TranslationRenderContext } from '@cloudbeaver/core-blocks';
-import { useCurrentServiceProvider } from '@cloudbeaver/core-di';
+import { useTranslationBinding } from '@cloudbeaver/core-blocks';
 import type { TranslateFn } from '@cloudbeaver/core-localization';
-import { useContext, useMemo, useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 
 export type TransactionInfoLabels = {
   readonly title: string;
@@ -30,9 +29,8 @@ export function readTransactionInfoLabels(translate: TranslateFn, value: number 
 }
 
 export function useTransactionInfoLabels(value: number | undefined): TransactionInfoLabels | undefined {
-  const binding = useContext(TranslationRenderContext);
-  const provider = useCurrentServiceProvider();
-  const source = binding && binding.provider === provider ? binding.source : undefined;
+  const binding = useTranslationBinding();
+  const source = binding?.source;
   const getSnapshot = useMemo(() => {
     if (!source) {
       return readEmpty;

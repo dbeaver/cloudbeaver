@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import type { ConnectionInfoEventHandler, ConnectionReadDemand } from '@cloudbeaver/core-connections';
+import { type ConnectionInfoEventHandler, retainConnectionEvents } from '@cloudbeaver/core-connections';
 import { Bootstrap } from '@cloudbeaver/core-di';
-import type { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
+import type { EffectRuntimeService } from '@cloudbeaver/core-root/Effect/lifecycle/EffectRuntimeService.js';
 import { Cause, Effect } from 'effect';
 
 import { identityActivationBindings } from '../composition/identityActivationBindings.js';
@@ -25,9 +25,8 @@ export class ProjectConnectionIdentityBootstrap extends Bootstrap {
   private retired = false;
 
   constructor(
-    private readonly effects: EffectCompatibilityBootstrap,
+    private readonly application: EffectRuntimeService['Service'],
     private readonly sources: Omit<IdentityCompatibilitySources, 'connectionDemand' | 'bindDatasourceRetirement' | 'needsDatasourceRecovery'>,
-    private readonly connectionDemand: Pick<ConnectionReadDemand, 'retain'>,
     private readonly datasourceEvents: ConnectionInfoEventHandler,
     private readonly observeActivationGaps = false,
   ) {
@@ -40,7 +39,7 @@ export class ProjectConnectionIdentityBootstrap extends Bootstrap {
     }
 
     const disarmDatasource = this.datasourceEvents.arm(
-      () => this.effects.applicationIfInitialized?.current,
+      () => this.application.current,
       () => this.sources.connectionResource.captureDatasourceCompatibility(),
       (event, session, compatibilityCurrent) => {
         if (this.retired) {
@@ -49,14 +48,14 @@ export class ProjectConnectionIdentityBootstrap extends Bootstrap {
 
         this.noteConnectionIngressGap();
 
-        if (session?.active && session === this.effects.applicationIfInitialized?.current && compatibilityCurrent()) {
+        if (session?.active && session === this.application.current && compatibilityCurrent()) {
           this.sources.connectionResource.fenceMissedDatasourceDelivery(session, event);
         }
       },
     );
 
     try {
-      const target = this.effects.applicationIfInitialized?.current;
+      const target = this.application.current;
 
       if (this.observeActivationGaps && target?.active && target.registry.get(identityActivationBindings)) {
         this.stopObservingActivationGaps = this.sources.connectionResource.observeConnectionActivationGaps(() => this.noteConnectionIngressGap());
@@ -75,7 +74,7 @@ export class ProjectConnectionIdentityBootstrap extends Bootstrap {
   }
 
   override load(): void {
-    const application = this.effects.application;
+    const application = this.application;
     this.unsubscribe = application.registry.subscribe(
       application.session,
       result => {
@@ -103,7 +102,7 @@ export class ProjectConnectionIdentityBootstrap extends Bootstrap {
 
         const sources: IdentityCompatibilitySources = {
           ...this.sources,
-          connectionDemand: this.connectionDemand.retain(target),
+          connectionDemand: retainConnectionEvents(target),
           bindDatasourceRetirement: (current, retire, recover) => this.datasourceEvents.bindRetirement(target, current, retire, recover),
           needsDatasourceRecovery: () => this.datasourceGap !== undefined,
         };

@@ -5,8 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Executor, ExecutorInterrupter, type IExecutor } from '@cloudbeaver/core-executor';
-import type { CachedResource, ResourceKey } from '@cloudbeaver/core-resource';
+import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
 import type { ServerConfigResource } from '@cloudbeaver/core-root';
 import type { ILoadableState } from '@cloudbeaver/core-utils';
 
@@ -25,7 +24,6 @@ export class AppAuthService {
 
   private registered = false;
   private readonly lifetime: { current: AppAuthService | undefined } = { current: this };
-  private readonly releaseRequirements: Array<() => void> = [];
 
   private readonly onUserDataUpdate = (): void => {
     const sessionCurrent = this.userInfoResource.captureSessionAdmission();
@@ -66,33 +64,6 @@ export class AppAuthService {
     if (this.registered) {
       this.userInfoResource.onDataUpdate.removeHandler(this.onUserDataUpdate);
     }
-
-    for (const release of this.releaseRequirements.splice(0)) {
-      release();
-    }
-  }
-
-  requireAuthentication<T = void>(resource: CachedResource<any, any, T, any, any>, map?: (param: T | undefined) => T): this {
-    const lifetime = this.lifetime;
-    resource
-      .before(async () => {
-        await lifetime.current?.userInfoResource.load();
-      })
-      .before(ExecutorInterrupter.interrupter<ResourceKey<T>>(() => !lifetime.current?.authenticated));
-
-    if (lifetime.current) {
-      const updates = this.userInfoResource.onDataOutdated;
-      const invalidate = () => {
-        if (lifetime.current) {
-          resource.markOutdated(map?.(undefined));
-        }
-      };
-
-      this.releaseRequirements.push(() => updates.removeHandler(invalidate));
-      updates.addHandler(invalidate);
-    }
-
-    return this;
   }
 
   async isAuthNeeded(): Promise<boolean> {

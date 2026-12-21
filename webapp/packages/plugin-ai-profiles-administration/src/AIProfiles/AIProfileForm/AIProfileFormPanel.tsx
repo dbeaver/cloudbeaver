@@ -8,9 +8,9 @@
 
 import { observer } from 'mobx-react-lite';
 
-import { Button, Form, GroupBack, GroupTitle, StatusMessage, useForm, useTranslate, Text } from '@cloudbeaver/core-blocks';
+import { useSessionNotifications, Button, Form, GroupBack, GroupTitle, StatusMessage, useForm, useTranslate, Text } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { ENotificationType, NotificationService } from '@cloudbeaver/core-events';
+import { ENotificationType } from '@cloudbeaver/core-events';
 import { FormMode, TabList, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
 import { getFirstException } from '@cloudbeaver/core-utils';
 
@@ -19,7 +19,7 @@ import { AIProfileFormService } from './AIProfileFormService.js';
 
 export const AIProfileFormPanel = observer<IAIProfileFormProps>(function AIProfileFormPanel({ formState }) {
   const aiProfileFormService = useService(AIProfileFormService);
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
   const translate = useTranslate();
   const creating = formState.mode === FormMode.Create;
 
@@ -27,6 +27,11 @@ export const AIProfileFormPanel = observer<IAIProfileFormProps>(function AIProfi
     onSubmit: async function onSubmit() {
       const wasCreating = formState.mode === FormMode.Create;
       const saved = await formState.save();
+
+      if (aiProfileFormService.formState !== formState) {
+        return;
+      }
+
       const exception = getFirstException(formState.exception);
 
       if (saved) {

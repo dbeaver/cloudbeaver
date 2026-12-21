@@ -9,7 +9,8 @@
 import { observer } from 'mobx-react-lite';
 import { useState } from 'react';
 
-import { AUTH_PROVIDER_LOCAL_ID, isLocalUser, UsersResource } from '@cloudbeaver/core-authentication';
+import { AUTH_PROVIDER_LOCAL_ID, isLocalUser } from '@cloudbeaver/core-authentication';
+import { useAdminUserDetail } from '../useAdminUserQuery.js';
 import {
   Container,
   GroupTitle,
@@ -17,7 +18,6 @@ import {
   useExecutor,
   useFormCustomInputValidation,
   usePasswordValidation,
-  useResource,
   useEnabledAuthProviderIds,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
@@ -39,7 +39,7 @@ interface Props extends UserFormProps {
 export const UserFormInfoCredentials = observer<Props>(function UserFormInfoCredentials({ formState, tabState, tabSelected, disabled }) {
   const translate = useTranslate();
   const editing = formState.mode === FormMode.Edit;
-  const userInfo = useResource(UserFormInfoCredentials, UsersResource, tabState.initialState.userId, { active: tabSelected && editing });
+  const user = useAdminUserDetail(tabSelected && editing ? formState.state.userId : null)?.user;
   const enabledIds = useEnabledAuthProviderIds();
   const passwordValidationRef = usePasswordValidation();
 
@@ -48,7 +48,7 @@ export const UserFormInfoCredentials = observer<Props>(function UserFormInfoCred
   let local = enabledIds.includes(AUTH_PROVIDER_LOCAL_ID);
 
   if (!local) {
-    local = !editing || (!!userInfo.data && isLocalUser(userInfo.data));
+    local = !editing || (!!user && isLocalUser(user));
   }
 
   const { ref: usernameValidationRef } = useFormCustomInputValidation<string>(value => {
@@ -76,7 +76,7 @@ export const UserFormInfoCredentials = observer<Props>(function UserFormInfoCred
   useExecutor({
     executor: formState.submitTask,
     handlers: [
-      function handleSubmit(data) {
+      function handleSubmit() {
         setRepeatedPassword('');
       },
     ],

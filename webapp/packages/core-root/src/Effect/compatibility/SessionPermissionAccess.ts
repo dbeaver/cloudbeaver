@@ -11,18 +11,13 @@ import { Cause, Option } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 import { createAtom } from 'mobx';
 
-import { SessionDataResource } from '../../SessionDataResource.js';
-import { SessionProjectionSuperseded } from './errors/SessionProjectionSuperseded.js';
 import { ServerSessionBootstrap } from './ServerSessionBootstrap.js';
 
-@injectable(() => [ServerSessionBootstrap, SessionDataResource])
+@injectable(() => [ServerSessionBootstrap])
 export class SessionPermissionAccess {
   private readonly observation = createAtom('Session permission access');
 
-  constructor(
-    private readonly session: ServerSessionBootstrap,
-    private readonly sessionDataResource: SessionDataResource,
-  ) {}
+  constructor(private readonly session: ServerSessionBootstrap) {}
 
   get snapshot(): ServerSessionBootstrap['permissionsSnapshot'] {
     this.observation.reportObserved();
@@ -30,22 +25,11 @@ export class SessionPermissionAccess {
   }
 
   capture(refresh = false): { isCurrent(): boolean; read(): Promise<readonly string[]> } {
-    const operation = refresh ? this.session.capturePermissionsRefresh() : this.session.capturePermissions();
+    const operation = this.session.capturePermissions(refresh);
 
     return {
       isCurrent: operation.isCurrent,
-      read: async () => {
-        if (!operation.isCurrent()) {
-          throw new SessionProjectionSuperseded({ incarnation: null });
-        }
-
-        try {
-          await this.sessionDataResource.load();
-          return await operation.run();
-        } catch (cause) {
-          throw operation.isCurrent() ? cause : new SessionProjectionSuperseded({ incarnation: null, cause });
-        }
-      },
+      read: () => operation.run(),
     };
   }
 

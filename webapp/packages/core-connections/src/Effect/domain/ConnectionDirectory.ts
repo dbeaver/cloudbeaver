@@ -20,9 +20,26 @@ export type ConnectionDirectoryKey = { readonly projectId: string; readonly conn
 
 class AmbiguousConnectionDirectoryRow extends Data.TaggedError('AmbiguousConnectionDirectoryRow')<ConnectionDirectoryKey> {}
 
+export class ConnectionDeletionRejected extends Data.TaggedError('ConnectionDeletionRejected')<ConnectionDirectoryKey> {}
+
 export class ConnectionDirectory extends Context.Service<ConnectionDirectory>()('cloudbeaver/ConnectionDirectory', {
   make: Effect.gen(function* makeConnectionDirectory() {
     const api = yield* ConnectionApi;
+    const acknowledge = (key: ConnectionDirectoryKey) =>
+      Effect.flatMap(({ connection }: Effect.Success<ReturnType<typeof api.initConnection>>) => {
+        if (connection.projectId !== key.projectId || connection.id !== key.connectionId) {
+          return Effect.fail(
+            new ConnectionDirectoryIdentityMismatch({
+              projectId: key.projectId,
+              returnedProjectId: connection.projectId,
+              connectionId: connection.id,
+            }),
+          );
+        }
+
+        return Effect.succeed(connection);
+      });
+
     const readForProjectFresh = (projectId: string) =>
       Effect.gen(function* readProjectConnectionsFresh() {
         if (!projectId) {
@@ -52,7 +69,58 @@ export class ConnectionDirectory extends Context.Service<ConnectionDirectory>()(
       });
 
     return {
+      search: (hosts: readonly string[]) => api.searchDatabases({ hosts }).pipe(Effect.map(response => response.databases)),
+      initialize: (input: Parameters<typeof api.initConnection>[0]) => api.initConnection(input).pipe(acknowledge(input)),
+      close: (key: ConnectionDirectoryKey) => api.closeConnection(key).pipe(acknowledge(key)),
+      remove: (key: ConnectionDirectoryKey) =>
+        api
+          .deleteConnection(key)
+          .pipe(Effect.flatMap(response => (response.deleteConnection ? Effect.void : Effect.fail(new ConnectionDeletionRejected(key))))),
+      changePassword: (input: Parameters<typeof api.changeConnectionUserPassword>[0]) =>
+        api.changeConnectionUserPassword(input).pipe(Effect.map(response => response.result)),
+      createFromNode: (projectId: string, nodePath: string, name: string) =>
+        Effect.gen(function* copyConnection() {
+          const { connection } = yield* api.createConnectionFromNode({ projectId, nodePath, config: { name } });
+
+          if (connection.projectId !== projectId || !connection.id) {
+            return yield* new ConnectionDirectoryIdentityMismatch({
+              projectId,
+              returnedProjectId: connection.projectId,
+              connectionId: connection.id,
+            });
+          }
+
+          return connection;
+        }),
       readForProjectFresh,
+      listFresh: (projectIds?: readonly string[]) =>
+        Effect.gen(function* listConnectionsFresh() {
+          if (projectIds?.length === 0) {
+            return [];
+          }
+
+          const projects = projectIds && new Set(projectIds);
+          const { connections } = yield* api.getUserConnections({ projectIds: projectIds && [...projectIds] });
+          const seen = new Set<string>();
+
+          for (const connection of connections) {
+            const { projectId, id: connectionId } = connection;
+
+            if (projects && !projects.has(projectId)) {
+              return yield* new ConnectionNotAccessible({ projectId, connectionId });
+            }
+
+            const identity = JSON.stringify([projectId, connectionId]);
+
+            if (seen.has(identity)) {
+              return yield* new AmbiguousConnectionDirectoryRow({ projectId, connectionId });
+            }
+
+            seen.add(identity);
+          }
+
+          return connections;
+        }),
       readFresh: (key: ConnectionDirectoryKey) =>
         Effect.gen(function* readConnectionFresh() {
           const { projectId, connectionId } = key;

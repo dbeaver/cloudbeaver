@@ -7,7 +7,8 @@
  */
 import { AppScreenService } from '@cloudbeaver/core-app';
 import { createPlaceholderWithExpiry } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable, type IServiceProvider } from '@cloudbeaver/core-di';
+import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import type { ProductSession } from '@cloudbeaver/core-root/module';
 import type { SessionExpireService } from '@cloudbeaver/core-root';
 
 import { bindPublicTopNavBar, PublicTopNavBar } from './TopNavBar/PublicTopNavBar.js';
@@ -23,7 +24,11 @@ export class PluginBootstrap extends Bootstrap {
     this.appScreenService.placeholder.add(PublicTopNavBar);
   }
 
-  registerWithTopNavBar(provider: IServiceProvider, container: TopNavService['placeholder'], expiry: Pick<SessionExpireService, 'expired'>): void {
-    this.appScreenService.placeholder.add(bindPublicTopNavBar(provider, container, PublicTopNavBar, createPlaceholderWithExpiry(expiry)));
+  registerWithTopNavBar(
+    application: ProductSession['Service']['application'],
+    container: TopNavService['placeholder'],
+    expiry: Pick<SessionExpireService, 'expired'>,
+  ): void {
+    this.appScreenService.placeholder.add(bindPublicTopNavBar(application, container, createPlaceholderWithExpiry(expiry)));
   }
 }

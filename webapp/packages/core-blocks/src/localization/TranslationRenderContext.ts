@@ -5,16 +5,23 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { createContext } from 'react';
+import { createContext, useContext, type ContextType } from 'react';
 
-import type { IServiceProvider } from '@cloudbeaver/core-di';
+import { useEffectApplicationSessionOwner } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import type { LocalizationService } from '@cloudbeaver/core-localization';
 
 export type TranslationRenderSource = Pick<LocalizationService, 'translate' | 'subscribeTranslation'>;
 export type LanguageSelectionSource = Pick<LocalizationService, 'preferredLanguage' | 'supportedLanguages' | 'currentLanguage' | 'setLanguage'>;
 
 export const TranslationRenderContext = createContext<{
-  provider: IServiceProvider;
-  source: TranslationRenderSource;
-  languageSelection?: LanguageSelectionSource;
+  readonly application: NonNullable<ReturnType<typeof useEffectApplicationSessionOwner>>;
+  readonly source: TranslationRenderSource & Pick<LocalizationService, 'getTranslationRevision'>;
+  readonly languageSelection: LanguageSelectionSource;
 } | null>(null);
+
+export function useTranslationBinding(): ContextType<typeof TranslationRenderContext> {
+  const binding = useContext(TranslationRenderContext);
+  const application = useEffectApplicationSessionOwner();
+
+  return binding?.application === application ? binding : null;
+}

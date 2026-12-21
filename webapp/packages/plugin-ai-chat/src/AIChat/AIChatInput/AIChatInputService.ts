@@ -62,6 +62,7 @@ export class AIChatInputService {
   readonly dragPreview = new PlaceholderContainer<IAIChatInputProps>();
 
   private readonly states = new Map<string, AIChatInputState>();
+  private readonly releaseHandlers: () => void;
 
   constructor(
     private readonly aiChatConversationsService: AIChatConversationsService,
@@ -73,11 +74,8 @@ export class AIChatInputService {
       states: observable.shallow,
     });
 
-    userInfoResource.onUserChange.addHandler(() => {
-      this.states.clear();
-    });
-
-    aiChatConversationsResource.onItemDelete.addHandler(conversationId => {
+    const reset = () => this.resetSession();
+    const onDelete = (conversationId: string) => {
       runInAction(() => {
         for (const [key, state] of this.states) {
           if (state.conversationId === conversationId) {
@@ -85,9 +83,10 @@ export class AIChatInputService {
           }
         }
       });
-    });
+    };
 
-    this.aiChatConversationsService.onCreateConversation.addHandler(({ stage, data }, contexts) => {
+    const created = this.aiChatConversationsService.onCreateConversation;
+    const onCreate: Parameters<typeof created.addHandler>[0] = ({ stage, data }, contexts) => {
       if (stage !== 'after' || !contexts.getContext(conversationIntentIsCurrent)()) {
         return;
       }
@@ -105,7 +104,25 @@ export class AIChatInputService {
         this.states.set(this.getStateKey(input, data.id), state);
         this.states.delete(key);
       });
-    });
+    };
+
+    userInfoResource.onUserChange.addHandler(reset);
+    aiChatConversationsResource.onItemDelete.addHandler(onDelete);
+    created.addHandler(onCreate);
+    this.releaseHandlers = () => {
+      userInfoResource.onUserChange.removeHandler(reset);
+      aiChatConversationsResource.onItemDelete.removeHandler(onDelete);
+      created.removeHandler(onCreate);
+    };
+  }
+
+  resetSession(): void {
+    runInAction(() => this.states.clear());
+  }
+
+  dispose(): void {
+    this.releaseHandlers();
+    this.resetSession();
   }
 
   getState(input: IAIChatInputContext): AIChatInputState {

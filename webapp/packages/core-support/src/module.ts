@@ -6,11 +6,19 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import { Context } from 'effect';
+import {
+  Bootstrap,
+  ModuleRegistry,
+  value,
+  type ApplicationServices,
+  type RegisterAfterBootstrap,
+  type RegisterBootstrapSlot,
+} from '@cloudbeaver/core-di';
 import { ApplicationRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationRegistration.js';
 
 import { acquireSupportInstructionSlot } from './Effect/acquireSupportInstructionSlot.js';
-import { LocaleService } from './LocaleService.js';
+import { registerLocale } from './LocaleService.js';
 import type { SupportInstructionSlot } from './SupportInstructionSlot.js';
 import { SupportService } from './SupportService.js';
 
@@ -28,19 +36,20 @@ function bindSupportService(slot: SupportInstructionSlot): SupportService {
 export default ModuleRegistry.add({
   name: '@cloudbeaver/core-support',
 
-  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
-    if (registerBootstrapSlot) {
-      serviceCollection
-        .addSingleton(SupportService, provider => {
-          const [registration] = provider.getServices(ApplicationRegistration);
+  configure: (
+    serviceCollection,
+    _registerAfterBootstrap?: RegisterAfterBootstrap,
+    registerBootstrapSlot?: RegisterBootstrapSlot,
+    services?: ApplicationServices,
+  ) => {
+    const registration = services && Context.getOrUndefined(services, ApplicationRegistration.context);
 
-          return registration ? bindSupportService(acquireSupportInstructionSlot(registration)) : new SupportService();
-        })
-        .addSingleton(LocaleService);
+    if (registerBootstrapSlot && registration) {
+      serviceCollection.addTransient(SupportService, value(bindSupportService(acquireSupportInstructionSlot(registration))));
 
-      registerBootstrapSlot(provider => provider.getService(LocaleService));
+      registerBootstrapSlot(registerLocale);
     } else {
-      serviceCollection.addSingleton(SupportService).addSingleton(Bootstrap, LocaleService);
+      serviceCollection.addSingleton(SupportService).addSingleton(Bootstrap, registerLocale);
     }
   },
 });

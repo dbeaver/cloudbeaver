@@ -7,12 +7,12 @@
  */
 import { useState } from 'react';
 
-import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService } from '@cloudbeaver/core-dialogs';
+import type { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { DetailsError } from '@cloudbeaver/core-sdk';
 import { errorOf, LoadingError } from '@cloudbeaver/core-utils';
 
 import { ErrorDetailsDialog } from './ErrorDetailsDialog/ErrorDetailsDialog.js';
+import { useSessionDialogs } from './Feedback/SessionFeedback.js';
 import { useTranslate } from './localization/useTranslate.js';
 
 interface IErrorDetailsHook {
@@ -34,7 +34,7 @@ type HookType =
     } & IErrorDetailsHook);
 
 export function useErrorDetails(error: IErrorDetailsHook['error']): HookType {
-  return useErrorDetailsWith(error, useService(CommonDialogService));
+  return useErrorDetailsWith(error, useSessionDialogs());
 }
 
 export function useErrorDetailsWith(error: IErrorDetailsHook['error'], dialogs: Pick<CommonDialogService, 'open'>): HookType {

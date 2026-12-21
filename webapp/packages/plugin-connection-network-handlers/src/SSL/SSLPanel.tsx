@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import type { FC } from 'react';
 
 import { useAutoLoad } from '@cloudbeaver/core-blocks';
 import { useDriverCatalogEntry } from '@cloudbeaver/core-connections';
@@ -19,27 +18,19 @@ import { SSLDescription } from './SSLDescription.js';
 import { getConnectionFormSSLPart } from './getConnectionFormSSLPart.js';
 import { getConnectionFormOptionsPart, type IConnectionFormProps } from '@cloudbeaver/plugin-connections';
 
-export function createSSLPanel(
-  Description: FC,
-  useLoadSSLPart = useAutoLoad,
-  SSLContent: typeof SSL = SSL,
-): TabContainerTabComponent<IConnectionFormProps> {
-  return observer<Parameters<TabContainerTabComponent<IConnectionFormProps>>[0]>(function SSLPanel(props) {
-    const handlers = useNetworkHandlerCatalog(false);
-    const optionsPart = getConnectionFormOptionsPart(props.formState);
-    const { driver } = useDriverCatalogEntry(optionsPart.state.driverId);
+export const SSLPanel = observer<Parameters<TabContainerTabComponent<IConnectionFormProps>>[0]>(function SSLPanel(props) {
+  const handlers = useNetworkHandlerCatalog(false);
+  const optionsPart = getConnectionFormOptionsPart(props.formState);
+  const { driver } = useDriverCatalogEntry(optionsPart.state.driverId);
 
-    const handler = getSSLDriverHandler(handlers, driver?.applicableNetworkHandlers ?? []);
-    const sslPart = getConnectionFormSSLPart(props.formState);
+  const handler = getSSLDriverHandler(handlers, driver?.applicableNetworkHandlers ?? []);
+  const sslPart = getConnectionFormSSLPart(props.formState);
 
-    useLoadSSLPart(SSLPanel, sslPart);
+  useAutoLoad(SSLPanel, sslPart);
 
-    if (!handler || !sslPart.state) {
-      return null;
-    }
+  if (!handler || !sslPart.state) {
+    return null;
+  }
 
-    return <SSLContent {...props} handler={handler} handlerState={sslPart.state} descriptionSlot={<Description />} />;
-  });
-}
-
-export const SSLPanel = createSSLPanel(SSLDescription);
+  return <SSL {...props} handler={handler} handlerState={sslPart.state} descriptionSlot={<SSLDescription />} />;
+});

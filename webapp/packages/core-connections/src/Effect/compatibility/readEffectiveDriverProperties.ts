@@ -7,29 +7,32 @@
  */
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import type { ConditionType, IObjectPropertyInfo, ObjectPropertyLength } from '@cloudbeaver/core-sdk';
-import type { getConnectionDriverProperties } from '@cloudbeaver/core-sdk/effect/connections';
+import { type getConnectionDriverProperties, requestConnectionConfiguration } from '@cloudbeaver/core-sdk/effect/connections';
+import { Effect } from 'effect';
 
-import { readConnectionConfiguration } from './runConnectionCommand.js';
-
-export async function readEffectiveDriverProperties(
+export function readEffectiveDriverProperties(
   session: EffectSession,
   variables: getConnectionDriverProperties.Variables,
-): Promise<IObjectPropertyInfo[]> {
-  const { properties } = await readConnectionConfiguration(
-    session,
-    () => {
-      if (!session.active) {
-        throw new Error('The connection driver properties session is no longer active');
-      }
-    },
-    api => api.getConnectionDriverProperties(variables),
-  );
+  current: () => boolean,
+): Effect.Effect<IObjectPropertyInfo[], unknown> {
+  const enter = () => {
+    if (!session.active || !current()) {
+      throw new Error('The connection driver properties session is no longer active');
+    }
+  };
 
-  return properties.map((property): IObjectPropertyInfo => ({
-    ...property,
-    length: property.length as ObjectPropertyLength,
-    features: [...property.features],
-    validValues: property.validValues && [...property.validValues],
-    conditions: property.conditions?.map(condition => ({ ...condition, conditionType: condition.conditionType as ConditionType })),
-  }));
+  return session.run(
+    Effect.gen(function* effectiveDriverProperties() {
+      const { properties } = yield* requestConnectionConfiguration(enter, api => api.getConnectionDriverProperties(variables));
+      yield* Effect.try(enter);
+
+      return properties.map((property): IObjectPropertyInfo => ({
+        ...property,
+        length: property.length as ObjectPropertyLength,
+        features: [...property.features],
+        validValues: property.validValues && [...property.validValues],
+        conditions: property.conditions?.map(condition => ({ ...condition, conditionType: condition.conditionType as ConditionType })),
+      }));
+    }),
+  );
 }

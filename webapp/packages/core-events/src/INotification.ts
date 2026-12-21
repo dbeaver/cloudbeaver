@@ -6,11 +6,16 @@
  * you may not use this file except in compliance with the License.
  */
 
-export interface IProcessNotificationState {
+export interface IProcessNotificationSnapshot {
   readonly error: Error | null;
   readonly title: string;
   readonly status: ENotificationType;
   readonly message: string | null;
+}
+
+export interface IProcessNotificationState extends IProcessNotificationSnapshot {
+  readonly subscribe?: (listener: () => void) => () => void;
+  readonly getSnapshot?: () => IProcessNotificationSnapshot;
   init: (title: string, message?: string) => void;
   resolve: (title: string, message?: string) => void;
   reject: (error: Error, title?: string, message?: string) => void;

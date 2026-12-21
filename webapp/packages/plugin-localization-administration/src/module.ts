@@ -6,21 +6,37 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import {
+  Bootstrap,
+  ModuleRegistry,
+  value,
+  type ApplicationServices,
+  type RegisterAfterBootstrap,
+  type RegisterBootstrapSlot,
+} from '@cloudbeaver/core-di';
+import { acquireAdministrationConfiguration } from '@cloudbeaver/plugin-administration/module';
 
-import { LocaleService } from './LocaleService.js';
+import { registerLocale } from './LocaleService.js';
 import { LocalizationAdministrationPluginBootstrap } from './PluginBootstrap.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-localization-administration',
 
-  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
-    if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(LocaleService).addSingleton(LocalizationAdministrationPluginBootstrap);
-      registerBootstrapSlot(provider => provider.getService(LocaleService));
-      registerBootstrapSlot(provider => provider.getService(LocalizationAdministrationPluginBootstrap));
+  configure: (
+    serviceCollection,
+    _registerAfterBootstrap?: RegisterAfterBootstrap,
+    registerBootstrapSlot?: RegisterBootstrapSlot,
+    services?: ApplicationServices,
+  ) => {
+    const configuration = acquireAdministrationConfiguration(services);
+
+    if (registerBootstrapSlot && configuration) {
+      const bootstrap = new LocalizationAdministrationPluginBootstrap(configuration.wizardHeader);
+      serviceCollection.addTransient(LocalizationAdministrationPluginBootstrap, value(bootstrap));
+      registerBootstrapSlot(registerLocale);
+      registerBootstrapSlot(() => bootstrap);
     } else {
-      serviceCollection.addSingleton(Bootstrap, LocaleService).addSingleton(Bootstrap, LocalizationAdministrationPluginBootstrap);
+      serviceCollection.addSingleton(Bootstrap, registerLocale).addSingleton(Bootstrap, LocalizationAdministrationPluginBootstrap);
     }
   },
 });

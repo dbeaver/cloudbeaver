@@ -6,7 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 /// <reference types="vite/client" />
-import { makeObservable, observable } from 'mobx';
+import { AtomRef } from 'effect/reactivity';
+import { createAtom, observable } from 'mobx';
 
 import { injectable } from '@cloudbeaver/core-di';
 import { ServerConfigResource } from '@cloudbeaver/core-root';
@@ -47,43 +48,76 @@ export class DevToolsService {
     return this.settings.configuration ?? this.serverConfigResource.data?.configurationMode ?? false;
   }
 
-  private readonly settings: IDevToolsSettings;
+  private readonly state = AtomRef.make(getDefaultDevToolsSettings());
+  private release?: () => Promise<void>;
+  // Menu predicates still participate in the view's MobX tracking.
+  private readonly menu = createAtom('DevTools menu');
+  private get settings(): IDevToolsSettings {
+    this.menu.reportObserved();
+    return this.state.value;
+  }
 
   constructor(
     private readonly serverConfigResource: ServerConfigResource,
     private readonly storageService: StorageService,
-  ) {
-    this.settings = getDefaultDevToolsSettings();
+  ) {}
 
-    makeObservable<this, 'settings'>(this, {
-      settings: observable,
-    });
+  register(): void {
+    if (this.release) {
+      return;
+    }
 
-    this.storageService.registerSettings(DEVTOOLS, this.settings, getDefaultDevToolsSettings);
-    this.serverConfigResource.onDataUpdate.addHandler(this.syncSettingsOverride.bind(this));
+    const incoming = observable.object(getDefaultDevToolsSettings());
+    this.release = this.storageService.retainObservedSettings(
+      DEVTOOLS,
+      incoming,
+      listener => this.state.subscribe(listener),
+      getDefaultDevToolsSettings,
+      undefined,
+      {
+        snapshot: () => this.state.value,
+        onApplied: () => {
+          this.state.set({ ...incoming });
+          this.menu.reportChanged();
+        },
+      },
+    );
+
+    this.serverConfigResource.onDataUpdate.addHandler(this.syncSettingsOverride);
   }
 
-  switch() {
-    this.settings.enabled = !this.settings.enabled;
+  async [Symbol.asyncDispose](): Promise<void> {
+    const release = this.release;
+
+    if (!release) {
+      return;
+    }
+
+    this.release = undefined;
+    this.serverConfigResource.onDataUpdate.removeHandler(this.syncSettingsOverride);
+    await release();
+  }
+
+  switch(): void {
+    this.update({ enabled: !this.isEnabled });
+  }
+  setOverride(override: boolean): void {
+    this.update({ override });
+  }
+  setDistributedMode(distributed: boolean): void {
+    this.update({ distributed });
+  }
+  setConfigurationMode(configuration: boolean): void {
+    this.update({ configuration });
+  }
+
+  private update(patch: Partial<IDevToolsSettings>): void {
+    this.state.set({ ...this.state.value, ...patch });
+    this.menu.reportChanged();
     this.syncSettingsOverride();
   }
 
-  setOverride(override: boolean) {
-    this.settings.override = override;
-    this.syncSettingsOverride();
-  }
-
-  setDistributedMode(distributed: boolean) {
-    this.settings.distributed = distributed;
-    this.syncSettingsOverride();
-  }
-
-  setConfigurationMode(configuration: boolean) {
-    this.settings.configuration = configuration;
-    this.syncSettingsOverride();
-  }
-
-  private syncSettingsOverride() {
+  private readonly syncSettingsOverride = (): void => {
     if (this.isOverride && this.isEnabled) {
       const overrides: Parameters<ServerConfigResource['applyDisplayModeOverrides']>[0] = {};
 
@@ -97,7 +131,7 @@ export class DevToolsService {
 
       this.serverConfigResource.applyDisplayModeOverrides(overrides);
     }
-  }
+  };
 }
 
 function getDefaultDevToolsSettings(): IDevToolsSettings {

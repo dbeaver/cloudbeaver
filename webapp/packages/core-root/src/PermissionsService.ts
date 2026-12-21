@@ -6,8 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 import { injectable } from '@cloudbeaver/core-di';
-import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
-import { CachedResource } from '@cloudbeaver/core-resource';
 
 import { ServerConfigResource } from './ServerConfigResource.js';
 import { ServerLicenseStatusResource } from './ServerLicenseStatusResource.js';
@@ -30,18 +28,11 @@ export class PermissionsService {
     private readonly serverLicenseStatusResource: ServerLicenseStatusResource,
   ) {}
 
-  requirePublic<T>(resource: CachedResource<any, any, T, any, any>, map?: (param: void) => T): this {
-    this.serverLicenseStatusResource.preload(resource).outdateResource(resource, map && (() => map(undefined)));
-    resource.before(ExecutorInterrupter.interrupter(() => this.publicDisabled));
-
-    return this;
-  }
-
   has(id: string): boolean {
     return this.sessionPermissionsResource.has(id);
   }
 
-  async hasAsync(id: string): Promise<boolean> {
+  hasAsync(id: string): Promise<boolean> {
     return this.sessionPermissionsResource.hasAsync(id);
   }
 

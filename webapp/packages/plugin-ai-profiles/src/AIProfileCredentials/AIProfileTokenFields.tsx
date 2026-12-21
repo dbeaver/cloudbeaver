@@ -9,10 +9,18 @@
 import { observer } from 'mobx-react-lite';
 import { useState } from 'react';
 
-import { Button, ConfirmationDialog, Container, InputField, SAVED_VALUE_INDICATOR, useTranslate } from '@cloudbeaver/core-blocks';
+import {
+  useSessionNotifications,
+  useSessionDialogs,
+  Button,
+  ConfirmationDialog,
+  Container,
+  InputField,
+  SAVED_VALUE_INDICATOR,
+  useTranslate,
+} from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import type { IFormProps } from '@cloudbeaver/core-ui';
 
 import { getAIProfileCredentialsFormPart } from './getAIProfileCredentialsFormPart.js';
@@ -25,8 +33,8 @@ interface Props extends IFormProps<IAIProfileCredentialsFormState> {
 
 export const AIProfileTokenFields = observer<Props>(function AIProfileTokenFields({ formState, profile }) {
   const translate = useTranslate();
-  const commonDialogService = useService(CommonDialogService);
-  const notificationService = useService(NotificationService);
+  const commonDialogService = useSessionDialogs();
+  const notificationService = useSessionNotifications();
   const part = getAIProfileCredentialsFormPart(formState);
   const aiProfilesResource = useService(AIProfilesResource);
   const [resetting, setResetting] = useState(false);

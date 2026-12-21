@@ -6,39 +6,35 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { useEffect } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { observable, reaction, toJS } from 'mobx';
 
 import { useObservableRef } from '@cloudbeaver/core-blocks';
-import type { ConnectionInfoResource } from '@cloudbeaver/core-connections';
+import { connectionDraft } from '../ConnectionFormState.js';
 import { type ConnectionConfigInput, type IObjectPropertyInfo } from '@cloudbeaver/core-sdk';
 import { type ILoadableState } from '@cloudbeaver/core-utils';
 import { type IFormState } from '@cloudbeaver/core-ui';
 
 import type { IConnectionFormState } from '../IConnectionFormState.js';
 
-interface Payload {
+interface IPayload {
   formState: IFormState<IConnectionFormState>;
   config: ConnectionConfigInput;
   selected: boolean;
 }
 
-export type DriverPropertiesReader = Pick<ConnectionInfoResource, 'getConnectionDriverProperties'>;
-
-interface State extends ILoadableState {
+interface IState extends ILoadableState {
   properties: IObjectPropertyInfo[] | null;
-  loading: boolean;
-  loaded: boolean;
   exception: Error | null;
   promise: Promise<IObjectPropertyInfo[]> | null;
-  payload: Payload;
-  connectionInfoResource: DriverPropertiesReader;
+  payload: IPayload;
   load: () => Promise<void>;
   reset: () => void;
 }
 
-export function useDriverProperties(payload: Payload, connectionInfoResource: DriverPropertiesReader): State {
-  const state = useObservableRef<State>(
+export function useDriverProperties(payload: IPayload): IState {
+  const request = useRef<AbortController | null>(null);
+  const state = useObservableRef<IState>(
     () => ({
       properties: null,
       exception: null,
@@ -53,23 +49,46 @@ export function useDriverProperties(payload: Payload, connectionInfoResource: Dr
         return this.promise !== null;
       },
       async load() {
+        const { formState, config } = this.payload;
+        const draft = connectionDraft(formState);
+
+        if (!draft.current || request.current) {
+          return;
+        }
+
+        const controller = new AbortController();
+        request.current = controller;
+        const current = () =>
+          draft.current && request.current === controller && this.payload.formState === formState && this.payload.config === config;
+
         try {
           this.exception = null;
 
           // Preparation runs formatting first, then updates the config with defaults.
           // We need to guarantee that the config is the same as the one sent to the test connection function;
           // otherwise, the backend will return only partial data.
-          await this.payload.formState.prepareTask.execute(this.payload.formState);
-          this.promise = this.connectionInfoResource.getConnectionDriverProperties(this.payload.formState.state.projectId, this.payload.config);
+          this.promise = formState.prepareTask.execute(formState).then(() => (current() ? draft.readDriverDefaults(config, controller.signal) : []));
           const properties = await this.promise;
-          this.properties = properties;
-        } catch (exception: any) {
-          this.exception = exception;
+
+          if (current()) {
+            this.properties = properties;
+          }
+        } catch (exception) {
+          if (current()) {
+            this.exception = exception instanceof Error ? exception : new Error(String(exception));
+          }
         } finally {
-          this.promise = null;
+          if (request.current === controller) {
+            request.current = null;
+            this.promise = null;
+          }
         }
       },
       reset() {
+        request.current?.abort();
+        request.current = null;
+        this.promise = null;
+        this.exception = null;
         this.properties = null;
       },
     }),
@@ -78,12 +97,12 @@ export function useDriverProperties(payload: Payload, connectionInfoResource: Dr
       promise: observable.ref,
       exception: observable.ref,
       payload: observable.ref,
-      connectionInfoResource: observable.ref,
     },
-    { payload, connectionInfoResource },
+    { payload },
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => () => state.reset(), [payload.formState, payload.config, state]);
+  useLayoutEffect(() => {
     const disposer = reaction(
       () => {
         const state = payload.config;
@@ -97,7 +116,7 @@ export function useDriverProperties(payload: Payload, connectionInfoResource: Dr
         };
       },
       () => {
-        if (!payload.selected) {
+        if (!payload.selected || request.current) {
           state.reset();
         }
       },

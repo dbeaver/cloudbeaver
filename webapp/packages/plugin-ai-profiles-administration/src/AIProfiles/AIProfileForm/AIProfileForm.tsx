@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { observer } from 'mobx-react-lite';
+import { useSyncExternalStore } from 'react';
 
 import { Loader } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
@@ -14,16 +14,17 @@ import { useService } from '@cloudbeaver/core-di';
 import { AIProfileFormService } from './AIProfileFormService.js';
 import { AIProfileFormPanel } from './AIProfileFormPanel.js';
 
-export const AIProfileForm = observer(function AIProfileForm() {
+export function AIProfileForm(): React.JSX.Element | null {
   const aiProfileFormService = useService(AIProfileFormService);
+  const formState = useSyncExternalStore(aiProfileFormService.subscribe, aiProfileFormService.getSnapshot);
 
-  if (!aiProfileFormService.formState) {
+  if (!formState) {
     return null;
   }
 
   return (
     <Loader suspense>
-      <AIProfileFormPanel formState={aiProfileFormService.formState} />
+      <AIProfileFormPanel formState={formState} />
     </Loader>
   );
-});
+}

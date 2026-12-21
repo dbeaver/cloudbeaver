@@ -9,12 +9,11 @@ import { useState } from 'react';
 
 import type { AdministrationScreenService } from '@cloudbeaver/core-administration';
 import { type useAutoLoad, useAutoLoadWith } from '@cloudbeaver/core-blocks';
-import { type IServiceProvider, useCurrentServiceProvider } from '@cloudbeaver/core-di';
 
 import type { WizardStepperSource } from '../AdministrationScreen/ConfigurationWizard/WizardStepper.js';
 import type { WizardTopAppBarService } from '../AdministrationScreen/ConfigurationWizard/WizardTopAppBar/WizardTopAppBarService.js';
 import {
-  Administration,
+  type Administration,
   type AdministrationItems,
   type AdministrationOptionsPanel,
   type AdministrationTabStateSource,
@@ -38,9 +37,9 @@ export interface IAdministrationRenderBinding {
   readonly sessionExpiry: Parameters<typeof useAutoLoadWith>[0];
 }
 
-export function bindAdministration(provider: IServiceProvider, binding: IAdministrationRenderBinding): typeof Administration {
+export function bindAdministration(binding: IAdministrationRenderBinding): typeof Administration {
   const useBoundAutoLoad: typeof useAutoLoad = (...args) => useAutoLoadWith(binding.sessionExpiry, ...args);
-  const BoundAdministration = createAdministration(
+  return createAdministration(
     () => binding.readSupportInstruction,
     useBoundAutoLoad,
     () => binding.administrationItems,
@@ -55,10 +54,4 @@ export function bindAdministration(provider: IServiceProvider, binding: IAdminis
     createAdministrationCaptureViewContext(() => binding.tabStateSource.activeScreen),
     createDrawerItem(() => binding.wizardStepAvailability),
   );
-
-  return function ProviderAdministration(props) {
-    const currentProvider = useCurrentServiceProvider();
-
-    return currentProvider === provider ? <BoundAdministration {...props} /> : <Administration {...props} />;
-  };
 }

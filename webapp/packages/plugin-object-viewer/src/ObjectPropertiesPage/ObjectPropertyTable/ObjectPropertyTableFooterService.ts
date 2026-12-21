@@ -5,35 +5,40 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { ConnectionInfoResource, EConnectionFeature } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
-import { DATA_CONTEXT_NAV_NODES, ENodeFeature, type NavNode, NavTreeResource, NavTreeSettingsService } from '@cloudbeaver/core-navigation-tree';
-import { ACTION_DELETE, ActionService, MenuService } from '@cloudbeaver/core-view';
-import { NodeDeletionService } from '@cloudbeaver/plugin-navigation-tree';
+import { type ConnectionInfoResource, EConnectionFeature } from '@cloudbeaver/core-connections';
+import {
+  DATA_CONTEXT_NAV_NODES,
+  ENodeFeature,
+  type NavNode,
+  type NavTreeResource,
+  type NavTreeSettingsService,
+} from '@cloudbeaver/core-navigation-tree';
+import { ACTION_DELETE, type ActionService, type IActionHandlerOptions, type MenuService } from '@cloudbeaver/core-view';
+import type { INodeDeletionActions } from '@cloudbeaver/plugin-navigation-tree';
 
 import { DATA_CONTEXT_OBJECT_TABLE_NAVIGATION_WRITE_PENDING } from './DATA_CONTEXT_OBJECT_TABLE_NAVIGATION_WRITE_PENDING.js';
 import { MENU_OBJECT_VIEWER_FOOTER } from './MENU_OBJECT_VIEWER_FOOTER.js';
 
-@injectable(() => [NavTreeResource, NodeDeletionService, NavTreeSettingsService, MenuService, ActionService, ConnectionInfoResource])
 export class ObjectPropertyTableFooterService {
   constructor(
     private readonly navTreeResource: NavTreeResource,
-    private readonly nodeDeletionService: NodeDeletionService,
+    private readonly deletion: INodeDeletionActions,
     private readonly navTreeSettingsService: NavTreeSettingsService,
     private readonly menuService: MenuService,
     private readonly actionService: ActionService,
     private readonly connectionInfoResource: ConnectionInfoResource,
   ) {}
 
-  registerFooterActions() {
+  registerFooterActions(addDeleteAction: (handler: IActionHandlerOptions) => void = handler => this.actionService.addHandler(handler)): void {
     this.menuService.addCreator({
       menus: [MENU_OBJECT_VIEWER_FOOTER],
+      observation: this.deletion.observation,
       contexts: [DATA_CONTEXT_NAV_NODES],
       isApplicable: () => this.navTreeSettingsService.deleting,
       getItems: (_, items) => [...items, ACTION_DELETE],
     });
 
-    this.actionService.addHandler({
+    addDeleteAction({
       id: 'object-viewer-footer-base',
       menus: [MENU_OBJECT_VIEWER_FOOTER],
       contexts: [DATA_CONTEXT_NAV_NODES],
@@ -52,7 +57,7 @@ export class ObjectPropertyTableFooterService {
         if (action === ACTION_DELETE) {
           const selected = context.get(DATA_CONTEXT_NAV_NODES)!();
           return (
-            this.nodeDeletionService.isDeleting ||
+            this.deletion.readIsDeleting() ||
             context.get(DATA_CONTEXT_OBJECT_TABLE_NAVIGATION_WRITE_PENDING) === true ||
             !selected.some(node => this.canDelete(node))
           );
@@ -63,7 +68,7 @@ export class ObjectPropertyTableFooterService {
       handler: async (context, action) => {
         if (action === ACTION_DELETE && !this.navTreeResource.isWritePending()) {
           const selected = context.get(DATA_CONTEXT_NAV_NODES)!();
-          await this.nodeDeletionService.delete(selected);
+          await this.deletion.deleteNodes(selected);
         }
       },
     });

@@ -6,21 +6,25 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
+import { injectable } from '@cloudbeaver/core-di';
+import { AIEngineCatalogAccess } from '@cloudbeaver/plugin-ai';
+import { AIProfilesResource } from '../AIProfilesResource.js';
+import { bindCredentialsInputs } from './getAIProfileCredentialsFormPart.js';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { FormBaseService, FormMode, FormState } from '@cloudbeaver/core-ui';
 
 import type { IAIProfileCredentialsFormState } from './IAIProfileCredentialsFormState.js';
 
-@injectable(() => [LocalizationService, NotificationService, IServiceProvider])
+@injectable(() => [LocalizationService, NotificationService, AIProfilesResource, AIEngineCatalogAccess])
 export class AIProfileCredentialsFormService extends FormBaseService<IAIProfileCredentialsFormState> {
   private formState: FormState<IAIProfileCredentialsFormState> | null = null;
 
   constructor(
     localizationService: LocalizationService,
     notificationService: NotificationService,
-    private readonly serviceProvider: IServiceProvider,
+    private readonly aiProfilesResource: AIProfilesResource,
+    private readonly engines: AIEngineCatalogAccess,
   ) {
     super(localizationService, notificationService, 'AIProfileCredentialsForm');
   }
@@ -30,7 +34,8 @@ export class AIProfileCredentialsFormService extends FormBaseService<IAIProfileC
       return null;
     }
 
-    this.formState = new FormState(this.serviceProvider, this, { profileId }).setMode(FormMode.Edit);
+    this.formState = new FormState(this, { profileId }).setMode(FormMode.Edit);
+    bindCredentialsInputs(this.formState, this.aiProfilesResource, this.engines);
     this.formState.disposeTask.addHandler(() => {
       this.formState = null;
     });

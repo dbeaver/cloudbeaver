@@ -6,9 +6,13 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { Effect } from 'effect';
+import { createElement } from 'react';
+import type { TabContainerPanelComponent } from '@cloudbeaver/core-ui';
+import type { IConnectionFormProps } from '@cloudbeaver/plugin-connections';
 import { injectable } from '@cloudbeaver/core-di';
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { ConnectionInfoResource, isConnectionInfoParamEqual } from '@cloudbeaver/core-connections';
+import { readConnectionEvidence, isConnectionInfoParamEqual } from '@cloudbeaver/core-connections';
 import { ConnectionFormService } from '@cloudbeaver/plugin-connections';
 import { getConnectionAiPart } from './getConnectionAiPart.js';
 import { FEATURE_AI_ID, ServerConfigResource } from '@cloudbeaver/core-root';
@@ -27,7 +31,6 @@ const ConnectionAiForm = importLazyComponent(() => import('./ConnectionAiForm.js
   ConnectionInfoAiResource,
   AIChatMessageService,
   AIChatConversationsResource,
-  ConnectionInfoResource,
   CommonDialogService,
   LocalizationService,
 ])
@@ -38,8 +41,7 @@ export class ConnectionAiSettingsService {
     private readonly serverConfigResource: ServerConfigResource,
     private readonly connectionInfoAiResource: ConnectionInfoAiResource,
     private readonly aiChatMessageService: AIChatMessageService,
-    private readonly conversations: AIChatConversationsResource,
-    private readonly connectionInfoResource: ConnectionInfoResource,
+    private readonly aiChatConversationsResource: AIChatConversationsResource,
     private readonly commonDialogService: CommonDialogService,
     private readonly localizationService: LocalizationService,
   ) {
@@ -51,27 +53,28 @@ export class ConnectionAiSettingsService {
       if (data.stage === 'before' && this.isAiEnabled() && data.data.connectionKey) {
         const key = data.data.connectionKey;
         const access = this.connectionInfoAiResource.require(key);
-        const ownsConversation = this.conversations.captureOwner();
+        const ownsConversation = this.aiChatConversationsResource.captureOwner();
         const ownsSend = contexts.getContext(messageSendIsCurrent);
-        const conversation = this.conversations.get(data.data.conversationId);
+        const conversation = this.aiChatConversationsResource.get(data.data.conversationId);
         const current = () =>
           access.current() &&
           ownsSend() &&
           ownsConversation() &&
           !!conversation?.dataSourceId &&
           isConnectionInfoParamEqual(key, conversation.dataSourceId) &&
-          this.conversations.isCurrentRow(conversation);
+          this.aiChatConversationsResource.isCurrentRow(conversation);
 
-        const connection = await this.connectionInfoResource.load(key);
+        const evidence = await Effect.runPromise(readConnectionEvidence(access.session, key));
+        const { connection } = evidence;
 
-        if (!current() || !connection || this.connectionInfoResource.get(key) !== connection) {
+        if (!current() || !evidence.isCurrent()) {
           ExecutorInterrupter.interrupt(contexts);
           return;
         }
 
         if (connection.canEdit) {
           const info = await access.loadSettings();
-          const admitted = () => current() && info.isCurrent() && this.connectionInfoResource.get(key) === connection;
+          const admitted = () => current() && info.isCurrent() && evidence.isCurrent();
 
           if (!admitted()) {
             ExecutorInterrupter.interrupt(contexts);
@@ -111,16 +114,19 @@ export class ConnectionAiSettingsService {
       }
     });
 
+    const panel: TabContainerPanelComponent<IConnectionFormProps> = props =>
+      createElement(ConnectionAiForm, { ...props, info: this.connectionInfoAiResource });
+
     this.connectionFormService.parts.add({
       key: this.key,
       name: 'plugin_connection_form_ai_name',
       title: 'plugin_connection_form_ai_name',
       icon: '/icons/core_blocks_sparkles.svg',
       order: 7,
-      stateGetter: context => () => getConnectionAiPart(context.formState),
+      stateGetter: context => () => getConnectionAiPart(context.formState, this.connectionInfoAiResource),
       getLoader: () => [this.serverConfigResource.loaderState()],
       isHidden: (_, context) => !context || !this.isAiEnabled(),
-      panel: () => ConnectionAiForm,
+      panel: () => panel,
     });
   }
 

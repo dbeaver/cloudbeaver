@@ -8,9 +8,8 @@
 
 import { observer } from 'mobx-react-lite';
 
-import { Expandable, Link, useTranslate } from '@cloudbeaver/core-blocks';
+import { useSessionNotifications, Expandable, Link, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
 import { AiFunctionType } from '@cloudbeaver/core-sdk';
 
 import { UnstyledButton } from '@dbeaver/ui-kit';
@@ -26,7 +25,7 @@ interface Props {
 export const AIChatFunctionFormatter = observer<Props>(function AIChatFunctionFormatter({ message }) {
   const translate = useTranslate();
   const aiChatFunctionRegistryService = useService(AIChatFunctionRegistryService);
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
 
   if (message.functionResult.type !== AiFunctionType.Action) {
     const func = aiChatFunctionRegistryService.getFunction(message.functionCall.functionName);

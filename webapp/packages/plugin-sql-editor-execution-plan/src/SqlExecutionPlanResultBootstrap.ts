@@ -21,9 +21,15 @@ export class SqlExecutionPlanResultBootstrap extends Bootstrap {
   ) {
     super();
 
-    this.sqlResultTabsService.onResultTabClose.addHandler(({ state, tabId }) => {
-      this.sqlExecutionPlanService.removeExecutionPlanTab(state, tabId);
-    });
+    this.sqlResultTabsService.onResultTabClose.addHandler(this.onClose);
+  }
+
+  private readonly onClose: Parameters<SqlResultTabsService['onResultTabClose']['addHandler']>[0] = ({ state, tabId }) => {
+    this.sqlExecutionPlanService.removeExecutionPlanTab(state, tabId);
+  };
+
+  protected override dispose(): void {
+    this.sqlResultTabsService.onResultTabClose.removeHandler(this.onClose);
   }
 
   override register(): void {

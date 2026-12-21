@@ -34,6 +34,7 @@ export class OptionsPanelService extends Disposable {
   private readonly activeObservation = createAtom('Options panel active');
   private readonly componentObservation = createAtom('Options panel component');
   private retired = false;
+  private revision = 0;
 
   constructor(private readonly navigationService: NavigationService) {
     super();
@@ -84,14 +85,16 @@ export class OptionsPanelService extends Disposable {
   }
 
   async open(component: () => React.FC, setContext?: () => void): Promise<boolean> {
-    if (!this.isCurrent() || !(await this.close()) || !this.isCurrent()) {
+    const revision = this.revision;
+
+    if (!this.isCurrent() || !(await this.close()) || !this.isCurrent() || revision !== this.revision) {
       return false;
     }
 
     return runInAction(() => {
       setContext?.();
 
-      if (!this.isCurrent()) {
+      if (!this.isCurrent() || revision !== this.revision) {
         return false;
       }
 
@@ -102,6 +105,8 @@ export class OptionsPanelService extends Disposable {
   }
 
   async close(context?: IExecutionContext<any>): Promise<boolean> {
+    const revision = this.revision;
+
     if (!this.isCurrent()) {
       return false;
     }
@@ -114,13 +119,13 @@ export class OptionsPanelService extends Disposable {
 
     const interrupted = contexts.getContext(ExecutorInterrupter.interruptContext);
 
-    if (interrupted.interrupted || !this.isCurrent()) {
+    if (interrupted.interrupted || !this.isCurrent() || revision !== this.revision) {
       return false;
     }
 
     await this.closeTask.execute('after', context);
 
-    if (!this.isCurrent()) {
+    if (!this.isCurrent() || revision !== this.revision) {
       return false;
     }
 
@@ -129,10 +134,20 @@ export class OptionsPanelService extends Disposable {
     return true;
   }
 
+  // Session retirement cannot wait for, or be vetoed by, a discard dialog.
+  invalidate(component: () => React.FC): void {
+    this.revision++;
+
+    if (this.isOpen(component)) {
+      this.publish(emptyPanel);
+    }
+  }
+
   protected override dispose(): void {
     if (!this.retired) {
       this.retired = true;
       this.navigationService.navigationTask.removeHandler(this.navigationHandler);
+      this.publish(emptyPanel);
     }
   }
 

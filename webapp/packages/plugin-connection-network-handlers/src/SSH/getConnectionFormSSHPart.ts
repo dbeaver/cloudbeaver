@@ -5,22 +5,16 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { createDataContext, DATA_CONTEXT_DI_PROVIDER } from '@cloudbeaver/core-data-context';
+import { createDataContext } from '@cloudbeaver/core-data-context';
 import type { IFormState } from '@cloudbeaver/core-ui';
+import { connectionDraft, getConnectionFormOptionsPart, type IConnectionFormState } from '@cloudbeaver/plugin-connections';
 import { ConnectionFormSSHPart } from './ConnectionFormSSHPart.js';
-import { ConnectionInfoResource } from '@cloudbeaver/core-connections';
-import { NetworkHandlerCatalogAccess } from '@cloudbeaver/plugin-network-handlers';
-import { getConnectionFormOptionsPart, type IConnectionFormState } from '@cloudbeaver/plugin-connections';
 
 const DATA_CONTEXT_CONNECTION_FORM_SSH_PART = createDataContext<ConnectionFormSSHPart>('Connection Form SSH Part');
 
 export function getConnectionFormSSHPart(formState: IFormState<IConnectionFormState>): ConnectionFormSSHPart {
-  return formState.getPart(DATA_CONTEXT_CONNECTION_FORM_SSH_PART, context => {
-    const di = context.get(DATA_CONTEXT_DI_PROVIDER)!;
-    const connectionInfoResource = di.getService(ConnectionInfoResource);
-    const catalog = di.getService(NetworkHandlerCatalogAccess);
-    const optionsPart = getConnectionFormOptionsPart(formState);
-
-    return new ConnectionFormSSHPart(formState, catalog, connectionInfoResource, optionsPart);
+  return formState.getPart(DATA_CONTEXT_CONNECTION_FORM_SSH_PART, () => {
+    const draft = connectionDraft(formState);
+    return new ConnectionFormSSHPart(draft, draft.service.inputs.network, getConnectionFormOptionsPart(formState));
   });
 }

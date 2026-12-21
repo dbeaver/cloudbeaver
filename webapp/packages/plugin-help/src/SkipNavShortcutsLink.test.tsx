@@ -22,15 +22,8 @@ vi.mock('@cloudbeaver/core-app', () => ({
 
 vi.mock('@cloudbeaver/core-blocks', () => ({
   importLazyComponent: () => mocks.ShortcutsDialog,
+  useSessionDialogs: () => ({ open: mocks.open }),
   useTranslate: () => (key: string) => (key === 'shortcuts_title' ? 'Keyboard shortcuts' : key),
-}));
-
-vi.mock('@cloudbeaver/core-di', () => ({
-  useService: () => ({ open: mocks.open }),
-}));
-
-vi.mock('@cloudbeaver/core-dialogs', () => ({
-  CommonDialogService: vi.fn(),
 }));
 
 vi.mock('@dbeaver/ui-kit', () => ({
@@ -56,6 +49,15 @@ describe('SkipNavShortcutsLink', () => {
 
     await user.click(getByRole('button', { name: 'Keyboard shortcuts' }));
 
+    expect(mocks.open).toHaveBeenCalledOnce();
+    expect(mocks.open).toHaveBeenCalledWith(mocks.ShortcutsDialog, undefined);
+  });
+
+  it('opens the shortcuts dialog from the keyboard', async () => {
+    const { getByRole, user } = renderInApp(<SkipNavShortcutsLink />);
+    await user.tab();
+    expect(getByRole('button', { name: 'Keyboard shortcuts' })).toHaveFocus();
+    await user.keyboard('{Enter}');
     expect(mocks.open).toHaveBeenCalledOnce();
     expect(mocks.open).toHaveBeenCalledWith(mocks.ShortcutsDialog, undefined);
   });

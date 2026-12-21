@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { useService } from '@cloudbeaver/core-di';
-import { SessionExpireService } from '@cloudbeaver/core-root';
+import { useSessionExpiry } from '@cloudbeaver/core-root';
 import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import { LoadingError } from '@cloudbeaver/core-utils';
 import { useAtomValue } from '@effect/atom-react';
@@ -19,7 +19,7 @@ import { aiProfileCatalog, emptyAIProfileCatalog } from '../state/aiProfileCatal
 export function useAIProfiles(): { data: readonly AIProfile[]; isLoading: () => boolean; reload: () => Promise<void> } {
   const session = useEffectSession();
   const aiProfilesResource = useService(AIProfilesResource);
-  const sessionExpireService = useService(SessionExpireService);
+  const sessionExpireService = useSessionExpiry();
   const snapshot = useAtomValue(aiProfileCatalog);
   const active = session?.active === true && !sessionExpireService.expired;
 

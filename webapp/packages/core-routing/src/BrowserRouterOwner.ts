@@ -7,6 +7,10 @@
  */
 import { createRouter, errorCodes, type Middleware, type Router, type State, type SubscribeFn } from 'router5';
 import browserPlugin from 'router5-plugin-browser';
+import type { Context } from 'effect';
+
+import type { PopupWindows } from './PopupWindows.js';
+import type { ScreenRegistry, ScreenRouteEvents } from './Screen/ScreenRegistry.js';
 
 export class BrowserRouterOwner {
   readonly router: Router;
@@ -103,5 +107,9 @@ export class BrowserRouterOwner {
 }
 
 export class BorrowedBrowserRouter {
-  constructor(readonly owner: BrowserRouterOwner) {}
+  constructor(
+    readonly owner: BrowserRouterOwner,
+    readonly acquireScreens?: (routing: Context.Service.Shape<typeof ScreenRouteEvents>) => Context.Service.Shape<typeof ScreenRegistry>,
+    readonly acquirePopupWindows?: () => Context.Service.Shape<typeof PopupWindows>,
+  ) {}
 }

@@ -8,19 +8,10 @@
 
 import { observer } from 'mobx-react-lite';
 
-import { Alert, StaticImage, useAutoLoad, useResource, useTranslate } from '@cloudbeaver/core-blocks';
+import { Alert, StaticImage, useAdminUserPicker, useAdminTeams, useAutoLoad, useTranslate } from '@cloudbeaver/core-blocks';
 import { useTab, type TabContainerPanelComponent } from '@cloudbeaver/core-ui';
 import { ConnectionSectionWrapper, getConnectionFormOptionsPart, type IConnectionFormProps } from '@cloudbeaver/plugin-connections';
-import { CachedMapAllKey, CachedResourceOffsetPageListKey } from '@cloudbeaver/core-resource';
-import {
-  compareGrantSubjectsByLastLogin,
-  compareGrantSubjectsByName,
-  TeamsResource,
-  UsersResource,
-  UsersResourceFilterKey,
-  type AdminUser,
-  type TeamInfo,
-} from '@cloudbeaver/core-authentication';
+import { compareGrantSubjectsByLastLogin, compareGrantSubjectsByName, type AdminUser, type TeamInfo } from '@cloudbeaver/core-authentication';
 import { createConnectionParam, isCloudConnection, useConnectionOrigin } from '@cloudbeaver/core-connections';
 import { GrantManagementTable, type IGrantManagementTableColumn } from '@cloudbeaver/plugin-data-grid';
 
@@ -48,11 +39,9 @@ export const ConnectionAccessTable: TabContainerPanelComponent<IConnectionFormPr
 
   useAutoLoad(ConnectionAccessTable, accessPart, selected);
 
-  const userLoader = useResource(ConnectionAccessTable, UsersResource, CachedResourceOffsetPageListKey(0, 1000).setParent(UsersResourceFilterKey()), {
-    active: selected,
-  });
+  const users = useAdminUserPicker(selected);
 
-  const teamLoader = useResource(ConnectionAccessTable, TeamsResource, CachedMapAllKey, { active: selected });
+  const teams = useAdminTeams(selected);
 
   const optionsPart = getConnectionFormOptionsPart(formState);
   const connectionParam =
@@ -74,8 +63,6 @@ export const ConnectionAccessTable: TabContainerPanelComponent<IConnectionFormPr
     );
   }
 
-  const users = userLoader.data as AdminUser[];
-  const teams = teamLoader.data as TeamInfo[];
   const items: Array<AdminUser | TeamInfo> = [...users, ...teams];
 
   function isGranted(item: AdminUser | TeamInfo) {

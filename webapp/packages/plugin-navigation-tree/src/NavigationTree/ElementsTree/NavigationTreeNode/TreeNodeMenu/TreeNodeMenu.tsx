@@ -8,9 +8,8 @@
 import { observer } from 'mobx-react-lite';
 
 import { getComputed, Icon, type IContextMenuPosition, s, useS, useTranslate } from '@cloudbeaver/core-blocks';
-import { ConnectionInfoResource, DATA_CONTEXT_CONNECTION } from '@cloudbeaver/core-connections';
+import { connectionKeyForNode, DATA_CONTEXT_CONNECTION } from '@cloudbeaver/core-connections';
 import { useDataContextLink } from '@cloudbeaver/core-data-context';
-import { useService } from '@cloudbeaver/core-di';
 import { DATA_CONTEXT_NAV_NODE, type INodeActions, type NavNode } from '@cloudbeaver/core-navigation-tree';
 import { ContextMenu } from '@cloudbeaver/core-ui';
 import { useMenu } from '@cloudbeaver/core-view';
@@ -19,7 +18,7 @@ import { MENU_NAV_TREE } from '../../MENU_NAV_TREE.js';
 import { DATA_CONTEXT_NAV_NODE_ACTIONS } from './DATA_CONTEXT_NAV_NODE_ACTIONS.js';
 import style from './TreeNodeMenu.module.css';
 
-export interface TreeNodeMenuProps {
+export interface ITreeNodeMenuProps {
   node: NavNode;
   actions?: INodeActions;
   selected?: boolean;
@@ -27,12 +26,11 @@ export interface TreeNodeMenuProps {
   onClose?: () => void;
 }
 
-export const TreeNodeMenu = observer<TreeNodeMenuProps>(function TreeNodeMenu({ node, actions, selected, contextMenuPosition, onClose }) {
+export const TreeNodeMenu = observer<ITreeNodeMenuProps>(function TreeNodeMenu({ node, actions, selected, contextMenuPosition, onClose }) {
   const styles = useS(style);
   const translate = useTranslate();
-  const connectionInfoResource = useService(ConnectionInfoResource);
   const menu = useMenu({ menu: MENU_NAV_TREE });
-  const connectionKey = getComputed(() => connectionInfoResource.getConnectionIdForNodeId(node.projectId!, node.uri));
+  const connectionKey = getComputed(() => connectionKeyForNode(node));
 
   useDataContextLink(menu.context, (context, id) => {
     context.set(DATA_CONTEXT_NAV_NODE, node, id);

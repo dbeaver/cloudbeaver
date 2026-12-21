@@ -5,10 +5,12 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { authenticationAdministration } from '@cloudbeaver/core-authentication/Effect/composition/AuthenticationAdministration.js';
+import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
 import React from 'react';
 
 import { AdministrationItemService, type IAdministrationItem } from '@cloudbeaver/core-administration';
-import { type AdminUser, TeamsResource, UsersResource } from '@cloudbeaver/core-authentication';
+import { type AdminUser } from '@cloudbeaver/core-authentication';
 import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { TabsContainer } from '@cloudbeaver/core-ui';
@@ -39,7 +41,7 @@ export interface IUsersActionButtonProps {
   filters: IUserFilters;
 }
 
-@injectable(() => [AdministrationItemService, TeamsResource, UsersResource])
+@injectable(() => [AdministrationItemService, EffectCompatibilityBootstrap])
 export class UsersAdministrationService extends Bootstrap {
   readonly tabsContainer: TabsContainer;
   readonly userDetailsInfoPlaceholder: PlaceholderContainer<IUserDetailsInfoProps>;
@@ -50,8 +52,7 @@ export class UsersAdministrationService extends Bootstrap {
 
   constructor(
     private readonly administrationItemService: AdministrationItemService,
-    private readonly teamsResource: TeamsResource,
-    private readonly usersResource: UsersResource,
+    private readonly runtime: EffectCompatibilityBootstrap,
   ) {
     super();
     this.userDetailsInfoPlaceholder = new PlaceholderContainer();
@@ -87,13 +88,16 @@ export class UsersAdministrationService extends Bootstrap {
 
   private handleUsersDeactivate(param: string | null, configurationWizard: boolean, outside: boolean) {
     if (outside) {
-      this.usersResource.cleanNewFlags();
     }
   }
 
   private handleTeamsDeactivate(param: string | null, configurationWizard: boolean, outside: boolean) {
     if (outside) {
-      this.teamsResource.cleanNewFlags();
+      const session = this.runtime.applicationIfInitialized?.current;
+
+      if (session?.active) {
+        authenticationAdministration(session).teams.cleanNewFlags();
+      }
     }
   }
 }

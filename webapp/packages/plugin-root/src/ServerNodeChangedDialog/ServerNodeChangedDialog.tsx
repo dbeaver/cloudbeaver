@@ -5,8 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
-
 import {
   Button,
   CommonDialogBody,
@@ -17,20 +15,13 @@ import {
   useS,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
 import type { DialogComponent } from '@cloudbeaver/core-dialogs';
-import { RouterService } from '@cloudbeaver/core-routing';
 
 import style from './ServerNodeChangedDialog.module.css';
 
-export const ServerNodeChangedDialog: DialogComponent = observer(function ServerNodeChangedDialog({ rejectDialog }) {
+export const ServerNodeChangedDialog: DialogComponent<{ reload: () => void }> = function ServerNodeChangedDialog({ rejectDialog, payload }) {
   const styles = useS(style);
-  const routerService = useService(RouterService);
   const translate = useTranslate();
-
-  function reload() {
-    routerService.reload();
-  }
 
   return (
     <CommonDialogWrapper size="small" fixedSize>
@@ -42,10 +33,10 @@ export const ServerNodeChangedDialog: DialogComponent = observer(function Server
         <Button type="button" variant="secondary" onClick={() => rejectDialog()}>
           {translate('ui_processing_cancel')}
         </Button>
-        <Button type="button" onClick={reload}>
+        <Button type="button" onClick={payload.reload}>
           {translate('ui_processing_reload')}
         </Button>
       </CommonDialogFooter>
     </CommonDialogWrapper>
   );
-});
+};

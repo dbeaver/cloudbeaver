@@ -7,9 +7,9 @@
  */
 import { makeObservable, observable, toJS } from 'mobx';
 
-import { isContainsException, isPrimitive, MetadataMap } from '@cloudbeaver/core-utils';
+import { isContainsException, isPrimitive } from '@cloudbeaver/core-utils';
 
-import { CachedResourceParamKey } from './CachedResource.js';
+import { CachedResourceParamKey } from './ResourceKeys.js';
 import type { ICachedResourceMetadata } from './ICachedResourceMetadata.js';
 import type { IResource } from './IResource.js';
 import { isResourceAlias } from './ResourceAlias.js';
@@ -152,7 +152,8 @@ export abstract class Resource<
     return this.constructor.name;
   }
 
-  readResourceValue(_key: ResourceKey<TKey> | null): unknown {
+  readResourceValue(key: ResourceKey<TKey> | null): unknown;
+  readResourceValue(): unknown {
     return this.data;
   }
 
@@ -194,7 +195,7 @@ export abstract class Resource<
    * Use to extend metadata
    * @returns {Record<string, any>} Object Map
    */
-  protected getDefaultMetadata(key: TKey, metadata: MetadataMap<TKey, TMetadata>): TMetadata {
+  protected getDefaultMetadata(): TMetadata {
     return {
       loaded: false,
       outdated: true,

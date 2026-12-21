@@ -12,7 +12,7 @@ import { Cause, Effect, Exit, HashMap, Option, Scope } from 'effect';
 import { Atom, AtomRegistry, AsyncResult } from 'effect/reactivity';
 import { reaction, runInAction } from 'mobx';
 
-import { SessionDataResource } from '../../SessionDataResource.js';
+import { readSessionReadiness, sessionReadinessRevision } from '../state/sessionReadiness.js';
 import { ServerSettingsManagerService } from '../../Settings/ServerSettingsManagerService.js';
 import { ServerDefaultSettingsService } from '../../Settings/ServerDefaultSettingsService.js';
 import { SettingsTransformationService } from '../../Settings/SettingsTransformationService.js';
@@ -29,18 +29,16 @@ import { SettingsCatalogProjectionSuperseded } from './errors/SettingsCatalogPro
   ServerDefaultSettingsService,
   SettingsTransformationService,
   SettingsManagerService,
-  SessionDataResource,
 ])
 export class SettingsCatalogCompatibilityBootstrap extends Bootstrap {
   private unsubscribe?: () => void;
 
   constructor(
     private readonly runtime: EffectCompatibilityBootstrap,
-    private readonly serverManager: ServerSettingsManagerService,
-    private readonly defaults: ServerDefaultSettingsService,
-    private readonly transformations: SettingsTransformationService,
-    private readonly manager: SettingsManagerService,
-    private readonly sessionData: SessionDataResource,
+    private readonly serverSettingsManagerService: ServerSettingsManagerService,
+    private readonly serverDefaultSettingsService: ServerDefaultSettingsService,
+    private readonly settingsTransformationService: SettingsTransformationService,
+    private readonly settingsManagerService: SettingsManagerService,
   ) {
     super();
   }
@@ -50,8 +48,8 @@ export class SettingsCatalogCompatibilityBootstrap extends Bootstrap {
     let activation = Promise.resolve();
     const acceptSession = (result: AsyncResult.AsyncResult<EffectSession, unknown>) => {
       runInAction(() => {
-        this.serverManager.acceptPresentation([]);
-        this.defaults.acceptDefaults(HashMap.empty(), []);
+        this.serverSettingsManagerService.acceptPresentation([]);
+        this.serverDefaultSettingsService.acceptDefaults(HashMap.empty(), []);
       });
 
       if (result._tag !== 'Success') {
@@ -68,7 +66,7 @@ export class SettingsCatalogCompatibilityBootstrap extends Bootstrap {
       const isCurrent = () =>
         target.active && !application.isDisposed && application.current === target && target.registry.get(serverSettingsCatalogState) === state;
 
-      const projection = new SettingsCatalogProjection(this.transformations);
+      const projection = new SettingsCatalogProjection(this.settingsTransformationService);
       const sync = <A, E>(effect: Effect.Effect<A, E, AtomRegistry.AtomRegistry>) =>
         Effect.runSync(Effect.provideService(effect, AtomRegistry.AtomRegistry, target.registry));
 
@@ -87,7 +85,7 @@ export class SettingsCatalogCompatibilityBootstrap extends Bootstrap {
               yield* Effect.addFinalizer(() =>
                 Effect.sync(() => {
                   if (isCurrent()) {
-                    this.defaults.acceptDefaults(HashMap.empty(), []);
+                    this.serverDefaultSettingsService.acceptDefaults(HashMap.empty(), []);
                   }
                 }),
               );
@@ -95,24 +93,21 @@ export class SettingsCatalogCompatibilityBootstrap extends Bootstrap {
               yield* Effect.addFinalizer(() =>
                 Effect.sync(() => {
                   if (isCurrent()) {
-                    this.serverManager.acceptPresentation([]);
+                    this.serverSettingsManagerService.acceptPresentation([]);
                   }
                 }),
               );
 
               const inputs = {
                 isCurrent,
-                contributionRevision: () => this.transformations.contributionRevision,
+                contributionRevision: () => this.settingsTransformationService.contributionRevision,
                 project: (catalog: Parameters<SettingsCatalogProjection['project']>[0]) => projection.project(catalog),
-                admit: Effect.gen({ self: this }, function* admitSettingsCatalog() {
+                admit: Effect.gen(function* admitSettingsCatalog() {
                   if (!isCurrent()) {
                     return yield* new SettingsCatalogProjectionSuperseded({ incarnation: target.incarnation });
                   }
 
-                  yield* Effect.tryPromise({
-                    try: () => this.sessionData.load(),
-                    catch: cause => (cause instanceof Error ? cause : new Error(String(cause))),
-                  });
+                  yield* readSessionReadiness(target).pipe(Effect.mapError(cause => (cause instanceof Error ? cause : new Error(String(cause)))));
 
                   if (!isCurrent()) {
                     return yield* new SettingsCatalogProjectionSuperseded({ incarnation: target.incarnation });
@@ -145,8 +140,8 @@ export class SettingsCatalogCompatibilityBootstrap extends Bootstrap {
                       projection.dispose();
                     }
 
-                    this.serverManager.acceptPresentation(view?.descriptors ?? []);
-                    this.defaults.acceptDefaults(view?.defaults ?? HashMap.empty(), view?.defaultKeys ?? []);
+                    this.serverSettingsManagerService.acceptPresentation(view?.descriptors ?? []);
+                    this.serverDefaultSettingsService.acceptDefaults(view?.defaults ?? HashMap.empty(), view?.defaultKeys ?? []);
                   });
                 }
               };
@@ -161,7 +156,7 @@ export class SettingsCatalogCompatibilityBootstrap extends Bootstrap {
                 Effect.sync(() =>
                   reaction(
                     () =>
-                      this.manager.activeSettings.map(setting => ({
+                      this.settingsManagerService.activeSettings.map(setting => ({
                         ...setting,
                         access: { scope: [...setting.access.scope] },
                         options: setting.options?.map(option => ({ ...option })),
@@ -202,25 +197,18 @@ export class SettingsCatalogCompatibilityBootstrap extends Bootstrap {
               yield* Effect.acquireRelease(
                 Effect.sync(() => {
                   try {
-                    this.transformations.onChange.addHandler(contributionsChanged);
+                    this.settingsTransformationService.onChange.addHandler(contributionsChanged);
                   } catch (cause) {
-                    this.transformations.onChange.removeHandler(contributionsChanged);
+                    this.settingsTransformationService.onChange.removeHandler(contributionsChanged);
                     throw cause;
                   }
                 }),
-                () => Effect.sync(() => this.transformations.onChange.removeHandler(contributionsChanged)),
+                () => Effect.sync(() => this.settingsTransformationService.onChange.removeHandler(contributionsChanged)),
               );
 
               yield* Effect.acquireRelease(
-                Effect.sync(() => {
-                  try {
-                    this.sessionData.onDataOutdated.addHandler(invalidated);
-                  } catch (cause) {
-                    this.sessionData.onDataOutdated.removeHandler(invalidated);
-                    throw cause;
-                  }
-                }),
-                () => Effect.sync(() => this.sessionData.onDataOutdated.removeHandler(invalidated)),
+                Effect.sync(() => target.registry.subscribe(sessionReadinessRevision, invalidated)),
+                unsubscribe => Effect.sync(unsubscribe),
               );
 
               sync(state.rederive);
@@ -261,7 +249,7 @@ export class SettingsCatalogCompatibilityBootstrap extends Bootstrap {
 
   protected override dispose(): void {
     this.unsubscribe?.();
-    this.serverManager.acceptPresentation([]);
-    this.defaults.acceptDefaults(HashMap.empty(), []);
+    this.serverSettingsManagerService.acceptPresentation([]);
+    this.serverDefaultSettingsService.acceptDefaults(HashMap.empty(), []);
   }
 }

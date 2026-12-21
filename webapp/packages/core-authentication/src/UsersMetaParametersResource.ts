@@ -5,12 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
 
 import { AdminUserMetadataAccess } from './Effect/compatibility/AdminUserMetadataAccess.js';
 import type { AdminUserMetadataValue, AdminUserMetadataValues } from './Effect/domain/AdminUserMetadata.js';
 
-@injectable(() => [AdminUserMetadataAccess])
 export class UsersMetaParametersResource {
   constructor(private readonly metadata: AdminUserMetadataAccess) {}
 

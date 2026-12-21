@@ -17,15 +17,17 @@
       "path": "../core-cli"
     },
     {
-      "path": "../core-di"
-    },
-    {
-      "path": "../core-dialogs"
-    },
-    {
       "path": "../core-events"
     }
   ],
-  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
-  "exclude": ["**/node_modules", "lib/**/*"]
+  "include": [
+    "__custom_mocks__/**/*",
+    "src/**/*",
+    "src/**/*.json",
+    "src/**/*.css"
+  ],
+  "exclude": [
+    "**/node_modules",
+    "lib/**/*"
+  ]
 }

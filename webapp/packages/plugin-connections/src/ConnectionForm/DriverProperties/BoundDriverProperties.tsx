@@ -7,17 +7,16 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { type DriverPropertiesReader, useDriverProperties } from './useDriverProperties.js';
+import { useDriverProperties } from './useDriverProperties.js';
 import { type IDriverPropertiesPanelContext, useDriverPropertiesPanel, useDriverPropertiesPayload } from './useDriverPropertiesPanel.js';
 
 interface IBoundDriverPropertiesProps {
   context: IDriverPropertiesPanelContext;
-  reader: DriverPropertiesReader;
 }
 
-export const BoundDriverProperties = observer<IBoundDriverPropertiesProps>(function BoundDriverProperties({ context, reader }) {
+export const BoundDriverProperties = observer<IBoundDriverPropertiesProps>(function BoundDriverProperties({ context }) {
   const propertiesPayload = useDriverPropertiesPayload(context);
-  const propertiesState = useDriverProperties(propertiesPayload, reader);
+  const propertiesState = useDriverProperties(propertiesPayload);
 
   return useDriverPropertiesPanel(context, propertiesState);
 });

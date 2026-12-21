@@ -10,10 +10,9 @@ import { observer } from 'mobx-react-lite';
 import { useContext, useState } from 'react';
 
 import { MenuGroup, MenuGroupLabel, MenuItemRadio, useMenuContext } from '@dbeaver/ui-kit';
-import { ActionIconButton, IconOrImage, RadioIndicator, useTranslate } from '@cloudbeaver/core-blocks';
+import { useSessionNotifications, ActionIconButton, IconOrImage, RadioIndicator, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
 import { useAIEngines } from '@cloudbeaver/plugin-ai';
 import { AIProfileCredentialsService, compareAIProfiles, type AIProfile, useAIProfiles } from '@cloudbeaver/plugin-ai-profiles';
 import { AIChatContext, type IAIChatConversationMenuProps } from '@cloudbeaver/plugin-ai-chat';
@@ -23,7 +22,7 @@ import { AIChatConversationProfileService } from './AIChatConversationProfileSer
 export const AIChatConversationProfile = observer<IAIChatConversationMenuProps>(function AIChatConversationProfile({ conversation }) {
   const { disabled } = useContext(AIChatContext);
   const translate = useTranslate();
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
   const aiChatConversationProfileService = useService(AIChatConversationProfileService);
   const aiProfileCredentialsService = useService(AIProfileCredentialsService);
   const menu = useMenuContext();

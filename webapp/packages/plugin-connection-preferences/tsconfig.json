@@ -38,6 +38,9 @@
       "path": "../core-projects"
     },
     {
+      "path": "../core-root"
+    },
+    {
       "path": "../core-ui"
     },
     {

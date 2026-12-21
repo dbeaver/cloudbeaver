@@ -6,38 +6,48 @@
  * you may not use this file except in compliance with the License.
  */
 import { action, runInAction } from 'mobx';
-import { Context, Effect, Layer } from 'effect';
+import { Effect, type Scope } from 'effect';
 
-import { type AdministrationItemDrawerComponent, AdministrationItemService, type IAdministrationItem } from '@cloudbeaver/core-administration';
+import { type AdministrationItemDrawerComponent, type AdministrationItemService, type IAdministrationItem } from '@cloudbeaver/core-administration';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import type { IServiceProvider } from '@cloudbeaver/core-di';
-import { LocalizationService } from '@cloudbeaver/core-localization';
-import type { ApplicationRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationRegistration.js';
-import { ServerLicenseBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/ServerLicenseBootstrap.js';
+import type { ProductSession } from '@cloudbeaver/core-root/module';
+import type { LocalizationService } from '@cloudbeaver/core-localization';
+import type { ServerLicenseBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/ServerLicenseBootstrap.js';
 
-import { ProductInfoNavigationService } from './ProductInfoNavigationService.js';
+import type { ProductInfoNavigationService } from './ProductInfoNavigationService.js';
 import { ProductInfoRegistration } from './ProductInfoRegistration.js';
 import type { ProductInfoService } from './ProductInfoService.js';
 
-export function prepareProductInfoProjection(registration: ApplicationRegistration): (provider: IServiceProvider, tabs: ProductInfoService) => void {
-  let project: ((provider: IServiceProvider, tabs: ProductInfoService) => void) | undefined;
-  let release: (() => void) | undefined;
-
-  const prepare = Effect.gen(function* prepareProjection() {
+export function prepareProductInfoProjection(
+  items: AdministrationItemService,
+  navigation: ProductInfoNavigationService,
+  license: ServerLicenseBootstrap,
+  localization: LocalizationService,
+  tabs: ProductInfoService,
+  application: ProductSession['Service']['application'],
+): Effect.Effect<() => ProductInfoService, never, ProductInfoRegistration | Scope.Scope> {
+  return Effect.gen(function* prepareProjection() {
+    let release: (() => void) | undefined;
+    let active = true;
     const productInfo = yield* ProductInfoRegistration;
 
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
-        project = undefined;
+        active = false;
         release?.();
       }),
     );
 
-    project = (provider, tabs) => {
-      const items = provider.getService(AdministrationItemService);
-      const navigation = provider.getService(ProductInfoNavigationService);
-      const license = provider.getService(ServerLicenseBootstrap);
-      const localization = provider.getService(LocalizationService);
+    // Publication belongs to the first tab writer, not to layer construction.
+    return () => {
+      if (!active) {
+        throw new Error('Product Information projection is not available');
+      }
+
+      if (release) {
+        return tabs;
+      }
+
       let item: IAdministrationItem | undefined;
 
       const Page = importLazyComponent(() =>
@@ -55,7 +65,7 @@ export function prepareProductInfoProjection(registration: ApplicationRegistrati
       );
 
       const Drawer = importLazyComponent<AdministrationItemDrawerComponent>(() =>
-        import('./bindProductInfoDrawerItem.js').then(m => m.bindProductInfoDrawerItem(provider)),
+        import('./bindProductInfoDrawerItem.js').then(m => m.bindProductInfoDrawerItem(application, localization.translate)),
       );
 
       // Keep the callback identity through MobX conversion, including a partial create() failure.
@@ -106,16 +116,8 @@ export function prepareProductInfoProjection(registration: ApplicationRegistrati
 
         throw error;
       }
+
+      return tabs;
     };
   });
-
-  registration.acquire(Layer.effectDiscard(prepare).pipe(Layer.provide(ProductInfoRegistration.layer)), Context.empty());
-
-  return (provider, tabs) => {
-    if (!project || release) {
-      throw new Error('Product Information projection is not available');
-    }
-
-    project(provider, tabs);
-  };
 }

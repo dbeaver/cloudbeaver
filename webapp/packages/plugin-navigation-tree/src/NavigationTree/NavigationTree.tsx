@@ -14,7 +14,7 @@ import { useService } from '@cloudbeaver/core-di';
 import { ProjectsNavNodeService, ROOT_NODE_PATH } from '@cloudbeaver/core-navigation-tree';
 
 import { useNavigationNodes } from '../NodesManager/useNavigationNodes.js';
-import { ProjectsService } from '@cloudbeaver/core-projects';
+import { useActiveProjects } from '@cloudbeaver/core-projects';
 import { CaptureView } from '@cloudbeaver/core-view';
 import { useConnectionTypeLoader } from '@cloudbeaver/core-connections';
 
@@ -59,7 +59,7 @@ const registry: StyleRegistry = [
 export const NavigationTree = observer(function NavigationTree() {
   const styles = useS(style);
   const projectsNavNodeService = useService(ProjectsNavNodeService);
-  const projectsService = useService(ProjectsService);
+  const activeProjects = useActiveProjects();
   const navigationTreeService = useService(NavigationTreeService);
   const { getNode } = useNavigationNodes();
   const navNodeViewService = useService(NavNodeViewService);
@@ -85,16 +85,13 @@ export const NavigationTree = observer(function NavigationTree() {
   const connectionRenderer = useMemo(() => navTreeConnectionRenderer(getNode), [getNode]);
   const projectsRendererRenderer = useMemo(() => navigationTreeProjectsRendererRenderer(getNode), [getNode]);
   const projectsExpandStateGetter = useMemo(
-    () => navigationTreeProjectsExpandStateGetter(projectsService, projectsNavNodeService),
-    [projectsService, projectsNavNodeService],
+    () => navigationTreeProjectsExpandStateGetter(activeProjects, projectsNavNodeService),
+    [activeProjects, projectsNavNodeService],
   );
 
   const transformFilteredNode = useMemo(() => transformFilteredNodeInfo(getNode), [getNode]);
   const transformDescriptionNode = useMemo(() => transformDescriptionNodeInfo(getNode), [getNode]);
-  const projectFilter = useMemo(
-    () => navigationTreeProjectFilter(projectsNavNodeService, projectsService),
-    [projectsNavNodeService, projectsService],
-  );
+  const projectFilter = useMemo(() => navigationTreeProjectFilter(projectsNavNodeService, activeProjects), [projectsNavNodeService, activeProjects]);
 
   const settingsElements = useMemo(
     () => [ProjectsSettingsPlaceholderElement, ObjectsDescriptionSettingsPlaceholderElement, TableContentsSettingsPlaceholderElement],

@@ -30,6 +30,7 @@
     "@cloudbeaver/core-root": "workspace:*",
     "@cloudbeaver/core-routing": "workspace:*",
     "@cloudbeaver/core-sdk": "workspace:*",
+    "effect": "4.1.4",
     "react": "^19"
   },
   "devDependencies": {

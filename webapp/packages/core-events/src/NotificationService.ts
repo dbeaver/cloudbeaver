@@ -5,7 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observable } from 'mobx';
 
 import { injectable } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
@@ -29,9 +28,11 @@ const TIMESTAMP_DIFFERENCE_THRESHOLD = 100;
 
 @injectable(() => [EventsSettingsService])
 export class NotificationService {
-  // todo change to common new Map()
-
-  readonly notificationList: OrderedMap<number, INotification<any>>;
+  readonly notificationList = new OrderedMap<number, INotification<any>>(item => item.id);
+  private readonly timers = new Map<number, ReturnType<typeof setTimeout>>();
+  private retired = false;
+  readonly subscribe = this.notificationList.subscribe;
+  readonly getSnapshot = this.notificationList.getSnapshot;
   readonly closeTask: IExecutor<number>;
   private notificationNextId: number;
 
@@ -40,7 +41,6 @@ export class NotificationService {
   }
 
   constructor(private readonly eventsSettingsService: EventsSettingsService) {
-    this.notificationList = new OrderedMap<number, INotification<any>>(({ id }) => id);
     this.closeTask = new Executor();
     this.notificationNextId = 0;
   }
@@ -49,8 +49,10 @@ export class NotificationService {
     options: INotificationOptions<TProps>,
     type: ENotificationType,
   ): INotification<TProps> {
-    if (options.persistent) {
-      const persistentNotifications = this.notificationList.values.filter(value => value.persistent);
+    const current = this.notificationList.values;
+
+    if (!this.retired && options.persistent) {
+      const persistentNotifications = current.filter(value => value.persistent);
 
       const maxPersistentAllow = this.eventsSettingsService.maxPersistentAllow;
 
@@ -61,7 +63,7 @@ export class NotificationService {
 
     if (options.details !== undefined) {
       const currentTime = options.timestamp || Date.now();
-      const previousNotification = this.notificationList.values.reverse().find(notification => notification.details === options.details);
+      const previousNotification = current.findLast(notification => notification.details === options.details);
 
       if (previousNotification) {
         if (currentTime - previousNotification.timestamp < TIMESTAMP_DIFFERENCE_THRESHOLD) {
@@ -71,7 +73,7 @@ export class NotificationService {
     }
 
     if (options.uuid !== undefined) {
-      const notification = this.notificationList.values.find(notification => notification.uuid === options.uuid);
+      const notification = current.find(notification => notification.uuid === options.uuid);
 
       if (notification) {
         return notification;
@@ -80,57 +82,45 @@ export class NotificationService {
 
     const id = this.notificationNextId++;
 
-    const notification: INotification<TProps> = observable(
-      {
-        id,
-        uuid: options.uuid,
-        title: options.title,
-        message: options.message,
-        details: options.details,
-        isSilent: !!options.isSilent,
-        customComponent: options.customComponent,
-        extraProps: options.extraProps || ({} as TProps),
-        autoClose: options.autoClose,
-        persistent: options.persistent,
-        state: observable({ deleteDelay: 0 }),
-        timestamp: options.timestamp || Date.now(),
-        type,
-        close: delayDeleting => {
-          this.close(id, delayDeleting);
-          options.onClose?.(delayDeleting);
-        },
-        showDetails: this.showDetails.bind(this, id),
+    const notification: INotification<TProps> = {
+      id,
+      uuid: options.uuid,
+      title: options.title,
+      message: options.message,
+      details: options.details,
+      isSilent: !!options.isSilent,
+      customComponent: options.customComponent,
+      extraProps: options.extraProps || ({} as TProps),
+      autoClose: options.autoClose,
+      persistent: options.persistent,
+      state: { deleteDelay: 0 },
+      timestamp: options.timestamp || Date.now(),
+      type,
+      close: delayDeleting => {
+        if (this.retired) {
+          return;
+        }
+
+        this.close(id, delayDeleting);
+        options.onClose?.(delayDeleting);
       },
-      {
-        title: observable.ref,
-        message: observable.ref,
-        details: observable.ref,
-        persistent: observable.ref,
-        isSilent: observable.ref,
-        customComponent: observable.ref,
-        extraProps: observable.ref,
-        autoClose: observable.ref,
-        type: observable.ref,
-        timestamp: observable.ref,
-        showDetails: observable.ref,
-      },
-    );
+      showDetails: this.showDetails.bind(this, id),
+    };
 
-    this.notificationList.addValue(notification);
-
-    const filteredNotificationList = this.notificationList.values.filter(notification => !notification.persistent);
-
-    const notificationsPool = this.eventsSettingsService.notificationsPool;
-
-    if (filteredNotificationList.length > notificationsPool) {
-      let i = 0;
-
-      while (this.notificationList.get(this.notificationList.keys[i]!)?.persistent) {
-        i++;
-      }
-
-      this.notificationList.remove(this.notificationList.keys[i]!);
+    if (this.retired) {
+      return notification;
     }
+
+    const next = [...current, notification];
+    const transient = next.filter(item => !item.persistent);
+    const oldest = transient[0];
+
+    if (oldest && transient.length > this.eventsSettingsService.notificationsPool) {
+      this.cancelTimer(oldest.id);
+      next.splice(next.indexOf(oldest), 1);
+    }
+
+    this.notificationList.bulkRewrite(next);
 
     return notification;
   }
@@ -221,27 +211,62 @@ export class NotificationService {
   }
 
   close(id: number, delayDeleting = true): void {
-    // TODO: emit event or something
+    if (!this.notificationList.has(id)) {
+      return;
+    }
 
     if (delayDeleting) {
-      const notification = this.notificationList.get(id);
-
-      if (notification) {
-        notification.state.deleteDelay = DELAY_DELETING;
-        setTimeout(() => {
-          this.notificationList.remove(id);
-          this.closeTask.execute(id);
-        }, DELAY_DELETING);
+      if (this.timers.has(id)) {
+        return;
       }
+
+      this.timers.set(
+        id,
+        setTimeout(() => this.close(id, false), DELAY_DELETING),
+      );
+
+      this.notificationList.bulkRewrite(
+        this.notificationList.values.map(item => (item.id === id ? { ...item, state: { deleteDelay: DELAY_DELETING } } : item)),
+      );
 
       return;
     }
 
+    this.cancelTimer(id);
     this.notificationList.remove(id);
-    this.closeTask.execute(id);
+    void this.closeTask.execute(id);
+  }
+
+  updateMessage(id: number, message: string | undefined): void {
+    const current = this.notificationList.values;
+
+    if (current.some(item => item.id === id && item.message !== message)) {
+      this.notificationList.bulkRewrite(current.map(item => (item.id === id ? { ...item, message } : item)));
+    }
+  }
+
+  dispose(): void {
+    this.retired = true;
+
+    for (const timer of this.timers.values()) {
+      clearTimeout(timer);
+    }
+
+    this.timers.clear();
+    this.notificationList.removeAll();
+  }
+
+  private cancelTimer(id: number): void {
+    const timer = this.timers.get(id);
+
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+
+    this.timers.delete(id);
   }
 
   showDetails(id: number): void {
-    // TODO: emit event or something
+    void id;
   }
 }

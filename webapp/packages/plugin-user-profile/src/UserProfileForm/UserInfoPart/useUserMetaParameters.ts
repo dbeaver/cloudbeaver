@@ -7,8 +7,7 @@
  */
 import { activeUserMetaParameters, emptyUserMetaParameters } from '@cloudbeaver/core-authentication';
 import { activeUserSnapshot } from '@cloudbeaver/core-authentication/Effect/state/activeUserState.js';
-import { useService } from '@cloudbeaver/core-di';
-import { SessionExpireService } from '@cloudbeaver/core-root';
+import { useSessionExpiry } from '@cloudbeaver/core-root';
 import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import { LoadingError } from '@cloudbeaver/core-utils';
 import { useAtomSuspense, useAtomValue } from '@effect/atom-react';
@@ -17,7 +16,7 @@ import { AsyncResult } from 'effect/reactivity';
 
 export function useUserMetaParameters(): { readonly loading: boolean; readonly data: Readonly<Record<string, unknown>> } {
   const session = useEffectSession();
-  const sessionExpireService = useService(SessionExpireService);
+  const sessionExpireService = useSessionExpiry();
   const { fresh, user } = useAtomValue(activeUserSnapshot);
   const userId = fresh && user?.isAnonymous === false ? user.userId : undefined;
   const query =

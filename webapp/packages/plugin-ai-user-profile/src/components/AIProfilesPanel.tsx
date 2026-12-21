@@ -7,9 +7,16 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { ColoredContainer, Container, Group, TextPlaceholder, ToolsAction, ToolsPanel, useTranslate } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
+import {
+  useSessionNotifications,
+  ColoredContainer,
+  Container,
+  Group,
+  TextPlaceholder,
+  ToolsAction,
+  ToolsPanel,
+  useTranslate,
+} from '@cloudbeaver/core-blocks';
 import { useAIEngines } from '@cloudbeaver/plugin-ai';
 import { useAIProfiles } from '@cloudbeaver/plugin-ai-profiles';
 
@@ -17,7 +24,7 @@ import { AIUserProfilesTable } from './AIUserProfilesTable.js';
 
 export const AIProfilesPanel = observer(function AIProfilesPanel() {
   const translate = useTranslate();
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
   const profilesLoader = useAIProfiles();
   const enginesLoader = useAIEngines();
   const profiles = profilesLoader.data.filter(profile => !profile.global);

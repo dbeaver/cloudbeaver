@@ -8,16 +8,16 @@
 import { action, type IReactionDisposer, observable } from 'mobx';
 import { useEffect } from 'react';
 
-import { ConfirmationDialog, getComputed, useObservableRef } from '@cloudbeaver/core-blocks';
+import { useSessionDialogs, ConfirmationDialog, getComputed, useObservableRef } from '@cloudbeaver/core-blocks';
 import {
   ConnectionExecutionContextService,
-  ConnectionInfoResource,
+  cachedConnection,
+  captureConnectionRead,
   createConnectionParam,
-  useConnectionDialectValueWithReader,
+  useConnectionDialectValue,
 } from '@cloudbeaver/core-connections';
 import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { type CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { SyncExecutor } from '@cloudbeaver/core-executor';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
@@ -51,11 +51,9 @@ interface ISQLEditorDataPrivate extends ISQLEditorData {
   readonly connectionExecutionContextService: ConnectionExecutionContextService;
   readonly sqlQueryService: SqlQueryServiceAccess;
   readonly sqlEditorService: SqlEditorServiceAccess;
-  readonly notificationService: NotificationService;
   readonly sqlEditorSettingsService: SqlEditorSettingsService;
-  readonly commonDialogService: CommonDialogService;
+  readonly commonDialogService: Pick<CommonDialogService, 'open'>;
   readonly sqlResultTabsService: SqlResultTabsService;
-  readonly connectionInfoResource: ConnectionInfoResource;
   readonly sqlEditorPermissionService: SqlEditorPermissionService;
   readonly mutateResultTabs: SqlResultTabMutation | undefined;
   readonly getLastAutocomplete: LastPromiseGetter<SqlCompletionProposal[]>;
@@ -85,12 +83,10 @@ export function useSqlEditor(
   const sqlQueryService = useScopedSqlQueryService();
   const sqlDialectInfoService = useService(SqlDialectInfoService);
   const sqlEditorService = useScopedSqlEditorService();
-  const notificationService = useService(NotificationService);
   const sqlResultTabsService = useService(SqlResultTabsService);
-  const commonDialogService = useService(CommonDialogService);
+  const commonDialogService = useSessionDialogs();
   const sqlEditorSettingsService = useService(SqlEditorSettingsService);
   const model = useSqlEditorModel(state, models);
-  const connectionInfoResource = useService(ConnectionInfoResource);
   const sqlEditorPermissionService = useService(SqlEditorPermissionService);
   const dataSource = useScopedSqlDataSource(state.editorId);
 
@@ -108,7 +104,7 @@ export function useSqlEditor(
     return null;
   });
 
-  const dialect = useConnectionDialectValueWithReader(key, connectionInfoResource);
+  const dialect = useConnectionDialectValue(key);
 
   const data = useObservableRef<ISQLEditorDataPrivate>(
     () => ({
@@ -245,7 +241,8 @@ export function useSqlEditor(
       getLastAutocomplete: createLastPromiseGetter(),
 
       async getHintProposals(this: ISQLEditorDataPrivate, position, simple) {
-        const executionContext = this.model.dataSource?.executionContext;
+        const source = this.model.dataSource;
+        const executionContext = source?.executionContext;
 
         if (!executionContext) {
           return [];
@@ -253,7 +250,18 @@ export function useSqlEditor(
 
         const connectionKey = createConnectionParam(executionContext.projectId, executionContext.connectionId);
 
-        if (!this.connectionInfoResource.isConnected(connectionKey)) {
+        const session = this.session;
+        const connection = cachedConnection(session, connectionKey);
+
+        if (!session?.active || !connection?.connected) {
+          return [];
+        }
+
+        const admitted = captureConnectionRead(session, connectionKey);
+        const value = this.value;
+        const contextId = executionContext.id;
+
+        if (!admitted()) {
           return [];
         }
 
@@ -261,11 +269,23 @@ export function useSqlEditor(
           executionContext.projectId,
           executionContext.connectionId,
           executionContext.id,
-          this.value,
+          value,
           position,
           MAX_HINTS_LIMIT,
           simple,
         );
+
+        if (
+          this.session !== session ||
+          !admitted() ||
+          this.value !== value ||
+          this.model.dataSource !== source ||
+          source.executionContext?.id !== contextId ||
+          source.executionContext.projectId !== connectionKey.projectId ||
+          source.executionContext.connectionId !== connectionKey.connectionId
+        ) {
+          return [];
+        }
 
         this.hintsLimitIsMet = hints.length >= MAX_HINTS_LIMIT;
 
@@ -527,10 +547,8 @@ export function useSqlEditor(
       sqlDialectInfoService,
       sqlEditorService,
       sqlResultTabsService,
-      notificationService,
       commonDialogService,
       sqlEditorSettingsService,
-      connectionInfoResource,
       sqlEditorPermissionService,
     },
   );

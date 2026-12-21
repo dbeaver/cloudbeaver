@@ -22,4 +22,5 @@ export * from './isRMResourceNode.js';
 export { initializeResourceManager } from './Effect/composition/initializeResourceManager.js';
 export { ResourceManager } from './Effect/domain/ResourceManager.js';
 export { ResourceManagerOperation, ResourceManagerOperationFailed } from './Effect/operation/ResourceManagerOperation.js';
+export { resourceProjectRoots } from './Effect/session/resourceProjectRoots.js';
 export { resourceManagerBindings } from './Effect/session/resourceManagerBindings.js';

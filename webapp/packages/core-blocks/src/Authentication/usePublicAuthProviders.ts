@@ -84,7 +84,7 @@ export function usePublicAuthProviders(active = true): IPublicAuthProviderSnapsh
           .catch(() => {});
       }
 
-      if (failure) {
+      if (failure && (!snapshot.loaded || !errors)) {
         throw failure;
       }
 

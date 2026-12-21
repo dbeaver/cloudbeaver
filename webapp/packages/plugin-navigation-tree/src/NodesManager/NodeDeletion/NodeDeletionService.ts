@@ -5,243 +5,96 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, computed, makeObservable, observable, runInAction } from 'mobx';
+import { type Context, Effect } from 'effect';
+import { action, computed, makeObservable } from 'mobx';
 
-import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
 import { injectable } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { Executor, ExecutorInterrupter } from '@cloudbeaver/core-executor';
 import { LocalizationService } from '@cloudbeaver/core-localization';
-import { DATA_CONTEXT_NAV_NODE, type NavNode, NavTreeResource } from '@cloudbeaver/core-navigation-tree';
+import { type NavNode, NavTreeResource } from '@cloudbeaver/core-navigation-tree';
 import { ProjectInfoResource } from '@cloudbeaver/core-projects';
+import type { ApplicationRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationRegistration.js';
 
-import { DATA_CONTEXT_ELEMENTS_TREE } from '../../NavigationTree/ElementsTree/DATA_CONTEXT_ELEMENTS_TREE.js';
-import type { INodeDeletionItem, INodeDeletionDialogItem, INodeDeletionOperation, INodeDeletionResult } from './NodeDeletionPlan.js';
-import { nodeDeletionPlanContext } from './nodeDeletionPlanContext.js';
-
-const NodeDeletionDialog = importLazyComponent(() => import('./NodeDeletionDialog.js').then(m => m.NodeDeletionDialog));
+import { acquireNodeDeletionPresentation, registerNodeDeletionPreparation, resolveNodeDeletionSelection } from './NodeDeletionPresentation.js';
+import type { NodeDeletionPreparation, NodeDeletionWorkflow } from './NodeDeletionWorkflow.js';
 
 @injectable(() => [CommonDialogService, NotificationService, LocalizationService, NavTreeResource, ProjectInfoResource])
 export class NodeDeletionService {
-  readonly prepareDeletion = new Executor<NavNode[]>();
-  private deleting = false;
+  readonly prepareDeletion: Context.Service.Shape<typeof NodeDeletionWorkflow>['prepareDeletion'];
+  readonly scopedDeleteNodes: Context.Service.Shape<typeof NodeDeletionWorkflow>['deleteNodes'] | undefined;
+  readonly scopedDeletionActivity: Context.Service.Shape<typeof NodeDeletionWorkflow>['activity'] | undefined;
+  private readonly workflow: Context.Service.Shape<typeof NodeDeletionWorkflow>;
+  private readonly readIsDeleting: () => boolean;
 
   get isDeleting(): boolean {
-    return this.deleting;
+    return this.readIsDeleting();
   }
 
   constructor(
-    private readonly commonDialogService: CommonDialogService,
-    private readonly notificationService: NotificationService,
-    private readonly localizationService: LocalizationService,
+    commonDialogService: CommonDialogService,
+    notificationService: NotificationService,
+    localizationService: LocalizationService,
     private readonly navTreeResource: NavTreeResource,
-    private readonly projectInfoResource: ProjectInfoResource,
+    projectInfoResource: ProjectInfoResource,
+    registration?: ApplicationRegistration,
   ) {
-    makeObservable<this, 'deleting'>(this, {
-      deleting: observable,
+    const { workflow, actions } = acquireNodeDeletionPresentation(registration, {
+      dialogs: commonDialogService,
+      notifications: notificationService,
+      localization: localizationService,
+      navigation: navTreeResource,
+      projects: projectInfoResource,
+    });
+
+    this.workflow = workflow;
+    this.readIsDeleting = actions.readIsDeleting;
+    this.prepareDeletion = workflow.prepareDeletion;
+    this.scopedDeleteNodes = registration ? workflow.deleteNodes : undefined;
+    this.scopedDeletionActivity = registration ? workflow.activity : undefined;
+
+    makeObservable(this, {
       isDeleting: computed,
       delete: action,
     });
   }
 
+  registerPreparation(registration: ApplicationRegistration | undefined, prepare: NodeDeletionPreparation): void {
+    if (registration) {
+      registerNodeDeletionPreparation(registration, this.workflow, prepare);
+    } else {
+      this.prepareDeletion.addHandler((nodes, contexts) => prepare(nodes, contexts, () => true));
+    }
+  }
+
+  bindDeleteSelection(): (context: IDataContextProvider) => Promise<void> {
+    const scopedDeleteNodes = this.scopedDeleteNodes;
+
+    if (!scopedDeleteNodes) {
+      return context => this.deleteSelection(context);
+    }
+
+    const deleteNodes = action((nodes: NavNode[]) => Effect.runPromise(scopedDeleteNodes(nodes)));
+
+    return async context => {
+      const nodes = resolveNodeDeletionSelection(this.navTreeResource, context);
+
+      if (nodes) {
+        await deleteNodes(nodes);
+      }
+    };
+  }
+
   async deleteSelection(context: IDataContextProvider): Promise<void> {
-    const node = context.get(DATA_CONTEXT_NAV_NODE);
+    const nodes = resolveNodeDeletionSelection(this.navTreeResource, context);
 
-    if (!node) {
-      return;
-    }
-
-    const tree = context.get(DATA_CONTEXT_ELEMENTS_TREE);
-    const nodes = tree?.isNodeSelected(node.uri)
-      ? tree
-          .getSelected()
-          .map(this.navTreeResource.getNode)
-          .filter((node): node is NavNode => !!node)
-      : [this.navTreeResource.getNode(node.uri) ?? node];
-
-    await this.delete(nodes);
-  }
-
-  async delete(nodes: NavNode[]): Promise<void> {
-    if (this.deleting || !nodes.length) {
-      return;
-    }
-
-    this.deleting = true;
-    const isCurrent = this.navTreeResource.captureBranchSession();
-
-    try {
-      nodes = [...new Map(nodes.map(node => [node.uri, node])).values()];
-      const contexts = await this.prepareDeletion.execute(nodes);
-
-      if (ExecutorInterrupter.isInterrupted(contexts) || !isCurrent()) {
-        return;
-      }
-
-      const plan = contexts.getContext(nodeDeletionPlanContext);
-      const { items, rows } = await plan.prepare(this.navTreeResource, this.projectInfoResource);
-
-      if (!isCurrent()) {
-        return;
-      }
-
-      const selected = await this.confirm(items, rows);
-
-      if (!selected.length || !isCurrent()) {
-        return;
-      }
-
-      const results = await this.execute(selected, isCurrent);
-
-      if (isCurrent()) {
-        this.notify(results, rows);
-      }
-    } catch (exception: any) {
-      this.notificationService.logException(exception, 'plugin_navigation_tree_delete_incomplete');
-    } finally {
-      runInAction(() => {
-        this.deleting = false;
-      });
+    if (nodes) {
+      await this.delete(nodes);
     }
   }
 
-  private async confirm(items: INodeDeletionItem[], rows: INodeDeletionDialogItem[]): Promise<INodeDeletionItem[]> {
-    if (!items.length) {
-      return [];
-    }
-
-    const { status, result } = await this.commonDialogService.open(NodeDeletionDialog, { items: rows });
-
-    if (status !== DialogueStateResult.Resolved || !result?.length) {
-      return [];
-    }
-
-    const selected = new Set(result);
-
-    return items.filter(item => selected.has(item.node.uri));
-  }
-
-  private async execute(items: readonly INodeDeletionItem[], isCurrent: () => boolean): Promise<INodeDeletionResult[]> {
-    const results: INodeDeletionResult[] = [];
-    let pending = [...items];
-
-    while (pending.length) {
-      const pendingParents = this.getParents(pending);
-      const ready = pending.filter(item => !pendingParents.has(item.node.uri));
-
-      if (!ready.length) {
-        // Invalid ancestry must never cause destructive operations in an arbitrary order.
-        results.push(...pending.map(item => ({ item, status: 'skipped' as const })));
-        break;
-      }
-
-      pending = pending.filter(item => pendingParents.has(item.node.uri));
-
-      // Ready nodes are independent, so their outcomes can only block a later round.
-      const blockedParents = this.getParents(results.filter(result => result.status !== 'deleted').map(result => result.item));
-      const handled = new Set<INodeDeletionOperation>();
-
-      for (const first of ready) {
-        if (!isCurrent()) {
-          return results;
-        }
-
-        const operation = first.operation;
-
-        if (handled.has(operation)) {
-          continue;
-        }
-
-        handled.add(operation);
-
-        const group = ready.filter(item => item.operation === operation);
-        const executable: INodeDeletionItem[] = [];
-
-        for (const item of group) {
-          const blocked = !item.keepChildren && blockedParents.has(item.node.uri);
-
-          if (blocked) {
-            results.push({ item, status: 'skipped' });
-          } else {
-            executable.push(item);
-          }
-        }
-
-        if (!executable.length) {
-          continue;
-        }
-
-        results.push(...(await this.deleteItems(operation, executable)));
-      }
-    }
-
-    return results;
-  }
-
-  private getParents(items: ReadonlyArray<{ parents: string[] }>): Set<string> {
-    return new Set(items.flatMap(item => item.parents));
-  }
-
-  private async deleteItems(operation: INodeDeletionOperation, items: INodeDeletionItem[]): Promise<INodeDeletionResult[]> {
-    try {
-      const outcomes = await operation.execute(items.map(item => item.node.uri));
-
-      return items.map(item => {
-        const matches = outcomes.filter(outcome => outcome.targetId === item.node.uri);
-        const outcome = matches.length === 1 ? matches[0] : undefined;
-
-        return { item, status: outcome?.status ?? 'unknown', error: outcome?.error };
-      });
-    } catch (error) {
-      return items.map(item => ({
-        item,
-        status: items.length > 1 ? 'unknown' : 'failed',
-        error,
-        batch: items.length > 1 ? items : undefined,
-      }));
-    }
-  }
-
-  private notify(results: INodeDeletionResult[], rows: INodeDeletionDialogItem[]): void {
-    const deletedCount = results.filter(result => result.status === 'deleted').length;
-    const summary = this.localizationService.translate(
-      results.some(result => result.status === 'unknown') ? 'plugin_navigation_tree_delete_result_confirmed' : 'plugin_navigation_tree_delete_result',
-      undefined,
-      { count: deletedCount, total: results.length },
-    );
-
-    const projects = new Map(rows.map(row => [row.id, row.project]));
-    const label = (item: INodeDeletionItem) => `${projects.get(item.node.uri)} / ${item.node.name}`;
-    const errors = new Map<INodeDeletionItem | readonly INodeDeletionItem[], string>();
-
-    for (const { item, status, error, batch } of results) {
-      if (status === 'deleted' || errors.has(batch ?? item)) {
-        continue;
-      }
-
-      if (status === 'unknown') {
-        const message = this.localizationService.translate('plugin_navigation_tree_delete_unknown');
-        errors.set(batch ?? item, `${(batch ?? [item]).map(label).join(', ')}: ${message}${error instanceof Error ? `\n${error.message}` : ''}`);
-      } else {
-        const reason = error instanceof Error ? error.message : this.localizationService.translate(`plugin_navigation_tree_delete_${status}`);
-        errors.set(item, `${label(item)}: ${reason}`);
-      }
-    }
-
-    if (deletedCount > 0) {
-      this.notificationService.logSuccess({
-        title: 'plugin_navigation_tree_delete_success',
-        message: summary,
-      });
-    }
-
-    if (errors.size) {
-      this.notificationService.logError({
-        title: deletedCount > 0 ? 'plugin_navigation_tree_delete_partial' : 'plugin_navigation_tree_delete_incomplete',
-        message: [...errors.values()].join('\n'),
-      });
-    }
+  delete(nodes: NavNode[]): Promise<void> {
+    return Effect.runPromise(this.workflow.deleteNodes(nodes));
   }
 }

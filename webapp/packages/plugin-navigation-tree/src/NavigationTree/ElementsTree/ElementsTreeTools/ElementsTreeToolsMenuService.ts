@@ -8,7 +8,15 @@
 import { UserConfigurationStorage, UserDataService } from '@cloudbeaver/core-authentication';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
 import { injectable } from '@cloudbeaver/core-di';
-import { ACTION_COLLAPSE_ALL, ACTION_FILTER, ActionService, type IAction, KeyBindingService, MenuService } from '@cloudbeaver/core-view';
+import {
+  ACTION_COLLAPSE_ALL,
+  ACTION_FILTER,
+  ActionService,
+  type IAction,
+  type IKeyBindingHandlerOptions,
+  KeyBindingService,
+  MenuService,
+} from '@cloudbeaver/core-view';
 
 import { getNavigationTreeUserSettingsId } from '../../getNavigationTreeUserSettingsId.js';
 import { DATA_CONTEXT_ELEMENTS_TREE } from '../DATA_CONTEXT_ELEMENTS_TREE.js';
@@ -28,7 +36,7 @@ export class ElementsTreeToolsMenuService {
     private readonly userConfigurationStorage: UserConfigurationStorage,
   ) {}
 
-  register() {
+  register(addBinding: (binding: IKeyBindingHandlerOptions) => void = binding => this.keyBindingService.addKeyBindingHandler(binding)): void {
     this.actionService.addHandler({
       id: 'tree-tools-menu-base-handler',
       isActionApplicable(context, action): boolean {
@@ -52,10 +60,10 @@ export class ElementsTreeToolsMenuService {
       getItems: (context, items) => [...items, ACTION_COLLAPSE_ALL],
     });
 
-    this.registerBindings();
+    this.registerBindings(addBinding);
   }
 
-  private registerBindings() {
+  private registerBindings(addBinding: (binding: IKeyBindingHandlerOptions) => void) {
     this.actionService.addHandler({
       id: 'nav-tree-filter',
       actions: [ACTION_FILTER],
@@ -81,14 +89,14 @@ export class ElementsTreeToolsMenuService {
       handler: this.elementsTreeActionHandler.bind(this),
     });
 
-    this.keyBindingService.addKeyBindingHandler({
+    addBinding({
       id: 'nav-tree-filter',
       binding: KEY_BINDING_ENABLE_FILTER,
       actions: [ACTION_FILTER],
       handler: this.switchFilter.bind(this),
     });
 
-    this.keyBindingService.addKeyBindingHandler({
+    addBinding({
       id: 'elements-tree-collapse',
       binding: KEY_BINDING_COLLAPSE_ALL,
       actions: [ACTION_COLLAPSE_ALL],
@@ -97,7 +105,7 @@ export class ElementsTreeToolsMenuService {
     });
   }
 
-  private switchFilter(contexts: IDataContextProvider, action: IAction) {
+  private switchFilter(contexts: IDataContextProvider) {
     const context = contexts.get(DATA_CONTEXT_NAV_TREE_ROOT);
 
     if (context === undefined) {

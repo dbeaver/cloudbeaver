@@ -16,12 +16,14 @@ import {
   type IConnectionExecutionContextUpdateTaskInfo,
   type IConnectionExecutorData,
   isConnectionInfoParamEqual,
+  registerConnectionDisconnectHandler,
 } from '@cloudbeaver/core-connections';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { LocalizationService } from '@cloudbeaver/core-localization';
+import type { ApplicationRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationRegistration.js';
 import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import { OptionsPanelService } from '@cloudbeaver/core-ui';
@@ -77,7 +79,18 @@ export class TransactionManagerBootstrap extends Bootstrap {
   }
 
   override register(): void {
-    this.connectionsManagerService.onDisconnect.addHandler(this.disconnectHandler.bind(this));
+    this.registerWithApplicationRegistration();
+  }
+
+  registerWithApplicationRegistration(registration?: ApplicationRegistration): void {
+    const { onDisconnect } = this.connectionsManagerService;
+    const handler = this.disconnectHandler.bind(this);
+
+    if (registration) {
+      registerConnectionDisconnectHandler(registration, onDisconnect, handler);
+    } else {
+      onDisconnect.addHandler(handler);
+    }
 
     const readTransaction = (session: EffectSession) =>
       session.active && this.connectionExecutionContexts.current === session ? this.getContextTransaction() : undefined;
@@ -262,8 +275,26 @@ export class TransactionManagerBootstrap extends Bootstrap {
     return this.connectionExecutionContextService.get(context.id);
   }
 
-  private async disconnectHandler(data: IConnectionExecutorData, contexts: IExecutionContextProvider<IConnectionExecutorData>) {
+  private async disconnectHandler(
+    data: IConnectionExecutorData,
+    contexts: IExecutionContextProvider<IConnectionExecutorData>,
+    isAttached: () => boolean = () => true,
+  ): Promise<void> {
     if (data.state === 'before') {
+      const interruptIfDetached = () => {
+        if (isAttached()) {
+          return false;
+        }
+
+        ExecutorInterrupter.interrupt(contexts);
+
+        return true;
+      };
+
+      if (interruptIfDetached()) {
+        return;
+      }
+
       for (const connectionKey of data.connections) {
         const context = this.connectionExecutionContexts.values.find(connection => isConnectionInfoParamEqual(connection, connectionKey));
 
@@ -280,6 +311,10 @@ export class TransactionManagerBootstrap extends Bootstrap {
 
             const count = await binding.read();
 
+            if (interruptIfDetached()) {
+              return;
+            }
+
             if (count === 0) {
               return;
             }
@@ -293,8 +328,16 @@ export class TransactionManagerBootstrap extends Bootstrap {
               showExtraAction: true,
             });
 
+            if (interruptIfDetached()) {
+              return;
+            }
+
             if (status === DialogueStateResult.Resolved) {
               await this.commit(transaction, () => ExecutorInterrupter.interrupt(contexts));
+
+              if (interruptIfDetached()) {
+                return;
+              }
             } else if (!result?.isExtraAction) {
               ExecutorInterrupter.interrupt(contexts);
             }

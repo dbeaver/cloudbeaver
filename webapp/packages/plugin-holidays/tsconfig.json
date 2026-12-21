@@ -17,6 +17,9 @@
       "path": "../core-di"
     },
     {
+      "path": "../core-root"
+    },
+    {
       "path": "../core-utils"
     },
     {

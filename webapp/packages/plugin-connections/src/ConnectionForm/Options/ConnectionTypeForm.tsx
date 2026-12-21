@@ -19,7 +19,7 @@ import {
 } from '@cloudbeaver/core-connections';
 import type { ConnectionConfigInput } from '@cloudbeaver/core-sdk';
 
-import type { ConnectionSelectTranslationSource } from '../../PublicConnectionForm/DATA_CONTEXT_PUBLIC_CONNECTION_FORM_RENDER_BINDING.js';
+import type { ConnectionSelectTranslationSource } from './useDefaultOptionsSelectTranslation.js';
 
 interface Props {
   config: ConnectionConfigInput;

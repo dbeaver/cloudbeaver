@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { makeObservable, observable } from 'mobx';
+import { AtomRef } from 'effect/reactivity';
 
 import { injectable } from '@cloudbeaver/core-di';
 import { type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
@@ -16,34 +16,24 @@ import type { ITaskDescriptor, ITaskDescriptorOptions } from './ITaskDescriptor.
 @injectable()
 export class TaskManagerService {
   get pendingTasks(): ITaskDescriptor[] {
-    return this.queue.filter(task => !task.fulfilled);
+    return this.queue.value.filter(task => !task.fulfilled);
   }
 
-  readonly onDataUpdate: ISyncExecutor;
-  private readonly queue: ITaskDescriptor[];
+  readonly onDataUpdate: ISyncExecutor = new SyncExecutor();
+  private readonly queue = AtomRef.make<readonly ITaskDescriptor[]>([]);
+  private retired = false;
 
-  constructor() {
-    this.queue = [];
-    this.onDataUpdate = new SyncExecutor();
-
-    makeObservable<this, 'queue'>(this, {
-      queue: observable,
-    });
+  dispose(): void {
+    this.retired = true;
+    this.queue.set([]);
   }
 
   register(task: ITaskDescriptorOptions): void {
-    const taskDescriptor = observable<ITaskDescriptor>(
-      {
-        id: uuid(),
-        fulfilled: false,
-        exception: undefined,
-        ...task,
-      },
-      {
-        fulfilled: observable.ref,
-        exception: observable.ref,
-      },
-    );
+    if (this.retired) {
+      return;
+    }
+
+    const taskDescriptor: ITaskDescriptor = { id: uuid(), fulfilled: false, exception: undefined, ...task };
 
     taskDescriptor.task
       .finally(() => {
@@ -56,19 +46,13 @@ export class TaskManagerService {
         this.remove(taskDescriptor);
       });
 
-    this.add(taskDescriptor);
-  }
-
-  private add(task: ITaskDescriptor): void {
-    this.queue.push(task);
+    this.queue.set([...this.queue.value, taskDescriptor]);
     this.onDataUpdate.execute();
   }
 
   private remove(task: ITaskDescriptor): void {
-    const index = this.queue.indexOf(task);
-
-    if (index !== -1) {
-      this.queue.splice(index, 1);
+    if (!this.retired && this.queue.value.includes(task)) {
+      this.queue.set(this.queue.value.filter(entry => entry !== task));
       this.onDataUpdate.execute();
     }
   }

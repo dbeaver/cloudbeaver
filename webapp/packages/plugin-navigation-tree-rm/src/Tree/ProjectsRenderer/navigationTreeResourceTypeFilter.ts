@@ -6,16 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 import type { NavNode, ProjectsNavNodeService } from '@cloudbeaver/core-navigation-tree';
-import { isResourceOfType, ProjectInfoResource } from '@cloudbeaver/core-projects';
+import { isResourceOfType } from '@cloudbeaver/core-projects';
 import { isRMResourceNode } from '@cloudbeaver/core-resource-manager';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 import type { IElementsTreeFilter } from '@cloudbeaver/plugin-navigation-tree';
 
-export function navigationTreeResourceTypeFilter(
-  projectsNavNodeService: ProjectsNavNodeService,
-  projectInfoResource: ProjectInfoResource,
-  resourceTypeId?: string,
-): IElementsTreeFilter {
+export function navigationTreeResourceTypeFilter(projectsNavNodeService: ProjectsNavNodeService, resourceTypeId?: string): IElementsTreeFilter {
   return (tree, filter, node, children) => {
     if (resourceTypeId === undefined) {
       return children;
@@ -33,7 +29,7 @@ export function navigationTreeResourceTypeFilter(
           const project = projectsNavNodeService.getProject(node.uri);
 
           if (project) {
-            const resourceType = projectInfoResource.getResourceType(project, resourceTypeId);
+            const resourceType = project.resourceTypes.find(type => type.id === resourceTypeId);
 
             if (resourceType) {
               return isResourceOfType(resourceType, node.uri);

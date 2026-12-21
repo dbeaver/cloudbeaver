@@ -9,24 +9,17 @@ import { observer } from 'mobx-react-lite';
 import { useRef } from 'react';
 
 import { useFormValidator } from '@cloudbeaver/core-blocks';
-import { type ConnectionMetadataReader, useConnectionAuthPropertiesWith, useConnectionOriginWith } from '@cloudbeaver/core-connections';
+import { useConnectionAuthProperties, useConnectionOrigin } from '@cloudbeaver/core-connections';
 
 import { getOptionsAuthState, type IOptionsProps, useOptionsForm, useOptionsFormContext } from './useOptionsForm.js';
 
-interface IBoundOptionsFormProps extends Omit<IOptionsProps, 'projectSharingReader'> {
-  readers: {
-    readonly projectSharing: IOptionsProps['projectSharingReader'];
-    readonly connectionMetadata: ConnectionMetadataReader;
-  };
-}
+export type BoundOptionsInputs = Omit<IOptionsProps, 'serverConfigResource'>;
 
-export type BoundOptionsInputs = Omit<IBoundOptionsFormProps, 'serverConfigResource'>;
-
-export const BoundOptionsForm = observer<IBoundOptionsFormProps>(function BoundOptionsForm({ formState, readers, ...renderInputs }) {
+export const BoundOptionsForm = observer<IOptionsProps>(function BoundOptionsForm({ formState, projectSharingReader, ...renderInputs }) {
   const formRef = useRef<HTMLFormElement>(null);
-  const context = useOptionsFormContext(formState, readers.projectSharing);
-  const authProperties = useConnectionAuthPropertiesWith(readers.connectionMetadata, context.optionsPart.connectionKey);
-  const origin = useConnectionOriginWith(readers.connectionMetadata, context.optionsPart.connectionKey)?.origin;
+  const context = useOptionsFormContext(formState, projectSharingReader);
+  const authProperties = useConnectionAuthProperties(context.optionsPart.connectionKey);
+  const origin = useConnectionOrigin(context.optionsPart.connectionKey)?.origin;
   const authState = getOptionsAuthState(context, authProperties, origin);
 
   useFormValidator(formState.validationTask, formRef.current);

@@ -32,9 +32,6 @@
       "path": "../core-root"
     },
     {
-      "path": "../core-theming"
-    },
-    {
       "path": "../core-version"
     },
     {

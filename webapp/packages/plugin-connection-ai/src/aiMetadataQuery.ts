@@ -7,13 +7,14 @@
  */
 
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
+import { Cause, Effect, Exit, Fiber } from 'effect';
 import { Atom } from 'effect/reactivity';
 import { createAtom } from 'mobx';
 
-export interface MetadataReceipt<A> {
+export type MetadataReceipt<A> = {
   readonly value: A;
   readonly isCurrent: () => boolean;
-}
+};
 
 type QueryState<A> = { receipt?: MetadataReceipt<A>; pending?: boolean; error?: Error };
 
@@ -21,7 +22,7 @@ type QueryState<A> = { receipt?: MetadataReceipt<A>; pending?: boolean; error?: 
 export class AiMetadataQuery<A> {
   private readonly state = Atom.make<QueryState<A>>({}).pipe(Atom.keepAlive);
   private readonly observe;
-  private flight?: Promise<MetadataReceipt<A>>;
+  private flight?: Fiber.Fiber<MetadataReceipt<A>, unknown>;
   private revision = 0;
 
   constructor(
@@ -53,47 +54,72 @@ export class AiMetadataQuery<A> {
     return receipt?.isCurrent() ? receipt : undefined;
   }
 
-  load(read: () => Promise<MetadataReceipt<A>>, force: boolean, ownsRead: () => boolean): Promise<MetadataReceipt<A>> {
-    const previous = this.current;
-
-    if (this.flight) {
-      return this.flight;
-    }
-
-    if (previous && !force) {
-      return Promise.resolve(previous);
-    }
-
+  load(read: Effect.Effect<MetadataReceipt<A>, unknown>, force: boolean, ownsRead: () => boolean): Promise<MetadataReceipt<A>> {
+    const { session } = this;
     const revision = this.revision;
-    const current = () => this.session.active && this.revision === revision;
-    const flight = Promise.resolve()
-      .then(read)
-      .then(receipt => {
-        if (!current() || !ownsRead() || !receipt.isCurrent()) {
-          throw new Error('The AI metadata read was superseded');
-        }
+    const current = () => session.active && this.revision === revision;
 
-        this.accept(receipt);
+    return Effect.runPromise(
+      session.activate(
+        Effect.gen({ self: this }, function* shareMetadata() {
+          if (!current() || !ownsRead()) {
+            return yield* Effect.fail(new Error('The AI metadata read was superseded'));
+          }
 
-        return receipt;
-      })
-      .catch((cause: unknown) => {
-        if (current()) {
-          this.session.registry.set(this.state, ownsRead() ? { error: cause instanceof Error ? cause : new Error(String(cause)) } : {});
-        }
+          const previous = this.current;
 
-        throw cause;
-      })
-      .finally(() => {
-        if (this.flight === flight) {
-          this.flight = undefined;
-        }
-      });
+          if (!this.flight && previous && !force) {
+            return previous;
+          }
 
-    this.flight = flight;
-    this.session.registry.set(this.state, { receipt: previous, pending: true });
+          if (!this.flight) {
+            const fetch = read.pipe(
+              Effect.flatMap(receipt =>
+                current() && ownsRead() && receipt.isCurrent()
+                  ? Effect.succeed(receipt)
+                  : Effect.fail(new Error('The AI metadata read was superseded')),
+              ),
+              Effect.onExit(exit =>
+                Effect.sync(() => {
+                  if (!current()) {
+                    return;
+                  }
 
-    return flight;
+                  this.flight = undefined;
+
+                  if (Exit.isSuccess(exit)) {
+                    this.accept(exit.value);
+                  } else {
+                    const cause = Cause.squash(exit.cause);
+                    session.registry.set(
+                      this.state,
+                      ownsRead() && !Cause.hasInterruptsOnly(exit.cause) ? { error: cause instanceof Error ? cause : new Error(String(cause)) } : {},
+                    );
+                  }
+                }),
+              ),
+            );
+
+            this.flight = yield* Effect.forkScoped(fetch, { startImmediately: false });
+            session.registry.set(this.state, { receipt: previous, pending: true });
+          }
+
+          const flight = this.flight;
+
+          if (!flight) {
+            return yield* Effect.fail(new Error('The AI metadata read was superseded'));
+          }
+
+          const result = yield* Fiber.join(flight);
+
+          if (!current() || !ownsRead() || !result.isCurrent()) {
+            return yield* Effect.fail(new Error('The AI metadata read was superseded'));
+          }
+
+          return result;
+        }),
+      ),
+    );
   }
 
   accept(receipt: MetadataReceipt<A>): void {
@@ -104,7 +130,12 @@ export class AiMetadataQuery<A> {
 
   invalidate(): void {
     this.revision++;
+    const flight = this.flight;
     this.flight = undefined;
+
+    if (flight) {
+      Effect.runFork(Fiber.interrupt(flight));
+    }
 
     if (this.session.active) {
       this.session.registry.set(this.state, {});

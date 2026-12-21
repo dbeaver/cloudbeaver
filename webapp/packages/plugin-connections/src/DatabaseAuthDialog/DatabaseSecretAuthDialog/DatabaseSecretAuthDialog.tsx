@@ -5,8 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observable } from 'mobx';
-import { observer } from 'mobx-react-lite';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { Effect } from 'effect';
 
 import {
   CommonDialogBody,
@@ -18,12 +18,16 @@ import {
   ListItemName,
   Loader,
   s,
-  useObservableRef,
   useS,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
-import { ConnectionInfoResource, type IConnectionInfoParams, type PublicSecretInfo } from '@cloudbeaver/core-connections';
-import { useService } from '@cloudbeaver/core-di';
+import {
+  initializeDatabaseConnection,
+  captureConnectionAdmission,
+  cachedConnection,
+  type IConnectionInfoParams,
+  type PublicSecretInfo,
+} from '@cloudbeaver/core-connections';
 import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 
 import style from './DatabaseSecretAuthDialog.module.css';
@@ -34,49 +38,51 @@ interface Props {
   onLogin?: () => void;
 }
 
-export const DatabaseSecretAuthDialog = observer<Props>(function DatabaseSecretAuthDialog({ connectionKey, secrets, onLogin }) {
+export const DatabaseSecretAuthDialog: React.FC<Props> = function DatabaseSecretAuthDialog({ connectionKey, secrets, onLogin }) {
   const styles = useS(style);
   const translate = useTranslate();
-  const connectionInfoResource = useService(ConnectionInfoResource);
   const session = useEffectSession();
-  const state = useObservableRef(
-    () => ({
-      exception: null as Error | null,
-      authenticating: false,
-    }),
-    {
-      exception: observable.ref,
-      authenticating: observable.ref,
+  const identity = JSON.stringify([session?.incarnation, connectionKey.projectId, connectionKey.connectionId]);
+  const [attempt, setAttempt] = useState<{ identity: string; error?: Error }>();
+  const exception = attempt?.identity === identity ? attempt.error : undefined;
+  const authenticating = attempt?.identity === identity && !exception;
+  const pending = useRef<object | null>(null);
+  useLayoutEffect(
+    () => () => {
+      pending.current = null;
     },
-    false,
+    [session, connectionKey.projectId, connectionKey.connectionId],
   );
 
   async function handleSecretSelect(secretId: string) {
-    if (!session?.active || state.authenticating) {
+    if (!session?.active || pending.current) {
       return;
     }
 
-    try {
-      state.authenticating = true;
-      await connectionInfoResource.init({
-        ...connectionKey,
-        selectedSecretId: secretId,
-      });
+    const owner = captureConnectionAdmission(session, connectionKey);
+    pending.current = owner;
+    const current = () => pending.current === owner && owner.current();
+    setAttempt({ identity });
 
-      if (session.active) {
-        state.exception = null;
+    try {
+      const connection = await Effect.runPromise(initializeDatabaseConnection(session, { ...connectionKey, selectedSecretId: secretId }));
+
+      if (current() && cachedConnection(session, connectionKey) === connection) {
         onLogin?.();
       }
-    } catch (exception: any) {
-      if (session.active) {
-        state.exception = exception;
+    } catch (error) {
+      if (current()) {
+        setAttempt({ identity, error: error instanceof Error ? error : new Error(String(error)) });
       }
     } finally {
-      state.authenticating = false;
+      if (pending.current === owner) {
+        pending.current = null;
+        setAttempt(previous => (previous?.error ? previous : undefined));
+      }
     }
   }
 
-  if (state.authenticating) {
+  if (authenticating) {
     return <Loader loader />;
   }
 
@@ -93,8 +99,8 @@ export const DatabaseSecretAuthDialog = observer<Props>(function DatabaseSecretA
       </CommonDialogBody>
       <CommonDialogFooter>
         <Group secondary vertical dense>
-          {state.exception ? (
-            <ExceptionMessage exception={state.exception} inline />
+          {exception ? (
+            <ExceptionMessage exception={exception} inline />
           ) : (
             <span className={s(styles, { infoMessage: true })}>{translate('plugin_connections_connection_auth_secret_description')}</span>
           )}
@@ -102,4 +108,4 @@ export const DatabaseSecretAuthDialog = observer<Props>(function DatabaseSecretA
       </CommonDialogFooter>
     </>
   );
-});
+};

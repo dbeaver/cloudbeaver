@@ -6,20 +6,39 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import { Context, Effect, Layer } from 'effect';
+import {
+  Bootstrap,
+  ModuleRegistry,
+  value,
+  type ApplicationServices,
+  type RegisterAfterBootstrap,
+  type RegisterBootstrapSlot,
+} from '@cloudbeaver/core-di';
+import { ProductSession } from '@cloudbeaver/core-root/module';
+import { ApplicationRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationRegistration.js';
 import { PluginDataEditorPublicSettingsBootstrap } from './PluginDataEditorPublicSettingsBootstrap.js';
-import { LocaleService } from './LocaleService.js';
+import { registerLocale } from './LocaleService.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-data-editor-public-settings',
 
-  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
-    if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(LocaleService).addSingleton(PluginDataEditorPublicSettingsBootstrap);
-      registerBootstrapSlot(provider => provider.getService(LocaleService));
-      registerBootstrapSlot(provider => provider.getService(PluginDataEditorPublicSettingsBootstrap));
+  configure: (
+    serviceCollection,
+    _registerAfterBootstrap?: RegisterAfterBootstrap,
+    registerBootstrapSlot?: RegisterBootstrapSlot,
+    services?: ApplicationServices,
+  ) => {
+    const registration = services && Context.getOrUndefined(services, ApplicationRegistration.context);
+
+    if (registerBootstrapSlot && services && registration) {
+      const bootstrap = new PluginDataEditorPublicSettingsBootstrap(Context.getUnsafe(services, ProductSession).settings.manager);
+      registration.acquire(Layer.effectDiscard(Effect.addFinalizer(() => Effect.sync(() => bootstrap[Symbol.dispose]()))), Context.empty());
+      serviceCollection.addTransient(PluginDataEditorPublicSettingsBootstrap, value(bootstrap));
+      registerBootstrapSlot(registerLocale);
+      registerBootstrapSlot(() => bootstrap);
     } else {
-      serviceCollection.addSingleton(Bootstrap, LocaleService).addSingleton(Bootstrap, PluginDataEditorPublicSettingsBootstrap);
+      serviceCollection.addSingleton(Bootstrap, registerLocale).addSingleton(Bootstrap, PluginDataEditorPublicSettingsBootstrap);
     }
   },
 });

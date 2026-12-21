@@ -7,6 +7,7 @@
  */
 
 import './module.js';
+export { acquireServerConfigurationFeatureGroupSource, type IServerConfigurationFeatureGroupSource } from './ServerConfigurationFeatureGroups.js';
 export * from './ServerConfigurationFeatureGroupsService.js';
 export { acquireAdministrationItemLookup, type AdministrationItemLookup } from './AdministrationItem/acquireAdministrationItemLookup.js';
 export { acquireAdministrationDrawerItems, acquireAdministrationItemContent } from './AdministrationItem/administrationPresentationLayer.js';
@@ -17,7 +18,9 @@ export * from './AdministrationItem/IAdministrationItemRoute.js';
 export * from './AdministrationItem/IRouteParams.js';
 export * from './AdministrationItem/orderAdministrationItems.js';
 export * from './AdministrationScreen/AdministrationScreenService.js';
+export { registerAdministrationPermissionCheck } from './AdministrationScreen/registerAdministrationPermissionCheck.js';
 export * from './AdministrationScreen/ConfigurationWizard/ConfigurationWizardService.js';
+export * from './AdministrationScreen/ConfigurationWizard/ADMINISTRATION_SERVER_CONFIGURATION_ITEM.js';
 export * from './DataContext/DATA_CONTEXT_ADMINISTRATION_ITEM_ROUTE.js';
 export * from './AdministrationLocaleService.js';
 export type { AdminObjectGrantInfo, PermissionInfo } from './PermissionCatalog/permissionCatalog.js';

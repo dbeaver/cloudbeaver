@@ -103,7 +103,7 @@ export interface IDatabaseDataSource<TOptions = unknown, TResult extends IDataba
   readonly canCancel: boolean;
   readonly cancelled: boolean;
   readonly taskStatusObservation?: IDatabaseTaskStatusObservation;
-  readonly serviceProvider: IServiceProvider;
+  readonly serviceProvider: IServiceProvider | undefined;
   readonly onOperation: IExecutor<IDatabaseDataSourceOperationEvent>;
   readonly onResultsUpdate: ISyncExecutor<TResult[]>;
 

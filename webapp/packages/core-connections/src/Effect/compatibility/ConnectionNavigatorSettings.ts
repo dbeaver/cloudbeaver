@@ -7,31 +7,26 @@
  */
 import { injectable } from '@cloudbeaver/core-di';
 import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
-import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import type { DatabaseConnectionNavigatorViewSettingsFragment } from '@cloudbeaver/core-sdk';
 import { type ILoadableState, LoadingError } from '@cloudbeaver/core-utils';
-import { Cause } from 'effect';
+import { Cause, Effect } from 'effect';
 import { createAtom } from 'mobx';
 
 import type { IConnectionInfoParams } from '../../CONNECTION_INFO_PARAM_SCHEMA.js';
-import { ConnectionInfoResource } from '../../ConnectionInfoResource.js';
-import { ConnectionNavigatorSettingsEntry } from '../state/ConnectionNavigatorSettingsEntry.js';
+import { cachedConnection } from '../state/connectionInventory.js';
+import { type ConnectionNavigatorSettingsEntry, connectionNavigatorSettingsEntry } from '../state/ConnectionNavigatorSettingsEntry.js';
 
-@injectable(() => [EffectCompatibilityBootstrap, ConnectionInfoResource])
+@injectable(() => [EffectCompatibilityBootstrap])
 export class ConnectionNavigatorSettings {
-  private readonly sessions = new WeakMap<EffectSession, Map<string, ConnectionNavigatorSettingsEntry>>();
   private readonly observations = new WeakMap<ConnectionNavigatorSettingsEntry, ReturnType<typeof createAtom>>();
 
-  constructor(
-    private readonly effects: EffectCompatibilityBootstrap,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-  ) {}
+  constructor(private readonly effects: EffectCompatibilityBootstrap) {}
 
   get(key: IConnectionInfoParams): DatabaseConnectionNavigatorViewSettingsFragment | undefined {
     const entry = this.entry(key);
     const result = this.read(entry);
 
-    return entry?.isLoadable && result?._tag === 'Success' && this.connectionInfoResource.get(key) ? structuredClone(result.value) : undefined;
+    return entry?.isLoadable && result?._tag === 'Success' && cachedConnection(entry.session, key) ? structuredClone(result.value) : undefined;
   }
 
   isLoaded(key: IConnectionInfoParams): boolean {
@@ -46,14 +41,15 @@ export class ConnectionNavigatorSettings {
     const entry = this.requireEntry(key);
     const result = this.read(entry);
 
-    return await entry.load(result?._tag === 'Failure');
+    return await Effect.runPromise(entry.load(result?._tag === 'Failure'));
   }
 
   async update(
     key: IConnectionInfoParams,
     settings: Parameters<ConnectionNavigatorSettingsEntry['update']>[0],
-  ): ReturnType<ConnectionNavigatorSettingsEntry['update']> {
-    return await this.requireEntry(key).update(settings);
+    draftCurrent?: () => boolean,
+  ): Promise<Effect.Success<ReturnType<ConnectionNavigatorSettingsEntry['update']>>> {
+    return await Effect.runPromise(this.requireEntry(key).update(settings, draftCurrent));
   }
 
   loader(key: IConnectionInfoParams): ILoadableState {
@@ -61,7 +57,7 @@ export class ConnectionNavigatorSettings {
     const read = () => this.read(entry);
     const load = async (force: boolean) => {
       if (entry?.session.active) {
-        await entry.load(force);
+        await Effect.runPromise(entry.load(force));
       }
     };
 
@@ -104,22 +100,7 @@ export class ConnectionNavigatorSettings {
       return undefined;
     }
 
-    let entries = this.sessions.get(session);
-
-    if (!entries) {
-      entries = new Map();
-      this.sessions.set(session, entries);
-    }
-
-    const id = JSON.stringify([projectId, connectionId]);
-    let entry = entries.get(id);
-
-    if (!entry) {
-      entry = new ConnectionNavigatorSettingsEntry(session, this.connectionInfoResource, { projectId, connectionId });
-      entries.set(id, entry);
-    }
-
-    return entry;
+    return connectionNavigatorSettingsEntry(session, { projectId, connectionId });
   }
 
   private read(entry: ConnectionNavigatorSettingsEntry | undefined) {

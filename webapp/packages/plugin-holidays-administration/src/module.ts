@@ -6,16 +6,32 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import {
+  Bootstrap,
+  ModuleRegistry,
+  value,
+  type ApplicationServices,
+  type RegisterAfterBootstrap,
+  type RegisterBootstrapSlot,
+} from '@cloudbeaver/core-di';
+import { acquireAdministrationConfiguration } from '@cloudbeaver/plugin-administration/module';
 import { HolidayAdministrationBootstrap } from './PluginBootstrap.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-holidays-administration',
 
-  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
-    if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(HolidayAdministrationBootstrap);
-      registerBootstrapSlot(provider => provider.getService(HolidayAdministrationBootstrap));
+  configure: (
+    serviceCollection,
+    _registerAfterBootstrap?: RegisterAfterBootstrap,
+    registerBootstrapSlot?: RegisterBootstrapSlot,
+    services?: ApplicationServices,
+  ) => {
+    const configuration = acquireAdministrationConfiguration(services);
+
+    if (registerBootstrapSlot && configuration) {
+      const bootstrap = new HolidayAdministrationBootstrap(configuration.header);
+      serviceCollection.addTransient(HolidayAdministrationBootstrap, value(bootstrap));
+      registerBootstrapSlot(() => bootstrap);
     } else {
       serviceCollection.addSingleton(Bootstrap, HolidayAdministrationBootstrap);
     }

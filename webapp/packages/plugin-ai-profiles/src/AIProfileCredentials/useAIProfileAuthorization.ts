@@ -9,11 +9,10 @@
 import { computed, observable } from 'mobx';
 import { useCallback, useEffect } from 'react';
 
-import { UserInfoResource } from '@cloudbeaver/core-authentication';
-import { ConfirmationDialog, useExecutor, useObservableRef } from '@cloudbeaver/core-blocks';
+import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
+import { useSessionNotifications, useSessionDialogs, ConfirmationDialog, useActiveIdentityChange, useObservableRef } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import type { ITask } from '@cloudbeaver/core-executor';
 import type { AiDeviceAuthorizationInfo } from '@cloudbeaver/core-sdk';
 import type { IFormState } from '@cloudbeaver/core-ui';
@@ -37,9 +36,9 @@ export function useAIProfileAuthorization(
 ): IAIProfileAuthorizationState {
   const aiProfileAuthorizationService = useService(AIProfileAuthorizationService);
   const aiProfilesResource = useService(AIProfilesResource);
-  const notificationService = useService(NotificationService);
-  const commonDialogService = useService(CommonDialogService);
-  const userInfoResource = useService(UserInfoResource);
+  const notificationService = useSessionNotifications();
+  const commonDialogService = useSessionDialogs();
+  const session = useEffectSession();
   const state = useObservableRef(
     () => ({
       authorization: null as AiDeviceAuthorizationInfo | null,
@@ -48,24 +47,28 @@ export function useAIProfileAuthorization(
         return this.task?.executing ?? false;
       },
       async connect(): Promise<void> {
-        if (!this.formState || this.task?.executing) {
+        if (!this.formState || this.task?.executing || !session?.active) {
           return;
         }
 
-        const profileId = this.formState.state.profileId;
+        const draft = this.formState;
+        const profileId = draft.state.profileId;
+        const current = () => session.active && this.formState === draft && draft.state.profileId === profileId;
         const task = aiProfileAuthorizationService.authorize(profileId, info => {
-          this.authorization = info;
+          if (current()) {
+            this.authorization = info;
+          }
         });
 
         this.task = task;
 
         try {
-          if (await task) {
+          if ((await task) && current() && !task.cancelled) {
             notificationService.logSuccess({ title: 'plugin_ai_account_connected', message: aiProfilesResource.get(profileId)?.name });
             await this.onSuccess?.();
           }
         } catch (exception: any) {
-          if (!task.cancelled) {
+          if (!task.cancelled && current()) {
             notificationService.logException(exception, 'plugin_ai_device_failed');
           }
         } finally {
@@ -118,14 +121,17 @@ export function useAIProfileAuthorization(
     }
   }, [state, notificationService]);
 
-  useExecutor({ executor: userInfoResource.onUserChange, handlers: [cancel] });
+  useActiveIdentityChange(cancel);
   useEffect(() => {
+    const release = session?.subscribeRetirement(cancel);
     formState?.disposeTask.addHandler(cancel);
+
     return () => {
+      release?.();
       formState?.disposeTask.removeHandler(cancel);
       void cancel();
     };
-  }, [formState, cancel]);
+  }, [session, formState, cancel]);
 
   return state;
 }

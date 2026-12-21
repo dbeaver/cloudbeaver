@@ -6,13 +6,11 @@
  * you may not use this file except in compliance with the License.
  */
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
-import { GraphQLRequestAdmission, sessionGraphQLTransport } from '@cloudbeaver/core-sdk/effect';
-import { Effect, Layer } from 'effect';
+import { GraphQLRequestAdmission } from '@cloudbeaver/core-sdk/effect';
+import { Effect } from 'effect';
 
-import { AuthenticationApi } from '../api/AuthenticationApi.js';
-import { Authentication } from '../domain/Authentication.js';
-
-const capability = Authentication.layer.pipe(Layer.provide(AuthenticationApi.layer));
+import { sessionAuthentication } from '../composition/sessionAuthentication.js';
+import type { Authentication } from '../domain/Authentication.js';
 
 interface IAuthenticationAttempt {
   readonly isCurrent: () => boolean;
@@ -20,28 +18,29 @@ interface IAuthenticationAttempt {
 }
 
 export function captureAuthentication(session: EffectSession | undefined, ownsOperation: () => boolean = () => true): IAuthenticationAttempt {
-  const transport = session?.active ? session.registry.get(sessionGraphQLTransport) : null;
+  const authentication = session?.active ? session.registry.get(sessionAuthentication) : null;
 
-  if (!session || !transport) {
+  if (!session || !authentication) {
     throw new Error('The authentication session is unavailable');
   }
 
-  const isCurrent = () => ownsOperation() && session.active && session.registry.get(sessionGraphQLTransport) === transport;
+  const isCurrent = () => ownsOperation() && session.active && session.registry.get(sessionAuthentication) === authentication;
 
   return {
     isCurrent,
     run: command =>
       Effect.runPromise(
-        command.pipe(
-          Effect.provide(capability),
-          Effect.provide(transport.protocolLayer),
-          Effect.provideService(GraphQLRequestAdmission, {
-            enter: () => {
-              if (!isCurrent()) {
-                throw new Error('The authentication operation was superseded');
-              }
-            },
-          }),
+        session.run(
+          command.pipe(
+            Effect.provide(authentication),
+            Effect.provideService(GraphQLRequestAdmission, {
+              enter: () => {
+                if (!isCurrent()) {
+                  throw new Error('The authentication operation was superseded');
+                }
+              },
+            }),
+          ),
         ),
       ),
   };

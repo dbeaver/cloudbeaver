@@ -6,27 +6,21 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { observer } from 'mobx-react-lite';
-import { useCallback } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 
 import { ColoredContainer, Loader } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
 
-import { ConnectionPreferencesPanelService } from './ConnectionPreferencesPanelService.js';
+import type { ConnectionPreferencesPanelService } from './ConnectionPreferencesPanelService.js';
 import { ConnectionPreferencesFormLoader } from './ConnectionPreferencesForm/ConnectionPreferencesFormLoader.js';
 
-export const ConnectionPreferencesPanel: React.FC = observer(function ConnectionPreferencesPanel() {
-  const connectionPreferencesPanelService = useService(ConnectionPreferencesPanelService);
+export const ConnectionPreferencesPanel: React.FC<{ panel: ConnectionPreferencesPanelService }> = function ConnectionPreferencesPanel({ panel }) {
+  const draft = useSyncExternalStore(panel.subscribe, panel.getSnapshot);
 
-  const close = useCallback(() => connectionPreferencesPanelService.close(), [connectionPreferencesPanelService]);
+  const close = useCallback(() => panel.close(), [panel]);
 
   return (
     <ColoredContainer className="tw:h-full">
-      <Loader suspense>
-        {connectionPreferencesPanelService.formState && (
-          <ConnectionPreferencesFormLoader formState={connectionPreferencesPanelService.formState} onCancel={close} />
-        )}
-      </Loader>
+      <Loader suspense>{draft && <ConnectionPreferencesFormLoader formState={draft} onCancel={close} />}</Loader>
     </ColoredContainer>
   );
-});
+};

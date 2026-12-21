@@ -23,7 +23,15 @@ import { ExtensionUtils } from '@cloudbeaver/core-extensions';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { DATA_CONTEXT_NAV_NODE, EObjectFeature, NodeManagerUtils } from '@cloudbeaver/core-navigation-tree';
 import { type ISessionAction, sessionActionContext, SessionActionService } from '@cloudbeaver/core-root';
-import { ACTION_OPEN, ACTION_RENAME, ActionService, menuExtractItems, MenuService, ViewService } from '@cloudbeaver/core-view';
+import {
+  ACTION_OPEN,
+  ACTION_RENAME,
+  ActionService,
+  type IActiveViewReader,
+  menuExtractItems,
+  MenuService,
+  ViewService,
+} from '@cloudbeaver/core-view';
 import { MENU_CONNECTIONS } from '@cloudbeaver/plugin-connections';
 import { NavigationTabsService } from '@cloudbeaver/plugin-navigation-tabs';
 import {
@@ -72,7 +80,7 @@ export class SqlEditorBootstrap extends Bootstrap {
   constructor(
     private readonly sqlEditorNavigatorService: SqlEditorNavigatorService,
     private readonly navigationTabsService: NavigationTabsService,
-    private readonly viewService: ViewService,
+    private readonly activeViewReader: IActiveViewReader,
     private readonly actionService: ActionService,
     private readonly menuService: MenuService,
     private readonly sessionActionService: SessionActionService,
@@ -195,14 +203,21 @@ export class SqlEditorBootstrap extends Bootstrap {
       },
     });
 
-    this.navigationTabsService.onInit.addHandler(state => {
-      if (state) {
-        this.sessionActionService.onAction.addHandler(this.handleAction);
-      } else {
-        this.sessionActionService.onAction.removeHandler(this.handleAction);
-      }
-    });
+    this.navigationTabsService.onInit.addHandler(this.onInit);
   }
+
+  protected override dispose(): void {
+    this.navigationTabsService.onInit.removeHandler(this.onInit);
+    this.sessionActionService.onAction.removeHandler(this.handleAction);
+  }
+
+  private readonly onInit = (state: boolean) => {
+    if (state) {
+      this.sessionActionService.onAction.addHandler(this.handleAction);
+    } else {
+      this.sessionActionService.onAction.removeHandler(this.handleAction);
+    }
+  };
 
   private registerTopAppBarItem() {
     this.menuService.addCreator({
@@ -277,7 +292,7 @@ export class SqlEditorBootstrap extends Bootstrap {
     let catalogId: string | undefined;
     let schemaId: string | undefined;
 
-    for (const activeView of this.viewService.activeViews) {
+    for (const activeView of this.activeViewReader.activeViews) {
       ExtensionUtils.from(activeView.extensions)
         .on(isConnectionProvider, extension => {
           connectionKey = extension(activeView.context);

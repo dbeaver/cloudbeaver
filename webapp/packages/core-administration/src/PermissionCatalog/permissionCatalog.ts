@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { sessionReadinessRevision, type SessionDataResource } from '@cloudbeaver/core-root';
+import { sessionReadinessRevision, readSessionReadiness } from '@cloudbeaver/core-root';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import { serverSessionState } from '@cloudbeaver/core-root/Effect/state/serverSessionState.js';
 import { serverConfigurationState } from '@cloudbeaver/core-root/ServerConfiguration/state/serverConfigurationState.js';
@@ -42,7 +42,6 @@ interface Request {
   readonly owner: Binding;
   readonly session: EffectSession;
   readonly locale: string;
-  readonly readiness: Pick<SessionDataResource, 'load'>;
   readonly isExpired: () => boolean;
   readonly retry: boolean;
 }
@@ -50,7 +49,7 @@ interface Request {
 const demand = Atom.make<Request | null>(null).pipe(Atom.keepAlive);
 const empty: readonly PermissionInfo[] = [];
 
-function requestPermissionCatalog({ owner, session, locale, readiness, isExpired, retry }: Request) {
+function requestPermissionCatalog({ owner, session, locale, isExpired, retry }: Request) {
   const current = () => session.active && !isExpired() && session.registry.get(binding) === owner;
   const enter = () => {
     if (!current()) {
@@ -78,7 +77,7 @@ function requestPermissionCatalog({ owner, session, locale, readiness, isExpired
         return yield* Effect.interrupt;
       }
 
-      yield* Effect.tryPromise({ try: () => readiness.load(), catch: cause => cause });
+      yield* readSessionReadiness(session);
 
       if (!current()) {
         return yield* Effect.interrupt;
@@ -128,13 +127,7 @@ export const permissionCatalogSnapshot = Atom.make(get => {
   };
 });
 
-export function readPermissionCatalog(
-  session: EffectSession,
-  locale: string,
-  readiness: Request['readiness'],
-  isExpired: () => boolean,
-  retryOf?: Cause.Cause<unknown>,
-): void {
+export function readPermissionCatalog(session: EffectSession, locale: string, isExpired: () => boolean, retryOf?: Cause.Cause<unknown>): void {
   const { registry } = session;
   const owner = session.active && !isExpired() ? registry.get(binding) : null;
 
@@ -145,7 +138,7 @@ export function readPermissionCatalog(
   const snapshot = registry.get(permissionCatalogSnapshot);
 
   if (retryOf === undefined ? snapshot.needsRead : snapshot.failure === retryOf) {
-    registry.set(demand, { owner, session, locale, readiness, isExpired, retry: retryOf !== undefined });
+    registry.set(demand, { owner, session, locale, isExpired, retry: retryOf !== undefined });
     registry.get(query);
   }
 }

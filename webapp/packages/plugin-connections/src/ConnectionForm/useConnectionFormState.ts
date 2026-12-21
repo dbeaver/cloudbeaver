@@ -5,43 +5,47 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { useEffect, useRef } from 'react';
-import { IServiceProvider, useService } from '@cloudbeaver/core-di';
-import { ConnectionFormState } from './ConnectionFormState.js';
-import { ConnectionFormService } from './ConnectionFormService.js';
-import type { IConnectionFormState } from './IConnectionFormState.js';
+import { useEffect, useMemo, useRef } from 'react';
+
 import type { IConnectionInfoParams } from '@cloudbeaver/core-connections';
+import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 
-const EMPTY_CONNECTION_INFO_PARAMS: IConnectionFormState = {
-  projectId: '',
-  availableDrivers: [],
-  type: 'admin',
-  requiredNetworkHandlersIds: [],
-  connectionId: undefined,
-};
+import type { ConnectionFormService } from './ConnectionFormService.js';
+import { ConnectionFormState } from './ConnectionFormState.js';
 
-export function useConnectionFormState(params: IConnectionInfoParams, configure?: (state: ConnectionFormState) => any): ConnectionFormState {
-  const serviceProvider = useService(IServiceProvider);
-  const connectionFormService = useService(ConnectionFormService);
-  const ref = useRef<ConnectionFormState>(null);
+export function useConnectionFormState(
+  form: ConnectionFormService,
+  { projectId, connectionId }: IConnectionInfoParams,
+  configure?: (state: ConnectionFormState) => void,
+): ConnectionFormState {
+  const session = useEffectSession();
+  const mounted = useRef<ConnectionFormState | null>(null);
+  const draft = useMemo(() => {
+    const state = new ConnectionFormState(form, { projectId, connectionId, type: 'admin', availableDrivers: [], requiredNetworkHandlersIds: [] });
 
-  if (ref.current?.state.connectionId !== params.connectionId || ref.current?.state.projectId !== params.projectId) {
-    ref.current?.dispose();
-    ref.current = new ConnectionFormState(serviceProvider, connectionFormService, {
-      ...EMPTY_CONNECTION_INFO_PARAMS,
-      projectId: params.projectId,
-      connectionId: params.connectionId,
-    });
+    if (session && session !== state.access.session) {
+      throw new Error('Connection draft belongs to another session');
+    }
 
-    configure?.(ref.current);
-  }
+    configure?.(state);
 
-  useEffect(
-    () => () => {
-      ref.current?.dispose();
-    },
-    [],
-  );
+    return state;
+  }, [form, session, projectId, connectionId, configure]);
 
-  return ref.current;
+  useEffect(() => {
+    mounted.current = draft;
+    const detach = draft.access.session.subscribeRetirement(() => void draft.dispose());
+
+    return () => {
+      detach();
+      mounted.current = null;
+      queueMicrotask(() => {
+        if (mounted.current !== draft) {
+          void draft.dispose();
+        }
+      });
+    };
+  }, [draft]);
+
+  return draft;
 }

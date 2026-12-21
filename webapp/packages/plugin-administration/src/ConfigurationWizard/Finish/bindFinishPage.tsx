@@ -6,16 +6,17 @@
  * You may not use this file except in compliance with the License.
  */
 import type { ConfigurationWizardService } from '@cloudbeaver/core-administration';
-import { type IServiceProvider, useCurrentServiceProvider } from '@cloudbeaver/core-di';
+import { useEffectApplicationSessionOwner } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 
-import { createFinishPage, FinishPage } from './FinishPage.js';
+import { createFinishPage } from './FinishPage.js';
 
-export function bindFinishPage(provider: IServiceProvider, wizard: Pick<ConfigurationWizardService, 'next'>): React.FC {
+export function bindFinishPage(
+  application: NonNullable<ReturnType<typeof useEffectApplicationSessionOwner>>,
+  wizard: Pick<ConfigurationWizardService, 'next'>,
+): React.FC {
   const BoundFinishPage = createFinishPage(() => wizard);
 
-  return function ProviderFinishPage() {
-    const currentProvider = useCurrentServiceProvider();
-
-    return currentProvider === provider ? <BoundFinishPage /> : <FinishPage />;
+  return function ScopedFinishPage() {
+    return useEffectApplicationSessionOwner() === application ? <BoundFinishPage /> : null;
   };
 }

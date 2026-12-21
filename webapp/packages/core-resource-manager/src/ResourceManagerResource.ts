@@ -6,7 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 import { ExecutionContext, Executor, ExecutorInterrupter, SyncExecutor } from '@cloudbeaver/core-executor';
-import type { ProjectsService } from '@cloudbeaver/core-projects';
 import {
   type CachedResourceIncludeArgs,
   type CachedResourceValueIncludes,
@@ -17,7 +16,6 @@ import {
   CachedTreeRootChildrenKey,
   CachedTreeRootValueKey,
   type ICachedTreeMoveData,
-  type IResource,
   isResourceAlias,
   isResourceKeyList,
   ResourceAliases,
@@ -66,7 +64,7 @@ function wantsProperties(includes: readonly string[]): boolean {
   return includes.includes('includeProperties');
 }
 
-export class ResourceManagerResource implements IResource<Value | Value[], string, Includes, Value | Value[]> {
+export class ResourceManagerResource {
   private readonly owner = observable.box<ResourceManagerInventory | null>(null, { deep: false });
   private readonly revision = observable.box(0);
   private unsubscribeInventory?: () => void;
@@ -82,10 +80,9 @@ export class ResourceManagerResource implements IResource<Value | Value[], strin
   readonly onDataOutdated = new SyncExecutor<ResourceKey<string>>(null);
   readonly onDataUpdate = new SyncExecutor<ResourceKey<string>>(null);
   readonly onClear = new SyncExecutor();
-  readonly useTracker = new ResourceManagerUseTracker(this.logger, this.aliases, () => this.inventory());
+  readonly useTracker = new ResourceManagerUseTracker(this.aliases, () => this.inventory());
 
   constructor(
-    private readonly projectsService: ProjectsService,
     private readonly resourceManagerEventHandler: ResourceManagerEventHandler,
     private readonly dataSynchronizationService: DataSynchronizationService,
     private readonly eventIngress: ResourceManagerEventIngress,
@@ -103,18 +100,10 @@ export class ResourceManagerResource implements IResource<Value | Value[], strin
       return;
     }
 
-    const projectChange = this.projectsService.onActiveProjectChange;
-    const afterProjectChange: (typeof projectChange.handlers)[number] = data => {
-      if (!this.disposed && data.type === 'after') {
-        this.markOutdated(resourceKeyList(data.projects));
-      }
-    };
-
-    const unsubscribe = (this.unsubscribeListeners = [() => projectChange.removeHandler(afterProjectChange)]);
+    const unsubscribe: Array<() => void> = [];
+    this.unsubscribeListeners = unsubscribe;
 
     try {
-      projectChange.addHandler(afterProjectChange);
-
       for (const [event, kind] of [
         [ServerEventId.CbRmResourceCreated, 'Created'],
         [ServerEventId.CbRmResourceUpdated, 'Updated'],
@@ -125,7 +114,6 @@ export class ResourceManagerResource implements IResource<Value | Value[], strin
             event,
             data => this.receiveEvent(data, kind),
             data => ({ projectId: data.projectId, resourcePath: data.resourcePath }),
-            this,
           ),
         );
       }
@@ -247,22 +235,53 @@ export class ResourceManagerResource implements IResource<Value | Value[], strin
       this.unsubscribeInventory?.();
 
       const unsubscribe = owner?.subscribe(() => {
-        if (!this.disposed && this.unsubscribeInventory === unsubscribe && this.owner.get() === owner) {
+        if (!this.disposed && this.unsubscribeInventory === stop && this.owner.get() === owner) {
           runInAction(() => this.revision.set(this.revision.get() + 1));
         }
       });
 
-      this.unsubscribeInventory = unsubscribe;
+      const stopRoots = owner?.subscribeProjectRoots(paths => {
+        if (!this.disposed && owner === this.owner.get()) {
+          for (const path of paths) {
+            this.onItemUpdate.execute(resourceKeyList([getPathParent(path), path]));
+          }
+
+          this.onDataUpdate.execute(resourceKeyList([...paths]));
+        }
+      });
+
+      const stopInvalidations = owner?.subscribeProjectInvalidations(paths => {
+        if (!this.disposed && this.unsubscribeInventory === stop && this.owner.get() === owner && current()) {
+          this.onDataOutdated.execute(resourceKeyList([...paths]));
+        }
+      });
+
+      let unbind: (() => void) | undefined;
+      this.unsubscribeInventory = stop;
+
+      function stop() {
+        unsubscribe?.();
+        stopRoots?.();
+        stopInvalidations?.();
+        unbind?.();
+      }
 
       runInAction(() => {
         this.owner.set(owner);
 
         if (owner) {
+          unbind = owner.bindEvents(() => this.resourceManagerEventHandler.acquireDemand());
+
+          if (this.unsubscribeInventory !== stop || this.disposed) {
+            unbind();
+            return;
+          }
+
           this.useTracker.acceptPending(owner);
         }
       });
 
-      if (!this.disposed && current() && this.unsubscribeInventory === unsubscribe && owner === this.owner.get()) {
+      if (!this.disposed && current() && this.unsubscribeInventory === stop && owner === this.owner.get()) {
         this.onDataUpdate.execute(CachedTreeRootChildrenKey);
       }
     }
@@ -507,6 +526,7 @@ export class ResourceManagerResource implements IResource<Value | Value[], strin
                 this.pendingEventConsents.delete(cancel);
                 resume(Effect.succeed(approved));
               });
+
               const cancel = () => {
                 if (this.pendingEventConsents.delete(cancel)) {
                   this.dataSynchronizationService.resolve(request.id, false);

@@ -7,9 +7,10 @@
  */
 import { createElement, lazy } from 'react';
 
-import { AdministrationScreenService } from '@cloudbeaver/core-administration';
+import { AdministrationScreenService, type IServerConfigurationFeatureGroupSource } from '@cloudbeaver/core-administration';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable, type IServiceProvider } from '@cloudbeaver/core-di';
+import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import type { ProductSession } from '@cloudbeaver/core-root/module';
 import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { EAdminPermission, PermissionsService } from '@cloudbeaver/core-root';
 import { ScreenService } from '@cloudbeaver/core-routing';
@@ -58,10 +59,10 @@ export class PluginBootstrap extends Bootstrap {
   }
 
   override register(): void {
-    this.registerWithHeaderProvider();
+    this.registerWithHeader();
   }
 
-  registerWithHeaderProvider(provider?: IServiceProvider): void {
+  registerWithHeader(application?: ProductSession['Service']['application'], featureGroups?: IServerConfigurationFeatureGroupSource): void {
     const ServerConfigurationInfoPanel = importLazyComponent(() =>
       import('./ConfigurationWizard/ServerConfiguration/ServerConfigurationInfoPanel.js').then(
         ({ ServerConfigurationInfoPanel }) =>
@@ -107,12 +108,12 @@ export class PluginBootstrap extends Bootstrap {
       panel: () => ServerConfigurationDriversPanel,
     });
 
-    this.serverConfigurationConfigurationService.register();
+    this.serverConfigurationConfigurationService.register(application && featureGroups ? { application, source: featureGroups } : undefined);
 
-    const Header = provider
+    const Header = application
       ? importLazyComponent(() =>
           import('./AdministrationScreen/AdministrationTopAppBar/bindAdministrationTopAppBarHeader.js').then(m =>
-            m.bindAdministrationTopAppBarHeader(provider, this.screenService),
+            m.bindAdministrationTopAppBarHeader(application, this.screenService),
           ),
         )
       : AdministrationTopAppBarHeader;

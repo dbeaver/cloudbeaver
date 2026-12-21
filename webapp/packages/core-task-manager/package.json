@@ -23,8 +23,9 @@
   "dependencies": {
     "@cloudbeaver/core-di": "workspace:*",
     "@cloudbeaver/core-executor": "workspace:*",
+    "@cloudbeaver/core-root": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
-    "mobx": "^6",
+    "effect": "4.1.4",
     "tslib": "^2"
   },
   "devDependencies": {

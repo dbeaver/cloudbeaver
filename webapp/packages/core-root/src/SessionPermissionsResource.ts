@@ -6,19 +6,18 @@
  * you may not use this file except in compliance with the License.
  */
 import { injectable } from '@cloudbeaver/core-di';
-import { ExecutorInterrupter, SyncExecutor } from '@cloudbeaver/core-executor';
-import { CachedResourceParamKey, type CachedResource, type ResourceKey } from '@cloudbeaver/core-resource';
+import { SyncExecutor } from '@cloudbeaver/core-executor';
+import { CachedResourceParamKey, type ResourceKey } from '@cloudbeaver/core-resource';
 
 import { DataSynchronizationService } from './DataSynchronization/DataSynchronizationService.js';
 import { ServerSessionBootstrap } from './Effect/compatibility/ServerSessionBootstrap.js';
 import { SessionPermissionAccess } from './Effect/compatibility/SessionPermissionAccess.js';
 import { SessionProjectionSuperseded } from './Effect/compatibility/errors/SessionProjectionSuperseded.js';
-import { SessionDataResource } from './SessionDataResource.js';
 import { ServerEventId } from './SessionEventSource.js';
 import { SessionPermissionEventHandler } from './SessionPermissionEventHandler.js';
 
 /** Compatibility gates and notifications for consumers still on the legacy executor. */
-@injectable(() => [SessionPermissionAccess, ServerSessionBootstrap, DataSynchronizationService, SessionDataResource, SessionPermissionEventHandler])
+@injectable(() => [SessionPermissionAccess, ServerSessionBootstrap, DataSynchronizationService, SessionPermissionEventHandler])
 export class SessionPermissionsResource {
   readonly onDataUpdate = new SyncExecutor<ResourceKey<void>>();
   readonly onDataOutdated = new SyncExecutor<ResourceKey<void>>();
@@ -28,7 +27,6 @@ export class SessionPermissionsResource {
     private readonly access: SessionPermissionAccess,
     private readonly session: ServerSessionBootstrap,
     private readonly dataSynchronizationService: DataSynchronizationService,
-    private readonly sessionDataResource: SessionDataResource,
     private readonly permissionEvents: SessionPermissionEventHandler,
   ) {}
 
@@ -56,7 +54,7 @@ export class SessionPermissionsResource {
     return this.has(permission);
   }
 
-  async load(_key?: void): Promise<Set<string>> {
+  async load(): Promise<Set<string>> {
     const read = this.access.capture();
     await read.read();
     this.assertCurrent(read);
@@ -64,7 +62,7 @@ export class SessionPermissionsResource {
     return this.data;
   }
 
-  async refresh(_key?: void): Promise<Set<string>> {
+  async refresh(): Promise<Set<string>> {
     const read = this.access.capture(true);
     await read.read();
     this.assertCurrent(read);
@@ -78,37 +76,6 @@ export class SessionPermissionsResource {
 
   markOutdated(): void {
     this.session.invalidatePermissions();
-  }
-
-  require<TKey>(resource: CachedResource<any, any, TKey, any, any>, ...permissions: string[]): this {
-    resource.before(async (_key, contexts) => {
-      const read = this.access.capture();
-      await read.read();
-      this.assertCurrent(read);
-
-      if (!this.has(...permissions)) {
-        ExecutorInterrupter.interrupt(contexts);
-      }
-    });
-
-    return this;
-  }
-
-  outdateResource<TKey>(resource: CachedResource<any, any, TKey, any, any>, map?: (key: ResourceKey<void>) => ResourceKey<TKey>): this {
-    this.onDataOutdated.addHandler(key => resource.markOutdated(map ? map(key) : undefined));
-
-    return this;
-  }
-
-  attachRefreshInvalidation(isCurrent: () => boolean): () => void {
-    const invalidate = () => {
-      if (isCurrent()) {
-        this.markOutdated();
-      }
-    };
-    this.sessionDataResource.onRefresh.addHandler(invalidate);
-
-    return () => this.sessionDataResource.onRefresh.removeHandler(invalidate);
   }
 
   attachConsent(isCurrent: () => boolean): () => void {

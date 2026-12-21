@@ -10,7 +10,7 @@ import { NotificationService } from '@cloudbeaver/core-events';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { FormBaseService, type IFormProps } from '@cloudbeaver/core-ui';
 import { AdministrationScreenService } from '@cloudbeaver/core-administration';
-import { PublicAuthProviderAccess, PasswordPolicyService } from '@cloudbeaver/core-authentication';
+import { PublicAuthProviderAccess } from '@cloudbeaver/core-authentication';
 import { ProductMetadataAccess, ServerConfigResource, ServerSettingsService, DEFAULT_NAVIGATOR_VIEW_SETTINGS } from '@cloudbeaver/core-root';
 import { ServerConfigurationBootstrap } from '@cloudbeaver/core-root/ServerConfiguration/compatibility/ServerConfigurationBootstrap.js';
 import type { ConfigurationSession } from '@cloudbeaver/core-root/ServerConfiguration/compatibility/ConfigurationSession.js';
@@ -34,24 +34,25 @@ export type ServerConfigurationFormProps = IFormProps<null> & {
   ProductMetadataAccess,
   NavigatorDefaultsBootstrap,
   PublicAuthProviderAccess,
-  PasswordPolicyService,
   ServerSettingsService,
   ServerConfigurationBootstrap,
 ])
 export class ServerConfigurationFormService extends FormBaseService<null, ServerConfigurationFormProps> {
+  private readonly translate: LocalizationService['translate'];
+
   constructor(
-    private readonly localization: LocalizationService,
+    localizationService: LocalizationService,
     notificationService: NotificationService,
-    private readonly administration: AdministrationScreenService,
-    private readonly configurationResource: ServerConfigResource,
+    private readonly administrationScreenService: AdministrationScreenService,
+    private readonly serverConfigResource: ServerConfigResource,
     private readonly product: ProductMetadataAccess,
     private readonly navigator: NavigatorDefaultsBootstrap,
     private readonly providers: PublicAuthProviderAccess,
-    private readonly passwords: PasswordPolicyService,
-    private readonly settings: ServerSettingsService,
+    private readonly serverSettingsService: ServerSettingsService,
     private readonly configuration: ServerConfigurationBootstrap,
   ) {
-    super(localization, notificationService, 'Server Configuration form');
+    super(localizationService, notificationService, 'Server Configuration form');
+    this.translate = localizationService.translate;
   }
 
   captureSession(): ConfigurationSession {
@@ -68,7 +69,7 @@ export class ServerConfigurationFormService extends FormBaseService<null, Server
     };
 
     const { effectSession } = configuration;
-    const baseline = this.configurationResource.capture(configuration);
+    const baseline = this.serverConfigResource.capture(configuration);
     const acquired = await configuration.acquire(
       Effect.gen({ self: this }, function* acquireConfigurationEditing() {
         const editing = yield* ConfigurationEditing;
@@ -80,11 +81,11 @@ export class ServerConfigurationFormService extends FormBaseService<null, Server
             serverConfig: { supportedHosts: '', sessionExpireTime: MIN_SESSION_EXPIRE_TIME * 1000 * 60 },
             navigatorConfig: { ...DEFAULT_NAVIGATOR_VIEW_SETTINGS },
           },
-          this.administration.isConfigurationMode,
+          this.administrationScreenService.isConfigurationMode,
         );
 
         return { editor, presentation };
-      }).pipe(Effect.provide(ConfigurationEditing.layer(configuration, this.settings))),
+      }).pipe(Effect.provide(ConfigurationEditing.layer(configuration, this.serverSettingsService))),
     );
 
     let state: ServerConfigurationFormState | undefined;
@@ -98,14 +99,13 @@ export class ServerConfigurationFormService extends FormBaseService<null, Server
 
         return new ServerConfigurationFormPart(
           form,
-          this.administration,
+          this.administrationScreenService,
           baseline,
           this.product.capture(effectSession, admitted),
           this.navigator.capture(effectSession, admitted),
           this.providers.capture(effectSession, admitted),
           signal => configuration.readPasswordPolicy(signal),
-          this.passwords,
-          this.localization,
+          this.translate,
           editor,
         );
       };

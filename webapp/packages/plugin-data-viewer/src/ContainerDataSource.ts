@@ -62,7 +62,7 @@ export class ContainerDataSource<TOptions extends IDataContainerOptions = IDataC
   }
 
   constructor(
-    serviceProvider: IServiceProvider,
+    serviceProvider: IServiceProvider | undefined,
     graphQLService: GraphQLService,
     asyncTaskInfoService: AsyncTaskInfoService,
     protected connectionExecutionContextService: ConnectionExecutionContextService,

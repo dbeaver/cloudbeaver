@@ -1,16 +1,25 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
 
-import { TeamsResource } from '@cloudbeaver/core-authentication';
-import { ColoredContainer, ConfirmationDialog, GroupBack, GroupTitle, Text, useExecutor, useResource, useTranslate } from '@cloudbeaver/core-blocks';
+import {
+  useSessionDialogs,
+  ColoredContainer,
+  ConfirmationDialog,
+  GroupBack,
+  GroupTitle,
+  Text,
+  useExecutor,
+  useAdminTeams,
+  useTranslate,
+} from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
 import { FormMode } from '@cloudbeaver/core-ui';
 
@@ -26,8 +35,8 @@ interface Props {
 export const TeamEdit = observer<Props>(function TeamEdit({ item }) {
   const translate = useTranslate();
   const teamsTableOptionsPanelService = useService(TeamsTableOptionsPanelService);
-  const commonDialogService = useService(CommonDialogService);
-  const team = useResource(TeamEdit, TeamsResource, item);
+  const commonDialogService = useSessionDialogs();
+  const team = useAdminTeams().find(row => row.teamId === item);
 
   const formState = useTeamsAdministrationFormState(item, state => state.setMode(FormMode.Edit))!;
 
@@ -57,7 +66,7 @@ export const TeamEdit = observer<Props>(function TeamEdit({ item }) {
         <GroupBack onClick={teamsTableOptionsPanelService.close}>
           <Text truncate>
             {translate('ui_edit')}
-            {team.data?.teamName ? ` "${team.data.teamName}"` : ''}
+            {team?.teamName ? ` "${team.teamName}"` : ''}
           </Text>
         </GroupBack>
       </GroupTitle>

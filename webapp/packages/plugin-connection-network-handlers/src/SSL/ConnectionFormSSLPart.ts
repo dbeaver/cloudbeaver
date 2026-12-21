@@ -11,10 +11,15 @@ import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { getObjectPropertyDefaultValue, type NetworkHandlerConfigInput } from '@cloudbeaver/core-sdk';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 import { getSSLDriverHandler } from './getSSLDriverHandler.js';
-import { ConnectionInfoResource, type DriverCatalogBootstrap, isConnectionInfoParamEqual } from '@cloudbeaver/core-connections';
+import { type DriverCatalogBootstrap, isConnectionInfoParamEqual } from '@cloudbeaver/core-connections';
 import { type INetworkHandlerConfig, type NetworkHandlerCatalogAccess } from '@cloudbeaver/plugin-network-handlers';
 import { makeObservable, observable, toJS } from 'mobx';
-import { ConnectionFormOptionsPart, PROPERTY_FEATURE_SECURED, type IConnectionFormState } from '@cloudbeaver/plugin-connections';
+import {
+  ConnectionFormOptionsPart,
+  type ConnectionFormState,
+  PROPERTY_FEATURE_SECURED,
+  type IConnectionFormState,
+} from '@cloudbeaver/plugin-connections';
 import { SSL_CODE_NAME } from './SSL_CODE_NAME.js';
 import { getSSLDefaultConfig } from './getSSLDefaultConfig.js';
 
@@ -29,13 +34,12 @@ const getDefaultState = () =>
 export class ConnectionFormSSLPart extends FormPart<INetworkHandlerConfig, IConnectionFormState> {
   private activeDriverId: string | undefined;
   constructor(
-    formState: IFormState<IConnectionFormState>,
+    private readonly draft: ConnectionFormState,
     private readonly driverCatalogBootstrap: DriverCatalogBootstrap,
     private readonly networkHandlerCatalog: NetworkHandlerCatalogAccess,
-    private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly optionsPart: ConnectionFormOptionsPart,
   ) {
-    super(formState, getDefaultState());
+    super(draft, getDefaultState());
 
     this.activeDriverId = undefined;
 
@@ -52,7 +56,7 @@ export class ConnectionFormSSLPart extends FormPart<INetworkHandlerConfig, IConn
       super.isLoaded() &&
       this.activeDriverId === driverId &&
       (!driverId || (this.driverCatalogBootstrap.query({ driverId })?.complete === true && this.networkHandlerCatalog.loader.isLoaded())) &&
-      (!key || this.connectionInfoResource.isLoaded(key))
+      (!key || this.draft.hasNetworkHandlers(key))
     );
   }
 
@@ -63,7 +67,7 @@ export class ConnectionFormSSLPart extends FormPart<INetworkHandlerConfig, IConn
     return (
       super.isOutdated() ||
       (!!driverId && (!this.driverCatalogBootstrap.query({ driverId })?.fresh || this.networkHandlerCatalog.loader.isOutdated())) ||
-      (!!key && this.connectionInfoResource.isOutdated(key))
+      (!!key && !this.draft.hasNetworkHandlers(key))
     );
   }
 
@@ -90,6 +94,7 @@ export class ConnectionFormSSLPart extends FormPart<INetworkHandlerConfig, IConn
       const current = this.optionsPart.connectionKey;
 
       return (
+        this.draft.current &&
         read.isCurrent() &&
         this.optionsPart.state.driverId === driverId &&
         (key === current || (!!key && !!current && isConnectionInfoParamEqual(key, current)))
@@ -110,10 +115,10 @@ export class ConnectionFormSSLPart extends FormPart<INetworkHandlerConfig, IConn
       return;
     }
 
-    const configuredHandlers = key ? await this.connectionInfoResource.readNetworkHandlers(key) : [];
+    const configuredHandlers = key ? await this.draft.readNetworkHandlers(key) : [];
     catalog.assertCurrent();
 
-    if (!isCurrent()) {
+    if (!isCurrent() || (key && !this.draft.hasNetworkHandlers(key))) {
       return;
     }
 
@@ -222,8 +227,5 @@ export class ConnectionFormSSLPart extends FormPart<INetworkHandlerConfig, IConn
     }
   }
 
-  protected override async saveChanges(
-    data: IFormState<IConnectionFormState>,
-    contexts: IExecutionContextProvider<IFormState<IConnectionFormState>>,
-  ): Promise<void> {}
+  protected override async saveChanges(): Promise<void> {}
 }

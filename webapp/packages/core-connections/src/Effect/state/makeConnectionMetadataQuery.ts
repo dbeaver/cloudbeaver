@@ -5,46 +5,37 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { isResourceAlias, type ResourceKey, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import { type GraphQLTransport, sessionGraphQLTransport } from '@cloudbeaver/core-sdk/effect';
-import { Cause, Effect, Exit } from 'effect';
+import { Cause, Effect, Exit, Fiber, Option } from 'effect';
 import { AsyncResult, Atom } from 'effect/reactivity';
 
 import type { IConnectionInfoParams } from '../../CONNECTION_INFO_PARAM_SCHEMA.js';
-import { type ConnectionInfoResource, isConnectionInfoParamEqual } from '../../ConnectionInfoResource.js';
-import { ConnectionReadAwaitingConsent, connectionReadContinuity, isConnectionReadBlocked } from './ConnectionReadContinuity.js';
+import { ConnectionReadAwaitingConsent, ConnectionReadSuperseded, captureSessionReadFence } from './ConnectionReadContinuity.js';
 import { connectionReadStatusSnapshot } from './ConnectionReadStatuses.js';
-import { connectionRowIdentity } from './ConnectionRows.js';
+import { connectionDeleted, connectionRowIdentity } from './ConnectionRows.js';
+import { captureConnectionRead, connectionMetadataAccess, readConnectionInventory } from './connectionInventory.js';
 
-type MetadataQuery<A> = Atom.Atom<AsyncResult.AsyncResult<A, unknown>>;
-
-export type ConnectionMetadataReader = Pick<
-  ConnectionInfoResource,
-  | 'captureReadContinuity'
-  | 'get'
-  | 'getException'
-  | 'isReadAwaitingConsent'
-  | 'load'
-  | 'onClear'
-  | 'onDataOutdated'
-  | 'onItemDelete'
-  | 'onItemUpdate'
-  | 'refresh'
->;
+type MetadataResult<A> = AsyncResult.AsyncResult<A, unknown>;
 
 export interface IConnectionMetadataEntry<A> {
-  readonly demand: MetadataQuery<A>;
-  readonly snapshot: MetadataQuery<A>;
-  readonly load: (refresh?: boolean) => Promise<A>;
+  readonly demand: Atom.Atom<MetadataResult<A>>;
+  readonly snapshot: Atom.Atom<MetadataResult<A>>;
+  readonly read: (refresh?: boolean) => Effect.Effect<A, unknown>;
+  readonly retry: (failure: MetadataResult<A>) => Effect.Effect<void, unknown>;
   readonly invalidate: () => void;
   readonly captureSeed: () => (value: A) => boolean;
 }
 
 export interface IConnectionMetadataQuery<A> {
-  readonly entry: (session: EffectSession, connections: ConnectionMetadataReader, key: IConnectionInfoParams) => IConnectionMetadataEntry<A>;
-  readonly read: (session: EffectSession, connections: ConnectionMetadataReader, key: IConnectionInfoParams) => Promise<A>;
-  readonly empty: MetadataQuery<A>;
+  readonly entry: (session: EffectSession, key: IConnectionInfoParams) => IConnectionMetadataEntry<A>;
+  readonly read: (session: EffectSession, key: IConnectionInfoParams) => Effect.Effect<A, unknown>;
+  readonly empty: Atom.Atom<MetadataResult<A>>;
+}
+
+interface IMetadataRead<A> {
+  readonly fiber: Fiber.Fiber<A, unknown>;
+  callers: number;
 }
 
 export function makeConnectionMetadataQuery<A, E>(
@@ -52,225 +43,129 @@ export function makeConnectionMetadataQuery<A, E>(
   fetch: (transport: GraphQLTransport['Service'], key: IConnectionInfoParams, enter: () => void) => Effect.Effect<A, E>,
 ): IConnectionMetadataQuery<A> {
   const empty = AsyncResult.success(emptyValue);
-  const queries = new WeakMap<EffectSession, Map<string, IConnectionMetadataEntry<A>>>();
+  const initial = AsyncResult.initial<A, unknown>();
+  const queries = new WeakMap<EffectSession, (id: string) => IConnectionMetadataEntry<A>>();
 
-  function createEntry(session: EffectSession, connections: ConnectionMetadataReader, key: IConnectionInfoParams): IConnectionMetadataEntry<A> {
+  function createEntry(session: EffectSession, id: string): IConnectionMetadataEntry<A> {
+    const [projectId, connectionId] = JSON.parse(id) as [string, string];
+    const key = { projectId, connectionId };
     const { registry } = session;
-    const status = connectionReadStatusSnapshot(connectionRowIdentity(key));
-    const awaitingConsent = Atom.make(get => get(status)?.awaitingConsent === true);
-    const revision = Atom.make({ deleted: false }).pipe(Atom.keepAlive);
-    const state = Atom.make<AsyncResult.AsyncResult<A, unknown>>(AsyncResult.initial()).pipe(Atom.keepAlive);
-    type Fence = ReturnType<ConnectionInfoResource['captureReadContinuity']>;
-    let settledFence: Fence | undefined;
-    let flight: { readonly controller: AbortController; readonly fence: Fence; readonly promise: Promise<A> } | undefined;
-
-    const updateRevision = (deleted: boolean) => {
-      flight?.controller.abort();
-      flight = undefined;
-      Atom.batch(() => {
-        registry.set(revision, { deleted });
-        registry.set(state, deleted ? empty : AsyncResult.initial());
-      });
-    };
-
-    const watch = Atom.make(get => {
-      const matches = (event: ResourceKey<IConnectionInfoParams>) =>
-        isResourceAlias(event) || ResourceKeyUtils.some(event, target => isConnectionInfoParamEqual(target, key));
-
-      const invalidate = (event: ResourceKey<IConnectionInfoParams>) => {
-        if (session.active && matches(event) && !session.registry.get(revision).deleted) {
-          updateRevision(false);
-        }
-      };
-
-      const update = (event: ResourceKey<IConnectionInfoParams>) => {
-        if (session.active && matches(event) && session.registry.get(revision).deleted && connections.get(key)) {
-          updateRevision(false);
-        }
-      };
-
-      const remove = (event: ResourceKey<IConnectionInfoParams>) => {
-        if (session.active && matches(event)) {
-          updateRevision(true);
-        }
-      };
-
-      connections.onDataOutdated.addHandler(invalidate);
-      connections.onItemUpdate.addHandler(update);
-      connections.onItemDelete.addHandler(remove);
-      const clear = () => {
-        if (session.active && !registry.get(revision).deleted) {
-          updateRevision(false);
-        }
-      };
-
-      connections.onClear.addHandler(clear);
+    const status = connectionReadStatusSnapshot(id);
+    const access = connectionMetadataAccess(id);
+    const generation = Atom.make(get => {
+      const owner = { version: get(access), pending: undefined as IMetadataRead<A> | undefined };
       get.addFinalizer(() => {
-        flight?.controller.abort();
-        connections.onDataOutdated.removeHandler(invalidate);
-        connections.onItemUpdate.removeHandler(update);
-        connections.onItemDelete.removeHandler(remove);
-        connections.onClear.removeHandler(clear);
-      });
-    }).pipe(Atom.keepAlive);
-
-    function load(refresh = false): Promise<A> {
-      if (!session.active) {
-        return Promise.reject(new Error('The connection metadata session is no longer active'));
-      }
-
-      registry.get(watch);
-      const fence = connections.captureReadContinuity(session);
-
-      try {
-        fence.enter();
-
-        if (connections.isReadAwaitingConsent(key)) {
-          throw new ConnectionReadAwaitingConsent();
+        if (owner.pending) {
+          Effect.runFork(Fiber.interrupt(owner.pending.fiber));
         }
-      } catch (error) {
-        return Promise.reject(error);
-      }
-
-      if (flight) {
-        if (flight.fence.current()) {
-          return flight.promise;
-        }
-
-        flight.controller.abort();
-      }
-
-      const captured = registry.get(revision);
-
-      if (captured.deleted) {
-        return Promise.resolve(emptyValue);
-      }
-
-      const previous = registry.get(state);
-
-      if (!refresh && settledFence?.current()) {
-        if (previous._tag === 'Success' && connections.get(key)) {
-          return Promise.resolve(previous.value);
-        }
-
-        if (previous._tag === 'Failure') {
-          return Promise.reject(Cause.squash(previous.cause));
-        }
-      }
-
-      const current = () => session.active && registry.get(revision) === captured;
-      const assertCurrent = () => {
-        fence.enter();
-
-        if (connections.isReadAwaitingConsent(key)) {
-          throw new ConnectionReadAwaitingConsent();
-        }
-
-        if (!current()) {
-          throw new Error('The connection metadata query was superseded');
-        }
-      };
-
-      const enter = () => {
-        assertCurrent();
-
-        if (!connections.get(key)) {
-          throw new Error('The connection metadata query is no longer admitted');
-        }
-      };
-
-      const request = Effect.gen(function* readConnectionMetadata() {
-        yield* Effect.yieldNow;
-        yield* Effect.try(assertCurrent);
-
-        // Older consumers still admit connections through the primary resource.
-        yield* Effect.tryPromise({
-          try: () => (refresh && connections.getException(key) ? connections.refresh(key) : connections.load(key)),
-          catch: cause => cause,
-        });
-
-        yield* Effect.try(enter);
-        const transport = yield* Atom.get(sessionGraphQLTransport);
-
-        if (!transport) {
-          return yield* Effect.fail(new Error('The connection metadata session has no GraphQL transport'));
-        }
-
-        return yield* fetch(transport, key, enter);
       });
 
-      const controller = new AbortController();
-      const promise = fence
-        .run(() => Effect.runPromiseExit(session.run(request), { signal: controller.signal }))
-        .then(exit => {
-          assertCurrent();
+      return owner;
+    }).pipe(Atom.setLazy(false), Atom.keepAlive);
 
-          if (Exit.isFailure(exit)) {
-            const error = Cause.squash(exit.cause);
-
-            if (isConnectionReadBlocked(error)) {
-              throw error;
-            }
-
-            settledFence = fence;
-            registry.set(state, AsyncResult.failure(exit.cause));
-            throw error;
-          }
-
-          if (!connections.get(key)) {
-            const error = new Error('The connection metadata query is no longer admitted');
-            settledFence = fence;
-            registry.set(state, AsyncResult.failure(Cause.fail(error)));
-            throw error;
-          }
-
-          settledFence = fence;
-          registry.set(state, AsyncResult.success(exit.value));
-
-          return exit.value;
-        })
-        .finally(() => {
-          controller.abort();
-
-          if (flight?.controller === controller) {
-            flight = undefined;
-          }
-        });
-
-      flight = { controller, fence, promise };
-      registry.set(state, previous._tag === 'Success' ? AsyncResult.waiting(previous) : AsyncResult.initial(true));
-
-      return promise;
-    }
-
+    const state = Atom.make<{ readonly owner: Atom.Type<typeof generation>; readonly result: MetadataResult<A> } | null>(null).pipe(Atom.keepAlive);
     const snapshot = Atom.make(get => {
-      if (!session.active || get.registry !== registry) {
+      if (!session.active || get.registry !== registry || get(connectionDeleted(id))) {
         return empty;
       }
 
-      const result = get(state);
-      const continuous = !get(connectionReadContinuity).interrupted;
-      const blocked = get(awaitingConsent);
+      const owner = get(generation);
+      const record = get(state);
 
-      const deleted = get(revision).deleted;
-
-      if (continuous && !blocked && (deleted || settledFence?.current())) {
-        return result;
-      }
-
-      return result._tag === 'Success' ? AsyncResult.waiting(result) : AsyncResult.initial<A, unknown>(true);
+      return !owner.version.blocked && record?.owner === owner ? record.result : initial;
     });
 
+    function read(refresh = false): Effect.Effect<A, unknown> {
+      return session.activate(
+        Effect.uninterruptibleMask(restore =>
+          Effect.gen(function* readMetadata() {
+            const owner = registry.get(generation);
+            const previous = registry.get(snapshot);
+            const fence = captureSessionReadFence(session);
+            yield* Effect.try({ try: fence.enter, catch: cause => cause });
+
+            if (previous === empty) {
+              return emptyValue;
+            }
+
+            if (owner.version.blocked) {
+              return yield* Effect.fail(new ConnectionReadAwaitingConsent());
+            }
+
+            const current = () => fence.current() && registry.get(generation) === owner;
+
+            if (!owner.pending && !refresh && previous._tag !== 'Initial' && (previous._tag === 'Failure' || captureConnectionRead(session, key)())) {
+              return yield* AsyncResult.toExit(previous);
+            }
+
+            if (!owner.pending) {
+              const request = Effect.gen(function* fetchMetadata() {
+                if (!current()) {
+                  return yield* Effect.interrupt;
+                }
+
+                yield* readConnectionInventory(session, { kind: 'exact', keys: [key] }, refresh && !!registry.get(status)?.exception);
+                const admitted = captureConnectionRead(session, key);
+                const transport = registry.get(sessionGraphQLTransport);
+                const enter = () => {
+                  if (!current() || !admitted() || registry.get(sessionGraphQLTransport) !== transport) {
+                    throw new ConnectionReadSuperseded('Connection metadata was superseded');
+                  }
+                };
+
+                yield* Effect.try({ try: enter, catch: cause => cause });
+
+                if (!transport) {
+                  return yield* Effect.fail(new Error('The connection metadata session has no GraphQL transport'));
+                }
+
+                const result = yield* fetch(transport, key, enter);
+                yield* Effect.try({ try: enter, catch: cause => cause });
+
+                return result;
+              }).pipe(
+                Effect.onExit(exit =>
+                  Effect.sync(() => {
+                    owner.pending = undefined;
+
+                    if (current()) {
+                      const result =
+                        Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)
+                          ? previous
+                          : AsyncResult.fromExitWithPrevious(exit, Option.some(previous));
+
+                      registry.set(state, { owner, result });
+                    }
+                  }),
+                ),
+              );
+
+              const fiber = yield* Effect.forkScoped(Effect.interruptible(request), { startImmediately: false });
+              owner.pending = { fiber, callers: 0 };
+              registry.set(state, { owner, result: AsyncResult.waiting(previous) });
+            }
+
+            const pending = owner.pending;
+            pending.callers++;
+            const result = yield* Effect.exit(restore(Fiber.join(pending.fiber))).pipe(
+              Effect.ensuring(
+                Effect.suspend(() => (--pending.callers === 0 && owner.pending === pending ? Fiber.interrupt(pending.fiber) : Effect.void)),
+              ),
+            );
+
+            if (!current()) {
+              return yield* Effect.fail(new ConnectionReadSuperseded());
+            }
+
+            return yield* result;
+          }),
+        ),
+      );
+    }
+
     const start = Atom.make(get => {
-      get(revision);
-      const continuity = get(connectionReadContinuity);
-      const blocked = get(awaitingConsent);
-
-      if (continuity.interrupted || blocked) {
-        return Effect.void;
-      }
-
-      return Effect.yieldNow.pipe(Effect.andThen(Effect.tryPromise(() => load())), Effect.ignore);
+      const owner = get(generation);
+      return owner.version.blocked ? Effect.void : Effect.yieldNow.pipe(Effect.andThen(read()), Effect.ignore);
     });
 
     const demand = Atom.make(get => {
@@ -286,78 +181,61 @@ export function makeConnectionMetadataQuery<A, E>(
     return {
       demand,
       snapshot,
-      load,
+      read,
+      retry: failure =>
+        Effect.suspend(() =>
+          session.active && failure._tag === 'Failure' && registry.get(snapshot) === failure ? Effect.asVoid(read(true)) : Effect.void,
+        ),
       captureSeed: () => {
-        registry.get(watch);
-        const captured = registry.get(revision);
+        const owner = registry.get(generation);
         const previous = registry.get(state);
-        const idle = !flight;
-        const fence = connections.captureReadContinuity(session);
+        const idle = !owner.pending;
+        const admitted = captureConnectionRead(session, key);
 
         return value => {
           if (
             !idle ||
-            !fence.current() ||
-            captured.deleted ||
-            registry.get(revision) !== captured ||
-            registry.get(state) !== previous ||
-            connections.isReadAwaitingConsent(key) ||
-            !connections.get(key)
+            !admitted() ||
+            owner.pending ||
+            owner.version.blocked ||
+            registry.get(generation) !== owner ||
+            registry.get(state) !== previous
           ) {
             return false;
           }
 
-          settledFence = fence;
-          registry.set(state, AsyncResult.success(value));
+          registry.set(state, { owner, result: AsyncResult.success(value) });
 
           return true;
         };
       },
       invalidate: () => {
-        if (session.active && !registry.get(revision).deleted) {
-          updateRevision(false);
+        if (session.active) {
+          registry.refresh(generation);
         }
       },
     };
   }
 
-  function entry(
-    session: EffectSession,
-    connections: ConnectionMetadataReader,
-    { projectId, connectionId }: IConnectionInfoParams,
-  ): IConnectionMetadataEntry<A> {
-    let forKey = queries.get(session);
+  function entry(session: EffectSession, key: IConnectionInfoParams): IConnectionMetadataEntry<A> {
+    let family = queries.get(session);
 
-    if (!forKey) {
-      forKey = new Map();
-      queries.set(session, forKey);
+    if (!family) {
+      family = Atom.family(id => createEntry(session, id));
+      queries.set(session, family);
     }
 
-    const id = JSON.stringify([projectId, connectionId]);
-    let current = forKey.get(id);
-
-    if (!current) {
-      current = createEntry(session, connections, { projectId, connectionId });
-      forKey.set(id, current);
-    }
-
-    return current;
+    return family(connectionRowIdentity(key));
   }
 
   return {
     empty: Atom.make(empty),
     entry,
-    async read(session, connections, key) {
-      const fence = connections.captureReadContinuity(session);
-      const query = entry(session, connections, key);
-      const value = await query.load(session.active && session.registry.get(query.snapshot)._tag === 'Failure');
-      fence.enter();
-
-      if (!session.active) {
-        throw new Error('The connection metadata session is no longer active');
-      }
-
-      return structuredClone(value);
+    read(session, key) {
+      const query = entry(session, key);
+      return Effect.suspend(() => query.read(session.active && session.registry.get(query.snapshot)._tag === 'Failure')).pipe(
+        Effect.map(value => structuredClone(value)),
+      );
     },
   };
 }

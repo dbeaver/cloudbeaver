@@ -11,11 +11,11 @@ import type { Atom, AtomRegistry } from 'effect/reactivity';
 import type { EffectApplication } from '../../Effect/lifecycle/EffectApplication.js';
 import type { EffectSession } from '../../Effect/lifecycle/EffectSession.js';
 import type { ConfigurationCommand } from '../state/ConfigurationCommand.js';
-import type { ConfigurationWriteAttempt } from '../state/ConfigurationWriteAttempt.js';
+import type { ConfigurationValue, ConfigurationWriteAttempt, ConfigurationWriteOutcome } from '../state/ConfigurationWriteAttempt.js';
 import type { ServerConfigurationState } from '../state/createServerConfigurationState.js';
 import { serverConfigurationState } from '../state/serverConfigurationState.js';
 import { navigatorDefaultsState } from '../../Effect/state/navigatorDefaultsBinding.js';
-import type { NavigatorDefaultsInput } from '../../Effect/state/NavigatorDefaultsWriteAttempt.js';
+import type { NavigatorDefaultsInput, NavigatorDefaultsWriteAttempt } from '../../Effect/state/NavigatorDefaultsWriteAttempt.js';
 import { readServerPasswordPolicy, type PasswordPolicy } from '../../Effect/state/serverPasswordPolicyState.js';
 
 export class ConfigurationSessionRetired extends Data.TaggedError('ConfigurationSessionRetired')<{
@@ -26,6 +26,14 @@ export class ConfigurationSessionRetired extends Data.TaggedError('Configuration
     return 'Configuration editing session is no longer current';
   }
 }
+
+type BoundWrite<T extends ConfigurationWriteAttempt | NavigatorDefaultsWriteAttempt> = {
+  readonly attempt: T;
+  readonly executeEffect: Effect.Effect<Effect.Success<T['execute']>, Effect.Error<T['execute']> | ConfigurationSessionRetired>;
+  readonly synchronizeEffect: Effect.Effect<Effect.Success<T['synchronize']>, Effect.Error<T['synchronize']> | ConfigurationSessionRetired>;
+  readonly execute: (signal?: AbortSignal) => Promise<Effect.Success<T['execute']>>;
+  readonly synchronize: (signal?: AbortSignal) => Promise<Effect.Success<T['synchronize']>>;
+};
 
 export class ConfigurationSession {
   constructor(
@@ -51,8 +59,19 @@ export class ConfigurationSession {
     return this.session;
   }
 
-  get query() {
+  get query(): ServerConfigurationState['query'] {
     return this.state.query;
+  }
+
+  get display(): NonNullable<Atom.Type<ServerConfigurationState['display']>> {
+    this.assertActive();
+    const display = this.session.registry.get(this.state.display);
+
+    if (!display) {
+      throw new Error('Server configuration is unavailable');
+    }
+
+    return display;
   }
 
   get distributed(): ServerConfigurationState['distributed'] {
@@ -72,7 +91,7 @@ export class ConfigurationSession {
     return readServerPasswordPolicy(this.session, false, signal);
   }
 
-  async readSnapshot(refresh = false, signal?: AbortSignal) {
+  async readSnapshot(refresh = false, signal?: AbortSignal): Promise<ConfigurationValue> {
     signal?.throwIfAborted();
     this.assertActive();
     let value = await Effect.runPromise(this.runAttempt(refresh ? this.state.refreshSnapshot : this.state.readSnapshot), { signal });
@@ -90,7 +109,7 @@ export class ConfigurationSession {
     }
   }
 
-  acquire<A, E>(effect: Effect.Effect<A, E, Scope.Scope | AtomRegistry.AtomRegistry>) {
+  acquire<A, E>(effect: Effect.Effect<A, E, Scope.Scope | AtomRegistry.AtomRegistry>): Promise<{ value: A; close: () => Promise<void> }> {
     this.assertActive();
     return Effect.runPromise(
       this.session.activate(
@@ -127,16 +146,24 @@ export class ConfigurationSession {
     );
   }
 
-  async execute(command: ConfigurationCommand, signal?: AbortSignal) {
+  async execute(command: ConfigurationCommand, signal?: AbortSignal): Promise<ConfigurationWriteOutcome> {
     return await this.prepare(command).execute(signal);
   }
 
-  prepare(command: ConfigurationCommand, admission: Effect.Effect<void> = Effect.void) {
+  prepare(command: ConfigurationCommand, admission: Effect.Effect<void> = Effect.void): BoundWrite<ConfigurationWriteAttempt> {
     this.assertActive();
     return this.bindAttempt(this.state.begin(command, admission));
   }
 
-  reserveProductSettingsWrite(configuration: Readonly<Record<string, unknown>> | null, signal: AbortSignal, admit: () => void) {
+  reserveProductSettingsWrite(
+    configuration: Readonly<Record<string, unknown>> | null,
+    signal: AbortSignal,
+    admit: () => void,
+  ): {
+    handle: ReturnType<ConfigurationSession['prepare']>;
+    inherited: boolean;
+    release: () => void;
+  } | null {
     this.assertActive();
     signal.throwIfAborted();
     const registry = this.session.registry;
@@ -195,7 +222,10 @@ export class ConfigurationSession {
     };
   }
 
-  prepareNavigator(settings: NavigatorDefaultsInput, writeAdmission: Effect.Effect<void> = Effect.void) {
+  prepareNavigator(
+    settings: NavigatorDefaultsInput,
+    writeAdmission: Effect.Effect<void> = Effect.void,
+  ): BoundWrite<NavigatorDefaultsWriteAttempt> & { readonly admission: Effect.Effect<void> } {
     this.assertActive();
     const state = this.session.registry.get(navigatorDefaultsState);
 

@@ -7,7 +7,7 @@
  */
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { ActionService, KeyBindingService, menuExtractItems, MenuService } from '@cloudbeaver/core-view';
+import { ActionService, type IKeyBindingHandlerOptions, KeyBindingService, menuExtractItems, MenuService } from '@cloudbeaver/core-view';
 import {
   ACTION_SQL_EDITOR_SHOW_OUTPUT,
   canMutateSqlResultTabs,
@@ -34,7 +34,9 @@ export class SqlExecutionPlanMenuBootstrap extends Bootstrap {
     super();
   }
 
-  override register(): void {
+  override register(
+    addBinding: (binding: IKeyBindingHandlerOptions) => void = binding => this.keyBindingService.addKeyBindingHandler(binding),
+  ): void {
     this.sqlEditorView.registerAction(ACTION_SQL_EDITOR_SHOW_EXECUTION_PLAN);
 
     this.menuService.addCreator({
@@ -71,7 +73,7 @@ export class SqlExecutionPlanMenuBootstrap extends Bootstrap {
       handler: this.showExecutionPlan.bind(this),
     });
 
-    this.keyBindingService.addKeyBindingHandler({
+    addBinding({
       id: 'sql-editor-show-execution-plan',
       binding: KEY_BINDING_SQL_EDITOR_SHOW_EXECUTION_PLAN,
       contexts: [DATA_CONTEXT_SQL_EDITOR_DATA],

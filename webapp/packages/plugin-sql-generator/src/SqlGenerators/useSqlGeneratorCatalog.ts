@@ -7,7 +7,7 @@
  */
 import { useAtomValue } from '@effect/atom-react';
 import { useService } from '@cloudbeaver/core-di';
-import { SessionExpireService } from '@cloudbeaver/core-root';
+import { useSessionExpiry } from '@cloudbeaver/core-root';
 import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import type { SqlQueryGenerator } from '@cloudbeaver/core-sdk';
 import { LoadingError } from '@cloudbeaver/core-utils';
@@ -26,13 +26,17 @@ interface ISqlGeneratorCatalogResult {
 
 export function useSqlGeneratorCatalog(nodeIds: readonly string[]): ISqlGeneratorCatalogResult {
   const sqlGeneratorCatalog = useService(SqlGeneratorCatalog);
-  const expired = useService(SessionExpireService).expired;
+  const expired = useSessionExpiry().expired;
 
   return useCatalog(sqlGeneratorCatalog, nodeIds, expired);
 }
 
-export function useSqlGeneratorCatalogWithExpiry(nodeIds: readonly string[], expired: boolean): ISqlGeneratorCatalogResult {
-  return useCatalog(useService(SqlGeneratorCatalog), nodeIds, expired);
+export function useSqlGeneratorCatalogWithExpiry(
+  catalog: SqlGeneratorCatalog,
+  nodeIds: readonly string[],
+  expired: boolean,
+): ISqlGeneratorCatalogResult {
+  return useCatalog(catalog, nodeIds, expired);
 }
 
 function useCatalog(sqlGeneratorCatalog: SqlGeneratorCatalog, nodeIds: readonly string[], expired: boolean): ISqlGeneratorCatalogResult {

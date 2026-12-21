@@ -6,7 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 import { ConnectionInfoResource } from '@cloudbeaver/core-connections';
-import { createService, type IServiceProvider } from '@cloudbeaver/core-di';
+import { ProductConnections } from '@cloudbeaver/core-connections/module';
+import { ProductSession } from '@cloudbeaver/core-root/module';
+import { ProductTransport } from '@cloudbeaver/core-sdk/module';
+import { productUI } from '@cloudbeaver/core-ui/module';
+import { Context, Effect, Layer } from 'effect';
+import { createService, type ApplicationServices, type IServiceProvider } from '@cloudbeaver/core-di';
 import { QuotasService } from '@cloudbeaver/core-root';
 import { ApplicationRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationRegistration.js';
 import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
@@ -38,12 +43,12 @@ import { createDatabaseDataActions } from '../DatabaseDataModel/DatabaseDataActi
 import type { CreateDatabaseDataActions } from '../DatabaseDataModel/IDatabaseDataActions.js';
 import type { IDatabaseDataResult } from '../DatabaseDataModel/IDatabaseDataResult.js';
 import type { IDatabaseResultSet } from '../DatabaseDataModel/IDatabaseResultSet.js';
-import { ResultActionFactory, resultActionFactory } from '../DatabaseDataModel/ResultActionFactory.js';
+import { type IResultActionFactory, ResultActionFactory, resultActionFactory } from '../DatabaseDataModel/ResultActionFactory.js';
 import type { ResultActionFactories } from '../DatabaseDataModel/ResultActionLifetime.js';
 import { ResultPresentationState } from '../DatabaseDataModel/ResultPresentationState.js';
 
-interface IResultSetActionComposition {
-  forOptions<TOptions, TResult extends IDatabaseDataResult = IDatabaseResultSet>(): CreateDatabaseDataActions<TOptions, TResult> | undefined;
+export interface IResultSetActionComposition {
+  forOptions<TOptions, TResult extends IDatabaseDataResult = IDatabaseResultSet>(): CreateDatabaseDataActions<TOptions, TResult>;
 }
 
 export const ResultSetActionComposition = createService<IResultSetActionComposition>('ResultSetActionComposition');
@@ -53,20 +58,103 @@ export function resolveResultSetActionComposition(provider: IServiceProvider): I
   const factories = registration ? composeResultSetActions(provider) : undefined;
 
   return {
-    forOptions: <TOptions, TResult extends IDatabaseDataResult>() =>
-      factories ? createDatabaseDataActions<TOptions, TResult>(provider, factories) : undefined,
+    forOptions: <TOptions, TResult extends IDatabaseDataResult>() => createDatabaseDataActions<TOptions, TResult>(provider, factories),
   };
 }
 
 export function composeResultSetActions(provider: IServiceProvider): ResultActionFactories {
+  return buildFactories(
+    provider.getService(EffectCompatibilityBootstrap),
+    provider.getService(GraphQLService),
+    provider.getService(QuotasService),
+    provider.getService(ConnectionInfoResource),
+    provider.getServices(ResultActionFactory),
+  );
+}
+
+class ApplicationResultActions extends Context.Service<ApplicationResultActions>()('cloudbeaver/ApplicationResultActions', {
+  make: Effect.gen(function* acquireActions() {
+    const { effects, quotas, tasks, taskEvents } = yield* ProductSession;
+    const { graphql } = yield* ProductTransport;
+    const { connectionResource, execution } = yield* ProductConnections;
+    const factories = buildFactories(effects, graphql, quotas, connectionResource, []);
+    const owners = new Set<() => void>();
+    let active = true;
+
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        active = false;
+
+        for (const release of owners) {
+          release();
+        }
+
+        factories.clear();
+      }),
+    );
+
+    function forOptions<TOptions, TResult extends IDatabaseDataResult = IDatabaseResultSet>(): CreateDatabaseDataActions<TOptions, TResult> {
+      const create = createDatabaseDataActions<TOptions, TResult>(undefined, factories);
+      return source => {
+        if (!active) {
+          throw new Error('Result action composition has retired');
+        }
+
+        const owner = create(source);
+        const release = () => {
+          if (owners.delete(release)) {
+            void owner.release();
+          }
+        };
+
+        owners.add(release);
+
+        return { ...owner, release };
+      };
+    }
+
+    function contribute(...entries: IResultActionFactory<unknown>[]): void {
+      if (!active) {
+        throw new Error('Result action composition has retired');
+      }
+
+      for (const { key, create } of entries) {
+        factories.set(key, create);
+      }
+    }
+
+    return { forOptions, contribute, effects, graphql, tasks, taskEvents, execution };
+  }),
+}) {
+  static readonly layer = Layer.effect(this, this.make);
+}
+
+export function acquireResultActions(services?: ApplicationServices): ApplicationResultActions['Service'] | undefined {
+  const ui = productUI(services);
+
+  if (!ui || !services) {
+    return undefined;
+  }
+
+  const inputs = Context.make(ProductConnections, Context.getUnsafe(services, ProductConnections)).pipe(
+    Context.add(ProductSession, Context.getUnsafe(services, ProductSession)),
+    Context.add(ProductTransport, Context.getUnsafe(services, ProductTransport)),
+  );
+
+  return Context.get(ui.registration.acquire(ApplicationResultActions.layer, inputs), ApplicationResultActions);
+}
+
+function buildFactories(
+  effects: EffectCompatibilityBootstrap,
+  graphql: GraphQLService,
+  quotas: QuotasService,
+  connections: ConnectionInfoResource,
+  extensions: readonly IResultActionFactory<unknown>[],
+) {
   const factories = [
     resultActionFactory(IDatabaseDataMetadataAction, [], ({ source, result }) => new DatabaseMetadataAction(source, result)),
     resultActionFactory(ResultPresentationState, [], () => new ResultPresentationState()),
-    resultActionFactory(
-      DatabaseRefreshAction,
-      [],
-      ({ source, result }) => new DatabaseRefreshAction(source, result, provider.getService(EffectCompatibilityBootstrap)),
-    ),
+    resultActionFactory(DatabaseRefreshAction, [], ({ source, result }) => new DatabaseRefreshAction(source, result, effects)),
     resultActionFactory(DocumentDataAction, [], ({ source, result }) => new DocumentDataAction(source, result)),
     resultActionFactory(
       DocumentEditAction,
@@ -121,18 +209,13 @@ export function composeResultSetActions(provider: IServiceProvider): ResultActio
           result,
           action(IDatabaseDataResultAction),
           action(IDatabaseDataFormatAction),
-          provider.getService(GraphQLService),
-          provider.getService(QuotasService),
+          graphql,
+          quotas,
           action(IDatabaseDataCacheAction),
         ),
     ),
-    resultActionFactory(
-      ResultSetReferencesAction,
-      [],
-      ({ source, result }) =>
-        new ResultSetReferencesAction(source, result, provider.getService(EffectCompatibilityBootstrap), provider.getService(ConnectionInfoResource)),
-    ),
-    ...provider.getServices(ResultActionFactory),
+    resultActionFactory(ResultSetReferencesAction, [], ({ source, result }) => new ResultSetReferencesAction(source, result, effects, connections)),
+    ...extensions,
   ];
 
   return new Map(factories.map(({ key, create }) => [key, create]));

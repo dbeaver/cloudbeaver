@@ -1,11 +1,12 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import type { IActionHandlerOptions } from '@cloudbeaver/core-view';
 
 import { ObjectPropertiesPageService } from './ObjectPropertiesPage/ObjectPropertiesPageService.js';
 import { ObjectPropertyTableFooterService } from './ObjectPropertiesPage/ObjectPropertyTable/ObjectPropertyTableFooterService.js';
@@ -21,9 +22,9 @@ export class ObjectViewerBootstrap extends Bootstrap {
     super();
   }
 
-  override register(): void {
+  override register(addDeleteAction?: (handler: IActionHandlerOptions) => void): void {
     this.objectViewerTabService.registerTabHandler();
     this.objectPropertiesPageService.registerDBObjectPage();
-    this.objectPropertyTableFooterService.registerFooterActions();
+    this.objectPropertyTableFooterService.registerFooterActions(addDeleteAction);
   }
 }

@@ -78,7 +78,7 @@ export class ResourceSqlDataSourceBootstrap extends Bootstrap {
       dataSourceStateState: observable,
     });
 
-    storageService.registerSettings(
+    this.releaseStorage = storageService.retainSettings(
       RESOURCE_TAB_STATE,
       this.dataSourceStateState,
       () => new Map(),
@@ -102,9 +102,19 @@ export class ResourceSqlDataSourceBootstrap extends Bootstrap {
     );
   }
 
+  private readonly releaseStorage: () => Promise<void>;
+  private readonly deleted = this.resourceDeleteHandler.bind(this);
+  private readonly moved = this.resourceMoveHandler.bind(this);
+
+  protected override async dispose(): Promise<void> {
+    this.resourceManagerResource.onItemDelete.removeHandler(this.deleted);
+    this.resourceManagerResource.onMove.removeHandler(this.moved);
+    await this.releaseStorage();
+  }
+
   override register(): void | Promise<void> {
-    this.resourceManagerResource.onItemDelete.addHandler(this.resourceDeleteHandler.bind(this));
-    this.resourceManagerResource.onMove.addHandler(this.resourceMoveHandler.bind(this));
+    this.resourceManagerResource.onItemDelete.addHandler(this.deleted);
+    this.resourceManagerResource.onMove.addHandler(this.moved);
 
     this.sqlDataSourceService.register({
       key: ResourceSqlDataSource.key,

@@ -6,16 +6,15 @@
  * you may not use this file except in compliance with the License.
  */
 import { useAtomSuspense } from '@effect/atom-react';
-import { isResourceAlias, type ResourceKey, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { useService } from '@cloudbeaver/core-di';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import { LoadingError } from '@cloudbeaver/core-utils';
 import { Cause, Effect } from 'effect';
 import { AsyncResult, Atom } from 'effect/reactivity';
 
-import type { IConnectionInfoParams } from '../../CONNECTION_INFO_PARAM_SCHEMA.js';
-import { type Connection, ConnectionInfoProjectKey, ConnectionInfoResource, createConnectionParam } from '../../ConnectionInfoResource.js';
+import { captureInventoryContinuity, connectionListStatusId, readConnectionInventory } from '../state/connectionInventory.js';
+import { connectionReadConsentPending, connectionReadStatusSnapshot } from '../state/ConnectionReadStatuses.js';
+import { projectConnectionChanges, connectionRowIdentity, projectConnectionRows } from '../state/ConnectionRows.js';
 import { type ConnectionInfoCustomOptions, readConnectionCustomOptions } from '../compatibility/readConnectionCustomOptions.js';
 import { connectionReadContinuity, isConnectionReadBlocked } from '../state/ConnectionReadContinuity.js';
 
@@ -28,8 +27,7 @@ const families = new WeakMap<EffectSession, (key: string) => AddressQuery>();
 
 export function useProjectConnectionAddresses(projectIds: readonly string[]): Addresses {
   const session = useEffectSession();
-  const connectionInfoResource = useService(ConnectionInfoResource);
-  const query = session?.active && projectIds.length ? addressQuery(session, connectionInfoResource, projectIds) : empty;
+  const query = session?.active && projectIds.length ? addressQuery(session, projectIds) : empty;
   const result = useAtomSuspense(query, { includeFailure: true });
 
   if (result._tag === 'Failure') {
@@ -47,43 +45,25 @@ export function useProjectConnectionAddresses(projectIds: readonly string[]): Ad
   return result.value;
 }
 
-function addressQuery(session: EffectSession, connections: ConnectionInfoResource, projectIds: readonly string[]): AddressQuery {
+function addressQuery(session: EffectSession, projectIds: readonly string[]): AddressQuery {
   let family = families.get(session);
 
   if (!family) {
-    family = Atom.family(key => makeQuery(session, connections, JSON.parse(key) as string[]));
+    family = Atom.family(key => makeQuery(session, JSON.parse(key) as string[]));
     families.set(session, family);
   }
 
   return family(JSON.stringify([...new Set(projectIds)].sort()));
 }
 
-function makeQuery(session: EffectSession, connections: ConnectionInfoResource, projectIds: string[]): AddressQuery {
+function makeQuery(session: EffectSession, projectIds: string[]): AddressQuery {
   const projects = new Set(projectIds);
-  const revision = Atom.make(0);
-  const watch = Atom.make(get => {
-    const invalidate = (key: ResourceKey<IConnectionInfoParams>) => {
-      if (session.active && (isResourceAlias(key) || ResourceKeyUtils.some(key, item => projects.has(item.projectId)))) {
-        get.registry.update(revision, value => value + 1);
-      }
-    };
-
-    const create = (connection: Connection) => invalidate(createConnectionParam(connection));
-    connections.onConnectionCreate.addHandler(create);
-    connections.onDataOutdated.addHandler(invalidate);
-    connections.onItemDelete.addHandler(invalidate);
-    get.addFinalizer(() => {
-      connections.onConnectionCreate.removeHandler(create);
-      connections.onDataOutdated.removeHandler(invalidate);
-      connections.onItemDelete.removeHandler(invalidate);
-    });
-  });
+  const revision = projectConnectionChanges(JSON.stringify(projectIds));
 
   return Atom.make(get => {
-    get(watch);
     const accepted = get(revision);
     const continuity = get(connectionReadContinuity);
-    const fence = connections.captureReadContinuity(session);
+    const fence = captureInventoryContinuity(session);
 
     return session.run(
       Effect.gen(function* readAddresses() {
@@ -102,20 +82,24 @@ function makeQuery(session: EffectSession, connections: ConnectionInfoResource, 
         };
 
         yield* Effect.try(enter);
-        const alias = ConnectionInfoProjectKey(...projectIds);
-        yield* Effect.tryPromise({
-          try: () => (connections.getException(alias) ? connections.refresh(alias) : connections.load(alias)),
-          catch: cause => cause,
-        });
+        const request = { kind: 'projects' as const, projectIds };
+        const retry = !!session.registry.get(connectionReadStatusSnapshot(connectionListStatusId(request)))?.exception;
+        yield* readConnectionInventory(session, request, retry);
 
         yield* Effect.try(enter);
         const candidates = yield* readConnectionCustomOptions(session, { projectIds }, enter);
         yield* Effect.try({ try: enter, catch: cause => cause });
 
+        const listed = new Set(
+          session.registry
+            .get(projectConnectionRows(JSON.stringify(projectIds)))
+            .map(({ projectId, id }) => connectionRowIdentity({ projectId, connectionId: id })),
+        );
+
         return candidates.flatMap(({ id, projectId, name, driverId, host, port }) =>
           projects.has(projectId) &&
-          connections.get({ projectId, connectionId: id }) &&
-          !connections.isReadAwaitingConsent({ projectId, connectionId: id })
+          listed.has(connectionRowIdentity({ projectId, connectionId: id })) &&
+          !session.registry.get(connectionReadConsentPending(connectionRowIdentity({ projectId, connectionId: id })))
             ? [{ id, projectId, name, driverId, host, port }]
             : [],
         );

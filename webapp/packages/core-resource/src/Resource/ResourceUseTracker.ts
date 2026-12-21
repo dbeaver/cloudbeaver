@@ -10,7 +10,7 @@ import { action, computed, makeObservable } from 'mobx';
 import { type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 import { uuid } from '@cloudbeaver/core-utils';
 
-import { CachedResourceParamKey } from './CachedResource.js';
+import { CachedResourceParamKey } from './ResourceKeys.js';
 import type { ICachedResourceMetadata } from './ICachedResourceMetadata.js';
 import { isResourceAlias } from './ResourceAlias.js';
 import type { ResourceAliases } from './ResourceAliases.js';
@@ -29,7 +29,11 @@ export class ResourceUseTracker<TKey, TMetadata extends ICachedResourceMetadata>
     return this.metadata.some(metadata => metadata.dependencies.length > 0);
   }
   readonly onUse: ISyncExecutor<IUseData<TKey>>;
-  constructor(protected logger: ResourceLogger, protected aliases: ResourceAliases<TKey>, protected metadata: ResourceMetadata<TKey, TMetadata>) {
+  constructor(
+    protected logger: ResourceLogger,
+    protected aliases: ResourceAliases<TKey>,
+    protected metadata: ResourceMetadata<TKey, TMetadata>,
+  ) {
     this.onUse = new SyncExecutor();
     this.onUse.setInitialDataGetter(this.getInitialOnUseData.bind(this));
 

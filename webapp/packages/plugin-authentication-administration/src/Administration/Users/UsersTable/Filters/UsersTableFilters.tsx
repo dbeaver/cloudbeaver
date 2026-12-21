@@ -8,9 +8,8 @@
 import { observer } from 'mobx-react-lite';
 import { type ReactNode, useCallback, useMemo, useState } from 'react';
 
-import { Filter, Placeholder, s, ToolbarActions, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { useSessionDialogs, Filter, Placeholder, s, ToolbarActions, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 
 import { UsersAdministrationService } from '../../UsersAdministrationService.js';
 import styles from './UsersTableFilters.module.css';
@@ -28,17 +27,19 @@ export const UsersTableFilters = observer<Props>(function UsersTableFilters({ fi
   const translate = useTranslate();
   const style = useS(styles);
   const usersAdministrationService = useService(UsersAdministrationService);
-  const commonDialogService = useService(CommonDialogService);
+  const commonDialogService = useSessionDialogs();
 
   const [open, setOpen] = useState(false);
   const onToggle = useCallback(async () => {
     setOpen(true);
+
     try {
       await commonDialogService.open(UsersTableFiltersDialog, filters);
     } finally {
       setOpen(false);
     }
   }, [commonDialogService, filters]);
+
   const openContext = useMemo(() => ({ open, onToggle }), [open, onToggle]);
 
   return (

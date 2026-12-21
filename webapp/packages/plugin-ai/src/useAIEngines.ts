@@ -6,8 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { ErrorContext } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { SessionExpireService } from '@cloudbeaver/core-root';
+import { useSessionExpiry } from '@cloudbeaver/core-root';
 import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import { useAtomValue } from '@effect/atom-react';
 import { useContext, useEffect, useMemo } from 'react';
@@ -16,7 +15,7 @@ import { aiEngineAdmission, aiEngineCatalog, type AIEngineDescriptors, captureAI
 
 export function useAIEngines(): { readonly data: AIEngineDescriptors; isLoading: () => boolean; reload: () => Promise<void> } {
   const session = useEffectSession();
-  const sessionExpireService = useService(SessionExpireService);
+  const sessionExpireService = useSessionExpiry();
   const admission = useAtomValue(aiEngineAdmission);
   const snapshot = useAtomValue(aiEngineCatalog);
   const errorContext = useContext(ErrorContext);
@@ -65,7 +64,7 @@ export function useAIEngines(): { readonly data: AIEngineDescriptors; isLoading:
 // Credentials fields display the catalog, but their form part owns the preload.
 export function useAIEngineDescriptors(): AIEngineDescriptors {
   const session = useEffectSession();
-  const sessionExpireService = useService(SessionExpireService);
+  const sessionExpireService = useSessionExpiry();
   const snapshot = useAtomValue(aiEngineCatalog);
 
   return session?.active && !sessionExpireService.expired ? snapshot.rows : emptyAIEngineCatalog.rows;

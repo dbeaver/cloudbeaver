@@ -5,33 +5,41 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { useEffect, useRef } from 'react';
+import { useAuthenticationAdministration } from '@cloudbeaver/core-blocks';
+import { useEffect, useState } from 'react';
 
-import { IServiceProvider, useService } from '@cloudbeaver/core-di';
+import { useService } from '@cloudbeaver/core-di';
 
 import { TeamsAdministrationFormService } from './TeamsAdministrationFormService.js';
 import { TeamsAdministrationFormState } from './TeamsAdministrationFormState.js';
 
-export function useTeamsAdministrationFormState(id: string | null, configure?: (state: TeamsAdministrationFormState) => any) {
+export function useTeamsAdministrationFormState(
+  id: string | null,
+  configure?: (state: TeamsAdministrationFormState) => void,
+): TeamsAdministrationFormState {
   const teamsAdministrationFormService = useService(TeamsAdministrationFormService);
-  const serviceProvider = useService(IServiceProvider);
-  const ref = useRef<null | TeamsAdministrationFormState>(null);
+  const commands = useAuthenticationAdministration();
+  const create = () => {
+    const form = new TeamsAdministrationFormState(teamsAdministrationFormService, { teamId: id });
+    configure?.(form);
 
-  if (ref.current?.state.teamId !== id) {
-    ref.current?.dispose();
-    ref.current = new TeamsAdministrationFormState(serviceProvider, teamsAdministrationFormService, {
-      teamId: id,
-    });
+    return form;
+  };
 
-    configure?.(ref.current);
-  }
-
+  const [form, setForm] = useState(create);
   useEffect(
     () => () => {
-      ref.current?.dispose();
+      void form.dispose();
     },
-    [],
+    [form],
   );
 
-  return ref.current;
+  if (form.state.teamId !== id || form.commands !== commands) {
+    const replacement = create();
+    setForm(replacement);
+
+    return replacement;
+  }
+
+  return form;
 }

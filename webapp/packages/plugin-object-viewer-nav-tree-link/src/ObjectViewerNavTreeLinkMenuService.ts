@@ -8,7 +8,7 @@
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
 import { NavigationTreeService, DATA_CONTEXT_ELEMENTS_TREE, MENU_ELEMENTS_TREE_TOOLS } from '@cloudbeaver/plugin-navigation-tree';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { ActionService, type IAction, KeyBindingService, MenuService } from '@cloudbeaver/core-view';
+import { ActionService, type IAction, type IKeyBindingHandlerOptions, KeyBindingService, MenuService } from '@cloudbeaver/core-view';
 import { ConnectionSchemaManagerService } from '@cloudbeaver/plugin-datasource-context-switch';
 
 import { ACTION_LINK_OBJECT } from './ACTION_LINK_OBJECT.js';
@@ -26,7 +26,9 @@ export class ObjectViewerNavTreeLinkMenuService extends Bootstrap {
     super();
   }
 
-  override register() {
+  override register(
+    addBinding: (binding: IKeyBindingHandlerOptions) => void = binding => this.keyBindingService.addKeyBindingHandler(binding),
+  ): void {
     this.navigationTreeService.registerAction(ACTION_LINK_OBJECT);
 
     this.actionService.addHandler({
@@ -49,10 +51,10 @@ export class ObjectViewerNavTreeLinkMenuService extends Bootstrap {
       getItems: (context, items) => [ACTION_LINK_OBJECT, ...items],
     });
 
-    this.registerBindings();
+    this.registerBindings(addBinding);
   }
 
-  private registerBindings() {
+  private registerBindings(addBinding: (binding: IKeyBindingHandlerOptions) => void) {
     this.actionService.addHandler({
       id: 'elements-tree-object-viewer-link-base',
       contexts: [DATA_CONTEXT_ELEMENTS_TREE],
@@ -60,7 +62,7 @@ export class ObjectViewerNavTreeLinkMenuService extends Bootstrap {
       handler: this.elementsTreeActionHandler.bind(this),
     });
 
-    this.keyBindingService.addKeyBindingHandler({
+    addBinding({
       id: 'elements-tree-object-viewer-link',
       binding: KEY_BINDING_LINK_OBJECT,
       actions: [ACTION_LINK_OBJECT],

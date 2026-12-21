@@ -5,19 +5,16 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { AtomRef } from 'effect/reactivity';
-import { createAtom } from 'mobx';
+import type { Context } from 'effect';
 
 import { PlaceholderContainer } from '@cloudbeaver/core-blocks';
 import { injectable } from '@cloudbeaver/core-di';
-import { executionExceptionContext, ExecutorInterrupter } from '@cloudbeaver/core-executor';
-import { formValidationContext, type IFormState } from '@cloudbeaver/core-ui';
+import type { IFormState } from '@cloudbeaver/core-ui';
 
 import type { IServerConfigurationFormPartState } from './IServerConfigurationFormPartState.js';
 import { ServerConfigurationFormService } from './ServerConfigurationFormService.js';
 import type { ConfigurationEditor } from './ConfigurationEditor.js';
-import { getServerConfigurationFormPart } from './getServerConfigurationFormPart.js';
-import type { ServerConfigurationFormPart } from './ServerConfigurationFormPart.js';
+import { ConfigurationWizardCompletionBinding } from './ConfigurationWizardCompletionBinding.js';
 import type { IServerConfigurationFeatureBinding } from './Features/ServerConfigurationFeatureList.js';
 
 export interface IConfigurationPlaceholderProps {
@@ -33,40 +30,26 @@ export interface IServerInfoPlaceholderProps extends IConfigurationPlaceholderPr
 
 @injectable(() => [ServerConfigurationFormService])
 export class ServerConfigurationService {
-  private readonly completion = AtomRef.make<ServerConfigurationFormPart | null>(null);
-  private readonly completionObservation = createAtom('Configuration wizard completion');
+  private readonly completion: Context.Service.Shape<typeof ConfigurationWizardCompletionBinding>;
 
   readonly securitySettingsContainer: PlaceholderContainer<IConfigurationPlaceholderProps>;
   readonly serverInfoContainer: PlaceholderContainer<IServerInfoPlaceholderProps>;
 
-  constructor(private readonly serverConfigurationFormService: ServerConfigurationFormService) {
+  constructor(
+    serverConfigurationFormService: ServerConfigurationFormService,
+    completion?: Context.Service.Shape<typeof ConfigurationWizardCompletionBinding>,
+  ) {
     this.securitySettingsContainer = new PlaceholderContainer();
     this.serverInfoContainer = new PlaceholderContainer();
 
-    this.serverConfigurationFormService.onValidate.addPostHandler((data, contexts) => {
-      const validation = contexts.getContext(formValidationContext);
-      const { exception } = contexts.getContext(executionExceptionContext);
-      const accepted = validation.valid && exception === null && !ExecutorInterrupter.isInterrupted(contexts);
-
-      this.selectCompletion(accepted ? getServerConfigurationFormPart(data) : null);
-    });
+    this.completion = completion ?? ConfigurationWizardCompletionBinding.unscoped(serverConfigurationFormService.onValidate);
   }
 
   setDone(value: boolean): void {
-    if (!value) {
-      this.selectCompletion(null);
-    }
+    this.completion.setDone(value);
   }
 
   get isDone(): boolean {
-    this.completionObservation.reportObserved();
-    return this.completion.value?.isValidated ?? false;
-  }
-
-  private selectCompletion(part: ServerConfigurationFormPart | null): void {
-    if (this.completion.value !== part) {
-      this.completion.set(part);
-      this.completionObservation.reportChanged();
-    }
+    return this.completion.readIsDone();
   }
 }

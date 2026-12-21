@@ -16,7 +16,7 @@ import {
   Placeholder,
   s,
   TextPlaceholder,
-  useAutoLoad,
+  useAutoLoadWith,
   useActiveUser,
   usePublicAuthProviders,
   useS,
@@ -29,12 +29,11 @@ import {
   useDatabaseAuthModel,
   useDriverCatalogEntry,
 } from '@cloudbeaver/core-connections';
-import { useService } from '@cloudbeaver/core-di';
+import { connectionDraft } from '../ConnectionFormState.js';
 import { type TabContainerPanelComponent, useTab } from '@cloudbeaver/core-ui';
 
 import styles from './OriginInfo.module.css';
 import { ConnectionSectionWrapper } from '../ConnectionSectionWrapper.js';
-import { ConnectionFormService } from '../ConnectionFormService.js';
 import type { IConnectionFormProps } from '../IConnectionFormState.js';
 
 import { getConnectionFormOriginInfoFormPart } from './getConnectionFormOriginInfoFormPart.js';
@@ -46,7 +45,7 @@ export const OriginInfo: TabContainerPanelComponent<IConnectionFormProps> = obse
   const originInfoPart = getConnectionFormOriginInfoFormPart(formState);
   const style = useS(styles);
   const optionsPart = getConnectionFormOptionsPart(formState);
-  const connectionFormService = useService(ConnectionFormService);
+  const connectionFormService = connectionDraft(formState).service;
 
   const info = useConnectionAuthProperties(tab.selected ? optionsPart.connectionKey : null);
 
@@ -63,7 +62,7 @@ export const OriginInfo: TabContainerPanelComponent<IConnectionFormProps> = obse
 
   const connection = useConnectionExactQuery(tab.selected && isAuthenticated ? optionsPart.connectionKey : null);
 
-  useAutoLoad(OriginInfo, originInfoPart);
+  useAutoLoadWith(connectionFormService.inputs.expiry, OriginInfo, originInfoPart);
 
   const properties = useConnectionOriginDetails(
     !connection.loading && !connection.exception && connection.connection ? optionsPart.connectionKey : null,

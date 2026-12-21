@@ -7,6 +7,7 @@
  */
 
 import type { AppAuthService, UserInfoResource } from '@cloudbeaver/core-authentication';
+import { readActiveUser } from '@cloudbeaver/core-authentication/Effect/state/ActiveUserQuery.js';
 import { ExecutionContext, Executor, ExecutorInterrupter, type IExecutor, type ISyncContextLoader, SyncExecutor } from '@cloudbeaver/core-executor';
 import { getProjectNodeId, type ProjectInfoResource } from '@cloudbeaver/core-projects';
 import {
@@ -18,7 +19,7 @@ import {
   type ResourceKeySimple,
   ResourceKeyUtils,
 } from '@cloudbeaver/core-resource';
-import type { SessionDataResource } from '@cloudbeaver/core-root';
+import { observeSessionReadiness } from '@cloudbeaver/core-root/Effect/state/sessionReadiness.js';
 import type { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
 import { getPathParent, isUndefined } from '@cloudbeaver/core-utils';
 import { Effect } from 'effect';
@@ -349,7 +350,6 @@ export class NavTreeResource {
 
   constructor(
     private readonly navTreeSettingsService: NavTreeSettingsService,
-    private readonly sessionDataResource: SessionDataResource,
     private readonly userInfoResource: UserInfoResource,
     private readonly projectInfoResource: ProjectInfoResource,
     private readonly appAuthService: AppAuthService,
@@ -379,20 +379,19 @@ export class NavTreeResource {
     };
 
     const project = this.projectInfoResource.onDataOutdated;
-    const session = this.sessionDataResource.onDataOutdated;
+    const stopReadiness = observeSessionReadiness(this.effects.application, { invalidated: markOutdated });
     const user = this.userInfoResource.onDataOutdated;
     const userChange = this.userInfoResource.onUserChange;
 
     this.disposeSubscriptions = () => {
       project.removeHandler(markOutdated);
-      session.removeHandler(markOutdated);
+      stopReadiness();
       user.removeHandler(markOutdated);
       userChange.removeHandler(userChanged);
     };
 
     try {
       project.addHandler(markOutdated);
-      session.addHandler(markOutdated);
       user.addHandler(markOutdated);
       userChange.addHandler(userChanged);
     } catch (error) {
@@ -415,17 +414,20 @@ export class NavTreeResource {
     const session = this.effects.application.current;
     const nodePath = ResourceKeyUtils.toArray(key)[0] ?? ROOT_NODE_PATH;
 
-    const admission = Effect.tryPromise({
-      try: async signal => {
-        await this.userInfoResource.load();
+    const admission = Effect.gen({ self: this }, function* admitNavigationCommand() {
+      if (!session?.active) {
+        return false;
+      }
 
-        if (signal.aborted || !session?.active || !this.appAuthService.authenticated) {
-          return false;
-        }
+      yield* readActiveUser(session);
 
-        return !ExecutorInterrupter.isInterrupted(await this.beforeLoad.execute(key));
-      },
-      catch: error => error,
+      if (!session.active || !this.appAuthService.authenticated) {
+        return false;
+      }
+
+      const context = yield* Effect.tryPromise({ try: () => this.beforeLoad.execute(key), catch: error => error });
+
+      return !ExecutorInterrupter.isInterrupted(context);
     });
 
     return runNavigationCommand(session, nodePath, admission, () => this.appAuthService.authenticated, update);

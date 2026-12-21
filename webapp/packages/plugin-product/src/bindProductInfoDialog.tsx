@@ -5,28 +5,13 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { type IServiceProvider, useCurrentServiceProvider } from '@cloudbeaver/core-di';
+import { useEffectApplicationSessionOwner } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import type { DialogComponent } from '@cloudbeaver/core-dialogs';
-import {
-  type ProductMetadataExpirySource,
-  type ProductMetadataReader,
-  useProductMetadataWith,
-} from '@cloudbeaver/core-root/Effect/react/useProductMetadata.js';
 
-import { createProductInfoDialog, ProductInfoDialog } from './ProductInfoDialog.js';
+import { ProductInfoDialog } from './ProductInfoDialog.js';
 
-export function bindProductInfoDialog(
-  provider: IServiceProvider,
-  expiry: ProductMetadataExpirySource,
-  access: ProductMetadataReader,
-): DialogComponent<null> {
-  const BoundDialog = createProductInfoDialog(function useBoundProductInfo() {
-    return useProductMetadataWith(access, expiry);
-  });
-
+export function bindProductInfoDialog(application: NonNullable<ReturnType<typeof useEffectApplicationSessionOwner>>): DialogComponent<null> {
   return function BoundProductInfoDialog(props) {
-    const currentProvider = useCurrentServiceProvider();
-
-    return currentProvider === provider ? <BoundDialog {...props} /> : <ProductInfoDialog {...props} />;
+    return useEffectApplicationSessionOwner() === application ? <ProductInfoDialog {...props} /> : null;
   };
 }

@@ -7,9 +7,9 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { Button, Container, Form, s, StatusMessage, useForm, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { useSessionNotifications, Button, Container, Form, s, StatusMessage, useForm, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { ENotificationType, NotificationService } from '@cloudbeaver/core-events';
+import { ENotificationType } from '@cloudbeaver/core-events';
 import { FormMode, TabList, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
 import { getFirstException } from '@cloudbeaver/core-utils';
 
@@ -23,10 +23,10 @@ interface Props {
   className?: string;
 }
 
-export const TeamForm = observer<Props>(function TeamForm({ state, onCancel, className }) {
+export const TeamForm = observer<Props>(function TeamForm({ state, onCancel }) {
   const styles = useS(style);
   const teamsAdministrationFormService = useService(TeamsAdministrationFormService);
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
   const translate = useTranslate();
   const editing = state.mode === 'edit';
   const form = useForm({

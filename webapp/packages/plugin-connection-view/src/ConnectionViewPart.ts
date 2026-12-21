@@ -10,7 +10,7 @@ import { type NavigatorViewSettings, DEFAULT_NAVIGATOR_VIEW_SETTINGS } from '@cl
 import { type ConnectionNavigatorSettings, isConnectionInfoParamEqual } from '@cloudbeaver/core-connections';
 import type { NavigatorDefaultsBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/NavigatorDefaultsBootstrap.js';
 import { FormPart, type IFormState } from '@cloudbeaver/core-ui';
-import type { ConnectionFormOptionsPart, IConnectionFormState } from '@cloudbeaver/plugin-connections';
+import { connectionDraft, type ConnectionFormOptionsPart, type IConnectionFormState } from '@cloudbeaver/plugin-connections';
 
 import type { ConnectionViewService } from './ConnectionViewService.js';
 
@@ -21,6 +21,20 @@ function defaultStateGetter(): ConnectionViewPartState {
 }
 
 export class ConnectionViewPart extends FormPart<ConnectionViewPartState, IConnectionFormState> {
+  private disposed = false;
+  private get current(): boolean {
+    return !this.disposed && connectionDraft(this.formState).current;
+  }
+
+  override isLoadable(): boolean {
+    return this.current && super.isLoadable();
+  }
+
+  override dispose(): void {
+    this.disposed = true;
+    super.dispose();
+  }
+
   constructor(
     formState: IFormState<IConnectionFormState>,
     private readonly optionsPart: ConnectionFormOptionsPart,
@@ -42,7 +56,7 @@ export class ConnectionViewPart extends FormPart<ConnectionViewPartState, IConne
   override isLoaded(): boolean {
     const key = this.optionsPart.connectionKey;
 
-    return super.isLoaded() && (key ? this.connectionNavigatorSettings.isLoaded(key) : this.navigatorDefaults.isLoaded());
+    return this.current && super.isLoaded() && (key ? this.connectionNavigatorSettings.isLoaded(key) : this.navigatorDefaults.isLoaded());
   }
 
   protected override async loader(): Promise<void> {
@@ -51,7 +65,7 @@ export class ConnectionViewPart extends FormPart<ConnectionViewPartState, IConne
     if (!key) {
       const defaults = await this.navigatorDefaults.readDefaults();
 
-      if (!this.optionsPart.connectionKey) {
+      if (this.current && !this.optionsPart.connectionKey) {
         this.setInitialState(defaults ? { ...defaults } : defaultStateGetter());
       }
 
@@ -61,19 +75,26 @@ export class ConnectionViewPart extends FormPart<ConnectionViewPartState, IConne
     const settings = await this.connectionNavigatorSettings.load(key);
     const current = this.optionsPart.connectionKey;
 
-    if (current && isConnectionInfoParamEqual(key, current)) {
+    if (this.current && current && isConnectionInfoParamEqual(key, current)) {
       this.setInitialState({ ...settings.defaultNavigatorSettings });
     }
   }
 
   protected override async saveChanges(): Promise<void> {
-    if (!this.optionsPart.connectionKey) {
+    const key = this.optionsPart.connectionKey;
+
+    if (!this.current || !key) {
       return;
     }
 
-    await this.connectionViewService.changeConnectionView(this.optionsPart.connectionKey, {
-      ...this.state,
-      userSettings: false,
-    });
+    const admitted = () => this.current && !!this.optionsPart.connectionKey && isConnectionInfoParamEqual(key, this.optionsPart.connectionKey);
+    await this.connectionViewService.changeConnectionView(
+      key,
+      {
+        ...this.state,
+        userSettings: false,
+      },
+      admitted,
+    );
   }
 }

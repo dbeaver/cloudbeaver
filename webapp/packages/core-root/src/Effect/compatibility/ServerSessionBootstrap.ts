@@ -14,11 +14,14 @@ import { Atom, AsyncResult, AtomRegistry } from 'effect/reactivity';
 
 import { SessionExpireService } from '../../SessionExpireService.js';
 import { serverSessionState } from '../state/serverSessionState.js';
+import { readSessionReadiness } from '../state/sessionReadiness.js';
 import type { SessionAction } from '../state/SessionAction.js';
 import type { ServerSessionState } from '../state/createServerSessionState.js';
 import { SessionProjectionSuperseded } from './errors/SessionProjectionSuperseded.js';
 import { type EffectApplicationOwner, EffectCompatibilityBootstrap } from './EffectCompatibilityBootstrap.js';
 import { activateSessionPermissionInputs } from './activateSessionPermissionInputs.js';
+
+type SessionRead<A> = { isCurrent(): boolean; run(signal?: AbortSignal): Promise<A> };
 
 const sessionState = Effect.flatMap(Atom.get(serverSessionState), state =>
   state ? Effect.succeed(state) : Effect.die(new Error('Server session bindings are not initialized')),
@@ -43,6 +46,7 @@ export class ServerSessionBootstrap extends Bootstrap {
 
   override load(): Promise<void> {
     const application = this.runtime.application;
+    const expiry = this.sessionExpireService;
     let activation = Promise.resolve();
     this.unsubscribeInputs = application.registry.subscribe(
       application.session,
@@ -61,7 +65,22 @@ export class ServerSessionBootstrap extends Bootstrap {
           target.activate(
             activateSessionPermissionInputs({
               currentLocale: () => this.localizationService.currentLanguage,
-              isExpired: () => this.sessionExpireService.expired,
+              isExpired: () => !target.active || this.sessionExpireService.expired,
+              expiry: {
+                get expired() {
+                  return !target.active || expiry.getExpiredSnapshot();
+                },
+                getExpiredSnapshot: () => !target.active || expiry.getExpiredSnapshot(),
+                subscribeExpired: listener => {
+                  const release = expiry.subscribeExpired(listener);
+                  const detach = target.subscribeRetirement(listener);
+
+                  return () => {
+                    detach();
+                    release();
+                  };
+                },
+              },
             }),
           ),
         );
@@ -89,7 +108,7 @@ export class ServerSessionBootstrap extends Bootstrap {
     return this.capture(state => state.refreshSnapshot(this.localizationService.currentLanguage)).run(signal);
   }
 
-  captureRead() {
+  captureRead(): SessionRead<SessionState> {
     return this.capture(state => state.readSnapshot(this.localizationService.currentLanguage));
   }
 
@@ -112,20 +131,21 @@ export class ServerSessionBootstrap extends Bootstrap {
     return this.captureLanguage(locale).run(signal);
   }
 
-  captureLanguage(locale: string) {
+  captureLanguage(locale: string): SessionRead<SessionState | null> {
     return this.capture(state => state.changeLanguage(locale, this.localizationService.currentLanguage));
   }
 
-  captureEvent(event: unknown) {
+  captureEvent(event: unknown): SessionRead<Effect.Success<ReturnType<ServerSessionState['applyEvent']>>> {
     return this.capture(state => state.applyEvent(event));
   }
 
-  capturePermissions() {
-    return this.capture(state => state.permissions.readSnapshot);
-  }
-
-  capturePermissionsRefresh() {
-    return this.capture(state => state.permissions.refreshSnapshot);
+  capturePermissions(refresh = false): SessionRead<readonly string[]> {
+    const target = this.application?.current;
+    return this.capture(state =>
+      target
+        ? Effect.andThen(readSessionReadiness(target), refresh ? state.permissions.refreshSnapshot : state.permissions.readSnapshot)
+        : Effect.interrupt,
+    );
   }
 
   requestPermissionsSynchronization(): { readonly approve: () => boolean; readonly decline: () => boolean } {
@@ -166,7 +186,7 @@ export class ServerSessionBootstrap extends Bootstrap {
     };
   }
 
-  get permissionsSnapshot() {
+  get permissionsSnapshot(): Atom.Type<ServerSessionState['permissions']['snapshot']> | null {
     const target = this.application?.isDisposed ? undefined : this.application?.current;
     const state = target?.active ? target.registry.get(serverSessionState) : null;
 
@@ -216,6 +236,7 @@ export class ServerSessionBootstrap extends Bootstrap {
       !application.isDisposed &&
       application.current === target &&
       target.registry.get(serverSessionState) === state;
+
     const enter = () => {
       if (!isCurrent() || !state) {
         throw new SessionProjectionSuperseded({ incarnation: target?.incarnation ?? null });

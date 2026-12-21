@@ -7,7 +7,6 @@
  */
 import { AtomRef } from 'effect/reactivity';
 
-import type { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { isArraysEqual } from '@cloudbeaver/core-utils';
 
 import type { ITab } from '../ITab.js';
@@ -31,7 +30,6 @@ const emptySnapshot: NavigationTabsBarSnapshot = { tabIds: [], tabs: [], current
 
 export interface INavigationTabsBarBinding {
   readonly navigationTabsService: NavigationTabsService;
-  readonly onUserChange: UserInfoResource['onUserChange'];
   readonly getSnapshot: () => NavigationTabsBarSnapshot;
   readonly subscribe: (listener: () => void) => () => void;
   readonly getRestoring: () => boolean;
@@ -44,7 +42,6 @@ function sameEntry(left: NavigationTabsBarEntry, right: NavigationTabsBarEntry):
 }
 
 export function bindNavigationTabsBar(
-  onUserChange: UserInfoResource['onUserChange'],
   navigationTabsService: NavigationTabsService,
   settings: NavigationTabsSettingsService,
 ): INavigationTabsBarBinding {
@@ -122,7 +119,6 @@ export function bindNavigationTabsBar(
 
   return {
     navigationTabsService,
-    onUserChange,
     getSnapshot,
     subscribe,
     getRestoring: () => restoring.value,

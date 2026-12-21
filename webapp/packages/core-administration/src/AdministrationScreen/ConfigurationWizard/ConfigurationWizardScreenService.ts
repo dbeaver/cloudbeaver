@@ -6,11 +6,11 @@
  * you may not use this file except in compliance with the License.
  */
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { ExecutorHandlersCollection } from '@cloudbeaver/core-executor';
 import { ServerConfigResource } from '@cloudbeaver/core-root';
 import { ScreenService } from '@cloudbeaver/core-routing';
 
 import { AdministrationScreenService } from '../AdministrationScreenService.js';
+import { retainConfigurationWizardRoute } from './configurationWizardRoute.js';
 import { ConfigurationWizardService } from './ConfigurationWizardService.js';
 
 @injectable(() => [AdministrationScreenService, ScreenService, ServerConfigResource, ConfigurationWizardService])
@@ -32,53 +32,18 @@ export class ConfigurationWizardScreenService extends Bootstrap {
     }
 
     const { routeChange, routerService } = this.screenService;
-    const contribution = new ExecutorHandlersCollection();
-    const isCurrent = () => this.detachRouteListener === detach && routerService.active;
-    const handler = () => this.onRouteChange(isCurrent);
-    const detach = () => {
-      contribution.removeHandler(handler);
-      const index = routeChange.collections.indexOf(contribution);
-
-      if (index !== -1) {
-        routeChange.collections.splice(index, 1);
-      }
+    const inputs = {
+      administrationScreen: this.administrationScreenService,
+      serverConfig: this.serverConfigResource,
+      wizard: this.configurationWizardService,
     };
 
-    this.detachRouteListener = detach;
-    routeChange.addCollection(contribution.addHandler(handler));
+    this.detachRouteListener = retainConfigurationWizardRoute(routeChange, inputs, () => routerService.active);
   }
 
   protected override dispose(): void {
     const detach = this.detachRouteListener;
     this.detachRouteListener = undefined;
     detach?.();
-  }
-
-  private async onRouteChange(isCurrent: () => boolean): Promise<void> {
-    if (!isCurrent()) {
-      return;
-    }
-
-    try {
-      await this.serverConfigResource.load();
-    } catch (error) {
-      if (isCurrent()) {
-        throw error;
-      }
-
-      return;
-    }
-
-    if (!isCurrent() || !this.administrationScreenService.isConfigurationMode) {
-      return;
-    }
-
-    const isCurrentStepAvailable =
-      this.configurationWizardService.currentStep &&
-      this.configurationWizardService.isStepAvailable(this.configurationWizardService.currentStep.name);
-
-    if (!isCurrentStepAvailable && isCurrent()) {
-      this.administrationScreenService.navigateToRoot();
-    }
   }
 }

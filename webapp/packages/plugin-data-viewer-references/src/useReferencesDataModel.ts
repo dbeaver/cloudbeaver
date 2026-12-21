@@ -10,7 +10,7 @@ import { reaction } from 'mobx';
 import { useEffect } from 'react';
 
 import { isNotNullDefined } from '@dbeaver/js-helpers';
-import { ConnectionInfoResource, createConnectionParam, useConnectionExactRead } from '@cloudbeaver/core-connections';
+import { captureConnectionRead, createConnectionParam, useConnectionExactRead } from '@cloudbeaver/core-connections';
 import { useService } from '@cloudbeaver/core-di';
 import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import type { SqlDataFilterConstraint, SqlReferenceColumnMapping } from '@cloudbeaver/core-sdk';
@@ -36,7 +36,6 @@ export function useReferencesDataModel(
   state: IDataViewerReferencesPresentationState | undefined,
 ): void {
   const dataViewerSettingsService = useService(DataViewerSettingsService);
-  const connectionInfoResource = useService(ConnectionInfoResource);
   const session = useEffectSession();
 
   const executionContext = sourceModel.source.executionContext;
@@ -70,13 +69,7 @@ export function useReferencesDataModel(
     }
 
     const key = projectId !== undefined && connectionId !== undefined ? createConnectionParam(projectId, connectionId) : null;
-    const fence = session && connectionInfoResource.captureReadContinuity(session);
-    const readAdmitted = () =>
-      !!key &&
-      fence?.current() === true &&
-      connectionInfoResource.isLoaded(key) &&
-      !connectionInfoResource.getException(key) &&
-      !connectionInfoResource.isOutdated(key);
+    const readAdmitted = session && key ? captureConnectionRead(session, key) : () => false;
 
     const readReference = () => {
       const result = source.getResult(sourceResultIndex);
@@ -175,19 +168,7 @@ export function useReferencesDataModel(
     );
 
     return sub;
-  }, [
-    connectionId,
-    connectionInfoResource,
-    dataViewerSettingsService,
-    projectId,
-    ready,
-    referencesAction,
-    session,
-    sourceModel,
-    sourceResultIndex,
-    state,
-    supportedFormats,
-  ]);
+  }, [connectionId, dataViewerSettingsService, projectId, ready, referencesAction, session, sourceModel, sourceResultIndex, state, supportedFormats]);
 }
 
 function getEqualityConstraints(

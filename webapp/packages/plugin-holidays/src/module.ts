@@ -6,17 +6,64 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, proxy, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import { Context, Effect, Layer } from 'effect';
+import {
+  Bootstrap,
+  ModuleRegistry,
+  proxy,
+  value,
+  type ApplicationServices,
+  type RegisterAfterBootstrap,
+  type RegisterBootstrapSlot,
+} from '@cloudbeaver/core-di';
+import { ApplicationRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationRegistration.js';
+import { TopNavigation } from '@cloudbeaver/plugin-top-app-bar/module';
 import { HolidaysService } from './HolidaysService.js';
 import { ChristmasService } from './Christmas/ChristmasService.js';
+
+class HolidayCalendar extends Context.Service<HolidayCalendar>()('cloudbeaver/HolidayCalendar', {
+  make: Effect.gen(function* calendar() {
+    const top = yield* TopNavigation;
+    const holidays = new HolidaysService(top);
+    const christmas = yield* Effect.acquireRelease(
+      Effect.sync(() => new ChristmasService(holidays)),
+      owner => Effect.sync(() => owner[Symbol.dispose]()),
+    );
+
+    return { holidays, christmas };
+  }),
+}) {
+  static readonly layer = Layer.effect(this, this.make).pipe(Layer.provide(TopNavigation.layer));
+}
+
+export function acquireHolidays(services?: ApplicationServices): HolidayCalendar['Service'] | undefined {
+  const registration = services && Context.getOrUndefined(services, ApplicationRegistration.context);
+
+  if (!registration) {
+    return undefined;
+  }
+
+  return Context.get(registration.acquire(HolidayCalendar.layer, Context.empty()), HolidayCalendar);
+}
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-holidays',
 
-  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
-    if (registerBootstrapSlot) {
-      registerBootstrapSlot(provider => provider.getService(ChristmasService));
-      registerBootstrapSlot(provider => provider.getService(HolidaysService));
+  configure: (
+    serviceCollection,
+    _registerAfterBootstrap?: RegisterAfterBootstrap,
+    registerBootstrapSlot?: RegisterBootstrapSlot,
+    services?: ApplicationServices,
+  ) => {
+    const calendar = acquireHolidays(services);
+
+    if (registerBootstrapSlot && calendar) {
+      const { holidays, christmas } = calendar;
+      serviceCollection.addTransient(ChristmasService, value(christmas)).addTransient(HolidaysService, value(holidays));
+      registerBootstrapSlot(() => christmas);
+      registerBootstrapSlot(() => holidays);
+
+      return;
     } else {
       serviceCollection.addSingleton(Bootstrap, proxy(ChristmasService)).addSingleton(Bootstrap, proxy(HolidaysService));
     }

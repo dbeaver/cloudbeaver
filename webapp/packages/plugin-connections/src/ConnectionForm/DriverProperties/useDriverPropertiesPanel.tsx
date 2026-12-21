@@ -8,11 +8,12 @@
 import { computed, observable, runInAction } from 'mobx';
 import { useMemo, useState } from 'react';
 
-import { useAutoLoad, useExecutor } from '@cloudbeaver/core-blocks';
+import { useAutoLoadWith, useExecutor } from '@cloudbeaver/core-blocks';
 import { useTab } from '@cloudbeaver/core-ui';
 import { uuid } from '@cloudbeaver/core-utils';
 
 import { ConnectionSectionWrapper } from '../ConnectionSectionWrapper.js';
+import { connectionDraft } from '../ConnectionFormState.js';
 import { getConnectionFormDriverPropertiesPart } from './getConnectionFormDriverPropertiesPart.js';
 import type { IConnectionFormProps } from '../IConnectionFormState.js';
 import { getConnectionFormOptionsPart } from '../Options/getConnectionFormOptionsPart.js';
@@ -126,8 +127,9 @@ export function useDriverPropertiesPanel(
     [propertiesState.properties, state.propertiesList],
   );
 
-  useAutoLoad(driverPropertiesLoadOwner, driverPropertiesPart, selected);
-  useAutoLoad(driverPropertiesLoadOwner, propertiesState, selected, undefined, true);
+  const { expiry } = connectionDraft(formState).service.inputs;
+  useAutoLoadWith(expiry, driverPropertiesLoadOwner, driverPropertiesPart, selected);
+  useAutoLoadWith(expiry, driverPropertiesLoadOwner, propertiesState, selected, undefined, true);
 
   return (
     <div className="tw:flex tw:min-h-0 tw:flex-1 tw:overflow-hidden">

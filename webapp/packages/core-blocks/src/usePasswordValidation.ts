@@ -5,8 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { PasswordPolicyService } from '@cloudbeaver/core-authentication';
-import { useService } from '@cloudbeaver/core-di';
+import { passwordViolation } from '@cloudbeaver/core-authentication';
+import { useTranslate } from './localization/useTranslate.js';
 import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import {
   emptyServerPasswordPolicy,
@@ -23,13 +23,13 @@ import { ErrorContext } from './ErrorContext.js';
 import { useFormCustomInputValidation } from './FormControls/useFormCustomInputValidation.js';
 import type { IFormContext } from './FormControls/FormContext.js';
 
-export function usePasswordValidation(formContext?: IFormContext) {
+export function usePasswordValidation(formContext?: IFormContext): React.RefObject<HTMLInputElement | null> {
   const session = useEffectSession();
   const binding = useAtomValue(serverPasswordPolicyQuery);
   const query = session?.active && binding ? binding : emptyServerPasswordPolicy;
   const result = useAtomValue(query);
   const errors = useContext(ErrorContext);
-  const passwordPolicyService = useService(PasswordPolicyService);
+  const translate = useTranslate();
 
   useEffect(() => {
     if (!session?.active || result._tag !== 'Failure' || result.waiting || Cause.hasInterruptsOnly(result.cause)) {
@@ -55,9 +55,9 @@ export function usePasswordValidation(formContext?: IFormContext) {
     }
 
     const policy = session?.active ? Option.getOrUndefined(AsyncResult.value(session.registry.get(query))) : undefined;
-    const validation = passwordPolicyService.validatePassword(value, policy);
+    const violation = passwordViolation(value, policy);
 
-    return validation.isValid ? null : validation.errorMessage;
+    return violation ? translate(violation.token, undefined, violation.min === undefined ? undefined : { min: violation.min }) : null;
   }, formContext);
 
   return ref;

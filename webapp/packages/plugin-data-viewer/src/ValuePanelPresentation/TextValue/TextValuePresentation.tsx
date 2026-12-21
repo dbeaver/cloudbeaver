@@ -8,9 +8,8 @@
 import { observer } from 'mobx-react-lite';
 import { useSyncExternalStore } from 'react';
 
-import { ActionIconButton, Container, Group, Loader, useTranslate } from '@cloudbeaver/core-blocks';
+import { useSessionNotifications, ActionIconButton, Container, Group, Loader, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
 import { type TabContainerPanelComponent, useTabLocalState } from '@cloudbeaver/core-ui';
 
 import { ResultSetDataContentAction } from '../../DatabaseDataModel/Actions/ResultSet/ResultSetDataContentAction.js';
@@ -46,7 +45,7 @@ export const TextValuePresentation: TabContainerPanelComponent<IDataValuePanelPr
 
   const translate = useTranslate();
   const loading = useDatabaseLoading(model);
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
   const dataViewerService = useService(DataViewerService);
   const selectAction = model.source.getAction(resultIndex, IDatabaseDataSelectAction, GridSelectAction);
   const formatAction = model.source.getAction(resultIndex, IDatabaseDataFormatAction);

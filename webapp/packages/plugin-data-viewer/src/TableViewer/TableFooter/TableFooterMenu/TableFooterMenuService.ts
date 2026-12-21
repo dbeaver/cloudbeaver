@@ -18,6 +18,7 @@ import {
   KeyBindingService,
   MenuService,
   type IAction,
+  type IKeyBindingHandlerOptions,
 } from '@cloudbeaver/core-view';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
@@ -57,9 +58,9 @@ export class TableFooterMenuService {
     private readonly menuService: MenuService,
   ) {}
 
-  register(): void {
+  register(addBinding: (binding: IKeyBindingHandlerOptions) => void = binding => this.keyBindingService.addKeyBindingHandler(binding)): void {
     this.registerEditingActions();
-    this.keyBindingService.addKeyBindingHandler({
+    addBinding({
       id: 'table-footer-delete',
       binding: KEY_BINDING_DELETE_ROW,
       contexts: [DATA_CONTEXT_DV_DDM, DATA_CONTEXT_DV_DDM_RESULT_INDEX],
@@ -69,7 +70,7 @@ export class TableFooterMenuService {
       handler: this.tableFooterMenuActionHandler.bind(this),
     });
 
-    this.keyBindingService.addKeyBindingHandler({
+    addBinding({
       id: 'table-footer-revert',
       binding: KEY_BINDING_REVERT_INLINE_EDITOR_CHANGES,
       contexts: [DATA_CONTEXT_DV_DDM, DATA_CONTEXT_DV_DDM_RESULT_INDEX],
@@ -79,7 +80,7 @@ export class TableFooterMenuService {
       handler: this.tableFooterMenuActionHandler.bind(this),
     });
 
-    this.keyBindingService.addKeyBindingHandler({
+    addBinding({
       id: 'table-footer-add',
       binding: KEY_BINDING_ADD_NEW_ROW,
       contexts: [DATA_CONTEXT_DV_DDM, DATA_CONTEXT_DV_DDM_RESULT_INDEX],
@@ -89,7 +90,7 @@ export class TableFooterMenuService {
       handler: this.tableFooterMenuActionHandler.bind(this),
     });
 
-    this.keyBindingService.addKeyBindingHandler({
+    addBinding({
       id: 'table-footer-duplicate',
       binding: KEY_BINDING_DUPLICATE_ROW,
       contexts: [DATA_CONTEXT_DV_DDM, DATA_CONTEXT_DV_DDM_RESULT_INDEX],
@@ -99,7 +100,7 @@ export class TableFooterMenuService {
       handler: this.tableFooterMenuActionHandler.bind(this),
     });
 
-    this.keyBindingService.addKeyBindingHandler({
+    addBinding({
       id: 'table-footer-save',
       binding: KEY_BINDING_SAVE,
       contexts: [DATA_CONTEXT_DV_DDM, DATA_CONTEXT_DV_DDM_RESULT_INDEX],
@@ -109,7 +110,7 @@ export class TableFooterMenuService {
       handler: this.tableFooterMenuActionHandler.bind(this),
     });
 
-    this.keyBindingService.addKeyBindingHandler({
+    addBinding({
       id: 'table-footer-cancel',
       binding: KEY_BINDING_CANCEL,
       contexts: [DATA_CONTEXT_DV_DDM, DATA_CONTEXT_DV_DDM_RESULT_INDEX],

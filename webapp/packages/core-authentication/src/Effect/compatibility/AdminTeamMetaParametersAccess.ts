@@ -5,18 +5,14 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
-import { CachedMapAllKey, CachedResourceParamKey, type ResourceKey, type ResourceKeySimple, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { SessionExpireService } from '@cloudbeaver/core-root';
-import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
+import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import { GraphQLRequestAdmission, sessionGraphQLTransport } from '@cloudbeaver/core-sdk/effect';
 import { isObjectsEqual } from '@cloudbeaver/core-utils';
 import { Effect, Semaphore } from 'effect';
 import { Atom } from 'effect/reactivity';
-import { createAtom } from 'mobx';
 
-import { type TeamInfo, TeamsResource } from '../../TeamsResource.js';
-import { UserInfoResource } from '../../UserInfoResource.js';
+import type { TeamInfo } from '../../TeamsResource.js';
+import { adminTeams } from '../state/adminTeams.js';
 import {
   AdminTeamMetaParameters,
   AdminTeamMetaParametersUnconfirmed,
@@ -29,11 +25,12 @@ interface TeamSnapshot {
   readonly values: AdminTeamMetaParameterValues;
   readonly revision: number;
   readonly receipt: object;
+  readonly isCurrent: () => boolean;
 }
 
 interface TeamEntry {
   readonly transport: NonNullable<Atom.Type<typeof sessionGraphQLTransport>>;
-  team: TeamInfo | undefined;
+  readonly identity: object;
   revision: number;
   snapshot?: TeamSnapshot;
   unconfirmed?: AdminTeamMetaParameterValues;
@@ -42,125 +39,28 @@ interface TeamEntry {
 interface TeamMetadataOperation {
   readonly isCurrent: () => boolean;
   readonly assertCurrent: () => void;
-  readonly read: () => Promise<Omit<TeamSnapshot, 'revision'>>;
+  readonly read: () => Promise<Omit<TeamSnapshot, 'revision' | 'isCurrent'>>;
   readonly replace: (values: AdminTeamMetaParameterValues, ownsWrite: () => boolean) => Promise<void>;
 }
 
-@injectable(() => [EffectCompatibilityBootstrap, SessionExpireService, UserInfoResource, TeamsResource])
 export class AdminTeamMetaParametersAccess {
   private readonly revision = Atom.make(0).pipe(Atom.keepAlive);
-  private unsubscribeSession?: () => void;
-  private unsubscribeTeamState?: () => void;
-  private readonly observation = createAtom(
-    'Admin team metadata',
-    () => {
-      const application = this.effects.applicationIfInitialized;
-      this.unsubscribeSession = application?.registry.subscribe(
-        application.session,
-        result => {
-          this.unsubscribeTeamState?.();
-          const session = result._tag === 'Success' && result.value.active ? result.value : undefined;
-          const notify = () => this.observation.reportChanged();
-          const unsubscribeRevision = session?.registry.subscribe(this.revision, notify);
-          const unsubscribeTransport = session?.registry.subscribe(sessionGraphQLTransport, notify);
-          this.unsubscribeTeamState = () => {
-            unsubscribeRevision?.();
-            unsubscribeTransport?.();
-          };
-
-          notify();
-        },
-        { immediate: true },
-      );
-    },
-    () => {
-      this.unsubscribeSession?.();
-      this.unsubscribeTeamState?.();
-      this.unsubscribeSession = this.unsubscribeTeamState = undefined;
-    },
-  );
-  private readonly entries = Atom.make(get => {
-    const entries = new Map<string, TeamEntry>();
-    const isAll = (key: ResourceKey<string>) =>
-      this.teamsResource.aliases.isAlias(key, CachedResourceParamKey) || this.teamsResource.aliases.isAlias(key, CachedMapAllKey);
-
-    const exactKeys = (key: ResourceKey<string>) => ResourceKeyUtils.toArray(this.teamsResource.aliases.transformToKey(key));
-    const notify = () => get.registry.update(this.revision, revision => revision + 1);
-
-    const invalidate = (keys: Iterable<string>, replacement: boolean) => {
-      let changed = false;
-
-      for (const teamId of keys) {
-        const entry = entries.get(teamId);
-
-        if (entry) {
-          if (replacement) {
-            const team = this.teamsResource.get(teamId);
-
-            if (entry.team === team) {
-              continue;
-            }
-
-            entry.team = team;
-          }
-
-          entry.revision++;
-          changed = true;
-        }
-      }
-
-      if (changed) {
-        notify();
-      }
-    };
-
-    const outdate = (key: ResourceKey<string>) => invalidate(isAll(key) ? entries.keys() : exactKeys(key), false);
-    const replace = (key: ResourceKeySimple<string>) => invalidate(ResourceKeyUtils.toArray(key), true);
-    const remove = (key: ResourceKeySimple<string>) => {
-      let changed = false;
-      ResourceKeyUtils.forEach(key, teamId => {
-        changed = entries.delete(teamId) || changed;
-      });
-
-      if (changed) {
-        notify();
-      }
-    };
-
-    const clear = (key: ResourceKey<string>) => {
-      if (isAll(key) && !this.teamsResource.isLoaded(key)) {
-        outdate(key);
-      }
-    };
-
-    this.teamsResource.onDataOutdated.addHandler(outdate);
-    this.teamsResource.onItemUpdate.addHandler(replace);
-    this.teamsResource.onItemDelete.addHandler(remove);
-    this.teamsResource.onDataUpdate.addHandler(clear);
-    get.addFinalizer(() => {
-      this.teamsResource.onDataOutdated.removeHandler(outdate);
-      this.teamsResource.onItemUpdate.removeHandler(replace);
-      this.teamsResource.onItemDelete.removeHandler(remove);
-      this.teamsResource.onDataUpdate.removeHandler(clear);
-      entries.clear();
-    });
-
-    return entries;
-  }).pipe(Atom.keepAlive);
+  readonly changes = Atom.make(get => {
+    const inventory = adminTeams(this.session);
+    return [get(this.revision), get(sessionGraphQLTransport), get(inventory.revision), get(inventory.admission)] as const;
+  });
+  private readonly entries = Atom.make(() => new Map<string, TeamEntry>()).pipe(Atom.keepAlive);
   private readonly lanes = new Map<string, { readonly semaphore: Semaphore.Semaphore; users: number }>();
 
   constructor(
-    private readonly effects: EffectCompatibilityBootstrap,
-    private readonly sessionExpireService: SessionExpireService,
-    private readonly userInfoResource: UserInfoResource,
-    private readonly teamsResource: TeamsResource,
+    private readonly session: EffectSession,
+    private readonly api: AdminTeamMetaParameters['Service'],
   ) {}
 
   observe(teamId: string): { readonly loaded: boolean; readonly freshReceipt?: object } {
-    this.observation.reportObserved();
-    const session = this.effects.applicationIfInitialized?.current;
+    const session = this.session;
 
-    if (!session?.active || this.sessionExpireService.expired) {
+    if (!session.active) {
       return { loaded: false };
     }
 
@@ -175,26 +75,28 @@ export class AdminTeamMetaParametersAccess {
   }
 
   capture(teamId: string, ownsOperation: () => boolean): TeamMetadataOperation {
-    const session = this.effects.applicationIfInitialized?.current;
-    const transport = session?.active && !this.sessionExpireService.expired ? session.registry.get(sessionGraphQLTransport) : null;
+    const session = this.session;
+    const transport = session.active ? session.registry.get(sessionGraphQLTransport) : null;
 
     if (!teamId || !session || !transport) {
       throw new Error('The team metadata address or session is unavailable');
     }
 
-    const admitted = this.userInfoResource.captureSessionAdmission();
+    const admission = session.registry.get(adminTeams(session).admission);
     const entries = session.registry.get(this.entries);
     const existing = entries.get(teamId);
-    const entry: TeamEntry = existing?.transport === transport ? existing : { transport, revision: 0, team: this.teamsResource.get(teamId) };
+    const inventory = adminTeams(session);
+    const identity = inventory.identity(teamId);
+    const entry: TeamEntry = existing?.transport === transport && existing.identity === identity ? existing : { transport, revision: 0, identity };
     entries.set(teamId, entry);
     const notify = () => session.registry.update(this.revision, revision => revision + 1);
 
     const lifetimeIsCurrent = () =>
       session.active &&
-      !this.sessionExpireService.expired &&
-      this.effects.applicationIfInitialized?.current === session &&
-      admitted() &&
+      admission !== null &&
+      session.registry.get(inventory.admission) === admission &&
       session.registry.get(sessionGraphQLTransport) === transport &&
+      inventory.identity(teamId) === identity &&
       entries.get(teamId) === entry;
 
     const isCurrent = () => lifetimeIsCurrent() && ownsOperation();
@@ -206,26 +108,29 @@ export class AdminTeamMetaParametersAccess {
     };
 
     const request = <A, E>(operation: Effect.Effect<A, E, AdminTeamMetaParameters>, enter = assertCurrent) =>
-      operation.pipe(
-        Effect.provide(AdminTeamMetaParameters.layer),
-        Effect.provide(transport.protocolLayer),
-        Effect.provideService(GraphQLRequestAdmission, { enter }),
-      );
+      operation.pipe(Effect.provideService(AdminTeamMetaParameters, this.api), Effect.provideService(GraphQLRequestAdmission, { enter }));
 
     const loadTeam = async () => {
       assertCurrent();
-      const team = await (this.teamsResource.getException(teamId) ? this.teamsResource.refresh(teamId) : this.teamsResource.load(teamId));
+      const current = session.registry.get(inventory.query);
+
+      if (current._tag === 'Failure' && !current.waiting) {
+        inventory.invalidate();
+      }
+
+      const directory = await Effect.runPromise(inventory.read);
+      const team = directory.byId.get(teamId);
       assertCurrent();
 
       if (team?.teamId !== teamId) {
         throw new Error(`Team ${teamId} not found`);
       }
 
-      return team;
+      return { team, directory };
     };
 
     const read = async (fresh: boolean, assertOwner = assertCurrent) => {
-      const team = await loadTeam();
+      const { team, directory } = await loadTeam();
       assertOwner();
       const cached = entry.snapshot;
 
@@ -237,7 +142,7 @@ export class AdminTeamMetaParametersAccess {
       const enter = () => {
         assertOwner();
 
-        if (entry.revision !== revision || this.teamsResource.get(teamId) !== team || this.teamsResource.isOutdated(teamId)) {
+        if (entry.revision !== revision || !directory.isCurrent()) {
           throw new Error('The team metadata read was invalidated');
         }
       };
@@ -245,7 +150,7 @@ export class AdminTeamMetaParametersAccess {
       const operation = Effect.flatMap(AdminTeamMetaParameters, api => api.read(teamId));
       const values = await Effect.runPromise(session.run(request(operation, enter)));
       enter();
-      const snapshot: TeamSnapshot = { team, values, revision, receipt: {} };
+      const snapshot: TeamSnapshot = { team, values, revision, receipt: {}, isCurrent: directory.isCurrent };
       entry.snapshot = snapshot;
 
       if (entry.unconfirmed && isObjectsEqual(values, entry.unconfirmed)) {
@@ -335,12 +240,7 @@ export class AdminTeamMetaParametersAccess {
   }
 
   private isFresh(teamId: string, entry: TeamEntry, snapshot: TeamSnapshot): boolean {
-    return (
-      entry.snapshot === snapshot &&
-      entry.revision === snapshot.revision &&
-      snapshot.team === this.teamsResource.get(teamId) &&
-      !this.teamsResource.isOutdated(teamId)
-    );
+    return entry.snapshot === snapshot && entry.revision === snapshot.revision && snapshot.team.teamId === teamId && snapshot.isCurrent();
   }
 
   private async serial<A>(teamId: string, run: () => Promise<A>): Promise<A> {

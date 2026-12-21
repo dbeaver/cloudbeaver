@@ -8,8 +8,8 @@
 import { useLayoutEffect, useRef } from 'react';
 
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
+import { useSessionNotifications } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
 import { ENodeMoveType, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
 
 import { useNavigationSnapshotReader } from '../NodesManager/useNavigationSnapshotReader.js';
@@ -25,7 +25,7 @@ export function useNavigationDrop(): {
   drop: (target: string, context: IDataContextProvider) => Promise<void>;
 } {
   const navNodeManagerService = useService(NavNodeManagerService);
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
   const navigation = useNavigationSnapshotReader();
   const lifetime = useRef<Lifetime | null>(null);
 

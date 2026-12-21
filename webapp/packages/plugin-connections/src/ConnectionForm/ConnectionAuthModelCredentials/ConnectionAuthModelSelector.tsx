@@ -11,7 +11,7 @@ import { BoundSelect, Select, usePermission, useTranslate } from '@cloudbeaver/c
 import { useDatabaseAuthModels } from '@cloudbeaver/core-connections';
 import { EAdminPermission } from '@cloudbeaver/core-root';
 
-import type { ConnectionSelectTranslationSource } from '../../PublicConnectionForm/DATA_CONTEXT_PUBLIC_CONNECTION_FORM_RENDER_BINDING.js';
+import type { ConnectionSelectTranslationSource } from '../Options/useDefaultOptionsSelectTranslation.js';
 
 interface Props {
   authModelCredentialsState: { authModelId?: string };

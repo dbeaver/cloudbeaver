@@ -8,10 +8,9 @@
 
 import { action, observable } from 'mobx';
 
-import { ConfirmationDialogDelete, useObservableRef, useTranslate } from '@cloudbeaver/core-blocks';
+import { useSessionNotifications, useSessionDialogs, ConfirmationDialogDelete, useObservableRef, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { type CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import { AIProfilesResource } from '@cloudbeaver/plugin-ai-profiles';
 import type { ITableSelection } from '@cloudbeaver/plugin-data-grid';
@@ -19,8 +18,8 @@ import type { ITableSelection } from '@cloudbeaver/plugin-data-grid';
 interface State {
   processing: boolean;
   aiProfilesResource: AIProfilesResource;
-  notificationService: NotificationService;
-  dialogService: CommonDialogService;
+  notificationService: ReturnType<typeof useSessionNotifications>;
+  dialogService: Pick<CommonDialogService, 'open'>;
   selection: ITableSelection;
   refresh: () => Promise<void>;
   clone: (profileId: string) => Promise<void>;
@@ -28,8 +27,8 @@ interface State {
 }
 
 export function useAIProfilesTable(selection: ITableSelection): Readonly<State> {
-  const notificationService = useService(NotificationService);
-  const commonDialogService = useService(CommonDialogService);
+  const notificationService = useSessionNotifications();
+  const commonDialogService = useSessionDialogs();
   const aiProfilesResource = useService(AIProfilesResource);
   const translate = useTranslate();
 

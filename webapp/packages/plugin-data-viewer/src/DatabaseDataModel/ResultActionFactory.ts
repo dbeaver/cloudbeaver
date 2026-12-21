@@ -18,7 +18,7 @@ export interface IResultActionInputs {
   readonly action: <T>(key: ResultActionKey<T>) => T;
 }
 
-interface IResultActionFactory<T> {
+export interface IResultActionFactory<T> {
   readonly key: ResultActionKey<T>;
   readonly create: (inputs: IResultActionInputs) => T;
 }

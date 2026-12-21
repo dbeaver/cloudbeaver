@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -28,7 +28,14 @@ export class ActionItem implements IActionItem {
     return this.action.info;
   }
 
-  constructor(action: IAction, handler: IActionHandler, binding: IKeyBindingHandler | null, context: IDataContextProvider) {
+  constructor(
+    action: IAction,
+    handler: IActionHandler,
+    binding: IKeyBindingHandler | null,
+    context: IDataContextProvider,
+    private readonly isCurrent?: () => boolean,
+    readonly isKeyBindingCurrent?: () => boolean,
+  ) {
     this.action = action;
     this.handler = handler;
     this.binding = binding;
@@ -59,8 +66,14 @@ export class ActionItem implements IActionItem {
   }
 
   activate(binding?: boolean | undefined): void {
+    if (this.isCurrent?.() === false) {
+      return;
+    }
+
     if (binding) {
-      this.binding?.handler(this.context, this.action);
+      if (this.isKeyBindingCurrent?.() !== false) {
+        this.binding?.handler(this.context, this.action);
+      }
     } else {
       this.handler.handler(this.context, this.action);
     }

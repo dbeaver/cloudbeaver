@@ -10,7 +10,7 @@ import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { AiDatabaseScope } from '@cloudbeaver/core-sdk';
 import { FormPart, formSubmitContext, formValidationContext, type IFormState } from '@cloudbeaver/core-ui';
 import type { ConnectionInfoAiResource } from '../../ConnectionInfoAiResource.js';
-import { ConnectionInfoResource, isConnectionInfoParamEqual, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
+import { isConnectionInfoParamEqual, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
 import type { ConnectionFormOptionsPart, IConnectionFormState } from '@cloudbeaver/plugin-connections';
 
 export class ConnectionAiScopePart extends FormPart<{ scope: AiDatabaseScope; customObjectIds: string[] }, IConnectionFormState> {
@@ -39,7 +39,6 @@ export class ConnectionAiScopePart extends FormPart<{ scope: AiDatabaseScope; cu
     formState: IFormState<IConnectionFormState>,
     private readonly optionsPart: ConnectionFormOptionsPart,
     private readonly connectionInfoAiResource: ConnectionInfoAiResource,
-    private readonly connectionInfoResource: ConnectionInfoResource,
   ) {
     super(formState, { scope: AiDatabaseScope.CurrentDatasource, customObjectIds: [] });
   }
@@ -58,7 +57,7 @@ export class ConnectionAiScopePart extends FormPart<{ scope: AiDatabaseScope; cu
         return true;
       }
 
-      if (this.connectionInfoResource.isConnected(key)) {
+      if (access.connected()) {
         return !access.scope.current;
       }
     }
@@ -84,7 +83,7 @@ export class ConnectionAiScopePart extends FormPart<{ scope: AiDatabaseScope; cu
         return false;
       }
 
-      if (this.connectionInfoResource.isConnected(key)) {
+      if (access.connected()) {
         return !!access.scope.current;
       }
     }
@@ -107,7 +106,7 @@ export class ConnectionAiScopePart extends FormPart<{ scope: AiDatabaseScope; cu
 
       const settings = await access.loadSettings();
       scope = settings.value.scope ?? AiDatabaseScope.CurrentDatasource;
-      const selection = this.connectionInfoResource.isConnected(key) ? await access.loadScope() : undefined;
+      const selection = access.connected() ? await access.loadScope() : undefined;
 
       if (!current() || !settings.isCurrent() || (selection && !selection.isCurrent())) {
         throw new Error('The connection AI scope edit is no longer current');
@@ -132,7 +131,7 @@ export class ConnectionAiScopePart extends FormPart<{ scope: AiDatabaseScope; cu
   protected override validate(data: IFormState<IConnectionFormState>, contexts: IExecutionContextProvider<IFormState<IConnectionFormState>>): void {
     const key = this.optionsPart.connectionKey;
 
-    if (key && this.isChanged && !this.connectionInfoResource.isConnected(key)) {
+    if (key && this.isChanged && !this.connectionInfoAiResource.capture(key)?.connected()) {
       contexts.getContext(formValidationContext).error('plugin_ai_scope_connect_before_save');
     }
   }

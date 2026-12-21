@@ -29,6 +29,7 @@ import {
   ACTION_REFRESH,
   ACTION_RENAME,
   ActionService,
+  type IActionHandlerOptions,
   menuExtractItems,
   MenuSeparatorItem,
   MenuService,
@@ -38,6 +39,7 @@ import { DATA_CONTEXT_NAV_NODE_ACTIONS } from '../NavigationTree/ElementsTree/Na
 import { MENU_NAVIGATION_TREE_CREATE } from '../NavigationTree/ElementsTree/NavigationTreeNode/TreeNodeMenu/MENU_NAVIGATION_TREE_CREATE.js';
 import { MENU_NAVIGATION_TREE_MANAGE } from '../NavigationTree/ElementsTree/NavigationTreeNode/TreeNodeMenu/MENU_NAVIGATION_TREE_MANAGE.js';
 import { MENU_NAVIGATION_TREE_TOOLS } from '../NavigationTree/ElementsTree/NavigationTreeNode/TreeNodeMenu/MENU_NAVIGATION_TREE_TOOLS.js';
+import type { INodeDeletionActions } from './NodeDeletion/NodeDeletionPresentation.js';
 
 export interface INodeMenuData {
   node: NavNode;
@@ -68,8 +70,11 @@ export class NavNodeContextMenuService extends Bootstrap {
     super();
   }
 
-  override register(): void {
-    this.actionService.addHandler({
+  override register(
+    deletionActivity?: INodeDeletionActions['observation'],
+    addAction: (handler: IActionHandlerOptions) => void = handler => this.actionService.addHandler(handler),
+  ): void {
+    addAction({
       id: 'nav-node-base-manage-menu',
       menus: [MENU_NAVIGATION_TREE_MANAGE],
       actions: [ACTION_RENAME],
@@ -135,7 +140,7 @@ export class NavNodeContextMenuService extends Bootstrap {
       },
     });
 
-    this.actionService.addHandler({
+    addAction({
       id: 'nav-node-base-handler',
       contexts: [DATA_CONTEXT_NAV_NODE],
       isActionApplicable: (context, action): boolean => {
@@ -180,6 +185,7 @@ export class NavNodeContextMenuService extends Bootstrap {
     this.menuService.setHandler({
       id: 'menu-navigation-tree-manage',
       menus: [MENU_NAVIGATION_TREE_MANAGE],
+      observation: deletionActivity,
     });
 
     this.menuService.setHandler({

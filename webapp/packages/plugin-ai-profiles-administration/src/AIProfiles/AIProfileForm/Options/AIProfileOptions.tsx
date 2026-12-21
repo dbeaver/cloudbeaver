@@ -10,6 +10,7 @@ import { observer } from 'mobx-react-lite';
 import { useId, useRef, useState } from 'react';
 
 import {
+  useSessionNotifications,
   ActionIconButton,
   ColoredContainer,
   Combobox,
@@ -27,7 +28,6 @@ import {
   useTranslate,
 } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
 import { FormMode, type TabContainerPanelComponent } from '@cloudbeaver/core-ui';
 import { useAIEngines } from '@cloudbeaver/plugin-ai';
 import { AIProfileCredentialsService } from '@cloudbeaver/plugin-ai-profiles';
@@ -53,7 +53,7 @@ interface IModelResult {
 export const AIProfileOptions: TabContainerPanelComponent<IAIProfileFormProps> = observer(function AIProfileOptions({ formState }) {
   const translate = useTranslate();
   const scopeDescriptionId = useId();
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
   const aiProfileCredentialsService = useService(AIProfileCredentialsService);
   const aiEngineDescriptorAccess = useService(AIEngineDescriptorAccess);
   const enginesLoader = useAIEngines();

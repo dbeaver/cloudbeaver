@@ -7,6 +7,7 @@
  */
 
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
+import { Context } from 'effect';
 
 import { Bootstrap } from './Bootstrap.js';
 import { Dependency } from './Dependency.js';
@@ -22,15 +23,26 @@ export interface IStartData {
 type DisposeApplication = () => void | Promise<void>;
 type ApplicationPreload = readonly (IPreloadService & { preloadId: string })[];
 type ApplicationBootstrap = Pick<Bootstrap, 'register' | 'load'>;
-type ResolveBootstrap = (provider: IServiceProvider) => ApplicationBootstrap;
-type ApplicationStartup = void | ApplicationPreload | { preload: ApplicationPreload | undefined; bootstrapTail: ResolveBootstrap };
-type ApplicationRegistration = (provider: IServiceProvider) => undefined;
+export type ApplicationServices = Context.Context<never>;
+type ResolveBootstrap = (services: ApplicationServices) => ApplicationBootstrap;
+type RunPlugins = (plugins: readonly ApplicationBootstrap[], phase: 'register' | 'load', startup?: AbortSignal) => Promise<void>;
+type ApplicationStartup =
+  | void
+  | ApplicationPreload
+  | {
+      preload: ApplicationPreload | undefined;
+      bootstrapTail: ResolveBootstrap | undefined;
+      runPlugins?: RunPlugins;
+      services?: Context.Context<never>;
+    };
+
+type ApplicationRegistration = () => undefined;
 export type RegisterAfterBootstrap = (activate: ApplicationRegistration) => void;
 export type RegisterBootstrapSlot = (resolve: ResolveBootstrap) => void;
 
 interface IBootstrapSlot {
   readonly legacyCount: number;
-  readonly resolve: ResolveBootstrap;
+  readonly resolve: () => ApplicationBootstrap;
 }
 
 interface IStartupModule extends IModule {
@@ -38,6 +50,7 @@ interface IStartupModule extends IModule {
     serviceCollection: Parameters<IModule['configure']>[0],
     registerAfterBootstrap?: RegisterAfterBootstrap,
     registerBootstrapSlot?: RegisterBootstrapSlot,
+    services?: Context.Context<never>,
   ): ReturnType<IModule['configure']>;
 }
 
@@ -50,7 +63,9 @@ export class App {
   private disposeComposition?: DisposeApplication;
   private retireComposition?: DisposeApplication;
   private preloadSequence?: readonly IPreloadService[];
-  private resolveBootstrapTail?: ResolveBootstrap;
+  private resolveBootstrapTail?: () => ApplicationBootstrap;
+  private runPlugins?: RunPlugins;
+  private pluginSequence?: readonly ApplicationBootstrap[];
   private bootstrapSlots: readonly IBootstrapSlot[] = [];
   private postRegisterSequence?: readonly ApplicationRegistration[];
   private startup?: AbortController;
@@ -156,6 +171,8 @@ export class App {
     this.retireComposition = undefined;
     this.preloadSequence = undefined;
     this.resolveBootstrapTail = undefined;
+    this.runPlugins = undefined;
+    this.pluginSequence = undefined;
     this.bootstrapSlots = [];
     this.postRegisterSequence = undefined;
     const failures: unknown[] = [];
@@ -200,10 +217,22 @@ export class App {
     if (!this.builder) {
       this.builder = new ServiceContainerBuilder();
       this.builder.addSingleton(App, this);
+      const startup = await this.composition?.configure(
+        this.builder,
+        (dispose, retire) => {
+          this.disposeComposition = dispose;
+          this.retireComposition = retire;
+        },
+        this.startup?.signal,
+      );
+
+      this.startup?.signal.throwIfAborted();
       let modulesToLoad = [...this.modules];
       const requiredModules = new Set(ModuleRegistry);
       const postRegister: ApplicationRegistration[] | undefined = this.composition?.orderedRegistrations === 'native' ? [] : undefined;
       const bootstrapSlots: IBootstrapSlot[] = [];
+      const services = startup && 'bootstrapTail' in startup ? startup.services : undefined;
+      const inputs = services ?? Context.empty();
 
       if (this.modules.length === 0) {
         modulesToLoad = [...requiredModules];
@@ -221,9 +250,10 @@ export class App {
               let resolved: ApplicationBootstrap | undefined;
               bootstrapSlots.push({
                 legacyCount: builder.getDescriptors(Bootstrap).length,
-                resolve: provider => (resolved ??= resolve(provider)),
+                resolve: () => (resolved ??= resolve(inputs)),
               });
             },
+            services,
           );
         } else {
           await module.configure(this.builder);
@@ -239,22 +269,17 @@ export class App {
         );
       }
 
-      const startup = await this.composition?.configure(
-        this.builder,
-        (dispose, retire) => {
-          this.disposeComposition = dispose;
-          this.retireComposition = retire;
-        },
-        this.startup?.signal,
-      );
-
       this.startup?.signal.throwIfAborted();
 
       if (startup) {
         if ('bootstrapTail' in startup) {
           const { bootstrapTail } = startup;
+          this.runPlugins = startup.runPlugins;
           let resolved: ApplicationBootstrap | undefined;
-          this.resolveBootstrapTail = provider => (resolved ??= bootstrapTail(provider));
+
+          if (bootstrapTail) {
+            this.resolveBootstrapTail = () => (resolved ??= bootstrapTail(inputs));
+          }
 
           if (startup.preload) {
             this.preloadSequence = this.validatePreloadSequence(startup.preload);
@@ -286,10 +311,7 @@ export class App {
         await service.register?.(this.startup?.signal);
       }
     } else {
-      for (const service of this.bootstrapServices(this.serviceProvider)) {
-        this.startup?.signal.throwIfAborted();
-        await service.register();
-      }
+      await this.runPluginPhase(this.serviceProvider, 'register');
 
       this.startup?.signal.throwIfAborted();
 
@@ -300,7 +322,7 @@ export class App {
 
       for (const activate of this.postRegisterSequence) {
         this.startup?.signal.throwIfAborted();
-        activate(this.serviceProvider);
+        activate();
       }
 
       this.postRegisterSequence = [];
@@ -318,21 +340,37 @@ export class App {
         await service.load?.(this.startup?.signal);
       }
     } else {
-      for (const service of this.bootstrapServices(this.serviceProvider)) {
-        this.startup?.signal.throwIfAborted();
-        await service.load();
-      }
+      await this.runPluginPhase(this.serviceProvider, 'load');
+    }
+  }
+
+  private async runPluginPhase(provider: IServiceProvider, phase: 'register' | 'load'): Promise<void> {
+    if (this.runPlugins) {
+      this.pluginSequence ??= this.bootstrapServices(provider);
+      await this.runPlugins(this.pluginSequence, phase, this.startup?.signal);
+
+      return;
+    }
+
+    for (const service of this.bootstrapServices(provider)) {
+      this.startup?.signal.throwIfAborted();
+      await service[phase]();
     }
   }
 
   private bootstrapServices(provider: IServiceProvider): readonly ApplicationBootstrap[] {
     const services = this.bootstrapSlots.length > 0 ? this.resolveOrderedBootstrap(provider) : provider.getServices(Bootstrap);
 
-    return this.resolveBootstrapTail ? [...services, this.resolveBootstrapTail(provider)] : services;
+    return this.resolveBootstrapTail ? [...services, this.resolveBootstrapTail()] : services;
   }
 
   private resolveOrderedBootstrap(provider: IServiceProvider): readonly ApplicationBootstrap[] {
     const slots = this.bootstrapSlots;
+
+    if (this.builder?.getDescriptors(Bootstrap).length === 0) {
+      return slots.map(slot => slot.resolve());
+    }
+
     const resolver = all(Bootstrap);
 
     function* resolve(
@@ -346,7 +384,7 @@ export class App {
         let slot = slots[nextSlot];
 
         while (slot?.legacyCount === legacyCount) {
-          ordered.push(slot.resolve(provider));
+          ordered.push(slot.resolve());
           slot = slots[++nextSlot];
         }
 

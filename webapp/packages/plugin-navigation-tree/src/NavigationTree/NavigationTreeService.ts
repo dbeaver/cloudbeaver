@@ -19,7 +19,7 @@ import { Executor, type IExecutor, type ISyncExecutor, SyncExecutor } from '@clo
 import { EObjectFeature, NavigationStateError, NavNodeManagerService, NavTreeResource } from '@cloudbeaver/core-navigation-tree';
 import { type ResourceKey, resourceKeyList } from '@cloudbeaver/core-resource';
 import { MetadataMap } from '@cloudbeaver/core-utils';
-import { ACTION_COLLAPSE_ALL, ACTION_FILTER, type IActiveView, View } from '@cloudbeaver/core-view';
+import { ACTION_COLLAPSE_ALL, ACTION_FILTER, type IActiveView, type IViewActionMembership, View } from '@cloudbeaver/core-view';
 
 import type { ITreeNodeState } from './ElementsTree/useElementsTree.js';
 
@@ -47,8 +47,9 @@ export class NavigationTreeService extends View<string> {
     private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly navNodeExtensionsService: NavNodeExtensionsService,
     private readonly navTreeResource: NavTreeResource,
+    actionMembership?: IViewActionMembership,
   ) {
-    super();
+    super(null, actionMembership);
 
     this.treeState = new MetadataMap<string, ITreeNodeState>(() => ({
       showInFilter: false,

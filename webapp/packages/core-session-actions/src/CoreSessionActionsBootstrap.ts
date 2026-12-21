@@ -32,14 +32,22 @@ export class CoreSessionActionsBootstrap extends Bootstrap {
 
   override load(): void {
     this.release ??= retainSessionTopic(this.runtime.application, isCurrent => {
+      const pending = new Set<() => void>();
       const stop = this.sessionActionsEventHandler.onEvent(CbServerEventId.CbOpenUrl, event =>
-        isCurrent() ? this.handleOpenUrlEvent(event, isCurrent) : undefined,
+        isCurrent() ? this.handleOpenUrlEvent(event, isCurrent, pending) : undefined,
       );
+
       const release = this.sessionActionsEventHandler.acquireDemand();
 
       return () => {
         stop();
         release();
+
+        for (const dismiss of pending) {
+          dismiss();
+        }
+
+        pending.clear();
       };
     });
   }
@@ -48,12 +56,17 @@ export class CoreSessionActionsBootstrap extends Bootstrap {
     this.release?.();
   }
 
-  private async handleOpenUrlEvent(event: WsOpenUrlEvent, isCurrent: () => boolean): Promise<void> {
+  private async handleOpenUrlEvent(event: WsOpenUrlEvent, isCurrent: () => boolean, pending: Set<() => void>): Promise<void> {
     const { url, timestamp, actionId } = event;
 
     try {
       const { renderUrlConfirmationDetails } = await import('./UrlConfirmationDetails.js');
-      const { status } = await this.commonDialogService.open(ConfirmationDialog, {
+
+      if (!isCurrent()) {
+        return;
+      }
+
+      const dialog = this.commonDialogService.open(ConfirmationDialog, {
         title: 'core_session_actions_open_url_title',
         message: 'core_session_actions_open_url_message',
         icon: '/icons/preload/info_icon_sm.svg',
@@ -61,6 +74,19 @@ export class CoreSessionActionsBootstrap extends Bootstrap {
         confirmActionText: 'core_session_actions_open_url_button',
         children: () => renderUrlConfirmationDetails(url),
       });
+
+      const dismiss = () => this.commonDialogService.rejectDialog(dialog);
+      pending.add(dismiss);
+
+      if (!isCurrent()) {
+        dismiss();
+      }
+
+      const { status } = await dialog.finally(() => pending.delete(dismiss));
+
+      if (!isCurrent()) {
+        return;
+      }
 
       if (status === DialogueStateResult.Resolved) {
         const popup = this.windowsService.open(`external-url-${timestamp}`, {
@@ -82,7 +108,9 @@ export class CoreSessionActionsBootstrap extends Bootstrap {
         this.sessionActionsEventHandler.cancelAuth(actionId, isCurrent);
       }
     } catch (exception: any) {
-      this.notificationService.logException(exception, 'core_session_actions_open_url_error');
+      if (isCurrent()) {
+        this.notificationService.logException(exception, 'core_session_actions_open_url_error');
+      }
     }
   }
 }

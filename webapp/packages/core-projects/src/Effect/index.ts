@@ -11,4 +11,5 @@ export * from './identity/errors/ProjectIdentityError.js';
 export * from './composition/initializeProjectDirectory.js';
 export type { ProjectDirectoryState, ProjectRemovalToken } from './state/createProjectDirectoryState.js';
 export * from './state/projectDirectoryState.js';
+export type { ProjectInfo as DirectoryProject } from '@cloudbeaver/core-sdk/effect/projects';
 export * from './state/errors/ProjectSnapshotUnavailable.js';

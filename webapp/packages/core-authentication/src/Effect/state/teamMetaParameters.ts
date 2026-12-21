@@ -5,7 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import type { SessionResource } from '@cloudbeaver/core-root';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import { serverSessionState } from '@cloudbeaver/core-root/Effect/state/serverSessionState.js';
 import { serverConfigurationState } from '@cloudbeaver/core-root/ServerConfiguration/state/serverConfigurationState.js';
@@ -33,7 +32,6 @@ type Binding = NonNullable<Atom.Type<typeof binding>>;
 interface Request {
   readonly owner: Binding;
   readonly session: EffectSession;
-  readonly prerequisite: Pick<SessionResource, 'load'>;
   readonly isExpired: () => boolean;
   readonly locale: string;
   readonly retry: boolean;
@@ -54,7 +52,7 @@ const conditionTypes = {
   READ_ONLY: ConditionType.ReadOnly,
 };
 
-function requestTeamMetaParameters({ owner, session, prerequisite, isExpired, locale, retry }: Request) {
+function requestTeamMetaParameters({ owner, session, isExpired, locale, retry }: Request) {
   const current = () => session.active && !isExpired() && session.registry.get(binding) === owner;
   const enter = () => {
     if (!current()) {
@@ -68,25 +66,17 @@ function requestTeamMetaParameters({ owner, session, prerequisite, isExpired, lo
         return yield* Effect.interrupt;
       }
 
-      if (retry) {
-        if ((yield* Atom.get(owner.configuration.query))._tag === 'Failure') {
-          yield* owner.configuration.refreshSnapshot;
-        }
+      yield* retry && (yield* Atom.get(owner.configuration.query))._tag === 'Failure'
+        ? owner.configuration.refreshSnapshot
+        : owner.configuration.readSnapshot;
 
-        if (!current()) {
-          return yield* Effect.interrupt;
-        }
-
-        if ((yield* Atom.get(owner.server.query))._tag === 'Failure') {
-          yield* owner.server.refreshSnapshot(locale);
-        }
-
-        if (!current()) {
-          return yield* Effect.interrupt;
-        }
+      if (!current()) {
+        return yield* Effect.interrupt;
       }
 
-      yield* Effect.tryPromise({ try: () => prerequisite.load(), catch: cause => cause });
+      yield* retry && (yield* Atom.get(owner.server.query))._tag === 'Failure'
+        ? owner.server.refreshSnapshot(locale)
+        : owner.server.readSnapshot(locale);
 
       if (!current()) {
         return yield* Effect.interrupt;
@@ -142,7 +132,6 @@ export const teamMetaParametersSnapshot = Atom.make(get => {
 
 export async function readTeamMetaParameters(
   session: EffectSession,
-  prerequisite: Request['prerequisite'],
   isExpired: Request['isExpired'],
   locale: string,
   retryOf?: Cause.Cause<unknown>,
@@ -157,7 +146,7 @@ export async function readTeamMetaParameters(
   const snapshot = registry.get(teamMetaParametersSnapshot);
 
   if (retryOf === undefined ? snapshot.needsRead : snapshot.failure === retryOf) {
-    registry.set(demand, { owner, session, prerequisite, isExpired, locale, retry: retryOf !== undefined });
+    registry.set(demand, { owner, session, isExpired, locale, retry: retryOf !== undefined });
   } else if (!snapshot.waiting || retryOf !== undefined) {
     return;
   }

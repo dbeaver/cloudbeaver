@@ -6,31 +6,53 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
-import { SessionExpireService } from '@cloudbeaver/core-root';
+import {
+  Bootstrap,
+  ModuleRegistry,
+  value,
+  type ApplicationServices,
+  type RegisterAfterBootstrap,
+  type RegisterBootstrapSlot,
+} from '@cloudbeaver/core-di';
+import { acquireApplicationScreen } from '@cloudbeaver/core-app/module';
+import { ProductSession } from '@cloudbeaver/core-root/module';
+import { productUI } from '@cloudbeaver/core-ui/module';
+import { Context, Layer } from 'effect';
 
 import { TopNavService } from './TopNavBar/TopNavService.js';
 import { PluginBootstrap } from './PluginBootstrap.js';
 
+export class TopNavigation extends Context.Service<TopNavigation, TopNavService>()('cloudbeaver/TopNavigation') {
+  static readonly layer = Layer.sync(this, () => new TopNavService());
+}
+
+export function acquireTopNavigation(services?: ApplicationServices): TopNavService | undefined {
+  const ui = productUI(services);
+  return ui && Context.get(ui.registration.acquire(TopNavigation.layer, Context.empty()), TopNavigation);
+}
+
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-top-app-bar',
 
-  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
-    if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(PluginBootstrap);
-      registerBootstrapSlot(provider => {
-        const bootstrap = provider.getService(PluginBootstrap);
+  configure: (
+    serviceCollection,
+    _registerAfterBootstrap?: RegisterAfterBootstrap,
+    registerBootstrapSlot?: RegisterBootstrapSlot,
+    services?: ApplicationServices,
+  ) => {
+    const navigation = acquireTopNavigation(services);
+    const app = acquireApplicationScreen(services);
 
-        return {
-          register: () =>
-            bootstrap.registerWithTopNavBar(provider, provider.getService(TopNavService).placeholder, provider.getService(SessionExpireService)),
-          load: () => bootstrap.load(),
-        };
-      });
+    if (registerBootstrapSlot && navigation && app && services) {
+      const { application, expiry } = Context.getUnsafe(services, ProductSession);
+      const bootstrap = new PluginBootstrap(app.screen);
+      serviceCollection.addTransient(TopNavService, value(navigation));
+      registerBootstrapSlot(() => ({
+        register: () => bootstrap.registerWithTopNavBar(application, navigation.placeholder, expiry),
+        load: () => bootstrap.load(),
+      }));
     } else {
-      serviceCollection.addSingleton(Bootstrap, PluginBootstrap);
+      serviceCollection.addSingleton(TopNavService).addSingleton(Bootstrap, PluginBootstrap);
     }
-
-    serviceCollection.addSingleton(TopNavService);
   },
 });

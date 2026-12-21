@@ -33,19 +33,25 @@ export class SessionActionService {
         }
       });
 
-    this.sessionResource.onDataUpdate.addHandler(() => {
-      const action = this.sessionResource.processAction();
-
-      if (action) {
-        this.actionToProcess = action;
-      }
-
-      this.onAction.execute(action);
-    });
+    this.sessionResource.onDataUpdate.addHandler(this.processUpdate);
   }
+
+  dispose(): void {
+    this.sessionResource.onDataUpdate.removeHandler(this.processUpdate);
+  }
+
+  private readonly processUpdate = () => {
+    const action = this.sessionResource.processAction();
+
+    if (action) {
+      this.actionToProcess = action;
+    }
+
+    this.onAction.execute(action);
+  };
 }
 
-export const sessionActionContext: ISyncContextLoader<ISessionActionContext, ISessionAction | null> = function sessionActionContext(contexts, data) {
+export const sessionActionContext: ISyncContextLoader<ISessionActionContext, ISessionAction | null> = function sessionActionContext() {
   return {
     processed: false,
     process() {

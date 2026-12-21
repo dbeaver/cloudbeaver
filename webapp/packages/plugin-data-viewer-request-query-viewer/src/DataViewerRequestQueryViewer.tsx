@@ -8,9 +8,7 @@
 
 import { observer } from 'mobx-react-lite';
 
-import { IconOrImage, s, useS, useTranslate, type PlaceholderComponent } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService } from '@cloudbeaver/core-dialogs';
+import { useSessionDialogs, IconOrImage, s, useS, useTranslate, type PlaceholderComponent } from '@cloudbeaver/core-blocks';
 import {
   isResultSetDataSource,
   type IDataContainerOptions,
@@ -29,7 +27,7 @@ export const DataViewerRequestQueryViewer: PlaceholderComponent<ITableHeaderPlac
 }) {
   const style = useS(classes);
   const translate = useTranslate();
-  const commonDialogService = useService(CommonDialogService);
+  const commonDialogService = useSessionDialogs();
   const source = model.source;
   const loading = useDatabaseLoading(model);
 

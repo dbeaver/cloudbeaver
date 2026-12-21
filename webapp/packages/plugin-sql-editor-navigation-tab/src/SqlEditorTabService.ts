@@ -32,6 +32,7 @@ import {
   objectLoaderProvider,
   objectSchemaProvider,
   objectSchemaSetter,
+  registerConnectionDisconnectHandler,
 } from '@cloudbeaver/core-connections';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
@@ -39,7 +40,8 @@ import { NotificationService } from '@cloudbeaver/core-events';
 import { Executor, ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { NavTreeResource, NodeManagerUtils, objectNavNodeProvider } from '@cloudbeaver/core-navigation-tree';
 import { projectProvider, projectSetter, projectSetterState } from '@cloudbeaver/core-projects';
-import { getCachedMapResourceLoaderState, resourceKeyList, type ResourceKeySimple } from '@cloudbeaver/core-resource';
+import { resourceKeyList, type ResourceKeySimple } from '@cloudbeaver/core-resource';
+import type { ApplicationRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationRegistration.js';
 import type { NavNodeInfoFragment } from '@cloudbeaver/core-sdk';
 import { type ITab, type ITabOptions, NavigationTabsService, TabHandler, type TabHandlerPanelComponent } from '@cloudbeaver/plugin-navigation-tabs';
 import {
@@ -161,11 +163,36 @@ export class SqlEditorTabService extends Bootstrap {
   }
 
   override register(): void {
-    this.sqlDataSourceService.onUpdate.addHandler(this.syncDatasourceUpdate.bind(this));
-    this.connectionsManagerService.onDisconnect.addHandler(this.disconnectHandler.bind(this));
-    this.connectionInfoResource.onItemDelete.addHandler(this.handleConnectionDelete.bind(this));
-    this.connectionExecutionContexts.onUpdated.addHandler(this.handleExecutionContextUpdate.bind(this));
-    this.connectionExecutionContexts.onRemoved.addHandler(this.handleExecutionContextDelete.bind(this));
+    this.registerWithApplicationRegistration();
+  }
+
+  registerWithApplicationRegistration(registration?: ApplicationRegistration): void {
+    this.sqlDataSourceService.onUpdate.addHandler(this.sourceUpdated);
+
+    const { onDisconnect } = this.connectionsManagerService;
+    const handler = this.disconnectHandler.bind(this);
+
+    if (registration) {
+      registerConnectionDisconnectHandler(registration, onDisconnect, handler);
+    } else {
+      onDisconnect.addHandler(handler);
+    }
+
+    this.connectionInfoResource.onItemDelete.addHandler(this.connectionDeleted);
+    this.connectionExecutionContexts.onUpdated.addHandler(this.contextUpdated);
+    this.connectionExecutionContexts.onRemoved.addHandler(this.contextDeleted);
+  }
+
+  private readonly sourceUpdated = this.syncDatasourceUpdate.bind(this);
+  private readonly connectionDeleted = this.handleConnectionDelete.bind(this);
+  private readonly contextUpdated = this.handleExecutionContextUpdate.bind(this);
+  private readonly contextDeleted = this.handleExecutionContextDelete.bind(this);
+
+  protected override dispose(): void {
+    this.sqlDataSourceService.onUpdate.removeHandler(this.sourceUpdated);
+    this.connectionInfoResource.onItemDelete.removeHandler(this.connectionDeleted);
+    this.connectionExecutionContexts.onUpdated.removeHandler(this.contextUpdated);
+    this.connectionExecutionContexts.onRemoved.removeHandler(this.contextDeleted);
   }
 
   createNewEditor(
@@ -470,7 +497,7 @@ export class SqlEditorTabService extends Bootstrap {
     });
 
     return [
-      getCachedMapResourceLoaderState(this.connectionInfoResource, () => connectionKeyComputed.get()),
+      this.connectionInfoResource.connectionLoader(() => connectionKeyComputed.get()),
       this.connectionExecutionContexts.loader(() => {
         const context = executionContextComputed.get();
         const contextId = getRealExecutionContextId(context?.id);
@@ -617,7 +644,16 @@ export class SqlEditorTabService extends Bootstrap {
     }
   }
 
-  private async disconnectHandler(data: IConnectionExecutorData, contexts: IExecutionContextProvider<IConnectionExecutorData>) {
+  private async disconnectHandler(
+    data: IConnectionExecutorData,
+    contexts: IExecutionContextProvider<IConnectionExecutorData>,
+    isAttached: () => boolean = () => true,
+  ): Promise<void> {
+    if (data.state === 'before' && !isAttached()) {
+      ExecutorInterrupter.interrupt(contexts);
+      return;
+    }
+
     const connectionsKey = resourceKeyList(data.connections);
 
     if (data.state === 'before') {
@@ -635,9 +671,9 @@ export class SqlEditorTabService extends Bootstrap {
           continue;
         }
 
-        const canDisconnect = await this.handleCanTabClose(tab);
+        const canDisconnect = await this.handleCanTabClose(tab, isAttached);
 
-        if (!canDisconnect) {
+        if (!canDisconnect || !isAttached()) {
           ExecutorInterrupter.interrupt(contexts);
           return;
         }
@@ -645,18 +681,18 @@ export class SqlEditorTabService extends Bootstrap {
     }
   }
 
-  private async handleCanTabClose(editorTab: ITab<ISqlEditorTabState>) {
+  private async handleCanTabClose(editorTab: ITab<ISqlEditorTabState>, isAttached: () => boolean = () => true): Promise<boolean> {
     const { editorId } = editorTab.handlerState;
     const dataSource = this.sqlDataSourceService.get(editorId);
     const canCloseTabs = await this.sqlResultTabsService.canCloseResultTabs(editorTab.handlerState);
 
-    if (!canCloseTabs || this.sqlDataSourceService.get(editorId) !== dataSource) {
+    if (!isAttached() || !canCloseTabs || this.sqlDataSourceService.get(editorId) !== dataSource) {
       return false;
     }
 
     const contexts = await this.onCanClose.execute(editorTab);
 
-    if (ExecutorInterrupter.isInterrupted(contexts) || this.sqlDataSourceService.get(editorId) !== dataSource) {
+    if (!isAttached() || ExecutorInterrupter.isInterrupted(contexts) || this.sqlDataSourceService.get(editorId) !== dataSource) {
       return false;
     }
 
@@ -669,7 +705,7 @@ export class SqlEditorTabService extends Bootstrap {
         showExtraAction: true,
       });
 
-      if (this.sqlDataSourceService.get(editorId) !== dataSource) {
+      if (!isAttached() || this.sqlDataSourceService.get(editorId) !== dataSource) {
         return false;
       }
 
@@ -684,13 +720,13 @@ export class SqlEditorTabService extends Bootstrap {
       }
     }
 
-    if (this.sqlDataSourceService.get(editorId) !== dataSource) {
+    if (!isAttached() || this.sqlDataSourceService.get(editorId) !== dataSource) {
       return false;
     }
 
     const canDestroyDatasource = await this.sqlDataSourceService.canDestroy(editorId);
 
-    return canDestroyDatasource && this.sqlDataSourceService.get(editorId) === dataSource;
+    return isAttached() && canDestroyDatasource && this.sqlDataSourceService.get(editorId) === dataSource;
   }
 
   private async handleTabUnload(editorTab: ITab<ISqlEditorTabState>) {

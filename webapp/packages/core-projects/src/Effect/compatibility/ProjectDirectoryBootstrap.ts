@@ -7,8 +7,9 @@
  */
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
+import type { ProjectInfo } from '@cloudbeaver/core-sdk/effect/projects';
 import { Effect } from 'effect';
-import { AtomRegistry } from 'effect/reactivity';
+import { type Atom, AtomRegistry } from 'effect/reactivity';
 
 import type { ProjectDirectoryState } from '../state/createProjectDirectoryState.js';
 import { isProjectAccessDenied, ProjectSnapshotUnavailable } from '../state/errors/ProjectSnapshotUnavailable.js';
@@ -21,7 +22,7 @@ export class ProjectDirectoryBootstrap extends Bootstrap {
     super();
   }
 
-  get snapshot() {
+  get snapshot(): Atom.Type<ProjectDirectoryState['snapshot']> | null {
     const application = this.runtime.applicationIfInitialized;
     const target = application?.current;
     const state = target?.active && !application?.isDisposed ? target.registry.get(projectDirectoryState) : null;
@@ -29,7 +30,11 @@ export class ProjectDirectoryBootstrap extends Bootstrap {
     return target && state ? target.registry.get(state.snapshot) : null;
   }
 
-  captureInventory(refresh = false) {
+  captureInventory(refresh = false): {
+    readonly incarnation: string | null;
+    readonly isCurrent: () => boolean;
+    readonly run: (signal?: AbortSignal) => Promise<readonly ProjectInfo[] | undefined>;
+  } {
     return this.captureOperation(state =>
       (refresh ? state.refreshSnapshot : state.readAdmittedSnapshot).pipe(Effect.catchIf(isProjectAccessDenied, () => Effect.succeed(undefined))),
     );
@@ -47,7 +52,7 @@ export class ProjectDirectoryBootstrap extends Bootstrap {
     this.update(state => state.recordEvent(projectId, kind, event));
   }
 
-  captureRemoval(projectId: string, holdDisplay: boolean, event?: object) {
+  captureRemoval(projectId: string, holdDisplay: boolean, event?: object): { readonly approve: () => boolean; readonly isCurrent: () => boolean } {
     const operation = this.captureOperation(state => state.readSnapshot);
     const token = this.update(state => state.recordRemoval(projectId, holdDisplay, event));
     const isCurrent = () => operation.isCurrent() && token !== undefined && this.update(state => state.isRemovalCurrent(token)) === true;
@@ -58,9 +63,9 @@ export class ProjectDirectoryBootstrap extends Bootstrap {
     };
   }
 
-  captureSelectionRemoval(projectIds: readonly string[]): () => boolean {
+  captureSelection(selected: readonly string[], removed: readonly string[]): () => boolean {
     const operation = this.captureOperation(state => state.readSnapshot);
-    const guard = this.update(state => state.captureSelectionRemoval(projectIds));
+    const guard = this.update(state => state.captureSelection(selected, removed));
 
     return () => operation.isCurrent() && guard !== undefined && this.update(() => guard) === true;
   }

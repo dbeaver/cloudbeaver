@@ -6,11 +6,11 @@
  * you may not use this file except in compliance with the License.
  */
 import { RenameDialog } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import { type CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import type { NotificationService } from '@cloudbeaver/core-events';
 import { DATA_CONTEXT_NAV_NODE, ENodeFeature, type NavNode } from '@cloudbeaver/core-navigation-tree';
-import { isResourceOfType, ProjectInfoResource, type ProjectInfoResourceType } from '@cloudbeaver/core-projects';
+import { isResourceOfType, type ProjectInfoResource, type ProjectInfoResourceType } from '@cloudbeaver/core-projects';
 import {
   getRmResourceKey,
   isRMProjectNode,
@@ -18,31 +18,21 @@ import {
   NAV_NODE_TYPE_RM_FOLDER,
   NAV_NODE_TYPE_RM_RESOURCE,
   resourceManagerNavigationUri,
-  ResourceManagerResource,
+  type ResourceManagerResource,
 } from '@cloudbeaver/core-resource-manager';
 import { createPath, getPathParent } from '@cloudbeaver/core-utils';
-import { ACTION_DELETE, ACTION_RENAME, ActionService } from '@cloudbeaver/core-view';
+import { ACTION_DELETE, ACTION_RENAME, type ActionService, type IActionHandlerOptions } from '@cloudbeaver/core-view';
 import {
   DATA_CONTEXT_NAV_NODE_ACTIONS,
+  type INodeDeletionSelectionActions,
   MENU_NAVIGATION_TREE_MANAGE,
   nodeDeletionPlanContext,
-  NodeDeletionService,
 } from '@cloudbeaver/plugin-navigation-tree';
-import { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
+import type { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
 
 import { getResourceKeyFromNodeId } from './NavNodes/getResourceKeyFromNodeId.js';
-import { NavResourceNodeService } from './NavResourceNodeService.js';
+import type { NavResourceNodeService } from './NavResourceNodeService.js';
 
-@injectable(() => [
-  ActionService,
-  ProjectInfoResource,
-  CommonDialogService,
-  NotificationService,
-  NavResourceNodeService,
-  NodeDeletionService,
-  ResourceManagerResource,
-  ResourceManagerService,
-])
 export class NavTreeRMContextMenuBootstrap extends Bootstrap {
   constructor(
     private readonly actionService: ActionService,
@@ -50,26 +40,26 @@ export class NavTreeRMContextMenuBootstrap extends Bootstrap {
     private readonly commonDialogService: CommonDialogService,
     private readonly notificationService: NotificationService,
     private readonly navResourceNodeService: NavResourceNodeService,
-    private readonly nodeDeletionService: NodeDeletionService,
+    private readonly deletion: INodeDeletionSelectionActions,
     private readonly resourceManagerResource: ResourceManagerResource,
     private readonly resourceManagerService: ResourceManagerService,
   ) {
     super();
   }
 
-  override register(): void {
-    this.actionService.addHandler({
+  override register(addAction: (handler: IActionHandlerOptions) => void = handler => this.actionService.addHandler(handler)): void {
+    addAction({
       id: 'resource-delete',
       menus: [MENU_NAVIGATION_TREE_MANAGE],
       actions: [ACTION_DELETE],
       contexts: [DATA_CONTEXT_NAV_NODE],
       isActionApplicable: context => this.isResource(context.get(DATA_CONTEXT_NAV_NODE)!),
       isHidden: context => !this.canDelete(context.get(DATA_CONTEXT_NAV_NODE)!),
-      isDisabled: context => this.nodeDeletionService.isDeleting || !this.canDelete(context.get(DATA_CONTEXT_NAV_NODE)!),
-      handler: context => this.nodeDeletionService.deleteSelection(context),
+      isDisabled: context => this.deletion.readIsDeleting() || !this.canDelete(context.get(DATA_CONTEXT_NAV_NODE)!),
+      handler: this.deletion.deleteSelection,
     });
 
-    this.nodeDeletionService.prepareDeletion.addHandler((nodes, contexts) => {
+    this.deletion.registerPreparation((nodes, contexts) => {
       const plan = contexts.getContext(nodeDeletionPlanContext);
 
       for (const node of nodes.filter(node => this.isResource(node))) {
@@ -98,7 +88,7 @@ export class NavTreeRMContextMenuBootstrap extends Bootstrap {
       }
     });
 
-    this.actionService.addHandler({
+    addAction({
       id: 'nav-node-rm-handler',
       contexts: [DATA_CONTEXT_NAV_NODE],
       isActionApplicable: (context, action): boolean => {

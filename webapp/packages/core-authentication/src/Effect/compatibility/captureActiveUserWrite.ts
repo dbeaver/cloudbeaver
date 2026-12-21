@@ -6,14 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
-import { GraphQLRequestAdmission, sessionGraphQLTransport } from '@cloudbeaver/core-sdk/effect';
-import { Effect, Layer } from 'effect';
+import { GraphQLRequestAdmission } from '@cloudbeaver/core-sdk/effect';
+import { Effect } from 'effect';
 
-import { AuthenticationApi } from '../api/AuthenticationApi.js';
-import { ActiveUser } from '../domain/ActiveUser.js';
-import { UserConfiguration } from '../domain/UserConfiguration.js';
-
-const userWrites = Layer.merge(ActiveUser.layer, UserConfiguration.layer).pipe(Layer.provide(AuthenticationApi.layer));
+import { sessionAuthentication } from '../composition/sessionAuthentication.js';
+import type { ActiveUser } from '../domain/ActiveUser.js';
+import type { UserConfiguration } from '../domain/UserConfiguration.js';
 
 interface IActiveUserWrite {
   readonly isCurrent: () => boolean;
@@ -21,30 +19,31 @@ interface IActiveUserWrite {
 }
 
 export function captureActiveUserWrite(session: EffectSession | undefined, ownerIsCurrent: () => boolean): IActiveUserWrite {
-  const transport = session?.active ? session.registry.get(sessionGraphQLTransport) : null;
+  const authentication = session?.active ? session.registry.get(sessionAuthentication) : null;
 
-  if (!session || !transport) {
+  if (!session || !authentication) {
     throw new Error('The active user session is unavailable');
   }
 
-  const isCurrent = () => session.active && session.registry.get(sessionGraphQLTransport) === transport && ownerIsCurrent();
+  const isCurrent = () => session.active && session.registry.get(sessionAuthentication) === authentication && ownerIsCurrent();
 
   return {
     isCurrent,
     run: (operation, onDispatch) =>
       Effect.runPromise(
-        operation.pipe(
-          Effect.provide(userWrites),
-          Effect.provide(transport.protocolLayer),
-          Effect.provideService(GraphQLRequestAdmission, {
-            enter: () => {
-              if (!isCurrent()) {
-                throw new Error('The active user write was superseded');
-              }
+        session.run(
+          operation.pipe(
+            Effect.provide(authentication),
+            Effect.provideService(GraphQLRequestAdmission, {
+              enter: () => {
+                if (!isCurrent()) {
+                  throw new Error('The active user write was superseded');
+                }
 
-              onDispatch?.();
-            },
-          }),
+                onDispatch?.();
+              },
+            }),
+          ),
         ),
       ),
   };

@@ -12,7 +12,7 @@ import type { TranslateFn } from '@cloudbeaver/core-localization';
 import { FormMode } from '@cloudbeaver/core-ui';
 import { ProjectSelect } from '@cloudbeaver/plugin-projects';
 
-import type { ConnectionSelectTranslationSource } from '../../PublicConnectionForm/DATA_CONTEXT_PUBLIC_CONNECTION_FORM_RENDER_BINDING.js';
+import type { ConnectionSelectTranslationSource } from '../Options/useDefaultOptionsSelectTranslation.js';
 import type { ConnectionFormService } from '../ConnectionFormService.js';
 import type { IConnectionFormProps } from '../IConnectionFormState.js';
 import { ConnectionSectionWrapper } from '../ConnectionSectionWrapper.js';

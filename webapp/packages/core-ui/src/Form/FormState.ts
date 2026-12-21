@@ -7,8 +7,7 @@
  */
 import { action, computed, makeObservable, observable } from 'mobx';
 
-import { DataContext, dataContextAddDIProvider, type DataContextGetter, type IDataContext } from '@cloudbeaver/core-data-context';
-import type { IServiceProvider } from '@cloudbeaver/core-di';
+import { DataContext, type DataContextGetter, type IDataContext } from '@cloudbeaver/core-data-context';
 import type { ENotificationType } from '@cloudbeaver/core-events';
 import { Executor, ExecutorInterrupter, type IExecutionContext, type IExecutionContextProvider, type IExecutor } from '@cloudbeaver/core-executor';
 import { isArraysEqual, MetadataMap, uuid } from '@cloudbeaver/core-utils';
@@ -32,6 +31,7 @@ export class FormState<TState> implements IFormState<TState> {
   isReadOnly: boolean;
 
   savingPromise: Promise<any> | null;
+  private disposal?: Promise<void>;
 
   get isDisabled(): boolean {
     return this.partsValues.some(part => part.isSaving || part?.isLoading?.());
@@ -53,7 +53,7 @@ export class FormState<TState> implements IFormState<TState> {
   readonly validationTask: IExecutor<IFormState<TState>>;
   readonly disposeTask: IExecutor<IFormState<TState>>;
 
-  constructor(serviceProvider: IServiceProvider, formBaseService: FormBaseService<TState, any>, state: TState) {
+  constructor(formBaseService: FormBaseService<TState, any>, state: TState) {
     this.id = uuid();
     this.service = formBaseService;
     this.dataContext = new DataContext();
@@ -89,7 +89,6 @@ export class FormState<TState> implements IFormState<TState> {
 
     this.dataContext.set(DATA_CONTEXT_LOADABLE_STATE, loadableStateContext(), this.id);
     this.dataContext.set(DATA_CONTEXT_FORM_STATE, this, this.id);
-    dataContextAddDIProvider(this.dataContext, serviceProvider, this.id);
 
     makeObservable<this, 'updateFormState'>(this, {
       mode: observable,
@@ -180,16 +179,20 @@ export class FormState<TState> implements IFormState<TState> {
   }
 
   async save(providedContext?: IExecutionContext<IFormState<TState>>): Promise<boolean> {
+    if (this.disposal || this.savingPromise) {
+      return false;
+    }
+
     try {
       this.savingPromise = this.submitTask.execute(this, providedContext);
       const context = await this.savingPromise;
 
-      if (ExecutorInterrupter.isInterrupted(context)) {
+      if (this.disposal || ExecutorInterrupter.isInterrupted(context)) {
         return false;
       }
 
       return true;
-    } catch (exception: any) {
+    } catch {
     } finally {
       this.savingPromise = null;
     }
@@ -209,15 +212,30 @@ export class FormState<TState> implements IFormState<TState> {
     this.isReadOnly = context.readonly;
   }
 
-  async dispose(): Promise<void> {
-    if (this.savingPromise) {
-      await this.savingPromise;
-    }
+  dispose(): Promise<void> {
+    return (this.disposal ??= Promise.resolve().then(() => this.releaseParts()));
+  }
+
+  private async releaseParts(): Promise<void> {
+    await this.savingPromise?.catch(() => undefined);
+    const errors: unknown[] = [];
 
     for (const part of this.parts.values()) {
-      await part.dispose();
+      try {
+        await part.dispose();
+      } catch (error) {
+        errors.push(error);
+      }
     }
 
-    await this.disposeTask.execute(this);
+    try {
+      await this.disposeTask.execute(this);
+    } catch (error) {
+      errors.push(error);
+    }
+
+    if (errors.length) {
+      throw errors.length === 1 ? errors[0] : new AggregateError(errors);
+    }
   }
 }

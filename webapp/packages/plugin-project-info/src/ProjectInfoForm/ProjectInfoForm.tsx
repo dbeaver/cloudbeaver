@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { observer } from 'mobx-react-lite';
+import { useSyncExternalStore } from 'react';
 
 import { ColoredContainer, Loader } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
@@ -14,12 +14,13 @@ import { useService } from '@cloudbeaver/core-di';
 import { ProjectInfoFormService } from './ProjectInfoFormService.js';
 import { ProjectInfoFormPanel } from './ProjectInfoFormPanel.js';
 
-export const ProjectInfoForm: React.FC = observer(function ProjectInfoForm() {
+export function ProjectInfoForm(): React.JSX.Element {
   const projectInfoFormService = useService(ProjectInfoFormService);
+  const formState = useSyncExternalStore(projectInfoFormService.subscribe, projectInfoFormService.getSnapshot);
 
   return (
     <ColoredContainer>
-      <Loader suspense>{projectInfoFormService.formState && <ProjectInfoFormPanel formState={projectInfoFormService.formState} />}</Loader>
+      <Loader suspense>{formState && <ProjectInfoFormPanel formState={formState} />}</Loader>
     </ColoredContainer>
   );
-});
+}

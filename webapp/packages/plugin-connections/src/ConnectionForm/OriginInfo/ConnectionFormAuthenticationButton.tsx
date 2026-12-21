@@ -9,8 +9,14 @@ import { observer } from 'mobx-react-lite';
 
 import { AUTH_PROVIDER_LOCAL_ID } from '@cloudbeaver/core-authentication';
 import { Button, type PlaceholderComponent, useTranslate, useAuthenticationAction } from '@cloudbeaver/core-blocks';
-import { ConnectionAuthProperties, useConnectionAuthProperties, useDatabaseAuthModel, useDriverCatalogEntry } from '@cloudbeaver/core-connections';
-import { useService } from '@cloudbeaver/core-di';
+import {
+  connectionAuthPropertiesQuery,
+  isConnectionInfoParamEqual,
+  useConnectionAuthProperties,
+  useDatabaseAuthModel,
+  useDriverCatalogEntry,
+} from '@cloudbeaver/core-connections';
+import { connectionDraft } from '../ConnectionFormState.js';
 
 import type { IConnectionFormProps } from '../IConnectionFormState.js';
 import { getConnectionFormOptionsPart } from '../Options/getConnectionFormOptionsPart.js';
@@ -21,7 +27,8 @@ export const ConnectionFormAuthenticationButton: PlaceholderComponent<IConnectio
   const translate = useTranslate();
   const optionsPart = getConnectionFormOptionsPart(formState);
   const { driver } = useDriverCatalogEntry(optionsPart.state.driverId);
-  const connectionAuthProperties = useService(ConnectionAuthProperties);
+  const draft = connectionDraft(formState);
+  const key = optionsPart.connectionKey;
 
   const info = useConnectionAuthProperties(optionsPart.connectionKey);
   const authModel = useDatabaseAuthModel(optionsPart.state.authModelId || info?.authModel || driver?.defaultAuthModel);
@@ -29,11 +36,11 @@ export const ConnectionFormAuthenticationButton: PlaceholderComponent<IConnectio
   const authentication = useAuthenticationAction({
     providerId: authModel?.requiredAuth ?? info?.requiredAuth ?? AUTH_PROVIDER_LOCAL_ID,
     onAuthenticate: () => {
-      if (!optionsPart.connectionKey) {
+      if (!draft.current || !key || !optionsPart.connectionKey || !isConnectionInfoParamEqual(key, optionsPart.connectionKey)) {
         return;
       }
 
-      connectionAuthProperties.invalidate(optionsPart.connectionKey);
+      connectionAuthPropertiesQuery.entry(draft.access.session, key).invalidate();
     },
   });
 

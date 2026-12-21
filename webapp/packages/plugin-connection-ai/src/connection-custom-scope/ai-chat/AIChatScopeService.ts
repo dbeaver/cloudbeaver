@@ -8,7 +8,6 @@
 
 import { injectable } from '@cloudbeaver/core-di';
 import { ConnectionInfoResource } from '@cloudbeaver/core-connections';
-import { getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
 import { AIChatConversationsService, EAIConversationPromptGeneratorId } from '@cloudbeaver/plugin-ai-chat';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 
@@ -29,7 +28,7 @@ export class AIChatScopeService {
         conversation.promptGeneratorId === EAIConversationPromptGeneratorId.OBJECT_DESCRIBE ||
         !conversation.dataSourceId ||
         !this.connectionInfoResource.get(conversation.dataSourceId)?.connected,
-      ({ conversation }) => [getCachedMapResourceLoaderState(this.connectionInfoResource, () => conversation.dataSourceId ?? null)],
+      ({ conversation }) => [this.connectionInfoResource.connectionLoader(() => conversation.dataSourceId ?? null)],
     );
   }
 }

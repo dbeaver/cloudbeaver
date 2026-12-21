@@ -7,7 +7,7 @@
  */
 import { useSessionPermission } from '@cloudbeaver/core-root';
 
-export { useSessionPermissionPreload, useSessionPermissionPreloadWith } from './useSessionPermissionPreload.js';
+export { useSessionPermissionPreload } from './useSessionPermissionPreload.js';
 
 export function usePermission(key: string): boolean {
   return useSessionPermission(key);

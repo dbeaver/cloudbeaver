@@ -7,12 +7,12 @@
  */
 import { useCallback } from 'react';
 
-import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
 import { copyToClipboard } from '@cloudbeaver/core-utils';
 
-export function useClipboard() {
-  const notificationService = useService(NotificationService);
+import { useSessionNotifications } from './Feedback/SessionFeedback.js';
+
+export function useClipboard(): (value: string, notify?: boolean) => void {
+  const notificationService = useSessionNotifications();
 
   const copy = useCallback(
     (value: string, notify = false) => {

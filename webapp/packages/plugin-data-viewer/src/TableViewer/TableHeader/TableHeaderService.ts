@@ -7,7 +7,8 @@
  */
 
 import { importLazyComponent, type PlaceholderComponent, PlaceholderContainer } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable, type IServiceProvider } from '@cloudbeaver/core-di';
+import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import type { ProductSession } from '@cloudbeaver/core-root/module';
 import {
   ActionService,
   DATA_CONTEXT_MENU,
@@ -17,6 +18,7 @@ import {
   ACTION_REDO,
   KEY_BINDING_REDO,
   KEY_BINDING_UNDO,
+  type IKeyBindingHandlerOptions,
 } from '@cloudbeaver/core-view';
 
 import { DATA_VIEWER_CONSTRAINTS_DELETE_ACTION } from '../../DatabaseDataModel/Actions/ResultSet/Actions/DATA_VIEWER_CONSTRAINTS_DELETE_ACTION.js';
@@ -59,13 +61,16 @@ export class TableHeaderService extends Bootstrap {
     this.registerWithMenu(TableHeaderMenu);
   }
 
-  registerWithProvider(provider: IServiceProvider): void {
-    const ScopedTableHeaderMenu = importLazyComponent(() => import('./bindTableHeaderMenu.js').then(m => m.bindTableHeaderMenu(provider)));
+  registerWithApplication(application: ProductSession['Service']['application'], addBinding?: (binding: IKeyBindingHandlerOptions) => void): void {
+    const ScopedTableHeaderMenu = importLazyComponent(() => import('./bindTableHeaderMenu.js').then(m => m.bindTableHeaderMenu(application)));
 
-    this.registerWithMenu(ScopedTableHeaderMenu);
+    this.registerWithMenu(ScopedTableHeaderMenu, addBinding);
   }
 
-  private registerWithMenu(Menu: PlaceholderComponent<ITableHeaderPlaceholderProps>): void {
+  private registerWithMenu(
+    Menu: PlaceholderComponent<ITableHeaderPlaceholderProps>,
+    addBinding: (binding: IKeyBindingHandlerOptions) => void = binding => this.keyBindingService.addKeyBindingHandler(binding),
+  ): void {
     this.tableHeaderPlaceholder.add(
       TableWhereFilter,
       1,
@@ -181,7 +186,7 @@ export class TableHeaderService extends Bootstrap {
       },
     });
 
-    this.keyBindingService.addKeyBindingHandler({
+    addBinding({
       id: 'table-header-undo',
       binding: KEY_BINDING_UNDO,
       contexts: [DATA_CONTEXT_DV_DDM, DATA_CONTEXT_DV_DDM_RESULT_INDEX],
@@ -201,7 +206,7 @@ export class TableHeaderService extends Bootstrap {
       },
     });
 
-    this.keyBindingService.addKeyBindingHandler({
+    addBinding({
       id: 'table-header-redo',
       binding: KEY_BINDING_REDO,
       contexts: [DATA_CONTEXT_DV_DDM, DATA_CONTEXT_DV_DDM_RESULT_INDEX],

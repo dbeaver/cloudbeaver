@@ -9,40 +9,20 @@ import { injectable } from '@cloudbeaver/core-di';
 import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import { type ILoadableState, LoadingError } from '@cloudbeaver/core-utils';
-import { Cause } from 'effect';
+import { Cause, Effect } from 'effect';
 import { createAtom } from 'mobx';
 
 import type { IConnectionInfoParams } from '../../CONNECTION_INFO_PARAM_SCHEMA.js';
-import { ConnectionInfoResource } from '../../ConnectionInfoResource.js';
 import { type ConnectionInfoAuthProperties, connectionAuthPropertiesQuery } from '../state/connectionAuthPropertiesQuery.js';
 import type { IConnectionMetadataEntry } from '../state/makeConnectionMetadataQuery.js';
 
 type Entry = IConnectionMetadataEntry<ConnectionInfoAuthProperties | undefined>;
 
-@injectable(() => [EffectCompatibilityBootstrap, ConnectionInfoResource])
+@injectable(() => [EffectCompatibilityBootstrap])
 export class ConnectionAuthProperties {
   private readonly observers = new WeakMap<Entry, ReturnType<typeof createAtom>>();
 
-  constructor(
-    private readonly effects: EffectCompatibilityBootstrap,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-  ) {}
-
-  async load(key: IConnectionInfoParams): Promise<ConnectionInfoAuthProperties> {
-    const session = this.effects.applicationIfInitialized?.current;
-
-    if (!session?.active) {
-      throw new Error('The connection authentication session is no longer active');
-    }
-
-    const properties = await connectionAuthPropertiesQuery.read(session, this.connectionInfoResource, key);
-
-    if (!properties) {
-      throw new Error(`Connection is not found (${key.connectionId})`);
-    }
-
-    return properties;
-  }
+  constructor(private readonly effects: EffectCompatibilityBootstrap) {}
 
   get(key: IConnectionInfoParams): ConnectionInfoAuthProperties | undefined {
     const result = this.capture(key)?.read();
@@ -50,26 +30,12 @@ export class ConnectionAuthProperties {
     return result?._tag === 'Success' ? result.value : undefined;
   }
 
-  isOutdated(key: IConnectionInfoParams): boolean {
-    return this.capture(key)?.read()?._tag === 'Initial';
-  }
-
-  isLoaded(key: IConnectionInfoParams): boolean {
-    const result = this.capture(key)?.read();
-
-    return result?._tag === 'Success' && !!result.value;
-  }
-
-  invalidate(key: IConnectionInfoParams): void {
-    this.capture(key)?.entry.invalidate();
-  }
-
   loader(key: IConnectionInfoParams): ILoadableState {
     const captured = this.capture(key);
     const read = () => captured?.read();
     const load = async (refresh: boolean) => {
       if (captured?.session.active) {
-        await captured.entry.load(refresh);
+        await Effect.runPromise(captured.entry.read(refresh));
       }
     };
 
@@ -79,7 +45,9 @@ export class ConnectionAuthProperties {
         const state = read();
 
         return state?._tag === 'Failure'
-          ? new LoadingError(() => void load(true).catch(() => {}), undefined, { cause: Cause.squash(state.cause) })
+          ? new LoadingError(() => captured && void Effect.runPromiseExit(captured.entry.retry(state)), undefined, {
+              cause: Cause.squash(state.cause),
+            })
           : null;
       },
       isLoaded: () => read()?._tag === 'Success',
@@ -97,7 +65,7 @@ export class ConnectionAuthProperties {
       return undefined;
     }
 
-    const entry = connectionAuthPropertiesQuery.entry(session, this.connectionInfoResource, key);
+    const entry = connectionAuthPropertiesQuery.entry(session, key);
     const observation = this.observe(session, entry);
 
     return {

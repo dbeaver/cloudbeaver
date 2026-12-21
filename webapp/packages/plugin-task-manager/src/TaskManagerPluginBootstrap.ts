@@ -21,8 +21,14 @@ export class TaskManagerPluginBootstrap extends Bootstrap {
     this.notification = null;
   }
 
+  private readonly listener = this.updateNotification.bind(this);
+  protected override dispose(): void {
+    this.taskManagerService.onDataUpdate.removeHandler(this.listener);
+    this.notification?.notification.close();
+    this.notification = null;
+  }
   override register(): void {
-    this.taskManagerService.onDataUpdate.addHandler(this.updateNotification.bind(this));
+    this.taskManagerService.onDataUpdate.addHandler(this.listener);
   }
 
   private updateNotification(): void {

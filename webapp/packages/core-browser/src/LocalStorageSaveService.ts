@@ -98,6 +98,26 @@ export class LocalStorageSaveService {
     // }));
   }
 
+  async close(): Promise<void> {
+    const bindings = [...this.storages.values()];
+    this.storages.clear();
+    this.broadcastChannel.close();
+
+    try {
+      const results = await Promise.allSettled(bindings.map(binding => binding.retire()));
+      const failures = results.filter(result => result.status === 'rejected');
+
+      if (failures.length) {
+        throw new AggregateError(
+          failures.map(result => result.reason),
+          'Failed to close local storage',
+        );
+      }
+    } finally {
+      this.indexedDBStore.close();
+    }
+  }
+
   withAutoSave<T extends Record<any, any> | Map<any, any>>(
     storeId: string,
     store: T,

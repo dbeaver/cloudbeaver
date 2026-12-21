@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { observer } from 'mobx-react-lite';
+import { useSyncExternalStore } from 'react';
 
 import { ColoredContainer, Container, s, SContext, useS } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
@@ -15,15 +15,16 @@ import { TabList, TabPanelList, TabsState, VerticalTabsStyleRegistry } from '@cl
 import style from './UserProfileOptionsPanel.module.css';
 import { UserProfileTabsService } from './UserProfileTabsService.js';
 
-export const UserProfileOptionsPanel = observer(function UserProfileOptionsPanel() {
+export const UserProfileOptionsPanel: React.FC = function UserProfileOptionsPanel() {
   const styles = useS(style);
   const userProfileTabsService = useService(UserProfileTabsService);
+  const selectedTabId = useSyncExternalStore(userProfileTabsService.subscribe, userProfileTabsService.getSnapshot);
 
   return (
     <ColoredContainer className={s(styles, { userProfileOptionsPanel: true })} noWrap maximum>
       <TabsState
         container={userProfileTabsService.tabContainer}
-        currentTabId={userProfileTabsService.selectedTabId}
+        currentTabId={selectedTabId}
         orientation="vertical"
         autoSelect={false}
         lazy
@@ -38,4 +39,4 @@ export const UserProfileOptionsPanel = observer(function UserProfileOptionsPanel
       </TabsState>
     </ColoredContainer>
   );
-});
+};

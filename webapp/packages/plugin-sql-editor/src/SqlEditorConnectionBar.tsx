@@ -6,11 +6,10 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { useEffect } from 'react';
+import { useEffect, useCallback } from 'react';
 import { observer } from 'mobx-react-lite';
-import { Button, getComputed, useAutoLoad, IconOrImage, useTranslate } from '@cloudbeaver/core-blocks';
+import { useSessionNotifications, Button, getComputed, useAutoLoad, IconOrImage, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
 import {
   ConnectionExecutionContexts,
   createConnectionParam,
@@ -36,7 +35,7 @@ export const SqlEditorConnectionBar = observer<Props>(function SqlEditorConnecti
   const bound = useScopedSqlExecutionContext(dataSource)?.handle;
 
   const sqlEditorService = useScopedSqlEditorService();
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
   const executionContext = dataSource?.executionContext;
 
   const { connection: row, loading } = useSuspenseConnectionExactRead(
@@ -62,19 +61,19 @@ export const SqlEditorConnectionBar = observer<Props>(function SqlEditorConnecti
       !!executionContext && !bound?.context && context.isLoaded() && row !== undefined && dataSource?.isLoading() === false && !initializingContext,
   );
 
-  async function init() {
+  const init = useCallback(async () => {
     try {
       await sqlEditorService.initEditorConnection(state);
     } catch (exception: any) {
       notificationService.logException(exception);
     }
-  }
+  }, [notificationService, sqlEditorService, state]);
 
   useEffect(() => {
     if (initExecutionContext && connected) {
       init();
     }
-  }, [connected, initExecutionContext]);
+  }, [connected, initExecutionContext, init]);
 
   const { driver } = useDriverCatalogEntry(row?.connected ? null : row?.driverId);
 

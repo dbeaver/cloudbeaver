@@ -5,7 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { useService } from '@cloudbeaver/core-di';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import { LoadingError } from '@cloudbeaver/core-utils';
@@ -14,7 +13,7 @@ import { Cause, Effect } from 'effect';
 import { AsyncResult, Atom } from 'effect/reactivity';
 
 import type { IConnectionInfoParams } from '../../CONNECTION_INFO_PARAM_SCHEMA.js';
-import { ConnectionInfoResource } from '../../ConnectionInfoResource.js';
+import { readConnectionInventory } from '../state/connectionInventory.js';
 import type { DatabaseConnection } from '../../DatabaseConnection.js';
 import { connectionReadContinuity, isConnectionReadBlocked } from '../state/ConnectionReadContinuity.js';
 import { connectionReadEpoch, connectionReadStatusSnapshot } from '../state/ConnectionReadStatuses.js';
@@ -33,11 +32,10 @@ export function useSuspenseConnectionExactRead(key: IConnectionInfoParams | null
   readonly loading: boolean;
 } {
   const session = useEffectSession();
-  const connectionInfoResource = useService(ConnectionInfoResource);
   const connection = useConnectionSnapshot(key);
   const status = useConnectionReadStatus(key);
   const { interrupted } = useAtomValue(connectionReadContinuity);
-  const query = session?.active && key ? readGate(session, connectionInfoResource, key) : settled;
+  const query = session?.active && key ? readGate(session, key) : settled;
   const active = status?.exception && !status.awaitingConsent ? settled : query;
 
   useConnectionReadDemand(session?.active === true && key !== null);
@@ -63,7 +61,7 @@ export function useSuspenseConnectionExactRead(key: IConnectionInfoParams | null
   return { connection, loading: !!status?.loading || (!!key && interrupted) || (!!status?.outdated && result.waiting) };
 }
 
-function readGate(session: EffectSession, connections: ConnectionInfoResource, key: IConnectionInfoParams): ReadGate {
+function readGate(session: EffectSession, key: IConnectionInfoParams): ReadGate {
   let family = families.get(session);
 
   if (!family) {
@@ -98,9 +96,7 @@ function readGate(session: EffectSession, connections: ConnectionInfoResource, k
               return yield* Effect.never;
             }
 
-            yield* Effect.tryPromise({ try: () => connections.load(key), catch: cause => cause }).pipe(
-              Effect.catchIf(isConnectionReadBlocked, () => Effect.never),
-            );
+            yield* readConnectionInventory(session, { kind: 'exact', keys: [key] }).pipe(Effect.catchIf(isConnectionReadBlocked, () => Effect.never));
           }),
         );
       });

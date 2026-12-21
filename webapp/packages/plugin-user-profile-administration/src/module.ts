@@ -6,16 +6,32 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import {
+  Bootstrap,
+  ModuleRegistry,
+  value,
+  type ApplicationServices,
+  type RegisterAfterBootstrap,
+  type RegisterBootstrapSlot,
+} from '@cloudbeaver/core-di';
+import { acquireAdministrationConfiguration } from '@cloudbeaver/plugin-administration/module';
 import { PluginBootstrap } from './PluginBootstrap.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-user-profile-administration',
 
-  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
-    if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(PluginBootstrap);
-      registerBootstrapSlot(provider => provider.getService(PluginBootstrap));
+  configure: (
+    serviceCollection,
+    _registerAfterBootstrap?: RegisterAfterBootstrap,
+    registerBootstrapSlot?: RegisterBootstrapSlot,
+    services?: ApplicationServices,
+  ) => {
+    const configuration = acquireAdministrationConfiguration(services);
+
+    if (registerBootstrapSlot && configuration) {
+      const bootstrap = new PluginBootstrap(configuration.header);
+      serviceCollection.addTransient(PluginBootstrap, value(bootstrap));
+      registerBootstrapSlot(() => bootstrap);
     } else {
       serviceCollection.addSingleton(Bootstrap, PluginBootstrap);
     }

@@ -9,7 +9,15 @@ import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { MENU_TAB } from '@cloudbeaver/core-ui';
-import { ACTION_OPEN_IN_TAB, ActionService, type IAction, KEY_BINDING_OPEN_IN_TAB, KeyBindingService, MenuService } from '@cloudbeaver/core-view';
+import {
+  ACTION_OPEN_IN_TAB,
+  ActionService,
+  type IAction,
+  type IKeyBindingHandlerOptions,
+  KEY_BINDING_OPEN_IN_TAB,
+  KeyBindingService,
+  MenuService,
+} from '@cloudbeaver/core-view';
 import { DATA_CONTEXT_SQL_EDITOR_STATE, ESqlDataSourceFeatures, SqlDataSourceService } from '@cloudbeaver/plugin-sql-editor';
 import { DATA_CONTEXT_SQL_EDITOR_TAB, DATA_CONTEXT_SQL_EDITOR_TAB_DATASOURCE } from '@cloudbeaver/plugin-sql-editor-navigation-tab';
 
@@ -38,7 +46,9 @@ export class PluginBootstrap extends Bootstrap {
     super();
   }
 
-  override register(): void {
+  override register(
+    addBinding: (binding: IKeyBindingHandlerOptions) => void = binding => this.keyBindingService.addKeyBindingHandler(binding),
+  ): void {
     this.actionService.addHandler({
       id: 'sql-editor-screen',
       actions: [ACTION_OPEN_IN_TAB],
@@ -66,7 +76,7 @@ export class PluginBootstrap extends Bootstrap {
       handler: this.openTab.bind(this),
     });
 
-    this.keyBindingService.addKeyBindingHandler({
+    addBinding({
       id: 'sql-editor',
       binding: KEY_BINDING_OPEN_IN_TAB,
       actions: [ACTION_OPEN_IN_TAB],

@@ -9,6 +9,7 @@ import { AppAuthService } from '@cloudbeaver/core-authentication';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import {
   compareConnectionsInfo,
+  type Connection,
   ConnectionInfoActiveProjectKey,
   ConnectionInfoResource,
   ConnectionsManagerService,
@@ -21,7 +22,6 @@ import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { EObjectFeature, NodeManagerUtils } from '@cloudbeaver/core-navigation-tree';
 import { ProjectsService } from '@cloudbeaver/core-projects';
-import { getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
 import { ContextMenuSearchItem, DATA_CONTEXT_MENU_SEARCH, OptionsPanelService } from '@cloudbeaver/core-ui';
 import { getMenuLabelClipped, MenuBaseItem, menuExtractItems, MenuSeparatorItem, MenuService } from '@cloudbeaver/core-view';
 import { MENU_APP_ACTIONS } from '@cloudbeaver/plugin-top-app-bar';
@@ -73,12 +73,23 @@ export class ConnectionSchemaManagerBootstrap extends Bootstrap {
     super();
   }
 
+  private readonly onConnectionUpdate = () => this.connectionSchemaManagerService.onConnectionUpdate();
+
+  protected override dispose(): void {
+    this.connectionInfoResource.onDataUpdate.removeHandler(this.onConnectionUpdate);
+  }
+
   override register(): void {
+    this.registerWithProjectInventory(
+      () => this.connectionsManagerService.projectConnections,
+      () => this.connectionsManagerService.hasAnyConnection(),
+    );
+  }
+
+  registerWithProjectInventory(readProjectConnections: () => readonly Connection[], hasAnyConnection: () => boolean): void {
     this.addTopAppMenuItems();
 
-    this.connectionInfoResource.onDataUpdate.addHandler(
-      this.connectionSchemaManagerService.onConnectionUpdate.bind(this.connectionSchemaManagerService),
-    );
+    this.connectionInfoResource.onDataUpdate.addHandler(this.onConnectionUpdate);
 
     this.menuService.setHandler<IConnectionSelectorExtraProps>({
       id: 'connection-selector-base',
@@ -89,7 +100,7 @@ export class ConnectionSchemaManagerBootstrap extends Bootstrap {
       isDisabled: () =>
         !this.connectionSchemaManagerService.isConnectionChangeable ||
         this.connectionSelectorLoading ||
-        !this.connectionsManagerService.hasAnyConnection() ||
+        !hasAnyConnection() ||
         this.connectionSchemaManagerService.isChangingConnectionContainer,
       getInfo: (context, menu) => {
         const connection = this.connectionSchemaManagerService.currentConnection;
@@ -112,13 +123,13 @@ export class ConnectionSchemaManagerBootstrap extends Bootstrap {
         const activeConnectionKey = this.connectionSchemaManagerService.activeConnectionKey;
 
         if (!activeConnectionKey) {
-          return [...this.appAuthService.loaders, getCachedMapResourceLoaderState(this.connectionInfoResource, () => ConnectionInfoActiveProjectKey)];
+          return [...this.appAuthService.loaders, this.connectionInfoResource.connectionLoader(() => ConnectionInfoActiveProjectKey)];
         }
 
         return [
           ...this.appAuthService.loaders,
           ...this.connectionSchemaManagerService.currentObjectLoaders,
-          getCachedMapResourceLoaderState(this.connectionInfoResource, () => ConnectionInfoActiveProjectKey),
+          this.connectionInfoResource.connectionLoader(() => ConnectionInfoActiveProjectKey),
           this.connectionContainers.loader(() => ({
             ...activeConnectionKey,
             catalogId: this.connectionSchemaManagerService.activeObjectCatalogId,
@@ -154,7 +165,7 @@ export class ConnectionSchemaManagerBootstrap extends Bootstrap {
         const userProjectId = this.projectsService.userProject?.id;
         const activeProjectId = this.connectionSchemaManagerService.activeProjectId;
 
-        const connections = this.connectionsManagerService.projectConnections
+        const connections = readProjectConnections()
           .filter(connection => {
             // we want to show connections from active project and user project
             if (

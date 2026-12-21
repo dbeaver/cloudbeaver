@@ -5,10 +5,12 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
+import { useSyncExternalStore } from 'react';
 
-import { UserInfoResource } from '@cloudbeaver/core-authentication';
+import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import {
+  useActiveUser,
+  useSessionNotifications,
   ColoredContainer,
   Container,
   Form,
@@ -22,25 +24,26 @@ import {
   usePasswordValidation,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
 import { isValuesEqual } from '@cloudbeaver/core-utils';
 
-import { UserProfileFormAuthenticationService } from './UserProfileFormAuthenticationService.js';
+import type { UserProfileFormAuthenticationService } from './UserProfileFormAuthenticationService.js';
 
-export const ChangePassword = observer(function ChangePassword() {
+export function ChangePassword({ draft }: { draft: UserProfileFormAuthenticationService }): React.JSX.Element {
   const translate = useTranslate();
-  const notificationService = useService(NotificationService);
-  const userProfileFormAuthenticationService = useService(UserProfileFormAuthenticationService);
-  const userInfoResource = useService(UserInfoResource);
-  const state = userProfileFormAuthenticationService.state;
-  const disabled = userInfoResource.isLoading();
+  const notificationService = useSessionNotifications();
+  const session = useEffectSession();
+  const { user, loading } = useActiveUser(false);
+  const state = useSyncExternalStore(draft.subscribe, draft.getSnapshot);
+  const disabled = loading || !user || user.isAnonymous;
 
   const form = useForm({
     async onSubmit() {
       try {
-        await userInfoResource.updateLocalPassword(state.oldPassword, state.password);
-        resetForm();
+        if (disabled || !session?.active || !(await draft.submit(session)) || !session.active) {
+          return;
+        }
+
+        form.ref?.reset();
         notificationService.logSuccess({ title: 'plugin_user_profile_authentication_change_password_success' });
       } catch (exception) {
         if (exception instanceof Error) {
@@ -51,8 +54,8 @@ export const ChangePassword = observer(function ChangePassword() {
   });
 
   const passwordValidationRef = usePasswordValidation(form);
-  const passwordRepeatValidation = useFormCustomInputValidation<string>(value => {
-    if (!isValuesEqual(value, state.password, null)) {
+  const { ref: repeatRef, revalidate } = useFormCustomInputValidation<string>(value => {
+    if (!isValuesEqual(value, draft.getSnapshot().password, null)) {
       return translate('authentication_user_passwords_not_match');
     }
 
@@ -60,7 +63,7 @@ export const ChangePassword = observer(function ChangePassword() {
   }, form);
 
   function resetForm() {
-    userProfileFormAuthenticationService.reset();
+    draft.reset();
     form.ref?.reset();
   }
 
@@ -85,11 +88,11 @@ export const ChangePassword = observer(function ChangePassword() {
               <InputField
                 type="password"
                 name="oldPassword"
-                state={state}
+                value={state.oldPassword}
                 readOnly={disabled}
-                mapValue={(value?: string) => value?.trim() ?? ''}
                 small
                 required
+                onChange={value => draft.edit('oldPassword', value)}
               >
                 {translate('plugin_user_profile_authentication_change_password_current_password')}
               </InputField>
@@ -98,24 +101,26 @@ export const ChangePassword = observer(function ChangePassword() {
                 type="password"
                 name="password"
                 autoComplete="new-password"
-                state={state}
+                value={state.password}
                 readOnly={disabled}
-                mapValue={(value?: string) => value?.trim() ?? ''}
                 small
                 required
-                onChange={passwordRepeatValidation.revalidate}
+                onChange={value => {
+                  draft.edit('password', value);
+                  revalidate();
+                }}
               >
                 {translate('plugin_user_profile_authentication_change_password_new_password')}
               </InputField>
               <InputField
-                ref={passwordRepeatValidation.ref}
+                ref={repeatRef}
                 type="password"
                 name="repeatedPassword"
-                state={state}
+                value={state.repeatedPassword}
                 readOnly={disabled}
-                mapValue={(value?: string) => value?.trim() ?? ''}
                 small
                 required
+                onChange={value => draft.edit('repeatedPassword', value)}
               >
                 {translate('plugin_user_profile_authentication_change_password_repeat_password')}
               </InputField>
@@ -125,4 +130,4 @@ export const ChangePassword = observer(function ChangePassword() {
       </Container>
     </ColoredContainer>
   );
-});
+}

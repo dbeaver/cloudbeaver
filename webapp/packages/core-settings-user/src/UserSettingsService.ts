@@ -18,6 +18,8 @@ export class UserSettingsService extends EditableSettingsSource {
   private readonly settings: Map<string, any>;
   private lastConfigurationReceipt: object | null = null;
   private localSettings: Map<string, any>;
+  private readonly refresh = () => this.refreshConfig();
+  private readonly releaseStorage: () => Promise<void>;
 
   constructor(
     private readonly userInfoResource: UserInfoResource,
@@ -27,24 +29,30 @@ export class UserSettingsService extends EditableSettingsSource {
     this.settings = new Map();
     this.localSettings = new Map();
 
-    this.userInfoResource.onDataUpdate.addHandler(this.refreshConfig.bind(this));
-    this.userInfoResource.onUserChange.addHandler(this.refreshConfig.bind(this));
-
     makeObservable<this, 'settings' | 'localSettings'>(this, {
       settings: observable.shallow,
       localSettings: observable,
     });
 
-    this.storageService.registerSettings(
+    this.releaseStorage = this.storageService.retainSettings(
       'user_settings',
       this.localSettings,
       () => new Map(),
       undefined,
       () => this.refreshConfig(),
     );
+
+    this.userInfoResource.onDataUpdate.addHandler(this.refresh);
+    this.userInfoResource.onUserChange.addHandler(this.refresh);
   }
 
-  override has(key: any): boolean {
+  async dispose(): Promise<void> {
+    this.userInfoResource.onDataUpdate.removeHandler(this.refresh);
+    this.userInfoResource.onUserChange.removeHandler(this.refresh);
+    await this.releaseStorage();
+  }
+
+  override has(key: string): boolean {
     return this.getSource().has(key) || super.has(key);
   }
 
@@ -52,11 +60,11 @@ export class UserSettingsService extends EditableSettingsSource {
     return this.getSource().size > 0;
   }
 
-  isReadOnly(key: any): boolean {
+  isReadOnly(): boolean {
     return false;
   }
 
-  getValue(key: any): any {
+  getValue(key: string): any {
     return this.getSource().get(key);
   }
 
@@ -67,7 +75,7 @@ export class UserSettingsService extends EditableSettingsSource {
     });
   }
 
-  async save() {
+  async save(): Promise<void> {
     if (this.userInfoResource.hasAccess()) {
       await this.userInfoResource.updatePreferences(Object.fromEntries(this.changes));
     } else {
@@ -81,11 +89,11 @@ export class UserSettingsService extends EditableSettingsSource {
     }
   }
 
-  resetChanges() {
+  resetChanges(): void {
     super.clear();
   }
 
-  restoreDefaults() {
+  restoreDefaults(): void {
     this.resetChanges();
 
     for (const key of this.getSource().keys()) {
@@ -93,7 +101,7 @@ export class UserSettingsService extends EditableSettingsSource {
     }
   }
 
-  protected getSnapshot() {
+  protected getSnapshot(): Record<string, any> {
     return Object.fromEntries(this.getSource());
   }
 

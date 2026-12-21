@@ -8,30 +8,22 @@
 import { observer } from 'mobx-react-lite';
 
 import { useTranslate } from '@cloudbeaver/core-blocks';
-import { useCurrentServiceProvider } from '@cloudbeaver/core-di';
 import type { TabContainerPanelComponent } from '@cloudbeaver/core-ui';
 
-import { DATA_CONTEXT_PUBLIC_CONNECTION_FORM_RENDER_BINDING } from '../../PublicConnectionForm/DATA_CONTEXT_PUBLIC_CONNECTION_FORM_RENDER_BINDING.js';
+import { connectionDraft } from '../ConnectionFormState.js';
 import type { IConnectionFormProps } from '../IConnectionFormState.js';
 import { BoundConnectionDetails } from './BoundConnectionDetails.js';
-import { ConnectionDetailsCompatibility } from './ConnectionDetailsCompatibility.js';
 
 export const ConnectionDetails: TabContainerPanelComponent<IConnectionFormProps> = observer(function ConnectionDetails({ formState }) {
   const translate = useTranslate();
-  const provider = useCurrentServiceProvider();
-  const binding = formState.dataContext.get(DATA_CONTEXT_PUBLIC_CONNECTION_FORM_RENDER_BINDING);
+  const { service } = connectionDraft(formState);
 
-  if (binding && binding.provider === provider) {
-    return (
-      <BoundConnectionDetails
-        formState={formState}
-        translate={translate}
-        connectionContainer={binding.connectionContainer}
-        connectionTypeTranslation={binding.selectLabelTranslation}
-        connectionMetadataReader={binding.connectionMetadataReader}
-      />
-    );
-  }
-
-  return <ConnectionDetailsCompatibility formState={formState} translate={translate} />;
+  return (
+    <BoundConnectionDetails
+      formState={formState}
+      translate={translate}
+      connectionContainer={service.connectionContainer}
+      connectionTypeTranslation={service.inputs.localizationService}
+    />
+  );
 });

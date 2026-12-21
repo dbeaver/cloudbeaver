@@ -6,20 +6,29 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import { connectionPresentation } from '@cloudbeaver/plugin-connections/module';
+
+import { Bootstrap, ModuleRegistry, type ApplicationServices, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
 import { ConnectionFormAccessTabBootstrap } from './ConnectionFormAccess/ConnectionFormAccessTabBootstrap.js';
-import { LocaleService } from './LocaleService.js';
+import { registerLocale } from './LocaleService.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-connections-administration',
 
-  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
-    if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(LocaleService).addSingleton(ConnectionFormAccessTabBootstrap);
-      registerBootstrapSlot(provider => provider.getService(LocaleService));
-      registerBootstrapSlot(provider => provider.getService(ConnectionFormAccessTabBootstrap));
+  configure: (
+    serviceCollection,
+    _registerAfterBootstrap?: RegisterAfterBootstrap,
+    registerBootstrapSlot?: RegisterBootstrapSlot,
+    services?: ApplicationServices,
+  ) => {
+    const source = connectionPresentation(services);
+
+    if (registerBootstrapSlot && source) {
+      const { forms, admin, server, projects } = source;
+      registerBootstrapSlot(registerLocale);
+      registerBootstrapSlot(() => new ConnectionFormAccessTabBootstrap(forms.form, admin.screen, server.access, server.permissions, projects.info));
     } else {
-      serviceCollection.addSingleton(Bootstrap, LocaleService);
+      serviceCollection.addSingleton(Bootstrap, registerLocale);
       serviceCollection.addSingleton(Bootstrap, ConnectionFormAccessTabBootstrap);
     }
   },

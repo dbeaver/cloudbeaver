@@ -23,8 +23,10 @@
   "dependencies": {
     "@cloudbeaver/core-blocks": "workspace:*",
     "@cloudbeaver/core-di": "workspace:*",
+    "@cloudbeaver/core-root": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
     "@cloudbeaver/plugin-top-app-bar": "workspace:*",
+    "effect": "4.1.4",
     "mobx": "^6",
     "mobx-react-lite": "^4",
     "react": "^19",

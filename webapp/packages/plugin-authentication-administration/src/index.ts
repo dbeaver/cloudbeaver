@@ -10,6 +10,7 @@ import './module.js';
 
 export * from './Administration/Users/UsersAdministrationNavigationService.js';
 export * from './Administration/Users/UsersTable/CreateUserService.js';
+export * from './Administration/Users/SubjectCreationPanel.js';
 export * from './Administration/Users/UsersAdministrationService.js';
 export * from './Administration/Users/UserForm/AdministrationUserFormService.js';
 export * from './Administration/Users/UserForm/AdministrationUserFormState.js';

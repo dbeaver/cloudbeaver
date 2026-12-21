@@ -8,13 +8,14 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
 import { useService } from '@cloudbeaver/core-di';
-import { SessionExpireService } from '@cloudbeaver/core-root';
+import { type SessionExpireService, useSessionExpiry } from '@cloudbeaver/core-root';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import {
   DDL_GENERATOR_ID,
   getDefaultQueryGeneratorOptions,
   SqlGenerationRequests,
+  type SqlGeneratorCatalog,
   useSqlGeneratorCatalog,
   useSqlGeneratorCatalogWithExpiry,
 } from '@cloudbeaver/plugin-sql-generator';
@@ -35,18 +36,23 @@ interface QueryKey {
 
 export function useDdlEntityQuery(nodeId: string, fullDdl: boolean): IDdlEntityQueryResult {
   const sqlGenerationRequests = useService(SqlGenerationRequests);
-  const expired = useService(SessionExpireService).expired;
+  const expired = useSessionExpiry().expired;
   const session = useEffectSession();
   const catalog = useSqlGeneratorCatalog([nodeId]);
 
   return useDdlQuery(sqlGenerationRequests, session, catalog, expired, nodeId, fullDdl);
 }
 
-export function useBoundDdlEntityQuery(nodeId: string, fullDdl: boolean, expiry: DdlExpirySource): IDdlEntityQueryResult {
-  const sqlGenerationRequests = useService(SqlGenerationRequests);
+export function useBoundDdlEntityQuery(
+  nodeId: string,
+  fullDdl: boolean,
+  expiry: DdlExpirySource,
+  sqlGenerationRequests: SqlGenerationRequests,
+  generators: SqlGeneratorCatalog,
+): IDdlEntityQueryResult {
   const expired = useSyncExternalStore(expiry.subscribeExpired, expiry.getExpiredSnapshot, expiry.getExpiredSnapshot);
   const session = useEffectSession();
-  const catalog = useSqlGeneratorCatalogWithExpiry([nodeId], expired);
+  const catalog = useSqlGeneratorCatalogWithExpiry(generators, [nodeId], expired);
 
   return useDdlQuery(sqlGenerationRequests, session, catalog, expired, nodeId, fullDdl);
 }

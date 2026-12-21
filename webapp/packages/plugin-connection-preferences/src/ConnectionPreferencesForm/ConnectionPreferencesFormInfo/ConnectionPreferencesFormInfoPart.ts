@@ -6,9 +6,11 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { Effect } from 'effect';
 import { FormPart, type IFormState } from '@cloudbeaver/core-ui';
 import {
-  type ConnectionInfoResource,
+  readConnectionEvidence,
+  type captureConnectionLifetime,
   createConnectionParam,
   type IConnectionInfoParams,
   isConnectionInfoParamEqual,
@@ -27,7 +29,7 @@ export class ConnectionPreferencesFormInfoPart extends FormPart<IConnectionPrefe
 
   constructor(
     formState: IFormState<IConnectionPreferencesFormState>,
-    private readonly connectionInfoResource: ConnectionInfoResource,
+    private readonly lifetime: ReturnType<typeof captureConnectionLifetime>,
   ) {
     super(formState, getInitialState());
   }
@@ -61,15 +63,20 @@ export class ConnectionPreferencesFormInfoPart extends FormPart<IConnectionPrefe
       return;
     }
 
-    const { value, isCurrent } = await this.connectionInfoResource.readConnectionSummary(key);
+    if (this.disposed || !this.lifetime.current()) {
+      throw new Error('The connection preferences draft was retired');
+    }
+
+    const { connection, isCurrent } = await Effect.runPromise(readConnectionEvidence(this.lifetime.session, key));
     const currentKey = this.key;
 
-    if (this.disposed || !currentKey || !isConnectionInfoParamEqual(key, currentKey) || !isCurrent()) {
+    if (this.disposed || !this.lifetime.current() || !currentKey || !isConnectionInfoParamEqual(key, currentKey) || !isCurrent()) {
       throw new Error('The connection preferences hydration was superseded');
     }
 
     this.hydrated = { key, isCurrent };
-    this.setInitialState(value);
+    const { driverId, name, folder, description } = connection;
+    this.setInitialState({ driverId, name, folder, description });
   }
 
   protected override async saveChanges(): Promise<void> {}

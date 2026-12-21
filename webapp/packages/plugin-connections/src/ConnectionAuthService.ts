@@ -5,33 +5,46 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { AuthProviderService, UserInfoResource } from '@cloudbeaver/core-authentication';
+import { AuthProviderService } from '@cloudbeaver/core-authentication';
+import { activeUserSnapshot } from '@cloudbeaver/core-authentication/Effect/state/activeUserState.js';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import {
   type Connection,
-  ConnectionAuthProperties,
+  cachedConnection,
+  captureConnectionAdmission,
+  closeDatabaseConnection,
+  connectedConnectionKeys,
+  connectionAuthPropertiesQuery,
+  connectionNetworkHandlers,
   ConnectionInfoExternalNetworkHandlersService,
-  ConnectionInfoResource,
   ConnectionsManagerService,
-  createConnectionParam,
+  initializeDatabaseConnection,
+  readConnectionEvidence,
   type IConnectionInfoParams,
   type IRequireConnectionExecutorData,
 } from '@cloudbeaver/core-connections';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, type DialogResult, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
+import type { ApplicationRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationRegistration.js';
+import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
+import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
+import { Effect } from 'effect';
+import { Atom } from 'effect/reactivity';
 import { AuthenticationService } from '@cloudbeaver/plugin-authentication';
 import { NetworkHandlerCatalogAccess } from '@cloudbeaver/plugin-network-handlers';
 
+import { retainConnectionDialogHandler } from './retainConnectionDialogHandler.js';
+
 const DatabaseAuthDialog = importLazyComponent(() => import('./DatabaseAuthDialog/DatabaseAuthDialog.js').then(m => m.DatabaseAuthDialog));
 
+export const requestDatabaseConnection = Atom.make<((key: IConnectionInfoParams) => Promise<Connection | null>) | null>(null).pipe(Atom.keepAlive);
+
 @injectable(() => [
-  ConnectionInfoResource,
-  ConnectionAuthProperties,
+  EffectCompatibilityBootstrap,
   ConnectionInfoExternalNetworkHandlersService,
   CommonDialogService,
   AuthProviderService,
-  UserInfoResource,
   ConnectionsManagerService,
   AuthenticationService,
   NetworkHandlerCatalogAccess,
@@ -41,12 +54,10 @@ export class ConnectionAuthService extends Bootstrap {
   private readonly dialogs = new Set<Promise<DialogResult>>();
 
   constructor(
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly connectionAuthProperties: ConnectionAuthProperties,
+    private readonly effects: EffectCompatibilityBootstrap,
     private readonly connectionInfoExternalNetworkHandlersService: ConnectionInfoExternalNetworkHandlersService,
     private readonly commonDialogService: CommonDialogService,
     private readonly authProviderService: AuthProviderService,
-    private readonly userInfoResource: UserInfoResource,
     private readonly connectionsManagerService: ConnectionsManagerService,
     private readonly authenticationService: AuthenticationService,
     private readonly networkHandlerCatalog: NetworkHandlerCatalogAccess,
@@ -55,42 +66,73 @@ export class ConnectionAuthService extends Bootstrap {
   }
 
   override register(): void {
+    this.registerWithApplicationRegistration();
+  }
+
+  registerWithApplicationRegistration(registration?: ApplicationRegistration): void {
     if (this.detachHandlers) {
       return;
     }
 
     const { connectionExecutor, onDisconnect } = this.connectionsManagerService;
-    const { onLogin, onLogout } = this.authenticationService;
     const isCurrent = () => this.detachHandlers === detach;
-    const handler = (data: IRequireConnectionExecutorData, context: IExecutionContextProvider<IRequireConnectionExecutorData>) =>
-      this.connectionDialog(data, context, isCurrent);
 
     const disconnect = (state: 'before' | 'after') => ({
-      connections: this.connectionInfoResource.values.filter(connection => connection.connected).map(createConnectionParam),
+      connections: connectedConnectionKeys(this.effects.applicationIfInitialized?.current),
       state,
     });
 
-    const beforeLogin = (state: 'before' | 'after') => isCurrent() && state === 'before' && this.userInfoResource.isAnonymous();
+    const beforeLogin = (state: 'before' | 'after') => {
+      const session = this.effects.applicationIfInitialized?.current;
+      return isCurrent() && state === 'before' && !!session?.active && session.registry.get(activeUserSnapshot).user?.isAnonymous === true;
+    };
+
     const beforeLogout = (state: 'before' | 'after') => isCurrent() && state === 'before';
+    let detachDialog = () => {};
+    let detachLinks = () => {};
+    let detachSession = () => {};
     const detach = () => {
-      connectionExecutor.removeHandler(handler);
-
-      for (const [executor, filter] of [
-        [onLogin, beforeLogin],
-        [onLogout, beforeLogout],
-      ] as const) {
-        const index = executor.chain.findIndex(link => link.executor === onDisconnect && link.filter === filter);
-
-        if (index !== -1) {
-          executor.chain.splice(index, 1);
-        }
-      }
+      detachSession();
+      detachDialog();
+      detachLinks();
     };
 
     this.detachHandlers = detach;
-    connectionExecutor.addHandler(handler);
-    onLogin.before(onDisconnect, disconnect, beforeLogin);
-    onLogout.before(onDisconnect, disconnect, beforeLogout);
+    detachDialog = retainConnectionDialogHandler(
+      connectionExecutor,
+      (data, context, isAttached) => this.connectionDialog(data, context, () => isAttached() && isCurrent()),
+      registration,
+    );
+
+    detachLinks = this.authenticationService.retainBeforeAuthentication({ target: onDisconnect, map: disconnect, beforeLogin, beforeLogout });
+    const application = this.effects.application;
+    detachSession = application.registry.subscribe(
+      application.session,
+      result => {
+        if (result._tag !== 'Success' || !result.value.active) {
+          return;
+        }
+
+        const session = result.value;
+        const request = (key: IConnectionInfoParams) =>
+          isCurrent() && session.active && application.current === session
+            ? this.connectionsManagerService.requireConnection(key)
+            : Promise.resolve(null);
+
+        session.registerIngress(
+          Effect.acquireRelease(
+            Effect.sync(() => session.registry.set(requestDatabaseConnection, request)),
+            () =>
+              Effect.sync(() => {
+                if (session.registry.get(requestDatabaseConnection) === request) {
+                  session.registry.set(requestDatabaseConnection, null);
+                }
+              }),
+          ),
+        );
+      },
+      { immediate: true },
+    );
   }
 
   protected override dispose(): void {
@@ -108,14 +150,24 @@ export class ConnectionAuthService extends Bootstrap {
   private async connectionDialog(
     data: IRequireConnectionExecutorData,
     context: IExecutionContextProvider<IRequireConnectionExecutorData>,
-    isCurrent: () => boolean,
+    attached: () => boolean,
   ): Promise<void> {
+    const session = data.admission?.session ?? this.effects.applicationIfInitialized?.current;
+    const key = { projectId: data.key.projectId, connectionId: data.key.connectionId };
+
+    if (!attached() || !session?.active || !cachedConnection(session, key)) {
+      return;
+    }
+
+    const admission = data.admission ?? captureConnectionAdmission(session, key);
+    const isCurrent = () => attached() && admission.current();
+
     if (!isCurrent()) {
       return;
     }
 
     const connection = context.getContext(this.connectionsManagerService.connectionContext);
-    const newConnection = await this.auth(data.key, data.resetCredentials, isCurrent).catch(error => {
+    const newConnection = await this.auth(session, key, data.resetCredentials, isCurrent).catch(error => {
       if (isCurrent()) {
         throw error;
       }
@@ -123,21 +175,23 @@ export class ConnectionAuthService extends Bootstrap {
       return null;
     });
 
-    if (!isCurrent() || !newConnection?.connected) {
+    if (!isCurrent() || !newConnection?.connected || cachedConnection(session, key) !== newConnection) {
       return;
     }
 
     connection.connection = newConnection;
   }
 
-  private async auth(key: IConnectionInfoParams, resetCredentials: boolean | undefined, isCurrent: () => boolean): Promise<Connection | null> {
-    if (!this.connectionInfoResource.has(key)) {
-      return null;
-    }
+  private async auth(
+    session: EffectSession,
+    key: IConnectionInfoParams,
+    resetCredentials: boolean | undefined,
+    isCurrent: () => boolean,
+  ): Promise<Connection | null> {
+    const evidence = await Effect.runPromise(readConnectionEvidence(session, key));
+    const { connection } = evidence;
 
-    const connection = await this.connectionInfoResource.load(key);
-
-    if (!isCurrent()) {
+    if (!isCurrent() || !evidence.isCurrent()) {
       return null;
     }
 
@@ -145,32 +199,36 @@ export class ConnectionAuthService extends Bootstrap {
 
     if (connection?.connected) {
       if (resetCredentials) {
-        this.connectionInfoResource.close(key);
+        await Effect.runPromise(closeDatabaseConnection(session, key));
+
+        if (!isCurrent()) {
+          return null;
+        }
       } else {
         return connection;
       }
     }
 
-    const connectionAuthProperties = await this.connectionAuthProperties.load(key);
+    const connectionAuthProperties = await Effect.runPromise(connectionAuthPropertiesQuery.read(session, key));
 
-    if (!isCurrent()) {
+    if (!isCurrent() || !connectionAuthProperties) {
       return null;
     }
 
     if (connectionAuthProperties.requiredAuth) {
-      const state = await this.authProviderService.requireProvider(connectionAuthProperties.requiredAuth);
+      const state = await this.authProviderService.requireProvider(connectionAuthProperties.requiredAuth, undefined, isCurrent);
 
       if (!isCurrent()) {
         return null;
       }
 
       if (!state) {
-        return connection;
+        return cachedConnection(session, key) ?? null;
       }
     }
 
     const catalog = this.networkHandlerCatalog.capture();
-    const [connectionNetworkHandlers, handlers] = await Promise.all([this.connectionInfoResource.readNetworkHandlers(key), catalog.load()]);
+    const [configuredHandlers, handlers] = await Promise.all([Effect.runPromise(connectionNetworkHandlers.read(session, key)), catalog.load()]);
 
     if (!isCurrent()) {
       return null;
@@ -183,7 +241,7 @@ export class ConnectionAuthService extends Bootstrap {
     }
 
     catalog.assertCurrent();
-    const networkHandlers = connectionNetworkHandlers
+    const networkHandlers = configuredHandlers
       .filter(handler => {
         const target = handlers.find(h => h.id === handler.id);
 
@@ -203,24 +261,28 @@ export class ConnectionAuthService extends Bootstrap {
       });
 
       this.dialogs.add(dialog);
+      const detach = session.subscribeRetirement(() => this.commonDialogService.rejectDialog(dialog));
 
       if (!isCurrent()) {
         this.commonDialogService.rejectDialog(dialog);
       }
 
-      const { status } = await dialog.finally(() => this.dialogs.delete(dialog));
+      const { status } = await dialog.finally(() => {
+        detach();
+        this.dialogs.delete(dialog);
+      });
 
       if (!isCurrent()) {
         return null;
       }
 
       if (resetCredentials && isConnectedInitially && status === DialogueStateResult.Rejected) {
-        await this.connectionInfoResource.init(key);
+        await Effect.runPromise(initializeDatabaseConnection(session, key));
       }
     } else {
-      await this.connectionInfoResource.init({ projectId: key.projectId, connectionId: key.connectionId });
+      await Effect.runPromise(initializeDatabaseConnection(session, key));
     }
 
-    return isCurrent() ? this.connectionInfoResource.get(key)! : null;
+    return isCurrent() ? (cachedConnection(session, key) ?? null) : null;
   }
 }

@@ -54,10 +54,12 @@ export class ProjectInfoResource {
 
   private displayRow(project: NativeProjectInfo): ProjectInfo {
     let row = this.rows.get(project);
+
     if (!row) {
       row = toLegacyProject(project);
       this.rows.set(project, row);
     }
+
     return row;
   }
 
@@ -86,6 +88,7 @@ export class ProjectInfoResource {
         this.notifyDirectoryChange();
         this.onDataUpdate.execute();
       });
+
       return;
     }
 
@@ -122,6 +125,7 @@ export class ProjectInfoResource {
 
       return undefined;
     };
+
     const read = async (refresh: boolean) => {
       if (active()) {
         await directory.captureInventory(refresh).run();
@@ -138,6 +142,7 @@ export class ProjectInfoResource {
         }
 
         const retry = directory.captureInventory(true);
+
         return new LoadingError(
           () => {
             if (retry.isCurrent() && snapshot() === current) {
@@ -167,12 +172,8 @@ export class ProjectInfoResource {
     runInAction(() => this.directoryVersion.set(this.directoryVersion.get() + 1));
   }
 
-  captureRemoval(projectId: string, holdDisplay: boolean, event: object) {
+  captureRemoval(projectId: string, holdDisplay: boolean, event: object): ReturnType<ProjectDirectoryBootstrap['captureRemoval']> {
     return this.directory.captureRemoval(projectId, holdDisplay, event);
-  }
-
-  captureSelectionRemoval(projectIds: readonly string[]): () => boolean {
-    return this.directory.captureSelectionRemoval(projectIds);
   }
 
   recordProjectEvent(projectId: string, kind: 'Added' | 'Updated', event: object): void {
@@ -198,21 +199,7 @@ export class ProjectInfoResource {
   }
 
   getNameWithoutExtension(projectId: string, resourceTypeId: string, fileName: string): string {
-    const project = this.get(projectId);
-
-    if (project) {
-      const resourceType = this.getResourceType(project, resourceTypeId);
-
-      for (let ext of resourceType?.fileExtensions || []) {
-        ext = `.${ext}`;
-
-        if (fileName.toLowerCase().endsWith(ext)) {
-          return fileName.slice(0, fileName.length - ext.length);
-        }
-      }
-    }
-
-    return fileName;
+    return getNameWithoutExtension(this.get(projectId), resourceTypeId, fileName);
   }
 
   getNameWithExtension(projectId: string, resourceTypeId: string, fileName: string): string {
@@ -254,17 +241,26 @@ export class ProjectInfoResource {
   }
 }
 
-export function projectInfoSortByName(a: ProjectInfo, b: ProjectInfo) {
+export function getNameWithoutExtension(project: ProjectInfo | undefined, resourceTypeId: string, fileName: string): string {
+  const resourceType = project?.resourceTypes.find(type => type.id === resourceTypeId);
+  const extension = resourceType?.fileExtensions.find(ext => fileName.toLowerCase().endsWith(`.${ext}`));
+
+  return extension === undefined ? fileName : fileName.slice(0, -extension.length - 1);
+}
+
+type SortableProject = Pick<ProjectInfo, 'id' | 'name' | 'global' | 'shared'>;
+
+export function projectInfoSortByName(a: SortableProject, b: SortableProject): number {
   if (a.id === b.id) {
     return 0;
   }
 
-  if (isGlobalProject(a) !== isGlobalProject(b)) {
-    return +isGlobalProject(a) - +isGlobalProject(b);
+  if (a.global !== b.global) {
+    return +a.global - +b.global;
   }
 
-  if (isSharedProject(a) !== isSharedProject(b)) {
-    return +isSharedProject(a) - +isSharedProject(b);
+  if (a.shared !== b.shared) {
+    return +a.shared - +b.shared;
   }
 
   return a.name.localeCompare(b.name);

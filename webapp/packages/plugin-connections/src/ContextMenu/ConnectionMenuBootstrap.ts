@@ -6,38 +6,46 @@
  * you may not use this file except in compliance with the License.
  */
 import {
-  ConnectionAuthProperties,
+  type ConnectionAuthProperties,
   ConnectionInfoProjectKey,
-  ConnectionInfoResource,
-  ConnectionsManagerService,
-  ConnectionsSettingsService,
+  type ConnectionInfoResource,
+  type ConnectionsManagerService,
+  type ConnectionsSettingsService,
   createConnectionParam,
   DATA_CONTEXT_CONNECTION,
-  DriverCatalogBootstrap,
+  type DriverCatalogBootstrap,
   driverCatalogLoader,
   EConnectionFeature,
+  type IConnectionLifecycleActions,
+  type IRequireConnectionExecutorData,
   isConnectionNode,
 } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { CommonDialogService } from '@cloudbeaver/core-dialogs';
-import { LocalizationService } from '@cloudbeaver/core-localization';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { Bootstrap } from '@cloudbeaver/core-di';
+import type { CommonDialogService } from '@cloudbeaver/core-dialogs';
+import type { LocalizationService } from '@cloudbeaver/core-localization';
+import type { NotificationService } from '@cloudbeaver/core-events';
 import {
   DATA_CONTEXT_NAV_NODE,
   ENodeFeature,
   EObjectFeature,
   isConnectionFolder,
   type NavNode,
-  NavTreeResource,
+  type NavTreeResource,
   NodeManagerUtils,
 } from '@cloudbeaver/core-navigation-tree';
-import { getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
-import { ServerConfigResource } from '@cloudbeaver/core-root';
+import type { ServerConfigResource } from '@cloudbeaver/core-root';
 import { getUniqueName } from '@cloudbeaver/core-utils';
-import { ACTION_DELETE, ActionService, menuExtractItems, MenuSeparatorItem, MenuService } from '@cloudbeaver/core-view';
+import {
+  ACTION_DELETE,
+  type ActionService,
+  type IActionHandlerOptions,
+  menuExtractItems,
+  MenuSeparatorItem,
+  type MenuService,
+} from '@cloudbeaver/core-view';
 import { MENU_APP_ACTIONS } from '@cloudbeaver/plugin-top-app-bar';
 
-import { PublicConnectionFormService } from '../PublicConnectionForm/PublicConnectionFormService.js';
+import type { PublicConnectionFormService } from '../PublicConnectionForm/PublicConnectionFormService.js';
 import { ACTION_CONNECTION_CHANGE_CREDENTIALS } from './Actions/ACTION_CONNECTION_CHANGE_CREDENTIALS.js';
 import { ACTION_CONNECTION_CHANGE_DB_PASSWORD } from './Actions/ACTION_CONNECTION_CHANGE_DB_PASSWORD.js';
 import { ACTION_CONNECTION_CLONE } from './Actions/ACTION_CONNECTION_CLONE.js';
@@ -47,28 +55,12 @@ import { ACTION_CONNECTION_EDIT } from './Actions/ACTION_CONNECTION_EDIT.js';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { MENU_CONNECTIONS } from './MENU_CONNECTIONS.js';
 import { MENU_CONNECTION_SECURITY } from './MENU_CONNECTION_SECURITY.js';
-import { MENU_NAVIGATION_TREE_MANAGE, nodeDeletionPlanContext, NodeDeletionService } from '@cloudbeaver/plugin-navigation-tree';
+import { type INodeDeletionSelectionActions, MENU_NAVIGATION_TREE_MANAGE, nodeDeletionPlanContext } from '@cloudbeaver/plugin-navigation-tree';
 
 const ChangeDatabasePasswordDialog = importLazyComponent(() =>
   import('./ChangeDatabasePasswordDialog/ChangeDatabasePasswordDialog.js').then(module => module.ChangeDatabasePasswordDialog),
 );
 
-@injectable(() => [
-  NotificationService,
-  ConnectionInfoResource,
-  DriverCatalogBootstrap,
-  ConnectionAuthProperties,
-  ConnectionsManagerService,
-  ActionService,
-  MenuService,
-  PublicConnectionFormService,
-  ConnectionsSettingsService,
-  ServerConfigResource,
-  LocalizationService,
-  CommonDialogService,
-  NodeDeletionService,
-  NavTreeResource,
-])
 export class ConnectionMenuBootstrap extends Bootstrap {
   constructor(
     private readonly notificationService: NotificationService,
@@ -83,41 +75,65 @@ export class ConnectionMenuBootstrap extends Bootstrap {
     private readonly serverConfigResource: ServerConfigResource,
     private readonly localizationService: LocalizationService,
     private readonly commonDialogService: CommonDialogService,
-    private readonly nodeDeletionService: NodeDeletionService,
+    private readonly deletion: INodeDeletionSelectionActions,
     private readonly navTreeResource: NavTreeResource,
   ) {
     super();
   }
 
   override register(): void {
-    this.actionService.addHandler({
+    this.registerWithConnectionActions(
+      () => this.connectionsManagerService.createConnectionProjects.length > 0,
+      () => this.connectionsManagerService.hasAnyConnection(true),
+      ({ key, resetCredentials }) => this.connectionsManagerService.requireConnection(key, resetCredentials),
+      {
+        closeConnection: key => this.connectionsManagerService.closeConnectionAsync(key),
+        closeAllConnections: () => this.connectionsManagerService.closeAllConnections(),
+        deleteConnection: key => this.connectionsManagerService.deleteConnection(key),
+      },
+    );
+  }
+
+  registerWithConnectionActions(
+    hasCreationProjects: () => boolean,
+    hasConnectedProjectConnections: () => boolean,
+    requireConnection: (data: IRequireConnectionExecutorData) => Promise<unknown>,
+    lifecycleActions: IConnectionLifecycleActions,
+    addAction: (handler: IActionHandlerOptions) => void = handler => this.actionService.addHandler(handler),
+  ): void {
+    addAction({
       id: 'connection-delete',
       menus: [MENU_NAVIGATION_TREE_MANAGE],
       actions: [ACTION_DELETE],
       contexts: [DATA_CONTEXT_NAV_NODE],
       isActionApplicable: context => isConnectionNode(context.get(DATA_CONTEXT_NAV_NODE)!),
       isHidden: context => !this.canDeleteConnection(context.get(DATA_CONTEXT_NAV_NODE)!),
-      isDisabled: context => this.nodeDeletionService.isDeleting || !this.canDeleteConnection(context.get(DATA_CONTEXT_NAV_NODE)!),
-      handler: context => this.nodeDeletionService.deleteSelection(context),
+      isDisabled: context => this.deletion.readIsDeleting() || !this.canDeleteConnection(context.get(DATA_CONTEXT_NAV_NODE)!),
+      handler: this.deletion.deleteSelection,
     });
 
-    this.actionService.addHandler({
+    addAction({
       id: 'database-object-delete',
       menus: [MENU_NAVIGATION_TREE_MANAGE],
       actions: [ACTION_DELETE],
       contexts: [DATA_CONTEXT_NAV_NODE],
       isActionApplicable: context => this.isDatabaseNode(context.get(DATA_CONTEXT_NAV_NODE)!),
       isHidden: context => !this.canDeleteObject(context.get(DATA_CONTEXT_NAV_NODE)!),
-      isDisabled: context => this.nodeDeletionService.isDeleting || !this.canDeleteObject(context.get(DATA_CONTEXT_NAV_NODE)!),
-      handler: context => this.nodeDeletionService.deleteSelection(context),
+      isDisabled: context => this.deletion.readIsDeleting() || !this.canDeleteObject(context.get(DATA_CONTEXT_NAV_NODE)!),
+      handler: this.deletion.deleteSelection,
     });
 
-    this.nodeDeletionService.prepareDeletion.addHandler(async (nodes, contexts) => {
+    this.deletion.registerPreparation(async (nodes, contexts, isAttached) => {
       const plan = contexts.getContext(nodeDeletionPlanContext);
 
       for (const node of nodes.filter(isConnectionNode)) {
         const key = node.projectId && node.objectId ? createConnectionParam(node.projectId, node.objectId) : undefined;
         const connection = key ? await this.connectionInfoResource.load(key).catch(() => undefined) : undefined;
+
+        if (!isAttached()) {
+          return;
+        }
+
         const target = {
           node,
           type: 'plugin_connections_delete_connection',
@@ -136,7 +152,7 @@ export class ConnectionMenuBootstrap extends Bootstrap {
           owner: 'connections',
           targets: [target],
           execute: async () => {
-            const deleted = await this.connectionsManagerService.deleteConnection(key);
+            const deleted = await lifecycleActions.deleteConnection(key);
             return [{ targetId: node.uri, status: deleted ? 'deleted' : 'cancelled' }];
           },
         });
@@ -145,6 +161,11 @@ export class ConnectionMenuBootstrap extends Bootstrap {
       for (const node of nodes.filter(node => this.isDatabaseNode(node))) {
         const key = node.projectId ? this.connectionInfoResource.getConnectionIdForNodeId(node.projectId, node.uri) : undefined;
         const connection = key ? await this.connectionInfoResource.load(key).catch(() => undefined) : undefined;
+
+        if (!isAttached()) {
+          return;
+        }
+
         const readOnly = connection?.features.includes(EConnectionFeature.readOnly);
         const target = { node, type: 'plugin_connections_delete_database_object', readOnly };
 
@@ -170,7 +191,7 @@ export class ConnectionMenuBootstrap extends Bootstrap {
       }
     });
 
-    this.addConnectionsMenuToTopAppBar();
+    this.addConnectionsMenuToTopAppBar(hasCreationProjects);
 
     this.menuService.addCreator({
       menus: [MENU_NAVIGATION_TREE_MANAGE],
@@ -196,7 +217,7 @@ export class ConnectionMenuBootstrap extends Bootstrap {
         const connectionKey = context.get(DATA_CONTEXT_CONNECTION)!;
 
         return [
-          getCachedMapResourceLoaderState(this.connectionInfoResource, () => connectionKey),
+          this.connectionInfoResource.connectionLoader(() => connectionKey),
           driverCatalogLoader(this.driverCatalogBootstrap, () => this.connectionInfoResource.get(connectionKey)?.driverId),
         ];
       },
@@ -214,7 +235,7 @@ export class ConnectionMenuBootstrap extends Bootstrap {
       },
     });
 
-    this.actionService.addHandler({
+    addAction({
       id: 'connection-change-db-password',
       menus: [MENU_CONNECTION_SECURITY],
       actions: [ACTION_CONNECTION_CHANGE_DB_PASSWORD],
@@ -244,7 +265,7 @@ export class ConnectionMenuBootstrap extends Bootstrap {
       },
     });
 
-    this.actionService.addHandler({
+    addAction({
       id: 'connection-menu-management',
       menus: [MENU_NAVIGATION_TREE_MANAGE],
       actions: [ACTION_CONNECTION_EDIT, ACTION_CONNECTION_CLONE],
@@ -307,7 +328,7 @@ export class ConnectionMenuBootstrap extends Bootstrap {
       },
     });
 
-    this.actionService.addHandler({
+    addAction({
       id: 'connection-management',
       actions: [ACTION_CONNECTION_CHANGE_CREDENTIALS, ACTION_CONNECTION_DISCONNECT, ACTION_CONNECTION_DISCONNECT_ALL],
       contexts: [DATA_CONTEXT_CONNECTION, DATA_CONTEXT_NAV_NODE],
@@ -329,7 +350,7 @@ export class ConnectionMenuBootstrap extends Bootstrap {
         }
 
         if (action === ACTION_CONNECTION_DISCONNECT_ALL) {
-          return !this.connectionsManagerService.hasAnyConnection(true);
+          return !hasConnectedProjectConnections();
         }
 
         if (action === ACTION_CONNECTION_CHANGE_CREDENTIALS) {
@@ -343,7 +364,7 @@ export class ConnectionMenuBootstrap extends Bootstrap {
       },
       getLoader: (context, action) => {
         const connectionKey = context.get(DATA_CONTEXT_CONNECTION)!;
-        const loaders = [getCachedMapResourceLoaderState(this.connectionInfoResource, () => connectionKey, undefined, true)];
+        const loaders = [this.connectionInfoResource.connectionLoader(() => connectionKey, true)];
 
         if (action === ACTION_CONNECTION_CHANGE_CREDENTIALS) {
           loaders.push(driverCatalogLoader(this.driverCatalogBootstrap, () => this.connectionInfoResource.get(connectionKey)?.driverId));
@@ -361,16 +382,16 @@ export class ConnectionMenuBootstrap extends Bootstrap {
 
         switch (action) {
           case ACTION_CONNECTION_DISCONNECT: {
-            await this.connectionsManagerService.closeConnectionAsync(createConnectionParam(connection));
+            await lifecycleActions.closeConnection(createConnectionParam(connection));
             break;
           }
           case ACTION_CONNECTION_DISCONNECT_ALL: {
-            await this.connectionsManagerService.closeAllConnections();
+            await lifecycleActions.closeAllConnections();
             break;
           }
 
           case ACTION_CONNECTION_CHANGE_CREDENTIALS: {
-            await this.connectionsManagerService.requireConnection({ connectionId: connection.id, projectId: connection.projectId }, true);
+            await requireConnection({ key: { connectionId: connection.id, projectId: connection.projectId }, resetCredentials: true });
             break;
           }
         }
@@ -399,7 +420,7 @@ export class ConnectionMenuBootstrap extends Bootstrap {
     );
   }
 
-  private addConnectionsMenuToTopAppBar() {
+  private addConnectionsMenuToTopAppBar(hasCreationProjects: () => boolean) {
     this.menuService.addCreator({
       menus: [MENU_APP_ACTIONS],
       getItems: (context, items) => [...items, MENU_CONNECTIONS],
@@ -408,7 +429,7 @@ export class ConnectionMenuBootstrap extends Bootstrap {
     this.menuService.setHandler({
       id: 'connections-menu-base',
       menus: [MENU_CONNECTIONS],
-      isHidden: () => this.connectionsManagerService.createConnectionProjects.length === 0 || this.connectionsSettingsService.disabled,
+      isHidden: () => !hasCreationProjects() || this.connectionsSettingsService.disabled,
       isLabelVisible: () => false,
     });
   }

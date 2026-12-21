@@ -10,6 +10,8 @@ import { GraphQLRequestAdmission, sessionGraphQLTransport } from '@cloudbeaver/c
 import { Cause, Effect, Exit, type Context } from 'effect';
 
 import { SubjectInventoryApi } from '../domain/SubjectInventoryApi.js';
+import type { AdminUsers } from '../domain/AdminUsers.js';
+import { subjectInventoryServices } from '../composition/subjectInventoryServices.js';
 
 export class SubjectInventorySuperseded extends Error {}
 
@@ -17,7 +19,7 @@ export type SubjectInventoryOperation = {
   isCurrent(): boolean;
   assertCurrent(): void;
   run<A, E>(
-    request: (api: Context.Service.Shape<typeof SubjectInventoryApi>) => Effect.Effect<A, E>,
+    request: (api: Context.Service.Shape<typeof SubjectInventoryApi>) => Effect.Effect<A, E, SubjectInventoryApi | AdminUsers>,
     assertDispatch?: () => void,
     assertPublication?: () => void,
   ): Promise<A>;
@@ -26,7 +28,9 @@ export type SubjectInventoryOperation = {
 export function captureSubjectInventory(session: EffectSession | undefined, ownsOperation: () => boolean): SubjectInventoryOperation {
   const transport = session?.active ? session.registry.get(sessionGraphQLTransport) : null;
 
-  if (!session || !transport) {
+  const services = session?.active ? session.registry.get(subjectInventoryServices) : null;
+
+  if (!session || !transport || !services) {
     throw new SubjectInventorySuperseded('The subject inventory session is unavailable');
   }
 
@@ -56,8 +60,7 @@ export function captureSubjectInventory(session: EffectSession | undefined, owns
       const result = await Effect.runPromiseExit(
         session.run(
           Effect.flatMap(SubjectInventoryApi, request).pipe(
-            Effect.provide(SubjectInventoryApi.layer),
-            Effect.provide(transport.protocolLayer),
+            Effect.provideContext(services),
             Effect.provideService(GraphQLRequestAdmission, { enter }),
           ),
         ),

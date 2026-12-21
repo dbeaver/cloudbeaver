@@ -43,7 +43,7 @@ export function resolveSqlQueryService(provider: IServiceProvider): SqlQueryServ
   const createActions = provider.getService(ResultSetActionComposition).forOptions<IDataQueryOptions>();
 
   return new SqlQueryService(
-    () => new QueryDataSource(provider, commonDialogService, asyncTaskInfoEventHandler, graphQLService, asyncTaskInfoService, createActions),
+    () => new QueryDataSource(commonDialogService, asyncTaskInfoEventHandler, graphQLService, asyncTaskInfoService, createActions),
     tableViewerStorageService,
     notificationService,
     connectionInfoResource,

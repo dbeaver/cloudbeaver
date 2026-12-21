@@ -5,32 +5,35 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { resourceKeyList } from '@cloudbeaver/core-resource';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
+import { Atom } from 'effect/reactivity';
 
-import { type ConnectionInfoResource, createConnectionParam } from '../ConnectionInfoResource.js';
+import { invalidateConnectionInventory, connectionWork } from '../Effect/state/connectionInventory.js';
 import { ConnectionTypeCatalog } from './ConnectionTypeCatalog.js';
 
-const catalogs = new WeakMap<EffectSession, ConnectionTypeCatalog>();
-
-export function connectionTypeCatalogFor(session: EffectSession, connections: ConnectionInfoResource): ConnectionTypeCatalog {
-  let catalog = catalogs.get(session);
-
-  if (!catalog) {
-    catalog = new ConnectionTypeCatalog(session, ids => {
-      const keys = connections.values.filter(connection => ids.has(connection.connectionType)).map(connection => createConnectionParam(connection));
-
-      if (keys.length) {
-        try {
-          connections.markOutdated(resourceKeyList(keys));
-        } catch (error) {
-          console.error(error);
+const catalogs = Atom.family((session: EffectSession) =>
+  Atom.make(
+    () =>
+      new ConnectionTypeCatalog(session, ids => {
+        if (!session.active) {
+          return;
         }
-      }
-    });
 
-    catalogs.set(session, catalog);
+        const { registry } = session;
+        const { rows } = registry.get(connectionWork(session));
+        const keys = rows.entries.filter(([, row]) => ids.has(row.connectionType)).map(([key]) => key);
+
+        if (keys.length) {
+          invalidateConnectionInventory(session, { kind: 'exact', keys });
+        }
+      }),
+  ).pipe(Atom.keepAlive),
+);
+
+export function connectionTypeCatalogFor(session: EffectSession): ConnectionTypeCatalog {
+  if (!session.active) {
+    throw new Error('The connection type session is no longer active');
   }
 
-  return catalog;
+  return session.registry.get(catalogs(session));
 }

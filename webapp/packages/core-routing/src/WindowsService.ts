@@ -5,86 +5,26 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
-import { type IWindowOptions, openCenteredPopup } from '@cloudbeaver/core-utils';
+import type { Context } from 'effect';
 
-interface IWindowInfo {
-  id: string;
-  window: Window;
-  promise: Promise<void>;
-  onClose?: () => void;
-}
+import { injectable } from '@cloudbeaver/core-di';
+import type { IWindowOptions } from '@cloudbeaver/core-utils';
+
+import { PopupWindows } from './PopupWindows.js';
 
 @injectable()
 export class WindowsService {
-  private readonly windows: Map<string, IWindowInfo>;
-  private trackWindowClose?: ReturnType<typeof setTimeout>;
-
-  constructor() {
-    this.windows = new Map();
-  }
+  constructor(private readonly windows: Context.Service.Shape<typeof PopupWindows> = PopupWindows.unscoped()) {}
 
   open(id: string, options: IWindowOptions, onClose?: () => void): Window | null {
-    const current = this.windows.get(id);
-
-    if (current) {
-      return current.window;
-    }
-
-    const window = openCenteredPopup(options);
-
-    if (window) {
-      let resolve: () => void;
-
-      this.windows.set(id, {
-        id,
-        window,
-        promise: new Promise(r => {
-          resolve = r;
-        }),
-        onClose: () => {
-          resolve();
-          onClose?.();
-        },
-      });
-
-      this.track();
-
-      return window;
-    }
-
-    return null;
+    return this.windows.open(id, options, onClose);
   }
 
-  close(window: Window) {
-    const current = Array.from(this.windows.values()).find(info => info.window === window);
-
-    current?.window.close();
+  close(window: Window): void {
+    this.windows.close(window);
   }
 
-  async waitWindowsClose(window: Window): Promise<void> {
-    const current = Array.from(this.windows.values()).find(info => info.window === window);
-
-    await current?.promise;
-  }
-
-  private track() {
-    if (this.windows.size > 0) {
-      if (!this.trackWindowClose) {
-        this.trackWindowClose = setInterval(() => {
-          const closedWindows = Array.from(this.windows.values()).filter(info => info.window.closed);
-
-          for (const info of closedWindows) {
-            info.onClose?.();
-            this.windows.delete(info.id);
-          }
-
-          if (this.windows.size === 0) {
-            clearInterval(this.trackWindowClose);
-            this.trackWindowClose = undefined;
-          }
-        }, 100);
-      }
-    }
+  waitWindowsClose(window: Window): Promise<void> {
+    return this.windows.waitWindowsClose(window);
   }
 }

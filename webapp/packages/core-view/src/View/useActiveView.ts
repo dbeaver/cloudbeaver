@@ -5,41 +5,18 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { useEffect } from 'react';
-
-import { useObjectRef } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
+import { useContext } from 'react';
 
 import type { IView } from './IView.js';
-import { ViewService } from './ViewService.js';
-
-interface IViewController {
-  focusView: () => void;
-  blurView: () => void;
-}
+import { type IViewController, useActiveViewWith } from './useActiveViewWith.js';
+import { CaptureViewBindingsContext } from './CaptureViewBindings.js';
 
 export function useActiveView<T>(view: IView<T>): IViewController {
-  const viewService = useService(ViewService);
+  const bindings = useContext(CaptureViewBindingsContext);
 
-  const controller = useObjectRef(
-    () => ({
-      view,
-      focusView() {
-        viewService.setPrimaryView(this.view);
-      },
-      blurView() {
-        viewService.blur(this.view);
-      },
-    }),
-    false,
-    ['focusView', 'blurView'],
-  );
+  if (!bindings) {
+    throw new Error('View focus is unavailable');
+  }
 
-  useEffect(() => {
-    viewService.addActiveView(view);
-
-    return () => viewService.removeActiveVew(view);
-  }, [view]);
-
-  return controller;
+  return useActiveViewWith(view, bindings.focus);
 }

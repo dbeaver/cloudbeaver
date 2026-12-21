@@ -8,23 +8,12 @@
 import type { SplitProps, SplitterMode } from 'go-split';
 
 import { useObjectRef } from '../useObjectRef.js';
-import { type IUserDataBinding, useUserData, useUserDataWith } from '../useUserData.js';
+import { useUserData } from '../useUserData.js';
 
 type SplitState = Pick<SplitProps, 'mode' | 'size' | 'ratio' | 'disable' | 'onModeChange' | 'onResize' | 'onDisable'>;
 
 export function useSplitUserState(id: string): SplitState {
   const state = useUserData<SplitState>(
-    `splitter-state-${id}`,
-    () => ({}),
-    () => {},
-  );
-
-  return useSplitControls(state);
-}
-
-export function useSplitUserStateWith(id: string, binding: IUserDataBinding): SplitState {
-  const state = useUserDataWith<SplitState>(
-    binding,
     `splitter-state-${id}`,
     () => ({}),
     () => {},

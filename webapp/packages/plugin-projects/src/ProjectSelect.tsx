@@ -6,11 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 import { useEffect } from 'react';
-import { observer } from 'mobx-react-lite';
 
 import { Combobox, useTranslate } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { type ProjectInfo, projectInfoSortByName, ProjectsService, useProjectDirectory } from '@cloudbeaver/core-projects';
+import { type DirectoryProject, projectInfoSortByName, useActiveProjects, useProjectDirectory } from '@cloudbeaver/core-projects';
 
 interface Props {
   value: string | null;
@@ -19,11 +17,11 @@ interface Props {
   disabled?: boolean;
   inline?: boolean;
   onChange: (value: string) => void;
-  filter?: (project: ProjectInfo) => boolean;
-  descriptionGetter?: (projects: ProjectInfo[], possibleOptions: string[]) => string | undefined;
+  filter?: (project: DirectoryProject) => boolean;
+  descriptionGetter?: (projects: DirectoryProject[], possibleOptions: string[]) => string | undefined;
 }
 
-export const ProjectSelect = observer(function ProjectSelect({
+export function ProjectSelect({
   value,
   filter = project => project.canEditDataSources,
   autoHide,
@@ -32,23 +30,24 @@ export const ProjectSelect = observer(function ProjectSelect({
   inline,
   onChange,
   descriptionGetter,
-}: Props) {
+}: Props): React.JSX.Element | null {
   const translate = useTranslate();
 
-  const projectsService = useService(ProjectsService);
+  const activeProjects = useActiveProjects();
 
-  const projects = projectsService.activeProjects.slice().sort(projectInfoSortByName);
+  const projects = activeProjects.slice().sort(projectInfoSortByName);
 
   const possibleOptions = projects.filter(filter).map(project => project.id);
 
   const { loading } = useProjectDirectory();
-  const shouldResetProject = (!value && possibleOptions.length > 0) || (value && !possibleOptions.includes(value));
+  const suggested = possibleOptions[0];
+  const shouldResetProject = suggested !== undefined && (!value || !possibleOptions.includes(value));
 
   useEffect(() => {
     if (shouldResetProject) {
-      onChange(possibleOptions[0]!);
+      onChange(suggested);
     }
-  }, [shouldResetProject]);
+  }, [onChange, shouldResetProject, suggested]);
 
   function handleProjectSelect(projectId: string) {
     if (possibleOptions.includes(projectId)) {
@@ -69,7 +68,7 @@ export const ProjectSelect = observer(function ProjectSelect({
       items={projects}
       keySelector={project => project.id}
       valueSelector={project => project.name}
-      titleSelector={project => project.description}
+      titleSelector={project => project.description ?? undefined}
       isDisabled={project => !filter(project)}
       readOnly={readOnly || possibleOptions.length <= 1}
       disabled={disabled}
@@ -83,4 +82,4 @@ export const ProjectSelect = observer(function ProjectSelect({
       {translate('plugin_projects_project_select_label')}
     </Combobox>
   );
-});
+}

@@ -9,7 +9,9 @@
 import { action, makeObservable, observable } from 'mobx';
 
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
+import { injectable } from '@cloudbeaver/core-di';
+import { AIEngineCatalogAccess } from '@cloudbeaver/plugin-ai';
+import { AIProfilesResource, bindCredentialsInputs } from '@cloudbeaver/plugin-ai-profiles';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { ExecutorInterrupter, type IExecutorHandler } from '@cloudbeaver/core-executor';
@@ -27,7 +29,15 @@ const AIProfileCredentialsPanel = importLazyComponent(() =>
 
 const panelGetter = () => AIProfileCredentialsPanel;
 
-@injectable(() => [LocalizationService, NotificationService, OptionsPanelService, UserProfileTabsService, IServiceProvider, CommonDialogService])
+@injectable(() => [
+  LocalizationService,
+  NotificationService,
+  OptionsPanelService,
+  UserProfileTabsService,
+  AIProfilesResource,
+  AIEngineCatalogAccess,
+  CommonDialogService,
+])
 export class AIProfileCredentialsPanelService extends FormBaseService<IAIProfileCredentialsFormState, IAIProfileCredentialsFormProps> {
   formState: FormState<IAIProfileCredentialsFormState> | null = null;
 
@@ -36,7 +46,8 @@ export class AIProfileCredentialsPanelService extends FormBaseService<IAIProfile
     notificationService: NotificationService,
     private readonly optionsPanelService: OptionsPanelService,
     private readonly userProfileTabsService: UserProfileTabsService,
-    private readonly serviceProvider: IServiceProvider,
+    private readonly aiProfilesResource: AIProfilesResource,
+    private readonly engines: AIEngineCatalogAccess,
     private readonly commonDialogService: CommonDialogService,
   ) {
     super(localizationService, notificationService, 'AIProfileCredentialsForm');
@@ -50,12 +61,39 @@ export class AIProfileCredentialsPanelService extends FormBaseService<IAIProfile
     });
   }
 
+  private retired = false;
+
+  readonly resetSession = (): void => {
+    this.optionsPanelService.invalidate(panelGetter);
+    const state = this.formState;
+    this.formState = null;
+    void state?.dispose();
+  };
+
+  async dispose(): Promise<void> {
+    this.retired = true;
+    this.optionsPanelService.closeTask.removeHandler(this.closeHandler);
+    await this.formState?.dispose();
+    this.formState = null;
+  }
+
   async open(profileId: string): Promise<boolean> {
+    if (this.retired) {
+      return false;
+    }
+
     const opened = await this.optionsPanelService.open(panelGetter);
 
     if (opened) {
       await this.formState?.dispose();
-      this.formState = new FormState<IAIProfileCredentialsFormState>(this.serviceProvider, this, { profileId }).setMode(FormMode.Edit);
+
+      if (this.retired || !this.optionsPanelService.isOpen(panelGetter)) {
+        return false;
+      }
+
+      const state = new FormState<IAIProfileCredentialsFormState>(this, { profileId }).setMode(FormMode.Edit);
+      bindCredentialsInputs(state, this.aiProfilesResource, this.engines);
+      this.formState = state;
     }
 
     return opened;

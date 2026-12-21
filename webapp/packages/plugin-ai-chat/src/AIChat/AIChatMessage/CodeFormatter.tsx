@@ -14,7 +14,7 @@ import { ActionIconButton, useClipboard, useTranslate } from '@cloudbeaver/core-
 import { useCodemirrorExtensions } from '@cloudbeaver/plugin-codemirror6';
 import { SQLCodeEditor, useSqlDialectExtension } from '@cloudbeaver/plugin-sql-editor-codemirror';
 import { useService } from '@cloudbeaver/core-di';
-import { ConnectionInfoResource, useConnectionDialect } from '@cloudbeaver/core-connections';
+import { useConnectionSnapshot, useConnectionDialect } from '@cloudbeaver/core-connections';
 
 import { AIChatMessageActionsService } from './AIChatMessageActionsService.js';
 import { AIChatContext } from '../AIChatContext.js';
@@ -30,9 +30,9 @@ export const CodeFormatter = observer<Props>(function CodeFormatter({ code, conv
   const translate = useTranslate();
   const context = useContext(AIChatContext);
   const aiChatMessageActionsService = useService(AIChatMessageActionsService);
-  const connectionInfoResource = useService(ConnectionInfoResource);
   const connectionKey = context.connectionKey || null;
-  const dialect = useConnectionDialect(connectionKey && connectionInfoResource.isConnected(connectionKey) ? connectionKey : null);
+  const connection = useConnectionSnapshot(connectionKey);
+  const dialect = useConnectionDialect(connection?.connected ? connectionKey : null);
   const sqlDialect = useSqlDialectExtension(dialect);
   const extensions = useCodemirrorExtensions();
   const copy = useClipboard();

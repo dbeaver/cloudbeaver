@@ -7,14 +7,7 @@
  */
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import {
-  Executor,
-  type IExecutionContextProvider,
-  type IExecutor,
-  type ISyncContextLoader,
-  type ISyncExecutor,
-  SyncExecutor,
-} from '@cloudbeaver/core-executor';
+import { Executor, type IExecutor, type ISyncContextLoader, type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 import { NavigationService } from '@cloudbeaver/core-ui';
 
 import { ENodeFeature } from './ENodeFeature.js';
@@ -26,15 +19,15 @@ import { NavTreeResource } from './NavTreeResource.js';
 import { NodeManagerUtils } from './NodeManagerUtils.js';
 import { ProjectsNavNodeService } from './ProjectsNavNodeService.js';
 
-export interface NavNodeKey {
+export type NavNodeKey = {
   nodeId: string;
   parentId?: string;
-}
+};
 
-export interface NavNodeValue {
+export type NavNodeValue = {
   node: NavNodeInfo;
   parentId?: string;
-}
+};
 
 export interface INodeContainerInfo {
   projectId?: string;
@@ -124,6 +117,10 @@ export class NavNodeManagerService extends Bootstrap {
     )
       .before(navigationService.navigationTask)
       .addHandler(this.navigateHandler.bind(this));
+  }
+
+  override register(): void {
+    this.navTreeResource.register();
   }
 
   async canMove(targetNode: NavNode, moveContexts: IDataContextProvider): Promise<boolean> {
@@ -357,7 +354,7 @@ export class NavNodeManagerService extends Bootstrap {
     };
   };
 
-  private async navigateHandler(data: INodeNavigationData, contexts: IExecutionContextProvider<INodeNavigationData>): Promise<void> {}
+  private async navigateHandler(): Promise<void> {}
 }
 
 export function parseNodeParentId(nodeId: string): string {

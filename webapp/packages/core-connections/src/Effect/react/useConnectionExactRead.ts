@@ -5,17 +5,18 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { useService } from '@cloudbeaver/core-di';
+import { Effect } from 'effect';
 import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import { LoadingError } from '@cloudbeaver/core-utils';
 import { useAtomValue } from '@effect/atom-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import type { IConnectionInfoParams } from '../../CONNECTION_INFO_PARAM_SCHEMA.js';
-import { ConnectionInfoResource } from '../../ConnectionInfoResource.js';
+import { readConnectionInventory } from '../state/connectionInventory.js';
 import type { DatabaseConnection } from '../../DatabaseConnection.js';
 import { connectionReadContinuity, isConnectionReadBlocked } from '../state/ConnectionReadContinuity.js';
-import { connectionReadEpoch } from '../state/ConnectionReadStatuses.js';
+import { connectionReadEpoch, connectionReadStatusSnapshot } from '../state/ConnectionReadStatuses.js';
+import { connectionRowIdentity } from '../state/ConnectionRows.js';
 import { useConnectionReadDemand } from './useConnectionReadDemand.js';
 import { useConnectionReadStatus, useConnectionSnapshot } from './useConnectionSnapshot.js';
 
@@ -41,7 +42,6 @@ export function useConnectionExactRead(key: IConnectionInfoParams | null | undef
 
 export function useConnectionExactQuery(key: IConnectionInfoParams | null | undefined): IConnectionExactQuery {
   const session = useEffectSession();
-  const connectionInfoResource = useService(ConnectionInfoResource);
   const projectId = key?.projectId;
   const connectionId = key?.connectionId;
   const demand = useMemo(
@@ -86,14 +86,20 @@ export function useConnectionExactQuery(key: IConnectionInfoParams | null | unde
     const isCurrent = () =>
       session.active && session.registry.get(connectionReadEpoch) === epoch && session.registry.get(connectionReadContinuity) === continuity;
 
-    void connectionInfoResource.load(demand).then(
+    const controller = new AbortController();
+    void Effect.runPromise(readConnectionInventory(session, { kind: 'exact', keys: [demand] }), { signal: controller.signal }).then(
       () => {
         if (listening && isCurrent()) {
           setSettled({ demand, epoch, continuity, attempt, invalidation });
         }
       },
       cause => {
-        if (!isConnectionReadBlocked(cause) && listening && isCurrent() && !connectionInfoResource.getException(demand)) {
+        if (
+          !isConnectionReadBlocked(cause) &&
+          listening &&
+          isCurrent() &&
+          !session.registry.get(connectionReadStatusSnapshot(connectionRowIdentity(demand)))?.exception
+        ) {
           setSettled({
             demand,
             epoch,
@@ -116,8 +122,9 @@ export function useConnectionExactQuery(key: IConnectionInfoParams | null | unde
 
     return () => {
       listening = false;
+      controller.abort();
     };
-  }, [attempt, connectionInfoResource, continuity, demand, epoch, invalidation, needsRead, session]);
+  }, [attempt, continuity, demand, epoch, invalidation, needsRead, session]);
 
   return {
     connection,

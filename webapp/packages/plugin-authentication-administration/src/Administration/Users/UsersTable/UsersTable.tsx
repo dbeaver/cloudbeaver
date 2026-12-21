@@ -5,16 +5,24 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import {
+  useSessionNotifications,
+  useAuthenticationAdministration,
+  Checkbox,
+  Link,
+  Placeholder,
+  s,
+  useS,
+  useTranslate,
+} from '@cloudbeaver/core-blocks';
 
 import { useCallback, useMemo } from 'react';
 import { observer } from 'mobx-react-lite';
 import { reaction } from 'mobx';
 
-import { Checkbox, Link, Placeholder, s, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import type { AdminUserInfoFragment } from '@cloudbeaver/core-sdk';
-import { UsersResource } from '@cloudbeaver/core-authentication';
-import { NotificationService } from '@cloudbeaver/core-events';
+
 import {
   ADMINISTRATION_TABLE_DEFAULT_HEADER_HEIGHT,
   ADMINISTRATION_TABLE_DEFAULT_NAME_COLUMN_WIDTH,
@@ -50,10 +58,10 @@ export const UsersTable = observer<Props>(function UsersTable({ users, isManagea
   const translate = useTranslate();
   const styles = useS(AdministrationTableStyles);
   const cellCopy = useCellCopy();
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
   const usersTableOptionsPanelService = useService(UsersTableOptionsPanelService);
   const usersAdministrationService = useService(UsersAdministrationService);
-  const usersResource = useService(UsersResource);
+  const usersResource = useAuthenticationAdministration().users;
 
   const columns = useMemo(() => {
     if (displayAuthRole) {

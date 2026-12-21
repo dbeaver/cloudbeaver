@@ -8,8 +8,9 @@
 import { useCallback, useMemo } from 'react';
 
 import { usePermission } from '@cloudbeaver/core-blocks';
-import { compareDrivers, type ConnectionsManagerService, useDriverCatalogList } from '@cloudbeaver/core-connections';
+import { compareDrivers, useDriverCatalogList } from '@cloudbeaver/core-connections';
 import type { NotificationService } from '@cloudbeaver/core-events';
+import type { ProjectInfo } from '@cloudbeaver/core-projects';
 import { EAdminPermission } from '@cloudbeaver/core-root';
 import type { PublicConnectionFormService } from '@cloudbeaver/plugin-connections';
 
@@ -22,7 +23,7 @@ interface State {
 
 export interface IDriverSelectorDialogDependencies {
   readonly notificationService: Pick<NotificationService, 'logError'>;
-  readonly connectionsManagerService: Pick<ConnectionsManagerService, 'createConnectionProjects'>;
+  readonly readCreationProjects: () => readonly ProjectInfo[];
   readonly publicConnectionFormService: Pick<PublicConnectionFormService, 'open'>;
 }
 
@@ -35,7 +36,7 @@ interface DriverSelectorDialogArgs {
 
 export function useDriverSelectorDialog({ onSelect, projectId, folderPath, dependencies }: DriverSelectorDialogArgs): State {
   const isAdmin = usePermission(EAdminPermission.admin);
-  const { notificationService, connectionsManagerService, publicConnectionFormService } = dependencies;
+  const { notificationService, readCreationProjects, publicConnectionFormService } = dependencies;
   const catalog = useDriverCatalogList();
   const drivers = useMemo(
     () => catalog.filter(driver => driver.enabled && (isAdmin || driver.driverInstalled)).sort(compareDrivers),
@@ -44,7 +45,7 @@ export function useDriverSelectorDialog({ onSelect, projectId, folderPath, depen
 
   const select = useCallback(
     async (driverId: string) => {
-      const projects = connectionsManagerService.createConnectionProjects;
+      const projects = readCreationProjects();
 
       if (projects.length === 0) {
         notificationService.logError({ title: 'core_projects_no_default_project' });
@@ -66,7 +67,7 @@ export function useDriverSelectorDialog({ onSelect, projectId, folderPath, depen
         onSelect?.();
       }
     },
-    [connectionsManagerService, drivers, folderPath, notificationService, onSelect, projectId, publicConnectionFormService],
+    [readCreationProjects, drivers, folderPath, notificationService, onSelect, projectId, publicConnectionFormService],
   );
 
   return { drivers, select };

@@ -5,8 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { useService } from '@cloudbeaver/core-di';
-import { SessionExpireService } from '@cloudbeaver/core-root';
+import { useSessionExpiry } from '@cloudbeaver/core-root';
 import type { ILoadableState } from '@cloudbeaver/core-utils';
 
 import { useAutoLoadWith } from './useAutoLoadWith.js';
@@ -20,5 +19,5 @@ export function useAutoLoad(
   lazy = false,
   throwExceptions = false,
 ): void {
-  useAutoLoadWith(useService(SessionExpireService), component, state, enabled, lazy, throwExceptions);
+  useAutoLoadWith(useSessionExpiry(), component, state, enabled, lazy, throwExceptions);
 }

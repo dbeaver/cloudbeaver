@@ -7,10 +7,9 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { useSessionNotifications } from '@cloudbeaver/core-blocks';
 import { Task, type ITask } from '@cloudbeaver/core-executor';
-import { SessionExpireService } from '@cloudbeaver/core-root';
+import { useSessionExpiry } from '@cloudbeaver/core-root';
 import type { SqlQueryGeneratorOptions } from '@cloudbeaver/core-sdk';
 
 export interface IGeneratedSqlSource {
@@ -33,8 +32,8 @@ interface Operation {
 }
 
 export function useGeneratedSql(source: IGeneratedSqlSource): IGeneratedSql {
-  const notificationService = useService(NotificationService);
-  const sessionExpireService = useService(SessionExpireService);
+  const notificationService = useSessionNotifications();
+  const sessionExpireService = useSessionExpiry();
   const [state, setState] = useState(() => ({
     query: source.query ?? '',
     options: { useFullyQualifiedNames: true, compactSql: false, showFullDdl: false, ...source.options },
@@ -44,6 +43,7 @@ export function useGeneratedSql(source: IGeneratedSqlSource): IGeneratedSql {
     cancelling: false,
     closed: false,
   }));
+
   const control = useRef({ mounted: false, current: null as Operation | null, cancelling: false, closed: false, started: false });
 
   useLayoutEffect(() => {

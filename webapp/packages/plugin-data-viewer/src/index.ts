@@ -72,7 +72,7 @@ export * from './DatabaseDataModel/DatabaseDataSource.js';
 export * from './DatabaseDataModel/IDatabaseDataAction.js';
 export * from './DatabaseDataModel/IDatabaseDataActions.js';
 export { ResultActionFactory, resultActionFactory } from './DatabaseDataModel/ResultActionFactory.js';
-export { composeResultSetActions, ResultSetActionComposition } from './ResultSet/composeResultSetActions.js';
+export { composeResultSetActions, ResultSetActionComposition, type IResultSetActionComposition } from './ResultSet/composeResultSetActions.js';
 export * from './DatabaseDataModel/IDatabaseDataEditor.js';
 export * from './DatabaseDataModel/IDatabaseDataModel.js';
 export * from './DatabaseDataModel/IDatabaseDataOptions.js';

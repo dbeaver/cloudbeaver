@@ -8,6 +8,7 @@
 import { observer } from 'mobx-react-lite';
 
 import {
+  useSessionNotifications,
   Button,
   CommonDialogBody,
   CommonDialogFooter,
@@ -20,9 +21,7 @@ import {
   useS,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
 import type { DialogComponent } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
 
 import classes from './DisableUserDialog.module.css';
 
@@ -36,7 +35,7 @@ interface IPayload {
 export const DisableUserDialog: DialogComponent<IPayload> = observer(function DisableUserDialog(props) {
   const translate = useTranslate();
   const styles = useS(classes);
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
 
   async function disableHandler() {
     if (!props.payload.isCurrent()) {

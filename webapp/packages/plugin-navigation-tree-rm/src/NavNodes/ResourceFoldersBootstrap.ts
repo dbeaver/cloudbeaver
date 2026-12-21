@@ -23,7 +23,7 @@ import {
   ProjectsNavNodeService,
 } from '@cloudbeaver/core-navigation-tree';
 import { ProjectInfoResource } from '@cloudbeaver/core-projects';
-import { CachedTreeChildrenKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
+import { CachedTreeChildrenKey, resourceKeyList, type ResourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import {
   getRmResourceKey,
   getRmResourcePath,
@@ -35,7 +35,7 @@ import {
   RESOURCES_NODE_PATH,
 } from '@cloudbeaver/core-resource-manager';
 import { createPath, getPathParent } from '@cloudbeaver/core-utils';
-import { ACTION_NEW_FOLDER, ActionService, type IAction, MenuService } from '@cloudbeaver/core-view';
+import { ACTION_NEW_FOLDER, ActionService, type IAction, type IActionHandlerOptions, MenuService } from '@cloudbeaver/core-view';
 import {
   DATA_CONTEXT_ELEMENTS_TREE,
   MENU_ELEMENTS_TREE_TOOLS,
@@ -68,6 +68,7 @@ import { getRmProjectNodeId } from './getRmProjectNodeId.js';
   ProjectsNavNodeService,
 ])
 export class ResourceFoldersBootstrap extends Bootstrap {
+  private detachTree?: () => void;
   constructor(
     private readonly localizationService: LocalizationService,
     private readonly navTreeResource: NavTreeResource,
@@ -87,10 +88,10 @@ export class ResourceFoldersBootstrap extends Bootstrap {
     super();
   }
 
-  override register(): void {
-    this.syncNavTree();
+  override register(addAction: (handler: IActionHandlerOptions) => void = handler => this.actionService.addHandler(handler)): void {
+    this.detachTree ??= this.syncNavTree();
 
-    this.actionService.addHandler({
+    addAction({
       id: 'tree-tools-menu-resource-folders-handler',
       actions: [ACTION_NEW_FOLDER],
       contexts: [DATA_CONTEXT_ELEMENTS_TREE, DATA_CONTEXT_RESOURCE_MANAGER_TREE_RESOURCE_TYPE_ID],
@@ -134,13 +135,14 @@ export class ResourceFoldersBootstrap extends Bootstrap {
   }
 
   private async moveResourceToFolder({ type, targetNode, moveContexts }: INodeMoveData, contexts: IExecutionContextProvider<INodeMoveData>) {
+    const current = this.navTreeResource.captureBranchSession();
     const move = contexts.getContext(navNodeMoveContext);
     const nodes = getNodesFromContext(moveContexts);
     const nodeIdList = nodes.map(node => node.uri);
     const children = this.navTreeResource.get(targetNode.uri) ?? [];
     const targetProject = this.projectsNavNodeService.getProject(targetNode.uri);
 
-    if (!targetProject?.canEditResources || (!targetNode.folder && targetNode.nodeType !== NAV_NODE_TYPE_RM_PROJECT)) {
+    if (!current() || !targetProject?.canEditResources || (!targetNode.folder && targetNode.nodeType !== NAV_NODE_TYPE_RM_PROJECT)) {
       return;
     }
 
@@ -169,6 +171,10 @@ export class ResourceFoldersBootstrap extends Bootstrap {
 
         if (targetRmFolderId) {
           for (const nodeId of nodeIdList) {
+            if (!current() || !this.projectInfoResource.get(targetProject.id)?.canEditResources) {
+              return;
+            }
+
             const rmNodeId = getResourceKeyFromNodeId(nodeId);
 
             if (rmNodeId) {
@@ -181,7 +187,9 @@ export class ResourceFoldersBootstrap extends Bootstrap {
           }
         }
       } catch (exception: any) {
-        this.notificationService.logException(exception, 'plugin_resource_manager_folder_move_failed');
+        if (current()) {
+          this.notificationService.logException(exception, 'plugin_resource_manager_folder_move_failed');
+        }
       }
     }
   }
@@ -218,6 +226,10 @@ export class ResourceFoldersBootstrap extends Bootstrap {
           }
         }
 
+        const current = this.navTreeResource.captureBranchSession();
+        const admitted = (id: string) =>
+          current() && this.userInfoResource.isAuthenticated() && this.projectInfoResource.get(id)?.canEditResources === true;
+
         const { status, result } = await this.commonDialogService.open(FolderDialog, {
           value: this.localizationService.translate('ui_folder_new'),
           projectId: targetNode.projectId,
@@ -230,7 +242,7 @@ export class ResourceFoldersBootstrap extends Bootstrap {
           validation: async ({ name, folder, projectId }, setMessage) => {
             const trimmed = name.trim();
 
-            if (trimmed.length === 0 || !trimmed.match(CONNECTION_FOLDER_NAME_VALIDATION)) {
+            if (!admitted(projectId) || trimmed.length === 0 || !trimmed.match(CONNECTION_FOLDER_NAME_VALIDATION)) {
               setMessage('connections_connection_folder_validation');
               return false;
             }
@@ -241,23 +253,27 @@ export class ResourceFoldersBootstrap extends Bootstrap {
             try {
               await this.resourceManagerResource.load(CachedTreeChildrenKey(key));
 
-              return !this.resourceManagerResource.has(createPath(key, trimmed));
-            } catch (exception: any) {
+              return admitted(projectId) && !this.resourceManagerResource.has(createPath(key, trimmed));
+            } catch {
               setMessage('connections_connection_folder_validation');
               return false;
             }
           },
         });
 
-        if (status === DialogueStateResult.Resolved && result !== undefined) {
+        if (status === DialogueStateResult.Resolved && result !== undefined && admitted(result.projectId)) {
           try {
             const root = this.getResourceTypeFolder(result.projectId, resourceTypeId);
             const key = getRmResourcePath(result.projectId, result.folder ?? root);
             await this.resourceManagerResource.create(createPath(key, result.name), true);
 
-            this.navTreeResource.refreshNode(getRmProjectNodeId(result.projectId));
+            if (admitted(result.projectId)) {
+              this.navTreeResource.refreshNode(getRmProjectNodeId(result.projectId));
+            }
           } catch (exception: any) {
-            this.notificationService.logException(exception, 'Error occurred while renaming');
+            if (current()) {
+              this.notificationService.logException(exception, 'Error occurred while renaming');
+            }
           }
         }
 
@@ -282,10 +298,14 @@ export class ResourceFoldersBootstrap extends Bootstrap {
     return resourceFolder;
   }
 
-  private syncNavTree() {
-    this.navNodeManagerService.onMove.addHandler(this.moveResourceToFolder.bind(this));
+  protected override dispose(): void {
+    this.detachTree?.();
+    this.detachTree = undefined;
+  }
 
-    this.resourceManagerResource.onItemUpdate.addHandler(key => {
+  private syncNavTree() {
+    const move = this.moveResourceToFolder.bind(this);
+    const update = (key: string | ResourceKeyList<string>) => {
       const updated = resourceKeyList(
         [...new Set(ResourceKeyUtils.mapArray(key, getResourceNodeId).map(getPathParent))].filter(
           path => !this.navTreeResource.getNavigationBranch(path)?.active,
@@ -295,9 +315,9 @@ export class ResourceFoldersBootstrap extends Bootstrap {
       if (!this.navTreeResource.isOutdated(updated)) {
         this.navTreeResource.markTreeOutdated(updated);
       }
-    });
+    };
 
-    this.resourceManagerResource.onItemDelete.addHandler(key => {
+    const remove = (key: string | ResourceKeyList<string>) => {
       ResourceKeyUtils.forEach(key, value => {
         const node = getResourceNodeId(value);
         const parent = getPathParent(node);
@@ -306,6 +326,16 @@ export class ResourceFoldersBootstrap extends Bootstrap {
           this.navTreeResource.deleteInNode(parent, [node]);
         }
       });
-    });
+    };
+
+    this.navNodeManagerService.onMove.addHandler(move);
+    this.resourceManagerResource.onItemUpdate.addHandler(update);
+    this.resourceManagerResource.onItemDelete.addHandler(remove);
+
+    return () => {
+      this.resourceManagerResource.onItemDelete.removeHandler(remove);
+      this.resourceManagerResource.onItemUpdate.removeHandler(update);
+      this.navNodeManagerService.onMove.removeHandler(move);
+    };
   }
 }

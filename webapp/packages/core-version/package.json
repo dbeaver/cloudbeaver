@@ -27,7 +27,6 @@
     "@cloudbeaver/core-utils": "workspace:*",
     "@effect/atom-react": "4.1.4",
     "effect": "4.1.4",
-    "mobx": "^6",
     "react": "^19",
     "scheduler": "^0.28",
     "semver": "^7",

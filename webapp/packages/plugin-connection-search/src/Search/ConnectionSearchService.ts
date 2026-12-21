@@ -6,103 +6,185 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { action, makeObservable, observable } from 'mobx';
+import { Effect, Equal } from 'effect';
+import { AtomRef } from 'effect/reactivity';
 import { createElement } from 'react';
 
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { ConnectionInfoResource, ConnectionsManagerService, createConnectionParam } from '@cloudbeaver/core-connections';
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
+import {
+  cachedConnection,
+  captureConnectionLifetime,
+  createConnectionParam,
+  searchDatabases,
+  subscribeConnectionClear,
+} from '@cloudbeaver/core-connections';
+import { type CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import type { NotificationService } from '@cloudbeaver/core-events';
 import { ExecutorInterrupter, type IExecutorHandler } from '@cloudbeaver/core-executor';
+import type { ProjectInfo } from '@cloudbeaver/core-projects';
 import type { AdminConnectionSearchInfo } from '@cloudbeaver/core-sdk';
-import { OptionsPanelService, type OptionsPanelCloseEventData } from '@cloudbeaver/core-ui';
-import { ConnectionFormService, ConnectionFormState, getConnectionFormOptionsPart } from '@cloudbeaver/plugin-connections';
+import type { OptionsPanelService, OptionsPanelCloseEventData } from '@cloudbeaver/core-ui';
+import { type ConnectionFormService, ConnectionFormState, getConnectionFormOptionsPart } from '@cloudbeaver/plugin-connections';
 
 const SearchDatabase = importLazyComponent(() => import('./SearchDatabase.js').then(module => module.SearchDatabase));
 
-@injectable(() => [
-  NotificationService,
-  ConnectionInfoResource,
-  IServiceProvider,
-  OptionsPanelService,
-  ConnectionFormService,
-  CommonDialogService,
-  ConnectionsManagerService,
-])
+interface SearchSnapshot {
+  readonly hosts: string;
+  readonly databases: AdminConnectionSearchInfo[];
+  readonly disabled: boolean;
+  readonly formState: ConnectionFormState | null;
+}
+
+const initialSearch: SearchSnapshot = { hosts: 'localhost', databases: [], disabled: false, formState: null };
+
 export class ConnectionSearchService {
-  hosts = 'localhost';
-  databases: AdminConnectionSearchInfo[];
+  private readonly state = AtomRef.make(initialSearch);
+  readonly getSnapshot = (): SearchSnapshot => this.state.value;
+  readonly subscribe = (listener: () => void): (() => void) => this.state.subscribe(listener);
 
-  disabled = false;
-
-  formState: ConnectionFormState | null = null;
+  private get formState() {
+    return this.state.value.formState;
+  }
 
   private readonly searchPanel = () => createElement(SearchDatabase, { connectionSearchService: this });
   private readonly formGetter = () => this.searchPanel;
+  private readonly pending = new Set<() => void>();
+  private detach?: () => void;
+  private scope?: ReturnType<typeof captureConnectionLifetime>;
+  private searchController?: AbortController;
+  private retired = false;
+  private revision = 0;
+  private closing: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly notificationService: NotificationService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly serviceProvider: IServiceProvider,
     private readonly optionsPanelService: OptionsPanelService,
     private readonly connectionFormService: ConnectionFormService,
     private readonly commonDialogService: CommonDialogService,
-    private readonly connectionsManagerService: ConnectionsManagerService,
+    private readonly readCreationProjects: () => readonly ProjectInfo[],
   ) {
     this.optionsPanelService.closeTask.addHandler(this.closeHandler);
 
-    this.databases = [];
     this.search = this.search.bind(this);
     this.change = this.change.bind(this);
     this.select = this.select.bind(this);
-
-    makeObservable(this, {
-      hosts: observable,
-      databases: observable,
-      disabled: observable,
-      formState: observable.shallow,
-      select: action,
-    });
+  }
+  async dispose(): Promise<void> {
+    this.retired = true;
+    this.optionsPanelService.closeTask.removeHandler(this.closeHandler);
+    this.resetSession();
+    await this.closing;
   }
 
-  open(): void {
-    this.optionsPanelService.open(this.formGetter);
+  async open(): Promise<void> {
+    if (this.retired || this.detach) {
+      return;
+    }
+
+    const session = this.connectionFormService.inputs.effects.applicationIfInitialized?.current;
+
+    if (!session?.active) {
+      return;
+    }
+
+    const scope = captureConnectionLifetime(session);
+    const retired = session.subscribeRetirement(this.resetSession);
+    const cleared = subscribeConnectionClear(session, this.resetSession);
+    const detach = () => {
+      retired();
+      cleared();
+    };
+
+    this.scope = scope;
+    this.detach = detach;
+
+    try {
+      await this.optionsPanelService.open(this.formGetter, () => {
+        if (this.retired || !scope.current() || this.detach !== detach) {
+          this.optionsPanelService.invalidate(this.formGetter);
+        }
+      });
+    } finally {
+      if (this.detach === detach && !this.optionsPanelService.isOpen(this.formGetter)) {
+        this.close();
+      }
+    }
+  }
+
+  hasCreationProjects(): boolean {
+    return this.readCreationProjects().length > 0;
   }
 
   close(): void {
-    this.hosts = 'localhost';
-    this.databases = [];
+    this.revision++;
+    this.scope = undefined;
+    this.searchController?.abort();
+    this.searchController = undefined;
+    this.detach?.();
+    this.detach = undefined;
+
+    for (const dismiss of this.pending) {
+      dismiss();
+    }
+
+    this.pending.clear();
+    this.clearFormState();
+    this.state.set(initialSearch);
   }
 
+  private readonly resetSession = () => {
+    this.optionsPanelService.invalidate(this.formGetter);
+    this.close();
+  };
+
   async load(): Promise<void> {
-    if (this.databases.length === 0) {
+    if (this.state.value.databases.length === 0) {
       await this.search();
     }
   }
 
   async search(): Promise<void> {
-    if (this.disabled || !this.hosts || !this.hosts.trim()) {
+    const snapshot = this.state.value;
+    const scope = this.scope;
+
+    if (this.retired || !scope?.current() || snapshot.disabled || !snapshot.hosts.trim()) {
       return;
     }
 
-    this.disabled = true;
+    const revision = this.revision;
+    const controller = new AbortController();
+    this.searchController = controller;
+    const current = () => revision === this.revision && scope.current();
+    this.state.set({ ...snapshot, disabled: true });
 
     try {
-      const hosts = this.hosts
+      const hosts = snapshot.hosts
         .trim()
         .replace(/[\s,|+-]+/gm, ' ')
         .split(/[\s,|+-]/);
 
-      this.databases = await this.connectionInfoResource.searchDatabases(hosts);
-    } catch (exception: any) {
-      this.notificationService.logException(exception, 'Databases search failed');
+      const databases = await Effect.runPromise(searchDatabases(scope.session, hosts, current), { signal: controller.signal });
+
+      if (current()) {
+        this.state.set({ ...this.state.value, databases });
+      }
+    } catch (exception) {
+      if (current()) {
+        this.notificationService.logException(exception instanceof Error ? exception : new Error(String(exception)), 'Databases search failed');
+      }
     } finally {
-      this.disabled = false;
+      if (revision === this.revision) {
+        this.searchController = undefined;
+        this.state.set({ ...this.state.value, disabled: false });
+      }
     }
   }
 
   private readonly closeHandler: IExecutorHandler<OptionsPanelCloseEventData> = async (data, contexts) => {
+    if (!this.optionsPanelService.isOpen(this.formGetter)) {
+      return;
+    }
+
     if (data === 'before') {
       const isDialogClosed = await this.showUnsavedChangesDialog();
 
@@ -110,8 +192,7 @@ export class ConnectionSearchService {
         ExecutorInterrupter.interrupt(contexts);
         return;
       }
-
-      this.clearFormState();
+    } else {
       this.close();
     }
   };
@@ -126,7 +207,7 @@ export class ConnectionSearchService {
       !this.optionsPanelService.isOpen(this.formGetter) ||
       (this.optionsPart?.state.connectionId &&
         this.formState.state.projectId !== null &&
-        !this.connectionInfoResource.has(createConnectionParam(this.formState.state.projectId, this.optionsPart.state.connectionId)))
+        !cachedConnection(this.formState.access.session, createConnectionParam(this.formState.state.projectId, this.optionsPart.state.connectionId)))
     ) {
       return true;
     }
@@ -135,18 +216,25 @@ export class ConnectionSearchService {
       return true;
     }
 
-    const { status } = await this.commonDialogService.open(ConfirmationDialog, {
+    const draft = this.formState;
+    const dialog = this.commonDialogService.open(ConfirmationDialog, {
       title: 'ui_discard_changes',
       message: 'ui_discard_changes_message',
       confirmActionText: 'ui_discard',
       cancelActionText: 'ui_keep_editing',
     });
 
-    return status !== DialogueStateResult.Rejected;
+    const dismiss = () => this.commonDialogService.rejectDialog(dialog);
+    this.pending.add(dismiss);
+    const { status } = await dialog.finally(() => this.pending.delete(dismiss));
+
+    return this.formState === draft && status !== DialogueStateResult.Rejected;
   }
 
   change(hosts: string): void {
-    this.hosts = hosts;
+    if (this.detach && !this.retired && !this.state.value.disabled) {
+      this.state.set({ ...this.state.value, hosts });
+    }
   }
 
   saveConnection(): void {
@@ -158,15 +246,21 @@ export class ConnectionSearchService {
   }
 
   async select(database: AdminConnectionSearchInfo): Promise<void> {
-    const projects = this.connectionsManagerService.createConnectionProjects;
+    const scope = this.scope;
+
+    if (this.retired || !scope?.current() || !this.state.value.databases.includes(database)) {
+      return;
+    }
+
+    const projects = this.readCreationProjects();
 
     if (projects.length === 0) {
       this.notificationService.logError({ title: 'core_projects_no_default_project' });
       return;
     }
 
-    this.formState?.dispose();
-    this.formState = new ConnectionFormState(this.serviceProvider, this.connectionFormService, {
+    this.clearFormState();
+    const draft = new ConnectionFormState(this.connectionFormService, {
       projectId: projects[0]!.id,
       availableDrivers: database.possibleDrivers,
       type: 'public',
@@ -174,18 +268,37 @@ export class ConnectionSearchService {
       connectionId: undefined,
     });
 
-    await this.optionsPart?.load();
-    await this.optionsPart?.setDriverId(database.defaultDriver);
+    const current = () => this.formState === draft && draft.current && scope.current();
+    const part = getConnectionFormOptionsPart(draft);
+    draft.disposeTask.addHandler(() => {
+      if (this.formState === draft) {
+        this.state.set({ ...this.state.value, formState: null });
+      }
+    });
 
-    this.optionsPart!.state.host = database.host;
-    this.optionsPart!.state.port = String(database.port);
-    this.optionsPart!.state.driverId = database.defaultDriver;
+    this.state.set({ ...this.state.value, formState: Equal.byReferenceUnsafe(draft) });
+    await part.load();
 
-    this.formState.disposeTask.addHandler(this.goBack.bind(this));
+    if (!current()) {
+      return;
+    }
+
+    await part.setDriverId(database.defaultDriver);
+
+    if (!current()) {
+      return;
+    }
+
+    part.applyDefaults({ host: database.host, port: String(database.port), driverId: database.defaultDriver });
   }
 
   private clearFormState() {
-    this.formState?.dispose();
-    this.formState = null;
+    const draft = this.formState;
+
+    if (draft) {
+      this.state.set({ ...this.state.value, formState: null });
+
+      this.closing = Promise.all([this.closing, draft.dispose()]).then(() => undefined);
+    }
   }
 }

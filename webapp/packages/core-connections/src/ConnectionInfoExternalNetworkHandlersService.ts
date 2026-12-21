@@ -16,8 +16,13 @@ export type ConnectionInfoExternalNetworkHandlersProvider = (key: IConnectionInf
 export class ConnectionInfoExternalNetworkHandlersService {
   private readonly providerRegistry = new Map<string, ConnectionInfoExternalNetworkHandlersProvider>();
 
-  registerProvider(providerId: string, provider: ConnectionInfoExternalNetworkHandlersProvider): void {
+  registerProvider(providerId: string, provider: ConnectionInfoExternalNetworkHandlersProvider): () => void {
     this.providerRegistry.set(providerId, provider);
+    return () => {
+      if (this.providerRegistry.get(providerId) === provider) {
+        this.providerRegistry.delete(providerId);
+      }
+    };
   }
 
   async getProvidedHandlers(connectionKey: IConnectionInfoParams): Promise<readonly string[]> {

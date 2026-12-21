@@ -17,7 +17,7 @@ import type { CachedResourceKey, IResource } from './IResource.js';
 import type { ResourceKey, ResourceKeySimple } from './ResourceKey.js';
 import type { ResourceKeyAlias } from './ResourceKeyAlias.js';
 import { isResourceKeyList, resourceKeyList, ResourceKeyList } from './ResourceKeyList.js';
-import { ResourceKeyListAlias, resourceKeyListAlias } from './ResourceKeyListAlias.js';
+import { ResourceKeyListAlias } from './ResourceKeyListAlias.js';
 import { ResourceKeyUtils } from './ResourceKeyUtils.js';
 import { CachedResourceOffsetPageTargetKey } from './CachedResourceOffsetPageKeys.js';
 
@@ -32,7 +32,7 @@ export type CachedMapResourceGetter<TValue, TIncludes> = CachedResourceValueIncl
 export type CachedMapResourceLoader<TRealKey, TKey, TValue, TIncludes> =
   TRealKey extends ResourceKeyList<TKey> ? Array<CachedResourceValueIncludes<TValue, TIncludes>> : CachedResourceValueIncludes<TValue, TIncludes>;
 
-export const CachedMapAllKey = resourceKeyListAlias('@cached-map-resource/all');
+import { CachedMapAllKey } from './ResourceKeys.js';
 
 /**
  * CachedMapResource is a resource that stores data in a Map.

@@ -7,8 +7,7 @@
  */
 
 import { useMemo } from 'react';
-import { ThemeService } from '@cloudbeaver/core-theming';
-import { useService } from '@cloudbeaver/core-di';
+import { useThemeSnapshot } from '@cloudbeaver/core-blocks';
 import type { IFormatRule, IFormatRuleParameter } from '../../formatting/IFormatRule.js';
 import type { IFormatRuleState } from '../../formatting/IFormatRuleState.js';
 import { getValueForRuleParameter } from '../../formatting/getValueForRuleParameter.js';
@@ -30,8 +29,7 @@ interface IColorScaleParameters {
 }
 
 export function useColorScaleParameters(rule: IFormatRule, state: IFormatRuleState): IColorScaleParameters {
-  const themeService = useService(ThemeService);
-  const themeType = themeService.currentTheme?.type;
+  const themeType = useThemeSnapshot()?.type;
 
   return useMemo(() => {
     const surfaceColor = getSurfaceColor(themeType);

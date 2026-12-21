@@ -5,22 +5,28 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, computed, observable } from 'mobx';
+import { action, computed, observable, runInAction, toJS } from 'mobx';
 
 import { useObservableRef } from '@cloudbeaver/core-blocks';
 import {
   type ConnectionInfoAuthProperties,
-  ConnectionAuthProperties,
-  ConnectionInfoResource,
+  connectionAuthPropertiesQuery,
+  connectionNetworkHandlers,
+  readConnectionEvidence,
+  initializeDatabaseConnection,
+  cachedConnection,
+  captureConnectionAdmission,
   type ConnectionInitConfig,
   type DBDriver,
-  DriverCatalogBootstrap,
+  driverCatalogState,
   isConnectionInfoParamEqual,
   toCompatibleDriver,
   type IConnectionInfoParams,
   USER_NAME_PROPERTY_ID,
 } from '@cloudbeaver/core-connections';
-import { useService } from '@cloudbeaver/core-di';
+import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
+import { Effect } from 'effect';
+import { useLayoutEffect, useRef } from 'react';
 import { NetworkHandlerAuthType } from '@cloudbeaver/core-sdk';
 import type { ILoadableState } from '@cloudbeaver/core-utils';
 
@@ -46,11 +52,9 @@ export function useDatabaseCredentialsAuthDialog(
   networkHandlers: string[],
   resetCredentials?: boolean,
   onInit?: () => void,
-) {
-  const connectionInfoResource = useService(ConnectionInfoResource);
-  const driverCatalogBootstrap = useService(DriverCatalogBootstrap);
-  const connectionAuthPropertiesReader = useService(ConnectionAuthProperties);
-
+): IState {
+  const session = useEffectSession();
+  const owner = useRef(0);
   const state: IState = useObservableRef(
     () => ({
       get authModelId() {
@@ -73,80 +77,136 @@ export function useDatabaseCredentialsAuthDialog(
         saveCredentials: false,
       } as IConnectionAuthenticationConfig,
       async load() {
-        if (this.loaded || this.loading) {
+        const session = this.session;
+
+        if (!session?.active || this.loaded || this.loading) {
           return;
         }
+
+        const key = { ...this.key };
+        const revision = owner.current;
+        const admission = captureConnectionAdmission(session, key);
+        const current = () => owner.current === revision && admission.current() && isConnectionInfoParamEqual(key, this.key);
 
         try {
           this.exception = null;
           this.loading = true;
-          const key = this.key;
-          const lifetime = this.driverCatalogBootstrap.captureRead();
+          const catalog = session.registry.get(driverCatalogState);
 
-          const [connectionAuthProperties, connection, connectionNetworkHandlersConfig] = await Promise.all([
-            this.connectionAuthPropertiesReader.load(key),
-            this.connectionInfoResource.load(key),
-            this.connectionInfoResource.readNetworkHandlers(key),
-          ]);
+          if (!catalog) {
+            throw new Error('The driver catalog is unavailable');
+          }
 
-          if (!lifetime.isCurrent() || !isConnectionInfoParamEqual(key, this.key)) {
+          const epoch = session.registry.get(catalog.clearRevision);
+          const [connectionAuthProperties, evidence, connectionNetworkHandlersConfig] = await Effect.runPromise(
+            Effect.all(
+              [connectionAuthPropertiesQuery.read(session, key), readConnectionEvidence(session, key), connectionNetworkHandlers.read(session, key)],
+              { concurrency: 'unbounded' },
+            ),
+          );
+
+          if (!current()) {
             return;
           }
 
-          const read = this.driverCatalogBootstrap.captureDriver(connection.driverId);
-          const driver = await read.run();
+          if (!connectionAuthProperties || !evidence.isCurrent()) {
+            throw new Error('The connection authentication read was superseded');
+          }
 
-          if (!read.isCurrent() || !isConnectionInfoParamEqual(key, this.key)) {
+          const request = { driverId: evidence.connection.driverId };
+          const view = catalog.query(request);
+          await Effect.runPromise(
+            session.run(
+              session.registry.get(view).result._tag === 'Failure' ? catalog.refreshSnapshot(request, epoch) : catalog.readSnapshot(request, epoch),
+            ),
+          );
+
+          if (!current()) {
             return;
           }
 
-          if (connectionAuthProperties.authNeeded) {
-            const property = connectionAuthProperties?.authProperties.find(property => property.id === USER_NAME_PROPERTY_ID);
+          const driver = session.registry.get(view).drivers[0];
 
-            if (property?.value) {
-              this.config.credentials[USER_NAME_PROPERTY_ID] = property.value;
-            }
+          if (!driver || !evidence.isCurrent() || session.registry.get(catalog.clearRevision) !== epoch) {
+            throw new Error('The connection driver is unavailable');
           }
 
-          for (const id of this.networkHandlers) {
-            const handler = connectionNetworkHandlersConfig.find(handler => handler.id === id);
+          runInAction(() => {
+            if (connectionAuthProperties.authNeeded) {
+              const property = connectionAuthProperties?.authProperties.find(property => property.id === USER_NAME_PROPERTY_ID);
 
-            if (handler && (handler.userName || handler.authType !== NetworkHandlerAuthType.Password)) {
-              this.config.networkHandlersConfig.push({
-                id: handler.id,
-                authType: handler.authType,
-                userName: handler.userName,
-                password: handler.password,
-                savePassword: handler.savePassword,
-              });
+              if (property?.value) {
+                this.config.credentials[USER_NAME_PROPERTY_ID] = property.value;
+              }
             }
-          }
 
-          this.config.saveCredentials = connectionAuthProperties.saveCredentials;
-          this.connectionAuthProperties = connectionAuthProperties;
-          this.driver = toCompatibleDriver(driver);
+            for (const id of this.networkHandlers) {
+              const handler = connectionNetworkHandlersConfig.find(handler => handler.id === id);
 
-          this.loaded = true;
+              if (handler && (handler.userName || handler.authType !== NetworkHandlerAuthType.Password)) {
+                this.config.networkHandlersConfig.push({
+                  id: handler.id,
+                  authType: handler.authType,
+                  userName: handler.userName,
+                  password: handler.password,
+                  savePassword: handler.savePassword,
+                });
+              }
+            }
+
+            this.config.saveCredentials = connectionAuthProperties.saveCredentials;
+            this.connectionAuthProperties = connectionAuthProperties;
+            this.driver = toCompatibleDriver(driver);
+
+            this.loaded = true;
+            this.admitted = admission.current;
+          });
         } catch (exception: any) {
-          this.exception = exception;
+          if (current()) {
+            runInAction(() => {
+              this.exception = exception;
+            });
+          }
         } finally {
-          this.loading = false;
+          if (owner.current === revision) {
+            runInAction(() => {
+              this.loading = false;
+            });
+          }
         }
       },
+      admitted: () => false as boolean,
       async login() {
-        if (this.authenticating) {
+        const session = this.session;
+
+        if (!session?.active || !this.loaded || this.authenticating || !this.admitted()) {
           return;
         }
+
+        const revision = owner.current;
+        const config = toJS(this.getConfig());
+        const current = () => revision === owner.current && this.admitted() && isConnectionInfoParamEqual(this.key, config);
 
         try {
           this.authException = null;
           this.authenticating = true;
-          await this.connectionInfoResource.init(this.getConfig());
-          this.onInit?.();
+          const result = await Effect.runPromise(initializeDatabaseConnection(session, config));
+
+          if (current() && cachedConnection(session, config) === result) {
+            this.onInit?.();
+          }
         } catch (exception: any) {
-          this.authException = exception;
+          if (current()) {
+            runInAction(() => {
+              this.authException = exception;
+            });
+          }
         } finally {
-          this.authenticating = false;
+          if (revision === owner.current) {
+            runInAction(() => {
+              this.authenticating = false;
+            });
+          }
         }
       },
       getConfig() {
@@ -193,14 +253,29 @@ export function useDatabaseCredentialsAuthDialog(
       login: action.bound,
     },
     {
-      connectionInfoResource,
-      driverCatalogBootstrap,
+      session,
       key,
       networkHandlers,
       resetCredentials,
-      connectionAuthPropertiesReader,
       onInit,
     },
+  );
+
+  useLayoutEffect(
+    () => () => {
+      owner.current++;
+      runInAction(() => {
+        state.loaded = false;
+        state.loading = false;
+        state.authenticating = false;
+        state.driver = null;
+        state.connectionAuthProperties = null;
+        state.authException = null;
+        state.exception = null;
+        state.config = { credentials: {}, networkHandlersConfig: [], saveCredentials: false };
+      });
+    },
+    [session, key.projectId, key.connectionId, state],
   );
 
   return state;

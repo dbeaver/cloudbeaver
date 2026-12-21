@@ -76,6 +76,8 @@ export class Christmas {
   private stopTimeoutId: number | undefined = undefined;
   private mouseMovingTimeoutId: number | undefined = undefined;
   private isRunning = false;
+  private frame?: number;
+  private retired = false;
   public isSnowFalling = false;
 
   constructor() {
@@ -216,7 +218,7 @@ export class Christmas {
 
   private clean() {
     if (this.canvas) {
-      document.body.removeChild(this.canvas);
+      this.canvas.remove();
       this.canvas = null;
       this.ctx = null;
       this.isRunning = false;
@@ -253,7 +255,7 @@ export class Christmas {
 
     // Skip frame, keep 60 FPS
     if (timestamp - this.lastFrameTime < FRAME_DURATION) {
-      requestAnimationFrame(this.renderSnow.bind(this));
+      this.frame = requestAnimationFrame(this.renderSnow.bind(this));
       return;
     }
 
@@ -274,10 +276,15 @@ export class Christmas {
       this.drawSnowflake(flake);
     }
 
-    requestAnimationFrame(this.renderSnow.bind(this));
+    this.frame = requestAnimationFrame(this.renderSnow.bind(this));
   }
 
-  start() {
+  start(): void {
+    if (this.retired) {
+      return;
+    }
+
+    clearTimeout(this.stopTimeoutId);
     this.calculateMaxFlakesCount(window.innerWidth, window.innerHeight);
     this.isSnowFalling = true;
 
@@ -297,11 +304,24 @@ export class Christmas {
     }
   }
 
-  stop() {
+  stop(): void {
     window.removeEventListener('resize', this.onResizeDebounced);
     window.removeEventListener('mousemove', this.onMouseMove);
     document.removeEventListener('mouseleave', this.onMouseLeave);
     this.isSnowFalling = false;
     clearTimeout(this.stopTimeoutId);
+  }
+
+  dispose(): void {
+    this.retired = true;
+    this.stop();
+    clearTimeout(this.mouseMovingTimeoutId);
+
+    if (this.frame !== undefined) {
+      cancelAnimationFrame(this.frame);
+    }
+
+    this.clean();
+    this.flakes.length = 0;
   }
 }

@@ -5,15 +5,21 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import {
+  useSessionNotifications,
+  useSessionDialogs,
+  useAuthenticationAdministration,
+  ConfirmationDialogDelete,
+  useObservableRef,
+  useTranslate,
+} from '@cloudbeaver/core-blocks';
 
 import { action, observable } from 'mobx';
 
-import { TeamsResource } from '@cloudbeaver/core-authentication';
-import { ConfirmationDialogDelete, useObservableRef, useTranslate } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
-import { CachedMapAllKey, resourceKeyList } from '@cloudbeaver/core-resource';
+import type { TeamsResource } from '@cloudbeaver/core-authentication';
+
+import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import { resourceKeyList } from '@cloudbeaver/core-resource';
 import type { ITableSelection } from '@cloudbeaver/plugin-data-grid';
 
 interface State {
@@ -25,9 +31,9 @@ interface State {
 }
 
 export function useTeamsTable(selection: ITableSelection): Readonly<State> {
-  const notificationService = useService(NotificationService);
-  const commonDialogService = useService(CommonDialogService);
-  const teamsResource = useService(TeamsResource);
+  const notificationService = useSessionNotifications();
+  const commonDialogService = useSessionDialogs();
+  const teamsResource = useAuthenticationAdministration().teams;
 
   const translate = useTranslate();
 
@@ -41,7 +47,7 @@ export function useTeamsTable(selection: ITableSelection): Readonly<State> {
 
         try {
           this.processing = true;
-          await this.teamsResource.refresh(CachedMapAllKey);
+          await this.teamsResource.refresh();
           notificationService.logSuccess({ title: 'administration_teams_team_list_update_success' });
         } catch (exception: any) {
           notificationService.logException(exception, 'administration_teams_team_list_update_fail');

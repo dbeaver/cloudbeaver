@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { makeObservable, observable } from 'mobx';
+import { AtomRef } from 'effect/reactivity';
 
 import { injectable } from '@cloudbeaver/core-di';
 import { type IVersion, VersionService } from '@cloudbeaver/core-version';
@@ -23,15 +23,16 @@ export type InstructionComponent = React.FunctionComponent<IInstructionProps>;
 export class VersionUpdateService {
   generalInstructionsGetter: (() => React.FC) | null = null;
   versionInstructionGetter: (() => InstructionComponent) | null;
-  instructionLink: string | null;
+  private readonly link = AtomRef.make<string | null>(null);
+  readonly subscribe = (listener: () => void): (() => void) => this.link.subscribe(listener);
+  readonly getSnapshot = (): string | null => this.link.value;
+
+  get instructionLink(): string | null {
+    return this.link.value;
+  }
 
   constructor(private readonly versionService: VersionService) {
     this.versionInstructionGetter = null;
-    this.instructionLink = null;
-
-    makeObservable(this, {
-      instructionLink: observable.ref,
-    });
   }
 
   isUpdateAvailable(latest: IVersion | undefined): boolean {
@@ -45,7 +46,7 @@ export class VersionUpdateService {
   }
 
   registerInstructionLink(link: string): void {
-    this.instructionLink = link;
+    this.link.set(link);
   }
 
   registerVersionInstruction(componentGetter: () => InstructionComponent): void {

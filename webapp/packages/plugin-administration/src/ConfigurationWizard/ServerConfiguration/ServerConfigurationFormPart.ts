@@ -10,7 +10,7 @@ import {
   ADMIN_USERNAME_MIN_LENGTH,
   AUTH_PROVIDER_LOCAL_ID,
   type PublicAuthProviderAccess,
-  type PasswordPolicyService,
+  passwordViolation,
 } from '@cloudbeaver/core-authentication';
 import { executionExceptionContext, ExecutorInterrupter, type IExecutionContextProvider, type IExecutorHandler } from '@cloudbeaver/core-executor';
 import type { PasswordPolicy, ProductMetadataAccess, ServerConfigResource } from '@cloudbeaver/core-root';
@@ -47,8 +47,7 @@ export class ServerConfigurationFormPart implements IFormPart<IServerConfigurati
     private readonly navigatorDefaults: ReturnType<NavigatorDefaultsBootstrap['capture']>,
     private readonly authProviders: ReturnType<PublicAuthProviderAccess['capture']>,
     private readonly readPasswordPolicy: (signal: AbortSignal) => Promise<PasswordPolicy>,
-    private readonly passwordPolicyService: PasswordPolicyService,
-    private readonly localizationService: LocalizationService,
+    private readonly translate: LocalizationService['translate'],
     readonly editor: ConfigurationEditor,
   ) {
     const format = () => editor.format();
@@ -253,7 +252,7 @@ export class ServerConfigurationFormPart implements IFormPart<IServerConfigurati
 
       if (!isIp(window.location.hostname) && serverConfig.supportedHosts.trim() && !serverConfig.supportedHosts.includes(currentHost)) {
         validation.error(
-          this.localizationService.translate('administration_configuration_wizard_configuration_supported_hosts_warning', undefined, {
+          this.translate('administration_configuration_wizard_configuration_supported_hosts_warning', undefined, {
             host: currentHost,
           }),
         );
@@ -267,10 +266,10 @@ export class ServerConfigurationFormPart implements IFormPart<IServerConfigurati
           const policy = await this.readPasswordPolicy(this.formState.readSignal);
           this.formState.assertActive();
           const isNameValid = serverConfig.adminName && serverConfig.adminName.length >= ADMIN_USERNAME_MIN_LENGTH;
-          const isPasswordValid = this.passwordPolicyService.validatePassword(serverConfig.adminPassword ?? '', policy);
+          const violation = passwordViolation(serverConfig.adminPassword ?? '', policy);
           const isPasswordRepeated = isValuesEqual(serverConfig.adminPassword, serverConfig.adminPasswordRepeat, null);
 
-          if (!isNameValid || !isPasswordValid.isValid || !isPasswordRepeated) {
+          if (!isNameValid || violation || !isPasswordRepeated) {
             ExecutorInterrupter.interrupt(contexts);
           }
         }

@@ -9,7 +9,7 @@
 import { observer } from 'mobx-react-lite';
 import { useCallback, useSyncExternalStore } from 'react';
 
-import type { ServerConfigurationFeatureGroupsService } from '@cloudbeaver/core-administration';
+import type { IServerConfigurationFeatureGroupSource, ServerConfigurationFeatureGroupsService } from '@cloudbeaver/core-administration';
 import type { BaseFeatures } from '@cloudbeaver/core-root';
 import type { ApplicationFeature } from '@cloudbeaver/core-root/Effect/state/serverFeatureCatalog.js';
 
@@ -20,9 +20,12 @@ interface IServerConfigurationFeatureListRendererProps {
   editor: ConfigurationEditor;
   groupId?: string;
   baseFeatures: BaseFeatures;
-  groups: ServerConfigurationFeatureGroupsService;
+  groups: ServerConfigurationFeatureGroupsService | IServerConfigurationFeatureGroupSource;
   features: readonly ApplicationFeature[];
 }
+
+const subscribeToNoGroups = () => () => {};
+const getEmptyGroupRevision = () => 0;
 
 export const ServerConfigurationFeatureListRenderer = observer(function ServerConfigurationFeatureListRenderer({
   editor,
@@ -38,8 +41,12 @@ export const ServerConfigurationFeatureListRenderer = observer(function ServerCo
 
   const getSnapshot = useCallback(() => (editor.isActive ? editor.current.draft.serverConfig.enabledFeatures : undefined), [editor]);
   const enabledFeatures = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const canRender = features.length > 0 && editor.isActive;
+  const scopedGroups = 'getRevision' in groups;
+  const groupRevision = canRender && scopedGroups ? groups.getRevision : getEmptyGroupRevision;
+  useSyncExternalStore(canRender && scopedGroups ? groups.subscribe : subscribeToNoGroups, groupRevision, groupRevision);
 
-  if (features.length === 0 || !editor.isActive) {
+  if (!canRender) {
     return null;
   }
 
@@ -48,7 +55,7 @@ export const ServerConfigurationFeatureListRenderer = observer(function ServerCo
       {features
         .slice()
         .sort((a, b) => a.label.localeCompare(b.label))
-        .filter(feature => groups.featureGroups.get(feature.id) === groupId)
+        .filter(feature => (scopedGroups ? groups.getGroup(feature.id) : groups.featureGroups.get(feature.id)) === groupId)
         .map(feature => (
           <ServerConfigurationFeature
             key={feature.id}

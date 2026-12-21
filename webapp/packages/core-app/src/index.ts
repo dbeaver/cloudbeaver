@@ -19,12 +19,12 @@ export {
   useBoundShellExceptionReporter,
   useBoundShellMenu,
   useBoundShellMenuBinding,
-  useBoundShellSplitPreferences,
   useBoundShellTheme,
 } from './AppScreen/ShellThemeContext.js';
 
 // components
 export * from './BodyLazy.js';
+export { bindApplicationViews } from './bindApplicationViews.js';
 
 //styles for skip nav links
 import styles from './AppScreen/SkipNavLinks.module.css';

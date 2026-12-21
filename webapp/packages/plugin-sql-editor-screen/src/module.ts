@@ -6,40 +6,69 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
-import { ScreenService } from '@cloudbeaver/core-routing';
-import { SqlDataSourceService, SqlEditorModelService, SqlEditorService, SqlQueryService } from '@cloudbeaver/plugin-sql-editor';
+import { Context, Effect, Layer } from 'effect';
+import {
+  Bootstrap,
+  ModuleRegistry,
+  value,
+  type ApplicationServices,
+  type RegisterAfterBootstrap,
+  type RegisterBootstrapSlot,
+} from '@cloudbeaver/core-di';
+import { ProductSession } from '@cloudbeaver/core-root/module';
+import { ProductRouting } from '@cloudbeaver/core-routing/module';
+import { productUI } from '@cloudbeaver/core-ui/module';
+import { registerKeyBindingHandler } from '@cloudbeaver/core-view';
+import { acquireSqlWorkspace } from '@cloudbeaver/plugin-sql-editor/module';
 import { PluginBootstrap } from './PluginBootstrap.js';
 import { SettingsProviderService, SettingsResolverService } from '@cloudbeaver/core-settings';
 import { SqlEditorScreenSettingsService } from './SqlEditorScreenSettingsService.js';
 import { SqlEditorScreenBootstrap } from './Screen/SqlEditorScreenBootstrap.js';
 import { SqlEditorScreenService } from './Screen/SqlEditorScreenService.js';
-import { LocaleService } from './LocaleService.js';
+import { registerLocale } from './LocaleService.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-sql-editor-screen',
 
-  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
-    if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(LocaleService).addSingleton(PluginBootstrap).addSingleton(SqlEditorScreenBootstrap);
-      serviceCollection.addSingleton(SqlEditorScreenService, provider => {
-        const screens = provider.getService(ScreenService);
-        const settings = provider.getService(SqlEditorScreenSettingsService);
-        const models = provider.getService(SqlEditorModelService);
-        const dataSources = provider.getService(SqlDataSourceService);
-        const editorService = provider.getService(SqlEditorService);
-        const queryService = provider.getService(SqlQueryService);
+  configure: (
+    serviceCollection,
+    _registerAfterBootstrap?: RegisterAfterBootstrap,
+    registerBootstrapSlot?: RegisterBootstrapSlot,
+    services?: ApplicationServices,
+  ) => {
+    const ui = productUI(services);
 
-        return new SqlEditorScreenService(screens, settings, models, dataSources, editorService, queryService);
+    if (registerBootstrapSlot && services && ui) {
+      const { settings } = Context.getUnsafe(services, ProductSession);
+      const { screens } = Context.getUnsafe(services, ProductRouting);
+      const { models, sources, editor, queries } = acquireSqlWorkspace(services);
+      const preferences = new SqlEditorScreenSettingsService(settings.provider, settings.resolver);
+      ui.registration.acquire(Layer.effectDiscard(Effect.addFinalizer(() => Effect.sync(() => preferences[Symbol.dispose]()))), Context.empty());
+      const screen = new SqlEditorScreenService(screens, preferences, models, sources, editor, queries);
+      const service = new PluginBootstrap(ui.view.actions, ui.view.bindings, screen, ui.notifications, ui.view.menus, sources, preferences);
+      const bootstrap = new SqlEditorScreenBootstrap(screens, screen);
+      serviceCollection
+        .addTransient(SqlEditorScreenService, value(screen))
+        .addTransient(SqlEditorScreenSettingsService, value(preferences))
+        .addTransient(PluginBootstrap, value(service))
+        .addTransient(SqlEditorScreenBootstrap, value(bootstrap));
+
+      registerBootstrapSlot(registerLocale);
+      registerBootstrapSlot(() => {
+        preferences.register();
+        return {
+          register: () => service.register(binding => registerKeyBindingHandler(ui.registration, binding)),
+          load: () => service.load(),
+        };
       });
 
-      registerBootstrapSlot(provider => provider.getService(LocaleService));
-      registerBootstrapSlot(provider => provider.getService(PluginBootstrap));
-      registerBootstrapSlot(provider => provider.getService(SqlEditorScreenBootstrap));
+      registerBootstrapSlot(() => bootstrap);
+
+      return;
     } else {
       serviceCollection
         .addSingleton(SqlEditorScreenService)
-        .addSingleton(Bootstrap, LocaleService)
+        .addSingleton(Bootstrap, registerLocale)
         .addSingleton(Bootstrap, PluginBootstrap)
         .addSingleton(Bootstrap, SqlEditorScreenBootstrap);
     }

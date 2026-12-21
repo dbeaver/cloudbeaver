@@ -6,22 +6,34 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
-import { SessionExpireService } from '@cloudbeaver/core-root';
+import {
+  Bootstrap,
+  ModuleRegistry,
+  value,
+  type ApplicationServices,
+  type RegisterAfterBootstrap,
+  type RegisterBootstrapSlot,
+} from '@cloudbeaver/core-di';
+import { acquireAdministrationConfiguration } from '@cloudbeaver/plugin-administration/module';
 
 import { PluginBootstrap } from './PluginBootstrap.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-top-app-bar-administration',
 
-  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
-    if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(PluginBootstrap);
-      registerBootstrapSlot(provider => {
-        const bootstrap = provider.getService(PluginBootstrap);
+  configure: (
+    serviceCollection,
+    _registerAfterBootstrap?: RegisterAfterBootstrap,
+    registerBootstrapSlot?: RegisterBootstrapSlot,
+    services?: ApplicationServices,
+  ) => {
+    const configuration = acquireAdministrationConfiguration(services);
 
-        return { register: () => bootstrap.registerWithProvider(provider, provider.getService(SessionExpireService)), load: () => bootstrap.load() };
-      });
+    if (registerBootstrapSlot && configuration) {
+      const { header, application, expiry } = configuration;
+      const bootstrap = new PluginBootstrap(header);
+      serviceCollection.addTransient(PluginBootstrap, value(bootstrap));
+      registerBootstrapSlot(() => ({ register: () => bootstrap.registerWithHeader(application, expiry), load: () => bootstrap.load() }));
     } else {
       serviceCollection.addSingleton(Bootstrap, PluginBootstrap);
     }

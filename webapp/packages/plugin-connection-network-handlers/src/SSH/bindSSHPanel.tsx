@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { BoundSelect, type useAutoLoad, useAutoLoadWith } from '@cloudbeaver/core-blocks';
-import { type IServiceProvider, useCurrentServiceProvider } from '@cloudbeaver/core-di';
+import { useEffectApplicationSessionOwner } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import type { LocalizationService } from '@cloudbeaver/core-localization';
 import type { SessionExpireService } from '@cloudbeaver/core-root';
 import type { TabContainerPanelComponent } from '@cloudbeaver/core-ui';
@@ -14,10 +14,10 @@ import type { IConnectionFormProps } from '@cloudbeaver/plugin-connections';
 import { createSSHForm } from '@cloudbeaver/plugin-network-handlers';
 
 import { createSSH } from './SSH.js';
-import { createSSHPanel, SSHPanel } from './SSHPanel.js';
+import { createSSHPanel } from './SSHPanel.js';
 
 export function bindSSHPanel(
-  provider: IServiceProvider,
+  application: NonNullable<ReturnType<typeof useEffectApplicationSessionOwner>>,
   expiry: Pick<SessionExpireService, 'getExpiredSnapshot'>,
   translationSource: Pick<LocalizationService, 'translate' | 'subscribeTranslation'>,
 ): TabContainerPanelComponent<IConnectionFormProps> {
@@ -31,9 +31,7 @@ export function bindSSHPanel(
   const BoundSSHForm = createSSHForm(props => <BoundSelect {...props} translationSource={translationSource} />);
   const BoundPanel = createSSHPanel(useBoundAutoLoad, createSSH(useBoundAutoLoad, BoundSSHForm));
 
-  return function ProviderSSHPanel(props) {
-    const currentProvider = useCurrentServiceProvider();
-
-    return currentProvider === provider ? <BoundPanel {...props} /> : <SSHPanel {...props} />;
+  return function ScopedSSHPanel(props) {
+    return useEffectApplicationSessionOwner() === application ? <BoundPanel {...props} /> : null;
   };
 }

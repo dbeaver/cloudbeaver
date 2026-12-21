@@ -7,32 +7,20 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { useCurrentServiceProvider } from '@cloudbeaver/core-di';
+import { useAutoLoadWith, usePlaceholder } from '@cloudbeaver/core-blocks';
 import type { TabContainerPanelComponent } from '@cloudbeaver/core-ui';
 
-import { DATA_CONTEXT_PUBLIC_CONNECTION_FORM_RENDER_BINDING } from '../../PublicConnectionForm/DATA_CONTEXT_PUBLIC_CONNECTION_FORM_RENDER_BINDING.js';
+import { connectionDraft } from '../ConnectionFormState.js';
 import type { IConnectionFormProps } from '../IConnectionFormState.js';
-import { BoundOptionsPanelView } from './BoundOptionsPanelView.js';
-import { OptionsPanelCompatibility } from './OptionsPanelCompatibility.js';
-import { OptionsPanelView } from './OptionsPanelView.js';
+import { getConnectionFormOptionsPart } from './getConnectionFormOptionsPart.js';
+import { OptionsEntry } from './OptionsEntry.js';
 
 export const OptionsPanel: TabContainerPanelComponent<IConnectionFormProps> = observer(function OptionsPanel(props) {
-  const provider = useCurrentServiceProvider();
-  const binding = props.formState.dataContext.get(DATA_CONTEXT_PUBLIC_CONNECTION_FORM_RENDER_BINDING);
+  const { service } = connectionDraft(props.formState);
+  const optionsPart = getConnectionFormOptionsPart(props.formState);
+  useAutoLoadWith(service.inputs.expiry, OptionsPanel, optionsPart);
+  const [presentation] = usePlaceholder({ container: service.optionsPresentationContainer, props });
+  const Presentation = presentation?.component ?? OptionsEntry;
 
-  if (binding && binding.provider === provider) {
-    if (binding.optionsAutoLoadExpiry) {
-      return (
-        <BoundOptionsPanelView
-          panelProps={props}
-          optionsPresentationContainer={binding.optionsPresentationContainer}
-          expiry={binding.optionsAutoLoadExpiry}
-        />
-      );
-    }
-
-    return <OptionsPanelView panelProps={props} optionsPresentationContainer={binding.optionsPresentationContainer} />;
-  }
-
-  return <OptionsPanelCompatibility panelProps={props} />;
+  return <Presentation {...props} />;
 });

@@ -5,10 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { makeObservable, observable } from 'mobx';
-
 import { injectable } from '@cloudbeaver/core-di';
 
+import { createActiveViewObservation } from './ActiveViewObservation.js';
+import { ActiveViewOwner } from './ActiveViewOwner.js';
 import type { IActiveView } from './IActiveView.js';
 import type { IView } from './IView.js';
 
@@ -16,66 +16,32 @@ import type { IView } from './IView.js';
 export class ViewService {
   /** Current view in focus */
   get primaryView(): IActiveView<any> | null {
-    return this.view?.getView() || null;
+    return this.observation.primaryView;
   }
 
   /** List of active views, the first element is primaryView */
   get activeViews(): IActiveView<any>[] {
-    return this.activeViewList
-      .slice()
-      .sort((viewA, viewB) => {
-        if (viewA === this.view) {
-          return -1;
-        }
-
-        if (viewB === this.view) {
-          return 1;
-        }
-
-        return 0;
-      })
-      .map(view => view.getView())
-      .filter<IActiveView<any>>((view): view is IActiveView<any> => view !== null);
+    return this.observation.activeViews;
   }
 
-  private view: IView<any> | null;
-  private readonly activeViewList: IView<any>[];
-
-  constructor() {
-    this.view = null;
-    this.activeViewList = [];
-
-    makeObservable<this, 'view' | 'activeViewList'>(this, {
-      view: observable.ref,
-      activeViewList: observable.shallow,
-    });
-  }
+  constructor(
+    private readonly owner = ActiveViewOwner.unscoped(),
+    private readonly observation = createActiveViewObservation(owner),
+  ) {}
 
   setPrimaryView(view: IView<any>): void {
-    this.view = view;
+    this.owner.setPrimaryView(view);
   }
 
-  blur(provider: IView<any>) {
-    // if (this.view === provider) {
-    //   this.view = null;
-    // }
+  blur(provider: IView<any>): void {
+    this.owner.blur(provider);
   }
 
   addActiveView(view: IView<any>): void {
-    if (!this.activeViewList.includes(view)) {
-      this.activeViewList.push(view);
-    }
+    this.owner.addActiveView(view);
   }
 
   removeActiveVew(view: IView<any>): void {
-    const index = this.activeViewList.indexOf(view);
-
-    if (index !== -1) {
-      this.activeViewList.splice(index, 1);
-    }
-
-    if (this.view === view) {
-      this.view = null;
-    }
+    this.owner.removeActiveVew(view);
   }
 }

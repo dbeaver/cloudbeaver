@@ -5,13 +5,19 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { ActiveUser, Authentication, AuthenticationApi, AuthenticationProviders, UserConfiguration } from '@cloudbeaver/core-authentication';
+import { authenticationLayer, initializeSessionAuthentication } from '@cloudbeaver/core-authentication/Effect/composition/sessionAuthentication.js';
+import { initializeAuthenticationAdministration } from '@cloudbeaver/core-authentication/Effect/composition/AuthenticationAdministration.js';
 import {
   ConnectionApi,
   ConnectionDirectory,
+  ConnectionGrants,
+  initializeConnectionGrants,
+  ConnectionNavigatorView,
+  initializeConnectionNavigatorView,
   ConnectionIncarnations,
   DriverCatalog,
   DriverCatalogApi,
+  initializeConnectionDirectory,
   initializeDriverCatalog,
   initializeDriverCatalogUpload,
   projectConnectionIncarnationsLayer,
@@ -64,7 +70,7 @@ export function createProductSessionInitializer(
   transport: Context.Service.Shape<typeof GraphQLTransport>,
   configurationApi = ServerConfigurationApi.layer,
   composeIdentity: (identity: ReturnType<typeof createNavigationIdentity>) => ReturnType<typeof createNavigationIdentity> = identity => identity,
-) {
+): EffectSessionInitializer<unknown> {
   const protocol = transport.protocolLayer;
   const capabilities = Layer.mergeAll(
     ServerConfiguration.layer.pipe(Layer.provide(configurationApi)),
@@ -76,16 +82,16 @@ export function createProductSessionInitializer(
     ServerPasswordPolicy.layer.pipe(Layer.provide(ServerPasswordPolicyApi.layer)),
     ServerQuotas.layer.pipe(Layer.provide(ServerQuotasApi.layer)),
     ServerSettingsCatalog.layer.pipe(Layer.provide(ServerSettingsCatalogApi.layer)),
-    Layer.mergeAll(Authentication.layer, ActiveUser.layer, AuthenticationProviders.layer, UserConfiguration.layer).pipe(
-      Layer.provide(AuthenticationApi.layer),
-    ),
+    authenticationLayer,
     ProjectDirectory.layer.pipe(Layer.provide(ProjectApi.layer)),
     ConnectionDirectory.layer.pipe(Layer.provide(ConnectionApi.layer)),
+    ConnectionGrants.layer,
+    ConnectionNavigatorView.layer,
     DriverCatalog.layer.pipe(Layer.provide(DriverCatalogApi.layer)),
     DriverLibraryUpload.layer.pipe(Layer.provide(Layer.succeed(GraphQLTransport, transport))),
   ).pipe(Layer.provide(protocol));
 
-  return ((work, domain, sessionIncarnation) =>
+  return (work, domain, sessionIncarnation, session) =>
     Effect.gen(function* initializeProductSession() {
       const services = yield* Layer.buildWithScope(
         Layer.mergeAll(capabilities, projectConnectionIncarnationsLayer(sessionIncarnation)).pipe(
@@ -115,6 +121,11 @@ export function createProductSessionInitializer(
       yield* initializeNavigatorDefaults(Layer.succeed(ServerNavigatorDefaults, navigatorDefaults), work, domain);
       yield* initializeServerLicense(Layer.succeed(ServerLicense, license), work, domain);
       yield* initializeServerSession(Layer.succeed(ServerSession, serverSession), work, domain);
+      yield* initializeSessionAuthentication(services);
+      yield* initializeConnectionDirectory(connectionDirectory);
+      yield* initializeConnectionGrants(yield* Effect.provideContext(ConnectionGrants, services));
+      yield* initializeConnectionNavigatorView(yield* Effect.provideContext(ConnectionNavigatorView, services));
+      yield* initializeAuthenticationAdministration(session, domain, transport);
       yield* initializeProductMetadata(yield* Effect.provideContext(ProductMetadata, services));
       yield* initializeServerFeatureCatalog(yield* Effect.provideContext(ServerFeatures, services));
       yield* initializeServerSettingsCatalog(Layer.succeed(ServerSettingsCatalog, settingsCatalog), work, domain);
@@ -178,5 +189,5 @@ export function createProductSessionInitializer(
       });
 
       yield* Effect.addFinalizer(() => Atom.set(identityActivationBindings, null));
-    })) satisfies EffectSessionInitializer<unknown>;
+    });
 }

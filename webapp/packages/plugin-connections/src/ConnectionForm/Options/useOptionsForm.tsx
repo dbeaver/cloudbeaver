@@ -24,7 +24,7 @@ import {
   type useServerConfig,
   useTranslate,
   useAuthenticationAction,
-  useAutoLoad,
+  useAutoLoadWith,
   Text,
   GroupTitle,
 } from '@cloudbeaver/core-blocks';
@@ -43,13 +43,11 @@ import { DriverConfigurationType } from '@cloudbeaver/core-sdk';
 import { TabsContext } from '@cloudbeaver/core-ui';
 import { EMPTY_ARRAY } from '@cloudbeaver/core-utils';
 
-import type {
-  ConnectionSelectTranslationSource,
-  ProjectSharingReader,
-} from '../../PublicConnectionForm/DATA_CONTEXT_PUBLIC_CONNECTION_FORM_RENDER_BINDING.js';
+import type { ConnectionSelectTranslationSource, ProjectSharingReader } from './useDefaultOptionsSelectTranslation.js';
 import { ConnectionAuthModelCredentialsForm } from '../ConnectionAuthModelCredentials/ConnectionAuthModelCredentialsForm.js';
 import { ConnectionAuthModelSelector } from '../ConnectionAuthModelCredentials/ConnectionAuthModelSelector.js';
 import type { ConnectionFormService } from '../ConnectionFormService.js';
+import { connectionDraft } from '../ConnectionFormState.js';
 import { ConnectionSectionWrapper } from '../ConnectionSectionWrapper.js';
 import { isConnectionFormReadOnly } from '../isConnectionFormReadOnly.js';
 import { CONNECTION_FORM_SHARED_CREDENTIALS_TAB_ID } from '../SharedCredentials/CONNECTION_FORM_SHARED_CREDENTIALS_TAB_ID.js';
@@ -182,7 +180,7 @@ export function useOptionsForm(
     await optionsPart.setDriverId(driverId);
   }
 
-  useAutoLoad(optionsLoadOwner, optionsPart);
+  useAutoLoadWith(connectionDraft(formState).service.inputs.expiry, optionsLoadOwner, optionsPart);
 
   return (
     <Form ref={formRef} className="tw:flex tw:flex-1 tw:overflow-auto" disabled={loadingDriver}>
@@ -254,7 +252,7 @@ export function useOptionsForm(
           <section className="theme-border-color-background tw:flex tw:min-w-0 tw:flex-col tw:gap-2 tw:border-t tw:py-6 tw:has-[>div>div:only-child:empty]:hidden">
             <GroupTitle>{translate('connections_connection_edit_authentication')}</GroupTitle>
             <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-4">
-              {showAuthDetails && serverConfigResource.resource.distributed && isSharedProject && (
+              {showAuthDetails && serverConfigResource.data?.distributed && isSharedProject && (
                 <FieldCheckbox
                   id={optionsPart.state.connectionId + 'isShared'}
                   name="sharedCredentials"

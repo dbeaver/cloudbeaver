@@ -6,8 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 import { FormPart, type IFormState } from '@cloudbeaver/core-ui';
-import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
-import { ConnectionInfoResource, isConnectionInfoParamEqual } from '@cloudbeaver/core-connections';
+import { connectionDriverProperties, isConnectionInfoParamEqual, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
+import { Effect } from 'effect';
+import { connectionDraft } from '../ConnectionFormState.js';
 import type { IConnectionFormState } from '../IConnectionFormState.js';
 import { runInAction, toJS } from 'mobx';
 import type { ConnectionFormOptionsPart } from '../Options/ConnectionFormOptionsPart.js';
@@ -24,7 +25,6 @@ function getDefaultState(): ConnectionProperties {
 export class ConnectionFormDriverPropertiesPart extends FormPart<ConnectionProperties, IConnectionFormState> {
   constructor(
     formState: IFormState<IConnectionFormState>,
-    private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly optionsPart: ConnectionFormOptionsPart,
   ) {
     super(formState, getDefaultState());
@@ -32,21 +32,32 @@ export class ConnectionFormDriverPropertiesPart extends FormPart<ConnectionPrope
     this.optionsPart.onDriverIdChange.addHandler(this.onDriverIdChangeHandler.bind(this));
   }
 
-  private async onDriverIdChangeHandler(driverId: string | undefined) {
+  private async onDriverIdChangeHandler() {
+    const driverId = this.optionsPart.state.driverId;
     const defaults = await this.getDefaultConfig();
-    this.setState(defaults);
+
+    if (connectionDraft(this.formState).current && this.optionsPart.state.driverId === driverId) {
+      this.setState(defaults);
+    }
+  }
+
+  private hasStoredProperties(key: IConnectionInfoParams): boolean {
+    const draft = connectionDraft(this.formState);
+    const { session } = draft.access;
+
+    return draft.current && session.registry.get(connectionDriverProperties.entry(session, key).snapshot)._tag === 'Success';
   }
 
   override isOutdated(): boolean {
     const key = this.optionsPart.connectionKey;
 
-    return super.isOutdated() || (!!key && this.connectionInfoResource.isOutdated(key));
+    return super.isOutdated() || (!!key && !this.hasStoredProperties(key));
   }
 
   override isLoaded(): boolean {
     const key = this.optionsPart.connectionKey;
 
-    return super.isLoaded() && (!key || this.connectionInfoResource.isLoaded(key));
+    return super.isLoaded() && (!key || this.hasStoredProperties(key));
   }
 
   protected override setState(state: Record<string, any>): void {
@@ -61,26 +72,28 @@ export class ConnectionFormDriverPropertiesPart extends FormPart<ConnectionPrope
 
   protected override async loader(): Promise<void> {
     const key = this.optionsPart.connectionKey;
+    const draft = connectionDraft(this.formState);
+    const driverId = this.optionsPart.state.driverId;
 
     if (!key) {
       const defaults = await this.getDefaultConfig();
-      this.setInitialState(defaults);
+
+      if (draft.current && !this.optionsPart.connectionKey && driverId === this.optionsPart.state.driverId) {
+        this.setInitialState(defaults);
+      }
 
       return;
     }
 
-    const properties = await this.connectionInfoResource.readDriverProperties(key);
+    const properties = await Effect.runPromise(connectionDriverProperties.read(draft.access.session, key), { signal: draft.signal });
     const currentKey = this.optionsPart.connectionKey;
 
-    if (currentKey && isConnectionInfoParamEqual(key, currentKey)) {
+    if (currentKey && this.hasStoredProperties(key) && driverId === this.optionsPart.state.driverId && isConnectionInfoParamEqual(key, currentKey)) {
       this.setInitialState(properties ?? {});
     }
   }
 
-  protected override async saveChanges(
-    data: IFormState<IConnectionFormState>,
-    contexts: IExecutionContextProvider<IFormState<IConnectionFormState>>,
-  ): Promise<void> {}
+  protected override async saveChanges(): Promise<void> {}
 
   protected override async prepare(): Promise<void> {
     this.optionsPart.state.properties = await this.getPropertiesConfig();
@@ -103,7 +116,7 @@ export class ConnectionFormDriverPropertiesPart extends FormPart<ConnectionPrope
       return config;
     }
 
-    const properties = await this.connectionInfoResource.getConnectionDriverProperties(this.formState.state.projectId, this.optionsPart.state);
+    const properties = await connectionDraft(this.formState).readDriverDefaults(this.optionsPart.state);
 
     // Omit defaults: the backend can otherwise return modified values (e.g. null as an empty string).
     // Keep only explicitly changed properties in the outgoing config.
@@ -120,7 +133,7 @@ export class ConnectionFormDriverPropertiesPart extends FormPart<ConnectionPrope
 
   private async getDefaultConfig() {
     const config: ConnectionProperties = {};
-    const properties = await this.connectionInfoResource.getConnectionDriverProperties(this.formState.state.projectId, this.optionsPart.state);
+    const properties = await connectionDraft(this.formState).readDriverDefaults(this.optionsPart.state);
 
     for (const property of properties) {
       const value = getObjectPropertyValue(property);

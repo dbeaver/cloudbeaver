@@ -7,12 +7,11 @@
  */
 import { injectable } from '@cloudbeaver/core-di';
 import { LocalizationService } from '@cloudbeaver/core-localization';
-import { SessionExpireService, SessionResource } from '@cloudbeaver/core-root';
+import { SessionExpireService } from '@cloudbeaver/core-root';
 import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
 import type { UserConnectionAuthPropertiesFragment } from '@cloudbeaver/core-sdk';
 
 import { addUserMetaParameter, deleteUserMetaParameterById, userMetaParametersSnapshot } from './Effect/state/userMetaParameters.js';
-import { UserInfoResource } from './UserInfoResource.js';
 
 export type UserMetaParameter = UserConnectionAuthPropertiesFragment;
 
@@ -23,20 +22,16 @@ export interface IUserMetaParameterOptions {
   required: boolean;
 }
 
-@injectable(() => [EffectCompatibilityBootstrap, SessionResource, UserInfoResource, SessionExpireService, LocalizationService])
+@injectable(() => [EffectCompatibilityBootstrap, SessionExpireService, LocalizationService])
 export class UserMetaParametersResource {
   private readonly prerequisites;
 
   constructor(
     private readonly effect: EffectCompatibilityBootstrap,
-    sessionResource: SessionResource,
-    userInfoResource: UserInfoResource,
     sessionExpireService: SessionExpireService,
     localizationService: LocalizationService,
   ) {
     this.prerequisites = {
-      sessionResource,
-      userInfoResource,
       isExpired: () => sessionExpireService.expired,
       locale: () => localizationService.currentLanguage,
     };

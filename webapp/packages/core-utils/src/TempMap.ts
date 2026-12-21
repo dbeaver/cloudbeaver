@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, makeObservable, observable } from 'mobx';
+import { action, createAtom, makeObservable, observable, untracked } from 'mobx';
 
 import { cacheValue, type ICachedValueObject } from './cacheValue.js';
 import { combineITerableIterators } from './combineITerableIterators.js';
@@ -29,6 +29,7 @@ export class TempMap<TKey, TValue> implements Map<TKey, TValue> {
   private readonly keysTemp: ICachedValueObject<TKey[]>;
   private readonly valuesTemp: ICachedValueObject<TValue[]>;
   private readonly entriesTemp: ICachedValueObject<[TKey, TValue][]>;
+  private readonly iteration = createAtom('TempMap iteration');
 
   constructor(
     private readonly target: Map<TKey, TValue>,
@@ -62,9 +63,7 @@ export class TempMap<TKey, TValue> implements Map<TKey, TValue> {
 
     this.deleted.clear();
     this.temp.clear();
-    this.keysTemp.invalidate();
-    this.valuesTemp.invalidate();
-    this.entriesTemp.invalidate();
+    this.invalidateIteration();
   }
 
   delete(key: TKey): boolean {
@@ -75,7 +74,7 @@ export class TempMap<TKey, TValue> implements Map<TKey, TValue> {
     return this.has(key);
   }
 
-  forEach(callbackfn: (value: TValue, key: TKey, map: Map<TKey, TValue>) => void, thisArg?: any): void {
+  forEach(callbackfn: (value: TValue, key: TKey, map: Map<TKey, TValue>) => void, thisArg?: unknown): void {
     for (const [key, value] of this.entries()) {
       if (this.isDeleted(key)) {
         continue;
@@ -120,23 +119,37 @@ export class TempMap<TKey, TValue> implements Map<TKey, TValue> {
   }
 
   entries(): ArrayIterator<[TKey, TValue]> {
-    return this.entriesTemp.value(() => Array.from(this.keys()).map<[TKey, TValue]>(key => [key, this.get(key)!])).values();
+    this.iteration.reportObserved();
+    return this.entriesTemp.value(() => untracked(() => Array.from(this.keys(), key => [key, this.get(key)!] as [TKey, TValue]))).values();
   }
 
   keys(): ArrayIterator<TKey> {
+    this.iteration.reportObserved();
     return this.keysTemp
-      .value(() => Array.from(new Set(combineITerableIterators(this.target.keys(), this.temp.keys()))).filter(key => !this.isDeleted(key)))
+      .value(() =>
+        untracked(() => Array.from(new Set(combineITerableIterators(this.target.keys(), this.temp.keys()))).filter(key => !this.isDeleted(key))),
+      )
       .values();
   }
 
   values(): ArrayIterator<TValue> {
-    return this.valuesTemp.value(() => Array.from(this.keys()).map<TValue>(key => this.get(key)!)).values();
+    this.iteration.reportObserved();
+    return this.valuesTemp.value(() => untracked(() => Array.from(this.keys(), key => this.get(key)!))).values();
   }
 
-  private scheduleFlush(): void {
+  private invalidateIteration(): void {
+    const observed = !this.keysTemp.invalid || !this.valuesTemp.invalid || !this.entriesTemp.invalid;
     this.keysTemp.invalidate();
     this.valuesTemp.invalidate();
     this.entriesTemp.invalidate();
+
+    if (observed) {
+      this.iteration.reportChanged();
+    }
+  }
+
+  private scheduleFlush(): void {
+    this.invalidateIteration();
 
     if (this.flushTask !== null) {
       return;
@@ -156,9 +169,7 @@ export class TempMap<TKey, TValue> implements Map<TKey, TValue> {
 
         this.onSync?.();
         this.temp.clear();
-        this.keysTemp.invalidate();
-        this.valuesTemp.invalidate();
-        this.entriesTemp.invalidate();
+        this.invalidateIteration();
 
         this.flushTask = null;
       }),

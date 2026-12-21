@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useRef, useSyncExternalStore, type ReactElement } from 'react';
 
-import { Loader, SContext, type StyleRegistry, useExecutor } from '@cloudbeaver/core-blocks';
+import { Loader, SContext, type StyleRegistry, useActiveIdentityChange, useExecutor } from '@cloudbeaver/core-blocks';
 import { type ITabData, TabList, TabMenuBindingScope, TabPanel, TabsState, TabStyles } from '@cloudbeaver/core-ui';
 import { CaptureView, type IMenuBinding } from '@cloudbeaver/core-view';
 import { clsx } from '@dbeaver/ui-kit';
@@ -37,7 +37,7 @@ const tabsRegistry: StyleRegistry = [
 ];
 
 export function BoundNavigationTabsBar({ className, binding, menuBinding }: Props): ReactElement {
-  const { navigationTabsService, onUserChange, subscribe, getSnapshot, restoreTabs, subscribeRestoring, getRestoring } = binding;
+  const { navigationTabsService, subscribe, getSnapshot, restoreTabs, subscribeRestoring, getRestoring } = binding;
   const { tabIds, tabs, currentTabId, hasMultipleRows } = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   const containerRef = useRef<HTMLDivElement>(null);
   // TODO: we get exception when after closing the restored page trying to open another
@@ -65,10 +65,12 @@ export function BoundNavigationTabsBar({ className, binding, menuBinding }: Prop
     [navigationTabsService],
   );
 
-  useExecutor({
-    executor: onUserChange,
-    postHandlers: [unloadTabs, restoreTabs],
-  });
+  const restore = useCallback(() => {
+    unloadTabs();
+    void restoreTabs();
+  }, [unloadTabs, restoreTabs]);
+
+  useActiveIdentityChange(restore);
 
   useExecutor({
     executor: navigationTabsService.onStateUpdate,
@@ -87,10 +89,7 @@ export function BoundNavigationTabsBar({ className, binding, menuBinding }: Prop
     ],
   });
 
-  useEffect(() => {
-    unloadTabs();
-    restoreTabs();
-  }, [unloadTabs, restoreTabs]);
+  useEffect(restore, [restore]);
 
   return (
     <>

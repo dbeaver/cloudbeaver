@@ -7,7 +7,6 @@
  */
 
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { makeObservable, observable } from 'mobx';
 import { ThemeService, type ITheme } from './ThemeService.js';
 import { ROOT_SETTINGS_LAYER, SettingsResolverService } from '@cloudbeaver/core-settings';
 import { SyncExecutor } from '@cloudbeaver/core-executor';
@@ -28,29 +27,25 @@ export class SystemThemeService extends Bootstrap {
     this.dynamicTheme = null;
     this.updateSystemTheme = this.updateSystemTheme.bind(this);
     this.mediaQueryList = window.matchMedia(DARK_QUERY);
-
-    makeObservable<this, 'dynamicTheme'>(this, {
-      dynamicTheme: observable.ref,
-    });
   }
 
   override register(): void | Promise<void> {
-    const systemThemeService = this;
+    const current = () => this.dynamicTheme;
     this.themeService.addTheme({
       id: 'system',
       name: 'ui_system_theme',
       get class(): string {
-        return systemThemeService.dynamicTheme?.class || '';
+        return current()?.class || '';
       },
       get type() {
-        return systemThemeService.dynamicTheme?.type || 'light';
+        return current()?.type || 'light';
       },
       loaded: false,
-      async loader() {
-        await systemThemeService.updateSystemTheme();
+      loader: async () => {
+        await this.updateSystemTheme();
 
-        if (systemThemeService.dynamicTheme) {
-          await systemThemeService.themeService.loadTheme(systemThemeService.dynamicTheme.id);
+        if (this.dynamicTheme && this.themeService.themeId !== 'system') {
+          await this.themeService.loadTheme(this.dynamicTheme.id);
         }
       },
     });
@@ -59,10 +54,10 @@ export class SystemThemeService extends Bootstrap {
 
     this.settingsResolverService.addResolver(ROOT_SETTINGS_LAYER, {
       onChange: new SyncExecutor(),
-      has: function (key: IThemeSettingsKey): boolean {
+      has(key: IThemeSettingsKey): boolean {
         return key === 'core.theming.theme';
       },
-      getValue: function (key: IThemeSettingsKey) {
+      getValue(key: IThemeSettingsKey) {
         if (key === 'core.theming.theme') {
           return 'system';
         }
@@ -98,12 +93,13 @@ export class SystemThemeService extends Bootstrap {
     this.dynamicTheme = this.getDynamicTheme();
 
     if (this.dynamicTheme && this.themeService.themeId === 'system') {
+      this.themeService.publishTheme();
       await this.themeService.loadTheme(this.dynamicTheme.id);
     }
   }
 
   private getDynamicTheme(): ITheme | null {
-    const isDark = window.matchMedia(DARK_QUERY).matches;
+    const isDark = this.mediaQueryList.matches;
 
     if (isDark) {
       return this.themeService.themes.find(theme => theme.type === 'dark') || this.themeService.themes[0] || null;

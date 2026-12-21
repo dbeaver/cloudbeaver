@@ -9,6 +9,17 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import cloudbeaverConfig from '@cloudbeaver/eslint-config/flat.js';
 
 export default defineConfig(
-  globalIgnores(['**/*', '!packages/', '!packages/**', '**/node_modules/', '**/lib/', '**/dist/', '**/coverage/', '**/allure-results/']),
+  globalIgnores([
+    '**/*',
+    '!packages/',
+    '!packages/**',
+    '**/node_modules/',
+    '**/lib/',
+    '**/dist/',
+    '**/coverage/',
+    '**/allure-results/',
+    '**/*.gql.ts',
+    '**/schema.generated.ts',
+  ]),
   cloudbeaverConfig,
 );

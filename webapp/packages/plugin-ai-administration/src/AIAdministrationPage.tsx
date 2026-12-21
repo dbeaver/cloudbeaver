@@ -8,10 +8,21 @@
 import { observer } from 'mobx-react-lite';
 
 import { AdministrationPageContent, AdministrationPageHeader, AdministrationPageTitle } from '@cloudbeaver/core-administration';
-import { Alert, Button, Select, Form, StatusMessage, Text, useAutoLoad, useForm, useTranslate, Combobox } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
+import {
+  useSessionNotifications,
+  Alert,
+  Button,
+  Select,
+  Form,
+  StatusMessage,
+  Text,
+  useAutoLoad,
+  useForm,
+  useTranslate,
+  Combobox,
+} from '@cloudbeaver/core-blocks';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
-import { ENotificationType, NotificationService } from '@cloudbeaver/core-events';
+import { ENotificationType } from '@cloudbeaver/core-events';
 import { compareAIProfiles, useAIProfiles } from '@cloudbeaver/plugin-ai-profiles';
 
 import { getAdministrationAISettingsFormInfoPart } from './AISettingsForm/getAdministrationAISettingsFormInfoPart.js';
@@ -24,7 +35,7 @@ export const AIAdministrationPage = observer<{
   formState: AdministrationAISettingsFormState;
 }>(function AIAdministrationPage({ formState }) {
   const translate = useTranslate();
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
   const profilesLoader = useAIProfiles();
   const enginesLoader = useAIEngines();
   const profiles = profilesLoader.data.toSorted(compareAIProfiles);

@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { NavigationWriteLanes, type NavigationBindings } from '@cloudbeaver/core-navigation-tree';
-import { projectDirectoryState } from '@cloudbeaver/core-projects';
+import { projectDirectoryState, selectedProjectIds } from '@cloudbeaver/core-projects';
 import { GraphQLTransport } from '@cloudbeaver/core-sdk/effect';
 import { type Context, Effect, Layer, Scope } from 'effect';
 import { Atom, AtomRegistry } from 'effect/reactivity';
@@ -61,6 +61,21 @@ export function initializeResourceManager(
     if (directory) {
       const unsubscribe = registry.subscribe(directory.snapshot, () => inventory.notifyChange());
       yield* Scope.addFinalizer(domain, Effect.sync(unsubscribe));
+
+      const selectedRoots = Atom.make(get => {
+        const selected = get(selectedProjectIds);
+        const projects = get(directory.projects);
+
+        return selected.filter(id => projects.some(project => project.id === id));
+      });
+
+      const stopSelection = registry.subscribe(selectedRoots, paths => {
+        if (registry.get(resourceManagerBindings)?.inventory === inventory) {
+          inventory.invalidateProjects(paths);
+        }
+      });
+
+      yield* Scope.addFinalizer(domain, Effect.sync(stopSelection));
     }
 
     yield* Scope.addFinalizer(

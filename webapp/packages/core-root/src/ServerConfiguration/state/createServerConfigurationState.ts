@@ -5,15 +5,41 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Effect, Layer, Option, Result } from 'effect';
-import { Atom, AsyncResult } from 'effect/reactivity';
+import type { ServerConfigFragment } from '@cloudbeaver/core-sdk';
+import { type Context, Effect, Layer, Option, Result } from 'effect';
+import { Atom, AsyncResult, type AtomRegistry } from 'effect/reactivity';
 
 import { ServerConfiguration } from '../domain/ServerConfiguration.js';
 import type { EffectSessionWork } from '../../Effect/lifecycle/createScopedWork.js';
 import type { ConfigurationCommand } from './ConfigurationCommand.js';
-import { ConfigurationWriteAttempt, type ConfigurationWriteFailure, type ConfigurationWriteOutcome } from './ConfigurationWriteAttempt.js';
+import {
+  type ConfigurationValue,
+  ConfigurationWriteAttempt,
+  type ConfigurationWriteFailure,
+  type ConfigurationWriteOutcome,
+} from './ConfigurationWriteAttempt.js';
 
-export function createServerConfigurationState(layer: Layer.Layer<ServerConfiguration>, work: EffectSessionWork) {
+type ReadFailure = Effect.Error<ReturnType<Context.Service.Shape<typeof ServerConfiguration>['readFresh']>>;
+type ConfigurationRead = Effect.Effect<ConfigurationValue, ReadFailure, AtomRegistry.AtomRegistry>;
+
+export type ServerConfigurationState = {
+  readonly query: Atom.Atom<AsyncResult.AsyncResult<ConfigurationValue, ReadFailure>>;
+  readonly display: Atom.Writable<ServerConfigFragment | null>;
+  readonly distributed: Atom.Atom<boolean>;
+  readonly revision: Atom.Writable<number>;
+  readonly readSnapshot: ConfigurationRead;
+  readonly refreshSnapshot: ConfigurationRead;
+  readonly readFresh: ConfigurationRead;
+  readonly invalidate: Effect.Effect<void, never, AtomRegistry.AtomRegistry>;
+  readonly write: Atom.Atom<AsyncResult.AsyncResult<ConfigurationWriteOutcome, ConfigurationWriteFailure>>;
+  readonly productSettingsWrite: Atom.Writable<{ readonly attempt: ConfigurationWriteAttempt; readonly running: boolean } | null>;
+  readonly mutation: () => Atom.AtomResultFn<ConfigurationCommand, ConfigurationWriteOutcome, ConfigurationWriteFailure>;
+  readonly begin: (command: ConfigurationCommand, admission?: Effect.Effect<void>) => ConfigurationWriteAttempt;
+  readonly beginProductSettingsWrite: (configuration: Readonly<Record<string, unknown>>, admit: () => void) => ConfigurationWriteAttempt;
+  readonly execute: (command: ConfigurationCommand) => ConfigurationWriteAttempt['execute'];
+};
+
+export function createServerConfigurationState(layer: Layer.Layer<ServerConfiguration>, work: EffectSessionWork): ServerConfigurationState {
   const runtime = Atom.runtime(layer).pipe(Atom.keepAlive);
   const revision = Atom.make(0).pipe(Atom.keepAlive);
   const invalidate = Atom.update(revision, value => value + 1);
@@ -26,12 +52,14 @@ export function createServerConfigurationState(layer: Layer.Layer<ServerConfigur
     .pipe(Atom.keepAlive);
 
   const distributed = Atom.map(query, result => Option.getOrNull(AsyncResult.value(result))?.distributed ?? false);
+  const display = Atom.make<ServerConfigFragment | null>(null).pipe(Atom.keepAlive);
   const readSnapshot = Atom.getResult(query, { suspendOnWaiting: true });
 
   const latestAttempt = Atom.make<ConfigurationWriteAttempt | null>(null).pipe(Atom.keepAlive);
   const productSettingsWrite = Atom.make<{ readonly attempt: ConfigurationWriteAttempt; readonly running: boolean } | null>(null).pipe(
     Atom.keepAlive,
   );
+
   const write = Atom.make(get => {
     const attempt = get(latestAttempt);
     return attempt ? get(attempt.result) : AsyncResult.initial<ConfigurationWriteOutcome, ConfigurationWriteFailure>();
@@ -82,6 +110,7 @@ export function createServerConfigurationState(layer: Layer.Layer<ServerConfigur
 
   return {
     query,
+    display,
     distributed,
     write,
     productSettingsWrite,
@@ -103,5 +132,3 @@ export function createServerConfigurationState(layer: Layer.Layer<ServerConfigur
     invalidate,
   };
 }
-
-export type ServerConfigurationState = ReturnType<typeof createServerConfigurationState>;

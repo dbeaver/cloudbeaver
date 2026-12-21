@@ -6,6 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { computed, type IReactionDisposer, makeObservable, observable, reaction } from 'mobx';
+import { AtomRef } from 'effect/reactivity';
 
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { UIError } from '@cloudbeaver/core-events';
@@ -31,6 +32,12 @@ import { FALLBACK_THEME_ID, themes } from './themes.js';
 import { ThemeSettingsService } from './ThemeSettingsService.js';
 
 export type ThemeType = 'light' | 'dark';
+
+export interface IThemeSnapshot {
+  readonly id: string;
+  readonly type: ThemeType | undefined;
+  readonly class: string;
+}
 
 export interface ITheme {
   name: string;
@@ -67,6 +74,11 @@ export class ThemeService extends Bootstrap {
   }
 
   readonly onChange: ISyncExecutor<ITheme>;
+  private readonly presentation = AtomRef.make<IThemeSnapshot | undefined>(undefined);
+  private readonly loading = new Map<string, Promise<void>>();
+  private retired = false;
+  readonly subscribeTheme = (listener: () => void): (() => void) => this.presentation.subscribe(listener);
+  readonly getThemeSnapshot = (): IThemeSnapshot | undefined => this.presentation.value;
 
   private readonly stylesRegistry: Map<Style, IStyleRegistry[]>;
   private readonly themeMap: Map<string, ITheme>;
@@ -99,8 +111,14 @@ export class ThemeService extends Bootstrap {
   override register(): void {
     this.registerDefaultThemes();
     this.reactionDisposer = reaction(
-      () => this.currentTheme,
-      theme => theme && this.loadTheme(theme.id),
+      () => [this.themeId, this.currentTheme] as const,
+      ([, theme]) => {
+        this.publishTheme();
+
+        if (theme) {
+          void this.loadTheme(theme.id).catch(error => console.error(error));
+        }
+      },
       {
         fireImmediately: true,
       },
@@ -108,8 +126,17 @@ export class ThemeService extends Bootstrap {
   }
 
   override dispose(): void {
+    this.retired = true;
+
     if (this.reactionDisposer) {
       this.reactionDisposer();
+    }
+  }
+
+  publishTheme(): void {
+    if (!this.retired) {
+      const current = this.currentTheme;
+      this.presentation.set({ id: this.themeId, type: current?.type, class: current?.class ?? '' });
     }
   }
 
@@ -149,19 +176,23 @@ export class ThemeService extends Bootstrap {
   }
 
   async changeTheme(themeId: string): Promise<void> {
-    if (themeId === this.themeId) {
+    if (this.retired || themeId === this.themeId) {
       return;
     }
 
     await this.setTheme(themeId);
 
-    if (this.currentTheme) {
+    if (!this.retired && this.currentTheme) {
       this.onChange.execute(this.currentTheme);
     }
   }
 
   private async setTheme(themeId: string): Promise<void> {
     themeId = await this.loadTheme(themeId);
+
+    if (this.retired) {
+      return;
+    }
 
     this.themeSettingsService.settings.setValue('core.theming.theme', themeId);
     await this.themeSettingsService.settings.save();
@@ -182,7 +213,7 @@ export class ThemeService extends Bootstrap {
 
   private registerDefaultThemes(): void {
     for (const theme of themes) {
-      this.themeMap.set(theme.id, theme);
+      this.themeMap.set(theme.id, { ...theme });
     }
   }
 
@@ -193,9 +224,27 @@ export class ThemeService extends Bootstrap {
       throw new UIError(`Theme ${id} not found.`);
     }
 
-    if (!theme.loaded) {
-      await theme.loader();
-      theme.loaded = true;
+    if (theme.loaded || this.retired) {
+      return;
+    }
+
+    const pending = this.loading.get(id);
+
+    if (pending) {
+      return pending;
+    }
+
+    const load = Promise.resolve().then(() => (this.retired ? undefined : theme.loader()));
+    this.loading.set(id, load);
+
+    try {
+      await load;
+
+      if (!this.retired) {
+        theme.loaded = true;
+      }
+    } finally {
+      this.loading.delete(id);
     }
   }
 }

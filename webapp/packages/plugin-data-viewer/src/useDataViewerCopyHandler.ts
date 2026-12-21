@@ -1,22 +1,24 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import type React from 'react';
 
+import { useSessionNotifications } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
 
 import { DataViewerService } from './DataViewerService.js';
 
-export function useDataViewerCopyHandler() {
-  const notificationService = useService(NotificationService);
+type CopyEvent = ClipboardEvent | React.KeyboardEvent | React.ClipboardEvent;
+
+export function useDataViewerCopyHandler(): (event?: CopyEvent) => boolean {
+  const notificationService = useSessionNotifications();
   const dataViewerService = useService(DataViewerService);
 
-  return function (event?: ClipboardEvent | React.KeyboardEvent | React.ClipboardEvent) {
+  return function handleCopy(event?: CopyEvent): boolean {
     if (!dataViewerService.canCopyData) {
       event?.preventDefault();
 

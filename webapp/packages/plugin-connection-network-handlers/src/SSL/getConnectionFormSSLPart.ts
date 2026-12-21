@@ -5,23 +5,18 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { createDataContext, DATA_CONTEXT_DI_PROVIDER } from '@cloudbeaver/core-data-context';
+import { createDataContext } from '@cloudbeaver/core-data-context';
 import type { IFormState } from '@cloudbeaver/core-ui';
+import { connectionDraft, getConnectionFormOptionsPart, type IConnectionFormState } from '@cloudbeaver/plugin-connections';
 import { ConnectionFormSSLPart } from './ConnectionFormSSLPart.js';
-import { ConnectionInfoResource, DriverCatalogBootstrap } from '@cloudbeaver/core-connections';
-import { NetworkHandlerCatalogAccess } from '@cloudbeaver/plugin-network-handlers';
-import { getConnectionFormOptionsPart, type IConnectionFormState } from '@cloudbeaver/plugin-connections';
 
 const DATA_CONTEXT_CONNECTION_FORM_SSL_PART = createDataContext<ConnectionFormSSLPart>('Connection Form SSL Part');
 
 export function getConnectionFormSSLPart(formState: IFormState<IConnectionFormState>): ConnectionFormSSLPart {
-  return formState.getPart(DATA_CONTEXT_CONNECTION_FORM_SSL_PART, context => {
-    const di = context.get(DATA_CONTEXT_DI_PROVIDER)!;
-    const driverCatalogBootstrap = di.getService(DriverCatalogBootstrap);
-    const catalog = di.getService(NetworkHandlerCatalogAccess);
-    const connectionInfoResource = di.getService(ConnectionInfoResource);
-    const optionsPart = getConnectionFormOptionsPart(formState);
+  return formState.getPart(DATA_CONTEXT_CONNECTION_FORM_SSL_PART, () => {
+    const draft = connectionDraft(formState);
+    const { inputs } = draft.service;
 
-    return new ConnectionFormSSLPart(formState, driverCatalogBootstrap, catalog, connectionInfoResource, optionsPart);
+    return new ConnectionFormSSLPart(draft, inputs.driverCatalogBootstrap, inputs.network, getConnectionFormOptionsPart(formState));
   });
 }

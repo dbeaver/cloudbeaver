@@ -10,9 +10,7 @@ import { useEffect } from 'react';
 
 import { readTeamMetaParameters, type TeamMetaParameter, teamMetaParametersSnapshot } from '@cloudbeaver/core-authentication';
 import { Group, GroupTitle, ObjectPropertyInfoForm, useTranslate } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { LocalizationService } from '@cloudbeaver/core-localization';
-import { SessionExpireService, SessionResource } from '@cloudbeaver/core-root';
+import { useSessionLocale, useSessionExpiry } from '@cloudbeaver/core-root';
 import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import { LoadingError } from '@cloudbeaver/core-utils';
 import { useAtomValue } from '@effect/atom-react';
@@ -43,17 +41,16 @@ export const TeamMetaParameters = observer<IProps>(function TeamMetaParameters({
 
 function useTeamMetaParameters(): readonly TeamMetaParameter[] {
   const session = useEffectSession();
-  const sessionResource = useService(SessionResource);
-  const sessionExpireService = useService(SessionExpireService);
-  const localizationService = useService(LocalizationService);
+  const sessionExpireService = useSessionExpiry();
+  const currentLocale = useSessionLocale();
   const expired = sessionExpireService.expired;
   const snapshot = useAtomValue(teamMetaParametersSnapshot);
 
   useEffect(() => {
     if (session?.active && !expired && snapshot.loaded && snapshot.needsRead) {
-      void readTeamMetaParameters(session, sessionResource, () => sessionExpireService.expired, localizationService.currentLanguage).catch(() => {});
+      void readTeamMetaParameters(session, () => sessionExpireService.expired, currentLocale()).catch(() => {});
     }
-  }, [expired, localizationService, session, sessionExpireService, sessionResource, snapshot]);
+  }, [expired, currentLocale, session, sessionExpireService, snapshot]);
 
   if (!session?.active || expired) {
     return [];
@@ -66,7 +63,7 @@ function useTeamMetaParameters(): readonly TeamMetaParameter[] {
     const cause = Cause.squash(failure);
     throw new LoadingError(
       () => {
-        void readTeamMetaParameters(session, sessionResource, isExpired, localizationService.currentLanguage, failure).catch(() => {});
+        void readTeamMetaParameters(session, isExpired, currentLocale(), failure).catch(() => {});
       },
       cause instanceof Error ? cause.message : undefined,
       { cause },
@@ -75,7 +72,7 @@ function useTeamMetaParameters(): readonly TeamMetaParameter[] {
 
   if (!loaded && (needsRead || waiting)) {
     throw Promise.resolve()
-      .then(() => readTeamMetaParameters(session, sessionResource, isExpired, localizationService.currentLanguage))
+      .then(() => readTeamMetaParameters(session, isExpired, currentLocale()))
       .catch(() => {});
   }
 

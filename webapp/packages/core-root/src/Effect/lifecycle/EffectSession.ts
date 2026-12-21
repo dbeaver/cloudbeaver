@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { uuid } from '@cloudbeaver/core-utils';
-import { Deferred, Effect, Exit, Scope } from 'effect';
+import { Deferred, Effect, Equal, Exit, Scope } from 'effect';
 import { AtomRegistry } from 'effect/reactivity';
 
 import { createScopedWork, type EffectSessionWork } from './createScopedWork.js';
@@ -15,6 +15,7 @@ export type EffectSessionInitializer<E> = (
   work: EffectSessionWork,
   domain: Scope.Scope,
   incarnation: string,
+  session: EffectSession,
 ) => Effect.Effect<void, E, Scope.Scope | AtomRegistry.AtomRegistry>;
 
 export class EffectSession {
@@ -33,6 +34,7 @@ export class EffectSession {
     private readonly ingress: Scope.Closeable,
     private readonly admitted: () => boolean,
   ) {
+    Equal.byReferenceUnsafe(this);
     this.work = createScopedWork(operations, () => (this.phase === 'Initializing' || this.phase === 'Active') && this.admitted());
   }
 
@@ -68,7 +70,7 @@ export class EffectSession {
                 return yield* Effect.interrupt;
               }
 
-              yield* initialize(session.work, domain, session.incarnation).pipe(
+              yield* initialize(session.work, domain, session.incarnation, session).pipe(
                 Scope.provide(bindings),
                 Effect.provideService(AtomRegistry.AtomRegistry, registry),
               );

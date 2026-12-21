@@ -7,18 +7,17 @@
  */
 import { observable, runInAction, toJS } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { AutoRunningTask, type ISyncExecutor, type ITask, SyncExecutor, whileTask } from '@cloudbeaver/core-executor';
 import { type ResourceKeySimple, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { SessionResource } from '@cloudbeaver/core-root';
+import { type ActiveUserQuery, UNAUTHORIZED_ID } from './Effect/state/ActiveUserQuery.js';
 import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import { type FederatedAuthInfo, type AuthInfo, type AuthLogoutQuery, AuthStatus, type UserInfo } from '@cloudbeaver/core-sdk';
 import type { ILoadableState } from '@cloudbeaver/core-utils';
-import { Cause, Effect, Option, Semaphore } from 'effect';
-import { AsyncResult, type Atom, AtomRegistry } from 'effect/reactivity';
+import { Cause, Effect, Semaphore } from 'effect';
+import { AsyncResult, type Atom } from 'effect/reactivity';
 
-import { AUTH_PROVIDER_LOCAL_ID } from './AUTH_PROVIDER_LOCAL_ID.js';
+import { hasAuthToken } from './Effect/domain/hasAuthToken.js';
 import { AuthProviderService } from './AuthProviderService.js';
 import { ActiveUserReadSuperseded, captureActiveUserRead } from './Effect/compatibility/readActiveUser.js';
 import { captureAuthentication } from './Effect/compatibility/captureAuthentication.js';
@@ -42,29 +41,17 @@ export interface ILoginOptions {
 export type IFederatedLoginOptions = Omit<ILoginOptions, 'credentials'>;
 
 export const ANONYMOUS_USER_ID = 'anonymous';
-export const UNAUTHORIZED_ID = 'unauthorized';
+export { UNAUTHORIZED_ID };
 
-interface IActiveUserFlight {
-  readonly transition: number;
-  session?: EffectSession;
-  readonly promise: Promise<UserInfo | null>;
-}
-
-@injectable(() => [AuthProviderService, SessionResource, EffectCompatibilityBootstrap])
 export class UserInfoResource {
-  readonly onUserChange: ISyncExecutor<string> = new SyncExecutor();
-  readonly onException: ISyncExecutor<Error> = new SyncExecutor();
-  readonly onDataUpdate: ISyncExecutor = new SyncExecutor();
-  readonly onDataOutdated: ISyncExecutor = new SyncExecutor();
+  readonly onUserChange: ISyncExecutor<string>;
+  readonly onException: ISyncExecutor<Error>;
+  readonly onDataUpdate: ISyncExecutor;
+  readonly onDataOutdated: ISyncExecutor;
   readonly onSessionRetired: ISyncExecutor = new SyncExecutor();
   private readonly changed = observable.box(0);
-  private lastAcceptedId = UNAUTHORIZED_ID;
-  private transitionRevision = 0;
   private readonly authWrites = Semaphore.makeUnsafe(1);
-  private readonly lane = Semaphore.makeUnsafe(1);
   private readonly uncertainPreferences = new Set<string>();
-  private flight?: IActiveUserFlight;
-  private suppressSessionInvalidation = false;
 
   private get session(): EffectSession | undefined {
     const session = this.effectCompatibilityBootstrap.applicationIfInitialized?.current;
@@ -88,21 +75,37 @@ export class UserInfoResource {
     return this.data?.authRole as ELMRole | undefined;
   }
 
-  get teams() {
+  get teams(): UserInfo['teams'] {
     return this.data?.teams || [];
   }
 
-  get parametersAvailable() {
+  get parametersAvailable(): boolean {
     return this.data !== null;
   }
 
   constructor(
     private readonly authProviderService: AuthProviderService,
-    private readonly sessionResource: SessionResource,
     private readonly effectCompatibilityBootstrap: EffectCompatibilityBootstrap,
-  ) {}
+    private readonly query: ActiveUserQuery,
+    events: Pick<UserInfoResource, 'onUserChange' | 'onException' | 'onDataUpdate' | 'onDataOutdated'>,
+  ) {
+    this.onUserChange = events.onUserChange;
+    this.onException = events.onException;
+    this.onDataUpdate = events.onDataUpdate;
+    this.onDataOutdated = events.onDataOutdated;
+  }
 
   observe(): () => void {
+    const releaseQuery = this.query.observe();
+    const releaseProjection = this.observeProjection();
+
+    return () => {
+      releaseProjection();
+      releaseQuery();
+    };
+  }
+
+  observeProjection(): () => void {
     const application = this.effectCompatibilityBootstrap.application;
     let unsubscribeUser: (() => void) | undefined;
     let previous: EffectSession | undefined;
@@ -112,6 +115,7 @@ export class UserInfoResource {
       result => {
         unsubscribeUser?.();
         const next = result._tag === 'Success' && result.value.active ? result.value : undefined;
+
         unsubscribeUser = next?.registry.subscribe(activeUserSnapshot, notify);
         const retired = previous && previous !== next;
         previous = next;
@@ -124,20 +128,10 @@ export class UserInfoResource {
       },
       { immediate: true },
     );
-    const invalidate = () => {
-      const session = this.session;
-
-      if (session && !this.suppressSessionInvalidation) {
-        session.registry.update(activeUserRecord, state => ({ ...state, revision: state.revision + 1 }));
-        this.notifyOutdated(session);
-      }
-    };
-    this.sessionResource.onDataOutdated.addHandler(invalidate);
 
     return () => {
       unsubscribe();
       unsubscribeUser?.();
-      this.sessionResource.onDataOutdated.removeHandler(invalidate);
     };
   }
 
@@ -150,6 +144,7 @@ export class UserInfoResource {
       const result = this.snapshot?.result;
       return this.snapshot?.failed && result?._tag === 'Failure' ? asError(Cause.squash(result.cause)) : null;
     };
+
     return {
       get exception() {
         return getException();
@@ -169,8 +164,9 @@ export class UserInfoResource {
 
   captureSessionAdmission(): () => boolean {
     const session = this.session;
-    const revision = this.transitionRevision;
-    return () => session?.active === true && this.transitionRevision === revision && this.session === session;
+    const revision = this.query.generation;
+
+    return () => session?.active === true && this.query.generation === revision && this.session === session;
   }
 
   isAnonymous(): this is { data: UserInfo } {
@@ -185,27 +181,12 @@ export class UserInfoResource {
     return this.isAnonymous() || this.isAuthenticated();
   }
 
-  isLinked(provideId: string): boolean {
-    return this.data?.linkedAuthProviders.includes(provideId) || false;
-  }
-
   getId(): string {
     return this.data?.userId || UNAUTHORIZED_ID;
   }
 
   hasToken(providerId: string, configurationId?: string): boolean {
-    if (providerId === AUTH_PROVIDER_LOCAL_ID) {
-      return true;
-    }
-
-    if (!this.data) {
-      return false;
-    }
-
-    // TODO: will be changed due wrong origin in authTokens
-    return this.data.authTokens.some(
-      token => token.authProvider === providerId && (configurationId === undefined || token.authConfiguration === configurationId),
-    );
+    return hasAuthToken(this.data, providerId, configurationId);
   }
 
   async login(provider: string, { credentials, configurationId, linkUser, forceSessionsLogout }: ILoginOptions): Promise<AuthInfo> {
@@ -370,19 +351,6 @@ export class UserInfoResource {
     return scope.isCurrent() ? this.data : null;
   }
 
-  async updateLocalPassword(oldPassword: string, newPassword: string): Promise<void> {
-    const scope = this.captureUserWrite();
-    const input = { oldPassword: this.authProviderService.hashValue(oldPassword), newPassword: this.authProviderService.hashValue(newPassword) };
-
-    await this.applyUserWrite(scope, async () => {
-      const acknowledged = await scope.run(Effect.flatMap(ActiveUser, active => active.changeLocalPassword(input)));
-
-      if (!acknowledged) {
-        throw new Error('The password change was not acknowledged');
-      }
-    });
-  }
-
   async deleteConfigurationParameter(key: ResourceKeySimple<string>): Promise<UserInfo | null> {
     const names = [...new Set(ResourceKeyUtils.toArray(key))];
     const scope = await this.loadParameterScope();
@@ -415,13 +383,13 @@ export class UserInfoResource {
   private captureUserWrite() {
     const session = this.effectCompatibilityBootstrap.applicationIfInitialized?.current;
     const userId = this.data?.userId;
-    const revision = this.transitionRevision;
+    const revision = this.query.generation;
 
     if (!userId) {
       throw new Error('There is no active user for the requested change');
     }
 
-    const scope = captureActiveUserWrite(session, () => this.transitionRevision === revision && this.data?.userId === userId);
+    const scope = captureActiveUserWrite(session, () => this.query.generation === revision && this.data?.userId === userId);
     const update = async <A>(operation: (dispatched: () => void) => Promise<A>) => {
       if (this.uncertainPreferences.has(userId)) {
         const current = await captureActiveUserRead(session, scope.isCurrent).read();
@@ -455,7 +423,7 @@ export class UserInfoResource {
 
   private async loadParameterScope() {
     const session = this.effectCompatibilityBootstrap.applicationIfInitialized?.current;
-    const revision = this.transitionRevision;
+    const revision = this.query.generation;
     const userId = this.data?.userId;
     await this.load();
 
@@ -463,7 +431,7 @@ export class UserInfoResource {
       return undefined;
     }
 
-    if (!session?.active || revision !== this.transitionRevision || (userId !== undefined && userId !== this.data?.userId)) {
+    if (!session?.active || revision !== this.query.generation || (userId !== undefined && userId !== this.data?.userId)) {
       throw new Error('The active user parameter change was superseded');
     }
 
@@ -511,235 +479,41 @@ export class UserInfoResource {
     return this.data?.configurationParameters[key];
   }
 
-  async syncData(): Promise<void> {
-    const transition = ++this.transitionRevision;
-    const rotation = this.effectCompatibilityBootstrap.resetSession();
-    await this.beginRead(transition, undefined, rotation);
+  syncData(): Promise<void> {
+    return Effect.runPromise(this.query.rotate);
   }
 
-  async load(force = false): Promise<UserInfo | null> {
-    const session = this.session;
-    const previous = session?.registry.get(activeUserSnapshot);
-    const transition = this.transitionRevision;
-    const flight = this.flight;
-
-    if (!force && previous?.fresh) {
-      return previous.user;
-    }
-
-    if (flight?.transition === transition && (flight.session === undefined || flight.session === session)) {
-      return flight.promise;
-    }
-
-    if (!force && previous?.failed && previous.result._tag === 'Failure') {
-      throw Cause.squash(previous.result.cause);
-    }
-
-    return this.beginRead(transition, session, undefined, force);
-  }
-
-  private beginRead(transition: number, started?: EffectSession, rotation?: Promise<void>, force = false): Promise<UserInfo | null> {
-    const flight: IActiveUserFlight = {
-      transition,
-      session: started,
-      // The Effect runner can acquire the lane synchronously. Publish the flight before it starts.
-      promise: Promise.resolve().then(() => this.serial(() => this.readAndPublish(flight, started, rotation, force))),
-    };
-
-    this.flight = flight;
-
-    return flight.promise.finally(() => {
-      if (this.flight === flight) {
-        this.flight = undefined;
-      }
-    });
-  }
-
-  private async readAndPublish(
-    flight: IActiveUserFlight,
-    started?: EffectSession,
-    rotation?: Promise<void>,
-    force = false,
-  ): Promise<UserInfo | null> {
-    const current = () => this.transitionRevision === flight.transition;
-    let target: EffectSession | undefined;
-    let read: ReturnType<typeof captureActiveUserRead> | undefined;
-    let previous: AsyncResult.AsyncResult<UserInfo | null, unknown> | undefined;
-    let waiting: AsyncResult.AsyncResult<UserInfo | null, unknown> | undefined;
-    let revision: number | undefined;
-
-    const bind = (session: EffectSession) => {
-      target = session;
-      read = captureActiveUserRead(session, current);
-      read.assertCurrent();
-      flight.session = session;
-      revision = session.registry.get(activeUserRecord).revision;
-      previous = session.registry.get(activeUserRecord).result;
-      const result = AsyncResult.waiting(previous);
-      waiting = result;
-      session.registry.update(activeUserRecord, state => ({ ...state, result }));
-      return read;
-    };
-
-    const readCurrent = async (session: EffectSession, attempt: ReturnType<typeof captureActiveUserRead>) => {
-      while (true) {
-        attempt.assertCurrent();
-        const readRevision = session.registry.get(activeUserRecord).revision;
-        revision = readRevision;
-        const data = await this.readUser(attempt);
-        attempt.assertCurrent();
-
-        if (session.registry.get(activeUserRecord).revision === readRevision) {
-          return { data, revision: readRevision };
-        }
-      }
-    };
-
-    try {
-      await rotation;
-      target = started ?? (await this.captureSession());
-
-      if (!target.active || !current()) {
-        throw new ActiveUserReadSuperseded('The active user read was superseded');
-      }
-
-      const view = target.registry.get(activeUserSnapshot);
-
-      if (!force && !rotation && view.fresh) {
-        return view.user;
-      }
-
-      let attempt = bind(target);
-      if (!rotation) {
-        await this.sessionResource.load();
-      }
-
-      attempt.assertCurrent();
-      let accepted = await readCurrent(target, attempt);
-
-      attempt.assertCurrent();
-      while (target.registry.get(activeUserRecord).revision !== accepted.revision) {
-        accepted = await readCurrent(target, attempt);
-        attempt.assertCurrent();
-      }
-
-      attempt.assertCurrent();
-
-      if (!rotation && (accepted.data?.userId || UNAUTHORIZED_ID) !== this.lastAcceptedId) {
-        flight.session = undefined;
-        await this.effectCompatibilityBootstrap.resetSession();
-        target = await this.captureSession();
-        attempt = bind(target);
-        accepted = await readCurrent(target, attempt);
-      }
-
-      attempt.assertCurrent();
-
-      if (rotation) {
-        this.suppressSessionInvalidation = true;
-        try {
-          this.sessionResource.markOutdated();
-        } finally {
-          this.suppressSessionInvalidation = false;
-        }
-        attempt.assertCurrent();
-      }
-
-      attempt.assertCurrent();
-      while (target.registry.get(activeUserRecord).revision !== accepted.revision) {
-        accepted = await readCurrent(target, attempt);
-        attempt.assertCurrent();
-      }
-
-      attempt.assertCurrent();
-
-      this.publishUser(target, accepted.data, accepted.revision, attempt.isCurrent);
-      attempt.assertCurrent();
-      return accepted.data;
-    } catch (cause) {
-      if (target?.active && current() && read?.isCurrent() && previous && revision !== undefined) {
-        const result =
-          cause instanceof ActiveUserReadSuperseded
-            ? previous
-            : AsyncResult.failureWithPrevious<UserInfo | null, unknown>(Cause.fail(cause), { previous: Option.some(previous) });
-        const settled = revision;
-        target.registry.update(activeUserRecord, state => (state.result === waiting ? { ...state, result, settled } : state));
-      }
-      throw cause;
-    }
+  load(force = false): Promise<UserInfo | null> {
+    return Effect.runPromise(this.query.read(this.session, force));
   }
 
   private serial<A>(operation: () => Promise<A>): Promise<A> {
-    return Effect.runPromise(this.lane.withPermit(Effect.tryPromise({ try: operation, catch: cause => cause })));
-  }
-
-  private async captureSession(): Promise<EffectSession> {
-    const application = this.effectCompatibilityBootstrap.application;
-    return this.effectCompatibilityBootstrap.runPromise(
-      Effect.flatMap(AtomRegistry.AtomRegistry, registry => {
-        const candidate = application.current;
-        return candidate?.active && candidate.registry === registry
-          ? Effect.succeed(candidate)
-          : Effect.fail(new ActiveUserReadSuperseded('The active user session is unavailable'));
-      }),
-    );
-  }
-
-  private async readUser(read: ReturnType<typeof captureActiveUserRead>): Promise<UserInfo | null> {
-    read.assertCurrent();
-
-    try {
-      return await read.read();
-    } catch (error) {
-      read.assertCurrent();
-
-      if (error instanceof Error && !(error instanceof ActiveUserReadSuperseded)) {
-        this.onException.execute(error);
-      }
-
-      throw error;
-    }
+    return Effect.runPromise(this.query.serialize(Effect.tryPromise({ try: operation, catch: cause => cause })));
   }
 
   private patchParameter(session: EffectSession, name: string, next?: { readonly value: unknown }): boolean {
     const user = session.registry.get(activeUserSnapshot).user;
+
     if (!user) {
       return false;
     }
 
     const configurationParameters = { ...user.configurationParameters };
+
     if (next) {
       Object.defineProperty(configurationParameters, name, { value: next.value, enumerable: true, configurable: true, writable: true });
     } else {
       delete configurationParameters[name];
     }
+
     session.registry.update(activeUserRecord, state => ({ ...state, result: AsyncResult.success({ ...user, configurationParameters }) }));
+
     return true;
   }
 
   private notifyOutdated(session: EffectSession): void {
     session.registry.update(activeUserMetadataRevision, value => value + 1);
     this.onDataOutdated.execute();
-  }
-
-  private publishUser(session: EffectSession, data: UserInfo | null, revision: number, current: () => boolean): void {
-    const previous = this.lastAcceptedId;
-    const accepted = data?.userId || UNAUTHORIZED_ID;
-    this.lastAcceptedId = accepted;
-    session.registry.update(activeUserRecord, state => ({
-      ...state,
-      result: AsyncResult.success(data),
-      settled: revision,
-      configurationReceipt: {},
-    }));
-
-    if (current() && previous !== accepted) {
-      this.onUserChange.execute(accepted);
-    }
-
-    if (current()) {
-      this.onDataUpdate.execute();
-    }
   }
 }
 

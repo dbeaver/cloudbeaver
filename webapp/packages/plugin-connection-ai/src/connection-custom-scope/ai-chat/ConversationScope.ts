@@ -27,10 +27,13 @@ export class ConversationScope {
 
   constructor(
     private readonly effects: EffectCompatibilityBootstrap,
-    private readonly conversations: AIChatConversationsResource,
-  ) {
-    conversations.onDataOutdated.addHandler(keys => {
-      const session = effects.applicationIfInitialized?.current;
+    private readonly aiChatConversationsResource: AIChatConversationsResource,
+  ) {}
+
+  register(): () => void {
+    const conversations = this.aiChatConversationsResource;
+    const outdated: Parameters<typeof conversations.onDataOutdated.addHandler>[0] = keys => {
+      const session = this.effects.applicationIfInitialized?.current;
       const entries = session && this.sessions.get(session);
 
       if (entries) {
@@ -44,47 +47,62 @@ export class ConversationScope {
           }
         });
       }
-    });
+    };
 
-    conversations.onItemDelete.addHandler(keys => {
-      const session = effects.applicationIfInitialized?.current;
+    const deleted: Parameters<typeof conversations.onItemDelete.addHandler>[0] = keys => {
+      const session = this.effects.applicationIfInitialized?.current;
       const entries = session && this.sessions.get(session);
       ResourceKeyUtils.forEach(keys, id => {
         const previous = entries?.get(id);
         entries?.delete(id);
         previous?.query.invalidate();
       });
-    });
+    };
+
+    conversations.onDataOutdated.addHandler(outdated);
+    conversations.onItemDelete.addHandler(deleted);
+
+    return () => {
+      conversations.onDataOutdated.removeHandler(outdated);
+      conversations.onItemDelete.removeHandler(deleted);
+    };
   }
 
-  capture(conversation: AIChatConversationInfo) {
+  capture(conversation: AIChatConversationInfo):
+    | {
+        readonly query: Entry['query'];
+        readonly loader: ILoadableState;
+        readonly current: () => boolean;
+        readonly save: (scope: AiDatabaseScope, customObjectIds: string[] | undefined, admitted: () => boolean) => Promise<void>;
+      }
+    | undefined {
     const session = this.effects.applicationIfInitialized?.current;
     const conversationId = conversation.id;
     const dataSourceId = conversation.dataSourceId;
 
-    if (!session?.active || !dataSourceId || !this.conversations.isCurrentRow(conversation)) {
+    if (!session?.active || !dataSourceId || !this.aiChatConversationsResource.isCurrentRow(conversation)) {
       return;
     }
 
-    const ownsSession = this.conversations.captureOwner();
+    const ownsSession = this.aiChatConversationsResource.captureOwner();
     const request = captureAiTransport(session, ownsSession);
-    const current = () => request.current() && this.conversations.isCurrentRow(conversation);
+    const current = () => request.current() && this.aiChatConversationsResource.isCurrentRow(conversation);
     const entry = this.entry(session, conversationId);
     const { query } = entry;
     const load = async (force = false) => {
       await query.load(
-        async () => {
-          const { result } = await request.read(
+        Effect.gen(function* readConversationScope() {
+          const { result } = yield* request.read(
             api => api.getChatConversationScope({ conversationId }),
             () => current() && !entry.writing,
           );
 
           if (result.id !== conversationId) {
-            throw new Error('The scope response does not match the requested conversation');
+            return yield* Effect.fail(new Error('The scope response does not match the requested conversation'));
           }
 
           return { value: (result.settings?.scope as AiDatabaseScope | undefined) ?? null, isCurrent: current };
-        },
+        }),
         force,
         current,
       );
@@ -137,19 +155,19 @@ export class ConversationScope {
                 }
               : undefined;
 
-            const published = this.conversations.publishUpdate({ ...conversation, settings: metadata });
+            const published = this.aiChatConversationsResource.publishUpdate({ ...conversation, settings: metadata });
             query.accept({
               value: (result.settings?.scope as AiDatabaseScope | undefined) ?? null,
-              isCurrent: () => request.current() && this.conversations.isCurrentRow(published),
+              isCurrent: () => request.current() && this.aiChatConversationsResource.isCurrentRow(published),
             });
-          } else if (request.current() && this.conversations.get(conversationId)) {
+          } else if (request.current() && this.aiChatConversationsResource.get(conversationId)) {
             query.invalidate();
-            this.conversations.markOutdated(conversationId);
+            this.aiChatConversationsResource.markOutdated(conversationId);
           }
         } catch (cause) {
-          if (cause instanceof UnconfirmedAiWrite && request.current() && this.conversations.get(conversationId)) {
+          if (cause instanceof UnconfirmedAiWrite && request.current() && this.aiChatConversationsResource.get(conversationId)) {
             query.invalidate();
-            this.conversations.markOutdated(conversationId);
+            this.aiChatConversationsResource.markOutdated(conversationId);
           }
 
           throw cause;

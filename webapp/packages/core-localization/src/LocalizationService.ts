@@ -42,6 +42,8 @@ export class LocalizationService extends Bootstrap {
 
   readonly onChange: IExecutor<string>;
   private readonly translationListeners = new Set<() => void>();
+  private translationRevision = 0;
+  readonly getTranslationRevision = (): number => this.translationRevision;
   private language: string | null;
   private readonly localeMap: Map<string, Map<string, string>>;
   private localeProviders: ILocaleProvider[];
@@ -298,6 +300,8 @@ export class LocalizationService extends Bootstrap {
   }
 
   private notifyTranslationListeners(): void {
+    this.translationRevision++;
+
     for (const listener of [...this.translationListeners]) {
       if (this.translationListeners.has(listener)) {
         try {

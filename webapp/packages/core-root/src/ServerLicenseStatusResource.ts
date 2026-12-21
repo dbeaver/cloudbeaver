@@ -7,7 +7,7 @@
  */
 import { injectable } from '@cloudbeaver/core-di';
 import { SyncExecutor } from '@cloudbeaver/core-executor';
-import { CachedResourceParamKey, type CachedResource, type ResourceKey } from '@cloudbeaver/core-resource';
+import { CachedResourceParamKey, type ResourceKey } from '@cloudbeaver/core-resource';
 import type { ServerLicenseStatusFragment } from '@cloudbeaver/core-sdk';
 import type { ILoadableState } from '@cloudbeaver/core-utils';
 import { Cause } from 'effect';
@@ -44,11 +44,11 @@ export class ServerLicenseStatusResource {
     return this.snapshot?.value?.licenseValid ?? false;
   }
 
-  load(_key?: void): Promise<ServerLicenseStatus | null> {
+  load(): Promise<ServerLicenseStatus | null> {
     return this.read(false);
   }
 
-  refresh(_key?: void): Promise<ServerLicenseStatus | null> {
+  refresh(): Promise<ServerLicenseStatus | null> {
     return this.read(true);
   }
 
@@ -64,20 +64,6 @@ export class ServerLicenseStatusResource {
     const { isCurrent, superseded, invalidate } = this.license.capture();
 
     return { isCurrent, superseded, invalidate };
-  }
-
-  preload<TKey>(resource: CachedResource<any, any, TKey, any, any>): this {
-    resource.before(async () => {
-      await this.load();
-    });
-
-    return this;
-  }
-
-  outdateResource<TKey>(resource: CachedResource<any, any, TKey, any, any>, map?: (key: ResourceKey<void>) => ResourceKey<TKey>): this {
-    this.onDataOutdated.addHandler(key => resource.markOutdated(map ? map(key) : undefined));
-
-    return this;
   }
 
   loader(): ILoadableState {

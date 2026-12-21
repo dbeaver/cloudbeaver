@@ -12,7 +12,7 @@ import { IconOrImage, s, useObjectInfoTooltip, useTranslate } from '@cloudbeaver
 import { createConnectionParam, useConnectionSnapshot, useConnectionTypeColor } from '@cloudbeaver/core-connections';
 import { useDataContext, useDataContextLink } from '@cloudbeaver/core-data-context';
 import { useService } from '@cloudbeaver/core-di';
-import { ProjectInfoResource } from '@cloudbeaver/core-projects';
+import { useDisplayProject } from '@cloudbeaver/core-projects';
 import { type ITabData, Tab, TabIcon, TabTitle, useTab } from '@cloudbeaver/core-ui';
 import { CaptureViewContext } from '@cloudbeaver/core-view';
 import { NavigationTabsService, type TabHandlerTabProps, useTabDraft } from '@cloudbeaver/plugin-navigation-tabs';
@@ -46,12 +46,10 @@ export const SqlEditorTab = observer<ISqlEditorTabProps>(function SqlEditorTab({
     context.set(DATA_CONTEXT_SQL_EDITOR_STATE, handlerState, id);
   });
 
-  const projectInfoResource = useService(ProjectInfoResource);
-
   const translate = useTranslate();
 
   const executionContext = dataSource?.executionContext;
-  const project = executionContext ? projectInfoResource.get(executionContext.projectId) : undefined;
+  const project = useDisplayProject(executionContext?.projectId);
   const connectionKey = executionContext ? createConnectionParam(executionContext.projectId, executionContext.connectionId) : undefined;
   const connection = useConnectionSnapshot(connectionKey);
 

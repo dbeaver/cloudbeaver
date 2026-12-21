@@ -7,10 +7,10 @@
  */
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { ServerConfigResource, SessionExpireService, SessionResource } from '@cloudbeaver/core-root';
-import { ApplicationRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationRegistration.js';
+import type { ApplicationRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationRegistration.js';
 
 import { activateSessionExpireWarning } from './activateSessionExpireWarning.js';
 import { SessionExpireWarningRegistration } from './SessionExpireWarningRegistration.js';
@@ -21,26 +21,6 @@ function bindWarningDialog(
   dialogs: Pick<CommonDialogService, 'open' | 'rejectDialog'>,
 ): ConstructorParameters<typeof SessionExpireWarningRegistration>[0] {
   return { open: () => dialogs.open(SessionExpireWarningDialog, undefined), reject: dialog => dialogs.rejectDialog(dialog) };
-}
-
-export function registerSessionExpireWarningDialogSlot(registerBootstrapSlot: RegisterBootstrapSlot): void {
-  registerBootstrapSlot(provider => {
-    const [application] = provider.getServices(ApplicationRegistration);
-
-    if (!application) {
-      return provider.getService(SessionExpireWarningDialogBootstrap);
-    }
-
-    const registration = new SessionExpireWarningRegistration(
-      bindWarningDialog(provider.getService(CommonDialogService)),
-      provider.getService(SessionExpireService),
-      provider.getService(ServerConfigResource),
-      provider.getService(SessionResource),
-      provider.getService(UserInfoResource),
-    );
-
-    return { register: () => activateSessionExpireWarning(application, registration), load: () => {} };
-  });
 }
 
 @injectable(() => [CommonDialogService, SessionExpireService, ServerConfigResource, SessionResource, UserInfoResource])
@@ -67,6 +47,10 @@ export class SessionExpireWarningDialogBootstrap extends Bootstrap {
 
   override register(): void {
     this.registration.register();
+  }
+
+  registerWithApplicationRegistration(application: ApplicationRegistration): void {
+    activateSessionExpireWarning(application, this.registration);
   }
 
   protected override dispose(): void {

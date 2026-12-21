@@ -5,7 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable, type IServiceProvider } from '@cloudbeaver/core-di';
+import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import type { ProductSession } from '@cloudbeaver/core-root/module';
 import type { SessionExpireService } from '@cloudbeaver/core-root';
 import { AdministrationTopAppBarService } from '@cloudbeaver/plugin-administration';
 
@@ -23,10 +24,10 @@ export class PluginBootstrap extends Bootstrap {
     this.administrationTopAppBarService.navBarPlaceholder.add(AdminTopNavBar);
   }
 
-  registerWithProvider(provider: IServiceProvider, expiry: Pick<SessionExpireService, 'expired'>): void {
+  registerWithHeader(application: ProductSession['Service']['application'], expiry: Pick<SessionExpireService, 'expired'>): void {
     const { navBarPlaceholder, placeholder } = this.administrationTopAppBarService;
     const BoundAdminTopNavBar = importLazyComponent(() =>
-      import('./TopNavBar/AdminTopNavBar.js').then(m => m.bindAdminTopNavBar(provider, placeholder, expiry)),
+      import('./TopNavBar/AdminTopNavBar.js').then(m => m.bindAdminTopNavBar(application, placeholder, expiry)),
     );
 
     navBarPlaceholder.add(BoundAdminTopNavBar);

@@ -18,14 +18,13 @@ import {
   useTranslate,
 } from '@cloudbeaver/core-blocks';
 import { useDatabaseAuthModel } from '@cloudbeaver/core-connections';
-import { useService } from '@cloudbeaver/core-di';
-import { ProjectInfoResource } from '@cloudbeaver/core-projects';
+import { useDisplayProject } from '@cloudbeaver/core-projects';
 import type { IObjectPropertyInfo } from '@cloudbeaver/core-sdk';
 
 import type { IConnectionAuthenticationConfig } from './IConnectionAuthenticationConfig.js';
 import { NetworkHandlers } from './NetworkHandlers.js';
 
-export interface ConnectionAuthenticationFormProps {
+export type ConnectionAuthenticationFormProps = {
   config: Partial<IConnectionAuthenticationConfig>;
   authModelId: string | null;
   authProperties?: IObjectPropertyInfo[];
@@ -36,7 +35,7 @@ export interface ConnectionAuthenticationFormProps {
   className?: string;
   hideFeatures?: string[];
   projectId: string | null;
-}
+};
 
 export const ConnectionAuthenticationForm = observer<ConnectionAuthenticationFormProps>(function ConnectionAuthenticationForm({
   config,
@@ -54,8 +53,7 @@ export const ConnectionAuthenticationForm = observer<ConnectionAuthenticationFor
   const authModel = useDatabaseAuthModel(authProperties ? null : authModelId);
   const serverConfigResource = useServerConfig();
   const distributed = Boolean(serverConfigResource?.data?.distributed);
-  const projectInfoResource = useService(ProjectInfoResource);
-  const isSharedProject = projectInfoResource.isProjectShared(projectId);
+  const isSharedProject = useDisplayProject(projectId)?.shared === true;
 
   let properties = authProperties ?? authModel?.properties;
 

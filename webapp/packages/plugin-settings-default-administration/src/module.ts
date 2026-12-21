@@ -6,20 +6,42 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import { Context } from 'effect';
+import {
+  Bootstrap,
+  ModuleRegistry,
+  value,
+  type ApplicationServices,
+  type RegisterAfterBootstrap,
+  type RegisterBootstrapSlot,
+} from '@cloudbeaver/core-di';
+import { ProductSession, ProductServer } from '@cloudbeaver/core-root/module';
+import { acquireAdministrationConfiguration } from '@cloudbeaver/plugin-administration/module';
+import { acquireAdministrationSettings } from '@cloudbeaver/plugin-settings-administration/module';
 import { SettingsDefaultAdministrationBootstrap } from './SettingsDefaultBootstrap.js';
-import { LocaleService } from './LocaleService.js';
+import { registerLocale } from './LocaleService.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-settings-default-administration',
 
-  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
-    if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(LocaleService).addSingleton(SettingsDefaultAdministrationBootstrap);
-      registerBootstrapSlot(provider => provider.getService(LocaleService));
-      registerBootstrapSlot(provider => provider.getService(SettingsDefaultAdministrationBootstrap));
+  configure: (
+    serviceCollection,
+    _registerAfterBootstrap?: RegisterAfterBootstrap,
+    registerBootstrapSlot?: RegisterBootstrapSlot,
+    services?: ApplicationServices,
+  ) => {
+    const owner = acquireAdministrationSettings(services);
+    const wizard = acquireAdministrationConfiguration(services);
+
+    if (registerBootstrapSlot && services && owner && wizard) {
+      const { settings, configuration } = Context.getUnsafe(services, ProductSession);
+      const { serverSettings } = Context.getUnsafe(services, ProductServer);
+      const bootstrap = new SettingsDefaultAdministrationBootstrap(owner, serverSettings, settings.resolver, configuration, wizard.manager);
+      serviceCollection.addTransient(SettingsDefaultAdministrationBootstrap, value(bootstrap));
+      registerBootstrapSlot(registerLocale);
+      registerBootstrapSlot(() => bootstrap);
     } else {
-      serviceCollection.addSingleton(Bootstrap, LocaleService).addSingleton(Bootstrap, SettingsDefaultAdministrationBootstrap);
+      serviceCollection.addSingleton(Bootstrap, registerLocale).addSingleton(Bootstrap, SettingsDefaultAdministrationBootstrap);
     }
   },
 });

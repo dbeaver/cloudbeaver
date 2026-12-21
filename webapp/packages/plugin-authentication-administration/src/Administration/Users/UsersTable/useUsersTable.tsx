@@ -5,96 +5,117 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, computed, observable } from 'mobx';
+import { useMemo } from 'react';
+import { useAtomValue } from '@effect/atom-react';
+import { Effect, Option } from 'effect';
+import { Atom } from 'effect/reactivity';
 
-import { type AdminUser, compareUsersById, compareUsersByNewness, UsersResource, UsersResourceFilterKey } from '@cloudbeaver/core-authentication';
-import { TableState, useExecutor, useObservableRef, useOffsetPagination, useResource } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
-import { type ILoadableState, isArraysEqual } from '@cloudbeaver/core-utils';
-import { isDefined } from '@dbeaver/js-helpers';
+import { type AdminUser, compareUsersById } from '@cloudbeaver/core-authentication';
+import { adminUserPages } from '@cloudbeaver/core-authentication/Effect/state/adminUserPages.js';
+import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 
 import type { IUserFilters } from './Filters/useUsersTableFilters.js';
 
-interface State {
-  readonly hasMore: boolean;
+const limit = 100;
+
+interface WindowState {
   users: AdminUser[];
-  loadableState: ILoadableState;
-  loadMore(): void;
-  update: () => void;
+  loading: boolean;
+  hasMore: boolean;
+  retry?: () => void;
+  access?: object;
 }
 
-export function useUsersTable(filters: IUserFilters) {
-  const searchFilter = filters.search.trim().toLowerCase();
-  let enabledStateFilter: boolean | undefined;
+const empty: WindowState = { users: [], loading: false, hasMore: false };
 
-  if (filters.status === 'true') {
-    enabledStateFilter = true;
-  } else if (filters.status === 'false') {
-    enabledStateFilter = false;
-  }
+export function useUsersTable(filters: IUserFilters): WindowState & { loadMore(): void; refresh(): Promise<boolean> } {
+  const session = useEffectSession();
+  const userIdMask = filters.search.trim().toLowerCase();
+  const enabledState = filters.status === 'all' ? undefined : filters.status === 'true';
+  const window = useMemo(() => {
+    const count = Atom.make(1);
+    const owner = session && adminUserPages(session);
+    const input = (offset: number) => ({ userIdMask, enabledState, offset, limit });
+    const view = Atom.make((get): WindowState => {
+      if (!session?.active || !owner) {
+        return empty;
+      }
 
-  const pagination = useOffsetPagination(UsersResource, {
-    key: UsersResourceFilterKey(searchFilter, enabledStateFilter),
-  });
+      const access = get(owner.access);
 
-  const usersLoader = useResource(useUsersTable, UsersResource, pagination.currentPage);
-  const notificationService = useService(NotificationService);
+      if (!access || access.denied) {
+        return empty;
+      }
 
-  useExecutor({
-    executor: usersLoader.resource.onUserCreate,
-    handlers: [
-      function handleUserCreation() {
-        pagination.refresh();
-      },
-    ],
-  });
+      const generation = get(owner.generation);
+      const requested = get(count);
+      const users = new Map<string, AdminUser>();
 
-  const state: State = useObservableRef(
-    () => ({
-      loading: false,
-      state: new TableState(),
-      get hasMore() {
-        return pagination.hasNextPage;
-      },
-      get users() {
-        usersLoader.data; // triggers suspense, behaves differently than forceSuspense action cause used on the getter level
+      for (let index = 0; index < requested; index++) {
+        const page = owner.page(input(index * limit), generation);
+        const result = get(page);
 
-        return filters.filterUsers(
-          Array.from(
-            new Set([
-              ...(this.searchFilter ? this.usersLoader.resource.get(UsersResourceFilterKey(this.searchFilter, this.enabledStateFilter)) : []),
-              ...usersLoader.resource.get(pagination.allPages),
-            ]),
-          )
-            .filter(isDefined)
-            .sort(compareUsersById)
-            .sort(compareUsersByNewness),
-        );
-      },
-      update() {
-        try {
-          pagination.refresh();
-          notificationService.logSuccess({ title: 'authentication_administration_tools_refresh_success' });
-        } catch (exception: any) {
-          notificationService.logException(exception, 'authentication_administration_tools_refresh_fail');
+        if (result._tag !== 'Success' || result.waiting || !access.authorized || !result.value.isCurrent()) {
+          const previous = Option.getOrNull(get.self<WindowState>());
+          const retained = access.authorized && previous?.access === access ? previous.users : [];
+          const failed = result._tag === 'Failure' && !result.waiting;
+
+          return {
+            users: users.size ? [...users.values()] : retained,
+            access,
+            loading: !failed,
+            hasMore: false,
+            retry: failed ? () => session.registry.refresh(page) : undefined,
+          };
+        }
+
+        for (const user of result.value.users) {
+          users.set(user.userId, user);
+        }
+
+        if (result.value.users.length < limit) {
+          return { users: [...users.values()], access, loading: false, hasMore: false };
+        }
+      }
+
+      return { users: [...users.values()], access, loading: false, hasMore: true };
+    });
+
+    return {
+      view,
+      loadMore() {
+        if (session?.active && session.registry.get(view).hasMore) {
+          session.registry.set(count, session.registry.get(count) + 1);
         }
       },
-      loadMore() {
-        pagination.loadMore();
-      },
-    }),
-    {
-      searchFilter: observable.ref,
-      enabledStateFilter: observable.ref,
-      usersLoader: observable.ref,
-      loadableState: observable.ref,
-      users: computed<AdminUser[]>({ equals: (first, second) => isArraysEqual(first, second, undefined, true) }),
-      update: action.bound,
-      loadMore: action.bound,
-    },
-    { searchFilter, enabledStateFilter, usersLoader, loadableState: usersLoader },
-  );
+      async refresh() {
+        if (!session?.active || !owner) {
+          return false;
+        }
 
-  return state;
+        const requested = session.registry.get(count);
+        owner.invalidateUsers();
+        const generation = session.registry.get(owner.generation);
+
+        for (let index = 0; index < requested; index++) {
+          const page = await Effect.runPromise(owner.readPage(input(index * limit)));
+
+          if (!session.active || session.registry.get(owner.generation) !== generation) {
+            return false;
+          }
+
+          if (page.length < limit) {
+            break;
+          }
+        }
+
+        return true;
+      },
+    };
+  }, [session, userIdMask, enabledState]);
+
+  const state = useAtomValue(window.view);
+  const users = filters.filterUsers(state.users).sort(compareUsersById);
+
+  return { users, loading: state.loading, hasMore: state.hasMore, retry: state.retry, loadMore: window.loadMore, refresh: window.refresh };
 }

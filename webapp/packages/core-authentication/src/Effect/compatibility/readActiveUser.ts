@@ -7,13 +7,11 @@
  */
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import type { UserInfo } from '@cloudbeaver/core-sdk';
-import { GraphQLRequestAdmission, sessionGraphQLTransport } from '@cloudbeaver/core-sdk/effect';
-import { Effect, Layer } from 'effect';
+import { GraphQLRequestAdmission } from '@cloudbeaver/core-sdk/effect';
+import { Effect } from 'effect';
 
-import { AuthenticationApi } from '../api/AuthenticationApi.js';
+import { sessionAuthentication } from '../composition/sessionAuthentication.js';
 import { ActiveUser } from '../domain/ActiveUser.js';
-
-const activeUser = ActiveUser.layer.pipe(Layer.provide(AuthenticationApi.layer));
 
 export class ActiveUserReadSuperseded extends Error {}
 
@@ -25,13 +23,13 @@ export function captureActiveUserRead(
   readonly assertCurrent: () => void;
   readonly read: () => Promise<UserInfo | null>;
 } {
-  const transport = session?.active ? session.registry.get(sessionGraphQLTransport) : null;
+  const authentication = session?.active ? session.registry.get(sessionAuthentication) : null;
 
-  if (!session || !transport) {
+  if (!session || !authentication) {
     throw new ActiveUserReadSuperseded('The active user session is unavailable');
   }
 
-  const isCurrent = () => attemptIsCurrent() && session.active && session.registry.get(sessionGraphQLTransport) === transport;
+  const isCurrent = () => attemptIsCurrent() && session.active && session.registry.get(sessionAuthentication) === authentication;
   const assertCurrent = () => {
     if (!isCurrent()) {
       throw new ActiveUserReadSuperseded('The active user read was superseded');
@@ -43,8 +41,7 @@ export function captureActiveUserRead(
     assertCurrent,
     async read() {
       const operation = Effect.flatMap(ActiveUser, user => user.readFresh()).pipe(
-        Effect.provide(activeUser),
-        Effect.provide(transport.protocolLayer),
+        Effect.provide(authentication),
         Effect.provideService(GraphQLRequestAdmission, { enter: assertCurrent }),
       );
 

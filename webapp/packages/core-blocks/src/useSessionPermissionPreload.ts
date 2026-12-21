@@ -5,21 +5,16 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { useService } from '@cloudbeaver/core-di';
-import { SessionDataResource } from '@cloudbeaver/core-root';
+import { readSessionReadiness, sessionReadinessRevision } from '@cloudbeaver/core-root';
 import { SessionProjectionSuperseded } from '@cloudbeaver/core-root/Effect/compatibility/errors/SessionProjectionSuperseded.js';
 import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import { sessionPermissionPresentation } from '@cloudbeaver/core-root/Effect/state/sessionPermissionPresentation.js';
-import { Cause } from 'effect';
+import { Cause, Effect } from 'effect';
 import { useContext, useEffect } from 'react';
 
 import { ErrorContext } from './ErrorContext.js';
 
 export function useSessionPermissionPreload(): void {
-  useSessionPermissionPreloadWith(useService(SessionDataResource));
-}
-
-export function useSessionPermissionPreloadWith(sessionData: Pick<SessionDataResource, 'load' | 'onDataOutdated'>): void {
   const session = useEffectSession();
   const errors = useContext(ErrorContext);
 
@@ -33,7 +28,7 @@ export function useSessionPermissionPreloadWith(sessionData: Pick<SessionDataRes
     let reported: unknown;
     const loadReadiness = () => {
       if (session.active) {
-        void sessionData.load().catch(error => {
+        void Effect.runPromise(readSessionReadiness(session)).catch(error => {
           if (session.active && !(error instanceof SessionProjectionSuperseded)) {
             console.error(error);
           }
@@ -41,7 +36,7 @@ export function useSessionPermissionPreloadWith(sessionData: Pick<SessionDataRes
       }
     };
 
-    sessionData.onDataOutdated.addHandler(loadReadiness);
+    const stopReadiness = session.registry.subscribe(sessionReadinessRevision, loadReadiness);
     loadReadiness();
 
     const unsubscribe = session.registry.subscribe(
@@ -63,7 +58,7 @@ export function useSessionPermissionPreloadWith(sessionData: Pick<SessionDataRes
 
     return () => {
       unsubscribe();
-      sessionData.onDataOutdated.removeHandler(loadReadiness);
+      stopReadiness();
     };
-  }, [errors, session, sessionData]);
+  }, [errors, session]);
 }

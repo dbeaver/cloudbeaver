@@ -49,6 +49,10 @@ export class PluginBootstrap extends Bootstrap {
     this.aiChatMessageService.onMessageSend.before(this.checkCredentials);
   }
 
+  protected override dispose(): void {
+    this.aiChatMessageService.onMessageSend.removeBefore(this.checkCredentials);
+  }
+
   private async restoreProfileAndCheckCredentials(
     { stage, data }: MessageSendExecutorData,
     contexts: IExecutionContextProvider<MessageSendExecutorData>,

@@ -8,10 +8,9 @@
 import { observer } from 'mobx-react-lite';
 import { type ReactNode, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 
-import { Loader, s, useSessionPermissionPreloadWith, useSWithTheme } from '@cloudbeaver/core-blocks';
+import { Loader, s, useSessionPermissionPreload, useSWithTheme } from '@cloudbeaver/core-blocks';
 import type { ClientActivityService } from '@cloudbeaver/core-client-activity';
 import { useProjectDirectory } from '@cloudbeaver/core-projects';
-import type { SessionDataResource } from '@cloudbeaver/core-root';
 import type { ScreenService } from '@cloudbeaver/core-routing';
 import type { ThemeService } from '@cloudbeaver/core-theming';
 import { DNDProvider } from '@cloudbeaver/core-ui';
@@ -23,9 +22,8 @@ import { useClientActivity } from './useClientActivity.js';
 import icons from '@dbeaver/ui-kit/assets/icons/preload/icons.svg?raw';
 
 export interface IBodyBindings {
-  readonly theme: Pick<ThemeService, 'currentTheme' | 'themeId' | 'mapStyles' | 'onChange'>;
+  readonly theme: Pick<ThemeService, 'getThemeSnapshot' | 'subscribeTheme' | 'mapStyles'>;
   readonly screens: Pick<ScreenService, 'routerService' | 'getScreenByRoute'>;
-  readonly sessionData: Pick<SessionDataResource, 'load' | 'onDataOutdated'>;
   readonly clientActivity: Pick<ClientActivityService, 'updateActivity'>;
 }
 
@@ -37,10 +35,11 @@ interface IBodyProps<T extends IBodyBindings> {
 
 export function createBody<T extends IBodyBindings>(useVersion: (bindings: T) => IProductVersion): React.FC<IBodyProps<T>> {
   return observer(function Body({ bindings, dialogsSlot, notificationsSlot }: IBodyProps<T>) {
-    const { theme, screens, sessionData, clientActivity } = bindings;
+    const { theme, screens, clientActivity } = bindings;
     const styles = useSWithTheme(theme, style);
+    const appearance = useSyncExternalStore(theme.subscribeTheme, theme.getThemeSnapshot, theme.getThemeSnapshot);
     const ref = useRef<HTMLDivElement>(null);
-    useSessionPermissionPreloadWith(sessionData);
+    useSessionPermissionPreload();
     const { routerService } = screens;
     const route = useSyncExternalStore(routerService.subscribeRoute, routerService.getRouteSnapshot);
     const Screen = route && screens.getScreenByRoute(route.name)?.component;
@@ -69,7 +68,7 @@ export function createBody<T extends IBodyBindings>(useVersion: (bindings: T) =>
             className={s(
               styles,
               { bodyContent: true },
-              `theme-${theme.currentTheme?.class || ''}`,
+              `theme-${appearance?.class || ''}`,
               'theme-typography--body2',
               'theme-background-surface',
               'theme-text-on-surface',

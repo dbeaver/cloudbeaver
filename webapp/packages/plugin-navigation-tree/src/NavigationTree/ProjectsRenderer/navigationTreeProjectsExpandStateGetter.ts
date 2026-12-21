@@ -6,12 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 import type { ProjectsNavNodeService } from '@cloudbeaver/core-navigation-tree';
-import { NAV_NODE_TYPE_PROJECT, ProjectsService } from '@cloudbeaver/core-projects';
+import { NAV_NODE_TYPE_PROJECT, type DirectoryProject } from '@cloudbeaver/core-projects';
 
 import type { IElementsTreeNodeExpandInfoGetter } from '../ElementsTree/useElementsTree.js';
 
 export function navigationTreeProjectsExpandStateGetter(
-  projectsService: ProjectsService,
+  activeProjects: readonly DirectoryProject[],
   projectsNavNodeService: ProjectsNavNodeService,
 ): IElementsTreeNodeExpandInfoGetter {
   return (tree, nodeId) => {
@@ -25,7 +25,7 @@ export function navigationTreeProjectsExpandStateGetter(
     const project = projectsNavNodeService.getByNodeId(nodeId);
 
     if (project) {
-      active = projectsService.activeProjects.some(({ id }) => id === project.id);
+      active = activeProjects.some(({ id }) => id === project.id);
     }
 
     return {

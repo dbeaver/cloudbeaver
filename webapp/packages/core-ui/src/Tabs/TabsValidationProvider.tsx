@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -8,18 +8,16 @@
 import { observer } from 'mobx-react-lite';
 import { useContext } from 'react';
 
-import { useObjectRef } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { useSessionNotifications, useObjectRef } from '@cloudbeaver/core-blocks';
 import { isDefined, isNotNullDefined } from '@dbeaver/js-helpers';
 
 import { TabsContext } from './TabsContext.js';
 import { TabsValidationContext } from './TabsValidationContext.js';
 import { useTabsState } from './useTabsState.js';
 
-export const TabsValidationProvider = observer(function TabsValidation({ children }: React.PropsWithChildren) {
+export const TabsValidationProvider = observer(function TabsValidationProvider({ children }: React.PropsWithChildren) {
   const tabsContext = useContext(TabsContext);
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
   const selectedId = useTabsState('selectedId');
 
   if (!tabsContext) {

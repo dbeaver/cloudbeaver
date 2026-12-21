@@ -87,7 +87,7 @@ export abstract class ResultSetDataSource<TOptions extends IDatabaseDataOptions 
   private readonly persistConstraintsDisposer: IReactionDisposer;
 
   constructor(
-    override readonly serviceProvider: IServiceProvider,
+    serviceProvider: IServiceProvider | undefined,
     protected graphQLService: GraphQLService,
     protected asyncTaskInfoService: AsyncTaskInfoService,
     createActions?: CreateDatabaseDataActions<TOptions, IDatabaseResultSet>,

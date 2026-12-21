@@ -80,13 +80,13 @@ export class AIChatFunctionRegistryService {
     );
   }
 
-  registerInteraction<TArguments, TResponse>(definition: IAIChatFunctionInteractionDefinition<TArguments, TResponse>): void {
+  registerInteraction<TArguments, TResponse>(definition: IAIChatFunctionInteractionDefinition<TArguments, TResponse>): () => void {
     const parseContext = (context: IAIChatFunctionContext): IAIChatFunctionInteractionProps<TArguments> => ({
       ...context,
       arguments: definition.argumentsSchema.parse(context.functionCall.arguments),
     });
 
-    this.addHandler({
+    return this.addHandler({
       kind: 'interaction',
       id: definition.id,
       component: definition.component,
@@ -140,7 +140,7 @@ export class AIChatFunctionRegistryService {
     await interaction.respond(context, response);
   }
 
-  private addHandler(handler: AIFunctionHandler, aliases: readonly string[] = []): void {
+  private addHandler(handler: AIFunctionHandler, aliases: readonly string[] = []): () => void {
     const ids = [handler.id, ...aliases];
 
     if (new Set(ids).size !== ids.length || ids.some(id => this.handlers.has(id))) {
@@ -150,5 +150,13 @@ export class AIChatFunctionRegistryService {
     for (const id of ids) {
       this.handlers.set(id, handler);
     }
+
+    return () => {
+      for (const id of ids) {
+        if (this.handlers.get(id) === handler) {
+          this.handlers.delete(id);
+        }
+      }
+    };
   }
 }

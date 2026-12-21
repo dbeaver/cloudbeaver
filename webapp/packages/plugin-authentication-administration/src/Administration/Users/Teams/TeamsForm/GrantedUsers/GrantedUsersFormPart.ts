@@ -8,6 +8,7 @@
 import { TeamRoleAssignments, TeamsResource, UsersResource } from '@cloudbeaver/core-authentication';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { FormPart, formStatusContext, type IFormState } from '@cloudbeaver/core-ui';
+import { runInAction } from 'mobx';
 
 import type { ITeamFormState } from '../TeamsAdministrationFormService.js';
 import type { IGrantedUsersState } from './IGrantedUsersState.js';
@@ -60,6 +61,15 @@ export class GrantedUsersFormPart extends FormPart<IGrantedUsersState, ITeamForm
     }
 
     const assignment = this.teamRoleAssignments.captureAssignment();
+    const baseline = this.initialState;
+    const assertCurrent = () => {
+      assignment.assertCurrent();
+
+      if (this.formState.state.teamId !== teamId || this.initialState !== baseline) {
+        throw new Error('The team membership draft was superseded');
+      }
+    };
+
     const granted: string[] = [];
     const revoked: string[] = [];
     const desiredUsers = this.state.grantedUsers.map(({ userId, teamRole }) => ({ userId, teamRole }));
@@ -68,8 +78,13 @@ export class GrantedUsersFormPart extends FormPart<IGrantedUsersState, ITeamForm
     const revokedUsers = initialUsers.filter(user => !desiredUsers.some(grantedUser => grantedUser.userId === user.userId));
 
     for (const user of revokedUsers) {
-      assignment.assertCurrent();
-      await this.usersResource.revokeTeam(user.userId, teamId);
+      assertCurrent();
+      await this.usersResource.revokeTeam(user.userId, teamId, true, assertCurrent);
+      assertCurrent();
+      runInAction(() => {
+        baseline.grantedUsers = baseline.grantedUsers.filter(member => member.userId !== user.userId);
+      });
+
       revoked.push(user.userId);
     }
 
@@ -77,15 +92,34 @@ export class GrantedUsersFormPart extends FormPart<IGrantedUsersState, ITeamForm
       const initialUser = initialUsers.find(grantedUser => grantedUser.userId === user.userId);
 
       if (!initialUser) {
-        assignment.assertCurrent();
-        await this.usersResource.grantTeam(user.userId, teamId);
+        assertCurrent();
+        await this.usersResource.grantTeam(user.userId, teamId, true, assertCurrent);
+        assertCurrent();
+        runInAction(() => {
+          baseline.grantedUsers.push({ userId: user.userId, teamRole: null });
+        });
+
         granted.push(user.userId);
       }
 
       const initialRole = initialUser?.teamRole ?? null;
 
       if (user.teamRole !== initialRole) {
-        await assignment.assign(user.userId, teamId, user.teamRole);
+        assertCurrent();
+        const assigned = await assignment.assign(user.userId, teamId, user.teamRole);
+        assertCurrent();
+
+        if (assigned !== true) {
+          throw new Error('The team role assignment was not confirmed');
+        }
+
+        runInAction(() => {
+          const member = baseline.grantedUsers.find(member => member.userId === user.userId);
+
+          if (member) {
+            member.teamRole = user.teamRole;
+          }
+        });
       }
     }
 
@@ -98,15 +132,15 @@ export class GrantedUsersFormPart extends FormPart<IGrantedUsersState, ITeamForm
     }
   }
 
-  revoke(subjectIds: string[]) {
+  revoke(subjectIds: string[]): void {
     this.state.grantedUsers = this.state.grantedUsers.filter(subject => !subjectIds.includes(subject.userId));
   }
 
-  grant(subjectIds: string[]) {
+  grant(subjectIds: string[]): void {
     this.state.grantedUsers.push(...subjectIds.map(id => ({ userId: id, teamRole: null })));
   }
 
-  assignTeamRole(subjectId: string, teamRole: string | null) {
+  assignTeamRole(subjectId: string, teamRole: string | null): void {
     const user = this.state.grantedUsers.find(user => user.userId === subjectId);
 
     if (user) {

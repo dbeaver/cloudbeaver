@@ -6,8 +6,6 @@
  * you may not use this file except in compliance with the License.
  */
 import { useAtomSuspense } from '@effect/atom-react';
-import { useService } from '@cloudbeaver/core-di';
-import { isResourceAlias, type ResourceKey, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import { sessionGraphQLTransport } from '@cloudbeaver/core-sdk/effect';
@@ -15,8 +13,9 @@ import { LoadingError } from '@cloudbeaver/core-utils';
 import { Cause, Effect } from 'effect';
 import { AsyncResult, Atom } from 'effect/reactivity';
 
-import type { IConnectionInfoParams } from '../../CONNECTION_INFO_PARAM_SCHEMA.js';
-import { type Connection, ConnectionInfoProjectKey, ConnectionInfoResource, createConnectionParam } from '../../ConnectionInfoResource.js';
+import { captureInventoryContinuity, connectionListStatusId, readConnectionInventory } from '../state/connectionInventory.js';
+import { connectionReadConsentPending, connectionReadStatusSnapshot } from '../state/ConnectionReadStatuses.js';
+import { projectConnectionChanges, connectionRowIdentity, projectConnectionRows } from '../state/ConnectionRows.js';
 import { type ConnectionInfoOrigin, connectionOriginQuery, readConnectionOrigins } from '../state/connectionOriginQuery.js';
 import { connectionReadContinuity, isConnectionReadBlocked } from '../state/ConnectionReadContinuity.js';
 
@@ -27,14 +26,13 @@ const families = new WeakMap<EffectSession, (key: string) => Query>();
 
 export function useProjectConnectionOrigins(projectIds: readonly string[]): Origins {
   const session = useEffectSession();
-  const connectionInfoResource = useService(ConnectionInfoResource);
   let query = empty;
 
   if (session?.active && projectIds.length > 0) {
     let family = families.get(session);
 
     if (!family) {
-      family = Atom.family(key => makeQuery(session, connectionInfoResource, JSON.parse(key) as string[]));
+      family = Atom.family(key => makeQuery(session, JSON.parse(key) as string[]));
       families.set(session, family);
     }
 
@@ -58,41 +56,15 @@ export function useProjectConnectionOrigins(projectIds: readonly string[]): Orig
   return result.value;
 }
 
-function makeQuery(session: EffectSession, connections: ConnectionInfoResource, projectIds: string[]): Query {
+function makeQuery(session: EffectSession, projectIds: string[]): Query {
   const projects = new Set(projectIds);
-  const alias = ConnectionInfoProjectKey(...projectIds);
-  const revision = Atom.make(0);
-  const watch = Atom.make(get => {
-    const clear = () => {
-      if (session.active) {
-        get.registry.update(revision, value => value + 1);
-      }
-    };
-
-    const invalidate = (key: ResourceKey<IConnectionInfoParams>) => {
-      if (isResourceAlias(key) || ResourceKeyUtils.some(key, item => projects.has(item.projectId))) {
-        clear();
-      }
-    };
-
-    const create = (connection: Connection) => invalidate(createConnectionParam(connection));
-    connections.onConnectionCreate.addHandler(create);
-    connections.onDataOutdated.addHandler(invalidate);
-    connections.onItemDelete.addHandler(invalidate);
-    connections.onClear.addHandler(clear);
-    get.addFinalizer(() => {
-      connections.onConnectionCreate.removeHandler(create);
-      connections.onDataOutdated.removeHandler(invalidate);
-      connections.onItemDelete.removeHandler(invalidate);
-      connections.onClear.removeHandler(clear);
-    });
-  });
+  const request = { kind: 'projects' as const, projectIds };
+  const revision = projectConnectionChanges(JSON.stringify(projectIds));
 
   const membership = Atom.make(get => {
-    get(watch);
     const accepted = get(revision);
     const continuity = get(connectionReadContinuity);
-    const fence = connections.captureReadContinuity(session);
+    const fence = captureInventoryContinuity(session);
 
     return session.run(
       Effect.gen(function* loadProjectOrigins() {
@@ -111,10 +83,9 @@ function makeQuery(session: EffectSession, connections: ConnectionInfoResource, 
         };
 
         yield* Effect.try(enter);
-        const admitted = yield* Effect.tryPromise({
-          try: () => (connections.getException(alias) ? connections.refresh(alias) : connections.load(alias)),
-          catch: cause => cause,
-        });
+        const retry = !!session.registry.get(connectionReadStatusSnapshot(connectionListStatusId(request)))?.exception;
+        yield* readConnectionInventory(session, request, retry);
+        const admitted = session.registry.get(projectConnectionRows(JSON.stringify(projectIds)));
 
         yield* Effect.try(enter);
         const transport = yield* Atom.get(sessionGraphQLTransport);
@@ -128,8 +99,8 @@ function makeQuery(session: EffectSession, connections: ConnectionInfoResource, 
           admitted
             .filter(connection => connection && projects.has(connection.projectId))
             .map(connection => {
-              const key = createConnectionParam(connection);
-              const entry = connectionOriginQuery.entry(session, connections, key);
+              const key = { projectId: connection.projectId, connectionId: connection.id };
+              const entry = connectionOriginQuery.entry(session, key);
 
               return [identity(key.projectId, key.connectionId), { key, entry, seed: entry.captureSeed() }];
             }),
@@ -147,10 +118,10 @@ function makeQuery(session: EffectSession, connections: ConnectionInfoResource, 
         for (const [id, { key, entry, seed }] of entries) {
           const origin = byIdentity.get(id);
 
-          if (origin && !connections.isReadAwaitingConsent(key)) {
+          if (origin && !session.registry.get(connectionReadConsentPending(connectionRowIdentity(key)))) {
             if (!seed(origin)) {
               // An exact read entered or completed after the bulk read captured this entry.
-              yield* Effect.tryPromise(() => entry.load());
+              yield* entry.read();
             }
 
             yield* Effect.try(enter);

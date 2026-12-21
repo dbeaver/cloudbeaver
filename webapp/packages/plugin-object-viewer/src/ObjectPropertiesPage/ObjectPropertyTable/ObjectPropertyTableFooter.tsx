@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { useBoundShellMenuBinding } from '@cloudbeaver/core-app';
-import { useCurrentServiceProvider } from '@cloudbeaver/core-di';
+import { useEffectApplicationSessionOwner } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 
 import {
   BoundObjectPropertyTableFooterContent,
@@ -15,10 +15,10 @@ import {
 } from './ObjectPropertyTableFooterContent.js';
 
 export function ObjectPropertyTableFooter(props: IObjectPropertyTableFooterProps): React.JSX.Element {
-  const provider = useCurrentServiceProvider();
+  const application = useEffectApplicationSessionOwner();
   const binding = useBoundShellMenuBinding();
 
-  return binding?.loaderExpiry && binding.provider === provider ? (
+  return binding?.loaderExpiry && binding.application === application ? (
     <BoundObjectPropertyTableFooterContent {...props} binding={binding} />
   ) : (
     <ObjectPropertyTableFooterContent {...props} />

@@ -6,8 +6,10 @@
  * you may not use this file except in compliance with the License.
  */
 import { AppAuthService, UserInfoResource } from '@cloudbeaver/core-authentication';
+import { readActiveUser } from '@cloudbeaver/core-authentication/Effect/state/ActiveUserQuery.js';
 import { injectable } from '@cloudbeaver/core-di';
-import { ServerEventId, SessionDataResource, SessionResource } from '@cloudbeaver/core-root';
+import { ServerEventId, SessionResource } from '@cloudbeaver/core-root';
+import { observeSessionReadiness } from '@cloudbeaver/core-root/Effect/state/sessionReadiness.js';
 import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import { sessionGraphQLTransport } from '@cloudbeaver/core-sdk/effect';
@@ -41,7 +43,6 @@ class SessionLogBatchUnconfirmed extends Error {
 @injectable(() => [
   EffectCompatibilityBootstrap,
   SessionResource,
-  SessionDataResource,
   UserInfoResource,
   AppAuthService,
   LogViewerSettingsService,
@@ -50,39 +51,48 @@ class SessionLogBatchUnconfirmed extends Error {
 export class SessionLogHistory {
   private readonly flights = new WeakMap<EffectSession, Promise<void>>();
   private readonly consumers = new WeakMap<EffectSession, { signals: Set<AbortSignal>; release: () => void }>();
+  private retired = false;
+  private stopReadiness?: () => void;
 
   constructor(
     private readonly runtime: EffectCompatibilityBootstrap,
     private readonly sessionResource: SessionResource,
-    sessionDataResource: SessionDataResource,
-    private readonly users: UserInfoResource,
-    private readonly auth: AppAuthService,
-    private readonly settings: LogViewerSettingsService,
+    private readonly userInfoResource: UserInfoResource,
+    private readonly appAuthService: AppAuthService,
+    private readonly logViewerSettingsService: LogViewerSettingsService,
     private readonly events: SessionLogsEventHandler,
-  ) {
-    sessionDataResource.onDataUpdate.addHandler(() => {
-      const session = this.runtime.applicationIfInitialized?.current;
+  ) {}
 
-      if (session?.active) {
-        this.clear(session);
-        this.invalidate(session);
-      }
-    });
-    sessionDataResource.onDataOutdated.addHandler(() => {
-      const session = this.runtime.applicationIfInitialized?.current;
+  register(): void {
+    if (this.retired || this.stopReadiness) {
+      return;
+    }
 
-      if (session?.active) {
-        this.invalidate(session);
-      }
-    });
-    users.onDataOutdated.addHandler(() => {
-      const session = this.runtime.applicationIfInitialized?.current;
-
-      if (session?.active) {
-        this.invalidate(session);
-      }
-    });
+    this.stopReadiness = observeSessionReadiness(this.runtime.application, { accepted: this.onSessionUpdate, invalidated: this.onInvalidation });
+    this.userInfoResource.onDataOutdated.addHandler(this.onInvalidation);
   }
+
+  dispose(): void {
+    this.retired = true;
+    this.stopReadiness?.();
+    this.stopReadiness = undefined;
+    this.userInfoResource.onDataOutdated.removeHandler(this.onInvalidation);
+  }
+
+  private readonly onSessionUpdate = (session: EffectSession) => {
+    if (this.isCurrent(session)) {
+      this.clear(session);
+      this.invalidate(session);
+    }
+  };
+
+  private readonly onInvalidation = () => {
+    const session = this.runtime.applicationIfInitialized?.current;
+
+    if (session?.active) {
+      this.invalidate(session);
+    }
+  };
 
   retain(session: EffectSession, signal: AbortSignal): Effect.Effect<unknown, never, Scope.Scope> {
     return Effect.acquireRelease(
@@ -103,6 +113,7 @@ export class SessionLogHistory {
               releaseDemand();
             },
           };
+
           this.consumers.set(session, consumer);
         }
 
@@ -169,13 +180,14 @@ export class SessionLogHistory {
 
         void this.read(session);
       });
+
     this.flights.set(session, task);
 
     return task;
   }
 
   private isCurrent(session: EffectSession): boolean {
-    return session.active && this.runtime.applicationIfInitialized?.current === session;
+    return !this.retired && session.active && this.runtime.applicationIfInitialized?.current === session;
   }
 
   private hasDemand(session: EffectSession): boolean {
@@ -190,6 +202,7 @@ export class SessionLogHistory {
         throw new Error('The session log read was superseded');
       }
     };
+
     let dispatched = false;
     let revision = captured.revision;
 
@@ -197,10 +210,10 @@ export class SessionLogHistory {
       assertCurrent();
       await this.sessionResource.load();
       assertCurrent();
-      await this.users.load();
+      await Effect.runPromise(readActiveUser(session));
       assertCurrent();
 
-      if (!this.auth.authenticated) {
+      if (!this.appAuthService.authenticated) {
         this.clear(session);
         return;
       }
@@ -215,16 +228,16 @@ export class SessionLogHistory {
         throw new Error('The session log transport is unavailable');
       }
 
-      const maxLogRecords = this.settings.maxLogRecords;
+      const maxLogRecords = this.logViewerSettingsService.maxLogRecords;
       const { log } = await Effect.runPromise(
-        drainSessionLog(transport, this.settings.logBatchSize, () => {
+        drainSessionLog(transport, this.logViewerSettingsService.logBatchSize, () => {
           assertCurrent();
 
           if (dispatched) {
             throw new SessionLogBatchUnconfirmed(undefined);
           }
 
-          if (!this.auth.authenticated || !this.hasDemand(session)) {
+          if (!this.appAuthService.authenticated || !this.hasDemand(session)) {
             throw new Error('The session log read is no longer admitted');
           }
 
@@ -237,7 +250,7 @@ export class SessionLogHistory {
         return;
       }
 
-      if (!this.auth.authenticated) {
+      if (!this.appAuthService.authenticated) {
         this.clear(session);
         return;
       }
@@ -251,6 +264,7 @@ export class SessionLogHistory {
           stackTrace: item.stackTrace ?? undefined,
         }))
         .reverse();
+
       session.registry.update(sessionLogSnapshot, snapshot => ({
         ...snapshot,
         items: [...rows, ...snapshot.items].slice(0, Math.max(0, Math.floor(maxLogRecords))),
@@ -268,6 +282,7 @@ export class SessionLogHistory {
           undefined,
           { cause: dispatched ? new SessionLogBatchUnconfirmed(cause) : cause },
         );
+
         session.registry.update(sessionLogSnapshot, snapshot => ({ ...snapshot, error }));
       }
     }

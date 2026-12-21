@@ -32,12 +32,23 @@
       "path": "../core-projects"
     },
     {
+      "path": "../core-root"
+    },
+    {
       "path": "../core-ui"
     },
     {
       "path": "../core-view"
     }
   ],
-  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
-  "exclude": ["**/node_modules", "lib/**/*"]
+  "include": [
+    "__custom_mocks__/**/*",
+    "src/**/*",
+    "src/**/*.json",
+    "src/**/*.css"
+  ],
+  "exclude": [
+    "**/node_modules",
+    "lib/**/*"
+  ]
 }

@@ -19,6 +19,6 @@ export * from './ProjectsService.js';
 export * from './NAV_NODE_TYPE_PROJECT.js';
 export * from './NavTree/getProjectNodeId.js';
 export * from './Effect/index.js';
-export { useProjectDirectory } from './Effect/react/useProjectDirectory.js';
+export { type IProjectDirectoryView, useActiveProjects, useDisplayProject, useProjectDirectory } from './Effect/react/useProjectDirectory.js';
 export * from './Effect/api/ProjectApi.js';
 export * from './Effect/domain/ProjectDirectory.js';

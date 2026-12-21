@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { Icon, Loader, s, StaticImage, useContextMenuPosition, useMouse, useS, useStateDelay, useTranslate } from '@cloudbeaver/core-blocks';
-import { ConnectionInfoResource, DATA_CONTEXT_CONNECTION } from '@cloudbeaver/core-connections';
+import { connectionKeyForNode, useConnectionForNode, DATA_CONTEXT_CONNECTION } from '@cloudbeaver/core-connections';
 import { useDataContextLink } from '@cloudbeaver/core-data-context';
 import { useService } from '@cloudbeaver/core-di';
 import { DATA_CONTEXT_NAV_NODE, NavNodeManagerService, type DBObject } from '@cloudbeaver/core-navigation-tree';
@@ -34,13 +34,12 @@ export const ObjectMenuCell = observer<Props>(function ObjectMenuCell({ object }
   const styles = useS(classes);
   const translate = useTranslate();
   const navNodeManagerService = useService(NavNodeManagerService);
-  const connectionInfoResource = useService(ConnectionInfoResource);
   const menu = useMenu({ menu: MENU_NAV_TREE });
   const mouse = useMouse<HTMLDivElement>();
   const [menuOpened, switchState] = useState(false);
-  const connection = connectionInfoResource.getConnectionForNode(node.uri);
+  const connection = useConnectionForNode(node);
   const contextMenuPosition = useContextMenuPosition();
-  const connectionKey = connectionInfoResource.getConnectionIdForNodeId(node.projectId!, node.uri!);
+  const connectionKey = connectionKeyForNode(node);
 
   useDataContextLink(menu.context, (context, id) => {
     context.set(DATA_CONTEXT_NAV_NODE, node, id);

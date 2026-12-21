@@ -29,11 +29,11 @@ export class ChristmasService extends Bootstrap implements IHoliday {
     this.holidaysService.addHoliday(this);
   }
 
-  get isEffectsActive() {
+  get isEffectsActive(): boolean {
     return this.christmas.isSnowFalling;
   }
 
-  get isOngoingHoliday() {
+  get isOngoingHoliday(): boolean {
     const now = new Date();
 
     return now >= this.startDate || now <= this.endDate;
@@ -45,5 +45,9 @@ export class ChristmasService extends Bootstrap implements IHoliday {
 
   stopEffects(): void {
     this.christmas.stop();
+  }
+
+  protected override dispose(): void {
+    this.christmas.dispose();
   }
 }

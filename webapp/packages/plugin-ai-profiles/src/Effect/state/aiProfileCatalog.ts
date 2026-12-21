@@ -5,6 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { readActiveUser } from '@cloudbeaver/core-authentication/Effect/state/ActiveUserQuery.js';
+import { activeUserSnapshot } from '@cloudbeaver/core-authentication/Effect/state/activeUserState.js';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import { serverConfigurationState } from '@cloudbeaver/core-root/ServerConfiguration/state/serverConfigurationState.js';
 import type { AiConfigurationProfileInfo } from '@cloudbeaver/core-sdk';
@@ -86,12 +88,7 @@ interface Flight {
 
 const flights = new WeakMap<EffectSession, Flight>();
 
-export function loadAIProfileCatalog(
-  session: EffectSession,
-  preloadUser: () => Promise<unknown>,
-  admitted: () => boolean,
-  force: boolean,
-): Promise<Profiles> {
+export function loadAIProfileCatalog(session: EffectSession, admitted: () => boolean, force: boolean): Promise<Profiles> {
   const { registry } = session;
   const target = admitted() ? registry.get(admission) : null;
 
@@ -143,7 +140,7 @@ export function loadAIProfileCatalog(
       : target.configuration.readSnapshot;
 
     yield* Effect.try(enter);
-    yield* Effect.tryPromise({ try: preloadUser, catch: cause => cause });
+    yield* readActiveUser(session, force && registry.get(activeUserSnapshot).failed);
     yield* Effect.try(enter);
 
     return yield* readAIProfiles.pipe(Effect.provide(target.transport.protocolLayer), Effect.provideService(GraphQLRequestAdmission, { enter }));

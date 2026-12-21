@@ -6,77 +6,87 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { ConnectionInfoResource, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import {
-  type CachedMapResource,
-  isResourceAlias,
-  ResourceKeyUtils,
-  type ResourceKey,
-  type ResourceKeyFlat,
-  type ResourceKeyList,
-} from '@cloudbeaver/core-resource';
+  cachedConnection,
+  captureConnectionAdmission,
+  captureInventoryContinuity,
+  readConnectionEvidence,
+  subscribeConnectionClear,
+  subscribeConnectionRemovals,
+  type IConnectionInfoParams,
+} from '@cloudbeaver/core-connections';
+import type { ILoadableState } from '@cloudbeaver/core-utils';
+import { injectable } from '@cloudbeaver/core-di';
+import { isResourceAlias, ResourceKeyUtils, type ResourceKey } from '@cloudbeaver/core-resource';
 import { FEATURE_AI_ID, ServerConfigResource, SessionExpireService } from '@cloudbeaver/core-root';
 import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import { type AiDatabaseScope, type AiDataSourceSettingsInput, type ConnectionInfoAiSettingsFragment } from '@cloudbeaver/core-sdk';
-import { type getUserConnectionAiScope, GraphQLRequestAdmission } from '@cloudbeaver/core-sdk/effect';
+import { type getUserConnectionAiScope } from '@cloudbeaver/core-sdk/effect';
 import { Effect } from 'effect';
 import { Atom } from 'effect/reactivity';
 
 import { AiMetadataQuery } from './aiMetadataQuery.js';
-import { captureAiTransport, connectionAiClient, UnconfirmedAiWrite } from './connectionAiTransport.js';
+import { captureAiTransport, UnconfirmedAiWrite } from './connectionAiTransport.js';
 
 export type ConnectionInfoAiSettings = ConnectionInfoAiSettingsFragment;
-type CompatibilityLoader = CachedMapResource<IConnectionInfoParams, ConnectionInfoAiSettings>['load'];
 type ConnectionInfoAiScope = getUserConnectionAiScope.Result['scope'];
 type Entry = {
+  key: IConnectionInfoParams;
   settings: AiMetadataQuery<ConnectionInfoAiSettings>;
   scope: AiMetadataQuery<ConnectionInfoAiScope>;
   writing: boolean;
 };
 
+type AiSettingsAccess = {
+  readonly session: EffectSession;
+  readonly connected: () => boolean;
+  readonly current: () => boolean;
+  readonly settings: Entry['settings'];
+  readonly scope: Entry['scope'];
+  readonly loadSettings: (force?: boolean) => ReturnType<Entry['settings']['load']>;
+  readonly loadScope: (force?: boolean) => ReturnType<Entry['scope']['load']>;
+  readonly save: (input: AiDataSourceSettingsInput, canDispatch: () => boolean) => Promise<ConnectionInfoAiSettings>;
+};
+
 /** Loader-compatible facade (also used by EE); payloads live only in the session registry. */
-@injectable(() => [EffectCompatibilityBootstrap, ConnectionInfoResource, ServerConfigResource, SessionExpireService])
+@injectable(() => [EffectCompatibilityBootstrap, ServerConfigResource, SessionExpireService])
 export class ConnectionInfoAiResource {
-  private readonly sessions = new WeakMap<EffectSession, Map<string, Entry>>();
+  private readonly entries = Atom.family((session: EffectSession) =>
+    Atom.make(get => {
+      const entries = new Map<string, Entry>();
+      const remove = (includes: (key: IConnectionInfoParams) => boolean) => {
+        for (const [id, entry] of entries) {
+          if (includes(entry.key)) {
+            entries.delete(id);
+            entry.settings.invalidate();
+            entry.scope.invalidate();
+          }
+        }
+      };
+
+      const clear = () => remove(() => true);
+      const detachRemoval = subscribeConnectionRemovals(session, remove);
+      const detachClear = subscribeConnectionClear(session, clear);
+      get.addFinalizer(() => {
+        detachRemoval();
+        detachClear();
+        entries.clear();
+      });
+
+      return entries;
+    }).pipe(Atom.keepAlive),
+  );
+  private retired = false;
 
   constructor(
     private readonly effects: EffectCompatibilityBootstrap,
-    private readonly connections: ConnectionInfoResource,
-    private readonly configuration: ServerConfigResource,
-    private readonly expiration: SessionExpireService,
-  ) {
-    connections.onItemDelete.addHandler(keys => {
-      const session = effects.applicationIfInitialized?.current;
-      const entries = session && this.sessions.get(session);
+    private readonly serverConfigResource: ServerConfigResource,
+    private readonly sessionExpireService: SessionExpireService,
+  ) {}
 
-      if (!entries) {
-        return;
-      }
-
-      ResourceKeyUtils.forEach(keys, key => {
-        const id = this.keyId(key);
-        const entry = entries.get(id);
-        entries.delete(id);
-        entry?.settings.invalidate();
-        entry?.scope.invalidate();
-      });
-    });
-
-    connections.onClear.addHandler(() => {
-      const session = effects.applicationIfInitialized?.current;
-      const entries = session && this.sessions.get(session);
-
-      if (session && entries) {
-        this.sessions.delete(session);
-
-        for (const entry of entries.values()) {
-          entry.settings.invalidate();
-          entry.scope.invalidate();
-        }
-      }
-    });
+  [Symbol.dispose](): void {
+    this.retired = true;
   }
 
   get(key: IConnectionInfoParams): ConnectionInfoAiSettings | undefined {
@@ -91,38 +101,28 @@ export class ConnectionInfoAiResource {
     return !this.isLoaded(key);
   }
 
-  isLoading(key?: ResourceKey<IConnectionInfoParams>): boolean {
-    return !!key && ResourceKeyUtils.some(key, target => !isResourceAlias(target) && this.capture(target)?.settings.snapshot.pending === true);
+  settingsLoader(readKey: () => IConnectionInfoParams): ILoadableState {
+    const read = () => this.capture(readKey());
+    return {
+      get exception() {
+        return read()?.settings.snapshot.error ?? null;
+      },
+      isLoading: () => read()?.settings.snapshot.pending === true,
+      isLoaded: () => read()?.settings.current !== undefined,
+      isOutdated: () => read()?.settings.current === undefined,
+      isError() {
+        return !!this.exception;
+      },
+      load: async () => {
+        await this.require(readKey()).loadSettings();
+      },
+      reload: async () => {
+        await this.require(readKey()).loadSettings(true);
+      },
+    };
   }
 
-  getException(key: ResourceKeyFlat<IConnectionInfoParams>): Error | null;
-  getException(key: ResourceKeyList<IConnectionInfoParams>): Error[] | null;
-  getException(key: ResourceKey<IConnectionInfoParams>): Error | Error[] | null;
-  getException(key: ResourceKey<IConnectionInfoParams>): Error | Error[] | null {
-    const errors = ResourceKeyUtils.map(key, target => (!isResourceAlias(target) ? (this.capture(target)?.settings.snapshot.error ?? null) : null));
-    return Array.isArray(errors) ? errors.filter((error): error is Error => error !== null) : errors;
-  }
-
-  readonly load = ((key?: ResourceKey<IConnectionInfoParams> | void) => this.read(key, false)) as CompatibilityLoader;
-  readonly refresh = ((key?: ResourceKey<IConnectionInfoParams> | void) => this.read(key, true)) as CompatibilityLoader;
-
-  private async read(key: ResourceKey<IConnectionInfoParams> | void, force: boolean): Promise<ConnectionInfoAiSettings | ConnectionInfoAiSettings[]> {
-    if (!key) {
-      throw new Error('An exact key is required to read connection AI settings');
-    }
-
-    const reads = ResourceKeyUtils.map(key, async target => {
-      if (isResourceAlias(target)) {
-        throw new Error('Resource aliases are not supported by connection AI settings');
-      }
-
-      return (await this.require(target).loadSettings(force)).value;
-    });
-
-    return Array.isArray(reads) ? Promise.all(reads) : reads;
-  }
-
-  require(key: IConnectionInfoParams) {
+  require(key: IConnectionInfoParams): AiSettingsAccess {
     const binding = this.capture(key);
 
     if (!binding) {
@@ -132,84 +132,85 @@ export class ConnectionInfoAiResource {
     return binding;
   }
 
-  capture({ projectId, connectionId }: IConnectionInfoParams) {
+  capture({ projectId, connectionId }: IConnectionInfoParams): AiSettingsAccess | undefined {
     const session = this.effects.applicationIfInitialized?.current;
 
-    if (!session?.active) {
+    if (this.retired || !session?.active) {
       return;
     }
 
     const key = { projectId, connectionId };
-    const access = this.connections.captureConnectionAccessScope();
+    const access = captureConnectionAdmission(session, key);
     const entry = this.entry(session, key);
     const request = captureAiTransport(
       session,
       () =>
+        !this.retired &&
         access.current() &&
-        this.sessions.get(session)?.get(this.keyId(key)) === entry &&
-        !this.expiration.expired &&
-        this.configuration.isFeatureEnabled(FEATURE_AI_ID),
+        session.registry.get(this.entries(session)).get(this.keyId(key)) === entry &&
+        !this.sessionExpireService.expired &&
+        this.serverConfigResource.isFeatureEnabled(FEATURE_AI_ID),
     );
 
-    const connected = () => this.connections.isConnected(key);
+    const connected = () => access.current() && cachedConnection(session, key)?.connected === true;
 
-    const assertReadable = () => {
-      if (!request.current() || entry.writing) {
-        throw new Error('The connection AI settings read is no longer admitted');
-      }
-    };
+    const readEvidence = (force: boolean) =>
+      Effect.gen(function* connectionEvidence() {
+        if (!request.current() || entry.writing) {
+          return yield* Effect.fail(new Error('The connection AI settings read is no longer admitted'));
+        }
+
+        const fence = yield* Effect.try(() => captureInventoryContinuity(session));
+        const evidence = yield* readConnectionEvidence(session, key, force);
+        const current = () => request.current() && fence.current() && evidence.isCurrent();
+
+        if (!current()) {
+          return yield* Effect.fail(new Error('The connection AI settings read was superseded'));
+        }
+
+        return { current, fence };
+      });
 
     const loadSettings = (force = false) =>
       entry.settings.load(
-        async () => {
-          assertReadable();
-          const receipt = await this.connections.readConnectionMetadata(key, (transport, dataSourceId, enter) =>
-            connectionAiClient.pipe(
-              Effect.flatMap(api => api.getUserConnectionAiSettings({ dataSourceId })),
-              Effect.provide(transport.protocolLayer),
-              Effect.provideService(GraphQLRequestAdmission, {
-                enter: () => {
-                  enter();
-                  assertReadable();
-                },
-              }),
+        Effect.gen(function* connectionSettings() {
+          const { current, fence } = yield* readEvidence(force);
+          const { settings } = yield* Effect.raceFirst(
+            request.read(
+              api => api.getUserConnectionAiSettings({ dataSourceId: key }),
+              () => current() && !entry.writing,
             ),
+            fence.interrupted,
           );
 
-          return { value: compatibleSettings(receipt.value.settings), isCurrent: () => request.current() && receipt.isCurrent() };
-        },
+          return { value: compatibleSettings(settings), isCurrent: current };
+        }),
         force,
         request.current,
       );
 
     const loadScope = (force = false) =>
       entry.scope.load(
-        async () => {
-          assertReadable();
-          const receipt = await this.connections.readConnectionMetadata(key, (transport, dataSourceId, enter) =>
-            connectionAiClient.pipe(
-              Effect.flatMap(api => api.getUserConnectionAiScope({ dataSourceId })),
-              Effect.provide(transport.protocolLayer),
-              Effect.provideService(GraphQLRequestAdmission, {
-                enter: () => {
-                  enter();
-                  assertReadable();
-
-                  if (!connected()) {
-                    throw new Error('The connection is not open');
-                  }
-                },
-              }),
+        Effect.gen(function* connectionScope() {
+          const { current, fence } = yield* readEvidence(force);
+          const isCurrent = () => current() && connected();
+          const { scope } = yield* Effect.raceFirst(
+            request.read(
+              api => api.getUserConnectionAiScope({ dataSourceId: key }),
+              () => isCurrent() && !entry.writing,
             ),
+            fence.interrupted,
           );
 
-          return { value: receipt.value.scope, isCurrent: () => request.current() && receipt.isCurrent() && connected() };
-        },
+          return { value: scope, isCurrent };
+        }),
         force,
         () => request.current() && connected(),
       );
 
     return {
+      session,
+      connected,
       current: request.current,
       settings: entry.settings,
       scope: entry.scope,
@@ -229,7 +230,7 @@ export class ConnectionInfoAiResource {
         try {
           const result = await request.write(
             api => api.saveUserConnectionAiSettings({ dataSourceId: key, settings }),
-            () => current() && canDispatch() && this.connections.get(key)?.canEdit === true && (settings.customObjectIds == null || connected()),
+            () => current() && canDispatch() && cachedConnection(session, key)?.canEdit === true && (settings.customObjectIds == null || connected()),
           );
 
           const value = compatibleSettings(result.settings);
@@ -262,18 +263,13 @@ export class ConnectionInfoAiResource {
   }
 
   private entry(session: EffectSession, key: IConnectionInfoParams): Entry {
-    let entries = this.sessions.get(session);
-
-    if (!entries) {
-      entries = new Map();
-      this.sessions.set(session, entries);
-    }
-
+    const entries = session.registry.get(this.entries(session));
     const id = this.keyId(key);
     let entry = entries.get(id);
 
     if (!entry) {
       entry = {
+        key,
         settings: new AiMetadataQuery(session, 'Connection AI settings'),
         scope: new AiMetadataQuery(session, 'Connection AI custom scope'),
         writing: false,

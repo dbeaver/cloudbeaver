@@ -7,9 +7,7 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { Button, Container, useTranslate } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { useSessionNotifications, Button, Container, useTranslate } from '@cloudbeaver/core-blocks';
 import { isResultSetContentValue } from '@dbeaver/result-set-api';
 import { bytesToSize } from '@cloudbeaver/core-utils';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
@@ -33,7 +31,7 @@ interface Props {
 export const TextValueTruncatedMessage = observer<Props>(function TextValueTruncatedMessage({ model, resultIndex, elementKey }) {
   const translate = useTranslate();
   const loading = useDatabaseLoading(model);
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
   const contentAction = model.source.getAction(resultIndex, ResultSetDataContentAction);
   const formatAction = model.source.getAction(resultIndex, IDatabaseDataFormatAction);
   const holder = formatAction.get(elementKey);

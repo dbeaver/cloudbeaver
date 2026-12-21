@@ -5,9 +5,18 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { acquireQueryViewer, acquireViewerPresentations, acquireResultActions } from '@cloudbeaver/plugin-data-viewer/module';
 
 import { ConnectionExecutionContextService } from '@cloudbeaver/core-connections';
-import { Bootstrap, type IServiceProvider, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import {
+  Bootstrap,
+  type IServiceProvider,
+  ModuleRegistry,
+  value,
+  type ApplicationServices,
+  type RegisterAfterBootstrap,
+  type RegisterBootstrapSlot,
+} from '@cloudbeaver/core-di';
 import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
 import { GraphQLService } from '@cloudbeaver/core-sdk';
 import { SettingsProviderService } from '@cloudbeaver/core-settings';
@@ -21,7 +30,7 @@ import {
   TableViewerStorageService,
 } from '@cloudbeaver/plugin-data-viewer';
 
-import { LocaleService } from './LocaleService.js';
+import { registerLocale } from './LocaleService.js';
 import { DataViewerReferencesDataSource } from './DataViewerReferencesDataSource.js';
 import { DataViewerReferencesBootstrap } from './DataViewerReferencesBootstrap.js';
 import { DataViewerReferencesSettingsService } from './DataViewerReferencesSettingsService.js';
@@ -30,24 +39,58 @@ import { ReferencesPresentationAction } from './ReferencesPresentationAction.js'
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-data-viewer-references',
 
-  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
-    if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(DataViewerReferencesBootstrap).addSingleton(LocaleService);
-      registerBootstrapSlot(provider => provider.getService(DataViewerReferencesBootstrap));
-      registerBootstrapSlot(provider => provider.getService(LocaleService));
-    } else {
-      serviceCollection.addSingleton(Bootstrap, DataViewerReferencesBootstrap).addSingleton(Bootstrap, LocaleService);
-    }
+  configure: (
+    serviceCollection,
+    _registerAfterBootstrap?: RegisterAfterBootstrap,
+    registerBootstrapSlot?: RegisterBootstrapSlot,
+    services?: ApplicationServices,
+  ) => {
+    const actions = acquireResultActions(services);
+    const viewer = acquireViewerPresentations(services);
+    const queries = acquireQueryViewer(services);
 
-    serviceCollection
-      .addSingleton(
+    if (registerBootstrapSlot && viewer && actions && queries) {
+      const preferences = new DataViewerReferencesSettingsService(queries.settingsProvider);
+      serviceCollection.addTransient(DataViewerReferencesSettingsService, value(preferences));
+
+      registerBootstrapSlot(() => new DataViewerReferencesBootstrap(viewer.presentations, preferences));
+      registerBootstrapSlot(registerLocale);
+    } else {
+      serviceCollection.addSingleton(Bootstrap, DataViewerReferencesBootstrap).addSingleton(Bootstrap, registerLocale);
+      serviceCollection.addSingleton(
         DataViewerReferencesSettingsService,
         provider => new DataViewerReferencesSettingsService(provider.getService(SettingsProviderService)),
-      )
-      .addScoped(ReferencesPresentationAction, resolveReferencesPresentationAction)
-      .addSingleton(ResultActionFactory, provider =>
-        resultActionFactory(ReferencesPresentationAction, [], () => resolveReferencesPresentationAction(provider)),
       );
+    }
+
+    if (queries && actions) {
+      actions.contribute(
+        resultActionFactory(
+          ReferencesPresentationAction,
+          [],
+          () =>
+            new ReferencesPresentationAction(
+              () =>
+                new DataViewerReferencesDataSource(
+                  undefined,
+                  actions.execution,
+                  actions.graphql,
+                  actions.tasks,
+                  actions.forOptions<IDataContainerOptions>(),
+                ),
+              queries.preferences,
+              queries.viewer,
+              queries.storage,
+            ),
+        ),
+      );
+    } else {
+      serviceCollection
+        .addScoped(ReferencesPresentationAction, resolveReferencesPresentationAction)
+        .addSingleton(ResultActionFactory, provider =>
+          resultActionFactory(ReferencesPresentationAction, [], () => resolveReferencesPresentationAction(provider)),
+        );
+    }
   },
 });
 

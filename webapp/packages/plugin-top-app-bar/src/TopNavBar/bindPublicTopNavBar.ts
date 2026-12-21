@@ -9,7 +9,7 @@ import { createElement, type ComponentProps } from 'react';
 
 import { useBoundShellTheme } from '@cloudbeaver/core-app';
 import { BoundTopAppBar, Placeholder } from '@cloudbeaver/core-blocks';
-import { type IServiceProvider, useCurrentServiceProvider } from '@cloudbeaver/core-di';
+import { useEffectApplicationSessionOwner } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 
 import type { PublicTopNavBar } from './PublicTopNavBar.js';
 import { createTopNavBar, TopNavBar } from './TopNavBar.js';
@@ -28,19 +28,18 @@ function createBoundTopNavBar(ContentPlaceholder: typeof Placeholder): React.FC<
 const BoundTopNavBar = createBoundTopNavBar(Placeholder);
 
 export function bindPublicTopNavBar(
-  provider: IServiceProvider,
+  application: NonNullable<ReturnType<typeof useEffectApplicationSessionOwner>>,
   container: TopNavService['placeholder'],
-  Fallback: typeof PublicTopNavBar,
   ContentPlaceholder: typeof Placeholder = Placeholder,
 ): typeof PublicTopNavBar {
   const BoundBar = ContentPlaceholder === Placeholder ? BoundTopNavBar : createBoundTopNavBar(ContentPlaceholder);
 
   return function BoundPublicTopNavBar(props) {
-    const currentProvider = useCurrentServiceProvider();
+    const owner = useEffectApplicationSessionOwner();
     const theme = useBoundShellTheme();
 
-    if (currentProvider !== provider) {
-      return createElement(Fallback, { ...props });
+    if (owner !== application) {
+      return null;
     }
 
     return theme

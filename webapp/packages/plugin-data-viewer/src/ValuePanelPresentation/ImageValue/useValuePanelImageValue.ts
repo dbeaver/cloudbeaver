@@ -7,11 +7,12 @@
  */
 import { action, computed, observable } from 'mobx';
 
-import { useObservableRef } from '@cloudbeaver/core-blocks';
+import { useSessionNotifications, useObservableRef } from '@cloudbeaver/core-blocks';
 import { promptForFiles } from '@cloudbeaver/core-browser';
-import { ConnectionInfoResource, createConnectionParam } from '@cloudbeaver/core-connections';
+import { captureConnectionRead, cachedConnection, useConnectionSnapshot } from '@cloudbeaver/core-connections';
+import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
+import { useEffect, useRef } from 'react';
 import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
 import { getMIME, isImageFormat, isValidUrl } from '@cloudbeaver/core-utils';
 import { download } from '@dbeaver/js-helpers';
 import { isResultSetBinaryValue } from '@dbeaver/result-set-api';
@@ -29,15 +30,40 @@ import { IDatabaseDataEditAction } from '../../DatabaseDataModel/Actions/IDataba
 import { GridSelectAction } from '../../DatabaseDataModel/Actions/Grid/GridSelectAction.js';
 import type { IGridDataKey } from '../../DatabaseDataModel/Actions/Grid/IGridDataKey.js';
 
+import type { IDatabaseValueHolder } from '../../DatabaseDataModel/Actions/IDatabaseValueHolder.js';
+
 interface Props {
   model: IDatabaseDataModel<ResultSetDataSource>;
   resultIndex: number;
 }
 
-export function useValuePanelImageValue({ model, resultIndex }: Props) {
-  const notificationService = useService(NotificationService);
+interface IImageValue extends Props {
+  readonly selectedCell: IGridDataKey | undefined;
+  readonly cellHolder: IDatabaseValueHolder<IGridDataKey> | null;
+  readonly cellValue: unknown;
+  readonly contentAction: ResultSetDataContentAction;
+  readonly src: string | Blob | null;
+  readonly canSave: boolean;
+  readonly canUpload: boolean;
+  readonly truncated: boolean;
+  download(): Promise<void>;
+  upload(): Promise<void>;
+  loadFullImage(): Promise<void>;
+}
+
+export function useValuePanelImageValue({ model, resultIndex }: Props): IImageValue {
+  const notificationService = useSessionNotifications();
+  const session = useEffectSession();
+  const uploadRevision = useRef(0);
+  useEffect(
+    () => () => {
+      uploadRevision.current++;
+    },
+    [session, model, resultIndex],
+  );
+
   const dataViewerService = useService(DataViewerService);
-  const connectionInfoResource = useService(ConnectionInfoResource);
+  const connection = useConnectionSnapshot(model.source.executionContext?.context);
   const selectAction = model.source.getAction(resultIndex, IDatabaseDataSelectAction, GridSelectAction);
   const formatAction = model.source.getAction(resultIndex, IDatabaseDataFormatAction);
   const contentAction = model.source.getAction(resultIndex, ResultSetDataContentAction);
@@ -109,13 +135,7 @@ export function useValuePanelImageValue({ model, resultIndex }: Props) {
         return !!this.staticSrc && !this.truncated;
       },
       get canUpload() {
-        const executionContext = this.model.source.executionContext?.context;
-        const connection =
-          executionContext && this.connectionInfoResource.get(createConnectionParam(executionContext.projectId, executionContext.connectionId));
-
-        const isDataEditable = !!connection && this.dataViewerService.isDataEditable(connection);
-
-        if (!this.cellHolder || !connection || !isDataEditable) {
+        if (!this.cellHolder || !this.connection || !this.dataViewerService.isDataEditable(this.connection)) {
           return false;
         }
 
@@ -146,15 +166,55 @@ export function useValuePanelImageValue({ model, resultIndex }: Props) {
         }
       },
       async upload() {
+        const revision = ++uploadRevision.current;
+        const session = this.session;
+        const { source } = this.model;
+        const execution = source.executionContext;
+        const key = execution?.context;
+        const result = source.getResult(this.resultIndex);
+        const connection = this.connection;
+        const selected = this.selectedCell;
+        const edit = this.editAction;
+
+        if (!session?.active || !key || !result || !selected || !this.canUpload || cachedConnection(session, key) !== connection) {
+          return;
+        }
+
+        const admitted = captureConnectionRead(session, key);
+        const current = () => {
+          const cell = this.selectAction.getActiveElements()?.[0];
+          return (
+            revision === uploadRevision.current &&
+            admitted() &&
+            this.session === session &&
+            this.model.source === source &&
+            source.executionContext === execution &&
+            execution?.context === key &&
+            source.getResult(this.resultIndex) === result &&
+            this.connection === connection &&
+            this.editAction === edit &&
+            cell?.row.index === selected.row.index &&
+            cell.row.subIndex === selected.row.subIndex &&
+            cell.column.index === selected.column.index &&
+            this.canUpload
+          );
+        };
+
+        if (!current()) {
+          return;
+        }
+
         try {
           const files = await promptForFiles();
           const file = files?.[0];
 
-          if (file && this.selectedCell) {
-            this.editAction.set(this.selectedCell, createResultSetBlobValue(file));
+          if (file && current()) {
+            edit.set(selected, createResultSetBlobValue(file));
           }
         } catch (exception: any) {
-          this.notificationService.logException(exception, 'ui_upload_file_fail');
+          if (current()) {
+            this.notificationService.logException(exception, 'ui_upload_file_fail');
+          }
         }
       },
       async loadFullImage() {
@@ -178,11 +238,12 @@ export function useValuePanelImageValue({ model, resultIndex }: Props) {
       canSave: computed,
       truncated: computed,
       model: observable.ref,
+      connection: observable.ref,
       resultIndex: observable.ref,
       download: action.bound,
       upload: action.bound,
       loadFullImage: action.bound,
     },
-    { model, resultIndex, notificationService, selectAction, formatAction, contentAction, editAction, dataViewerService, connectionInfoResource },
+    { model, resultIndex, notificationService, selectAction, formatAction, contentAction, editAction, dataViewerService, connection, session },
   );
 }

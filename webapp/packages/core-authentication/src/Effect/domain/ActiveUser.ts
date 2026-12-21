@@ -6,9 +6,16 @@
  * you may not use this file except in compliance with the License.
  */
 import type { authChangeLocalPassword, updateUserPreferences } from '@cloudbeaver/core-sdk/effect/authentication';
-import { Context, Effect, Layer } from 'effect';
+import { md5 } from '@cloudbeaver/core-utils';
+import { Context, Data, Effect, Layer } from 'effect';
 
 import { AuthenticationApi } from '../api/AuthenticationApi.js';
+
+export class PasswordChangeRejected extends Data.TaggedError('PasswordChangeRejected') {
+  override get message(): string {
+    return 'The password change was not acknowledged';
+  }
+}
 
 export class ActiveUser extends Context.Service<ActiveUser>()('cloudbeaver/ActiveUser', {
   make: Effect.gen(function* makeActiveUser() {
@@ -18,8 +25,11 @@ export class ActiveUser extends Context.Service<ActiveUser>()('cloudbeaver/Activ
       readFresh: () => Effect.map(api.getActiveUser(), result => result.user),
       readMetaParametersFresh: () => Effect.map(api.getActiveUserMetaParameters(), result => result.user),
       updatePreferences: (input: updateUserPreferences.Variables) => Effect.map(api.updateUserPreferences(input), result => result.user),
-      changeLocalPassword: (input: authChangeLocalPassword.Variables) =>
-        Effect.map(api.authChangeLocalPassword(input), result => result.authChangeLocalPassword),
+      changeLocalPassword: ({ oldPassword, newPassword }: authChangeLocalPassword.Variables) =>
+        Effect.flatMap(
+          api.authChangeLocalPassword({ oldPassword: md5(oldPassword).toUpperCase(), newPassword: md5(newPassword).toUpperCase() }),
+          result => (result.authChangeLocalPassword ? Effect.void : Effect.fail(new PasswordChangeRejected())),
+        ),
     };
   }),
 }) {

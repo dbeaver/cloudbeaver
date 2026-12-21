@@ -5,284 +5,257 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { isResourceAlias, type ResourceKey, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { DEFAULT_NAVIGATOR_VIEW_SETTINGS, type NavigatorViewSettings } from '@cloudbeaver/core-root';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import type { DatabaseConnectionNavigatorViewSettingsFragment as ConnectionView } from '@cloudbeaver/core-sdk';
-import { LoadingError } from '@cloudbeaver/core-utils';
-import { Cause, Effect, Semaphore } from 'effect';
+import { Cause, Effect, Exit, Semaphore } from 'effect';
 import { AsyncResult, Atom } from 'effect/reactivity';
 
 import type { IConnectionInfoParams } from '../../CONNECTION_INFO_PARAM_SCHEMA.js';
-import { type ConnectionInfoResource, isConnectionInfoParamEqual } from '../../ConnectionInfoResource.js';
 import { readConnectionNavigatorSettings, writeConnectionNavigatorSettings } from '../compatibility/connectionNavigatorSettingsTransport.js';
 import {
-  ConnectionReadAwaitingConsent,
   connectionReadContinuity,
-  type IConnectionReadFence,
+  captureSessionReadFence,
+  ConnectionReadAwaitingConsent,
+  ConnectionReadSuperseded,
   isConnectionReadBlocked,
 } from './ConnectionReadContinuity.js';
-import { connectionReadConsentPending } from './ConnectionReadStatuses.js';
-import { connectionRowIdentity } from './ConnectionRows.js';
+import {
+  connectionReadConsentPending,
+  connectionReadStatusSnapshot,
+  connectionReadEpoch,
+  connectionMetadataRevision,
+} from './ConnectionReadStatuses.js';
+import { connectionRowIdentity, connectionDeleted } from './ConnectionRows.js';
+import { cachedConnection, captureConnectionAdmission, captureConnectionRead, readConnectionInventory } from './connectionInventory.js';
 
 type SettingsUpdate = NavigatorViewSettings | ((current: ConnectionView) => NavigatorViewSettings);
+type Result = AsyncResult.AsyncResult<ConnectionView, unknown>;
+const initial = AsyncResult.initial<ConnectionView, unknown>();
+const entries = Atom.family((session: EffectSession) =>
+  Atom.family((id: string) =>
+    Atom.make(() => {
+      const [projectId, connectionId] = JSON.parse(id) as [string, string];
+      return new ConnectionNavigatorSettingsEntry(session, { projectId, connectionId });
+    }).pipe(Atom.keepAlive),
+  ),
+);
+
+export function connectionNavigatorSettingsEntry(session: EffectSession, key: IConnectionInfoParams): ConnectionNavigatorSettingsEntry {
+  if (!session.active) {
+    throw new ConnectionReadSuperseded();
+  }
+
+  return session.registry.get(entries(session)(connectionRowIdentity(key)));
+}
 
 export class ConnectionNavigatorSettingsEntry {
-  readonly result = Atom.make<AsyncResult.AsyncResult<ConnectionView, unknown>>(AsyncResult.initial()).pipe(Atom.keepAlive);
   private readonly lane = Semaphore.makeUnsafe(1);
-  private revision = 0;
-  private incarnation = 0;
-  private deleted = false;
-  private rereadBeforeWrite = false;
-  private loading?: Promise<ConnectionView>;
-
-  private readonly watch = Atom.make(get => {
-    const affects = (event: ResourceKey<IConnectionInfoParams>) =>
-      isResourceAlias(event) || ResourceKeyUtils.some(event, target => isConnectionInfoParamEqual(target, this.key));
-
-    const invalidate = () => {
-      this.revision++;
-      get.registry.set(this.result, AsyncResult.initial());
-    };
-
-    const outdated = (event: ResourceKey<IConnectionInfoParams>) => {
-      if (this.session.active && affects(event) && !this.deleted) {
-        invalidate();
-      }
-    };
-
-    const remove = (event: ResourceKey<IConnectionInfoParams>) => {
-      if (this.session.active && affects(event)) {
-        this.deleted = true;
-        this.incarnation++;
-        invalidate();
-      }
-    };
-
-    const update = (event: ResourceKey<IConnectionInfoParams>) => {
-      if (this.session.active && this.deleted && affects(event) && this.connections.get(this.key)) {
-        this.deleted = false;
-        invalidate();
-      }
-    };
-
-    const clear = () => {
-      if (this.session.active) {
-        this.incarnation++;
-        invalidate();
-      }
-    };
-
-    this.connections.onDataOutdated.addHandler(outdated);
-    this.connections.onItemDelete.addHandler(remove);
-    this.connections.onItemUpdate.addHandler(update);
-    this.connections.onClear.addHandler(clear);
-    const releaseContinuity = get.registry.subscribe(connectionReadContinuity, invalidate);
-    const releaseConsent = get.registry.subscribe(connectionReadConsentPending(connectionRowIdentity(this.key)), invalidate);
-    get.addFinalizer(() => {
-      releaseContinuity();
-      releaseConsent();
-      this.connections.onDataOutdated.removeHandler(outdated);
-      this.connections.onItemDelete.removeHandler(remove);
-      this.connections.onItemUpdate.removeHandler(update);
-      this.connections.onClear.removeHandler(clear);
-    });
-  }).pipe(Atom.keepAlive);
+  private readonly id: string;
+  private readonly generation: Atom.Atom<object>;
+  private readonly value = Atom.make<{ generation: object; result: Result } | null>(null).pipe(Atom.keepAlive);
+  readonly result: Atom.Atom<Result>;
+  private reconcile = false;
 
   constructor(
     readonly session: EffectSession,
-    private readonly connections: ConnectionInfoResource,
     private readonly key: IConnectionInfoParams,
-  ) {}
+  ) {
+    this.id = connectionRowIdentity(key);
+    this.generation = Atom.make(get => {
+      get(connectionReadEpoch);
+      get(connectionMetadataRevision(this.id));
+      get(connectionDeleted(this.id));
+      get(connectionReadConsentPending(this.id));
+      get(connectionReadContinuity);
+
+      return {};
+    }).pipe(Atom.setLazy(false), Atom.keepAlive);
+
+    this.result = Atom.make(get => {
+      const current = get(this.value);
+      return current && current.generation === get(this.generation) ? current.result : initial;
+    });
+  }
 
   get isLoadable(): boolean {
-    return !this.deleted && this.connections.captureReadContinuity(this.session).current() && !this.connections.isReadAwaitingConsent(this.key);
+    return (
+      this.session.active &&
+      !this.session.registry.get(connectionDeleted(this.id)) &&
+      captureSessionReadFence(this.session).current() &&
+      !this.session.registry.get(connectionReadConsentPending(this.id))
+    );
   }
 
-  load(force = false): Promise<ConnectionView> {
-    const fence = this.connections.captureReadContinuity(this.session);
-    const clone = (value: ConnectionView) => {
-      this.assertReadAdmitted(fence);
-      return structuredClone(value);
-    };
+  load(force = false): Effect.Effect<ConnectionView, unknown> {
+    const { session, key } = this;
+    const admission = captureConnectionAdmission(session, key);
+    const fence = captureSessionReadFence(session);
+    const before = session.active ? session.registry.get(this.value) : null;
 
-    if (this.loading) {
-      return this.loading.then(clone);
-    }
-
-    const pending = this.inLane(async () => {
-      try {
-        return await this.loadCurrent(force, fence);
-      } catch (cause) {
-        if (isConnectionReadBlocked(cause)) {
-          throw cause;
-        }
-
-        throw new LoadingError(() => void this.load(true).catch(() => {}), undefined, { cause });
-      }
-    });
-
-    this.loading = pending.finally(() => {
-      this.loading = undefined;
-    });
-
-    return this.loading.then(clone);
-  }
-
-  update(settings: SettingsUpdate | null): Promise<{ readonly view: ConnectionView; readonly isCurrent: () => boolean }> {
-    return this.inLane(async () => {
-      const current = await this.loadCurrent(this.rereadBeforeWrite);
-      const { active, enter } = this.captureOperation();
-      let command: Parameters<typeof writeConnectionNavigatorSettings>[1];
-
-      if (!settings) {
-        command = { type: 'Clear', input: { projectId: this.key.projectId, id: this.key.connectionId } };
-      } else {
-        const changes = typeof settings === 'function' ? settings(structuredClone(current)) : settings;
-        const baseline = changes.userSettings ? current.navigatorSettings : current.defaultNavigatorSettings;
-        command = { type: 'Set', input: { ...this.key, settings: { ...DEFAULT_NAVIGATOR_VIEW_SETTINGS, ...baseline, ...changes } } };
-      }
-
-      let dispatched = false;
-      const dispatch = () => {
-        enter();
-        dispatched = true;
-      };
-
-      let connection: ConnectionView;
-
-      try {
-        connection = await writeConnectionNavigatorSettings(this.session, command, dispatch);
-        this.verifyId(connection);
-      } catch (error) {
-        if (dispatched && this.session.active) {
-          this.rereadBeforeWrite = true;
-
-          if (active()) {
-            this.session.registry.set(this.result, AsyncResult.initial());
-          }
-        }
-
-        throw error;
-      }
-
-      if (active()) {
-        this.session.registry.set(this.result, AsyncResult.success(connection));
-      }
-
-      return { view: structuredClone(connection), isCurrent: active };
-    });
-  }
-
-  private async inLane<A>(run: () => Promise<A>): Promise<A> {
-    this.assertSession();
-    this.session.registry.get(this.watch);
-    const incarnation = this.incarnation;
-
-    return await Effect.runPromise(
+    return session.run(
       this.lane.withPermit(
-        Effect.tryPromise({
-          try: () => {
-            this.assertSession();
+        Effect.gen({ self: this }, function* read() {
+          if (!admission.current() || !fence.current()) {
+            return yield* Effect.fail(new ConnectionReadSuperseded());
+          }
 
-            if (this.deleted || this.incarnation !== incarnation) {
-              throw new Error('The connection navigator settings operation was superseded');
-            }
-
-            return run();
-          },
-          catch: error => error,
+          return yield* this.loadCurrent(force && session.registry.get(this.value) === before);
         }),
       ),
     );
   }
 
-  private async loadCurrent(force: boolean, fence = this.connections.captureReadContinuity(this.session)): Promise<ConnectionView> {
-    this.assertReadAdmitted(fence);
-    const { registry } = this.session;
+  update(
+    settings: SettingsUpdate | null,
+    draftCurrent: () => boolean = () => true,
+  ): Effect.Effect<{ readonly view: ConnectionView; readonly isCurrent: () => boolean; readonly nodePath?: string }, unknown> {
+    const { session, key } = this;
+    const admission = captureConnectionAdmission(session, key);
+    const fence = captureSessionReadFence(session);
 
-    const previous = registry.get(this.result);
+    return this.lane.withPermit(
+      Effect.gen({ self: this }, function* write() {
+        if (!draftCurrent() || !admission.current() || !fence.current()) {
+          return yield* Effect.fail(new ConnectionReadSuperseded());
+        }
 
-    if (!force && previous._tag === 'Success' && this.connections.get(this.key)) {
-      return structuredClone(previous.value);
-    }
+        const current = yield* this.loadCurrent(this.reconcile);
 
-    if (!force && previous._tag === 'Failure') {
-      throw Cause.squash(previous.cause);
-    }
+        if (!draftCurrent() || !admission.current() || !fence.current()) {
+          return yield* Effect.fail(new ConnectionReadSuperseded());
+        }
 
-    const { enter, unchanged } = this.captureOperation();
-    const admit = () => {
-      this.assertReadAdmitted(fence);
-      enter();
-    };
+        const generation = session.registry.get(this.generation);
+        const admitted = captureConnectionRead(session, key);
+        const isCurrent = () => admission.current() && fence.current() && admitted() && session.registry.get(this.generation) === generation;
+        let command: Parameters<typeof writeConnectionNavigatorSettings>[1];
 
-    registry.set(this.result, AsyncResult.initial(true));
+        if (!settings) {
+          command = { type: 'Clear', input: { projectId: key.projectId, id: key.connectionId } };
+        } else {
+          const changes = typeof settings === 'function' ? settings(structuredClone(current)) : settings;
+          const baseline = changes.userSettings ? current.navigatorSettings : current.defaultNavigatorSettings;
+          command = { type: 'Set', input: { ...key, settings: { ...DEFAULT_NAVIGATOR_VIEW_SETTINGS, ...baseline, ...changes } } };
+        }
 
-    try {
-      if (!unchanged()) {
-        throw new Error('The navigator settings read is no longer admitted');
+        let dispatched = false;
+        const dispatch = () => {
+          if (!draftCurrent() || !isCurrent()) {
+            throw new ConnectionReadSuperseded();
+          }
+
+          dispatched = true;
+        };
+
+        const write = writeConnectionNavigatorSettings(session, command, dispatch).pipe(
+          Effect.flatMap(view =>
+            view.id === key.connectionId && view.projectId === key.projectId
+              ? Effect.succeed(view)
+              : Effect.fail(new Error('The navigator settings acknowledgement did not match the requested connection')),
+          ),
+        );
+
+        const view = yield* write.pipe(
+          Effect.onExit(exit =>
+            Effect.sync(() => {
+              if (Exit.isFailure(exit) && dispatched && admission.current()) {
+                this.reconcile = true;
+
+                if (isCurrent()) {
+                  session.registry.set(this.value, null);
+                }
+              }
+            }),
+          ),
+        );
+
+        if (isCurrent()) {
+          session.registry.set(this.value, { generation, result: AsyncResult.success(view) });
+        }
+
+        const row = cachedConnection(session, key);
+
+        return { view: structuredClone(view), isCurrent: () => draftCurrent() && isCurrent(), nodePath: row?.connected ? row.nodePath : undefined };
+      }),
+    );
+  }
+
+  private loadCurrent(force: boolean) {
+    return Effect.gen({ self: this }, function* load() {
+      const { session, key, id } = this;
+      const { registry } = session;
+
+      if (!session.active || registry.get(connectionDeleted(id))) {
+        return yield* Effect.fail(new ConnectionReadSuperseded());
       }
 
-      await fence.run(() =>
-        force && this.connections.getException(this.key) ? this.connections.refresh(this.key) : this.connections.load(this.key),
+      if (registry.get(connectionReadConsentPending(id))) {
+        return yield* Effect.fail(new ConnectionReadAwaitingConsent());
+      }
+
+      const previous = registry.get(this.result);
+
+      if (!force && previous._tag === 'Success' && captureConnectionRead(session, key)()) {
+        return structuredClone(previous.value);
+      }
+
+      if (!force && previous._tag === 'Failure') {
+        return yield* Effect.failCause(previous.cause);
+      }
+
+      const fence = captureSessionReadFence(session);
+      const generation = registry.get(this.generation);
+      const current = () => session.active && fence.current() && registry.get(this.generation) === generation;
+      registry.set(this.value, { generation, result: previous._tag === 'Success' ? AsyncResult.waiting(previous) : AsyncResult.initial(true) });
+      const read = Effect.gen(function* readSettings() {
+        yield* readConnectionInventory(session, { kind: 'exact', keys: [key] }, force && !!registry.get(connectionReadStatusSnapshot(id))?.exception);
+        const check = captureConnectionRead(session, key);
+        const enter = () => {
+          if (!current() || !check()) {
+            throw new ConnectionReadSuperseded();
+          }
+        };
+
+        yield* Effect.try({ try: enter, catch: cause => cause });
+        const result = yield* readConnectionNavigatorSettings(session, key, enter);
+        yield* Effect.try({ try: enter, catch: cause => cause });
+        const connection = result.find(row => row.id === key.connectionId && row.projectId === key.projectId);
+
+        if (!connection) {
+          return yield* Effect.fail(new Error('The requested connection navigator settings were not found'));
+        }
+
+        return connection;
+      });
+
+      const connection = yield* Effect.raceFirst(read, fence.interrupted).pipe(
+        Effect.onExit(exit =>
+          Effect.sync(() => {
+            if (!current() || !Exit.isFailure(exit)) {
+              return;
+            }
+
+            const cause = Cause.squash(exit.cause);
+
+            if (Cause.hasInterruptsOnly(exit.cause) || isConnectionReadBlocked(cause) || cause instanceof ConnectionReadSuperseded) {
+              registry.set(this.value, null);
+              return;
+            }
+
+            registry.set(this.value, { generation, result: AsyncResult.failure<ConnectionView, unknown>(exit.cause) });
+          }),
+        ),
       );
 
-      admit();
-      const result = await fence.run(() => readConnectionNavigatorSettings(this.session, this.key, admit));
-      admit();
-      const connection = result.find(candidate => candidate.id === this.key.connectionId && candidate.projectId === this.key.projectId);
-
-      if (!connection) {
-        throw new Error('The requested connection navigator settings were not found');
+      if (!current()) {
+        return yield* Effect.fail(new ConnectionReadSuperseded());
       }
 
-      registry.set(this.result, AsyncResult.success(connection));
-      this.rereadBeforeWrite = false;
+      registry.set(this.value, { generation, result: AsyncResult.success(connection) });
+      this.reconcile = false;
 
       return structuredClone(connection);
-    } catch (error) {
-      if (unchanged() && fence.current() && !isConnectionReadBlocked(error)) {
-        registry.set(this.result, AsyncResult.failure(Cause.fail(error)));
-      }
-
-      throw error;
-    }
-  }
-
-  private assertReadAdmitted(fence: IConnectionReadFence): void {
-    fence.enter();
-
-    if (this.connections.isReadAwaitingConsent(this.key)) {
-      throw new ConnectionReadAwaitingConsent();
-    }
-  }
-
-  private captureOperation() {
-    const revision = this.revision;
-    const unchanged = () => this.session.active && this.revision === revision && !this.deleted;
-    const active = () => unchanged() && !!this.connections.get(this.key);
-
-    return {
-      active,
-      unchanged,
-      enter: () => {
-        if (!active()) {
-          throw new Error('The navigator settings operation is no longer admitted');
-        }
-      },
-    };
-  }
-
-  private verifyId(connection: ConnectionView): void {
-    if (connection.id !== this.key.connectionId || connection.projectId !== this.key.projectId) {
-      throw new Error('The navigator settings acknowledgement did not match the requested connection');
-    }
-  }
-
-  private assertSession(): void {
-    if (!this.session.active) {
-      throw new Error('The navigator settings session is no longer active');
-    }
+    });
   }
 }

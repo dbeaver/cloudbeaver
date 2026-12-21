@@ -60,7 +60,7 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
     return this._options;
   }
 
-  readonly serviceProvider: IServiceProvider;
+  readonly serviceProvider: IServiceProvider | undefined;
   readonly taskStatusObservation?: IDatabaseTaskStatusObservation;
   private readonly taskStatus?: DatabaseTaskStatus;
   protected disabled: boolean;
@@ -82,7 +82,7 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
   private readonly resultActionListeners = new Set<() => void>();
   private resultActionNotificationQueued = false;
 
-  constructor(serviceProvider: IServiceProvider, createActions?: CreateDatabaseDataActions<TOptions, TResult>) {
+  constructor(serviceProvider: IServiceProvider | undefined, createActions?: CreateDatabaseDataActions<TOptions, TResult>) {
     this.serviceProvider = serviceProvider;
 
     if (createActions) {
@@ -99,6 +99,10 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
         };
       }
     } else {
+      if (!serviceProvider) {
+        throw new Error('Missing database action composition');
+      }
+
       const scope = serviceProvider.createScope();
       this.actions = scope.serviceProvider.getService(
         withExternal(IDatabaseDataActions).set(IDatabaseDataSource, this as unknown),

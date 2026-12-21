@@ -15,7 +15,7 @@ import { isResourceOfType, ProjectInfoResource, ProjectsService } from '@cloudbe
 import { CachedTreeChildrenKey } from '@cloudbeaver/core-resource';
 import { getRmResourcePath, NAV_NODE_TYPE_RM_RESOURCE, ResourceManagerResource } from '@cloudbeaver/core-resource-manager';
 import { createPath, getPathName } from '@cloudbeaver/core-utils';
-import { ActionService, KeyBindingService, MenuService } from '@cloudbeaver/core-view';
+import { ActionService, type IKeyBindingHandlerOptions, KeyBindingService, MenuService } from '@cloudbeaver/core-view';
 import { NavigationTabsService } from '@cloudbeaver/plugin-navigation-tabs';
 import { getResourceKeyFromNodeId } from '@cloudbeaver/plugin-navigation-tree-rm';
 import { RESOURCE_NAME_REGEX, ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
@@ -89,9 +89,19 @@ export class PluginBootstrap extends Bootstrap {
     this.saveAsScriptHandler = this.saveAsScriptHandler.bind(this);
   }
 
-  override register(): void {
-    this.navNodeManagerService.onCanOpen.addHandler(this.canOpenHandler.bind(this));
-    this.navNodeManagerService.navigator.addHandler(this.navigationHandler.bind(this));
+  private readonly onCanOpen = this.canOpenHandler.bind(this);
+  private readonly navigate = this.navigationHandler.bind(this);
+
+  protected override dispose(): void {
+    this.navNodeManagerService.onCanOpen.removeHandler(this.onCanOpen);
+    this.navNodeManagerService.navigator.removeHandler(this.navigate);
+  }
+
+  override register(
+    addBinding: (binding: IKeyBindingHandlerOptions) => void = binding => this.keyBindingService.addKeyBindingHandler(binding),
+  ): void {
+    this.navNodeManagerService.onCanOpen.addHandler(this.onCanOpen);
+    this.navNodeManagerService.navigator.addHandler(this.navigate);
 
     this.actionService.addHandler({
       id: 'scripts-base-handler',
@@ -140,7 +150,7 @@ export class PluginBootstrap extends Bootstrap {
       getItems: (context, items) => [ACTION_SAVE_AS_SCRIPT, ...items],
     });
 
-    this.keyBindingService.addKeyBindingHandler({
+    addBinding({
       id: 'save-as-script',
       binding: KEY_BINDING_SQL_EDITOR_SAVE_AS_SCRIPT,
       actions: [ACTION_SAVE_AS_SCRIPT],
@@ -213,8 +223,9 @@ export class PluginBootstrap extends Bootstrap {
           const nameWithExtension = this.projectInfoResource.getNameWithExtension(projectId, SCRIPTS_TYPE_ID, trimmedName);
           const key = getRmResourcePath(projectId, this.resourceManagerScriptsService.getRootFolder(project));
           await this.resourceManagerResource.load(CachedTreeChildrenKey(key));
+
           return current() && !this.resourceManagerResource.has(createPath(key, nameWithExtension));
-        } catch (exception: any) {
+        } catch {
           return false;
         }
       },

@@ -10,10 +10,17 @@ import { useEffect } from 'react';
 
 import { AdministrationScreenService } from '@cloudbeaver/core-administration';
 import { AuthInfoService, type AuthProvider, type AuthProviderConfiguration, type IAuthCredentials } from '@cloudbeaver/core-authentication';
-import { ConfirmationDialog, useEnabledAuthProviderIds, useObservableRef, usePublicAuthProviders } from '@cloudbeaver/core-blocks';
+import {
+  useSessionNotifications,
+  useSessionDialogs,
+  ConfirmationDialog,
+  useEnabledAuthProviderIds,
+  useObservableRef,
+  usePublicAuthProviders,
+} from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { NotificationService, UIError } from '@cloudbeaver/core-events';
+import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import { UIError } from '@cloudbeaver/core-events';
 import type { ITask } from '@cloudbeaver/core-executor';
 import { EServerErrorCode, GQLError, type UserInfo } from '@cloudbeaver/core-sdk';
 import { errorOf, isArraysEqual } from '@cloudbeaver/core-utils';
@@ -61,8 +68,8 @@ export function useAuthDialogState(accessRequest: boolean, providerId: string | 
   const enabledIds = useEnabledAuthProviderIds();
   const administrationScreenService = useService(AdministrationScreenService);
   const authInfoService = useService(AuthInfoService);
-  const notificationService = useService(NotificationService);
-  const commonDialogService = useService(CommonDialogService);
+  const notificationService = useSessionNotifications();
+  const commonDialogService = useSessionDialogs();
 
   const adminPageActive = administrationScreenService.isAdministrationPageActive;
   const providers = catalog.readRows().slice().sort(compareProviders);
@@ -315,7 +322,7 @@ export function useAuthDialogState(accessRequest: boolean, providerId: string | 
         data.authTask?.cancel();
       }
     },
-    [],
+    [data],
   );
 
   if (!data.authenticating) {

@@ -9,7 +9,7 @@ import { FormPart, formValidationContext, type IFormState } from '@cloudbeaver/c
 
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { DriverConfigurationType, type NetworkHandlerConfigInput, type NetworkHandlerDescriptor } from '@cloudbeaver/core-sdk';
-import { ConnectionInfoResource, isConnectionInfoParamEqual } from '@cloudbeaver/core-connections';
+import { isConnectionInfoParamEqual } from '@cloudbeaver/core-connections';
 import {
   getNetworkHandlerDefaultProperties,
   getSSHHandlerConfig,
@@ -22,18 +22,17 @@ import {
   type INetworkHandlerConfig,
 } from '@cloudbeaver/plugin-network-handlers';
 import { toJS } from 'mobx';
-import type { ConnectionFormOptionsPart, IConnectionFormState } from '@cloudbeaver/plugin-connections';
+import type { ConnectionFormOptionsPart, ConnectionFormState, IConnectionFormState } from '@cloudbeaver/plugin-connections';
 
 const getDefaultState = (): INetworkHandlerConfig => SSH_DEFAULT_HANDLER_CONFIG() as INetworkHandlerConfig;
 
 export class ConnectionFormSSHPart extends FormPart<INetworkHandlerConfig, IConnectionFormState> {
   constructor(
-    formState: IFormState<IConnectionFormState>,
+    private readonly draft: ConnectionFormState,
     private readonly networkHandlerCatalog: NetworkHandlerCatalogAccess,
-    private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly optionsPart: ConnectionFormOptionsPart,
   ) {
-    super(formState, getDefaultState());
+    super(draft, getDefaultState());
   }
 
   override get isChanged(): boolean {
@@ -51,23 +50,27 @@ export class ConnectionFormSSHPart extends FormPart<INetworkHandlerConfig, IConn
   override isOutdated(): boolean {
     const key = this.optionsPart.connectionKey;
 
-    return super.isOutdated() || this.networkHandlerCatalog.loader.isOutdated() || (!!key && this.connectionInfoResource.isOutdated(key));
+    return super.isOutdated() || this.networkHandlerCatalog.loader.isOutdated() || (!!key && !this.draft.hasNetworkHandlers(key));
   }
 
   override isLoaded(): boolean {
     const key = this.optionsPart.connectionKey;
 
-    return super.isLoaded() && this.networkHandlerCatalog.loader.isLoaded() && (!key || this.connectionInfoResource.isLoaded(key));
+    return super.isLoaded() && this.networkHandlerCatalog.loader.isLoaded() && (!key || this.draft.hasNetworkHandlers(key));
   }
 
   protected override async loader(): Promise<void> {
     const key = this.optionsPart.connectionKey;
     const read = this.networkHandlerCatalog.capture();
-    const [catalog, handlers] = await Promise.all([read.load(), key ? this.connectionInfoResource.readNetworkHandlers(key) : []]);
+    const [catalog, handlers] = await Promise.all([read.load(), key ? this.draft.readNetworkHandlers(key) : []]);
     read.assertCurrent();
     const currentKey = this.optionsPart.connectionKey;
 
-    if (key !== currentKey && (!key || !currentKey || !isConnectionInfoParamEqual(key, currentKey))) {
+    if (
+      !this.draft.current ||
+      (key && !this.draft.hasNetworkHandlers(key)) ||
+      (key !== currentKey && (!key || !currentKey || !isConnectionInfoParamEqual(key, currentKey)))
+    ) {
       throw new Error('The original SSH connection form is no longer current');
     }
 
@@ -95,15 +98,9 @@ export class ConnectionFormSSHPart extends FormPart<INetworkHandlerConfig, IConn
     };
   }
 
-  protected override async saveChanges(
-    data: IFormState<IConnectionFormState>,
-    contexts: IExecutionContextProvider<IFormState<IConnectionFormState>>,
-  ): Promise<void> {}
+  protected override async saveChanges(): Promise<void> {}
 
-  protected override prepare(
-    data: IFormState<IConnectionFormState>,
-    contexts: IExecutionContextProvider<IFormState<IConnectionFormState>>,
-  ): void | Promise<void> {
+  protected override prepare(): void {
     const urlType = this.optionsPart.state.configurationType === DriverConfigurationType.Url;
 
     if (urlType) {

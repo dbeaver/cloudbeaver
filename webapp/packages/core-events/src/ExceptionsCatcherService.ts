@@ -21,22 +21,32 @@ export class ExceptionsCatcherService extends Bootstrap {
   }
 
   override register(): void {
+    if (window.onerror === this.catcher) {
+      return;
+    }
+
     this.baseCatcher = window.onerror;
     window.onerror = this.catcher;
   }
 
-  unsubscribe() {
-    window.onerror = this.baseCatcher;
+  unsubscribe(): void {
+    if (window.onerror === this.catcher) {
+      window.onerror = this.baseCatcher;
+    }
   }
 
-  ignore(message: string) {
+  protected override dispose(): void {
+    this.unsubscribe();
+    this.baseCatcher = null;
+  }
+
+  ignore(message: string): void {
     this.ignored.push(message);
   }
 
   private readonly catcher = (event: Event | string, source?: string, lineno?: number, colno?: number, _error?: Error) => {
     if (_error) {
-      this.notificationService.logException(_error, 
-      _error.name || this.messageTitle);
+      this.notificationService.logException(_error, _error.name || this.messageTitle);
     } else {
       const message = String(event);
       this.notificationService.logError({

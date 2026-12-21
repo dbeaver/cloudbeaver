@@ -10,6 +10,7 @@ import { HashMap, Option } from 'effect';
 import { Atom } from 'effect/reactivity';
 
 export interface IConnectionReadStatus {
+  readonly metadataRevision?: object;
   readonly invalidation?: object;
   readonly needsExactRead?: boolean;
   readonly awaitingConsent?: boolean;
@@ -37,6 +38,7 @@ const snapshot = Atom.make(empty).pipe(Atom.keepAlive);
 export const connectionReadEpoch = Atom.make(0).pipe(Atom.keepAlive);
 
 export const connectionReadStatusSnapshot = Atom.family((id: string) => Atom.make(get => Option.getOrUndefined(HashMap.get(get(snapshot), id))));
+export const connectionMetadataRevision = Atom.family((id: string) => Atom.map(connectionReadStatusSnapshot(id), status => status?.metadataRevision));
 export const connectionReadConsentPending = Atom.family((id: string) =>
   Atom.map(connectionReadStatusSnapshot(id), status => status?.awaitingConsent === true),
 );

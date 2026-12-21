@@ -5,9 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { AdminTeamMetaParametersAccess, TeamsResource } from '@cloudbeaver/core-authentication';
-import { createDataContext, DATA_CONTEXT_DI_PROVIDER } from '@cloudbeaver/core-data-context';
-import { LocalizationService } from '@cloudbeaver/core-localization';
+import type { TeamsAdministrationFormState } from '../TeamsAdministrationFormState.js';
+import { createDataContext } from '@cloudbeaver/core-data-context';
 import type { IFormState } from '@cloudbeaver/core-ui';
 
 import type { ITeamFormState } from '../TeamsAdministrationFormService.js';
@@ -16,11 +15,10 @@ import { TeamOptionsFormPart } from './TeamOptionsFormPart.js';
 const DATA_CONTEXT_TEAM_FORM_OPTIONS_PART = createDataContext<TeamOptionsFormPart>('Team Form Options Part');
 
 export function getTeamOptionsFormPart(formState: IFormState<ITeamFormState>): TeamOptionsFormPart {
-  return formState.getPart(DATA_CONTEXT_TEAM_FORM_OPTIONS_PART, context => {
-    const di = context.get(DATA_CONTEXT_DI_PROVIDER)!;
-    const teamsResource = di.getService(TeamsResource);
-    const metadata = di.getService(AdminTeamMetaParametersAccess);
-    const localizationService = di.getService(LocalizationService);
+  return formState.getPart(DATA_CONTEXT_TEAM_FORM_OPTIONS_PART, () => {
+    const { teams: teamsResource, teamMetadata: metadata } = (formState as TeamsAdministrationFormState).commands;
+    const inputs = (formState as TeamsAdministrationFormState).teamsAdministrationFormService;
+    const localizationService = inputs.localization;
 
     return new TeamOptionsFormPart(formState, teamsResource, metadata, localizationService);
   });

@@ -5,6 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { useSyncExternalStore } from 'react';
 import { observer } from 'mobx-react-lite';
 
 import {
@@ -24,7 +25,7 @@ import { VersionSelector } from './VersionSelector.js';
 import styles from './VersionUpdate.module.css';
 
 export function createVersionUpdate(
-  useVersionUpdate: () => Pick<VersionUpdateService, 'generalInstructionsGetter' | 'eligibleVersions' | 'instructionLink'>,
+  useVersionUpdate: () => Pick<VersionUpdateService, 'generalInstructionsGetter' | 'eligibleVersions' | 'subscribe' | 'getSnapshot'>,
   Checker: typeof VersionChecker = VersionChecker,
   Selector: typeof VersionSelector = VersionSelector,
   useTranslation: typeof useTranslate = useTranslate,
@@ -34,6 +35,7 @@ export function createVersionUpdate(
     const translate = useTranslation();
     const style = useStyles(styles);
     const versionUpdateService = useVersionUpdate();
+    const instructionLink = useSyncExternalStore(versionUpdateService.subscribe, versionUpdateService.getSnapshot);
     const { catalog, loading, error, retry } = useReleaseCatalog();
 
     const GeneralInstructions = versionUpdateService.generalInstructionsGetter?.();
@@ -42,7 +44,7 @@ export function createVersionUpdate(
     return (
       <>
         <AdministrationPageHeader>
-          <AdministrationPageTitle docLink={versionUpdateService.instructionLink ?? undefined}>
+          <AdministrationPageTitle docLink={instructionLink ?? undefined}>
             {translate('plugin_version_update_administration_tab_title')}
           </AdministrationPageTitle>
         </AdministrationPageHeader>

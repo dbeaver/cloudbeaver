@@ -7,7 +7,8 @@
  */
 import { type ILoadableState, isContainsException } from '@cloudbeaver/core-utils';
 
-import { CachedResource, CachedResourceParamKey } from './CachedResource.js';
+import { CachedResource } from './CachedResource.js';
+import { CachedResourceParamKey } from './ResourceKeys.js';
 import type { CachedResourceIncludeArgs, CachedResourceValueIncludes } from './CachedResourceIncludes.js';
 import type { ICachedResourceMetadata } from './ICachedResourceMetadata.js';
 

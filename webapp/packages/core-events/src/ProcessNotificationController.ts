@@ -1,59 +1,57 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { makeObservable, observable } from 'mobx';
+import { AtomRef } from 'effect/reactivity';
 
 import { DetailsError, GQLError } from '@cloudbeaver/core-sdk';
 import { errorOf } from '@cloudbeaver/core-utils';
 
-import { ENotificationType, type IProcessNotificationState } from './INotification.js';
+import { ENotificationType, type IProcessNotificationSnapshot, type IProcessNotificationState } from './INotification.js';
 
 export class ProcessNotificationController implements IProcessNotificationState {
-  error: Error | null;
-  title: string;
-  status: ENotificationType;
-  message: string | null;
+  private readonly state = AtomRef.make<IProcessNotificationSnapshot>({ error: null, title: '', message: null, status: ENotificationType.Info });
+  readonly subscribe = (listener: () => void): (() => void) => this.state.subscribe(listener);
+  readonly getSnapshot = (): IProcessNotificationSnapshot => this.state.value;
 
-  constructor() {
-    this.error = null;
-    this.title = '';
-    this.message = null;
-    this.status = ENotificationType.Info;
+  get error(): Error | null {
+    return this.state.value.error;
+  }
+  get title(): string {
+    return this.state.value.title;
+  }
+  get message(): string | null {
+    return this.state.value.message;
+  }
+  get status(): ENotificationType {
+    return this.state.value.status;
+  }
 
-    makeObservable(this, {
-      error: observable,
-      title: observable,
-      status: observable,
-      message: observable.ref,
+  init(title: string, message: string | null = null): void {
+    this.state.set({ status: ENotificationType.Loading, title, message, error: null });
+  }
+
+  resolve(title: string, message: string | null = null): void {
+    this.state.set({ status: ENotificationType.Success, title, message, error: null });
+  }
+
+  reject(error: Error | GQLError, title?: string, message: string | null = null): void {
+    const errorDetails = errorOf(error, DetailsError);
+
+    this.state.set({
+      status: ENotificationType.Error,
+      title: title || errorDetails?.name || error.name,
+      message: message || errorDetails?.message || error.message,
+      error,
     });
   }
 
-  init(title: string, message: string | null = null) {
-    this.status = ENotificationType.Loading;
-    this.title = title;
-    this.message = message;
-  }
-
-  resolve(title: string, message: string | null = null) {
-    this.status = ENotificationType.Success;
-    this.title = title;
-    this.message = message;
-  }
-
-  reject(error: Error | GQLError, title?: string, message: string | null = null) {
-    const errorDetails = errorOf(error, DetailsError);
-
-    this.status = ENotificationType.Error;
-    this.title = title || errorDetails?.name || error.name;
-    this.message = message || errorDetails?.message || error.message;
-    this.error = error;
-  }
-
-  setMessage(message: string | null) {
-    this.message = message;
+  setMessage(message: string | null): void {
+    if (this.message !== message) {
+      this.state.set({ ...this.state.value, message });
+    }
   }
 }

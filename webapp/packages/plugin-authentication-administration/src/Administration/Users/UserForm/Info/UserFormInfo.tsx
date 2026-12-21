@@ -5,9 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
-
 import {
+  useAuthenticationAdministration,
   Container,
   FieldCheckbox,
   Group,
@@ -15,9 +14,13 @@ import {
   InputField,
   Placeholder,
   useAutoLoad,
-  useResource,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
+
+import { useAtomValue } from '@effect/atom-react';
+import { observer } from 'mobx-react-lite';
+import { useAdminUserDetail } from '../useAdminUserQuery.js';
+
 import { useService } from '@cloudbeaver/core-di';
 import { type TabContainerPanelComponent, useTab, useTabState } from '@cloudbeaver/core-ui';
 
@@ -28,25 +31,23 @@ import { UserFormInfoMetaParameters } from './UserFormInfoMetaParameters.js';
 import type { UserFormInfoPart } from './UserFormInfoPart.js';
 import { UserFormInfoPartService } from './UserFormInfoPartService.js';
 import { UserFormInfoTeams } from './UserFormInfoTeams.js';
-import { UsersResource } from '@cloudbeaver/core-authentication';
 import { constructUserEnabledCaption } from './constructUserEnabledCaption.js';
 
 export const UserFormInfo: TabContainerPanelComponent<UserFormProps> = observer(function UserFormInfo({ tabId, formState }) {
   const translate = useTranslate();
+  useAtomValue(useAuthenticationAdministration().userMetadata.changes);
   const tab = useTab(tabId);
   const tabState = useTabState<UserFormInfoPart>();
   const userFormInfoPartService = useService(UserFormInfoPartService);
   const administrationUsersManagementService = useService(AdministrationUsersManagementService);
   const userId = formState.state.userId;
-  const user = useResource(UserFormInfo, UsersResource, userId, {
-    active: !!userId,
-  });
+  const user = useAdminUserDetail(tab.selected ? userId : null)?.user;
 
   useAutoLoad(UserFormInfo, [tabState, ...administrationUsersManagementService.loaders], tab.selected);
 
   const disabled = tabState.isLoading();
   const userManagementDisabled = administrationUsersManagementService.externalUserProviderEnabled;
-  const lastLoginTime = user.data?.lastLoginTime ? new Date(user.data.lastLoginTime).toLocaleString() : null;
+  const lastLoginTime = user?.lastLoginTime ? new Date(user.lastLoginTime).toLocaleString() : null;
 
   return (
     <Container overflow>
@@ -57,7 +58,7 @@ export const UserFormInfo: TabContainerPanelComponent<UserFormProps> = observer(
         <Placeholder container={userFormInfoPartService.placeholderContainer} formState={formState} />
         <GroupTitle>{translate('authentication_user_status')}</GroupTitle>
         <FieldCheckbox
-          caption={constructUserEnabledCaption(user.data)}
+          caption={constructUserEnabledCaption(user)}
           label={translate('authentication_user_enabled')}
           id={`${formState.id}_user_enabled`}
           name="enabled"

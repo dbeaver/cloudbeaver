@@ -5,20 +5,23 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { type IServiceProvider, useCurrentServiceProvider } from '@cloudbeaver/core-di';
+import { useEffectApplicationSessionOwner } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
+import type { SqlGenerationRequests, SqlGeneratorCatalog } from '@cloudbeaver/plugin-sql-generator';
 import type { NavNodeTransformViewComponent } from '@cloudbeaver/plugin-navigation-tree';
 
-import { createDDLViewerTabPanel, DDLViewerTabPanel } from './DDLViewerTabPanel.js';
+import { createDDLViewerTabPanel } from './DDLViewerTabPanel.js';
 import { type DdlExpirySource, useBoundDdlEntityQuery } from './useDdlEntityQuery.js';
 
-export function bindDDLViewerTabPanel(provider: IServiceProvider, expiry: DdlExpirySource): NavNodeTransformViewComponent {
+export function bindDDLViewerTabPanel(
+  application: NonNullable<ReturnType<typeof useEffectApplicationSessionOwner>>,
+  expiry: DdlExpirySource,
+  generators: { requests: SqlGenerationRequests; catalog: SqlGeneratorCatalog },
+): NavNodeTransformViewComponent {
   const BoundPanel = createDDLViewerTabPanel(function useBoundQuery(nodeId, fullDdl) {
-    return useBoundDdlEntityQuery(nodeId, fullDdl, expiry);
+    return useBoundDdlEntityQuery(nodeId, fullDdl, expiry, generators.requests, generators.catalog);
   });
 
   return function BoundDDLViewerTabPanel(props) {
-    const currentProvider = useCurrentServiceProvider();
-
-    return currentProvider === provider ? <BoundPanel {...props} /> : <DDLViewerTabPanel {...props} />;
+    return useEffectApplicationSessionOwner() === application ? <BoundPanel {...props} /> : null;
   };
 }

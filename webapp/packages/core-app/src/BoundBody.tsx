@@ -7,11 +7,11 @@
  */
 import { type ReactElement, useMemo } from 'react';
 
-import { BoundDialogsPortal, type IBoundDialogsPortalProps, type IUserDataBinding } from '@cloudbeaver/core-blocks';
-import { type IServiceProvider, useCurrentServiceProvider } from '@cloudbeaver/core-di';
+import { BoundDialogsPortal, type IBoundDialogsPortalProps } from '@cloudbeaver/core-blocks';
+import { useEffectApplicationSessionOwner } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import { BoundNotifications, type IBoundNotificationsProps } from '@cloudbeaver/core-notifications';
-import { VersionService } from '@cloudbeaver/core-version';
-import { type IMenuBinding, MenuService } from '@cloudbeaver/core-view';
+import type { VersionService } from '@cloudbeaver/core-version';
+import { MenuBindingContext, type IMenuBinding } from '@cloudbeaver/core-view';
 
 import { type ShellAuthenticationReader, type ShellExceptionReporter, ShellThemeContext } from './AppScreen/ShellThemeContext.js';
 import { Body, createBody, type IBodyBindings } from './Body.js';
@@ -29,23 +29,23 @@ const VersionBoundBody = createBody((bindings: IBodyBindings & { readonly versio
 
 export interface IBoundBodyProps {
   readonly bind: () => BodyBindings | null;
-  readonly themeProvider?: IServiceProvider;
-  readonly splitPreferences?: IUserDataBinding;
+  readonly application?: NonNullable<ReturnType<typeof useEffectApplicationSessionOwner>>;
+  readonly version?: Pick<VersionService, 'getProductVersion'>;
+  readonly menuReader?: IMenuBinding['reader'];
 }
 
-export function BoundBody({ bind, themeProvider, splitPreferences }: IBoundBodyProps): ReactElement | null {
+export function BoundBody({ bind, application, version, menuReader }: IBoundBodyProps): ReactElement | null {
   const bindings = bind();
-  const currentProvider = useCurrentServiceProvider();
-  const shellProvider = bindings && themeProvider === currentProvider ? themeProvider : undefined;
-  const version = useMemo(() => shellProvider?.getService(VersionService), [shellProvider]);
-  const menuProvider = bindings?.authentication ? shellProvider : undefined;
+  const currentApplication = useEffectApplicationSessionOwner();
+  const shellOwner = bindings && application === currentApplication ? application : undefined;
+  const menuOwner = application ? shellOwner : currentApplication;
   const menuExpiry = bindings?.menuExpiry;
-  const menu = useMemo<IMenuBinding | undefined>(
-    () => menuProvider && { provider: menuProvider, reader: menuProvider.getService(MenuService), loaderExpiry: menuExpiry },
-    [menuProvider, menuExpiry],
+  const menu = useMemo<IMenuBinding | null>(
+    () => (menuOwner && menuReader ? { application: menuOwner, reader: menuReader, loaderExpiry: menuExpiry } : null),
+    [menuOwner, menuReader, menuExpiry],
   );
 
-  if (!bindings) {
+  if (!bindings || !menu) {
     return null;
   }
 
@@ -53,19 +53,22 @@ export function BoundBody({ bind, themeProvider, splitPreferences }: IBoundBodyP
 
   const dialogsSlot = <BoundDialogsPortal dialogs={dialogs} theme={body.theme} />;
   const notificationsSlot = <BoundNotifications notifications={notifications} theme={body.theme} dialogs={dialogs} />;
-  const content = version ? (
-    <VersionBoundBody bindings={{ ...body, version }} dialogsSlot={dialogsSlot} notificationsSlot={notificationsSlot} />
-  ) : (
-    <Body bindings={body} dialogsSlot={dialogsSlot} notificationsSlot={notificationsSlot} />
-  );
+  const content =
+    shellOwner && version ? (
+      <VersionBoundBody bindings={{ ...body, version }} dialogsSlot={dialogsSlot} notificationsSlot={notificationsSlot} />
+    ) : (
+      <Body bindings={body} dialogsSlot={dialogsSlot} notificationsSlot={notificationsSlot} />
+    );
 
-  return themeProvider ? (
-    <ShellThemeContext
-      value={{ provider: themeProvider, theme: body.theme, splitPreferences, authentication, menu, notifications, dialogOpener: dialogs }}
-    >
-      {content}
-    </ShellThemeContext>
-  ) : (
-    content
+  return (
+    <MenuBindingContext value={menu}>
+      {application ? (
+        <ShellThemeContext value={{ application, theme: body.theme, authentication, notifications, dialogOpener: dialogs }}>
+          {content}
+        </ShellThemeContext>
+      ) : (
+        content
+      )}
+    </MenuBindingContext>
   );
 }

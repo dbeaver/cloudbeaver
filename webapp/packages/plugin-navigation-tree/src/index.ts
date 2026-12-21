@@ -8,6 +8,12 @@
 
 import './module.js';
 export * from './NodesManager/NodeDeletion/NodeDeletionService.js';
+export {
+  acquireNodeDeletionActions,
+  acquireNodeDeletionSelectionActions,
+  type INodeDeletionActions,
+  type INodeDeletionSelectionActions,
+} from './NodesManager/NodeDeletion/NodeDeletionPresentation.js';
 export type {
   INodeDeletionOperation,
   INodeDeletionOutcome,

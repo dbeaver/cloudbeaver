@@ -94,13 +94,8 @@ export class AIChatConversationsService extends Disposable {
     this.onCreateConversation = new Executor();
     this.conversationId = null;
 
-    this.aiChatContextService.onContextChange.addHandler(this.resetConversation.bind(this));
-
-    this.aiChatConversationsResource.onItemDelete.addHandler(conversationId => {
-      if (this.conversationId === conversationId) {
-        this.resetConversation();
-      }
-    });
+    this.aiChatContextService.onContextChange.addHandler(this.onContextChange);
+    this.aiChatConversationsResource.onItemDelete.addHandler(this.onDelete);
 
     makeObservable<this, 'conversationId'>(this, {
       conversationId: observable.ref,
@@ -132,7 +127,17 @@ export class AIChatConversationsService extends Disposable {
     );
   }
 
+  private readonly onContextChange = () => this.resetConversation();
+  private readonly onDelete = (conversationId: string) => {
+    if (this.conversationId === conversationId) {
+      this.resetConversation();
+    }
+  };
+
   override dispose(): void {
+    this.aiChatContextService.onContextChange.removeHandler(this.onContextChange);
+    this.aiChatConversationsResource.onItemDelete.removeHandler(this.onDelete);
+    this.selectionRevision++;
     this.reactionDisposer?.();
   }
 

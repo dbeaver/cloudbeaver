@@ -37,7 +37,14 @@ export class UnconfirmedAiWrite extends Error {
   }
 }
 
-export function captureAiTransport(session: EffectSession, isOwner: () => boolean) {
+export function captureAiTransport(
+  session: EffectSession,
+  isOwner: () => boolean,
+): {
+  readonly current: () => boolean;
+  read<A, E>(operation: Operation<A, E>, admitted: () => boolean): Effect.Effect<A, E | Error>;
+  write<A, E>(operation: Operation<A, E>, admitted: () => boolean): Promise<A>;
+} {
   const transport = session.active ? session.registry.get(sessionGraphQLTransport) : null;
   const current = () => session.active && isOwner() && transport !== null && session.registry.get(sessionGraphQLTransport) === transport;
 
@@ -50,7 +57,7 @@ export function captureAiTransport(session: EffectSession, isOwner: () => boolea
       onEnter?.();
     };
 
-    return Effect.gen(function* () {
+    return Effect.gen(function* requestAiOperation() {
       if (!transport) {
         return yield* Effect.fail(new Error('The AI settings session has no transport'));
       }
@@ -65,8 +72,8 @@ export function captureAiTransport(session: EffectSession, isOwner: () => boolea
 
   return {
     current,
-    read<A, E>(operation: Operation<A, E>, admitted: () => boolean): Promise<A> {
-      return Effect.runPromise(session.run(request(operation, admitted)));
+    read<A, E>(operation: Operation<A, E>, admitted: () => boolean): Effect.Effect<A, E | Error> {
+      return request(operation, admitted);
     },
     async write<A, E>(operation: Operation<A, E>, admitted: () => boolean): Promise<A> {
       let dispatched = false;

@@ -30,6 +30,7 @@
     "@cloudbeaver/core-sdk": "workspace:*",
     "@cloudbeaver/plugin-codemirror6": "workspace:*",
     "@cloudbeaver/plugin-sql-editor-codemirror": "workspace:*",
+    "effect": "4.1.4",
     "mobx": "^6",
     "mobx-react-lite": "^4",
     "react": "^19",

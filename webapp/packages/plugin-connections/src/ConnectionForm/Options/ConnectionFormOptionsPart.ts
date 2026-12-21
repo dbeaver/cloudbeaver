@@ -16,9 +16,11 @@ import {
 } from '@cloudbeaver/core-sdk';
 import { Executor, ExecutorInterrupter, type IExecutionContextProvider, type IExecutor } from '@cloudbeaver/core-executor';
 import {
-  ConnectionAuthProperties,
-  ConnectionInfoProjectKey,
-  ConnectionInfoResource,
+  captureConnectionRead,
+  connectionCustomOptions,
+  connectionProviderProperties,
+  connectionAuthPropertiesQuery,
+  readConnectionEvidence,
   createConnectionParam,
   isConnectionInfoParamEqual,
   DriverCatalogBootstrap,
@@ -31,6 +33,7 @@ import {
 } from '@cloudbeaver/core-connections';
 import type { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
+import { Effect } from 'effect';
 import type { ProjectInfoResource } from '@cloudbeaver/core-projects';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { LocalizationService } from '@cloudbeaver/core-localization';
@@ -45,6 +48,7 @@ import { getDefaultConfigurationType } from './getDefaultConfigurationType.js';
 import { getConnectionName } from './getConnectionName.js';
 import type { IConnectionFormOptionsState } from './IConnectionFormOptionsState.js';
 import type { IConnectionFormState } from '../IConnectionFormState.js';
+import { connectionDraft } from '../ConnectionFormState.js';
 import { ConnectionAuthenticationDialogLoader } from '../../ConnectionAuthentication/ConnectionAuthenticationDialogLoader.js';
 
 const MAIN_PROPERTY_DATABASE_KEY = 'database';
@@ -65,6 +69,7 @@ const defaultStateGetter = (connectionId?: string) =>
   }) as IConnectionFormOptionsState;
 
 export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsState, IConnectionFormState> {
+  private readonly draft;
   private disposeReaction: () => void;
   private authSelection = 0;
 
@@ -75,13 +80,12 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
     private readonly driverCatalogBootstrap: DriverCatalogBootstrap,
     private readonly projectInfoResource: ProjectInfoResource,
     private readonly effects: EffectCompatibilityBootstrap,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly connectionAuthProperties: ConnectionAuthProperties,
     private readonly localizationService: LocalizationService,
     private readonly commonDialogService: CommonDialogService,
     private readonly notificationService: NotificationService,
   ) {
     super(formState, defaultStateGetter(formState.state.connectionId));
+    this.draft = connectionDraft(formState);
 
     this.onDriverIdChange = new Executor();
 
@@ -135,14 +139,22 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
       delete state.networkHandlersConfig;
     }
 
-    const { status } = await this.commonDialogService.open(ConnectionAuthenticationDialogLoader, {
+    const dialog = this.commonDialogService.open(ConnectionAuthenticationDialogLoader, {
       config: state,
       authModelId: state.authModelId ?? null,
       networkHandlers: this.formState.state.requiredNetworkHandlersIds,
       projectId: this.formState.state.projectId,
     });
 
-    if (status === DialogueStateResult.Rejected) {
+    const dismiss = () => this.commonDialogService.rejectDialog(dialog);
+    const detach = this.draft.access.session.subscribeRetirement(dismiss);
+    this.draft.signal.addEventListener('abort', dismiss, { once: true });
+    const { status } = await dialog.finally(() => {
+      detach();
+      this.draft.signal.removeEventListener('abort', dismiss);
+    });
+
+    if (!this.draft.current || status === DialogueStateResult.Rejected) {
       return null;
     }
 
@@ -153,12 +165,18 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
     return state;
   }
 
-  get connectionKey() {
+  get connectionKey(): ReturnType<typeof createConnectionParam> | null {
     if (!this.initialState.connectionId || !this.formState.state.projectId) {
       return null;
     }
 
     return createConnectionParam(this.formState.state.projectId, this.initialState.connectionId);
+  }
+
+  applyDefaults(defaults: Partial<IConnectionFormOptionsState>): void {
+    if (this.draft.current) {
+      this.setState({ ...this.state, ...defaults });
+    }
   }
 
   // do not check outdated of userInfoResource cause it synced with projectInfoResource which is handled in optionsPart outdated method
@@ -176,7 +194,7 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
 
     const key = this.connectionKey;
 
-    return super.isOutdated() || (!!key && (this.connectionInfoResource.isOutdated(key) || this.connectionAuthProperties.isOutdated(key)));
+    return super.isOutdated() || (!!key && !this.hasStoredOptions(key));
   }
 
   override isLoaded(): boolean {
@@ -192,23 +210,48 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
 
     const key = this.connectionKey;
 
-    return !key || (this.connectionInfoResource.isLoaded(key) && this.connectionAuthProperties.isLoaded(key));
+    return !key || this.hasStoredOptions(key);
+  }
+
+  private hasStoredOptions(key: NonNullable<ConnectionFormOptionsPart['connectionKey']>): boolean {
+    const { session } = this.draft.access;
+    return (
+      this.draft.current &&
+      captureConnectionRead(session, key)() &&
+      session.registry.get(connectionAuthPropertiesQuery.entry(session, key).snapshot)._tag === 'Success' &&
+      session.registry.get(connectionCustomOptions.entry(session, key).snapshot)._tag === 'Success' &&
+      session.registry.get(connectionProviderProperties.entry(session, key).snapshot)._tag === 'Success'
+    );
+  }
+
+  override isLoadable(): boolean {
+    return this.draft.current && super.isLoadable();
   }
 
   protected override async loader(): Promise<void> {
+    if (!this.draft.current) {
+      return;
+    }
+
     if (this.formState.mode === 'create') {
       const capture = this.driverCatalogBootstrap.captureRead();
       const { driverId, authModelId } = this.state;
       const config = await this.getDefaults();
 
-      if (capture.isCurrent() && this.formState.mode === 'create' && driverId === this.state.driverId && authModelId === this.state.authModelId) {
+      if (
+        this.draft.current &&
+        capture.isCurrent() &&
+        this.formState.mode === 'create' &&
+        driverId === this.state.driverId &&
+        authModelId === this.state.authModelId
+      ) {
         this.setInitialState(config);
       }
 
       return;
     }
 
-    const session = this.effects.application.current;
+    const { session } = this.draft.access;
     const key = this.connectionKey;
 
     if (!key) {
@@ -216,17 +259,27 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
       return;
     }
 
-    const [authPropertiesInfo, customOptionsInfo, providerProperties, connection] = await Promise.all([
-      this.connectionAuthProperties.load(key),
-      this.connectionInfoResource.readCustomOptions(key),
-      this.connectionInfoResource.readProviderProperties(key),
-      this.connectionInfoResource.load(key),
-    ]);
+    const [authPropertiesInfo, customOptionsInfo, providerProperties, evidence] = await Effect.runPromise(
+      Effect.all(
+        [
+          connectionAuthPropertiesQuery.read(session, key),
+          connectionCustomOptions.read(session, key),
+          connectionProviderProperties.read(session, key),
+          readConnectionEvidence(session, key),
+        ],
+        { concurrency: 'unbounded' },
+      ),
+      { signal: this.draft.signal },
+    );
 
     const currentKey = this.connectionKey;
 
-    if (!session?.active || !currentKey || !isConnectionInfoParamEqual(key, currentKey)) {
+    if (!this.draft.current || !evidence.isCurrent() || !currentKey || !isConnectionInfoParamEqual(key, currentKey)) {
       return;
+    }
+
+    if (!customOptionsInfo || !authPropertiesInfo) {
+      throw new Error('Connection configuration is unavailable');
     }
 
     const config: ConnectionConfigInput = defaultStateGetter();
@@ -246,7 +299,7 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
     config.url = customOptionsInfo.url;
     config.folder = customOptionsInfo.folder;
 
-    config.connectionType = connection.connectionType;
+    config.connectionType = evidence.connection.connectionType;
 
     config.authModelId = authPropertiesInfo.authModel;
     config.saveCredentials = authPropertiesInfo.credentialsSaved;
@@ -309,7 +362,7 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
   }
 
   async setDriverId(driverId: string | undefined): Promise<void> {
-    if (this.formState.mode === 'edit') {
+    if (!this.draft.current || this.formState.mode === 'edit') {
       return;
     }
 
@@ -324,7 +377,7 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
       driver = await this.readDriver(driverId, { includeProviderProperties: true });
     }
 
-    if (!driver || !lifetime.isCurrent() || this.state.driverId !== driverId) {
+    if (!this.draft.current || !driver || !lifetime.isCurrent() || this.state.driverId !== driverId) {
       return;
     }
 
@@ -332,7 +385,7 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
       prevDriver = await this.readDriver(prevDriverId, { includeProviderProperties: true });
     }
 
-    if (!session?.active || !lifetime.isCurrent() || this.state.driverId !== driverId) {
+    if (!this.draft.current || !session?.active || !lifetime.isCurrent() || this.state.driverId !== driverId) {
       return;
     }
 
@@ -345,7 +398,7 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
 
       await this.applyAuthModelId(session, driver.defaultAuthModel);
 
-      if (session.active && lifetime.isCurrent() && this.state.driverId === driverId) {
+      if (this.draft.current && session.active && lifetime.isCurrent() && this.state.driverId === driverId) {
         await this.onDriverIdChange.execute(driverId);
       }
     }
@@ -356,7 +409,7 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
   }
 
   private async applyAuthModelId(session: EffectSession | undefined, modelId: string | undefined): Promise<void> {
-    if (!session?.active) {
+    if (!this.draft.current || !session?.active) {
       return;
     }
 
@@ -368,7 +421,7 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
     } else if (modelId !== this.state.authModelId) {
       const properties = modelId ? await this.getConnectionAuthModelProperties(session, modelId) : [];
 
-      if (!session.active || this.state.driverId !== driverId || selection !== this.authSelection) {
+      if (!this.draft.current || !session.active || this.state.driverId !== driverId || selection !== this.authSelection) {
         return;
       }
 
@@ -418,6 +471,11 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
     data: IFormState<IConnectionFormState>,
     contexts: IExecutionContextProvider<IFormState<IConnectionFormState>>,
   ): Promise<void> {
+    if (!this.draft.current) {
+      ExecutorInterrupter.interrupt(contexts);
+      return;
+    }
+
     if (!this.state.driverId || !this.formState.state.projectId) {
       return;
     }
@@ -430,7 +488,7 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
       readDriverExpertProperties(session, driverId),
     ]);
 
-    if (!session?.active || !lifetime.isCurrent() || this.state.driverId !== driverId) {
+    if (!this.draft.current || !session?.active || !lifetime.isCurrent() || this.state.driverId !== driverId) {
       ExecutorInterrupter.interrupt(contexts);
 
       return;
@@ -465,9 +523,22 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
     if ((this.state.authModelId || driver.defaultAuthModel) && !driver.anonymousAccess) {
       this.state.authModelId = this.state.authModelId || driver.defaultAuthModel;
       this.state.saveCredentials = this.state.saveCredentials || this.state.sharedCredentials;
-      const authPropertiesInfo = this.connectionKey ? await this.connectionAuthProperties.load(this.connectionKey) : undefined;
+      const authPropertiesInfo = this.connectionKey
+        ? await Effect.runPromise(connectionAuthPropertiesQuery.read(this.draft.access.session, this.connectionKey), { signal: this.draft.signal })
+        : undefined;
+
+      if (!this.draft.current) {
+        ExecutorInterrupter.interrupt(contexts);
+        return;
+      }
 
       const properties = await this.getConnectionAuthModelProperties(session, this.state.authModelId, authPropertiesInfo);
+
+      if (!this.draft.current || this.state.driverId !== driverId) {
+        ExecutorInterrupter.interrupt(contexts);
+        return;
+      }
+
       const passwordProperties = properties.filter(property => property.features.includes('password'));
 
       if (isCredentialsChanged(properties, this.state.credentials!)) {
@@ -607,7 +678,18 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
     data: IFormState<IConnectionFormState>,
     contexts: IExecutionContextProvider<IFormState<IConnectionFormState>>,
   ): Promise<void> {
-    if (!this.formState.state.projectId) {
+    const { projectId } = this.formState.state;
+    const current = () => {
+      if (this.draft.current && this.formState.state.projectId === projectId) {
+        return true;
+      }
+
+      ExecutorInterrupter.interrupt(contexts);
+
+      return false;
+    };
+
+    if (!current() || !projectId) {
       return;
     }
 
@@ -615,13 +697,27 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
 
     if (submitType.type === 'submit') {
       if (this.formState.mode === 'edit') {
-        await this.connectionInfoResource.update(this.connectionKey!, this.state);
+        await this.draft.updateConnection(this.connectionKey!, this.state);
+        current();
       } else {
-        const connections = await this.connectionInfoResource.load(ConnectionInfoProjectKey(this.formState.state.projectId));
-        const connectionNames = connections.map(connection => connection.name);
+        const connectionNames = await this.draft.connectionNames(projectId).catch(error => {
+          if (current()) {
+            throw error;
+          }
+
+          return [];
+        });
+
+        if (!current()) {
+          return;
+        }
 
         const uniqueName = getUniqueName(this.state.name || '', connectionNames);
-        const connection = await this.connectionInfoResource.create(this.formState.state.projectId, { ...this.state, name: uniqueName });
+        const connection = await this.draft.createConnection(projectId, { ...toJS(this.state), name: uniqueName });
+
+        if (!current()) {
+          return;
+        }
 
         this.state.name = uniqueName;
         this.state.connectionId = connection.id;
@@ -632,18 +728,24 @@ export class ConnectionFormOptionsPart extends FormPart<IConnectionFormOptionsSt
       try {
         const stateCopy = await this.askCredentials(observable(toJS(this.state)));
 
-        if (!stateCopy) {
+        if (!stateCopy || !current()) {
           return;
         }
 
-        const info = await this.connectionInfoResource.test(this.formState.state.projectId, stateCopy);
+        const info = await this.draft.testConnection(projectId, stateCopy);
+
+        if (!current()) {
+          return;
+        }
 
         this.notificationService.logSuccess({
           title: 'plugin_connections_connection_established',
           message: this.getTestMessageInfo(info),
         });
       } catch (error) {
-        this.notificationService.logException(error as Error, 'connections_connection_test_fail');
+        if (current()) {
+          this.notificationService.logException(error as Error, 'connections_connection_test_fail');
+        }
       } finally {
         // to prevent form from resetting the state after saving
         ExecutorInterrupter.interrupt(contexts);

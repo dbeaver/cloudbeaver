@@ -5,23 +5,58 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import { acquireAdministrationScreen } from '@cloudbeaver/core-administration/module';
+import {
+  Bootstrap,
+  ModuleRegistry,
+  value,
+  type ApplicationServices,
+  type RegisterAfterBootstrap,
+  type RegisterBootstrapSlot,
+} from '@cloudbeaver/core-di';
 
 import { ConnectionsAdministrationTabService } from './ConnectionsAdministrationTabService.js';
 import { ConnectionsAdministrationNavService } from './ConnectionsAdministrationNavService.js';
-import { LocaleService } from './LocaleService.js';
+import { registerLocale } from './LocaleService.js';
 import { ConnectionsAdministrationServiceBootstrap } from './ConnectionsAdministrationServiceBootstrap.js';
+
+import { Context, Effect, Layer } from 'effect';
+
+class ConnectionTabs extends Context.Service<ConnectionTabs, ConnectionsAdministrationTabService>()('cloudbeaver/ConnectionTabs') {}
+
+class AdministrationItems extends Context.Service<AdministrationItems, NonNullable<ReturnType<typeof acquireAdministrationScreen>>['service']>()(
+  'cloudbeaver/ConnectionAdministrationItems',
+) {}
+
+const tabsLayer = Layer.effect(
+  ConnectionTabs,
+  Effect.map(AdministrationItems, items => new ConnectionsAdministrationTabService(items)),
+);
+
+export function acquireConnectionTabs(services?: ApplicationServices): ConnectionsAdministrationTabService | undefined {
+  const admin = acquireAdministrationScreen(services);
+  return admin && Context.get(admin.registration.acquire(tabsLayer, Context.make(AdministrationItems, admin.service)), ConnectionTabs);
+}
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-connection-administration',
 
-  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
-    if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(LocaleService).addSingleton(ConnectionsAdministrationServiceBootstrap);
-      registerBootstrapSlot(provider => provider.getService(LocaleService));
-      registerBootstrapSlot(provider => provider.getService(ConnectionsAdministrationServiceBootstrap));
+  configure: (
+    serviceCollection,
+    _registerAfterBootstrap?: RegisterAfterBootstrap,
+    registerBootstrapSlot?: RegisterBootstrapSlot,
+    services?: ApplicationServices,
+  ) => {
+    const tabs = acquireConnectionTabs(services);
+
+    if (registerBootstrapSlot && tabs) {
+      serviceCollection.addTransient(ConnectionsAdministrationTabService, value(tabs)).addSingleton(ConnectionsAdministrationNavService);
+      registerBootstrapSlot(registerLocale);
+      registerBootstrapSlot(() => new ConnectionsAdministrationServiceBootstrap(tabs));
+
+      return;
     } else {
-      serviceCollection.addSingleton(Bootstrap, LocaleService).addSingleton(Bootstrap, ConnectionsAdministrationServiceBootstrap);
+      serviceCollection.addSingleton(Bootstrap, registerLocale).addSingleton(Bootstrap, ConnectionsAdministrationServiceBootstrap);
     }
 
     serviceCollection.addSingleton(ConnectionsAdministrationTabService).addSingleton(ConnectionsAdministrationNavService);

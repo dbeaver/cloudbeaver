@@ -5,8 +5,16 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import type { ConnectionRef, IConnectionFolderEvent } from '@cloudbeaver/core-connections';
-import { type ProjectRef, type ProjectRetirement, ProjectSnapshotUnavailable } from '@cloudbeaver/core-projects';
+import type { ConnectionIdentityInvalid, ConnectionIdentityUnavailable, ConnectionRef, IConnectionFolderEvent } from '@cloudbeaver/core-connections';
+import type { ProjectIdentityInvalid, ProjectIdentityUnavailable } from '@cloudbeaver/core-projects';
+import {
+  activeProjectMembership,
+  selectedProjectIds,
+  isProjectAccessDenied,
+  type ProjectRef,
+  type ProjectRetirement,
+  ProjectSnapshotUnavailable,
+} from '@cloudbeaver/core-projects';
 import { ServerEventId } from '@cloudbeaver/core-root';
 import { type CbProjectUpdateEvent, type WsObjectSettingsEvent, WsObjectSettingsType } from '@cloudbeaver/core-sdk';
 import { Cause, Effect, Exit, Scope, Semaphore } from 'effect';
@@ -20,11 +28,20 @@ function connectionKey(projectId: string, connectionId: string): string {
   return JSON.stringify([projectId, connectionId]);
 }
 
-export function activateProjectConnectionIdentity(input: IdentityActivationInput) {
-  return prepareProjectConnectionIdentity(input).pipe(Effect.flatMap(activation => activation.start));
-}
+type IdentityRefreshFailure =
+  | Effect.Error<IdentityActivationInput['projectState']['refreshSnapshot']>
+  | ProjectIdentityInvalid
+  | ProjectIdentityUnavailable
+  | ConnectionIdentityInvalid
+  | ConnectionIdentityUnavailable;
 
-export function prepareProjectConnectionIdentity(input: IdentityActivationInput) {
+export function prepareProjectConnectionIdentity(
+  input: IdentityActivationInput,
+): Effect.Effect<
+  { readonly start: Effect.Effect<{ readonly refresh: Effect.Effect<void, IdentityRefreshFailure> }> },
+  IdentityActivationInvalid,
+  Scope.Scope | AtomRegistry.AtomRegistry
+> {
   return Effect.gen(function* acquireIdentityActivation() {
     const scope = yield* Scope.fork(yield* Effect.scope, 'sequential');
 
@@ -454,6 +471,7 @@ export function prepareProjectConnectionIdentity(input: IdentityActivationInput)
           while (canReconcile() && (pending || retryDatasourceRecovery())) {
             pending = false;
             yield* refresh.pipe(
+              Effect.catchIf(isProjectAccessDenied, () => Effect.void),
               Effect.catchCause(cause =>
                 Effect.sync(() => {
                   if (live()) {
@@ -517,7 +535,7 @@ export function prepareProjectConnectionIdentity(input: IdentityActivationInput)
             if (event.id === ServerEventId.CbRmProjectRemoved) {
               Effect.runSync(
                 Effect.provideService(
-                  projectState.recordRemoval(event.projectId, sources.projects.activeProjectIds.includes(event.projectId), event),
+                  projectState.recordRemoval(event.projectId, registry.get(selectedProjectIds).includes(event.projectId), event),
                   AtomRegistry.AtomRegistry,
                   registry,
                 ),
@@ -748,18 +766,18 @@ export function prepareProjectConnectionIdentity(input: IdentityActivationInput)
         return () => sources.sessionEvents.onTransportContinuity.removeHandler(onContinuity);
       });
 
-      const selection = (event: { type: 'before' | 'after'; projects: string[] }) => {
-        if (live() && event.type === 'after') {
+      const selection = () => {
+        if (live()) {
           onImpact(
-            Object.freeze({ _tag: 'ActiveProjectsChanged', projectIds: Object.freeze(sources.projects.activeProjects.map(project => project.id)) }),
+            Object.freeze({
+              _tag: 'ActiveProjectsChanged',
+              projectIds: Object.freeze(registry.get(activeProjectMembership).map(project => project.id)),
+            }),
           );
         }
       };
 
-      yield* subscribe(() => {
-        sources.projects.onActiveProjectChange.addHandler(selection);
-        return () => sources.projects.onActiveProjectChange.removeHandler(selection);
-      });
+      yield* subscribe(() => registry.subscribe(activeProjectMembership, selection));
 
       const hint = receive(() => {});
       yield* subscribe(() => {
@@ -862,8 +880,9 @@ export function prepareProjectConnectionIdentity(input: IdentityActivationInput)
           return yield* Effect.interrupt;
         }
 
-        selection({ type: 'after', projects: [] });
+        selection();
         yield* input.work(refresh).pipe(
+          Effect.catchIf(isProjectAccessDenied, () => Effect.void),
           Effect.catchCause(cause =>
             Effect.sync(() => {
               if (live()) {

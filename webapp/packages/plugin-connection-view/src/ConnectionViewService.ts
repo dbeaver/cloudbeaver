@@ -6,49 +6,46 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { ConnectionInfoResource, ConnectionNavigatorSettings, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
+import { ConnectionNavigatorSettings, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
 import { injectable } from '@cloudbeaver/core-di';
 import { NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
 import { type NavigatorViewSettings } from '@cloudbeaver/core-root';
 
-@injectable(() => [ConnectionInfoResource, NavNodeManagerService, ConnectionNavigatorSettings])
+@injectable(() => [NavNodeManagerService, ConnectionNavigatorSettings])
 export class ConnectionViewService {
   constructor(
-    private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly navNodeManagerService: NavNodeManagerService,
     private readonly connectionNavigatorSettings: ConnectionNavigatorSettings,
   ) {}
 
-  async changeConnectionView(connectionKey: IConnectionInfoParams, settings: NavigatorViewSettings): Promise<void> {
-    const { view, isCurrent } = await this.connectionNavigatorSettings.update(connectionKey, { ...settings });
+  async changeConnectionView(connectionKey: IConnectionInfoParams, settings: NavigatorViewSettings, draftCurrent?: () => boolean): Promise<void> {
+    const { view, isCurrent, nodePath } = await this.connectionNavigatorSettings.update(connectionKey, { ...settings }, draftCurrent);
 
     if (settings.userSettings === false && view.navigatorSettings.userSettings) {
       return;
     }
 
-    await this.syncNode(connectionKey, isCurrent);
+    await this.syncNode(nodePath, isCurrent);
   }
 
   async clearConnectionView(connectionKey: IConnectionInfoParams): Promise<void> {
-    const { isCurrent } = await this.connectionNavigatorSettings.update(connectionKey, null);
-    await this.syncNode(connectionKey, isCurrent);
+    const { isCurrent, nodePath } = await this.connectionNavigatorSettings.update(connectionKey, null);
+    await this.syncNode(nodePath, isCurrent);
   }
 
   async toggleSystemObjects(connectionKey: IConnectionInfoParams): Promise<void> {
-    const { isCurrent } = await this.connectionNavigatorSettings.update(connectionKey, ({ navigatorSettings }) => ({
+    const { isCurrent, nodePath } = await this.connectionNavigatorSettings.update(connectionKey, ({ navigatorSettings }) => ({
       ...navigatorSettings,
       userSettings: true,
       showSystemObjects: !navigatorSettings.showSystemObjects,
     }));
 
-    await this.syncNode(connectionKey, isCurrent);
+    await this.syncNode(nodePath, isCurrent);
   }
 
-  private async syncNode(connectionKey: IConnectionInfoParams, isCurrent: () => boolean) {
-    const connection = isCurrent() ? this.connectionInfoResource.get(connectionKey) : undefined;
-
-    if (connection?.nodePath && connection.connected) {
-      await this.navNodeManagerService.refreshNode(connection.nodePath);
+  private async syncNode(nodePath: string | undefined, isCurrent: () => boolean): Promise<void> {
+    if (nodePath && isCurrent()) {
+      await this.navNodeManagerService.refreshNode(nodePath);
     }
   }
 }

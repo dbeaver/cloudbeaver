@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -30,6 +30,7 @@ export class DataImportSettingsService {
   }
 
   readonly settings: SettingsProvider<typeof defaultSettings>;
+  private readonly release: () => void;
 
   constructor(
     private readonly settingsProviderService: SettingsProviderService,
@@ -39,16 +40,36 @@ export class DataImportSettingsService {
     // Some settings registered in plugin-data-editor-public-settings & permissions
     this.settings = this.settingsProviderService.createSettings(defaultSettings);
 
-    this.settingsResolverService.addResolver(
-      HIGHEST_SETTINGS_LAYER,
-      createSettingsOverrideResolver<DataImportSettingsSchema>(this.settingsProviderService.settingsResolver, {
-        'plugin.data-import.disabled': {
-          key: 'permission.data-editor.import',
-          map: value => !value,
-        },
-      }),
-    );
+    const source = this.settingsProviderService.settingsResolver;
+    const resolver = createSettingsOverrideResolver<DataImportSettingsSchema>(source, {
+      'plugin.data-import.disabled': {
+        key: 'permission.data-editor.import',
+        map: value => !value,
+      },
+    });
 
-    this.settingsManagerService.registerSettings<typeof defaultSettings>(() => []);
+    let unregister: (() => void) | undefined;
+    this.release = () => {
+      unregister?.();
+
+      if (this.settingsResolverService.hasResolver(HIGHEST_SETTINGS_LAYER, resolver)) {
+        this.settingsResolverService.removeResolver(HIGHEST_SETTINGS_LAYER, resolver);
+      }
+
+      source.onChange.removeNext(resolver.onChange);
+      this.settings.dispose();
+    };
+
+    try {
+      this.settingsResolverService.addResolver(HIGHEST_SETTINGS_LAYER, resolver);
+      unregister = this.settingsManagerService.registerSettings<typeof defaultSettings>(() => []);
+    } catch (error) {
+      this.release();
+      throw error;
+    }
+  }
+
+  [Symbol.dispose](): void {
+    this.release();
   }
 }

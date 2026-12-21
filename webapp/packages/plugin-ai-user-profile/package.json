@@ -35,6 +35,7 @@
     "@cloudbeaver/plugin-ai": "workspace:*",
     "@cloudbeaver/plugin-ai-profiles": "workspace:*",
     "@cloudbeaver/plugin-user-profile": "workspace:*",
+    "effect": "4.1.4",
     "mobx": "^6",
     "mobx-react-lite": "^4",
     "react": "^19",

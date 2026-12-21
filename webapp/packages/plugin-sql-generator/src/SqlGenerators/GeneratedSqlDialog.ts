@@ -9,6 +9,8 @@ import { observer } from 'mobx-react-lite';
 import { createElement, useState } from 'react';
 
 import {
+  useSessionNotifications,
+  useSessionDialogs,
   Button,
   Checkbox,
   type CheckboxBaseProps,
@@ -22,16 +24,15 @@ import {
   useClipboard,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
-import { ConnectionInfoResource, createConnectionParam, useConnectionDialect } from '@cloudbeaver/core-connections';
+import { useConnectionsForNodes, createConnectionParam, useConnectionDialect } from '@cloudbeaver/core-connections';
 import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult, type DialogComponentProps } from '@cloudbeaver/core-dialogs';
+import { DialogueStateResult, type DialogComponentProps } from '@cloudbeaver/core-dialogs';
 import { NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
 import { download, withTimestamp } from '@dbeaver/js-helpers';
 import { useCodemirrorExtensions } from '@cloudbeaver/plugin-codemirror6';
 import { SqlEditorNavigatorService } from '@cloudbeaver/plugin-sql-editor-navigation-tab';
 import { SQLCodeEditor, useSqlDialectExtension } from '@cloudbeaver/plugin-sql-editor-codemirror';
 
-import { NotificationService } from '@cloudbeaver/core-events';
 import type { SqlQueryGeneratorOptions } from '@cloudbeaver/core-sdk';
 
 import { SqlGenerationRequests } from './SqlGenerationRequests.js';
@@ -89,8 +90,8 @@ export function getGeneratedSqlSource(
 export const GeneratedSqlDialog = observer<DialogComponentProps<GeneratedSqlPayload & { onClose(): void }>>(function GeneratedSqlDialog({ payload }) {
   const translate = useTranslate();
   const copy = useClipboard();
-  const notificationService = useService(NotificationService);
-  const commonDialogService = useService(CommonDialogService);
+  const notificationService = useSessionNotifications();
+  const commonDialogService = useSessionDialogs();
   const [closing, setClosing] = useState(false);
   const sqlGenerationRequests = useService(SqlGenerationRequests);
   const source = getGeneratedSqlSource(payload, sqlGenerationRequests);
@@ -98,17 +99,21 @@ export const GeneratedSqlDialog = observer<DialogComponentProps<GeneratedSqlPayl
 
   const { loading } = state;
 
-  const connectionInfoResource = useService(ConnectionInfoResource);
   const sqlEditorNavigatorService = useService(SqlEditorNavigatorService);
   const navNodeManagerService = useService(NavNodeManagerService);
   const { nodeIds } = source;
+  const nodes = nodeIds.map(id => navNodeManagerService.getNode(id));
+  const connections = useConnectionsForNodes(nodes);
   const { connection, catalogId, schemaId, hasFullDdl } = getGeneratedSqlContext(
     payload.generatorId,
-    nodeIds.map(id => ({
-      connection: connectionInfoResource.getConnectionForNode(id),
-      container: navNodeManagerService.getNodeContainerInfo(id),
-      objectFeatures: navNodeManagerService.getNode(id)?.objectFeatures ?? [],
-    })),
+    nodeIds.map((id, index) => {
+      const node = nodes[index];
+      return {
+        connection: connections[index],
+        container: navNodeManagerService.getNodeContainerInfo(id),
+        objectFeatures: node?.objectFeatures ?? [],
+      };
+    }),
   );
 
   const connectionKey = connection ? createConnectionParam(connection) : null;

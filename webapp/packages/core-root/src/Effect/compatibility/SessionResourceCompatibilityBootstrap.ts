@@ -10,7 +10,6 @@ import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { Effect, Exit, Scope } from 'effect';
 
 import { SessionResource } from '../../SessionResource.js';
-import { SessionDataResource } from '../../SessionDataResource.js';
 import { SessionInfoEventHandler } from '../../SessionInfoEventHandler.js';
 import { SessionPermissionEventHandler } from '../../SessionPermissionEventHandler.js';
 import { SessionPermissionsResource } from '../../SessionPermissionsResource.js';
@@ -26,7 +25,6 @@ import { SessionPermissionAccess } from './SessionPermissionAccess.js';
   SessionInfoEventHandler,
   SessionPermissionEventHandler,
   SessionPermissionAccess,
-  SessionDataResource,
   ClientActivityService,
 ])
 export class SessionResourceCompatibilityBootstrap extends Bootstrap {
@@ -35,7 +33,6 @@ export class SessionResourceCompatibilityBootstrap extends Bootstrap {
   private unsubscribeRevision?: () => void;
   private unsubscribePermissions?: () => void;
   private unsubscribePermissionRevision?: () => void;
-  private unsubscribeSessionData?: () => void;
   private activityScope?: Scope.Closeable;
 
   constructor(
@@ -45,7 +42,6 @@ export class SessionResourceCompatibilityBootstrap extends Bootstrap {
     private readonly sessionEvents: SessionInfoEventHandler,
     private readonly permissionEvents: SessionPermissionEventHandler,
     private readonly permissionAccess: SessionPermissionAccess,
-    private readonly sessionDataResource: SessionDataResource,
     private readonly clientActivityService: ClientActivityService,
   ) {
     super();
@@ -67,7 +63,6 @@ export class SessionResourceCompatibilityBootstrap extends Bootstrap {
       );
     }
 
-    this.unsubscribeSessionData = this.sessionDataResource.attachInvalidation();
     this.unsubscribe = application.registry.subscribe(
       application.session,
       result => {
@@ -102,11 +97,6 @@ export class SessionResourceCompatibilityBootstrap extends Bootstrap {
           const scope = yield* Scope.fork(parent, 'sequential');
 
           yield* Effect.gen({ self: this }, function* acquireSessionEvents() {
-            yield* Effect.acquireRelease(
-              Effect.sync(() => this.sessionPermissionsResource.attachRefreshInvalidation(isCurrent)),
-              release => Effect.sync(release),
-            );
-
             yield* Effect.acquireRelease(
               Effect.sync(() => this.sessionPermissionsResource.attachConsent(isCurrent)),
               release => Effect.sync(release),
@@ -208,7 +198,6 @@ export class SessionResourceCompatibilityBootstrap extends Bootstrap {
     this.unsubscribeRevision?.();
     this.unsubscribePermissions?.();
     this.unsubscribePermissionRevision?.();
-    this.unsubscribeSessionData?.();
     this.sessionPermissionsResource.acceptSessionChange();
     this.permissionAccess.notify();
   }

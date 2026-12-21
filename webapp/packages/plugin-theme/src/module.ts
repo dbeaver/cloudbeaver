@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import { Bootstrap, ModuleRegistry, value, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
 import { PluginBootstrap } from './PluginBootstrap.js';
 
 export default ModuleRegistry.add({
@@ -14,8 +14,9 @@ export default ModuleRegistry.add({
 
   configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
     if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(PluginBootstrap);
-      registerBootstrapSlot(provider => provider.getService(PluginBootstrap));
+      const plugin = new PluginBootstrap();
+      serviceCollection.addTransient(PluginBootstrap, value(plugin));
+      registerBootstrapSlot(() => plugin);
     } else {
       serviceCollection.addSingleton(Bootstrap, PluginBootstrap);
     }

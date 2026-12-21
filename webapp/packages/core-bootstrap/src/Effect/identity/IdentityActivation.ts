@@ -18,14 +18,7 @@ import type {
   IConnectionInfoEvent,
 } from '@cloudbeaver/core-connections';
 import type { NavTreeResource } from '@cloudbeaver/core-navigation-tree';
-import type {
-  ProjectDirectoryState,
-  ProjectIncarnations,
-  ProjectInfoEventHandler,
-  ProjectRef,
-  ProjectRetirement,
-  ProjectsService,
-} from '@cloudbeaver/core-projects';
+import type { ProjectDirectoryState, ProjectIncarnations, ProjectInfoEventHandler, ProjectRef, ProjectRetirement } from '@cloudbeaver/core-projects';
 import type { ObjectSettingsEventHandler, SessionEventSource, WorkspaceConfigEventHandler } from '@cloudbeaver/core-root';
 import type { Cause, Context, Effect, Scope } from 'effect';
 
@@ -39,7 +32,6 @@ export type IdentityCompatibilitySources = {
     recover: (target?: DatasourceRecoveryTarget) => void,
   ) => () => void;
   readonly needsDatasourceRecovery: () => boolean;
-  readonly projects: ProjectsService;
   readonly projectEvents: Pick<ProjectInfoEventHandler, 'on' | 'acquireDemand'>;
   readonly connectionResource: ConnectionInfoResource;
   readonly connectionStateEvents: Pick<ConnectionStateEventHandler, 'bindRetirement'>;

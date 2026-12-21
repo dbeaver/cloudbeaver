@@ -5,6 +5,11 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { acquireObjectViewer } from '@cloudbeaver/plugin-object-viewer/module';
+import { ProductServer, ProductSession } from '@cloudbeaver/core-root/module';
+import { ProductConnections } from '@cloudbeaver/core-connections/module';
+import { productUI, ProductUI } from '@cloudbeaver/core-ui/module';
+import { Context, Effect, Layer } from 'effect';
 
 import { ConnectionExecutionContextService } from '@cloudbeaver/core-connections';
 import {
@@ -14,16 +19,20 @@ import {
   external,
   ModuleRegistry,
   proxy,
+  value,
+  type ApplicationServices,
   type RegisterAfterBootstrap,
   type RegisterBootstrapSlot,
 } from '@cloudbeaver/core-di';
 import { NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
 import { AsyncTaskInfoService, ServerSettingsManagerService, SettingsTransformationService } from '@cloudbeaver/core-root';
+import { ApplicationRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationRegistration.js';
 import { ApplicationSettingsRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationSettingsRegistration.js';
 import { GraphQLService } from '@cloudbeaver/core-sdk';
 import { SettingsManagerService, SettingsProviderService, SettingsResolverService } from '@cloudbeaver/core-settings';
 import { MetadataMap } from '@cloudbeaver/core-utils';
-import { Context } from 'effect';
+import { registerKeyBindingHandler } from '@cloudbeaver/core-view';
+import { NavigationTabsService } from '@cloudbeaver/plugin-navigation-tabs';
 import { TextValuePresentationBootstrap } from './ValuePanelPresentation/TextValue/TextValuePresentationBootstrap.js';
 import { ImageValuePresentationBootstrap } from './ValuePanelPresentation/ImageValue/ImageValuePresentationBootstrap.js';
 import { BooleanValuePresentationBootstrap } from './ValuePanelPresentation/BooleanValue/BooleanValuePresentationBootstrap.js';
@@ -35,9 +44,10 @@ import { TableFooterMenuService } from './TableViewer/TableFooter/TableFooterMen
 import { TableRefreshActionBootstrap } from './TableViewer/TableFooter/TableFooterMenu/RefreshAction/TableRefreshActionBootstrap.js';
 import { TableFetchSizeActionBootstrap } from './TableViewer/TableFooter/TableFooterMenu/FetchSizeAction/TableFetchSizeActionBootstrap.js';
 import { DataViewerViewService } from './TableViewer/DataViewerViewService.js';
+import { acquireDataViewerViewActions } from './TableViewer/DataViewerViewActions.js';
 import { ResultSetTableFooterMenuService } from './ResultSet/ResultSetTableFooterMenuService.js';
-import { resolveResultSetActionComposition, ResultSetActionComposition } from './ResultSet/composeResultSetActions.js';
-import { LocaleService } from './LocaleService.js';
+import { acquireResultActions, resolveResultSetActionComposition, ResultSetActionComposition } from './ResultSet/composeResultSetActions.js';
+import { registerLocale } from './LocaleService.js';
 import { DataViewerTabService } from './DataViewerTabService.js';
 import { DataViewerTableService } from './DataViewerTableService.js';
 import { ContainerDataSource, type IDataContainerOptions } from './ContainerDataSource.js';
@@ -82,105 +92,300 @@ import { IDatabaseDataResult } from './DatabaseDataModel/IDatabaseDataResult.js'
 import { IDatabaseDataConstraintAction } from './DatabaseDataModel/Actions/IDatabaseDataConstraintAction.js';
 import { DatabaseDataConstraintAction } from './DatabaseDataModel/Actions/DatabaseDataConstraintAction.js';
 
+class ViewerPresentations extends Context.Service<ViewerPresentations>()('cloudbeaver/ViewerPresentations', {
+  make: Effect.gen(function* acquireViewerPresentations() {
+    const { view, dialogs, localization } = yield* ProductUI;
+    const presentations = new DataPresentationService();
+    const values = new DataValuePanelService();
+
+    return {
+      presentations,
+      values,
+      view,
+      dialogs,
+      boolean: new BooleanValuePresentationBootstrap(values),
+      image: new ImageValuePresentationBootstrap(values),
+      text: new TextValuePresentationBootstrap(values),
+      panel: new DataValuePanelBootstrap(presentations, values),
+      fetchSize: new TableFetchSizeActionBootstrap(view.menus),
+      refresh: new TableRefreshActionBootstrap(view.actions, view.menus, localization, dialogs),
+    };
+  }),
+}) {
+  static readonly layer = Layer.effect(this, this.make);
+}
+
+export function acquireViewerPresentations(services?: ApplicationServices): ViewerPresentations['Service'] | undefined {
+  const ui = productUI(services);
+  return ui && Context.get(ui.registration.acquire(ViewerPresentations.layer, Context.make(ProductUI, ui)), ViewerPresentations);
+}
+
+class QueryViewer extends Context.Service<QueryViewer>()('cloudbeaver/QueryViewer', {
+  make: Effect.gen(function* acquireViewer() {
+    const { registration, dialogs, notifications } = yield* ProductUI;
+    const { settings } = yield* ProductSession;
+    const { transforms, manager, grants } = yield* ProductServer;
+    const { connectionResource } = yield* ProductConnections;
+    const inputs = DataViewerSettingsRegistrationInputs.of([settings.provider, settings.manager, settings.resolver, transforms, manager]);
+    const preferences = Context.get(
+      registration.acquire(DataViewerSettingsRegistration.layer, Context.make(DataViewerSettingsRegistrationInputs, inputs)),
+      DataViewerSettingsRegistration,
+    );
+
+    const storage = new TableViewerStorageService();
+
+    return {
+      storage,
+      preferences,
+      settingsProvider: settings.provider,
+      viewer: new DataViewerService(preferences, grants, connectionResource),
+      confirmation: new DataViewerDataChangeConfirmationService(dialogs, storage, notifications),
+    };
+  }),
+}) {
+  static readonly layer = Layer.effect(this, this.make);
+}
+
+export function acquireQueryViewer(services?: ApplicationServices): QueryViewer['Service'] | undefined {
+  const ui = productUI(services);
+
+  if (!ui || !services) {
+    return undefined;
+  }
+
+  const inputs = Context.make(ProductUI, ui).pipe(
+    Context.add(ProductSession, Context.getUnsafe(services, ProductSession)),
+    Context.add(ProductServer, Context.getUnsafe(services, ProductServer)),
+    Context.add(ProductConnections, Context.getUnsafe(services, ProductConnections)),
+  );
+
+  return Context.get(ui.registration.acquire(QueryViewer.layer, inputs), QueryViewer);
+}
+
+export { acquireResultActions, composeResultSetActions } from './ResultSet/composeResultSetActions.js';
+export { createDatabaseDataActions } from './DatabaseDataModel/DatabaseDataActions.js';
+
+class ViewerInputs extends Context.Service<
+  ViewerInputs,
+  {
+    readonly objects: NonNullable<ReturnType<typeof acquireObjectViewer>>;
+    readonly queries: QueryViewer['Service'];
+    readonly actions: NonNullable<ReturnType<typeof acquireResultActions>>;
+  }
+>()('cloudbeaver/ViewerInputs') {}
+
+class TableViewer extends Context.Service<TableViewer>()('cloudbeaver/TableViewer', {
+  make: Effect.gen(function* acquireTables() {
+    const { objects, queries, actions } = yield* ViewerInputs;
+    const { manager, tabs, connections, operations, pages } = objects;
+    const { notifications, registration, localization, view } = yield* ProductUI;
+    const tableView = new DataViewerViewService(tabs, acquireDataViewerViewActions(registration));
+    const header = new TableHeaderService(view.menus, view.actions, view.bindings);
+    const footer = new TableFooterMenuService(view.actions, view.bindings, tableView, localization, view.menus);
+    const resultFooter = new ResultSetTableFooterMenuService(view.actions, view.menus, notifications);
+    const tab = new DataViewerTabService(
+      manager,
+      objects.objects,
+      pages,
+      notifications,
+      operations.manager,
+      tabs,
+      connections.connectionResource,
+      queries.storage,
+    );
+
+    yield* Effect.addFinalizer(() => Effect.sync(() => tab.dispose()));
+    const table = new DataViewerTableService(
+      () => new ContainerDataSource(undefined, actions.graphql, actions.tasks, actions.execution, actions.forOptions<IDataContainerOptions>()),
+      manager,
+      queries.storage,
+      queries.viewer,
+      queries.preferences,
+    );
+
+    const bootstrap = new DataViewerBootstrap(tab, footer, resultFooter);
+
+    return {
+      tableView,
+      header,
+      footer,
+      resultFooter,
+      tab,
+      table,
+      bootstrap,
+      startup: { register: () => bootstrap.registerWithApplicationRegistration(registration), load: () => bootstrap.load() },
+    };
+  }),
+}) {
+  static readonly layer = Layer.effect(this, this.make);
+}
+
+export function acquireTableViewer(services?: ApplicationServices): TableViewer['Service'] | undefined {
+  const ui = productUI(services);
+  const objects = acquireObjectViewer(services);
+  const queries = acquireQueryViewer(services);
+  const actions = acquireResultActions(services);
+
+  if (!ui || !objects || !queries || !actions) {
+    return undefined;
+  }
+
+  const inputs = Context.make(ProductUI, ui).pipe(Context.add(ViewerInputs, { objects, queries, actions }));
+
+  return Context.get(ui.registration.acquire(TableViewer.layer, inputs), TableViewer);
+}
+
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-data-viewer',
 
-  configure: (serviceCollection, registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
-    if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(LocaleService);
-      registerBootstrapSlot(provider => provider.getService(BooleanValuePresentationBootstrap));
-      registerBootstrapSlot(provider => provider.getService(DataValuePanelBootstrap));
-      registerBootstrapSlot(provider => provider.getService(DataViewerBootstrap));
-      registerBootstrapSlot(provider => provider.getService(ImageValuePresentationBootstrap));
-      registerBootstrapSlot(provider => provider.getService(LocaleService));
-      registerBootstrapSlot(provider => provider.getService(TableFetchSizeActionBootstrap));
-      registerBootstrapSlot(provider => {
-        const bootstrap = provider.getService(TableHeaderService);
+  configure: (
+    serviceCollection,
+    _registerAfterBootstrap?: RegisterAfterBootstrap,
+    registerBootstrapSlot?: RegisterBootstrapSlot,
+    services?: ApplicationServices,
+  ) => {
+    const viewer = acquireViewerPresentations(services);
 
-        return { register: () => bootstrap.registerWithProvider(provider), load: () => bootstrap.load() };
-      });
+    const tables = acquireTableViewer(services);
+    const ui = productUI(services);
 
-      registerBootstrapSlot(provider => provider.getService(TableRefreshActionBootstrap));
-      registerBootstrapSlot(provider => provider.getService(TextValuePresentationBootstrap));
+    if (registerBootstrapSlot && services && viewer && tables && ui) {
+      const { application } = Context.getUnsafe(services, ProductSession);
+      serviceCollection
+        .addTransient(TableHeaderService, value(tables.header))
+        .addTransient(TableFooterMenuService, value(tables.footer))
+        .addTransient(DataViewerViewService, value(tables.tableView))
+        .addTransient(ResultSetTableFooterMenuService, value(tables.resultFooter))
+        .addTransient(DataViewerTabService, value(tables.tab))
+        .addTransient(DataViewerTableService, value(tables.table))
+        .addTransient(DataViewerBootstrap, value(tables.bootstrap));
+
+      serviceCollection
+        .addTransient(BooleanValuePresentationBootstrap, value(viewer.boolean))
+        .addTransient(ImageValuePresentationBootstrap, value(viewer.image))
+        .addTransient(TextValuePresentationBootstrap, value(viewer.text))
+        .addTransient(DataValuePanelBootstrap, value(viewer.panel))
+        .addTransient(TableFetchSizeActionBootstrap, value(viewer.fetchSize))
+        .addTransient(TableRefreshActionBootstrap, value(viewer.refresh))
+        .addTransient(DataValuePanelService, value(viewer.values))
+        .addTransient(DataPresentationService, value(viewer.presentations));
+
+      registerBootstrapSlot(() => viewer.boolean);
+      registerBootstrapSlot(() => viewer.panel);
+      registerBootstrapSlot(() => tables.startup);
+      registerBootstrapSlot(() => viewer.image);
+      registerBootstrapSlot(registerLocale);
+      registerBootstrapSlot(() => viewer.fetchSize);
+      registerBootstrapSlot(() => ({
+        register: () => tables.header.registerWithApplication(application, binding => registerKeyBindingHandler(ui.registration, binding)),
+        load: () => tables.header.load(),
+      }));
+
+      registerBootstrapSlot(() => viewer.refresh);
+      registerBootstrapSlot(() => viewer.text);
     } else {
       serviceCollection
+        .addSingleton(BooleanValuePresentationBootstrap)
+        .addSingleton(ImageValuePresentationBootstrap)
+        .addSingleton(TextValuePresentationBootstrap)
+        .addSingleton(DataValuePanelBootstrap)
+        .addSingleton(TableFetchSizeActionBootstrap)
+        .addSingleton(TableRefreshActionBootstrap)
+        .addSingleton(DataValuePanelService)
+        .addSingleton(DataPresentationService)
         .addSingleton(Bootstrap, proxy(BooleanValuePresentationBootstrap))
         .addSingleton(Bootstrap, proxy(DataValuePanelBootstrap))
         .addSingleton(Bootstrap, proxy(DataViewerBootstrap))
         .addSingleton(Bootstrap, proxy(ImageValuePresentationBootstrap))
-        .addSingleton(Bootstrap, LocaleService)
+        .addSingleton(Bootstrap, registerLocale)
         .addSingleton(Bootstrap, proxy(TableFetchSizeActionBootstrap))
         .addSingleton(Bootstrap, proxy(TableHeaderService))
         .addSingleton(Bootstrap, proxy(TableRefreshActionBootstrap))
         .addSingleton(Bootstrap, proxy(TextValuePresentationBootstrap));
     }
 
-    if (registerAfterBootstrap) {
-      registerAfterBootstrap(provider => {
-        provider.getService(DataViewerSettingsService);
-      });
+    const queries = acquireQueryViewer(services);
+    const resultActions = acquireResultActions(services);
+
+    if (resultActions) {
+      serviceCollection.addTransient(ResultSetActionComposition, value(resultActions));
     } else {
+      serviceCollection.addSingleton(ResultSetActionComposition, resolveResultSetActionComposition);
+    }
+
+    if (queries) {
+      serviceCollection
+        .addTransient(DataViewerSettingsService, value(queries.preferences))
+        .addTransient(DataViewerService, value(queries.viewer))
+        .addTransient(DataViewerDataChangeConfirmationService, value(queries.confirmation))
+        .addTransient(TableViewerStorageService, value(queries.storage));
+    } else {
+      serviceCollection
+        .addSingleton(TableViewerStorageService)
+        .addSingleton(DataViewerSettingsService, provider => {
+          const inputs = DataViewerSettingsRegistrationInputs.of([
+            provider.getService(SettingsProviderService),
+            provider.getService(SettingsManagerService),
+            provider.getService(SettingsResolverService),
+            provider.getService(SettingsTransformationService),
+            provider.getService(ServerSettingsManagerService),
+          ]);
+
+          const [registration] = provider.getServices(ApplicationSettingsRegistration);
+
+          if (registration) {
+            return Context.get(
+              registration.acquire(DataViewerSettingsRegistration.layer, Context.make(DataViewerSettingsRegistrationInputs, inputs)),
+              DataViewerSettingsRegistration,
+            );
+          }
+
+          return activateDataViewerSettings(inputs);
+        })
+        .addSingleton(DataViewerService)
+        .addSingleton(DataViewerDataChangeConfirmationService);
+
       serviceCollection.addSingleton(Dependency, proxy(DataViewerSettingsService));
     }
 
-    serviceCollection
-      .addSingleton(DataPresentationService)
-      .addSingleton(TextValuePresentationBootstrap)
-      .addSingleton(ImageValuePresentationBootstrap)
-      .addSingleton(BooleanValuePresentationBootstrap)
-      .addSingleton(TableViewerStorageService)
-      .addSingleton(DataValuePanelService)
-      .addSingleton(DataValuePanelBootstrap)
-      .addSingleton(TableHeaderService)
-      .addSingleton(TableFooterMenuService)
-      .addSingleton(TableRefreshActionBootstrap)
-      .addSingleton(TableFetchSizeActionBootstrap)
-      .addSingleton(DataViewerViewService)
-      .addSingleton(ResultSetTableFooterMenuService)
-      .addSingleton(DataViewerTabService)
-      .addSingleton(DataViewerTableService, provider => {
-        const nodes = provider.getService(NavNodeManagerService);
-        const storage = provider.getService(TableViewerStorageService);
-        const graphQL = provider.getService(GraphQLService);
-        const tasks = provider.getService(AsyncTaskInfoService);
-        const contexts = provider.getService(ConnectionExecutionContextService);
-        const dataViewer = provider.getService(DataViewerService);
-        const settings = provider.getService(DataViewerSettingsService);
-        const createActions = provider.getService(ResultSetActionComposition).forOptions<IDataContainerOptions>();
+    if (!tables) {
+      serviceCollection
 
-        return new DataViewerTableService(
-          () => new ContainerDataSource(provider, graphQL, tasks, contexts, createActions),
-          nodes,
-          storage,
-          dataViewer,
-          settings,
-        );
-      })
-      .addSingleton(DataViewerSettingsService, provider => {
-        const inputs = DataViewerSettingsRegistrationInputs.of([
-          provider.getService(SettingsProviderService),
-          provider.getService(SettingsManagerService),
-          provider.getService(SettingsResolverService),
-          provider.getService(SettingsTransformationService),
-          provider.getService(ServerSettingsManagerService),
-        ]);
+        .addSingleton(TableHeaderService)
+        .addSingleton(TableFooterMenuService)
 
-        const [registration] = provider.getServices(ApplicationSettingsRegistration);
+        .addSingleton(DataViewerViewService, provider => {
+          const [registration] = provider.getServices(ApplicationRegistration);
 
-        if (registration) {
-          return Context.get(
-            registration.acquire(DataViewerSettingsRegistration.layer, Context.make(DataViewerSettingsRegistrationInputs, inputs)),
-            DataViewerSettingsRegistration,
+          return new DataViewerViewService(
+            provider.getService(NavigationTabsService),
+            registration ? acquireDataViewerViewActions(registration) : undefined,
           );
-        }
+        })
+        .addSingleton(ResultSetTableFooterMenuService)
+        .addSingleton(DataViewerTabService)
+        .addSingleton(DataViewerTableService, provider => {
+          const nodes = provider.getService(NavNodeManagerService);
+          const storage = provider.getService(TableViewerStorageService);
+          const graphQL = provider.getService(GraphQLService);
+          const tasks = provider.getService(AsyncTaskInfoService);
+          const contexts = provider.getService(ConnectionExecutionContextService);
+          const dataViewer = provider.getService(DataViewerService);
+          const settings = provider.getService(DataViewerSettingsService);
+          const createActions = provider.getService(ResultSetActionComposition).forOptions<IDataContainerOptions>();
 
-        return activateDataViewerSettings(inputs);
-      })
-      .addSingleton(DataViewerService)
-      .addSingleton(DataViewerDataChangeConfirmationService)
-      .addSingleton(DataViewerBootstrap)
-      .addSingleton(ResultSetActionComposition, resolveResultSetActionComposition)
+          return new DataViewerTableService(
+            () => new ContainerDataSource(provider, graphQL, tasks, contexts, createActions),
+            nodes,
+            storage,
+            dataViewer,
+            settings,
+          );
+        })
+        .addSingleton(DataViewerBootstrap);
+    }
 
+    serviceCollection
       .addScoped(IDatabaseDataActions, DatabaseDataActions)
       .addTransient(IDatabaseDataSource, external())
 

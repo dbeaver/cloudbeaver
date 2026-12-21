@@ -6,23 +6,17 @@
  * you may not use this file except in compliance with the License.
  */
 import { ErrorContext } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { ProjectsService } from '@cloudbeaver/core-projects';
 import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import { LoadingError } from '@cloudbeaver/core-utils';
 import { useAtomValue } from '@effect/atom-react';
+import { Effect } from 'effect';
 import { Atom } from 'effect/reactivity';
 import { useContext, useEffect, useMemo, useState } from 'react';
 
-import {
-  ConnectionInfoActiveProjectKey,
-  ConnectionInfoProjectKey,
-  ConnectionInfoResource,
-  ConnectionReadSuperseded,
-} from '../../ConnectionInfoResource.js';
+import { activeConnectionProjects, connectionListStatusId, readConnectionInventory } from '../state/connectionInventory.js';
 import type { DatabaseConnection } from '../../DatabaseConnection.js';
 import { connectionListCoverageSnapshot, connectionListScopeKey } from '../state/ConnectionListCoverage.js';
-import { connectionReadContinuity, ConnectionReadInterrupted } from '../state/ConnectionReadContinuity.js';
+import { connectionReadContinuity, ConnectionReadInterrupted, ConnectionReadSuperseded } from '../state/ConnectionReadContinuity.js';
 import { connectionReadEpoch, connectionReadStatusSnapshot } from '../state/ConnectionReadStatuses.js';
 import { projectConnectionRows } from '../state/ConnectionRows.js';
 import { useConnectionReadDemand } from './useConnectionReadDemand.js';
@@ -37,26 +31,18 @@ interface IConnectionListView {
 
 export function useProjectConnections(projectIds: readonly string[], active = true): IConnectionListView {
   const ids = JSON.stringify([...new Set(projectIds)].sort());
-  const key = useMemo(() => (ids === '[]' ? null : ConnectionInfoProjectKey(...(JSON.parse(ids) as string[]))), [ids]);
-
-  return useConnectionList(key, 'projects', ids, active);
+  return useConnectionList('projects', ids, active);
 }
 
 export function useActiveProjectConnections(active = true): IConnectionListView {
-  const projectsService = useService(ProjectsService);
-  const ids = JSON.stringify([...new Set(projectsService.activeProjects.map(project => project.id))].sort());
+  const ids = useAtomValue(activeConnectionProjects);
 
-  return useConnectionList(ConnectionInfoActiveProjectKey, 'active', ids, active);
+  return useConnectionList('active', ids, active);
 }
 
-function useConnectionList(
-  key: typeof ConnectionInfoActiveProjectKey | ReturnType<typeof ConnectionInfoProjectKey> | null,
-  kind: 'active' | 'projects',
-  ids: string,
-  active: boolean,
-): IConnectionListView {
+function useConnectionList(kind: 'active' | 'projects', ids: string, active: boolean): IConnectionListView {
   const session = useEffectSession();
-  const connectionInfoResource = useService(ConnectionInfoResource);
+  const key = useMemo(() => (kind === 'projects' && ids === '[]' ? null : { kind, projectIds: JSON.parse(ids) as string[] }), [kind, ids]);
   const errors = useContext(ErrorContext);
   const epoch = useAtomValue(connectionReadEpoch);
   const continuity = useAtomValue(connectionReadContinuity);
@@ -64,7 +50,7 @@ function useConnectionList(
   const scope = useMemo(() => connectionListScopeKey({ kind, projectIds: JSON.parse(ids) as string[] }), [kind, ids]);
   const coverage = useAtomValue(key ? connectionListCoverageSnapshot(scope) : absent);
 
-  const status = useAtomValue(key ? connectionReadStatusSnapshot(key.toString()) : absent);
+  const status = useAtomValue(key ? connectionReadStatusSnapshot(connectionListStatusId(key)) : absent);
   const demands = active && session?.active === true && key !== null;
   const [attempt, setAttempt] = useState(0);
 
@@ -88,22 +74,24 @@ function useConnectionList(
       }
     };
 
-    void connectionInfoResource.load(key).catch(cause => {
+    const controller = new AbortController();
+    void Effect.runPromise(readConnectionInventory(session, key), { signal: controller.signal }).catch(cause => {
       if (!current() || cause instanceof ConnectionReadInterrupted) {
         return;
       }
 
       if (cause instanceof ConnectionReadSuperseded) {
         retry();
-      } else if (!connectionInfoResource.getException(key)) {
+      } else if (!session.registry.get(connectionReadStatusSnapshot(connectionListStatusId(key)))?.exception) {
         errors?.catch(new LoadingError(retry, undefined, { cause }));
       }
     });
 
     return () => {
       mounted = false;
+      controller.abort();
     };
-  }, [attempt, connectionInfoResource, continuity, coverage, demands, epoch, errors, key, scope, session, status?.exception]);
+  }, [attempt, continuity, coverage, demands, epoch, errors, key, scope, session, status?.exception]);
 
   if (demands && !continuity.interrupted && status?.exception) {
     throw status.exception;

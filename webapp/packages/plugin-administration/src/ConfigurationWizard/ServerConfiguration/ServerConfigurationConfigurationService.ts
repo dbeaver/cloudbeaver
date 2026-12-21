@@ -8,9 +8,11 @@
 
 import { createElement } from 'react';
 
-import { ServerConfigurationFeatureGroupsService } from '@cloudbeaver/core-administration';
+import { type IServerConfigurationFeatureGroupSource, ServerConfigurationFeatureGroupsService } from '@cloudbeaver/core-administration';
 import { importLazyComponent, PlaceholderContainer } from '@cloudbeaver/core-blocks';
 import { injectable } from '@cloudbeaver/core-di';
+import type { ProductSession } from '@cloudbeaver/core-root/module';
+import { useEffectApplicationSessionOwner } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { BaseFeatures, SessionExpireService } from '@cloudbeaver/core-root';
 
@@ -39,7 +41,11 @@ export class ServerConfigurationConfigurationService {
     private readonly localizationService: LocalizationService,
   ) {}
 
-  register(): void {
+  register(featureGroups?: {
+    readonly application: ProductSession['Service']['application'];
+    readonly source: IServerConfigurationFeatureGroupSource;
+  }): void {
+    const container = this.settingsContainer;
     const ServerConfigurationConfigurationPanel = importLazyComponent(() =>
       import('./ServerConfigurationConfigurationPanel.js').then(({ ServerConfigurationConfigurationPanel }) => {
         const features = {
@@ -49,8 +55,24 @@ export class ServerConfigurationConfigurationService {
           localization: this.localizationService,
         };
 
-        return (props: ServerConfigurationFormProps) =>
-          createElement(ServerConfigurationConfigurationPanel, { ...props, container: this.settingsContainer, features });
+        if (!featureGroups) {
+          return (props: ServerConfigurationFormProps) => createElement(ServerConfigurationConfigurationPanel, { ...props, container, features });
+        }
+
+        const { application, source } = featureGroups;
+        const scopedFeatures = { ...features, groupSource: source };
+
+        return function BoundConfigurationPanel(props: ServerConfigurationFormProps) {
+          if (useEffectApplicationSessionOwner() !== application) {
+            return null;
+          }
+
+          return createElement(ServerConfigurationConfigurationPanel, {
+            ...props,
+            container,
+            features: scopedFeatures,
+          });
+        };
       }),
     );
 

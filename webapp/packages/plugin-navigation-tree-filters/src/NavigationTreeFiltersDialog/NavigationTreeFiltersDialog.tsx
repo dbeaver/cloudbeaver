@@ -6,6 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import {
+  useSessionNotifications,
   Button,
   CommonDialogBody,
   CommonDialogFooter,
@@ -17,9 +18,7 @@ import {
   useS,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
 import type { DialogComponentProps } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
 import type { NavigationFilterEditor, NavNode } from '@cloudbeaver/core-navigation-tree';
 
 import { FiltersTable } from './FiltersTable.js';
@@ -35,7 +34,7 @@ interface Payload {
 export function NavigationTreeFiltersDialog({ rejectDialog, resolveDialog, payload }: DialogComponentProps<Payload>): React.ReactElement {
   const translate = useTranslate();
   const style = useS(styles);
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
   const { filters, loader, edit } = useFilters(payload.editor);
   const submission = useFilterSubmission(payload.editor, resolveDialog, cause =>
     notificationService.logException(cause, 'plugin_navigation_tree_filters_submit_fail'),

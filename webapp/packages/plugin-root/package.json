@@ -29,10 +29,8 @@
     "@cloudbeaver/core-root": "workspace:*",
     "@cloudbeaver/core-routing": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
-    "mobx": "^6",
-    "mobx-react-lite": "^4",
+    "effect": "4.1.4",
     "react": "^19",
-    "react-dom": "^19",
     "tslib": "^2"
   },
   "devDependencies": {

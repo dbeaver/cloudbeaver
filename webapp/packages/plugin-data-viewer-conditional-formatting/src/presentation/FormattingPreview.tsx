@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -10,8 +10,7 @@ import { ColorScalePreview } from './ColorScalePreview.js';
 import type { IFormatRule } from '../formatting/IFormatRule.js';
 import type { IFormatRuleState } from '../formatting/IFormatRuleState.js';
 import { getValueForRuleParameter } from '../formatting/getValueForRuleParameter.js';
-import { useService } from '@cloudbeaver/core-di';
-import { ThemeService } from '@cloudbeaver/core-theming';
+import { useThemeSnapshot } from '@cloudbeaver/core-blocks';
 import { getSurfaceColor } from '../getSurfaceColor.js';
 import { observer } from 'mobx-react-lite';
 
@@ -23,8 +22,7 @@ interface Props {
 }
 
 export const FormattingPreview = observer<Props>(function FormattingPreview({ rule, state, text, className }) {
-  const themeService = useService(ThemeService);
-  const themeType = themeService.currentTheme?.type;
+  const themeType = useThemeSnapshot()?.type;
   const surfaceColor = getSurfaceColor(themeType);
   let color: string | undefined;
   let leftColor: string;

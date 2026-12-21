@@ -14,7 +14,7 @@ import { useService } from '@cloudbeaver/core-di';
 import { useCodemirrorExtensions } from '@cloudbeaver/plugin-codemirror6';
 import { LocalStorageSqlDataSource } from '@cloudbeaver/plugin-sql-editor';
 import { SQLCodeEditor, useSqlDialectExtension } from '@cloudbeaver/plugin-sql-editor-codemirror';
-import { ConnectionInfoResource, type IConnectionInfoParams, useConnectionDialect } from '@cloudbeaver/core-connections';
+import { useConnectionSnapshot, type IConnectionInfoParams, useConnectionDialect } from '@cloudbeaver/core-connections';
 import { NavNodeManagerService, NodeManagerUtils } from '@cloudbeaver/core-navigation-tree';
 import { SqlEditorNavigatorService } from '@cloudbeaver/plugin-sql-editor-navigation-tab';
 
@@ -26,7 +26,7 @@ interface IPayload {
 export const DataViewerRequestQueryViewerDialog: DialogComponent<IPayload> = observer(function DataViewerRequestQueryViewerDialog(props) {
   const sqlEditorNavigatorService = useService(SqlEditorNavigatorService);
   const navNodeManagerService = useService(NavNodeManagerService);
-  const connectionInfoResource = useService(ConnectionInfoResource);
+  const connection = useConnectionSnapshot(props.payload.connectionKey);
 
   const translate = useTranslate();
   const dialect = useConnectionDialect(props.payload.connectionKey);
@@ -39,7 +39,6 @@ export const DataViewerRequestQueryViewerDialog: DialogComponent<IPayload> = obs
 
   function openSqlEditor() {
     const key = props.payload.connectionKey;
-    const connection = connectionInfoResource.get(key);
     const nodeId = connection?.nodePath ?? NodeManagerUtils.connectionIdToConnectionNodeId(key.projectId, key.connectionId);
     const container = navNodeManagerService.getNodeContainerInfo(nodeId);
     const name = connection?.name || 'SQL';

@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
+import { useSyncExternalStore } from 'react';
 
 import { Loader, s, useS } from '@cloudbeaver/core-blocks';
 import { useDriverCatalogList } from '@cloudbeaver/core-connections';
@@ -18,14 +18,12 @@ import { DatabaseList } from './DatabaseList.js';
 import style from './SearchDatabase.module.css';
 
 interface ISearchDatabaseProps {
-  connectionSearchService: Pick<
-    ConnectionSearchService,
-    'select' | 'formState' | 'saveConnection' | 'goBack' | 'databases' | 'hosts' | 'disabled' | 'change' | 'search'
-  >;
+  connectionSearchService: Pick<ConnectionSearchService, 'select' | 'getSnapshot' | 'subscribe' | 'saveConnection' | 'goBack' | 'change' | 'search'>;
 }
 
-export const SearchDatabase: React.FC<ISearchDatabaseProps> = observer(function SearchDatabase({ connectionSearchService }) {
+export const SearchDatabase: React.FC<ISearchDatabaseProps> = function SearchDatabase({ connectionSearchService }) {
   const styles = useS(style);
+  const { formState, databases, hosts, disabled } = useSyncExternalStore(connectionSearchService.subscribe, connectionSearchService.getSnapshot);
 
   useProjectDirectory();
   useDriverCatalogList();
@@ -34,11 +32,11 @@ export const SearchDatabase: React.FC<ISearchDatabaseProps> = observer(function 
     connectionSearchService.select(database);
   }
 
-  if (connectionSearchService.formState) {
+  if (formState) {
     return (
       <Loader className={s(styles, { loader: true })} suspense>
         <ConnectionFormLoader
-          formState={connectionSearchService.formState}
+          formState={formState}
           onSave={() => connectionSearchService.saveConnection()}
           onCancel={() => connectionSearchService.goBack()}
         />
@@ -48,12 +46,12 @@ export const SearchDatabase: React.FC<ISearchDatabaseProps> = observer(function 
 
   return (
     <DatabaseList
-      databases={connectionSearchService.databases}
-      hosts={connectionSearchService.hosts}
-      disabled={connectionSearchService.disabled}
+      databases={databases}
+      hosts={hosts}
+      disabled={disabled}
       onSelect={select}
       onChange={connectionSearchService.change}
       onSearch={connectionSearchService.search}
     />
   );
-});
+};

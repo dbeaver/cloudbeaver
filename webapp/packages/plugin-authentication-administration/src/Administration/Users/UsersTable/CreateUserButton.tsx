@@ -5,6 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { useSyncExternalStore } from 'react';
 
 import { observer } from 'mobx-react-lite';
 
@@ -16,12 +17,13 @@ import { CreateUserService } from './CreateUserService.js';
 export const CreateUserButton = observer(function CreateUserButton() {
   const translate = useTranslate();
   const createUserService = useService(CreateUserService);
+  const formState = useSyncExternalStore(createUserService.subscribe, createUserService.getSnapshot);
 
   return (
     <Button
       variant="primary"
       title={translate('authentication_administration_tools_add_tooltip')}
-      disabled={!!createUserService.formState}
+      disabled={!!formState}
       onClick={createUserService.create}
     >
       {translate('authentication_administration_create_user')}

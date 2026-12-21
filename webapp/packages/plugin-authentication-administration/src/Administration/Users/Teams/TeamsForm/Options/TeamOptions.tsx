@@ -5,9 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
-
 import {
+  useAuthenticationAdministration,
   Button,
   Container,
   Group,
@@ -18,6 +17,10 @@ import {
   useServerConfig,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
+
+import { useAtomValue } from '@effect/atom-react';
+import { observer } from 'mobx-react-lite';
+
 import { type TabContainerPanelComponent, useTab, useTabState } from '@cloudbeaver/core-ui';
 
 import type { TeamFormProps } from '../TeamsAdministrationFormService.js';
@@ -31,6 +34,7 @@ export const TeamOptions: TabContainerPanelComponent<TeamFormProps> = observer(f
   const tabState = useTabState<TeamOptionsFormPart>();
   const translate = useTranslate();
   const edit = formState.mode === 'edit';
+  useAtomValue(useAuthenticationAdministration().teamMetadata.changes);
   const tab = useTab(tabId);
   const loaded = tabState.isLoaded();
   const disabled = formState.isDisabled || !loaded;
@@ -65,7 +69,7 @@ export const TeamOptions: TabContainerPanelComponent<TeamFormProps> = observer(f
           {translate('administration_teams_team_description')}
         </Textarea>
       </Group>
-      {!serverConfigResource.resource.distributed && <Permissions state={tabState.state} disabled={disabled} />}
+      {!serverConfigResource.data?.distributed && <Permissions state={tabState.state} disabled={disabled} />}
       <TeamMetaParameters state={tabState.state} disabled={disabled} />
       {canRetry && (
         <Button type="button" variant="secondary" disabled={formState.isDisabled} onClick={() => tabState.reload()}>

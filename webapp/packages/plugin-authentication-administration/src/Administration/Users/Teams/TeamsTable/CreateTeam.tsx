@@ -5,6 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { useSyncExternalStore } from 'react';
 import { observer } from 'mobx-react-lite';
 
 import { Container, Group, GroupTitle, Loader, s, Translate, useS, useTranslate } from '@cloudbeaver/core-blocks';
@@ -18,8 +19,9 @@ export const CreateTeam: React.FC = observer(function CreateTeam() {
   const translate = useTranslate();
   const styles = useS(style);
   const createTeamService = useService(CreateTeamService);
+  const formState = useSyncExternalStore(createTeamService.subscribe, createTeamService.getSnapshot);
 
-  if (!createTeamService.formState) {
+  if (!formState) {
     return null;
   }
 
@@ -30,7 +32,7 @@ export const CreateTeam: React.FC = observer(function CreateTeam() {
       </GroupTitle>
       <Container overflow vertical>
         <Loader suspense>
-          <TeamForm state={createTeamService.formState} onCancel={createTeamService.cancelCreate} />
+          <TeamForm state={formState} onCancel={createTeamService.cancelCreate} />
         </Loader>
       </Container>
     </Group>

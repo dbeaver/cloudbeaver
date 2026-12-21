@@ -8,7 +8,7 @@
 
 import { observer } from 'mobx-react-lite';
 
-import type { ServerConfigurationFeatureGroupsService } from '@cloudbeaver/core-administration';
+import type { IServerConfigurationFeatureGroupSource, ServerConfigurationFeatureGroupsService } from '@cloudbeaver/core-administration';
 import type { BaseFeatures } from '@cloudbeaver/core-root';
 import { type IServerFeatureCatalogBinding, useBoundServerFeatureCatalog } from '@cloudbeaver/core-root/Effect/react/useServerFeatureCatalog.js';
 
@@ -19,6 +19,7 @@ import { ServerConfigurationFeatureListRenderer } from './ServerConfigurationFea
 export interface IServerConfigurationFeatureBinding extends IServerFeatureCatalogBinding {
   readonly baseFeatures: BaseFeatures;
   readonly groups: ServerConfigurationFeatureGroupsService;
+  readonly groupSource?: IServerConfigurationFeatureGroupSource;
 }
 
 export interface IServerConfigurationFeatureListProps extends IConfigurationPlaceholderProps {
@@ -46,7 +47,7 @@ export const ServerConfigurationFeatureList = observer<IServerConfigurationFeatu
       editor={editor}
       groupId={groupId}
       baseFeatures={features.baseFeatures}
-      groups={features.groups}
+      groups={features.groupSource ?? features.groups}
       features={readFeatures()}
     />
   );

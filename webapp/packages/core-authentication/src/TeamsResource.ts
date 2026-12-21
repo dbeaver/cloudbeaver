@@ -5,125 +5,123 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
-import {
-  CachedMapAllKey,
-  isResourceAlias,
-  type ResourceKey,
-  resourceKeyList,
-  type ResourceKeySimple,
-  ResourceKeyUtils,
-} from '@cloudbeaver/core-resource';
-import { SessionExpireService } from '@cloudbeaver/core-root';
-import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
-import type { AdminConnectionGrantInfo, AdminTeamInfoFragment, AdminUserTeamGrantInfo } from '@cloudbeaver/core-sdk';
-import { isArraysEqual, type UndefinedToNull } from '@cloudbeaver/core-utils';
-import { runInAction } from 'mobx';
+import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
+import { type ResourceKeySimple, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 
-import { SubjectInventoryView, type SubjectInventoryTarget } from './Effect/compatibility/SubjectInventoryView.js';
+import type { AdminTeamInfoFragment, AdminUserTeamGrantInfo } from '@cloudbeaver/core-sdk';
+import type { UndefinedToNull } from '@cloudbeaver/core-utils';
+import { Effect } from 'effect';
 import { toInventoryTeam } from './Effect/compatibility/toInventoryRows.js';
-
-const NEW_TEAM_SYMBOL = Symbol('new-team');
+import { saveTeam, TeamUnavailable } from './Effect/domain/AdminTeams.js';
+import { adminTeams } from './Effect/state/adminTeams.js';
+import { adminUserDetails } from './Effect/state/adminUserDetails.js';
+import { adminUserPages } from './Effect/state/adminUserPages.js';
 
 export type TeamInfo = AdminTeamInfoFragment;
 export type UserTeamGrantInfo = UndefinedToNull<AdminUserTeamGrantInfo>;
+const createdAt = Symbol('new-team');
+type DisplayTeam = TeamInfo & { [createdAt]?: number };
 
-type NewTeam = TeamInfo & { [NEW_TEAM_SYMBOL]: boolean; timestamp: number };
-type TeamInventoryRow = TeamInfo & Partial<Pick<NewTeam, typeof NEW_TEAM_SYMBOL | 'timestamp'>>;
+export function withTeamCreationTime(team: TeamInfo, timestamp?: number): DisplayTeam {
+  return timestamp === undefined ? team : { ...team, [createdAt]: timestamp };
+}
 
-@injectable(() => [EffectCompatibilityBootstrap, SessionExpireService])
+export function compareTeams(a: DisplayTeam, b: DisplayTeam): number {
+  return (b[createdAt] ?? 0) - (a[createdAt] ?? 0) || a.teamId.localeCompare(b.teamId);
+}
+
 export class TeamsResource {
-  private readonly inventory = new SubjectInventoryView<TeamInventoryRow>('TeamsResource', this.effects, () => this.sessionExpireService.expired, {
-    id: team => team.teamId,
-    read: (key, target) => this.readRows(key, target),
-  });
+  constructor(private readonly ownerSession: EffectSession) {}
+  private get session() {
+    return this.ownerSession.active ? this.ownerSession : undefined;
+  }
+  private capture() {
+    const session = this.session;
 
-  readonly aliases = this.inventory.aliases;
-  readonly useTracker = this.inventory.useTracker;
-  readonly onItemUpdate = this.inventory.onItemUpdate;
-  readonly onItemDelete = this.inventory.onItemDelete;
-  readonly onDataUpdate = this.inventory.onDataUpdate;
-  readonly onDataOutdated = this.inventory.onDataOutdated;
-  readonly onDataError = this.inventory.onDataError;
-  readonly getName = this.inventory.getName;
-  readonly get = this.inventory.get.bind(this.inventory);
-  readonly has = this.inventory.has;
-  readonly load = this.inventory.load.bind(this.inventory);
-  readonly refresh = this.inventory.refresh.bind(this.inventory);
-  readonly getException = this.inventory.getException.bind(this.inventory);
-  readonly readResourceValue = this.inventory.readResourceValue;
-  readonly isEqual = this.inventory.isEqual;
-  readonly isIntersect = this.inventory.isIntersect;
-  readonly isLoaded = this.inventory.isLoaded;
-  readonly isLoading = this.inventory.isLoading;
-  readonly isOutdated = this.inventory.isOutdated;
-  readonly isLoadable = this.inventory.isLoadable;
-  readonly markOutdated = this.inventory.markOutdated;
-  readonly clear = this.inventory.clear;
+    if (!session) {
+      throw new TeamUnavailable({ reason: 'Access' });
+    }
 
-  constructor(
-    private readonly effects: EffectCompatibilityBootstrap,
-    private readonly sessionExpireService: SessionExpireService,
-  ) {}
+    const owner = adminTeams(session);
+    const captured = session.registry.get(owner.admission);
+    const isCurrent = () => this.session === session && !!captured && session.registry.get(owner.admission) === captured;
+    const check = () => {
+      if (!isCurrent()) {
+        throw new TeamUnavailable({ reason: 'Superseded' });
+      }
+    };
 
-  get data(): Map<string, TeamInfo> {
-    return this.inventory.data;
+    return { session, owner, check, isCurrent };
   }
 
   get values(): TeamInfo[] {
-    return this.inventory.values;
+    const session = this.session;
+    return session ? [...(adminTeams(session).peek()?.teams ?? [])] : [];
   }
 
-  observeInventory(): () => void {
-    return this.inventory.observe();
+  has(teamId: string): boolean {
+    const session = this.session;
+    return session ? adminTeams(session).peek()?.byId.has(teamId) === true : false;
   }
 
-  async createTeam({ teamId, teamPermissions, teamName, description }: TeamInfo, onAcknowledged?: (team: TeamInfo) => void): Promise<TeamInfo> {
-    const target = this.inventory.capture();
-    const { team } = await target.run(api =>
-      api.createTeam({
-        teamId,
-        teamName,
-        description,
-      }),
-    );
+  async refresh(): Promise<readonly TeamInfo[]> {
+    const { owner, check } = this.capture();
+    owner.invalidate();
+    const snapshot = await Effect.runPromise(owner.read);
+    check();
 
-    this.inventory.acknowledgeMutation(target);
-    const newTeam: NewTeam = {
-      ...toInventoryTeam(team),
-      [NEW_TEAM_SYMBOL]: true,
-      timestamp: Date.now(),
+    return snapshot.teams;
+  }
+
+  createTeam(team: TeamInfo, onAcknowledged?: (team: TeamInfo) => void): Promise<TeamInfo> {
+    return this.save(team, true, onAcknowledged);
+  }
+
+  updateTeam(team: TeamInfo): Promise<TeamInfo> {
+    return this.save(team, false);
+  }
+
+  private save(draft: TeamInfo, create: boolean, onAcknowledged?: (team: TeamInfo) => void): Promise<TeamInfo> {
+    const { owner, session, check } = this.capture();
+    const { teamId } = draft;
+    const identity = owner.identity(teamId);
+    const enter = () => {
+      check();
+
+      if (owner.identity(teamId) !== identity) {
+        throw new TeamUnavailable({ reason: 'Superseded' });
+      }
     };
 
-    this.inventory.set(target, [newTeam], true);
-    target.assertCurrent();
+    const start = Effect.gen(function* establishTeam() {
+      yield* Effect.try(enter);
 
-    onAcknowledged?.(this.get(newTeam.teamId)!);
-    await this.writePermissions(target, newTeam.teamId, teamPermissions);
-    target.assertCurrent();
+      if (create) {
+        const team = toInventoryTeam(yield* owner.run(api => api.create(draft), enter));
+        owner.acknowledge(team.teamId, 'created');
+        yield* Effect.try(() => onAcknowledged?.(team));
 
-    return this.get(newTeam.teamId)!;
-  }
+        return team;
+      }
 
-  async updateTeam({ teamId, teamPermissions, teamName, description }: TeamInfo): Promise<TeamInfo> {
-    const target = this.inventory.capture();
-    const { team } = await target.run(api =>
-      api.updateTeam({
-        teamId,
-        teamName,
-        description,
-      }),
-    );
+      owner.invalidate();
+      const previous = (yield* owner.read).byId.get(teamId);
 
-    this.inventory.acknowledgeMutation(target);
-    this.inventory.set(target, [toInventoryTeam(team)], true);
+      if (!previous) {
+        return yield* new TeamUnavailable({ reason: 'Missing' });
+      }
 
-    await this.writePermissions(target, team.teamId, teamPermissions);
-    target.assertCurrent();
+      return previous;
+    });
 
-    this.markOutdated(team.teamId);
+    const changed = () => Effect.sync(() => owner.acknowledge(teamId, 'updated'));
+    const operation = saveTeam(draft, {
+      start,
+      update: owner.run(api => api.update(draft), enter).pipe(Effect.map(toInventoryTeam), Effect.tap(changed)),
+      assign: owner.run(api => api.permissions(teamId, draft.teamPermissions), enter).pipe(Effect.tap(changed)),
+    });
 
-    return this.get(team.teamId)!;
+    return Effect.runPromise(session.run(owner.writes.withPermit(operation)));
   }
 
   async deleteTeam(key: ResourceKeySimple<string>, options?: { force: boolean }): Promise<Map<string, TeamInfo>> {
@@ -134,114 +132,54 @@ export class TeamsResource {
     key: ResourceKeySimple<string>,
     options?: { force: boolean },
   ): { isCurrent(): boolean; execute(): Promise<Map<string, TeamInfo>> } {
-    const target = this.inventory.capture();
-    const teamIds = [...ResourceKeyUtils.toArray(key)];
+    const { owner, session, check, isCurrent } = this.capture();
+    const pending = new Map(ResourceKeyUtils.toArray(key).map(id => [id, owner.identity(id)]));
     const force = options?.force ?? false;
+    const execute = owner.writes.withPermit(
+      Effect.gen(function* deleteTeams() {
+        yield* Effect.try(check);
 
-    return {
-      isCurrent: target.isCurrent,
-      execute: async () => {
-        target.assertCurrent();
+        for (const [id, identity] of pending) {
+          yield* owner.run(
+            api => api.remove(id, force),
+            () => {
+              check();
 
-        for (const teamId of teamIds) {
-          await target.run(api => api.deleteTeam({ teamId, force }));
-          this.inventory.acknowledgeMutation(target);
-          this.inventory.delete(target, teamId);
+              if (owner.identity(id) !== identity) {
+                throw new TeamUnavailable({ reason: 'Superseded' });
+              }
+            },
+          );
+
+          pending.delete(id);
+          owner.acknowledge(id, 'removed');
+          adminUserDetails(session).invalidate();
+          adminUserPages(session).invalidateUsers();
         }
 
-        target.assertCurrent();
+        return new Map((yield* owner.read).byId);
+      }),
+    );
 
-        return this.data;
-      },
-    };
+    return { isCurrent, execute: () => Effect.runPromise(session.run(execute)) };
   }
 
   async loadGrantedUsers(teamId: string): Promise<UserTeamGrantInfo[]> {
-    const { team } = await this.inventory.capture().run(api => api.getTeamGrantedUsers({ teamId }));
-
-    if (!team.length) {
-      throw new Error('Team not found');
-    }
-
-    return team[0]!.grantedUsersInfo.map(user => ({ ...user, teamRole: user.teamRole ?? null })) as UserTeamGrantInfo[];
-  }
-
-  async getSubjectConnectionAccess(subjectId: string): Promise<AdminConnectionGrantInfo[]> {
-    const { grantInfo } = await this.inventory.capture().run(api => api.getSubjectConnectionAccess({ subjectId }));
-    return grantInfo.map(grant => ({ ...grant })) as AdminConnectionGrantInfo[];
+    const { owner, check } = this.capture();
+    return (await Effect.runPromise(owner.run(api => api.members(teamId), check))) as UserTeamGrantInfo[];
   }
 
   async setSubjectPermissions(subjectId: string, permissions: string[]): Promise<void> {
-    await this.writePermissions(this.inventory.capture(), subjectId, permissions);
-  }
-
-  private async writePermissions(target: SubjectInventoryTarget, subjectId: string, permissions: string[]): Promise<void> {
-    target.assertCurrent();
-    const team = this.get(subjectId);
-
-    if (team && isArraysEqual(team.teamPermissions, permissions)) {
-      return;
-    }
-
-    const { permissions: newPermissions } = await target.run(api => api.setSubjectPermissions({ subjectId, permissions }));
-    this.inventory.acknowledgeMutation(target);
-
-    if (team) {
-      this.inventory.patch(target, subjectId, { teamPermissions: newPermissions.map(permission => permission.id) });
-    } else {
-      // TODO: update permissions for team instead
-      await this.inventory.readTarget(target, subjectId);
-    }
-  }
-
-  private async readRows(originalKey: ResourceKey<string>, target: SubjectInventoryTarget): Promise<void> {
-    const all = this.aliases.isAlias(originalKey, CachedMapAllKey);
-    const teamsList: TeamInfo[] = [];
-
-    await ResourceKeyUtils.forEachAsync(originalKey, async key => {
-      let teamId: string | undefined;
-
-      if (!isResourceAlias(key)) {
-        teamId = key;
-      }
-
-      const { teams } = await target.run(api => api.getTeamsList({ teamId }));
-
-      teamsList.push(...teams.map(toInventoryTeam));
-    });
-
-    target.assertCurrent();
-    runInAction(() => {
-      if (all) {
-        const keys = new Set(teamsList.map(team => team.teamId));
-        this.inventory.delete(target, resourceKeyList(this.inventory.keys.filter(teamId => !keys.has(teamId))));
-      }
-
-      this.inventory.set(target, teamsList);
-    });
+    const { owner, check } = this.capture();
+    await Effect.runPromise(owner.writes.withPermit(owner.run(api => api.permissions(subjectId, permissions), check)));
+    owner.acknowledge(subjectId, 'updated');
   }
 
   cleanNewFlags(): void {
-    this.inventory.patchAll(() => ({ [NEW_TEAM_SYMBOL]: false }));
+    const session = this.session;
+
+    if (session) {
+      session.registry.set(adminTeams(session).created, new Map());
+    }
   }
-}
-
-function isNewTeam(team: TeamInfo | NewTeam): team is NewTeam {
-  return (team as NewTeam)[NEW_TEAM_SYMBOL];
-}
-
-export function compareTeams(a: TeamInfo, b: TeamInfo): number {
-  if (isNewTeam(a) && isNewTeam(b)) {
-    return b.timestamp - a.timestamp;
-  }
-
-  if (isNewTeam(b)) {
-    return 1;
-  }
-
-  if (isNewTeam(a)) {
-    return -1;
-  }
-
-  return a.teamId.localeCompare(b.teamId);
 }

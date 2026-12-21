@@ -9,6 +9,7 @@ import { useState } from 'react';
 
 import type { UsersResource } from '@cloudbeaver/core-authentication';
 import {
+  useSessionNotifications,
   Button,
   CommonDialogBody,
   CommonDialogFooter,
@@ -22,7 +23,6 @@ import {
 } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import type { DialogComponent } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
 
 import { UsersTableOptionsPanelService } from '../UsersTable/UsersTableOptionsPanelService.js';
 
@@ -33,7 +33,7 @@ interface IPayload {
 
 export const DeleteUserDialog: DialogComponent<IPayload> = function DeleteUserDialog(props) {
   const translate = useTranslate();
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
   const usersTableOptionsPanelService = useService(UsersTableOptionsPanelService);
 
   const [name, setName] = useState('');

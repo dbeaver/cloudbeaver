@@ -5,15 +5,15 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { useService } from '@cloudbeaver/core-di';
-import { LocalizationService } from '@cloudbeaver/core-localization';
+import type { LocalizationService } from '@cloudbeaver/core-localization';
 import { LoadingError } from '@cloudbeaver/core-utils';
 import { Cause } from 'effect';
 import type { Atom } from 'effect/reactivity';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 
 import type { ConfigurationSession } from '../../ServerConfiguration/compatibility/ConfigurationSession.js';
-import { SessionExpireService } from '../../SessionExpireService.js';
+import type { SessionExpireService } from '../../SessionExpireService.js';
+import { useSessionExpiry, useSessionLocale } from './useSessionExpiry.js';
 import type { EffectSession } from '../lifecycle/EffectSession.js';
 import { type ApplicationFeature, readServerFeatures, serverFeatureCatalog } from '../state/serverFeatureCatalog.js';
 import { useEffectSession } from './useEffectSession.js';
@@ -23,8 +23,8 @@ type CatalogSnapshot = Atom.Type<typeof serverFeatureCatalog>;
 
 export interface IServerFeatureCatalogBinding {
   readonly configuration: ConfigurationSession;
-  readonly expiry: SessionExpireService;
-  readonly localization: LocalizationService;
+  readonly expiry: Pick<SessionExpireService, 'expired'>;
+  readonly localization: Pick<LocalizationService, 'currentLanguage'>;
 }
 
 interface ICatalogOwner {
@@ -34,21 +34,19 @@ interface ICatalogOwner {
 
 interface ICatalogSource {
   readonly session: EffectSession;
-  readonly expiry: SessionExpireService;
-  readonly localization: LocalizationService;
+  readonly expiry: Pick<SessionExpireService, 'expired'>;
+  readonly currentLocale: () => string;
   readonly isCurrent: () => boolean;
 }
 
 export function useServerFeatureCatalog(active: boolean, owner?: ICatalogOwner): () => readonly ApplicationFeature[] {
   const session = useEffectSession();
-  const sessionExpireService = useService(SessionExpireService);
-  const localizationService = useService(LocalizationService);
+  const sessionExpireService = useSessionExpiry();
+  const currentLocale = useSessionLocale();
   const source = useMemo(
     () =>
-      active && session
-        ? { session, expiry: sessionExpireService, localization: localizationService, isCurrent: () => !owner || isOwnedBy(session, owner) }
-        : undefined,
-    [active, session, sessionExpireService, localizationService, owner],
+      active && session ? { session, expiry: sessionExpireService, currentLocale, isCurrent: () => !owner || isOwnedBy(session, owner) } : undefined,
+    [active, session, sessionExpireService, currentLocale, owner],
   );
 
   return useCatalogReader(source, useCatalogSnapshot(source));
@@ -66,7 +64,7 @@ export function useBoundServerFeatureCatalog(
     const { configuration, expiry, localization } = binding;
     const session = configuration.effectSession;
 
-    return { session, expiry, localization, isCurrent: () => configuration.active && isOwnedBy(session, owner) };
+    return { session, expiry, currentLocale: () => localization.currentLanguage, isCurrent: () => configuration.active && isOwnedBy(session, owner) };
   }, [binding, owner]);
 
   return useCatalogReader(source, useCatalogSnapshot(source));
@@ -93,7 +91,7 @@ function isActive(source: ICatalogSource | undefined): source is ICatalogSource 
 
 function useCatalogReader(source: ICatalogSource | undefined, snapshot: CatalogSnapshot | null): () => readonly ApplicationFeature[] {
   const active = isActive(source);
-  const locale = active ? source.localization.currentLanguage : undefined;
+  const locale = active ? source.currentLocale() : undefined;
   const expired = active && source.expiry.expired;
   const result = snapshot?.result;
   const failure = useMemo(() => {
@@ -101,12 +99,12 @@ function useCatalogReader(source: ICatalogSource | undefined, snapshot: CatalogS
       return null;
     }
 
-    const { session, expiry, localization } = source;
+    const { session, expiry, currentLocale } = source;
 
     return new LoadingError(
       () => {
         if (isActive(source) && !expiry.expired && session.registry.get(serverFeatureCatalog).result === result) {
-          void readServerFeatures(session, localization.currentLanguage, true).catch(() => {});
+          void readServerFeatures(session, currentLocale(), true).catch(() => {});
         }
       },
       undefined,
@@ -122,7 +120,7 @@ function useCatalogReader(source: ICatalogSource | undefined, snapshot: CatalogS
       locale === undefined ||
       !isActive(source) ||
       source.expiry.expired ||
-      source.localization.currentLanguage !== locale
+      source.currentLocale() !== locale
     ) {
       return;
     }
@@ -144,7 +142,7 @@ function useCatalogReader(source: ICatalogSource | undefined, snapshot: CatalogS
     }
 
     if (!source.expiry.expired && !snapshot.loaded && (snapshot.needsRead || snapshot.result.waiting)) {
-      throw readServerFeatures(source.session, source.localization.currentLanguage).catch(() => {});
+      throw readServerFeatures(source.session, source.currentLocale()).catch(() => {});
     }
 
     return snapshot.features;

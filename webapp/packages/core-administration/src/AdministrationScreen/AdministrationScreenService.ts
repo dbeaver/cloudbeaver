@@ -15,17 +15,20 @@ import { EAdminPermission, PermissionsService, ServerConfigResource, SessionPerm
 import { type RouterState, ScreenService } from '@cloudbeaver/core-routing';
 import { StorageService } from '@cloudbeaver/core-storage';
 import { type DefaultValueGetter, GlobalConstants, MetadataMap, schema } from '@cloudbeaver/core-utils';
-import { isNotNullDefined } from '@dbeaver/js-helpers';
 
 import { AdministrationItemService } from '../AdministrationItem/AdministrationItemService.js';
-import type { AdministrationRegistry } from '../AdministrationItem/AdministrationRegistry.js';
 import type { IAdministrationItemRoute } from '../AdministrationItem/IAdministrationItemRoute.js';
 import type { IRouteParams } from '../AdministrationItem/IRouteParams.js';
+import type { AdministrationScreenEvents } from './AdministrationScreenEvents.js';
+import {
+  type AdministrationRouteChangeItems,
+  type AdministrationScreenRouteInputs,
+  createAdministrationScreenRouteHandler,
+} from './administrationScreenRoute.js';
 import { ADMINISTRATION_SCREEN_STATE_SCHEMA, type IAdministrationScreenInfo } from './IAdministrationScreenState.js';
 
 const ADMINISTRATION_INFO = 'administration_info';
 
-type AdministrationRouteChangeItems = Pick<Context.Service.Shape<typeof AdministrationRegistry>, 'getUniqueItems' | 'getItem'>;
 type AdministrationNavigationItems = Pick<AdministrationItemService, 'getAdministrationItemRoute' | 'getItem'>;
 
 @injectable(() => [
@@ -81,13 +84,17 @@ export class AdministrationScreenService {
     private readonly storageService: StorageService,
     private readonly serverConfigResource: ServerConfigResource,
     private readonly notificationService: NotificationService,
-    private readonly routeChangeItems: AdministrationRouteChangeItems = administrationItemService,
+    routeChangeItems: AdministrationRouteChangeItems = administrationItemService,
     private readonly navigationItems: AdministrationNavigationItems = administrationItemService,
+    registerRouteChange?: (inputs: Context.Service.Shape<typeof AdministrationScreenRouteInputs>) => void,
+    registerPermissionUpdates?: (checkCurrentRoute: () => void) => void,
+    registerStorage?: (retain: () => () => Promise<void>) => void,
+    events?: Context.Service.Shape<typeof AdministrationScreenEvents>,
   ) {
     this.info = getDefaultAdministrationScreenInfo();
     this.itemState = new MetadataMap();
-    this.activationEvent = new Executor();
-    this.ensurePermissions = new Executor();
+    this.activationEvent = events?.activationEvent ?? new Executor();
+    this.ensurePermissions = events?.ensurePermissions ?? new Executor();
     this.itemsStateSync = [];
 
     makeObservable<this, 'itemsStateSync'>(this, {
@@ -96,11 +103,11 @@ export class AdministrationScreenService {
       activeScreen: computed,
     });
 
-    this.storageService.registerSettings(
+    const storageSettings = [
       ADMINISTRATION_INFO,
       this.info,
       getDefaultAdministrationScreenInfo,
-      data => {
+      (data: IAdministrationScreenInfo) => {
         const parsed = ADMINISTRATION_SCREEN_STATE_SCHEMA.safeParse(data);
 
         if (
@@ -124,64 +131,35 @@ export class AdministrationScreenService {
       () => {
         this.itemState.sync(this.itemsStateSync);
       },
-    );
+    ] as const;
 
-    this.sessionPermissionsResource.onDataUpdate.addPostHandler(() => {
+    if (registerStorage) {
+      registerStorage(() => this.storageService.retainSettings(...storageSettings));
+    } else {
+      this.storageService.registerSettings(...storageSettings);
+    }
+
+    const checkCurrentRoute = () => {
       this.checkPermissions(this.screenService.routerService.state);
-    });
+    };
 
-    this.screenService.routeChange.addHandler(this.onRouteChange.bind(this));
-  }
-
-  private async onRouteChange() {
-    // this is need for this.isConfigurationMode
-    await this.serverConfigResource.load();
-
-    if (!this.screenService.routerService.active) {
-      return;
+    if (registerPermissionUpdates) {
+      registerPermissionUpdates(checkCurrentRoute);
+    } else {
+      this.sessionPermissionsResource.onDataUpdate.addPostHandler(checkCurrentRoute);
     }
 
-    const uniqueItems = this.routeChangeItems.getUniqueItems(this.isConfigurationMode);
-    const item = uniqueItems.find(i => i.name === this.activeScreen?.item);
+    const route = {
+      screen: this,
+      items: routeChangeItems,
+      loadConfiguration: () => this.serverConfigResource.load(),
+      isRouterActive: this.isRouterActive,
+    };
 
-    if (!this.isAdministrationPageActive) {
-      return;
-    }
-
-    if (!this.activeScreen || !item) {
-      this.navigateToRoot();
-      return;
-    }
-
-    const loaders = [item]
-      .map(loader => loader?.getLoader?.())
-      .filter(isNotNullDefined)
-      .flat();
-
-    for (const loader of loaders) {
-      if (!this.screenService.routerService.active) {
-        return;
-      }
-
-      if (loader.isError()) {
-        continue;
-      }
-
-      if (!loader.isLoaded() || loader.isOutdated?.() === true) {
-        try {
-          await loader.load();
-        } catch {}
-      }
-    }
-
-    if (!this.screenService.routerService.active) {
-      return;
-    }
-
-    const loadedItem = this.routeChangeItems.getItem(this.activeScreen.item, this.isConfigurationMode);
-
-    if (!loadedItem) {
-      this.navigateToRoot();
+    if (registerRouteChange) {
+      registerRouteChange(route);
+    } else {
+      this.screenService.routeChange.addHandler(createAdministrationScreenRouteHandler(route));
     }
   }
 

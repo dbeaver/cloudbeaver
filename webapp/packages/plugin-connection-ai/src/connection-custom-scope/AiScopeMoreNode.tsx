@@ -6,14 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Button, useTranslate } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { useSessionNotifications, Button, useTranslate } from '@cloudbeaver/core-blocks';
 import type { ScopedNavigationBranch } from '@cloudbeaver/core-navigation-tree';
 
 export function AiScopeMoreNode({ listing }: { listing: ScopedNavigationBranch | undefined }): React.JSX.Element {
   const translate = useTranslate();
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
 
   async function loadMore() {
     try {

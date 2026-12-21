@@ -7,11 +7,9 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { readUserMetaParameters, UserInfoResource, userMetaParametersSnapshot } from '@cloudbeaver/core-authentication';
+import { readUserMetaParameters, userMetaParametersSnapshot } from '@cloudbeaver/core-authentication';
 import { Group, GroupTitle, ObjectPropertyInfoForm, useTranslate } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { LocalizationService } from '@cloudbeaver/core-localization';
-import { SessionExpireService, SessionResource } from '@cloudbeaver/core-root';
+import { useSessionLocale, useSessionExpiry } from '@cloudbeaver/core-root';
 import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import { useAtomValue } from '@effect/atom-react';
 
@@ -28,15 +26,11 @@ export const UserFormInfoMetaParameters = observer<Props>(function UserFormInfoM
   const translate = useTranslate();
   const session = useEffectSession();
   const snapshot = useAtomValue(userMetaParametersSnapshot);
-  const sessionResource = useService(SessionResource);
-  const userInfoResource = useService(UserInfoResource);
-  const sessionExpireService = useService(SessionExpireService);
-  const localizationService = useService(LocalizationService);
+  const sessionExpireService = useSessionExpiry();
+  const currentLocale = useSessionLocale();
   const parameters = readUserMetaParameters(session, snapshot, tabSelected, {
-    sessionResource,
-    userInfoResource,
     isExpired: () => sessionExpireService.expired,
-    locale: () => localizationService.currentLanguage,
+    locale: currentLocale,
   });
 
   if (parameters.length === 0) {

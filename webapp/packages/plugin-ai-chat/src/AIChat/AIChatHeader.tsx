@@ -9,10 +9,10 @@
 import { observer } from 'mobx-react-lite';
 import { Suspense, useContext } from 'react';
 
-import { ActionIconButton, Fill, Loader, RenameDialog, s, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { useSessionDialogs, ActionIconButton, Fill, Loader, RenameDialog, s, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { Command } from '@dbeaver/ui-kit';
 import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
 
 import { AIChatContextManager } from './AIChatContext/AIChatContextManager.js';
 import type { AIChatConversationInfo } from './AIChatConversation/AIChatConversationsResource.js';
@@ -34,7 +34,7 @@ export const AIChatHeader = observer<Props>(function AIChatHeader({ currentConve
   const translate = useTranslate();
   const context = useContext(AIChatContext);
   const aiChatConversationsService = useService(AIChatConversationsService);
-  const commonDialogService = useService(CommonDialogService);
+  const commonDialogService = useSessionDialogs();
 
   const currentConversation = useConversation(currentConversationId);
 

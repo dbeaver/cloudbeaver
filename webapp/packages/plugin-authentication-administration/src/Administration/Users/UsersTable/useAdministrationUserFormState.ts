@@ -5,34 +5,42 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { useAuthenticationAdministration } from '@cloudbeaver/core-blocks';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 
-import { IServiceProvider, useService } from '@cloudbeaver/core-di';
+import { useService } from '@cloudbeaver/core-di';
 
 import { AdministrationUserFormService } from '../UserForm/AdministrationUserFormService.js';
 import { AdministrationUserFormState } from '../UserForm/AdministrationUserFormState.js';
 
-export function useAdministrationUserFormState(id: string | null, configure?: (state: AdministrationUserFormState) => any) {
+export function useAdministrationUserFormState(
+  id: string | null,
+  configure?: (state: AdministrationUserFormState) => void,
+): AdministrationUserFormState {
   const administrationUserFormService = useService(AdministrationUserFormService);
-  const serviceProvider = useService(IServiceProvider);
-  const ref = useRef<null | AdministrationUserFormState>(null);
+  const commands = useAuthenticationAdministration();
+  const create = () => {
+    const form = new AdministrationUserFormState(administrationUserFormService, { userId: id });
+    configure?.(form);
 
-  if (ref.current?.state.userId !== id) {
-    ref.current?.dispose();
-    ref.current = new AdministrationUserFormState(serviceProvider, administrationUserFormService, {
-      userId: id,
-    });
+    return form;
+  };
 
-    configure?.(ref.current);
-  }
-
+  const [form, setForm] = useState(create);
   useEffect(
     () => () => {
-      ref.current?.dispose();
+      void form.dispose();
     },
-    [],
+    [form],
   );
 
-  return ref.current;
+  if (form.state.userId !== id || form.commands !== commands) {
+    const replacement = create();
+    setForm(replacement);
+
+    return replacement;
+  }
+
+  return form;
 }

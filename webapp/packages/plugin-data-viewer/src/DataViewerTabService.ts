@@ -12,6 +12,7 @@ import { NotificationService } from '@cloudbeaver/core-events';
 import { ExecutorInterrupter, type IExecutionContextProvider } from '@cloudbeaver/core-executor';
 import { type INodeNavigationData, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
 import { resourceKeyList } from '@cloudbeaver/core-resource';
+import type { ApplicationRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationRegistration.js';
 import { type ITab, NavigationTabsService } from '@cloudbeaver/plugin-navigation-tabs';
 import {
   DBObjectPageService,
@@ -22,6 +23,7 @@ import {
 } from '@cloudbeaver/plugin-object-viewer';
 
 import type { IDataViewerPageState } from './IDataViewerPageState.js';
+import { registerDataViewerDisconnectHandler } from './registerDataViewerDisconnectHandler.js';
 import { TableViewerStorageService } from './TableViewer/TableViewerStorageService.js';
 
 const DataViewerTab = importLazyComponent(() => import('./DataViewerPage/DataViewerTab.js').then(module => module.DataViewerTab));
@@ -63,15 +65,35 @@ export class DataViewerTabService {
     });
   }
 
-  register() {
-    this.connectionsManagerService.onDisconnect.addHandler(this.disconnectHandler.bind(this));
+  register(registration?: ApplicationRegistration): void {
+    const { onDisconnect } = this.connectionsManagerService;
+    const handler = this.disconnectHandler.bind(this);
+
+    if (registration) {
+      registerDataViewerDisconnectHandler(registration, onDisconnect, handler);
+    } else {
+      onDisconnect.addHandler(handler);
+    }
   }
 
   registerTabHandler(): void {
-    this.navNodeManagerService.navigator.addHandler(this.navigationHandler.bind(this));
+    this.navNodeManagerService.navigator.addHandler(this.onNavigate);
+  }
+  private readonly onNavigate = this.navigationHandler.bind(this);
+  dispose(): void {
+    this.navNodeManagerService.navigator.removeHandler(this.onNavigate);
   }
 
-  private async disconnectHandler(data: IConnectionExecutorData, contexts: IExecutionContextProvider<IConnectionExecutorData>) {
+  private async disconnectHandler(
+    data: IConnectionExecutorData,
+    contexts: IExecutionContextProvider<IConnectionExecutorData>,
+    isAttached: () => boolean = () => true,
+  ): Promise<void> {
+    if (data.state === 'before' && !isAttached()) {
+      ExecutorInterrupter.interrupt(contexts);
+      return;
+    }
+
     const connectionsKey = resourceKeyList(data.connections);
     const tabs = Array.from(
       this.navigationTabsService.findTabs(
@@ -89,7 +111,7 @@ export class DataViewerTabService {
       if (data.state === 'before') {
         const canDisconnect = await this.handleTabCanClose(tab);
 
-        if (!canDisconnect) {
+        if (!canDisconnect || !isAttached()) {
           ExecutorInterrupter.interrupt(contexts);
           return;
         }
@@ -124,7 +146,7 @@ export class DataViewerTabService {
     }
   }
 
-  private handleTabRestore(tab: ITab<IObjectViewerTabState>) {
+  private handleTabRestore() {
     return true;
   }
 

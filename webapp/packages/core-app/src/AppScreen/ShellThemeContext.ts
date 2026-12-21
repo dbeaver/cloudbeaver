@@ -7,38 +7,32 @@
  */
 import { type ContextType, createContext, useContext } from 'react';
 
-import type { IUserDataBinding, useSWithTheme } from '@cloudbeaver/core-blocks';
-import { type IServiceProvider, useCurrentServiceProvider } from '@cloudbeaver/core-di';
+import type { useSWithTheme } from '@cloudbeaver/core-blocks';
+import { useEffectApplicationSessionOwner } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import type { IBoundNotificationsProps } from '@cloudbeaver/core-notifications';
-import type { IMenuBinding, MenuReader } from '@cloudbeaver/core-view';
+import { MenuBindingContext, type IMenuBinding, type MenuReader } from '@cloudbeaver/core-view';
 
 export type ShellThemeReader = Parameters<typeof useSWithTheme>[0];
 export type ShellAuthenticationReader = { readonly authenticated: boolean };
 export type ShellExceptionReporter = { logException(exception: Error | null | undefined, title?: string): void };
 
 export const ShellThemeContext = createContext<{
-  readonly provider: IServiceProvider;
+  readonly application: NonNullable<ReturnType<typeof useEffectApplicationSessionOwner>>;
   readonly theme: NonNullable<ShellThemeReader>;
-  readonly splitPreferences?: IUserDataBinding;
   readonly authentication?: ShellAuthenticationReader;
-  readonly menu?: IMenuBinding;
   readonly notifications?: Partial<ShellExceptionReporter>;
   readonly dialogOpener: IBoundNotificationsProps['dialogs'];
 } | null>(null);
 
 export function useMatchingShellThemeBinding(): ContextType<typeof ShellThemeContext> {
   const binding = useContext(ShellThemeContext);
-  const provider = useCurrentServiceProvider();
+  const application = useEffectApplicationSessionOwner();
 
-  return binding && binding.provider === provider ? binding : null;
+  return binding && binding.application === application ? binding : null;
 }
 
 export function useBoundShellTheme(): ShellThemeReader {
   return useMatchingShellThemeBinding()?.theme;
-}
-
-export function useBoundShellSplitPreferences(): IUserDataBinding | undefined {
-  return useMatchingShellThemeBinding()?.splitPreferences;
 }
 
 export function useBoundShellAuthentication(): ShellAuthenticationReader | undefined {
@@ -64,5 +58,8 @@ export function useBoundShellMenu(): MenuReader | undefined {
 }
 
 export function useBoundShellMenuBinding(): IMenuBinding | undefined {
-  return useMatchingShellThemeBinding()?.menu;
+  const binding = useContext(MenuBindingContext);
+  const application = useEffectApplicationSessionOwner();
+
+  return binding?.application === application ? binding : undefined;
 }

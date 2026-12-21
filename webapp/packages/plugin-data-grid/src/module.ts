@@ -6,20 +6,21 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import { Bootstrap, ModuleRegistry, value, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
 import { PluginBootstrap } from './PluginBootstrap.js';
-import { LocaleService } from './LocaleService.js';
+import { registerLocale } from './LocaleService.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-data-grid',
 
   configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
     if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(PluginBootstrap).addSingleton(LocaleService);
-      registerBootstrapSlot(provider => provider.getService(PluginBootstrap));
-      registerBootstrapSlot(provider => provider.getService(LocaleService));
+      const bootstrap = new PluginBootstrap();
+      serviceCollection.addTransient(PluginBootstrap, value(bootstrap));
+      registerBootstrapSlot(() => bootstrap);
+      registerBootstrapSlot(registerLocale);
     } else {
-      serviceCollection.addSingleton(Bootstrap, PluginBootstrap).addSingleton(Bootstrap, LocaleService);
+      serviceCollection.addSingleton(Bootstrap, PluginBootstrap).addSingleton(Bootstrap, registerLocale);
     }
   },
 });

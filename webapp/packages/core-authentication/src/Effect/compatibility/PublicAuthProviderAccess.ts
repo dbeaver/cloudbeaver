@@ -20,6 +20,7 @@ import {
   type IPublicAuthProviderSnapshot,
   loadPublicAuthProviders,
   publicAuthProviders,
+  readPublicAuthProviders,
 } from '../state/publicAuthProviders.js';
 
 interface IPublicAuthProviderCapture {
@@ -66,7 +67,7 @@ export class PublicAuthProviderAccess extends Bootstrap {
         observation.reportObserved();
         return active() ? session.registry.get(publicAuthProviders) : emptyPublicAuthProviders;
       },
-      read: (force, signal) => loadPublicAuthProviders(session, force, signal ? () => !signal.aborted && active() : active),
+      read: (force, signal) => Effect.runPromise(readPublicAuthProviders(session, force, active), { signal }),
     };
   }
 
@@ -95,9 +96,7 @@ export class PublicAuthProviderAccess extends Bootstrap {
           Effect.flatMap(AtomRegistry.AtomRegistry, registry => {
             const session = application.current;
 
-            return session?.active && session.registry === registry
-              ? Effect.tryPromise({ try: () => loadPublicAuthProviders(session, force), catch: cause => cause })
-              : Effect.interrupt;
+            return session?.active && session.registry === registry ? readPublicAuthProviders(session, force) : Effect.interrupt;
           }),
         );
   }

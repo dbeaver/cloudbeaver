@@ -6,20 +6,21 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import { Bootstrap, ModuleRegistry, value, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
 import { SettingsPanelPluginBootstrap } from './SettingsPanelPluginBootstrap.js';
-import { LocaleService } from './LocaleService.js';
+import { registerLocale } from './LocaleService.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-settings-panel',
 
   configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
     if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(LocaleService).addSingleton(SettingsPanelPluginBootstrap);
-      registerBootstrapSlot(provider => provider.getService(LocaleService));
-      registerBootstrapSlot(provider => provider.getService(SettingsPanelPluginBootstrap));
+      const bootstrap = new SettingsPanelPluginBootstrap();
+      serviceCollection.addTransient(SettingsPanelPluginBootstrap, value(bootstrap));
+      registerBootstrapSlot(registerLocale);
+      registerBootstrapSlot(() => bootstrap);
     } else {
-      serviceCollection.addSingleton(Bootstrap, LocaleService).addSingleton(Bootstrap, SettingsPanelPluginBootstrap);
+      serviceCollection.addSingleton(Bootstrap, registerLocale).addSingleton(Bootstrap, SettingsPanelPluginBootstrap);
     }
   },
 });

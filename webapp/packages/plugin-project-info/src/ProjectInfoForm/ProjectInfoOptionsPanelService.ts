@@ -22,4 +22,14 @@ export class ProjectInfoOptionsPanelService extends BaseOptionsPanelService<stri
   override open(tabId?: string): Promise<boolean> {
     return super.open(tabId);
   }
+
+  resetSession(): void {
+    this.optionsPanelService.invalidate(panelGetter);
+    this.itemId = null;
+  }
+
+  dispose(): void {
+    this.optionsPanelService.closeTask.removeNext(this.onClose);
+    this.resetSession();
+  }
 }

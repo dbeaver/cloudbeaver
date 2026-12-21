@@ -11,7 +11,6 @@ import {
   ExecutionContext,
   Executor,
   ExecutorInterrupter,
-  type IExecutionContextProvider,
   type IExecutor,
   type IExecutorHandler,
   type ISyncExecutor,
@@ -33,18 +32,10 @@ import { Resource } from './Resource.js';
 import { isResourceAlias } from './ResourceAlias.js';
 import { ResourceError } from './ResourceError.js';
 import type { ResourceKey, ResourceKeyFlat } from './ResourceKey.js';
-import { resourceKeyAlias } from './ResourceKeyAlias.js';
 import { isResourceKeyList, resourceKeyList } from './ResourceKeyList.js';
-import { resourceKeyListAlias } from './ResourceKeyListAlias.js';
 import { ResourceOffsetPagination } from './ResourceOffsetPagination.js';
 
-export interface IDataError<TKey> {
-  param: ResourceKey<TKey>;
-  exception: Error;
-}
-
-export const CachedResourceParamKey = resourceKeyAlias('@cached-resource/param-default');
-export const CachedResourceListEmptyKey = resourceKeyListAlias('@cached-resource/empty');
+import { CachedResourceParamKey, CachedResourceListEmptyKey, type IDataError } from './ResourceKeys.js';
 
 /**
  * CachedResource is a base class for all resources. It is used to load, cache and manage data from external sources.
@@ -368,7 +359,7 @@ export abstract class CachedResource<
     );
   }
 
-  markLoading(param: ResourceKey<TKey>, state: boolean, context?: TInclude): void {
+  markLoading(param: ResourceKey<TKey>, state: boolean): void {
     this.metadata.update(param, metadata => {
       metadata.loading = state;
     });
@@ -396,7 +387,7 @@ export abstract class CachedResource<
     }
   }
 
-  markError(exception: Error, key: ResourceKey<TKey>, include?: TInclude): ResourceError {
+  markError(exception: Error, key: ResourceKey<TKey>): ResourceError {
     exception = new ResourceError(this, key, exception.message, { cause: exception });
     const pageKey = this.aliases.isAlias(key, CachedResourceOffsetPageKey) || this.aliases.isAlias(key, CachedResourceOffsetPageListKey);
     this.metadata.update(key, metadata => {
@@ -642,13 +633,6 @@ export abstract class CachedResource<
     this.onDataOutdated.execute(key);
   }
 
-  protected async preLoadData(
-    param: ResourceKey<TKey>,
-    contexts: IExecutionContextProvider<ResourceKey<TKey>>,
-    refresh: boolean,
-    context?: TInclude,
-  ): Promise<void> {}
-
   protected abstract loader(param: ResourceKey<TKey>, include: ReadonlyArray<string> | undefined, refresh: boolean): TData | Promise<TData>;
 
   /**
@@ -712,7 +696,6 @@ export abstract class CachedResource<
     }
 
     const context = new ExecutionContext(key);
-    await this.preLoadData(key, context, true, include);
     await this.beforeLoad.execute(key, context);
 
     if (ExecutorInterrupter.isInterrupted(context)) {
@@ -735,7 +718,7 @@ export abstract class CachedResource<
           return;
         }
 
-        this.markLoading(key, true, include);
+        this.markLoading(key, true);
 
         try {
           this.logger.log('loading');
@@ -748,7 +731,7 @@ export abstract class CachedResource<
 
           return result;
         } finally {
-          this.markLoading(key, false, include);
+          this.markLoading(key, false);
         }
       },
       {
@@ -807,8 +790,6 @@ export abstract class CachedResource<
       }
     }
 
-    await this.preLoadData(key, contexts, refresh, include);
-
     if (!canEnter()) {
       return;
     }
@@ -829,7 +810,7 @@ export abstract class CachedResource<
           return;
         }
 
-        this.markLoading(key, true, include);
+        this.markLoading(key, true);
 
         try {
           attempt = prepared ?? this.captureLoadingTask(key, include, refresh);
@@ -846,7 +827,7 @@ export abstract class CachedResource<
           }
         } finally {
           if (canEnter()) {
-            this.markLoading(key, false, include);
+            this.markLoading(key, false);
           }
         }
       },
@@ -863,7 +844,7 @@ export abstract class CachedResource<
         },
         error: exception => {
           if (canEnter() && (!attempt || attempt.canComplete())) {
-            this.markError(exception, key, include);
+            this.markError(exception, key);
           }
         },
         after: () => {

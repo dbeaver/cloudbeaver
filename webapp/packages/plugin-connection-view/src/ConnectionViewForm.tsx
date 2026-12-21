@@ -14,10 +14,16 @@ import { getConnectionFormOptionsPart, type ConnectionFormContainerProps } from 
 
 import { getConnectionViewPart } from './getConnectionViewPart.js';
 
-export const ConnectionViewForm = observer<ConnectionFormContainerProps>(function ConnectionViewForm({ formState }) {
+export const ConnectionViewForm = observer<
+  ConnectionFormContainerProps & {
+    view: Parameters<typeof getConnectionViewPart>[1];
+    settings: Parameters<typeof getConnectionViewPart>[2];
+    defaults: Parameters<typeof getConnectionViewPart>[3];
+  }
+>(function ConnectionViewForm({ formState, view, settings, defaults }) {
   const translate = useTranslate();
   const optionsFormPart = getConnectionFormOptionsPart(formState);
-  const viewFormPart = getConnectionViewPart(formState);
+  const viewFormPart = getConnectionViewPart(formState, view, settings, defaults);
 
   useAutoLoad(ConnectionViewForm, [optionsFormPart, viewFormPart]);
 

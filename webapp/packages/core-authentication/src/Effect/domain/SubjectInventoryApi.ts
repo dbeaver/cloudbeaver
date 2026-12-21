@@ -15,7 +15,6 @@ import {
   getAdminUserInfo,
   getTeamGrantedUsers,
   getTeamsList,
-  getUserGrantedConnections,
   getUsersList,
   grantUserTeam,
   revokeUserTeam,
@@ -23,7 +22,6 @@ import {
   setUserCredentials,
   updateTeam,
 } from '@cloudbeaver/core-sdk/effect/authentication';
-import { addConnectionsAccess, deleteConnectionsAccess, getSubjectConnectionAccess } from '@cloudbeaver/core-sdk/effect/connections';
 import { setSubjectPermissions } from '@cloudbeaver/core-sdk/effect/root';
 import { Context, Layer } from 'effect';
 import { GraphQLClient, GraphQLGroup } from 'effect/graphql';
@@ -41,14 +39,10 @@ export class SubjectInventoryApi extends Context.Service<SubjectInventoryApi>()(
       setUserAuthRole,
       setUserCredentials,
       deleteUserCredentials,
-      getUserGrantedConnections,
-      addConnectionsAccess,
-      deleteConnectionsAccess,
       createTeam,
       deleteTeam,
       getTeamGrantedUsers,
       getTeamsList,
-      getSubjectConnectionAccess,
       setSubjectPermissions,
       updateTeam,
     ),

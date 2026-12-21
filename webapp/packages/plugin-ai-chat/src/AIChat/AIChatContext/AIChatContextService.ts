@@ -40,6 +40,8 @@ export class AIChatContextService extends Bootstrap {
 
   private context: IAIChatContextInfo | null = null;
   private releaseContextObservation?: () => void;
+  private readonly releaseIdentity: () => void;
+  private retired = false;
 
   constructor(
     private readonly connectionSchemaManagerService: ConnectionSchemaManagerService,
@@ -51,11 +53,8 @@ export class AIChatContextService extends Bootstrap {
 
     this.onContextChange = new SyncExecutor<IAIChatContextInfo | null>();
 
-    userInfoResource.onUserChange.addHandler(() => {
-      this.setContext(null);
-    });
-
-    projectsService.onActiveProjectChange.addHandler(data => {
+    const reset = () => this.setContext(null);
+    const projectChanged: Parameters<typeof projectsService.onActiveProjectChange.addHandler>[0] = data => {
       if (data.type === 'after' && this.currentContext) {
         const hasProject = data.projects.includes(this.currentContext.connectionKey.projectId);
 
@@ -63,7 +62,14 @@ export class AIChatContextService extends Bootstrap {
           this.setContext(null);
         }
       }
-    });
+    };
+
+    userInfoResource.onUserChange.addHandler(reset);
+    projectsService.onActiveProjectChange.addHandler(projectChanged);
+    this.releaseIdentity = () => {
+      userInfoResource.onUserChange.removeHandler(reset);
+      projectsService.onActiveProjectChange.removeHandler(projectChanged);
+    };
 
     makeObservable<this, 'context'>(this, {
       context: observable,
@@ -71,6 +77,10 @@ export class AIChatContextService extends Bootstrap {
   }
 
   setContext(context: IAIChatContextInfo | null): void {
+    if (this.retired) {
+      return;
+    }
+
     this.context = context;
     this.onContextChange.execute(this.context);
   }
@@ -176,6 +186,9 @@ export class AIChatContextService extends Bootstrap {
   }
 
   override dispose(): void {
+    this.retired = true;
+    this.releaseIdentity();
+    this.context = null;
     this.releaseContextObservation?.();
     this.releaseContextObservation = undefined;
   }

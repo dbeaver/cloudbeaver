@@ -5,13 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
-import { SessionExpireService } from '@cloudbeaver/core-root';
-import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
-import { EnvironmentService } from '@cloudbeaver/core-sdk';
-import { createAtom } from 'mobx';
+import { Atom } from 'effect/reactivity';
+import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 
-import { UsersResource } from '../../UsersResource.js';
+import { userEpoch, userVersions } from '../state/adminUserDetails.js';
 import type { AdminUserMetadataValue, AdminUserMetadataValues } from '../domain/AdminUserMetadata.js';
 import {
   adminUserMetadataSnapshots,
@@ -26,42 +23,19 @@ interface AdminUserMetadataSession extends AdminUserMetadataOperation {
   save(userId: string, values: AdminUserMetadataValues, ownsTarget?: () => boolean): Promise<void>;
 }
 
-@injectable(() => [EffectCompatibilityBootstrap, SessionExpireService, UsersResource, EnvironmentService])
 export class AdminUserMetadataAccess {
-  private unsubscribe?: () => void;
-  private unsubscribeSnapshots?: () => void;
-  private readonly observation = createAtom(
-    'Admin user metadata',
-    () => {
-      const application = this.runtime.applicationIfInitialized;
-
-      this.unsubscribe = application?.registry.subscribe(
-        application.session,
-        result => {
-          this.unsubscribeSnapshots?.();
-          const session = result._tag === 'Success' && result.value.active ? result.value : undefined;
-          this.unsubscribeSnapshots = session?.registry.subscribe(adminUserMetadataSnapshots, () => this.observation.reportChanged());
-          this.observation.reportChanged();
-        },
-        { immediate: true },
-      );
-    },
-    () => {
-      this.unsubscribe?.();
-      this.unsubscribeSnapshots?.();
-      this.unsubscribe = this.unsubscribeSnapshots = undefined;
-    },
-  );
-
+  readonly changes: Atom.Atom<readonly unknown[]> = Atom.make(get => [get(adminUserMetadataSnapshots), get(userEpoch), get(userVersions)] as const);
   constructor(
-    private readonly runtime: EffectCompatibilityBootstrap,
-    private readonly sessionExpireService: SessionExpireService,
-    private readonly usersResource: UsersResource,
-    private readonly environmentService: EnvironmentService,
+    private readonly session: EffectSession,
+    private readonly endpoint: string,
   ) {}
 
   get(userId: string): AdminUserMetadataValue {
     return structuredClone(this.snapshot(userId)?.value);
+  }
+
+  getUser(userId: string): import('../../UsersResource.js').AdminUser | undefined {
+    return this.snapshot(userId)?.owner.user;
   }
 
   isLoaded(userId: string): boolean {
@@ -73,18 +47,13 @@ export class AdminUserMetadataAccess {
   }
 
   capture(): AdminUserMetadataSession {
-    const session = this.runtime.applicationIfInitialized?.current;
+    const session = this.session;
 
-    if (!session?.active || this.sessionExpireService.expired) {
+    if (!session.active) {
       throw new Error('The user metadata session is unavailable');
     }
 
-    const operation = captureAdminUserMetadata(
-      session,
-      this.usersResource,
-      this.environmentService.gqlEndpoint,
-      () => !this.sessionExpireService.expired && this.runtime.applicationIfInitialized?.current === session,
-    );
+    const operation = captureAdminUserMetadata(session, this.endpoint, () => session.active);
 
     const user = (userId: string): ReturnType<AdminUserMetadataOperation['user']> => {
       const target = operation.user(userId);
@@ -109,9 +78,6 @@ export class AdminUserMetadataAccess {
   }
 
   private snapshot(userId: string) {
-    this.observation.reportObserved();
-    const session = this.runtime.applicationIfInitialized?.current;
-
-    return session?.active && !this.sessionExpireService.expired ? getAdminUserMetadataSnapshot(session, this.usersResource, userId) : undefined;
+    return this.session.active ? getAdminUserMetadataSnapshot(this.session, userId) : undefined;
   }
 }

@@ -21,7 +21,7 @@ import {
   SyncExecutor,
 } from '@cloudbeaver/core-executor';
 import { NavTreeResource, NodeManagerUtils } from '@cloudbeaver/core-navigation-tree';
-import { ProjectInfoResource, ProjectsService } from '@cloudbeaver/core-projects';
+import { ProjectInfoEventHandler, ProjectInfoResource, activeProjectMembership } from '@cloudbeaver/core-projects';
 import {
   CachedMapAllKey,
   CachedResourceListEmptyKey,
@@ -30,7 +30,6 @@ import {
   type IDataError,
   isResourceAlias,
   isResourceKeyList,
-  ResourceError,
   ResourceAliases,
   type ResourceKey,
   type ResourceKeyAlias,
@@ -49,55 +48,63 @@ import {
   type IObjectSettingsEvent,
   ObjectSettingsEventHandler,
   ServerEventId,
-  SessionDataResource,
   SessionEventSource,
   WorkspaceConfigEventHandler,
 } from '@cloudbeaver/core-root';
 import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
-import {
-  type AdminConnectionGrantInfo,
-  type AdminConnectionSearchInfo,
-  type AdminSubjectType,
-  type ConnectionConfigInput,
-  type GetUserConnectionsQueryVariables,
-  type InitConnectionMutationVariables,
-  type IObjectPropertyInfo,
-  type TestConnectionMutation,
-  WsObjectSettingsType,
-} from '@cloudbeaver/core-sdk';
-import { type GraphQLTransport, sessionGraphQLTransport } from '@cloudbeaver/core-sdk/effect';
-import { getFirstException, schemaValidationError } from '@cloudbeaver/core-utils';
+import { observeSessionReadiness } from '@cloudbeaver/core-root/Effect/state/sessionReadiness.js';
+import { type GetUserConnectionsQueryVariables, type InitConnectionMutationVariables, WsObjectSettingsType } from '@cloudbeaver/core-sdk';
+import { getFirstException, schemaValidationError, type ILoadableState } from '@cloudbeaver/core-utils';
 
 import { CONNECTION_INFO_PARAM_SCHEMA, type IConnectionInfoParams } from './CONNECTION_INFO_PARAM_SCHEMA.js';
 import { ConnectionInfoEventHandler, type IConnectionInfoEvent } from './ConnectionInfoEventHandler.js';
 import { ConnectionStateEventHandler, type IWsDataSourceConnectEvent, type IWsDataSourceDisconnectEvent } from './ConnectionStateEventHandler.js';
 import type { DatabaseConnection } from './DatabaseConnection.js';
-import { readConnectionInfo, toCompatibleConnection } from './Effect/compatibility/readConnectionInfo.js';
-import { ConnectionReadDemand } from './Effect/compatibility/ConnectionReadDemand.js';
-import { ConnectionAdmission } from './Effect/compatibility/ConnectionAdmission.js';
-import { type ConnectionInfoCustomOptions, readConnectionCustomOptions } from './Effect/compatibility/readConnectionCustomOptions.js';
+import {
+  bindConnectionInventory,
+  connectionWork,
+  confirmConnectionSynchronization,
+  supersedeConnectionDeliveries,
+  setConnectionActivationGap,
+  captureDatasourceReceipt,
+  type DatasourceReceiptKind,
+  captureConnectionAdmission,
+  invalidateConnectionInventory,
+  connectionListStatusId,
+  readConnectionInventory,
+  type ConnectionRequest,
+  type IConnectionInventoryInputs,
+} from './Effect/state/connectionInventory.js';
+import {
+  initializeDatabaseConnection,
+  closeDatabaseConnection,
+  createConnectionFromNode,
+  acceptCreatedConnection,
+  NEW_CONNECTION_SYMBOL,
+} from './Effect/state/connectionCommands.js';
+import { bindConnectionEvents } from './Effect/state/connectionReadDemand.js';
+import { bindConnectionContainers } from './Effect/state/connectionContainers.js';
 import { Effect, Exit, Scope } from 'effect';
 import { Atom } from 'effect/reactivity';
-import { readEffectiveDriverProperties } from './Effect/compatibility/readEffectiveDriverProperties.js';
-import { readStoredConnectionProperties } from './Effect/compatibility/readStoredConnectionProperties.js';
-import {
-  readConnectionConfiguration,
-  runConnectionCommand,
-  runConnectionConfiguration,
-  runConnectionRead,
-} from './Effect/compatibility/runConnectionCommand.js';
-import { type ConnectionNetworkHandler, connectionNetworkHandlers } from './Effect/state/connectionNetworkHandlersQuery.js';
 import { ConnectionListCoverage, type ConnectionListScope } from './Effect/state/ConnectionListCoverage.js';
 import {
-  captureConnectionReadFence,
+  captureSessionReadFence,
   ConnectionReadAwaitingConsent,
+  ConnectionReadSuperseded,
   connectionReadContinuity,
   type IConnectionReadFence,
   isConnectionReadBlocked,
 } from './Effect/state/ConnectionReadContinuity.js';
 import { connectionReadEpoch, ConnectionReadStatuses } from './Effect/state/ConnectionReadStatuses.js';
-import { connectionRowIdentity, connectionRowSnapshot, ConnectionRows } from './Effect/state/ConnectionRows.js';
+import {
+  connectionForNodeSnapshot,
+  connectionNodeIdentity,
+  connectionRowIdentity,
+  connectionRowSnapshot,
+  ConnectionRows,
+  invalidateProjectConnections,
+} from './Effect/state/ConnectionRows.js';
 import { ConnectionWorkLane } from './Effect/state/ConnectionWorkLane.js';
 import { observeRemovedDrivers } from './Effect/state/observeRemovedDrivers.js';
 import { getConnectionParentId } from './NavTree/getConnectionParentId.js';
@@ -111,7 +118,7 @@ export const connectionCreateReceipt: ISyncContextLoader<Pick<IDatasourceEventRe
 export type ConnectionInitConfig = InitConnectionMutationVariables;
 export type ConnectionInfoIncludes = Omit<GetUserConnectionsQueryVariables, 'id'>;
 
-export const NEW_CONNECTION_SYMBOL = Symbol('new-connection');
+export { NEW_CONNECTION_SYMBOL } from './Effect/state/connectionCommands.js';
 
 export type NewConnection = Connection & { [NEW_CONNECTION_SYMBOL]: boolean; timestamp: number };
 
@@ -121,29 +128,11 @@ export const ConnectionInfoProjectKey = resourceKeyListAliasFactory('@connection
 
 export const ConnectionInfoActiveProjectKey = resourceKeyListAlias('@connection-info/projects-active');
 
-interface IConnectionAdmission {
-  readonly invalidate: (removed?: IConnectionInfoParams) => void;
-}
-
 interface IDatasourceEventReceipt {
   readonly key: IConnectionInfoParams;
   readonly current: () => boolean;
   readonly release: () => void;
   readonly track: (work: Promise<void>) => void;
-}
-
-type DatasourceReceiptKind = 'created' | 'consent' | 'read';
-
-interface IDatasourceReceiptInvalidation {
-  readonly session: EffectSession;
-  readonly kind: DatasourceReceiptKind;
-  readonly invalidate: (key: IConnectionInfoParams | undefined, source: 'datasource' | 'row') => void;
-}
-
-interface IConnectionConsent {
-  crossedGap: boolean;
-  declined: boolean;
-  requestId?: string;
 }
 
 interface ConnectionWorkGeneration {
@@ -152,38 +141,26 @@ interface ConnectionWorkGeneration {
   readonly coverage: ConnectionListCoverage;
   readonly rows: ConnectionRows;
   readonly statuses: ConnectionReadStatuses;
-  readonly consent: Map<string, IConnectionConsent>;
   readonly synchronizationRequests: Set<string>;
-  invalidations: Array<ResourceKey<IConnectionInfoParams> | undefined>;
 }
 
-export class ConnectionReadSuperseded extends Error {}
+export { ConnectionReadSuperseded };
 
-export class ConnectionCommandPublicationError extends Error {
-  constructor(
-    readonly acknowledgement: Connection | true,
-    cause: unknown,
-  ) {
-    super('The connection command was acknowledged but local synchronization failed', { cause });
-  }
-}
+export { ConnectionCommandPublicationError } from './Effect/state/connectionCommands.js';
 
 type ConnectionReadIncludes = CachedResourceIncludeArgs<Connection, ConnectionInfoIncludes>;
 
 @injectable(() => [
-  ProjectsService,
   ProjectInfoResource,
   DataSynchronizationService,
   WorkspaceConfigEventHandler,
-  SessionDataResource,
-  ConnectionAdmission,
   ConnectionInfoEventHandler,
   ConnectionStateEventHandler,
   UserInfoResource,
   NavTreeResource,
   ObjectSettingsEventHandler,
   EffectCompatibilityBootstrap,
-  ConnectionReadDemand,
+  ProjectInfoEventHandler,
   SessionEventSource,
 ])
 export class ConnectionInfoResource {
@@ -200,35 +177,24 @@ export class ConnectionInfoResource {
   private readonly logger: ResourceLogger;
 
   private sessionUpdate: boolean;
-  private activeProjectsRevision = 0;
-  private activeProjectSet = '';
   private clearRevision = 0;
   private work?: ConnectionWorkGeneration;
   private readonly listChanges = createAtom('Connection list coverage');
   private readonly rowChanges = createAtom('Connection rows');
   private readonly statusChanges = createAtom('Connection read statuses');
-  private observingSession = false;
-  private readonly driverRemovalOwners = new WeakSet<EffectSession>();
-  private readonly idleOwners = new WeakSet<EffectSession>();
-  private readonly admissions = new Set<IConnectionAdmission>();
-  private readonly datasourceReceipts = new Set<IDatasourceReceiptInvalidation>();
   private readonly readGaps = new Set<object>();
-  private readContinuity = new AbortController();
   private onConnectionActivationGap?: () => void;
   constructor(
-    private readonly projectsService: ProjectsService,
     private readonly projectInfoResource: ProjectInfoResource,
     private readonly dataSynchronizationService: DataSynchronizationService,
     private readonly workspaceConfigEventHandler: WorkspaceConfigEventHandler,
-    private readonly sessionDataResource: SessionDataResource,
-    private readonly admission: ConnectionAdmission,
     private readonly connectionInfoEventHandler: ConnectionInfoEventHandler,
     private readonly connectionStateEventHandler: ConnectionStateEventHandler,
     private readonly userInfoResource: UserInfoResource,
     private readonly navTreeResource: NavTreeResource,
     private readonly objectSettingsEventHandler: ObjectSettingsEventHandler,
     private readonly effects: EffectCompatibilityBootstrap,
-    private readonly readDemand: ConnectionReadDemand,
+    private readonly projectEvents: ProjectInfoEventHandler,
     private readonly sessionEvents: SessionEventSource,
   ) {
     this.isEqual = this.isEqual.bind(this);
@@ -246,7 +212,6 @@ export class ConnectionInfoResource {
     this.aliases.add(ConnectionInfoActiveProjectKey, () => resourceKeyList(this.listedKeys(new Set(this.activeProjectIds()))));
 
     makeObservable(this, {
-      create: action,
       createFromNode: action,
       add: action,
       entries: computed,
@@ -278,21 +243,6 @@ export class ConnectionInfoResource {
     attachInterrupter(this.onItemDelete);
     attachInterrupter(this.onConnectionCreate, (_, context) => context.getContext(connectionCreateReceipt)?.current() === false);
 
-    let resumeTransport: (() => void) | undefined;
-    const onContinuity = (continuous: boolean) => {
-      if (continuous) {
-        const resume = resumeTransport;
-        resumeTransport = undefined;
-        resume?.();
-      } else {
-        resumeTransport ??= this.beginConnectionReadGap();
-      }
-    };
-
-    attach(this.sessionEvents.onTransportContinuity, onContinuity);
-    retain(() => resumeTransport?.());
-    onContinuity(!this.sessionEvents.isTransportInterrupted);
-
     attach(this.userInfoResource.onUserChange, () => {
       this.clear();
     });
@@ -300,16 +250,16 @@ export class ConnectionInfoResource {
     attach(this.userInfoResource.onDataOutdated, () => this.markOutdated());
     attach(this.projectInfoResource.onDataOutdated, () => this.markOutdated(CachedMapAllKey));
 
-    attach(this.projectsService.onActiveProjectChange, data => {
-      if (data.type === 'after') {
-        this.captureActiveProjects();
-      }
-    });
-
-    attach(this.sessionDataResource.onDataOutdated, () => {
-      this.sessionUpdate = true;
-      this.markOutdated();
-    });
+    retain(
+      observeSessionReadiness(this.effects.application, {
+        invalidated: () => {
+          if (active()) {
+            this.sessionUpdate = true;
+            this.markOutdated();
+          }
+        },
+      }),
+    );
 
     attach(this.navTreeResource.onNodeRename, data => {
       const connection = this.getConnectionForNode(data.newNodeId);
@@ -428,6 +378,73 @@ export class ConnectionInfoResource {
     );
 
     retain(this.objectSettingsEventHandler.receiveSettingsChanges(data => this.receiveUnboundObjectSettings(data, active)));
+    const application = this.effects.application;
+    retain(
+      application.registry.subscribe(
+        application.session,
+        result => {
+          if (this.work && !this.currentWork()) {
+            runInAction(() => {
+              const retired = this.work;
+              this.work = undefined;
+              this.cancelSynchronizationRequests(retired);
+              this.statusChanges.reportChanged();
+              this.rowChanges.reportChanged();
+              this.listChanges.reportChanged();
+            });
+          }
+
+          if (result._tag === 'Success' && result.value.active) {
+            const session = result.value;
+            session.registerIngress(bindConnectionInventory(session, this.inventoryInputs(session)));
+            session.registerIngress(
+              bindConnectionContainers(session, invalidate => {
+                const invalidateNodes = (nodes: ResourceKey<string>) =>
+                  invalidate((key, value) => {
+                    if (isResourceAlias(nodes)) {
+                      return true;
+                    }
+
+                    const nodePath = this.get(key)?.nodePath;
+
+                    return ResourceKeyUtils.some(nodes, uri => {
+                      const connection = this.getConnectionForNode(uri);
+                      return !!(
+                        (connection && isConnectionInfoParamEqual(key, createConnectionParam(connection))) ||
+                        (nodePath !== undefined && (nodePath === uri || this.navTreeResource.getNodeParents(uri).includes(nodePath))) ||
+                        value?.parentNode?.uri === uri ||
+                        value?.catalogList.some(item => item.catalog.uri === uri || item.schemaList.some(schema => schema.uri === uri)) ||
+                        value?.schemaList.some(schema => schema.uri === uri)
+                      );
+                    });
+                  });
+
+                this.navTreeResource.onDataOutdated.addHandler(invalidateNodes);
+                this.navTreeResource.onNodesDeleted.addHandler(invalidateNodes);
+
+                return () => {
+                  this.navTreeResource.onDataOutdated.removeHandler(invalidateNodes);
+                  this.navTreeResource.onNodesDeleted.removeHandler(invalidateNodes);
+                };
+              }),
+            );
+
+            this.startDriverRemovalObserver(session);
+          }
+        },
+        { immediate: true },
+      ),
+    );
+
+    retain(
+      bindConnectionEvents(this.effects.application, [
+        this.connectionInfoEventHandler,
+        this.connectionStateEventHandler,
+        this.workspaceConfigEventHandler,
+        this.objectSettingsEventHandler,
+        this.projectEvents,
+      ]),
+    );
   }
 
   observeConnectionActivationGaps(missed: () => void): () => void {
@@ -476,66 +493,30 @@ export class ConnectionInfoResource {
 
   reflectConnectionReadGap(session: EffectSession): void {
     if (this.readGaps.size && session.active && session === this.effects.applicationIfInitialized?.current) {
-      this.publishReadContinuity(true);
+      setConnectionActivationGap(session, true);
     }
   }
 
   beginConnectionReadGap(): () => void {
     const gap = {};
     this.readGaps.add(gap);
+    const session = this.effects.applicationIfInitialized?.current;
 
-    if (this.readGaps.size === 1) {
-      this.readContinuity.abort();
-      runInAction(() =>
-        Atom.batch(() => {
-          const work = this.currentWork();
-          this.publishReadContinuity(true);
-
-          for (const consent of work?.consent.values() ?? []) {
-            consent.crossedGap = true;
-          }
-
-          work?.statuses.interruptReads();
-
-          if (work?.consent.size) {
-            work.statuses.update([...work.consent.keys()], status => ({ ...status, awaitingConsent: true }));
-          }
-
-          work?.coverage.invalidate(() => true);
-          this.statusChanges.reportChanged();
-          this.listChanges.reportChanged();
-        }),
-      );
+    if (session?.active && this.readGaps.size === 1) {
+      setConnectionActivationGap(session, true);
     }
 
     return () => {
-      if (this.readGaps.delete(gap) && this.readGaps.size === 0) {
-        this.readContinuity = new AbortController();
-        runInAction(() => {
-          this.publishReadContinuity(false);
-          this.statusChanges.reportChanged();
-          this.listChanges.reportChanged();
-        });
+      const target = this.effects.applicationIfInitialized?.current;
+
+      if (this.readGaps.delete(gap) && !this.readGaps.size && target?.active) {
+        setConnectionActivationGap(target, false);
       }
     };
   }
 
-  private publishReadContinuity(interrupted: boolean): void {
-    const session = this.effects.applicationIfInitialized?.current;
-
-    if (session?.active) {
-      session.registry.set(connectionReadContinuity, { interrupted });
-    }
-  }
-
   captureReadContinuity(session: EffectSession): IConnectionReadFence {
-    const interrupted = this.readContinuity.signal.aborted || this.sessionEvents.isTransportInterrupted;
-
-    return captureConnectionReadFence(
-      this.readContinuity.signal,
-      () =>
-        session.active && session === this.effects.applicationIfInitialized?.current && !interrupted && !this.sessionEvents.isTransportInterrupted,
-    );
+    return captureSessionReadFence(session);
   }
 
   get data(): Map<IConnectionInfoParams, Connection> {
@@ -651,11 +632,6 @@ export class ConnectionInfoResource {
     return this.withConnectionRowRead(target, true, includes, undefined, () => this.get(target) as Connection | Connection[]);
   }
 
-  private dataUpdate(key: ResourceKey<IConnectionInfoParams>): void {
-    this.cleanError(key);
-    this.onDataUpdate.execute(isResourceAlias(key) ? this.aliases.transformToAlias(key) : key);
-  }
-
   private listedKeys(projects?: ReadonlySet<string>): IConnectionInfoParams[] {
     this.rowChanges.reportObserved();
     return this.currentWork()?.rows.listedKeys(projects) ?? [];
@@ -681,6 +657,49 @@ export class ConnectionInfoResource {
     return this.statusKeys(key, true).some(id => this.readStatus(id)?.connecting === true);
   }
 
+  connectionLoader(readKey: () => ResourceKey<IConnectionInfoParams> | null, lazy = false): ILoadableState {
+    const readException = () => {
+      const key = readKey();
+      return key === null ? null : this.getException(key);
+    };
+
+    return {
+      lazy,
+      get exception() {
+        return readException();
+      },
+      isLoading: () => {
+        const key = readKey();
+        return key !== null && this.isLoading(key);
+      },
+      isLoaded: () => {
+        const key = readKey();
+        return key === null || this.isLoaded(key);
+      },
+      isError() {
+        return !!getFirstException(this.exception);
+      },
+      isOutdated: () => {
+        const key = readKey();
+        return key !== null && this.isOutdated(key);
+      },
+      load: async () => {
+        const key = readKey();
+
+        if (key !== null) {
+          await this.load(key);
+        }
+      },
+      reload: async () => {
+        const key = readKey();
+
+        if (key !== null) {
+          await this.refresh(key);
+        }
+      },
+    };
+  }
+
   isLoading(key?: ResourceKey<IConnectionInfoParams>): boolean {
     return this.statusKeys(key, true).some(id => this.readStatus(id)?.loading === true);
   }
@@ -688,7 +707,7 @@ export class ConnectionInfoResource {
   isLoadable(key: ResourceKey<IConnectionInfoParams> = CachedMapAllKey, includes?: ConnectionReadIncludes): boolean {
     this.statusChanges.reportObserved();
     return (
-      !this.readContinuity.signal.aborted &&
+      !this.readGaps.size &&
       !this.sessionEvents.isTransportInterrupted &&
       !this.isReadAwaitingConsent(key) &&
       !getFirstException(this.getException(key)) &&
@@ -714,7 +733,7 @@ export class ConnectionInfoResource {
   isOutdated(key?: ResourceKey<IConnectionInfoParams>, includes?: ConnectionReadIncludes): boolean {
     this.statusChanges.reportObserved();
 
-    if (this.readContinuity.signal.aborted || this.sessionEvents.isTransportInterrupted || (key && this.isReadAwaitingConsent(key))) {
+    if (this.readGaps.size || this.sessionEvents.isTransportInterrupted || (key && this.isReadAwaitingConsent(key))) {
       return true;
     }
 
@@ -752,10 +771,6 @@ export class ConnectionInfoResource {
     return this.readStatus(this.statusId(key ?? CachedMapAllKey))?.exception ?? null;
   }
 
-  private markLoading(key: ResourceKey<IConnectionInfoParams>, loading: boolean): void {
-    this.updateStatuses(key, status => (status.loading === loading ? status : { ...status, loading }));
-  }
-
   private markLoaded(key: ResourceKey<IConnectionInfoParams>, includes?: ConnectionReadIncludes): void {
     const selected: readonly string[] | undefined = includes;
     this.updateStatuses(
@@ -778,45 +793,14 @@ export class ConnectionInfoResource {
     this.updateStatuses(key, status => (status.exception ? { ...status, exception: null } : status));
   }
 
-  private markError(error: Error, key: ResourceKey<IConnectionInfoParams>): ResourceError {
-    const work = this.currentWork();
-    let cleared = false;
-    const exception = new ResourceError(
-      {
-        cleanError: () => {
-          cleared = false;
-
-          if (work && work === this.currentWork()) {
-            this.updateStatuses(key, status => {
-              if (status.exception !== exception) {
-                return status;
-              }
-
-              cleared = true;
-
-              return { ...status, exception: null };
-            });
-          }
-        },
-        markOutdated: () => {
-          if (cleared && work === this.currentWork() && !getFirstException(this.getException(key))) {
-            this.markOutdated(key);
-          }
-        },
-      },
-      key,
-      error.message,
-      { cause: error },
-    );
-
-    this.updateStatuses(key, status => ({ ...status, exception, outdated: false }));
-    this.onDataError.execute({ param: key, exception });
-
-    return exception;
-  }
-
   private statusId(key: ResourceKeyFlat<IConnectionInfoParams>): string {
-    return isResourceAlias(key) ? this.aliases.transformToAlias(key).toString() : connectionRowIdentity(key);
+    if (!isResourceAlias(key)) {
+      return connectionRowIdentity(key);
+    }
+
+    const scope = this.listScope(key);
+
+    return scope ? connectionListStatusId(scope) : this.aliases.transformToAlias(key).toString();
   }
 
   private statusKeys(key: ResourceKey<IConnectionInfoParams> = CachedMapAllKey, includeMembers = false): string[] {
@@ -849,10 +833,6 @@ export class ConnectionInfoResource {
     }
   }
 
-  async waitLoad(): Promise<void> {
-    await this.currentWork()?.lane.wait();
-  }
-
   fenceConnectionRowReads(sessionIncarnation: string, key?: IConnectionInfoParams): void {
     const session = this.effects.applicationIfInitialized?.current;
 
@@ -860,8 +840,8 @@ export class ConnectionInfoResource {
       return;
     }
 
-    for (const receipt of this.datasourceReceipts) {
-      if (receipt.session === session && receipt.kind === 'read') {
+    for (const receipt of session.registry.get(connectionWork(session)).receipts) {
+      if (receipt.kind === 'read') {
         receipt.invalidate(key, 'row');
       }
     }
@@ -881,61 +861,15 @@ export class ConnectionInfoResource {
   }
 
   markOutdated(key?: ResourceKey<IConnectionInfoParams>): void {
-    const work = this.currentWork();
+    const session = this.currentWork()?.session;
 
-    if (!work?.lane.executing) {
-      this.markOutdatedSync(key ?? CachedMapAllKey);
+    if (!session) {
       return;
     }
 
-    if (!work.invalidations.some(queued => queued === key || (queued !== undefined && key !== undefined && this.isEqual(queued, key)))) {
-      work.invalidations.push(key);
-    }
-  }
-
-  private markOutdatedSync(key: ResourceKey<IConnectionInfoParams>): void {
-    const scope = this.listScope(key);
-    const projectIds = !scope ? ResourceKeyUtils.toArray(this.aliases.transformToKey(key)).map(target => target.projectId) : undefined;
-
-    runInAction(() => {
-      if (
-        this.currentWork()?.coverage.invalidate(receipt => {
-          if (scope?.kind === 'all') {
-            return true;
-          }
-
-          if (scope?.kind === 'active') {
-            return receipt.kind === 'active';
-          }
-
-          const affected = scope?.projectIds ?? projectIds ?? [];
-
-          return affected.length > 0 && (receipt.kind === 'all' || receipt.projectIds.some(id => affected.includes(id)));
-        })
-      ) {
-        this.listChanges.reportChanged();
-      }
-
-      const invalidate: Parameters<ConnectionReadStatuses['update']>[1] = status => ({
-        ...status,
-        invalidation: {},
-        outdated: true,
-        outdatedIncludes: status.includes,
-      });
-
-      let resolved = this.aliases.transformToKey(key);
-
-      if (scope) {
-        const projects = scope.kind === 'all' ? undefined : new Set(scope.projectIds);
-        resolved = resourceKeyList(this.keys.filter(target => !projects || projects.has(target.projectId)));
-        this.updateStatuses(key, invalidate);
-        this.updateStatuses(resolved, invalidate);
-      } else {
-        this.updateStatuses(key, invalidate, true);
-      }
-
-      this.onDataOutdated.execute(resolved);
-    });
+    const target = key ?? CachedMapAllKey;
+    const scope = this.listScope(target);
+    invalidateConnectionInventory(session, scope ?? { kind: 'exact', keys: ResourceKeyUtils.toArray(this.aliases.transformToKey(target)) });
   }
 
   private listScope(key?: ResourceKey<IConnectionInfoParams>): ConnectionListScope | undefined {
@@ -983,7 +917,7 @@ export class ConnectionInfoResource {
 
     const receipts = keys.map(key => ({
       key,
-      ...this.captureDatasourceReceipt(session, kind, changed => isConnectionInfoParamEqual(key, changed), active),
+      ...captureDatasourceReceipt(session, kind, changed => isConnectionInfoParamEqual(key, changed), active),
     }));
 
     try {
@@ -1054,75 +988,21 @@ export class ConnectionInfoResource {
     );
   }
 
-  private captureDatasourceReceipt(
-    session: EffectSession,
-    kind: DatasourceReceiptKind,
-    matches: (key: IConnectionInfoParams) => boolean,
-    active = () => true,
-  ): Omit<IDatasourceEventReceipt, 'key'> & { readonly rowInvalidated: () => boolean } {
-    const clear = this.clearRevision;
-    let superseded: 'datasource' | 'row' | undefined;
-    let tracked = 1;
-    const release = () => {
-      if (--tracked === 0) {
-        this.datasourceReceipts.delete(receipt);
-      }
-    };
-
-    const receipt: IDatasourceReceiptInvalidation = {
-      session,
-      kind,
-      invalidate: (key, source) => {
-        if (superseded !== 'datasource' && (!key || matches(key))) {
-          superseded = source;
-
-          if (source === 'datasource') {
-            this.datasourceReceipts.delete(receipt);
-          }
-        }
-      },
-    };
-
-    this.datasourceReceipts.add(receipt);
-
-    return {
-      current: () =>
-        active() && session.active && this.effects.applicationIfInitialized?.current === session && clear === this.clearRevision && !superseded,
-      rowInvalidated: () => superseded === 'row',
-      release,
-      track: work => {
-        tracked++;
-        void work.then(release, release);
-      },
-    };
-  }
-
   private supersedeDatasourceReceipts(key: IConnectionInfoParams, skip?: DatasourceReceiptKind): void {
-    for (const receipt of this.datasourceReceipts) {
-      if (receipt.kind !== skip) {
-        receipt.invalidate(key, 'datasource');
-      }
+    const session = this.currentWork()?.session;
+
+    if (!session) {
+      return;
     }
 
-    const work = this.currentWork();
-    const id = this.statusId(key);
-    const consent = skip !== 'read' ? work?.consent.get(id) : undefined;
-
-    if (work && consent) {
-      work.consent.delete(id);
-      this.updateStatuses(key, status => ({ ...status, awaitingConsent: false, invalidation: {} }));
-
-      if (consent.requestId && ![...work.consent.values()].includes(consent)) {
-        this.dataSynchronizationService.resolve(consent.requestId, false);
-      }
-    }
+    supersedeConnectionDeliveries(session, key, skip);
   }
 
   private confirmDatasourceEvent(session: EffectSession, receipts: IDatasourceEventReceipt[]): Promise<boolean> {
     const candidates = receipts.filter(receipt => receipt.current());
     const names = candidates.map(({ key }) => this.get(key)?.name).join('\n');
 
-    return this.confirmConnectionSynchronization(
+    return confirmConnectionSynchronization(
       session,
       candidates.map(receipt => receipt.key),
       names,
@@ -1130,99 +1010,8 @@ export class ConnectionInfoResource {
     );
   }
 
-  private async confirmConnectionSynchronization(
-    session: EffectSession,
-    keys: readonly IConnectionInfoParams[],
-    names: string,
-    current: () => boolean,
-  ): Promise<boolean> {
-    const admitted = () => session.active && session === this.effects.applicationIfInitialized?.current && current();
-
-    if (!keys.length || !admitted()) {
-      return false;
-    }
-
-    const work = this.connectionWork(session);
-    const consent: IConnectionConsent = {
-      crossedGap: this.readContinuity.signal.aborted || this.sessionEvents.isTransportInterrupted,
-      declined: false,
-    };
-
-    if (this.currentWork() === work && admitted()) {
-      runInAction(() =>
-        Atom.batch(() => {
-          for (const key of keys) {
-            work.consent.set(this.statusId(key), consent);
-            this.updateStatuses(key, status => ({ ...status, awaitingConsent: true, invalidation: {} }));
-          }
-        }),
-      );
-    }
-
-    let accepted: boolean | undefined;
-    let requestId: string | undefined;
-
-    try {
-      if (this.currentWork() !== work || !admitted() || !keys.some(key => work.consent.get(this.statusId(key)) === consent)) {
-        return false;
-      }
-
-      const request = this.dataSynchronizationService.requestSynchronization('connection', names);
-      requestId = consent.requestId = request.id;
-      work.synchronizationRequests.add(request.id);
-
-      if (this.currentWork() !== work || !admitted() || !keys.some(key => work.consent.get(this.statusId(key)) === consent)) {
-        this.dataSynchronizationService.resolve(request.id, false);
-      }
-
-      accepted = await request.resolver;
-
-      return accepted;
-    } finally {
-      if (requestId) {
-        work.synchronizationRequests.delete(requestId);
-      }
-
-      if (work && this.currentWork() === work) {
-        consent.declined = accepted === false;
-        runInAction(() =>
-          Atom.batch(() => {
-            const allowedProjects = new Set<string>();
-
-            for (const key of keys) {
-              if (work.consent.get(this.statusId(key)) === consent) {
-                if (!consent.declined) {
-                  work.consent.delete(this.statusId(key));
-
-                  if (consent.crossedGap) {
-                    allowedProjects.add(key.projectId);
-                  }
-                }
-
-                this.updateStatuses(key, status => ({ ...status, awaitingConsent: consent.declined && consent.crossedGap, invalidation: {} }));
-              }
-            }
-
-            if (
-              allowedProjects.size &&
-              work.coverage.invalidate(scope => scope.kind === 'all' || scope.projectIds.some(id => allowedProjects.has(id)))
-            ) {
-              this.listChanges.reportChanged();
-            }
-          }),
-        );
-      }
-    }
-  }
-
   isReadAwaitingConsent(key: ResourceKey<IConnectionInfoParams>): boolean {
-    return (
-      !this.listScope(key) &&
-      this.statusKeys(key, true).some(id => {
-        const consent = this.currentWork()?.consent.get(id);
-        return consent && (!consent.declined || consent.crossedGap);
-      })
-    );
+    return !this.listScope(key) && this.statusKeys(key, true).some(id => this.readStatus(id)?.awaitingConsent === true);
   }
 
   private assertReadAdmitted(key: ResourceKey<IConnectionInfoParams>, fence: ReturnType<ConnectionInfoResource['captureReadContinuity']>): void {
@@ -1292,603 +1081,38 @@ export class ConnectionInfoResource {
   }
 
   getConnectionForNode(nodeId: string): Connection | undefined {
-    if (!NodeManagerUtils.isDatabaseObject(nodeId)) {
-      return;
-    }
-
-    const node = this.navTreeResource.getNode(nodeId);
-
-    if (!node || !node.objectId || !node.projectId) {
-      return;
-    }
-
-    const connectionEnd = nodeId.indexOf(node.objectId);
-
-    if (connectionEnd === -1) {
-      return;
-    }
-
-    const connectionPart = nodeId.substring(0, connectionEnd + node.objectId.length);
     this.rowChanges.reportObserved();
-    const byPath = this.currentWork()?.rows.findPath(connectionPart);
+    const session = this.currentWork()?.session;
 
-    if (byPath?.projectId === node.projectId) {
-      return byPath;
-    }
-
-    const connectionId = this.getConnectionIdForNodeId(node.projectId, nodeId);
-
-    if (connectionId) {
-      return this.get(connectionId);
-    }
-
-    return undefined;
+    return session?.registry.get(connectionForNodeSnapshot(connectionNodeIdentity(this.navTreeResource.getNode(nodeId))));
   }
 
-  async create(projectId: string, config: ConnectionConfigInput): Promise<Connection> {
-    const session = this.captureConnectionSession();
-    const enter = this.captureConnectionCreation(session);
-    const input = connectionCommandConfig(config);
-    const { connection } = await runConnectionConfiguration(session, enter.requireCurrent, api => api.createConnection({ projectId, config: input }));
-
-    const created = toCompatibleConnection(connection);
-    this.assertCreatedProject(projectId, created);
-
-    if (input.hidden || !enter.current()) {
-      return created;
-    }
-
-    return this.add(created, true);
+  createFromNode(projectId: string, nodeId: string, nodeName: string): Promise<Connection> {
+    return Effect.runPromise(createConnectionFromNode(this.captureConnectionSession(), projectId, nodeId, nodeName));
   }
 
-  async searchDatabases(hosts: string | string[]): Promise<AdminConnectionSearchInfo[]> {
-    const session = this.captureConnectionSession();
-    const requested = typeof hosts === 'string' ? [hosts] : [...hosts];
-    const { databases } = await runConnectionRead(
-      session,
-      () => this.assertConnectionSession(session),
-      api => api.searchDatabases({ hosts: requested }),
-    );
-
-    return databases.map(database => ({ ...database, possibleDrivers: [...database.possibleDrivers] }));
-  }
-
-  async test(projectId: string, config: ConnectionConfigInput): Promise<TestConnectionMutation['connection']> {
-    const session = this.captureConnectionSession();
-    const input = connectionCommandConfig(config);
-    const { connection } = await readConnectionConfiguration(
-      session,
-      () => this.assertConnectionSession(session),
-      api => api.testConnection({ projectId, config: input }),
-    );
-
-    const { connectionError, connectTime, serverVersion, clientVersion, id } = connection;
-
-    return {
-      id,
-      connectTime: connectTime ?? undefined,
-      serverVersion: serverVersion ?? undefined,
-      clientVersion: clientVersion ?? undefined,
-      connectionError: connectionError
-        ? {
-            message: connectionError.message ?? undefined,
-            errorCode: connectionError.errorCode ?? undefined,
-            stackTrace: connectionError.stackTrace ?? undefined,
-          }
-        : undefined,
-    };
-  }
-
-  async createFromNode(projectId: string, nodeId: string, nodeName: string): Promise<Connection> {
-    const session = this.captureConnectionSession();
-    const enter = this.captureConnectionCreation(session);
-    const { connection } = await runConnectionCommand(session, enter.requireCurrent, api =>
-      api.createConnectionFromNode({ projectId, nodePath: nodeId, config: { name: nodeName } }),
-    );
-
-    const created = toCompatibleConnection(connection);
-    this.assertCreatedProject(projectId, created);
-
-    return enter.current() ? this.add(created) : created;
-  }
-
-  private captureConnectionCreation(session: EffectSession) {
-    const clear = this.clearRevision;
-    const current = () => session.active && clear === this.clearRevision;
-
-    return {
-      current,
-      requireCurrent: () => {
-        if (!current()) {
-          throw new Error('The connection creation was superseded');
-        }
-      },
-    };
-  }
-
-  async add(connection: Connection, isNew = false): Promise<Connection> {
-    const key = createConnectionParam(connection);
-    const exists = this.has(key);
-
-    const newConnection: NewConnection = {
-      ...connection,
-      [NEW_CONNECTION_SYMBOL]: isNew,
-      timestamp: Date.now(),
-    };
-
-    const session = this.captureConnectionSession();
-    const clear = this.clearRevision;
-    this.supersedeDatasourceReceipts(key, exists ? 'created' : undefined);
-    const receipt = this.captureDatasourceReceipt(session, 'created', target => isConnectionInfoParamEqual(key, target));
-
-    try {
-      this.publishRows(key, newConnection, 'listed');
-      const observedConnection = this.get(key) ?? newConnection;
-
-      if (!exists && receipt.current() && clear === this.clearRevision) {
-        await this.notifyConnectionCreated(observedConnection, receipt);
-      }
-
-      return observedConnection;
-    } finally {
-      receipt.release();
-    }
+  add(connection: Connection, isNew = false): Promise<Connection> {
+    return Effect.runPromise(acceptCreatedConnection(this.captureConnectionSession(), connection, isNew));
   }
 
   private async notifyConnectionCreated(connection: Connection, receipt: Pick<IDatasourceEventReceipt, 'current' | 'track'>): Promise<void> {
+    const session = this.currentWork()?.session;
+
+    if (session && receipt.current()) {
+      invalidateProjectConnections(session, [connection.projectId]);
+    }
+
     const context = new ExecutionContext(connection);
     context.addContextCreators([[connectionCreateReceipt, () => receipt]]);
     await this.onConnectionCreate.execute(connection, context);
   }
 
-  loadAccessSubjects(key: IConnectionInfoParams, isCurrent: () => boolean = () => true): Promise<AdminConnectionGrantInfo[]> {
-    return this.withConnectionAdmission(key, async ({ session, enter }) => {
-      const fence = this.captureReadContinuity(session);
-      const confirm = () => {
-        enter();
-        this.assertReadAdmitted(key, fence);
-
-        if (!isCurrent()) {
-          throw new ConnectionReadSuperseded('The connection access read was superseded');
-        }
-      };
-
-      const { subjects } = await fence.run(() => runConnectionRead(session, confirm, api => api.getConnectionAccess(key)));
-      confirm();
-
-      if (subjects.some(subject => subject.dataSourceId !== key.connectionId)) {
-        throw new Error('The grant list did not match the requested connection');
-      }
-
-      return subjects.map(subject => ({ ...subject, subjectType: subject.subjectType as AdminSubjectType }));
-    });
+  init(config: ConnectionInitConfig): Promise<Connection> {
+    return Effect.runPromise(initializeDatabaseConnection(this.captureConnectionSession(), toJS(config)));
   }
 
-  addConnectionsAccess(connectionKey: IConnectionInfoParams, subjects: string[]): Promise<void> {
-    return this.changeConnectionsAccess(connectionKey, subjects, 'grant');
-  }
-
-  deleteConnectionsAccess(connectionKey: IConnectionInfoParams, subjects: string[]): Promise<void> {
-    return this.changeConnectionsAccess(connectionKey, subjects, 'revoke');
-  }
-
-  private changeConnectionsAccess(
-    { projectId, connectionId }: IConnectionInfoParams,
-    subjects: readonly string[],
-    change: 'grant' | 'revoke',
-  ): Promise<void> {
-    return this.captureConnectionAccessChange(projectId, [connectionId], subjects, change).run();
-  }
-
-  captureConnectionAccessChange(
-    projectId: string,
-    connectionIds: readonly string[],
-    subjects: readonly string[],
-    change: 'grant' | 'revoke',
-  ): { run: (isCurrent?: () => boolean) => Promise<void> } {
-    const { session, current } = this.captureConnectionAccessScope();
-    const variables = { projectId, connectionIds: [...new Set(connectionIds)], subjects: [...new Set(subjects)] };
-
-    return {
-      run: async (isCurrent = () => true) => {
-        if (!current() || !isCurrent()) {
-          throw new ConnectionReadSuperseded('The connection access change was superseded');
-        }
-
-        const admissions = variables.connectionIds.map(connectionId => this.captureConnectionAdmission(session, { projectId, connectionId }));
-        const enter = () => {
-          if (!current() || !isCurrent()) {
-            throw new ConnectionReadSuperseded('The connection access change was superseded');
-          }
-
-          for (const admission of admissions) {
-            admission.enter();
-          }
-        };
-
-        try {
-          const acknowledged = await runConnectionCommand(session, enter, api =>
-            change === 'grant'
-              ? api.addConnectionsAccess(variables).pipe(Effect.map(result => result.addConnectionsAccess))
-              : api.deleteConnectionsAccess(variables).pipe(Effect.map(result => result.deleteConnectionsAccess)),
-          );
-
-          if (acknowledged !== true) {
-            throw new Error('The connection access change was not acknowledged');
-          }
-        } finally {
-          for (const admission of admissions) {
-            admission.release();
-          }
-        }
-      },
-    };
-  }
-
-  captureConnectionAccessScope(): { readonly session: EffectSession; readonly current: () => boolean } {
-    const session = this.captureConnectionSession();
-    const clear = this.clearRevision;
-
-    return { session, current: () => session.active && this.clearRevision === clear };
-  }
-
-  async init(config: ConnectionInitConfig): Promise<Connection> {
-    const { networkCredentials, ...options } = structuredClone(toJS(config));
-    const input = {
-      ...options,
-      networkCredentials: networkCredentials && (Array.isArray(networkCredentials) ? networkCredentials : [networkCredentials]),
-    };
-
-    const key: IConnectionInfoParams = { projectId: input.projectId, connectionId: input.connectionId };
-
-    return await this.withConnectionAdmission(key, admission =>
-      this.scheduleConnectionCommand(
-        key,
-        admission,
-        async () => {
-          const work = this.currentWork();
-          this.updateStatuses(key, status => ({ ...status, connecting: true }));
-
-          try {
-            const { connection } = await runConnectionCommand(admission.session, admission.enter, api => api.initConnection(input));
-            return this.matchConnectionAcknowledgement(key, toCompatibleConnection(connection));
-          } finally {
-            if (work === this.currentWork() && admission.current()) {
-              this.updateStatuses(key, status => ({ ...status, connecting: false }));
-            }
-          }
-        },
-        connection => this.publishConnectionAcknowledgement(key, connection, admission.current),
-      ),
-    );
-  }
-
-  async update({ projectId, connectionId }: IConnectionInfoParams, config: ConnectionConfigInput): Promise<DatabaseConnection> {
-    const key = { projectId, connectionId };
-    const input = connectionCommandConfig(config);
-
-    return await this.withConnectionAdmission(key, admission =>
-      this.scheduleConnectionCommand(
-        key,
-        admission,
-        async () => {
-          const { connection } = await runConnectionConfiguration(admission.session, admission.enter, api =>
-            api.updateConnection({ projectId, config: input }),
-          );
-
-          return this.matchConnectionAcknowledgement(key, toCompatibleConnection(connection));
-        },
-        connection => {
-          this.supersedeDatasourceReceipts(key);
-          return input.hidden
-            ? connection
-            : this.publishConnectionAcknowledgement(key, connection, admission.current, input.hidden === false ? 'listed' : undefined);
-        },
-      ),
-    );
-  }
-
-  close({ projectId, connectionId }: IConnectionInfoParams): Promise<Connection> {
-    const key = { projectId, connectionId };
-
-    return this.withConnectionAdmission(key, admission =>
-      this.scheduleConnectionCommand(
-        key,
-        admission,
-        async () => {
-          const { connection } = await runConnectionCommand(admission.session, admission.enter, api => api.closeConnection(key));
-          return this.matchConnectionAcknowledgement(key, toCompatibleConnection(connection));
-        },
-        connection => this.publishConnectionAcknowledgement(key, connection, admission.current),
-      ),
-    );
-  }
-
-  async getConnectionDriverProperties(projectId: string, config: ConnectionConfigInput): Promise<IObjectPropertyInfo[]> {
-    const session = this.captureConnectionSession();
-    const options = connectionCommandConfig(config);
-
-    // Omit draft properties: the backend would echo them instead of the effective values.
-    delete options.properties;
-
-    return await readEffectiveDriverProperties(session, { projectId, config: options });
-  }
-
-  readProviderProperties(key: IConnectionInfoParams): Promise<Record<string, unknown> | undefined> {
-    return this.readStoredProperties('provider', key);
-  }
-
-  readConnectionSummary({ projectId, connectionId }: IConnectionInfoParams): Promise<{
-    readonly value: Pick<Connection, 'driverId' | 'name' | 'folder' | 'description'>;
-    readonly isCurrent: () => boolean;
-  }> {
-    const key = { projectId, connectionId };
-
-    return this.withConnectionAdmission(key, async ({ session, current }) => {
-      const fence = this.captureReadContinuity(session);
-      const connection = await this.load(key);
-      const isCurrent = () => fence.current() && current() && this.get(key) === connection && !this.isOutdated(key);
-
-      if (!connection || !isCurrent()) {
-        throw new Error('The connection summary read was superseded');
-      }
-
-      const { driverId, name, folder, description } = connection;
-
-      return { value: { driverId, name, folder, description }, isCurrent };
-    });
-  }
-
-  readConnectionMetadata<A, E>(
-    { projectId, connectionId }: IConnectionInfoParams,
-    read: (transport: GraphQLTransport['Service'], key: IConnectionInfoParams, enter: () => void) => Effect.Effect<A, E>,
-  ): Promise<{ readonly value: A; readonly isCurrent: () => boolean }> {
-    const key = { projectId, connectionId };
-
-    return this.withConnectionAdmission(key, async ({ session, current }) => {
-      const fence = this.captureReadContinuity(session);
-      const loaded = await this.load(key);
-      const isCurrent = () => fence.current() && current() && !!loaded && this.get(key) === loaded && !this.isOutdated(key);
-      const assertCurrent = () => {
-        this.assertReadAdmitted(key, fence);
-
-        if (!isCurrent()) {
-          throw new Error('The connection metadata read is no longer admitted');
-        }
-      };
-
-      assertCurrent();
-      const result = await fence.run(() =>
-        Effect.runPromise(
-          session.run(
-            Effect.gen(function* readAdmittedConnectionMetadata() {
-              const transport = yield* Atom.get(sessionGraphQLTransport);
-
-              if (!transport) {
-                return yield* Effect.fail(new Error('The connection metadata session has no GraphQL transport'));
-              }
-
-              return yield* read(transport, key, assertCurrent);
-            }),
-          ),
-        ),
-      );
-
-      assertCurrent();
-
-      return { value: structuredClone(result), isCurrent };
-    });
-  }
-
-  readCustomOptions({ projectId, connectionId }: IConnectionInfoParams): Promise<ConnectionInfoCustomOptions> {
-    const key = { projectId, connectionId };
-
-    return this.withConnectionAdmission(key, async ({ session, enter }) => {
-      const fence = this.captureReadContinuity(session);
-      const assertCurrent = () => {
-        enter();
-        this.assertReadAdmitted(key, fence);
-      };
-
-      const connection = await this.load(key);
-      assertCurrent();
-
-      if (!connection) {
-        throw new Error(`Connection is not found (${connectionId})`);
-      }
-
-      const result = await fence.run(() => Effect.runPromise(readConnectionCustomOptions(session, key, assertCurrent)));
-      assertCurrent();
-      const options = result.find(candidate => candidate.id === connectionId && candidate.projectId === projectId);
-
-      if (!options) {
-        throw new Error(`Connection is not found (${connectionId})`);
-      }
-
-      return structuredClone(options);
-    });
-  }
-
-  readNetworkHandlers({ projectId, connectionId }: IConnectionInfoParams): Promise<ReadonlyArray<ConnectionNetworkHandler>> {
-    const key = { projectId, connectionId };
-
-    return this.withConnectionAdmission(key, async ({ session, enter }) => {
-      const fence = this.captureReadContinuity(session);
-      const connection = await this.load(key);
-      enter();
-      this.assertReadAdmitted(key, fence);
-
-      if (!connection) {
-        throw new Error(`Connection is not found (${connectionId})`);
-      }
-
-      const handlers = await fence.run(() => connectionNetworkHandlers.read(session, this, key));
-      enter();
-      this.assertReadAdmitted(key, fence);
-
-      return handlers;
-    });
-  }
-
-  readDriverProperties(key: IConnectionInfoParams): Promise<Record<string, unknown> | undefined> {
-    return this.readStoredProperties('driver', key);
-  }
-
-  private readStoredProperties(
-    kind: 'driver' | 'provider',
-    { projectId, connectionId }: IConnectionInfoParams,
-  ): Promise<Record<string, unknown> | undefined> {
-    const key = { projectId, connectionId };
-
-    return this.withConnectionAdmission(key, async ({ session, enter }) => {
-      const fence = this.captureReadContinuity(session);
-      const assertCurrent = () => {
-        enter();
-        this.assertReadAdmitted(key, fence);
-      };
-
-      const connection = await this.load(key);
-      assertCurrent();
-
-      if (!connection) {
-        throw new Error(`Connection is not found (${connectionId})`);
-      }
-
-      const properties = await fence.run(() => readStoredConnectionProperties(kind, session, key, assertCurrent));
-      assertCurrent();
-
-      return properties;
-    });
-  }
-
-  deleteConnection(key: IConnectionInfoParams): Promise<void>;
-  deleteConnection(key: ResourceKeyList<IConnectionInfoParams>): Promise<void>;
-  deleteConnection(key: ResourceKey<IConnectionInfoParams>): Promise<void>;
-  async deleteConnection(key: ResourceKey<IConnectionInfoParams>): Promise<void> {
-    const session = this.captureConnectionSession();
-    const clear = this.clearRevision;
-    const keys = this.aliases.transformToKey(key);
-    const confirmed = resourceKeyList<IConnectionInfoParams>([]);
-    const admissions = ResourceKeyUtils.toArray(keys).map(({ projectId, connectionId }) => {
-      const target = { projectId, connectionId };
-
-      return [target, this.captureConnectionAdmission(session, target)] as const;
-    });
-
-    try {
-      for (const [target, admission] of admissions) {
-        await this.scheduleConnectionCommand(
-          target,
-          admission,
-          async () => {
-            const response = await runConnectionCommand(session, admission.enter, api => api.deleteConnection(target));
-
-            if (!response.deleteConnection) {
-              throw new Error(`Connection deletion was not acknowledged (${target.connectionId})`);
-            }
-
-            return true as const;
-          },
-          acknowledgement => {
-            this.supersedeDatasourceReceipts(target);
-            this.delete(target);
-            confirmed.push(target);
-
-            return acknowledgement;
-          },
-        );
-      }
-    } finally {
-      for (const [, admission] of admissions) {
-        admission.release();
-      }
-
-      if (confirmed.length && session.active && clear === this.clearRevision) {
-        this.onDataOutdated.execute(confirmed);
-      }
-    }
-  }
-
-  private matchConnectionAcknowledgement(key: IConnectionInfoParams, connection: Connection): Connection {
-    if (!isConnectionInfoParamEqual(key, createConnectionParam(connection))) {
-      throw new Error(`Connection acknowledgement did not match the requested key (${key.connectionId})`);
-    }
-
-    return connection;
-  }
-
-  private publishConnectionAcknowledgement(
-    key: IConnectionInfoParams,
-    connection: Connection,
-    current: () => boolean,
-    visibility?: 'listed',
-  ): Connection {
-    this.publishRows(key, connection, visibility);
-
-    if (current()) {
-      this.onDataOutdated.execute(key);
-    }
-
-    return current() ? (this.get(key) ?? connection) : connection;
-  }
-
-  private async scheduleConnectionCommand<T extends Connection | true>(
-    key: IConnectionInfoParams,
-    admission: ReturnType<ConnectionInfoResource['captureConnectionAdmission']>,
-    command: () => Promise<T>,
-    publish: (acknowledgement: T) => T,
-  ): Promise<T> {
-    const { session, current, enter } = admission;
-    enter();
-    const admitted = await this.admission.admit(session, enter);
-    enter();
-
-    if (!admitted) {
-      throw new Error('The connection command was not admitted');
-    }
-
-    const work = this.connectionWork(session);
-
-    return work.lane.run(
-      async () => {
-        enter();
-        this.markLoading(key, true);
-        let acknowledgement: T;
-
-        try {
-          acknowledgement = await command();
-        } finally {
-          if (current()) {
-            this.markLoading(key, false);
-          }
-        }
-
-        if (!current()) {
-          return acknowledgement;
-        }
-
-        try {
-          return runInAction(() => {
-            const result = publish(acknowledgement);
-
-            if (current()) {
-              this.dataUpdate(key);
-            }
-
-            return result;
-          });
-        } catch (cause) {
-          throw new ConnectionCommandPublicationError(acknowledgement, cause);
-        }
-      },
-      () => this.flushConnectionInvalidations(work),
-    );
-  }
-
-  private assertCreatedProject(projectId: string, connection: Connection): void {
-    if (connection.projectId !== projectId) {
-      throw new Error(`Connection creation acknowledgement did not match the requested project (${projectId})`);
-    }
+  close(key: IConnectionInfoParams): Promise<Connection> {
+    return Effect.runPromise(closeDatabaseConnection(this.captureConnectionSession(), key));
   }
 
   private assertConnectionSession(session: EffectSession | undefined): asserts session is EffectSession {
@@ -1916,38 +1140,13 @@ export class ConnectionInfoResource {
       return current;
     }
 
-    const application = this.effects.application;
-
-    if (!this.observingSession) {
-      this.observingSession = true;
-      application.registry.subscribe(application.session, () => {
-        if (this.work && !this.currentWork()) {
-          runInAction(() => {
-            const retired = this.work;
-            this.work = undefined;
-            this.cancelSynchronizationRequests(retired);
-            this.statusChanges.reportChanged();
-            this.rowChanges.reportChanged();
-            this.listChanges.reportChanged();
-          });
-        }
-      });
-    }
-
+    this.assertConnectionSession(session);
     const work: ConnectionWorkGeneration = {
       session,
-      lane: new ConnectionWorkLane(),
-      coverage: new ConnectionListCoverage(session),
-      rows: new ConnectionRows(session),
-      statuses: new ConnectionReadStatuses(session),
-      consent: new Map(),
-      synchronizationRequests: new Set(),
-      invalidations: [],
+      ...session.registry.get(connectionWork(session)),
     };
 
     this.work = work;
-    this.startIdleInvalidation(session);
-    this.startDriverRemovalObserver(session);
 
     return work;
   }
@@ -1961,11 +1160,6 @@ export class ConnectionInfoResource {
   }
 
   private startDriverRemovalObserver(session: EffectSession): void {
-    if (this.driverRemovalOwners.has(session)) {
-      return;
-    }
-
-    this.driverRemovalOwners.add(session);
     const observe = observeRemovedDrivers(session, removed => {
       if (this.currentWork()?.session === session) {
         try {
@@ -1978,77 +1172,6 @@ export class ConnectionInfoResource {
     });
 
     void Effect.runPromiseExit(session.run(Effect.scoped(observe)));
-  }
-
-  private startIdleInvalidation(session: EffectSession): void {
-    if (this.idleOwners.has(session)) {
-      return;
-    }
-
-    this.idleOwners.add(session);
-    const check = Effect.sync(() => {
-      if (this.currentWork()?.session === session && !this.readDemand.isRetained(session) && !this.isOutdated()) {
-        this.markOutdated();
-      }
-    });
-
-    const loop = Effect.forever(Effect.andThen(Effect.sleep('5 minutes'), check));
-    void Effect.runPromiseExit(session.run(loop));
-  }
-
-  private flushConnectionInvalidations(work: ConnectionWorkGeneration): void {
-    const keys = work.invalidations;
-    work.invalidations = [];
-
-    for (const key of keys) {
-      if (this.currentWork() !== work) {
-        break;
-      }
-
-      try {
-        this.markOutdatedSync(key ?? CachedMapAllKey);
-      } catch (cause) {
-        this.logger.error(`Connection invalidation notification failed: ${String(cause)}`);
-      }
-    }
-  }
-
-  private captureConnectionAdmission(session: EffectSession, key: IConnectionInfoParams) {
-    let invalidated = false;
-    const admission: IConnectionAdmission = {
-      invalidate: removed => {
-        if (!removed || isConnectionInfoParamEqual(key, removed)) {
-          invalidated = true;
-        }
-      },
-    };
-
-    this.admissions.add(admission);
-    const current = () => session.active && !invalidated;
-
-    return {
-      session,
-      current,
-      enter: () => {
-        if (!current()) {
-          throw new Error('The connection command was superseded');
-        }
-      },
-      release: () => this.admissions.delete(admission),
-    };
-  }
-
-  private async withConnectionAdmission<A>(
-    key: IConnectionInfoParams,
-    run: (admission: ReturnType<ConnectionInfoResource['captureConnectionAdmission']>) => Promise<A>,
-  ): Promise<A> {
-    const admission = this.captureConnectionAdmission(this.captureConnectionSession(), key);
-
-    try {
-      return await run(admission);
-    } finally {
-      admission.release();
-    }
   }
 
   cleanNewFlags(): void {
@@ -2098,22 +1221,11 @@ export class ConnectionInfoResource {
     return ResourceKeyUtils.isIntersect(this.aliases.transformToKey(left), this.aliases.transformToKey(right), isConnectionInfoParamEqual);
   }
 
-  private captureActiveProjects() {
-    const ids = this.activeProjectIds();
-    const set = JSON.stringify(ids);
-
-    if (set !== this.activeProjectSet) {
-      this.activeProjectSet = set;
-      this.activeProjectsRevision++;
-      this.cleanError(ConnectionInfoActiveProjectKey);
-      this.markOutdatedSync(ConnectionInfoActiveProjectKey);
-    }
-
-    return { ids, revision: this.activeProjectsRevision };
-  }
-
   private activeProjectIds(): string[] {
-    return [...new Set(this.projectsService.activeProjects.map(project => project.id))].sort();
+    this.listChanges.reportObserved();
+    const session = this.currentWork()?.session;
+
+    return session ? [...new Set(session.registry.get(activeProjectMembership).map(project => project.id))].sort() : [];
   }
 
   private loadData(
@@ -2133,332 +1245,120 @@ export class ConnectionInfoResource {
     accept: (loaded: boolean) => A,
   ): Promise<A> {
     const session = event?.session ?? this.captureConnectionSession();
-    const fence = this.captureReadContinuity(session);
-    fence.enter();
-    const owner = this.captureConnectionCreation(session);
     const normalized = isResourceAlias(key) ? this.aliases.transformToAlias(key) : key;
-    const scope = this.listScope(normalized);
-    const selected = scope ? [] : ResourceKeyUtils.toArray(this.aliases.transformToKey(normalized));
-    const matches = (changed: IConnectionInfoParams) => {
-      if (scope?.kind === 'all') {
-        return true;
-      }
+    const request = this.listScope(normalized) ?? { kind: 'exact' as const, keys: ResourceKeyUtils.toArray(this.aliases.transformToKey(normalized)) };
+    const epoch = session.registry.get(connectionReadEpoch);
+    const fence = this.captureReadContinuity(session);
+    const loaded = await Effect.runPromise(readConnectionInventory(session, request, refresh, includes, event));
+    fence.enter();
 
-      if (scope?.kind === 'active') {
-        return this.activeProjectIds().includes(changed.projectId);
-      }
-
-      return scope ? scope.projectIds.includes(changed.projectId) : selected.some(target => isConnectionInfoParamEqual(target, changed));
-    };
-
-    let forceRead = event?.forceRead === true;
-
-    while (true) {
-      const receipt = this.captureDatasourceReceipt(session, 'read', matches);
-
-      try {
-        const loaded = await fence.run(() =>
-          this.loadDataForOwner(
-            normalized,
-            refresh,
-            includes,
-            session,
-            fence,
-            () => fence.current() && receipt.current() && (!event || event.current()),
-            owner.current,
-            forceRead,
-          ),
-        );
-
-        if (!receipt.current() || event?.current() === false) {
-          throw new ConnectionReadSuperseded('The connection row read was superseded before delivery');
-        }
-
-        if (!event) {
-          this.assertReadAdmitted(key, fence);
-        }
-
-        return accept(loaded);
-      } catch (error) {
-        if (!receipt.rowInvalidated()) {
-          throw error;
-        }
-
-        this.assertReadAdmitted(key, fence);
-
-        if (event || !owner.current()) {
-          throw new ConnectionReadSuperseded('The connection row read crossed an ingress invalidation');
-        }
-
-        forceRead = true;
-      } finally {
-        receipt.release();
-      }
+    if (session.registry.get(connectionReadEpoch) !== epoch || event?.current() === false) {
+      throw new ConnectionReadSuperseded('The connection read was superseded before delivery');
     }
+
+    if (!event) {
+      this.assertReadAdmitted(key, fence);
+    }
+
+    return accept(loaded);
   }
 
-  private async loadDataForOwner(
-    normalized: ResourceKey<IConnectionInfoParams>,
-    refresh: boolean,
-    includes: ConnectionReadIncludes | undefined,
-    session: EffectSession,
-    fence: ReturnType<ConnectionInfoResource['captureReadContinuity']>,
-    current: () => boolean,
-    ownerCurrent: () => boolean,
-    forceRead = false,
-  ): Promise<boolean> {
-    const active = this.aliases.isAlias(normalized, ConnectionInfoActiveProjectKey);
-    const enter = () => {
-      this.assertReadAdmitted(normalized, fence);
-
-      if (!current()) {
-        throw new ConnectionReadSuperseded('The queued connection info read was superseded');
+  private inventoryInputs(session: EffectSession): IConnectionInventoryInputs {
+    this.connectionWork(session);
+    const keyOf = (request: ConnectionRequest): ResourceKey<IConnectionInfoParams> => {
+      switch (request.kind) {
+        case 'all':
+          return CachedMapAllKey;
+        case 'active':
+          return ConnectionInfoActiveProjectKey;
+        case 'projects':
+          return ConnectionInfoProjectKey(...request.projectIds);
+        case 'exact':
+          return request.keys.length === 1 ? request.keys[0]! : resourceKeyList([...request.keys]);
       }
     };
 
-    enter();
-
-    if (active) {
-      this.captureActiveProjects();
-    }
-
-    if (!refresh && !forceRead) {
-      const exception = getFirstException(this.getException(normalized));
-
-      if (exception) {
-        throw exception;
-      }
-
-      if (!this.isLoadable(normalized, includes)) {
-        return false;
-      }
-    }
-
-    if (!this.listScope(normalized)) {
-      this.connectionWork(session).statuses.update(this.statusKeys(normalized, true), status =>
-        status.needsExactRead ? status : { ...status, needsExactRead: true },
-      );
-    }
-
-    const admitted = await this.admission.admit(session, enter);
-    enter();
-
-    if (!admitted) {
-      return false;
-    }
-
-    const work = this.connectionWork(session);
-
-    return work.lane.run(
-      async () => {
-        enter();
-
-        if (active) {
-          this.captureActiveProjects();
-        }
-
-        if (!refresh && !forceRead) {
-          const exception = getFirstException(this.getException(normalized));
-
-          if (exception) {
-            throw exception;
-          }
-
-          if (!this.isLoadable(normalized, includes)) {
-            return false;
-          }
-        }
-
-        if (refresh) {
-          this.markOutdatedSync(normalized);
-        }
-
-        enter();
-
-        this.markLoading(normalized, true);
-
-        try {
-          while (current()) {
-            const membership = active ? this.captureActiveProjects() : undefined;
-
-            try {
-              await fence.run(() => this.readRows(normalized, session, current, enter, membership));
-            } catch (error) {
-              if (membership && current() && membership.revision !== this.captureActiveProjects().revision) {
-                continue;
-              }
-
-              throw error;
-            }
-
-            if (!current()) {
-              break;
-            }
-
-            if (membership && membership.revision !== this.captureActiveProjects().revision) {
-              continue;
-            }
-
-            runInAction(() =>
-              Atom.batch(() => {
-                enter();
-                const scope = this.listScope(normalized);
-
-                if (scope) {
-                  work.coverage.accept(scope);
-                  this.listChanges.reportChanged();
-                } else {
-                  this.markUpdated(normalized);
-                  this.markLoaded(normalized, includes);
-                }
-
-                this.markLoading(normalized, false);
-                this.dataUpdate(normalized);
-              }),
-            );
-
-            return true;
-          }
-
-          throw new ConnectionReadSuperseded('The connection info read was superseded');
-        } catch (error) {
-          this.assertReadAdmitted(normalized, fence);
-
-          if (current() && !(error instanceof ConnectionReadSuperseded) && !isConnectionReadBlocked(error)) {
-            this.markError(error instanceof Error ? error : new Error('Connection info could not be read', { cause: error }), normalized);
-          }
-
-          throw error;
-        } finally {
-          if (ownerCurrent() && this.currentWork() === work) {
-            this.markLoading(normalized, false);
-          }
-        }
-      },
-      () => this.flushConnectionInvalidations(work),
-    );
-  }
-
-  private async readRows(
-    key: ResourceKey<IConnectionInfoParams>,
-    session: EffectSession,
-    current: () => boolean,
-    enter: () => void,
-    membership: ReturnType<ConnectionInfoResource['captureActiveProjects']> | undefined,
-  ): Promise<void> {
-    const activeProjectList = this.aliases.isAlias(key, ConnectionInfoActiveProjectKey);
-    const projectList = this.aliases.isAlias(key, ConnectionInfoProjectKey);
-    const list = activeProjectList || projectList || this.aliases.isAlias(key, CachedMapAllKey);
-    const projectIds = membership?.ids ?? (projectList ? [...projectList.options.projectIds] : undefined);
-
-    const projects = projectIds && new Set(projectIds);
-    const requested = list
-      ? []
-      : ResourceKeyUtils.toArray(this.aliases.transformToKey(key)).map(({ projectId, connectionId }) => ({ projectId, connectionId }));
-
-    const identity = ({ projectId, connectionId }: IConnectionInfoParams) => JSON.stringify([projectId, connectionId]);
-    const candidates = list ? this.listedKeys(projects) : requested;
-    const before = list ? this.keys.filter(key => !projects || projects.has(key.projectId)) : requested;
-    const observed = new Map(before.map(key => [identity(key), this.get(key)]));
-
-    let invalidated = false;
-    const read: IConnectionAdmission = {
-      invalidate: removed => {
-        if (
-          !removed ||
-          (list ? !projects || projects.has(removed.projectId) : requested.some(target => isConnectionInfoParamEqual(target, removed)))
-        ) {
-          invalidated = true;
-        }
-      },
-    };
-
-    const assertCurrent = () => {
-      enter();
-
-      if (!session.active || !current() || invalidated || (membership && membership.revision !== this.captureActiveProjects().revision)) {
-        throw new ConnectionReadSuperseded('The connection info read was superseded');
-      }
-    };
-
-    this.admissions.add(read);
-
-    try {
-      const connectionsList: Connection[] = [];
-
-      if (list) {
-        const connections = projectIds?.length === 0 ? [] : await readConnectionInfo(session, { projectIds }, assertCurrent);
-
-        if (projects && connections.some(connection => !projects.has(connection.projectId))) {
-          throw new Error('Connection info returned a connection outside the requested projects');
-        }
-
-        connectionsList.push(...connections);
-      } else {
-        for (const selected of requested) {
-          const connections = await readConnectionInfo(session, selected, assertCurrent);
-          const connection = connections.find(candidate => isConnectionInfoParamEqual(selected, createConnectionParam(candidate)));
-
-          if (!connection) {
-            throw new Error(`Connection is not found (${selected.connectionId})`);
-          }
-
-          connectionsList.push(connection);
-        }
-      }
-
-      assertCurrent();
-      this.admissions.delete(read);
-
-      runInAction(() =>
-        Atom.batch(() => {
-          if (list) {
-            const received = new Set(connectionsList.map(connection => JSON.stringify([connection.projectId, connection.id])));
-            const removed = candidates.filter(
-              key => !received.has(identity(key)) && !this.isReadAwaitingConsent(key) && this.get(key) === observed.get(identity(key)),
-            );
-
-            const work = this.currentWork();
-
-            if (work && removed.length) {
-              for (const target of removed) {
-                work.rows.unlist(target);
-              }
-
-              this.updateStatuses(resourceKeyList(removed), status => ({
-                ...status,
-                invalidation: {},
-                needsExactRead: true,
-                outdated: true,
-                exception: null,
-                outdatedIncludes: status.includes,
-              }));
-
-              this.rowChanges.reportChanged();
-            }
-          }
-
-          assertCurrent();
-          const accepted = connectionsList.filter(connection => {
-            const key = createConnectionParam(connection);
-            return !this.isReadAwaitingConsent(key) && this.get(key) === observed.get(identity(key));
-          });
-
-          this.publishRows(
-            resourceKeyList(accepted.map(createConnectionParam)),
-            accepted,
-            list ? 'listed' : undefined,
-            current,
-            list ? target => !this.currentWork()?.statuses.get(this.statusId(target)).needsExactRead : undefined,
-          );
+    return {
+      transport: this.sessionEvents,
+      activationGap: this.readGaps.size > 0,
+      changed: () => this.statusChanges.reportChanged(),
+      synchronization: this.dataSynchronizationService,
+      listsChanged: () => this.listChanges.reportChanged(),
+      beforeRemoval: key => this.onItemDelete.execute(key),
+      removalPublished: key =>
+        runInAction(() => {
+          this.rowChanges.reportChanged();
+          this.statusChanges.reportChanged();
+          this.listChanges.reportChanged();
+          this.onDataOutdated.execute(resourceKeyList([key]));
         }),
-      );
+      beforeCreation: (key, exists) => this.supersedeDatasourceReceipts(key, exists ? 'created' : undefined),
+      creationPublished: (key, closed, current) =>
+        runInAction(() => {
+          this.rowChanges.reportChanged();
+          this.statusChanges.reportChanged();
 
-      assertCurrent();
-      this.sessionUpdate = false;
-    } finally {
-      this.admissions.delete(read);
-    }
+          if (closed && current()) {
+            this.onConnectionClose.execute(key);
+          }
+
+          if (current()) {
+            this.onItemUpdate.execute(key);
+          }
+        }),
+      notifyCreated: (connection, receipt) => this.notifyConnectionCreated(connection, receipt),
+      commandPublished: (key, closed, current) =>
+        runInAction(() => {
+          this.rowChanges.reportChanged();
+          this.statusChanges.reportChanged();
+
+          if (closed && current()) {
+            this.onConnectionClose.execute(key);
+          }
+
+          if (current()) {
+            this.onItemUpdate.execute(key);
+          }
+
+          if (current()) {
+            this.onDataOutdated.execute(key);
+          }
+
+          if (current()) {
+            this.onDataUpdate.execute(key);
+          }
+        }),
+      failed: (request, exception) => this.onDataError.execute({ param: keyOf(request), exception }),
+      outdated: keys =>
+        runInAction(() => {
+          this.statusChanges.reportChanged();
+          this.listChanges.reportChanged();
+          this.onDataOutdated.execute(resourceKeyList([...keys]));
+        }),
+      published: (request, accepted, closed, current) =>
+        runInAction(() => {
+          this.rowChanges.reportChanged();
+          this.listChanges.reportChanged();
+          this.statusChanges.reportChanged();
+
+          for (const target of closed) {
+            if (!current()) {
+              return;
+            }
+
+            this.onConnectionClose.execute(target);
+          }
+
+          if (current() && accepted.length) {
+            this.onItemUpdate.execute(resourceKeyList(accepted));
+          }
+
+          if (current()) {
+            this.sessionUpdate = false;
+            this.onDataUpdate.execute(keyOf(request));
+          }
+        }),
+    };
   }
 
   private async receiveUnboundObjectSettings(data: IObjectSettingsEvent, active: () => boolean): Promise<void> {
@@ -2474,7 +1374,7 @@ export class ConnectionInfoResource {
     }
 
     const key = createConnectionParam(data.projectId, data.objectId);
-    const admission = session?.active && this.isConnected(key) ? this.captureConnectionAdmission(session, key) : undefined;
+    const admission = session?.active && this.isConnected(key) ? captureConnectionAdmission(session, key) : undefined;
     const name = admission ? (this.get(key)?.name ?? '') : '';
     const compatibilityCurrent = this.captureDatasourceCompatibility();
     const current = () =>
@@ -2484,14 +1384,10 @@ export class ConnectionInfoResource {
       compatibilityCurrent() &&
       admission?.current() === true;
 
-    try {
-      missed();
+    missed();
 
-      if (admission && current()) {
-        await this.confirmConnectionSynchronization(admission.session, [key], name, current);
-      }
-    } finally {
-      admission?.release();
+    if (admission && current()) {
+      await confirmConnectionSynchronization(admission.session, [key], name, current);
     }
   }
 
@@ -2522,13 +1418,13 @@ export class ConnectionInfoResource {
 
     const key = createConnectionParam(data.projectId, data.objectId);
 
-    const admission = this.captureConnectionAdmission(session, key);
+    const admission = captureConnectionAdmission(session, key);
     const current = () => receiving() && admission.current();
 
     try {
       if (this.isConnected(key)) {
         const connection = this.get(key);
-        const state = await this.confirmConnectionSynchronization(session, [key], connection?.name ?? '', current);
+        const state = await confirmConnectionSynchronization(session, [key], connection?.name ?? '', current);
 
         if (!state || !current()) {
           return;
@@ -2557,8 +1453,6 @@ export class ConnectionInfoResource {
       if (current() && !isConnectionReadBlocked(error)) {
         throw error;
       }
-    } finally {
-      admission.release();
     }
   }
 
@@ -2666,6 +1560,14 @@ export class ConnectionInfoResource {
 
       const statuses = current ? targets.map(target => this.statusId(target)) : [...this.statusKeys(key), ...this.statusKeys(resolved)];
       this.currentWork()?.statuses.remove(statuses);
+
+      if (session) {
+        invalidateProjectConnections(
+          session,
+          targets.map(key => key.projectId),
+        );
+      }
+
       this.statusChanges.reportChanged();
     });
   }
@@ -2676,10 +1578,6 @@ export class ConnectionInfoResource {
   }
 
   private dataDelete(key: IConnectionInfoParams): void {
-    for (const admission of this.admissions) {
-      admission.invalidate(key);
-    }
-
     this.currentWork()?.rows.remove(key);
     this.rowChanges.reportChanged();
   }
@@ -2697,7 +1595,6 @@ export class ConnectionInfoResource {
 
   private resetDataToDefault(): void {
     this.clearRevision++;
-    this.datasourceReceipts.clear();
     const work = this.currentWork();
     this.cancelSynchronizationRequests(work);
     work?.coverage.clear();
@@ -2715,8 +1612,8 @@ export class ConnectionInfoResource {
 
     this.work = undefined;
 
-    for (const admission of this.admissions) {
-      admission.invalidate();
+    if (work?.session.active) {
+      this.connectionWork(work.session);
     }
   }
 
@@ -2729,15 +1626,6 @@ export class ConnectionInfoResource {
 
     return parse.success;
   }
-}
-
-function connectionCommandConfig(config: ConnectionConfigInput) {
-  const { networkHandlersConfig, ...options } = structuredClone(toJS(config));
-
-  return {
-    ...options,
-    networkHandlersConfig: networkHandlersConfig && (Array.isArray(networkHandlersConfig) ? networkHandlersConfig : [networkHandlersConfig]),
-  };
 }
 
 export function isConnectionInfoParamEqual(param: IConnectionInfoParams, second: IConnectionInfoParams): boolean {

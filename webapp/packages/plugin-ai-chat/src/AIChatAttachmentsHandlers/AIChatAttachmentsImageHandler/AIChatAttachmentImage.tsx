@@ -8,9 +8,7 @@
 
 import { observer } from 'mobx-react-lite';
 
-import { ImageLightboxDialog } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService } from '@cloudbeaver/core-dialogs';
+import { useSessionDialogs, ImageLightboxDialog } from '@cloudbeaver/core-blocks';
 import { clsx, UnstyledButton } from '@dbeaver/ui-kit';
 
 interface Props {
@@ -20,7 +18,7 @@ interface Props {
 }
 
 export const AIChatAttachmentImage = observer<Props>(function AIChatAttachmentImage({ source, name, className }) {
-  const commonDialogService = useService(CommonDialogService);
+  const commonDialogService = useSessionDialogs();
 
   function openImage(): void {
     void commonDialogService.open(ImageLightboxDialog, { src: source, alt: name });

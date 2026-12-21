@@ -8,31 +8,33 @@
 import { type ComponentProps, Suspense } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
-import { BoundBodyLazy } from '@cloudbeaver/core-app';
+import { bindApplicationViews, BoundBodyLazy } from '@cloudbeaver/core-app';
 import {
   DisplayError,
   ErrorBoundary,
   ExceptionMessage,
-  type LanguageSelectionSource,
   Loader,
+  SessionFeedbackContext,
+  StyleThemeContext,
   s,
   TranslationRenderContext,
 } from '@cloudbeaver/core-blocks';
 import { App, AppContext, HideAppLoadingScreen, IServiceProvider, ServiceProvider } from '@cloudbeaver/core-di';
+import type { ApplicationRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationRegistration.js';
 import type { EffectRuntimeService } from '@cloudbeaver/core-root/Effect/lifecycle/EffectRuntimeService.js';
 import { EffectRuntimeProvider } from '@cloudbeaver/core-root/Effect/react/EffectRuntimeProvider.js';
 import type { Context } from 'effect';
 
 import styles from './renderLayout.module.css';
-import { defaultTranslateFn, TranslateContext } from '@dbeaver/react-translate';
-import type { LocalizationService } from '@cloudbeaver/core-localization';
+import { TranslateContext } from '@dbeaver/react-translate';
 
 export interface IApplicationRenderBinding {
   readonly application: Context.Service.Shape<typeof EffectRuntimeService>;
+  readonly feedback: NonNullable<React.ContextType<typeof SessionFeedbackContext>>;
   readonly retry: () => void;
-  readonly translate: LocalizationService['translate'];
-  readonly translationSource?: Pick<LocalizationService, 'translate' | 'subscribeTranslation'>;
-  readonly languageSelection?: LanguageSelectionSource;
+  readonly translation: NonNullable<React.ContextType<typeof TranslationRenderContext>>;
+  readonly styles: NonNullable<React.ContextType<typeof StyleThemeContext>>;
+  readonly viewRegistration: ApplicationRegistration;
   readonly body: ComponentProps<typeof BoundBodyLazy>;
 }
 
@@ -69,35 +71,38 @@ export function renderLayout(app: App): IRender {
       }
     },
     renderApp(serviceProvider, binding) {
-      const translation = binding.translationSource
-        ? { provider: serviceProvider, source: binding.translationSource, languageSelection: binding.languageSelection }
-        : null;
+      const views = bindApplicationViews(binding.viewRegistration);
+      const body = <BoundBodyLazy {...binding.body} />;
 
       this.initRoot().render(
         <AppContext value={app}>
           <TranslateContext.Provider
             value={{
-              translate: binding.translate || defaultTranslateFn,
+              translate: binding.translation.source.translate,
             }}
           >
             <ErrorBoundary fallback={<HideAppLoadingScreen />} simple>
               <ServiceProvider provider={serviceProvider}>
-                <TranslationRenderContext.Provider value={translation}>
-                  <EffectRuntimeProvider
-                    application={binding.application}
-                    fallback={<Loader className={s(styles, { loader: true })} />}
-                    errorSlot={error => (
-                      <ExceptionMessage exception={error instanceof Error ? error : new Error(String(error))} onRetry={binding.retry} />
-                    )}
-                  >
-                    <ErrorBoundary fallback={<HideAppLoadingScreen />} root>
-                      <Suspense fallback={<Loader className={s(styles, { loader: true })} />}>
-                        <BoundBodyLazy {...binding.body} />
-                        <HideAppLoadingScreen />
-                      </Suspense>
-                    </ErrorBoundary>
-                  </EffectRuntimeProvider>
-                </TranslationRenderContext.Provider>
+                <SessionFeedbackContext.Provider value={binding.feedback}>
+                  <TranslationRenderContext.Provider value={binding.translation}>
+                    <StyleThemeContext.Provider value={binding.styles}>
+                      <EffectRuntimeProvider
+                        application={binding.application}
+                        fallback={<Loader className={s(styles, { loader: true })} />}
+                        errorSlot={error => (
+                          <ExceptionMessage exception={error instanceof Error ? error : new Error(String(error))} onRetry={binding.retry} />
+                        )}
+                      >
+                        <ErrorBoundary fallback={<HideAppLoadingScreen />} root>
+                          <Suspense fallback={<Loader className={s(styles, { loader: true })} />}>
+                            <views.Provider value={views.value}>{body}</views.Provider>
+                            <HideAppLoadingScreen />
+                          </Suspense>
+                        </ErrorBoundary>
+                      </EffectRuntimeProvider>
+                    </StyleThemeContext.Provider>
+                  </TranslationRenderContext.Provider>
+                </SessionFeedbackContext.Provider>
               </ServiceProvider>
             </ErrorBoundary>
           </TranslateContext.Provider>

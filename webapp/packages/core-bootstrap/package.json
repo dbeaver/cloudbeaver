@@ -38,6 +38,7 @@
     "@cloudbeaver/core-routing": "workspace:*",
     "@cloudbeaver/core-sdk": "workspace:*",
     "@cloudbeaver/core-theming": "workspace:*",
+    "@cloudbeaver/core-ui": "workspace:*",
     "@cloudbeaver/core-utils": "workspace:*",
     "@dbeaver/react-translate": "workspace:*",
     "effect": "4.1.4",

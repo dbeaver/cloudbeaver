@@ -5,28 +5,32 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { ActiveUserReadSuperseded } from '@cloudbeaver/core-authentication/Effect/compatibility/readActiveUser.js';
+import { registerProviderLogin } from '@cloudbeaver/core-authentication/Effect/state/providerAdmission.js';
 import { observable } from 'mobx';
 
-import { AdministrationScreenService } from '@cloudbeaver/core-administration';
-import {
-  AppAuthService,
-  AUTH_PROVIDER_LOCAL_ID,
-  AuthProviderContext,
-  AuthProviderService,
-  PublicAuthProviderAccess,
-  type RequestedProvider,
-  UserInfoResource,
-  type UserLogoutInfo,
-} from '@cloudbeaver/core-authentication';
+import { AdministrationScreenService, registerAdministrationPermissionCheck } from '@cloudbeaver/core-administration';
+import { AppAuthService, PublicAuthProviderAccess, UserInfoResource, type UserLogoutInfo } from '@cloudbeaver/core-authentication';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { Executor, ExecutorInterrupter, type IExecutionContextProvider, type IExecutorHandler } from '@cloudbeaver/core-executor';
-import { type ISessionAction, ServerConfigResource, sessionActionContext, SessionActionService, SessionDataResource } from '@cloudbeaver/core-root';
+import { type Executor, ExecutorInterrupter, type IExecutionContextProvider, type IExecutorHandler } from '@cloudbeaver/core-executor';
+import { type ISessionAction, ServerConfigResource, sessionActionContext, SessionActionService } from '@cloudbeaver/core-root';
+import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
+import { observeSessionReadiness } from '@cloudbeaver/core-root/Effect/state/sessionReadiness.js';
+import type { ApplicationRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationRegistration.js';
 import { ScreenService, WindowsService } from '@cloudbeaver/core-routing';
 import { NavigationService } from '@cloudbeaver/core-ui';
 import { uuid } from '@cloudbeaver/core-utils';
 
+import {
+  type acquireAuthenticationEvents,
+  AuthenticationEvents,
+  type IAuthenticationBeforeLinks,
+  type IAuthenticationLoginRegistration,
+  retainAuthenticationBeforeLinks,
+  retainAuthenticationLoginHandler,
+} from './AuthenticationEvents.js';
 import { AuthDialogService } from './Dialog/AuthDialogService.js';
 import type { IAuthOptions } from './IAuthOptions.js';
 import { isAutoLoginSessionAction } from './isAutoLoginSessionAction.js';
@@ -40,9 +44,8 @@ export type AuthEventType = 'before' | 'after';
   UserInfoResource,
   NotificationService,
   AdministrationScreenService,
-  AuthProviderService,
   PublicAuthProviderAccess,
-  SessionDataResource,
+  EffectCompatibilityBootstrap,
   ServerConfigResource,
   WindowsService,
   SessionActionService,
@@ -64,21 +67,19 @@ export class AuthenticationService extends Bootstrap {
     private readonly userInfoResource: UserInfoResource,
     private readonly notificationService: NotificationService,
     private readonly administrationScreenService: AdministrationScreenService,
-    private readonly authProviderService: AuthProviderService,
     private readonly authProviders: PublicAuthProviderAccess,
-    private readonly sessionDataResource: SessionDataResource,
+    private readonly effects: EffectCompatibilityBootstrap,
     private readonly serverConfigResource: ServerConfigResource,
     private readonly windowsService: WindowsService,
     private readonly sessionActionService: SessionActionService,
-    private readonly navigationService: NavigationService,
+    navigationService: NavigationService,
+    private readonly events?: ReturnType<typeof acquireAuthenticationEvents>,
   ) {
     super();
 
-    this.onLogout = new Executor();
-    this.onLogin = new Executor();
-
-    this.onLogout.before(this.navigationService.navigationTask);
-    this.onLogin.before(this.navigationService.navigationTask, undefined, () => userInfoResource.isAnonymous());
+    const { onLogout, onLogin } = events ?? AuthenticationEvents.unscoped(navigationService.navigationTask, () => userInfoResource.isAnonymous());
+    this.onLogout = onLogout;
+    this.onLogin = onLogin;
 
     this.authPromise = null;
     this.configureAuthProvider = null;
@@ -93,6 +94,22 @@ export class AuthenticationService extends Bootstrap {
     this.configureIdentityProvider = action;
   }
 
+  registerLoginHandler(handler: IExecutorHandler<AuthEventType>): IAuthenticationLoginRegistration {
+    if (this.events?.onLogin === this.onLogin) {
+      return this.events.registerLoginHandler(handler);
+    }
+
+    return retainAuthenticationLoginHandler(this.onLogin, handler);
+  }
+
+  retainBeforeAuthentication<T>(links: IAuthenticationBeforeLinks<T>): () => void {
+    if (this.events?.onLogin === this.onLogin && this.events.onLogout === this.onLogout) {
+      return this.events.retainBeforeLinks(links);
+    }
+
+    return retainAuthenticationBeforeLinks(this, links);
+  }
+
   async authUser(providerId: string | null = null, linkUser?: boolean): Promise<void> {
     await this.auth(false, { providerId, linkUser });
   }
@@ -100,7 +117,7 @@ export class AuthenticationService extends Bootstrap {
   async logout(providerId?: string, configurationId?: string): Promise<void> {
     const contexts = await this.onLogout.execute('before');
 
-    if (ExecutorInterrupter.isInterrupted(contexts)) {
+    if (this.events?.isActive() === false || ExecutorInterrupter.isInterrupted(contexts)) {
       return;
     }
 
@@ -147,8 +164,8 @@ export class AuthenticationService extends Bootstrap {
     }
   }
 
-  private async auth(persistent: boolean, options: IAuthOptions) {
-    if (!this.screenService.routerService.active) {
+  private async auth(persistent: boolean, options: IAuthOptions, current: () => boolean = () => true) {
+    if (!current() || !this.screenService.routerService.active) {
       return;
     }
 
@@ -159,7 +176,7 @@ export class AuthenticationService extends Bootstrap {
 
     const contexts = await this.onLogin.execute('before');
 
-    if (!this.screenService.routerService.active || ExecutorInterrupter.isInterrupted(contexts)) {
+    if (!current() || !this.screenService.routerService.active || ExecutorInterrupter.isInterrupted(contexts)) {
       return;
     }
 
@@ -168,7 +185,7 @@ export class AuthenticationService extends Bootstrap {
     if (this.serverConfigResource.redirectOnFederatedAuth) {
       const rows = await this.authProviders.read();
 
-      if (!this.screenService.routerService.active) {
+      if (!current() || !this.screenService.routerService.active) {
         return;
       }
 
@@ -216,7 +233,18 @@ export class AuthenticationService extends Bootstrap {
       return;
     }
 
-    const authNeeded = await this.appAuthService.isAuthNeeded();
+    let authNeeded: boolean;
+
+    try {
+      authNeeded = await this.appAuthService.isAuthNeeded();
+    } catch (error) {
+      // The replacement session owns its own authentication check.
+      if (error instanceof ActiveUserReadSuperseded) {
+        return;
+      }
+
+      throw error;
+    }
 
     if (!authNeeded || !this.screenService.routerService.active) {
       return;
@@ -232,18 +260,19 @@ export class AuthenticationService extends Bootstrap {
   }
 
   override register(): void {
+    this.registerWithAdministrationPermissions();
+  }
+
+  registerWithAdministrationPermissions(registration?: ApplicationRegistration): void {
     // this.sessionDataResource.beforeLoad.addHandler(
     //   ExecutorInterrupter.interrupter(() => this.appAuthService.isAuthNeeded())
     // );
 
-    this.sessionActionService.onAction.addHandler(this.authSessionAction.bind(this));
-    this.sessionDataResource.onDataUpdate.addPostHandler(() => {
-      this.requireAuthentication();
-    });
+    this.sessionActionService.onAction.addHandler(this.sessionAction);
+    this.stopReadiness = observeSessionReadiness(this.effects.application, { accepted: this.sessionChanged });
+    this.screenService.routeChange.addHandler(this.routeChanged);
 
-    this.screenService.routeChange.addHandler(() => this.requireAuthentication());
-
-    this.administrationScreenService.ensurePermissions.addHandler(async () => {
+    const checkPermissions = async () => {
       await this.waitAuth();
 
       await this.userInfoResource.load();
@@ -253,9 +282,36 @@ export class AuthenticationService extends Bootstrap {
       }
 
       await this.auth(false, { providerId: null, linkUser: false, accessRequest: true });
-    });
+    };
 
-    this.authProviderService.requestAuthProvider.addHandler(this.requestAuthProviderHandler);
+    const { ensurePermissions } = this.administrationScreenService;
+
+    if (!registration || !registerAdministrationPermissionCheck(registration, ensurePermissions, checkPermissions)) {
+      ensurePermissions.addHandler(checkPermissions);
+      this.releasePermissionCheck = () => ensurePermissions.removeHandler(checkPermissions);
+    }
+
+    this.releaseProviderLogin = registerProviderLogin(this.effects.application, {
+      wait: () => this.waitAuth(),
+      open: (providerId, configurationId, current) => this.auth(false, { providerId, configurationId }, current),
+    });
+  }
+
+  private readonly sessionAction = this.authSessionAction.bind(this);
+  private readonly sessionChanged = () => {
+    void this.requireAuthentication().catch(error => this.notificationService.logException(error));
+  };
+  private readonly routeChanged = () => this.requireAuthentication();
+  private releasePermissionCheck?: () => void;
+  private releaseProviderLogin?: () => void;
+  private stopReadiness?: () => void;
+
+  protected override dispose(): void {
+    this.sessionActionService.onAction.removeHandler(this.sessionAction);
+    this.stopReadiness?.();
+    this.screenService.routeChange.removeHandler(this.routeChanged);
+    this.releaseProviderLogin?.();
+    this.releasePermissionCheck?.();
   }
 
   private async authSessionAction(data: ISessionAction | null, contexts: IExecutionContextProvider<ISessionAction | null>) {
@@ -274,33 +330,6 @@ export class AuthenticationService extends Bootstrap {
       action.process();
     }
   }
-
-  private readonly requestAuthProviderHandler: IExecutorHandler<RequestedProvider> = async (data, contexts) => {
-    await this.waitAuth();
-
-    if (data.providerId === AUTH_PROVIDER_LOCAL_ID) {
-      const provider = contexts.getContext(AuthProviderContext);
-      provider.auth();
-
-      return;
-    }
-
-    await this.authProviders.read();
-    await this.userInfoResource.load();
-
-    if (!this.authProviders.snapshot.rows.some(provider => provider.id === data.providerId)) {
-      return;
-    }
-
-    if (!this.userInfoResource.hasToken(data.providerId, data.configurationId)) {
-      await this.auth(false, { providerId: data.providerId, configurationId: data.configurationId });
-    }
-
-    if (this.userInfoResource.hasToken(data.providerId, data.configurationId)) {
-      const provider = contexts.getContext(AuthProviderContext);
-      provider.auth();
-    }
-  };
 
   private async waitAuth() {
     try {

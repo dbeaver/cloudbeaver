@@ -9,21 +9,17 @@ import { observer } from 'mobx-react-lite';
 import { useRef } from 'react';
 
 import { useFormValidator } from '@cloudbeaver/core-blocks';
-import { type ConnectionMetadataReader, useConnectionAuthPropertiesWith } from '@cloudbeaver/core-connections';
+import { useConnectionAuthProperties } from '@cloudbeaver/core-connections';
 
 import { isConnectionFormReadOnly } from '../isConnectionFormReadOnly.js';
 import { getConnectionFormOptionsPart } from '../Options/getConnectionFormOptionsPart.js';
 import { type IConnectionDetailsFormInputs, renderConnectionDetailsForm } from './renderConnectionDetailsForm.js';
 
-interface IBoundConnectionDetailsProps extends IConnectionDetailsFormInputs {
-  connectionMetadataReader: ConnectionMetadataReader;
-}
-
-export const BoundConnectionDetails = observer<IBoundConnectionDetailsProps>(function BoundConnectionDetails({ connectionMetadataReader, ...props }) {
+export const BoundConnectionDetails = observer<IConnectionDetailsFormInputs>(function BoundConnectionDetails(props) {
   const { formState } = props;
   const formRef = useRef<HTMLFormElement>(null);
   const optionsPart = getConnectionFormOptionsPart(formState);
-  const authProperties = useConnectionAuthPropertiesWith(connectionMetadataReader, optionsPart.connectionKey);
+  const authProperties = useConnectionAuthProperties(optionsPart.connectionKey);
   const readonly = isConnectionFormReadOnly(formState, authProperties?.authModel);
 
   useFormValidator(formState.validationTask, formRef.current);

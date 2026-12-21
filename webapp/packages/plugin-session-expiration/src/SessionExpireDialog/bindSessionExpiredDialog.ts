@@ -7,19 +7,20 @@
  */
 import { createElement } from 'react';
 
-import { type IServiceProvider, useCurrentServiceProvider } from '@cloudbeaver/core-di';
+import { useEffectApplicationSessionOwner } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import type { DialogComponent } from '@cloudbeaver/core-dialogs';
 
 import { createSessionExpiredDialog, SessionExpiredDialog } from './SessionExpiredDialog.js';
 
 export { SessionExpiredDialog };
 
-export function bindSessionExpiredDialog(provider: IServiceProvider, reload: () => void): DialogComponent<null, null> {
+export function bindSessionExpiredDialog(
+  application: NonNullable<ReturnType<typeof useEffectApplicationSessionOwner>>,
+  reload: () => void,
+): DialogComponent<null, null> {
   const BoundDialog = createSessionExpiredDialog(() => reload);
 
   return function BoundSessionExpiredDialog(props) {
-    const currentProvider = useCurrentServiceProvider();
-
-    return currentProvider === provider ? createElement(BoundDialog, { ...props }) : createElement(SessionExpiredDialog, { ...props });
+    return useEffectApplicationSessionOwner() === application ? createElement(BoundDialog, { ...props }) : null;
   };
 }

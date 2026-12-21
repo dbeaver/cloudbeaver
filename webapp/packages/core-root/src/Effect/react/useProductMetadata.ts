@@ -5,86 +5,50 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { useService } from '@cloudbeaver/core-di';
 import { LoadingError } from '@cloudbeaver/core-utils';
 import { useAtomValue } from '@effect/atom-react';
 import { Cause } from 'effect';
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 
-import { SessionExpireService } from '../../SessionExpireService.js';
-import { ProductMetadataAccess } from '../compatibility/ProductMetadataAccess.js';
-import type { EffectSession } from '../lifecycle/EffectSession.js';
-import { type ProductInfo, productMetadataSnapshot } from '../state/productMetadataState.js';
-import { useEffectSession } from './useEffectSession.js';
-
-export type ProductMetadataExpirySource = Pick<SessionExpireService, 'getExpiredSnapshot' | 'subscribeExpired'>;
-export type ProductMetadataReader = Pick<ProductMetadataAccess, 'read'>;
+import { useSessionExpiry, useSessionLocale } from './useSessionExpiry.js';
+import { type ProductInfo, productMetadataSnapshot, readProductMetadata } from '../state/productMetadataState.js';
+import { useEffectApplicationSessionOwner, useEffectSession } from './useEffectSession.js';
 
 export function useProductMetadata(): () => ProductInfo | null {
   const session = useEffectSession();
-  const access = useService(ProductMetadataAccess);
-  const sessionExpireService = useService(SessionExpireService);
-  const readExpired = useCallback(() => sessionExpireService.expired, [sessionExpireService]);
-
-  return useProductMetadataReader(session, access, readExpired);
-}
-
-export function useBoundProductMetadata(expiry: ProductMetadataExpirySource): () => ProductInfo | null {
-  const session = useEffectSession();
-  const access = useService(ProductMetadataAccess);
-
-  return useProductMetadataWithExpiry(session, access, expiry);
-}
-
-export function useProductMetadataWith(access: ProductMetadataReader, expiry: ProductMetadataExpirySource): () => ProductInfo | null {
-  const session = useEffectSession();
-
-  return useProductMetadataWithExpiry(session, access, expiry);
-}
-
-function useProductMetadataWithExpiry(
-  session: EffectSession | null,
-  access: ProductMetadataReader,
-  expiry: ProductMetadataExpirySource,
-): () => ProductInfo | null {
-  const expired = useSyncExternalStore(expiry.subscribeExpired, expiry.getExpiredSnapshot, expiry.getExpiredSnapshot);
-
-  return useProductMetadataReader(session, access, expiry.getExpiredSnapshot, expired);
-}
-
-function useProductMetadataReader(
-  session: EffectSession | null,
-  access: ProductMetadataReader,
-  readExpired: () => boolean,
-  expired?: boolean,
-): () => ProductInfo | null {
+  const application = useEffectApplicationSessionOwner();
+  const expiry = useSessionExpiry();
+  const currentLocale = useSessionLocale();
+  const current = useCallback(() => isCurrent(application, session), [application, session]);
+  const admitted = useCallback(() => current() && !expiry.expired, [current, expiry]);
+  const expired = expiry.expired;
   const snapshot = useAtomValue(productMetadataSnapshot);
   const failure = useMemo(() => {
     const result = snapshot.result;
 
-    if (!session?.active || snapshot.outdated || result._tag !== 'Failure' || result.waiting) {
+    if (!session || !current() || snapshot.outdated || result._tag !== 'Failure' || result.waiting) {
       return null;
     }
 
     return new LoadingError(
       () => {
-        if (session.active && !readExpired() && session.registry.get(productMetadataSnapshot) === snapshot) {
-          void access.read(session, true).catch(() => {});
+        if (admitted() && session.registry.get(productMetadataSnapshot) === snapshot) {
+          void readProductMetadata(session, currentLocale(), true, admitted).catch(() => {});
         }
       },
       undefined,
       { cause: Cause.squash(result.cause) },
     );
-  }, [access, readExpired, session, snapshot]);
+  }, [admitted, current, currentLocale, session, snapshot]);
 
   useEffect(() => {
-    if (session?.active && !expired && !readExpired() && snapshot.outdated) {
-      void access.read(session).catch(() => {});
+    if (session && !expired && admitted() && snapshot.outdated) {
+      void readProductMetadata(session, currentLocale(), false, admitted).catch(() => {});
     }
-  }, [access, expired, readExpired, session, snapshot]);
+  }, [admitted, currentLocale, expired, session, snapshot]);
 
   return () => {
-    if (!session?.active) {
+    if (!session || !current()) {
       return null;
     }
 
@@ -92,10 +56,14 @@ function useProductMetadataReader(
       throw failure;
     }
 
-    if (!readExpired() && snapshot.data === null && (snapshot.outdated || snapshot.result.waiting)) {
-      throw access.read(session).catch(() => {});
+    if (admitted() && snapshot.data === null && (snapshot.outdated || snapshot.result.waiting)) {
+      throw readProductMetadata(session, currentLocale(), false, admitted).catch(() => {});
     }
 
     return snapshot.data;
   };
+}
+
+function isCurrent(application: ReturnType<typeof useEffectApplicationSessionOwner>, session: ReturnType<typeof useEffectSession>): boolean {
+  return !!session?.active && application?.current === session;
 }

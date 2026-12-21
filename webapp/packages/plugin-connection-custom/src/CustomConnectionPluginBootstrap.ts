@@ -8,7 +8,7 @@
 import { createElement } from 'react';
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { type ConnectionsManagerService, getFolderPath } from '@cloudbeaver/core-connections';
+import { getFolderPath } from '@cloudbeaver/core-connections';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
 import { Bootstrap } from '@cloudbeaver/core-di';
 import type { CommonDialogService } from '@cloudbeaver/core-dialogs';
@@ -37,12 +37,12 @@ export class CustomConnectionPluginBootstrap extends Bootstrap {
     private readonly projectInfoResource: ProjectInfoResource,
     private readonly menuService: MenuService,
     private readonly actionService: ActionService,
-    private readonly connectionsManagerService: ConnectionsManagerService,
+    private readonly readCreationProjects: IDriverSelectorDialogDependencies['readCreationProjects'],
     private readonly customConnectionSettingsService: CustomConnectionSettingsService,
     private readonly treeSelectionService: TreeSelectionService,
     private readonly navigationTabsService: NavigationTabsService,
     private readonly navTreeResource: NavTreeResource,
-    private readonly resolveDriverSelectorServices: () => Omit<IDriverSelectorDialogDependencies, 'connectionsManagerService'>,
+    private readonly resolveDriverSelectorServices: () => Omit<IDriverSelectorDialogDependencies, 'readCreationProjects'>,
   ) {
     super();
   }
@@ -140,7 +140,7 @@ export class CustomConnectionPluginBootstrap extends Bootstrap {
   }
 
   private isConnectionFeatureDisabled(hasSettings: boolean) {
-    if (this.connectionsManagerService.createConnectionProjects.length === 0) {
+    if (this.readCreationProjects().length === 0) {
       return true;
     }
 
@@ -155,7 +155,7 @@ export class CustomConnectionPluginBootstrap extends Bootstrap {
     await this.commonDialogService.open(DriverSelectorDialog, {
       projectId,
       folderPath,
-      dependencies: { ...this.resolveDriverSelectorServices(), connectionsManagerService: this.connectionsManagerService },
+      dependencies: { ...this.resolveDriverSelectorServices(), readCreationProjects: this.readCreationProjects },
     });
   }
 }

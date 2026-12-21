@@ -6,7 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 import { createPlaceholderWithExpiry } from '@cloudbeaver/core-blocks';
-import { type IServiceProvider, useService } from '@cloudbeaver/core-di';
+import { useService } from '@cloudbeaver/core-di';
+import type { ProductSession } from '@cloudbeaver/core-root/module';
 import type { SessionExpireService } from '@cloudbeaver/core-root';
 import { AdministrationTopAppBarService } from '@cloudbeaver/plugin-administration';
 import { TopNavBar } from '@cloudbeaver/plugin-top-app-bar';
@@ -16,15 +17,15 @@ interface Props {
   className?: string;
 }
 
-export const AdminTopNavBar: React.FC<Props> = function PublicTopNavBar({ className }) {
+export const AdminTopNavBar: React.FC<Props> = function AdminTopNavBar({ className }) {
   const administrationTopAppBarService = useService(AdministrationTopAppBarService);
   return <TopNavBar className={className} container={administrationTopAppBarService.placeholder} />;
 };
 
 export function bindAdminTopNavBar(
-  provider: IServiceProvider,
+  application: ProductSession['Service']['application'],
   container: AdministrationTopAppBarService['placeholder'],
   expiry: Pick<SessionExpireService, 'expired'>,
 ): typeof AdminTopNavBar {
-  return bindPublicTopNavBar(provider, container, AdminTopNavBar, createPlaceholderWithExpiry(expiry));
+  return bindPublicTopNavBar(application, container, createPlaceholderWithExpiry(expiry));
 }

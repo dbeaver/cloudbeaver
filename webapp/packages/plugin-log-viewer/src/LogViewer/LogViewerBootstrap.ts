@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -11,22 +11,25 @@ import { ActionService, menuExtractItems, MenuService } from '@cloudbeaver/core-
 import { MENU_TOOLS, ToolsPanelService } from '@cloudbeaver/plugin-tools-panel';
 
 import { ACTION_LOG_VIEWER_ENABLE } from '../Actions/ACTION_LOG_VIEWER_ENABLE.js';
+import { SessionLogHistory } from '../Effect/SessionLogHistory.js';
 import { LogViewerService } from './LogViewerService.js';
 
 const LogViewer = importLazyComponent(() => import('./LogViewer.js').then(m => m.LogViewer));
 
-@injectable(() => [ToolsPanelService, MenuService, ActionService, LogViewerService])
+@injectable(() => [ToolsPanelService, MenuService, ActionService, LogViewerService, SessionLogHistory])
 export class LogViewerBootstrap extends Bootstrap {
   constructor(
     private readonly toolsPanelService: ToolsPanelService,
     private readonly menuService: MenuService,
     private readonly actionService: ActionService,
     private readonly logViewerService: LogViewerService,
+    private readonly history: SessionLogHistory,
   ) {
     super();
   }
 
   override register(): void {
+    this.history.register();
     this.menuService.addCreator({
       menus: [MENU_TOOLS],
       getItems: (context, items) => [...items, ACTION_LOG_VIEWER_ENABLE],

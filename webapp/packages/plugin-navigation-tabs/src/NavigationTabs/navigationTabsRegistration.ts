@@ -5,13 +5,11 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { AdministrationScreenService } from '@cloudbeaver/core-administration';
-import { AppAuthService, UserInfoResource } from '@cloudbeaver/core-authentication';
-import type { IServiceProvider } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
-import { ProjectsService } from '@cloudbeaver/core-projects';
-import { ApplicationRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationRegistration.js';
-import { StorageService } from '@cloudbeaver/core-storage';
+import { acquireAdministrationScreen } from '@cloudbeaver/core-administration/module';
+import { ProductAuthentication } from '@cloudbeaver/core-authentication/module';
+import type { ApplicationServices } from '@cloudbeaver/core-di';
+import { ProductProjects } from '@cloudbeaver/core-projects/module';
+import { productUI } from '@cloudbeaver/core-ui/module';
 import { Context, Effect, Layer } from 'effect';
 
 import { NavigationTabsService } from './NavigationTabsService.js';
@@ -36,23 +34,30 @@ const navigationTabsLayer = Layer.effect(
   }),
 );
 
-export function resolveNavigationTabsService(provider: IServiceProvider): NavigationTabsService {
-  const inputs = [
-    provider.getService(NotificationService),
-    provider.getService(StorageService),
-    provider.getService(UserInfoResource),
-    provider.getService(ProjectsService),
-    provider.getService(AdministrationScreenService),
-    provider.getService(AppAuthService),
-  ] satisfies ConstructorParameters<typeof NavigationTabsService>;
+export function acquireNavigationTabs(services?: ApplicationServices): NavigationTabsService | undefined {
+  const ui = productUI(services);
+  const admin = acquireAdministrationScreen(services);
 
-  const [registration] = provider.getServices(ApplicationRegistration);
-  const [, storage] = inputs;
+  if (!services || !ui || !admin) {
+    return undefined;
+  }
 
-  return registration
-    ? Context.get(
-        registration.acquire(navigationTabsLayer, Context.make(NavigationTabsInputs, [...inputs, storage.retainObservedSettings.bind(storage)])),
-        ApplicationNavigationTabs,
-      )
-    : new NavigationTabsService(...inputs);
+  const {
+    storage: { storage },
+    userResource,
+    auth,
+  } = Context.getUnsafe(services, ProductAuthentication);
+
+  const { projects } = Context.getUnsafe(services, ProductProjects);
+  const inputs = NavigationTabsInputs.of([
+    ui.notifications,
+    storage,
+    userResource,
+    projects,
+    admin.screen,
+    auth,
+    storage.retainObservedSettings.bind(storage),
+  ]);
+
+  return Context.get(ui.registration.acquire(navigationTabsLayer, Context.make(NavigationTabsInputs, inputs)), ApplicationNavigationTabs);
 }

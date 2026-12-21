@@ -7,8 +7,10 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { type AuthProvider, type AuthProviderConfiguration, UserInfoResource } from '@cloudbeaver/core-authentication';
+import { type AuthProvider, type AuthProviderConfiguration, hasAuthToken } from '@cloudbeaver/core-authentication';
 import {
+  useActiveUser,
+  useSessionDialogs,
   Checkbox,
   CommonDialogBody,
   CommonDialogFooter,
@@ -26,7 +28,7 @@ import {
   useTranslate,
 } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService, type DialogComponent } from '@cloudbeaver/core-dialogs';
+import { type DialogComponent } from '@cloudbeaver/core-dialogs';
 import { Tab, TabList, TabsState, TabTitle } from '@cloudbeaver/core-ui';
 
 import { AuthenticationService } from '../AuthenticationService.js';
@@ -48,13 +50,12 @@ export const AuthDialog: DialogComponent<IAuthOptions> = observer(function AuthD
   const dialogData = useAuthDialogState(accessRequest, providerId, configurationId);
   const errorDetails = useErrorDetails(dialogData.exception);
   const authenticationService = useService(AuthenticationService);
-  const userInfoResource = useService(UserInfoResource);
-  const commonDialogService = useService(CommonDialogService);
+  const { user } = useActiveUser(false);
+  const commonDialogService = useSessionDialogs();
   const translate = useTranslate();
   const state = dialogData.state;
 
-  const additional =
-    userInfoResource.isAuthenticated() && state.activeProvider?.id !== undefined && !userInfoResource.hasToken(state.activeProvider.id);
+  const additional = user && !user.isAnonymous && state.activeProvider?.id !== undefined && !hasAuthToken(user, state.activeProvider.id);
 
   const showTabs = getComputed(() => dialogData.tabIds.length > 1);
   const emptyTabs = getComputed(() => dialogData.tabIds.length === 0);

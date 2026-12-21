@@ -5,11 +5,16 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { UsersResource } from '@cloudbeaver/core-authentication';
-import { Button, type ButtonProps, useTranslate } from '@cloudbeaver/core-blocks';
+import {
+  useSessionNotifications,
+  useSessionDialogs,
+  useAuthenticationAdministration,
+  Button,
+  type ButtonProps,
+  useTranslate,
+} from '@cloudbeaver/core-blocks';
+
 import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
 
 import { AdministrationUsersManagementService } from '../../../AdministrationUsersManagementService.js';
 import { DeleteUserDialog } from './DeleteUserDialog.js';
@@ -28,10 +33,10 @@ export const AdministrationUserFormDeleteButton: React.FC<Props> = function Admi
   ...rest
 }) {
   const translate = useTranslate();
-  const commonDialogService = useService(CommonDialogService);
-  const notificationService = useService(NotificationService);
+  const commonDialogService = useSessionDialogs();
+  const notificationService = useSessionNotifications();
   const administrationUsersManagementService = useService(AdministrationUsersManagementService);
-  const usersResource = useService(UsersResource);
+  const usersResource = useAuthenticationAdministration().users;
 
   const userManagementDisabled = administrationUsersManagementService.externalUserProviderEnabled;
   const deleteDisabled = usersResource.isActiveUser(userId) || userManagementDisabled;

@@ -5,9 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import { EAdminPermission } from '@cloudbeaver/core-root';
-import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
 import { serverSessionState } from '@cloudbeaver/core-root/Effect/state/serverSessionState.js';
 import { GraphQLRequestAdmission, sessionGraphQLTransport } from '@cloudbeaver/core-sdk/effect';
 import { Effect } from 'effect';
@@ -16,16 +15,18 @@ import { AdminRoles } from './Effect/domain/AdminRoles.js';
 
 export const USER_TEAM_ROLE_SUPERVISOR = 'Supervisor';
 
-@injectable(() => [EffectCompatibilityBootstrap])
 export class TeamRoleAssignments {
-  constructor(private readonly runtime: EffectCompatibilityBootstrap) {}
+  constructor(
+    private readonly session: EffectSession,
+    private readonly roles: AdminRoles['Service'],
+  ) {}
 
   captureAssignment(): {
     assertCurrent(): void;
     assign(userId: string, teamId: string, teamRole: string | null): Promise<boolean | null>;
   } {
-    const application = this.runtime.application;
-    const session = application.current;
+    const session = this.session;
+    const roles = this.roles;
     const transport = session?.active ? session.registry.get(sessionGraphQLTransport) : null;
     const state = session?.active ? session.registry.get(serverSessionState) : null;
 
@@ -34,7 +35,7 @@ export class TeamRoleAssignments {
     }
 
     const assertCurrent = () => {
-      if (!session.active || application.current !== session || session.registry.get(sessionGraphQLTransport) !== transport) {
+      if (!session.active || session.registry.get(sessionGraphQLTransport) !== transport || session.registry.get(serverSessionState) !== state) {
         throw new Error('The team role session was superseded');
       }
     };
@@ -62,13 +63,15 @@ export class TeamRoleAssignments {
           }
         };
 
-        return Effect.runPromise(
-          Effect.flatMap(AdminRoles, roles => roles.assignTeamRole({ userId, teamId, teamRole: teamRole ?? undefined })).pipe(
-            Effect.provide(AdminRoles.layer),
-            Effect.provide(transport.protocolLayer),
-            Effect.provideService(GraphQLRequestAdmission, { enter }),
+        const result = await Effect.runPromise(
+          session.run(
+            roles.assignTeamRole({ userId, teamId, teamRole: teamRole ?? undefined }).pipe(Effect.provideService(GraphQLRequestAdmission, { enter })),
           ),
         );
+
+        enter();
+
+        return result;
       },
     };
   }

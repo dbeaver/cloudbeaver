@@ -7,17 +7,16 @@
  */
 
 import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
-import { LocaleService } from './LocaleService.js';
+import { registerLocale } from './LocaleService.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-codemirror6',
 
   configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
     if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(LocaleService);
-      registerBootstrapSlot(provider => provider.getService(LocaleService));
+      registerBootstrapSlot(registerLocale);
     } else {
-      serviceCollection.addSingleton(Bootstrap, LocaleService);
+      serviceCollection.addSingleton(Bootstrap, registerLocale);
     }
   },
 });

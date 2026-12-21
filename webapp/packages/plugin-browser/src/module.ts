@@ -9,7 +9,7 @@
 import { ServiceWorkerService } from '@cloudbeaver/core-browser';
 import { Bootstrap, IPreloadService, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
 import { PluginBrowserPreloadingBootstrap } from './PluginBrowserPreloadingBootstrap.js';
-import { LocaleService } from './LocaleService.js';
+import { registerLocale } from './LocaleService.js';
 
 export { PluginBrowserPreloadingBootstrap } from './PluginBrowserPreloadingBootstrap.js';
 
@@ -18,10 +18,9 @@ export default ModuleRegistry.add({
 
   configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
     if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(LocaleService);
-      registerBootstrapSlot(provider => provider.getService(LocaleService));
+      registerBootstrapSlot(registerLocale);
     } else {
-      serviceCollection.addSingleton(Bootstrap, LocaleService);
+      serviceCollection.addSingleton(Bootstrap, registerLocale);
     }
 
     serviceCollection.addSingleton(IPreloadService, provider => new PluginBrowserPreloadingBootstrap(provider.getService(ServiceWorkerService)));

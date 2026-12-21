@@ -9,10 +9,16 @@
 import { observer } from 'mobx-react-lite';
 import type { PropsWithChildren } from 'react';
 
-import { ActionIconButton, ConfirmationDialog, useClipboard, useTranslate } from '@cloudbeaver/core-blocks';
+import {
+  useSessionNotifications,
+  useSessionDialogs,
+  ActionIconButton,
+  ConfirmationDialog,
+  useClipboard,
+  useTranslate,
+} from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import type { AiMessage } from '@cloudbeaver/core-sdk';
 
 import { AIChatMessageService } from '../AIChatMessageService.js';
@@ -27,8 +33,8 @@ export const AIChatUserMessage = observer<PropsWithChildren<Props>>(function AIC
   const translate = useTranslate();
   const copy = useClipboard();
   const aiChatMessageService = useService(AIChatMessageService);
-  const commonDialogService = useService(CommonDialogService);
-  const notificationService = useService(NotificationService);
+  const commonDialogService = useSessionDialogs();
+  const notificationService = useSessionNotifications();
 
   async function deleteMessage() {
     const { status } = await commonDialogService.open(ConfirmationDialog, {

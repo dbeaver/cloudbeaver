@@ -5,12 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observable } from 'mobx';
-import { observer } from 'mobx-react-lite';
-import { Fragment } from 'react';
-
-import { UsersResource } from '@cloudbeaver/core-authentication';
 import {
+  useSessionNotifications,
+  useSessionDialogs,
+  useAuthenticationAdministration,
   Button,
   Select,
   ConfirmationDialog,
@@ -19,19 +17,24 @@ import {
   GroupItem,
   ObjectPropertyInfoForm,
   useObservableRef,
-  useResource,
   usePublicAuthProviders,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
-import { SessionExpireService } from '@cloudbeaver/core-root';
+
+import { observable } from 'mobx';
+import { observer } from 'mobx-react-lite';
+import { Fragment } from 'react';
+
+import type { UsersResource } from '@cloudbeaver/core-authentication';
+
+import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import { useSessionExpiry } from '@cloudbeaver/core-root';
 import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import { FormMode, type TabContainerPanelComponent, useTab } from '@cloudbeaver/core-ui';
 
 import type { UserFormProps } from '../AdministrationUserFormService.js';
-import { useAdminUserOriginDetails } from './useAdminUserOriginDetails.js';
+import { adminUserOriginDetails } from '@cloudbeaver/core-authentication/Effect/state/adminUserOriginDetails.js';
+import { useAdminUserQuery } from '../useAdminUserQuery.js';
 
 interface IState {
   selectedOrigin: string;
@@ -45,7 +48,7 @@ export const UserFormOriginInfoPanel: TabContainerPanelComponent<UserFormProps> 
   const editing = mode === FormMode.Edit;
   const userId = state.userId;
   const session = useEffectSession();
-  const sessionExpireService = useService(SessionExpireService);
+  const sessionExpireService = useSessionExpiry();
   const localState = useObservableRef<IState>(
     () => ({
       selectedOrigin: '0',
@@ -56,21 +59,19 @@ export const UserFormOriginInfoPanel: TabContainerPanelComponent<UserFormProps> 
     false,
   );
 
-  const userInfoLoader = useResource(UserFormOriginInfoPanel, UsersResource, userId, {
-    active: editing,
-  });
+  const usersResource = useAuthenticationAdministration().users;
 
   const { rows: providers } = usePublicAuthProviders(editing);
 
-  const commonDialogService = useService(CommonDialogService);
-  const notificationService = useService(NotificationService);
+  const commonDialogService = useSessionDialogs();
+  const notificationService = useSessionNotifications();
   const { selected } = useTab(tabId);
-  const details = useAdminUserOriginDetails(session, sessionExpireService, userInfoLoader.resource, editing ? userId : null);
-  const user = userInfoLoader.data;
+  const details = useAdminUserQuery(editing && selected && !sessionExpireService.expired ? userId : null, adminUserOriginDetails);
+  const user = details?.owner.isCurrent() ? details.owner.user : undefined;
   const allOrigins = user?.origins ?? [];
   const origins = allOrigins.filter(origin => !providers.find(provider => provider.id === origin.type)?.authHidden);
   const origin = origins[Number(localState.selectedOrigin)];
-  const originDetails = origin ? (details.data?.[allOrigins.indexOf(origin)] ?? []) : [];
+  const originDetails = origin ? (details?.value[allOrigins.indexOf(origin)] ?? []) : [];
 
   if (!selected) {
     return null;
@@ -86,17 +87,16 @@ export const UserFormOriginInfoPanel: TabContainerPanelComponent<UserFormProps> 
     }
 
     const { type: providerId, subType, displayName: originName } = origin;
-    const users = userInfoLoader.resource;
     const isCurrentOrigin = () =>
       session.active &&
       !sessionExpireService.expired &&
-      users.get(userId) === user &&
+      details?.owner.isCurrent() === true &&
       user.origins.some(origin => origin.type === providerId && origin.subType === subType);
 
     let deletion: ReturnType<UsersResource['captureCredentialsDeletion']> | undefined;
 
     try {
-      deletion = users.captureCredentialsDeletion(userId, providerId, () => {
+      deletion = usersResource.captureCredentialsDeletion(userId, providerId, () => {
         if (!isCurrentOrigin()) {
           throw new Error('The user credentials deletion was superseded');
         }
@@ -121,7 +121,10 @@ export const UserFormOriginInfoPanel: TabContainerPanelComponent<UserFormProps> 
         notificationService.logSuccess({ title: 'authentication_administration_user_delete_credentials_success' });
       }
     } catch (exception: any) {
-      if ((deletion?.isCurrent() ?? true) && isCurrentOrigin()) {
+      if (deletion?.acknowledged && deletion.isCurrent()) {
+        notificationService.logSuccess({ title: 'authentication_administration_user_delete_credentials_success' });
+        notificationService.logException(exception, 'authentication_administration_tools_refresh_fail');
+      } else if ((deletion?.isCurrent() ?? true) && isCurrentOrigin()) {
         notificationService.logException(exception, 'authentication_administration_user_delete_credentials_error');
       }
     }

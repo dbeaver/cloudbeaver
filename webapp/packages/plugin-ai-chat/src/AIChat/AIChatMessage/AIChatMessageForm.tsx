@@ -9,10 +9,19 @@
 import { observer } from 'mobx-react-lite';
 import { Suspense, useContext, useRef, type PropsWithChildren } from 'react';
 
-import { ActionIconButton, AutoResizeTextarea, Form, Placeholder, s, useExecutor, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import {
+  useSessionNotifications,
+  ActionIconButton,
+  AutoResizeTextarea,
+  Form,
+  Placeholder,
+  s,
+  useExecutor,
+  useS,
+  useTranslate,
+} from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { getOS, OperatingSystem } from '@cloudbeaver/core-utils';
-import { NotificationService } from '@cloudbeaver/core-events';
 import { Command } from '@dbeaver/ui-kit';
 
 import { AIChatConversationsService, conversationIntentIsCurrent } from '../AIChatConversation/AIChatConversationsService.js';
@@ -30,7 +39,7 @@ export const AIChatMessageForm = observer<PropsWithChildren<Props>>(function AIC
   const styles = useS(classes);
   const translate = useTranslate();
   const context = useContext(AIChatContext);
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
   const aiChatConversationsService = useService(AIChatConversationsService);
   const aiChatInputService = useService(AIChatInputService);
 

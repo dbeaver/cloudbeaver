@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import type { UserInfoResource } from '@cloudbeaver/core-authentication';
+import { activeUserQuery, readActiveUser } from '@cloudbeaver/core-authentication/Effect/state/ActiveUserQuery.js';
 import { activeUserRecord, activeUserSnapshot } from '@cloudbeaver/core-authentication/Effect/state/activeUserState.js';
 import { serverSessionState } from '@cloudbeaver/core-root';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
@@ -18,11 +18,7 @@ import { DriverCatalogStateError } from './errors/DriverCatalogStateError.js';
 
 export const driverCatalogUserRevision = Atom.map(activeUserRecord, record => record.revision);
 
-export function driverCatalogAdmission(
-  session: EffectSession,
-  user: Pick<UserInfoResource, 'load' | 'captureSessionAdmission'>,
-  isCurrent: () => boolean,
-): DriverCatalogInputs {
+export function driverCatalogAdmission(session: EffectSession, isCurrent: () => boolean): DriverCatalogInputs {
   const { registry } = session;
   const unavailable = (reason: DriverCatalogStateError['reason']) => new DriverCatalogStateError({ sessionIncarnation: session.incarnation, reason });
   const check = (run: () => void) => Effect.try({ try: run, catch: asError });
@@ -41,14 +37,14 @@ export function driverCatalogAdmission(
           return yield* unavailable('MissingInputs');
         }
 
-        const currentUserSession = user.captureSessionAdmission();
+        const reader = registry.get(activeUserQuery);
         const configurationRevision = registry.get(configuration.revision);
         const permissionRevision = registry.get(serverSession.permissions.revision);
         const userRevision = registry.get(driverCatalogUserRevision);
         const confirm = () => {
           assertCurrent();
 
-          if (!isCurrent() || !currentUserSession()) {
+          if (!isCurrent() || !reader || registry.get(activeUserQuery) !== reader) {
             throw unavailable('Retired');
           }
 
@@ -65,7 +61,7 @@ export function driverCatalogAdmission(
 
         yield* check(confirm);
         const activeUser = yield* Effect.exit(
-          Effect.tryPromise({ try: () => user.load(refresh && registry.get(activeUserSnapshot).failed), catch: asError }),
+          readActiveUser(session, refresh && registry.get(activeUserSnapshot).failed).pipe(Effect.mapError(asError)),
         );
 
         yield* check(confirm);

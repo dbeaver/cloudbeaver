@@ -28,7 +28,7 @@ export class DatabaseDataActions<TOptions, TResult extends IDatabaseDataResult>
 
   constructor(
     private readonly source: IDatabaseDataSource<TOptions, TResult>,
-    private readonly serviceProvider: IServiceProvider,
+    private readonly serviceProvider: IServiceProvider | undefined,
     private readonly resultActionFactories?: ResultActionFactories,
   ) {
     super();
@@ -150,7 +150,7 @@ export class DatabaseDataActions<TOptions, TResult extends IDatabaseDataResult>
       if (!this.resultScopes.has(result.uniqueResultId)) {
         const scope = this.resultActionFactories
           ? new ResultActionLifetime(this.source as unknown as IDatabaseDataSource, this.resultActionFactories, key => this.selectImplementation(key))
-          : this.serviceProvider.createScope();
+          : this.serviceProvider!.createScope();
 
         this.resultScopes.set(result.uniqueResultId, scope);
       }
@@ -191,7 +191,7 @@ export class DatabaseDataActions<TOptions, TResult extends IDatabaseDataResult>
 }
 
 export function createDatabaseDataActions<TOptions, TResult extends IDatabaseDataResult>(
-  provider: IServiceProvider,
+  provider: IServiceProvider | undefined,
   resultActionFactories?: ResultActionFactories,
 ): CreateDatabaseDataActions<TOptions, TResult> {
   return source => {

@@ -5,30 +5,30 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { type Context, Effect } from 'effect';
 import { computed, makeObservable } from 'mobx';
 
-import { ProcessSnackbar } from '@cloudbeaver/core-blocks';
 import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { Executor, ExecutorInterrupter, type IExecutor } from '@cloudbeaver/core-executor';
+import type { IExecutor } from '@cloudbeaver/core-executor';
 import { type ProjectInfo, projectInfoSortByName, ProjectsService } from '@cloudbeaver/core-projects';
 import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
 import { isArraysEqual } from '@cloudbeaver/core-utils';
 
 import type { IConnectionInfoParams } from './CONNECTION_INFO_PARAM_SCHEMA.js';
-import {
-  type Connection,
-  ConnectionInfoActiveProjectKey,
-  ConnectionInfoResource,
-  createConnectionParam,
-  isConnectionInfoParamEqual,
-} from './ConnectionInfoResource.js';
+import { bindConnectionLifecycleInputs, listProjectConnections } from './bindConnectionLifecycleInputs.js';
+import { selectConnectionCreationProjects } from './ConnectionCreationProjects.js';
+import { type Connection, ConnectionInfoResource } from './ConnectionInfoResource.js';
 import type { IStructContainers, ObjectContainer } from './ConnectionContainer.js';
+import { ConnectionLifecycleEvents } from './ConnectionLifecycleEvents.js';
+import { ConnectionRequirementExecutor, captureConnectionRequirement } from './ConnectionRequirementExecutor.js';
+import type { captureConnectionAdmission } from './Effect/state/connectionInventory.js';
 import { ConnectionContainers } from './Effect/compatibility/ConnectionContainers.js';
 
 export interface IRequireConnectionExecutorData {
   key: IConnectionInfoParams;
   resetCredentials?: boolean;
+  readonly admission?: ReturnType<typeof captureConnectionAdmission>;
 }
 
 export interface IConnectionExecutorData {
@@ -39,36 +39,34 @@ export interface IConnectionExecutorData {
 @injectable(() => [ConnectionInfoResource, ConnectionContainers, NotificationService, ProjectsService, EffectCompatibilityBootstrap])
 export class ConnectionsManagerService {
   get projectConnections(): Connection[] {
-    return this.connectionInfoResource.get(ConnectionInfoActiveProjectKey).filter(connection => connection !== undefined);
+    return listProjectConnections(this.connectionInfoResource);
   }
   get createConnectionProjects(): ProjectInfo[] {
-    return this.projectsService.activeProjects.filter(project => project.canEditDataSources).sort(projectInfoSortByName);
+    return selectConnectionCreationProjects(this.projectsService.activeProjects, projectInfoSortByName);
   }
   readonly connectionExecutor: IExecutor<IRequireConnectionExecutorData>;
   readonly onDisconnect: IExecutor<IConnectionExecutorData>;
   readonly onDelete: IExecutor<IConnectionExecutorData>;
 
-  private disconnecting: boolean;
+  private readonly lifecycle: Context.Service.Shape<typeof ConnectionLifecycleEvents>;
 
   constructor(
     readonly connectionInfoResource: ConnectionInfoResource,
     readonly connectionContainers: ConnectionContainers,
-    private readonly notificationService: NotificationService,
+    notificationService: NotificationService,
     private readonly projectsService: ProjectsService,
     private readonly effects: EffectCompatibilityBootstrap,
+    private readonly connectionRequirements?: Context.Service.Shape<typeof ConnectionRequirementExecutor>,
+    lifecycleEvents?: Context.Service.Shape<typeof ConnectionLifecycleEvents>,
   ) {
-    this.disconnecting = false;
+    this.connectionExecutor =
+      connectionRequirements?.executor ?? ConnectionRequirementExecutor.unscoped(() => effects.applicationIfInitialized?.current);
 
-    this.connectionExecutor = new Executor<IRequireConnectionExecutorData>(null, (a, b) => isConnectionInfoParamEqual(a.key, b.key));
-    this.onDisconnect = new Executor();
-    this.onDelete = new Executor();
+    this.lifecycle =
+      lifecycleEvents ?? ConnectionLifecycleEvents.unscoped(bindConnectionLifecycleInputs(connectionInfoResource, notificationService, effects));
 
-    this.connectionExecutor.addHandler(data => connectionInfoResource.load(data.key));
-    this.onDelete.before(this.onDisconnect);
-    this.connectionInfoResource.onConnectionClose.next(this.onDisconnect, key => ({
-      connections: [key],
-      state: 'after' as const,
-    }));
+    this.onDisconnect = this.lifecycle.onDisconnect;
+    this.onDelete = this.lifecycle.onDelete;
 
     makeObservable(this, {
       projectConnections: computed<Connection[]>({
@@ -81,7 +79,19 @@ export class ConnectionsManagerService {
   }
 
   async requireConnection(key: IConnectionInfoParams, resetCredentials?: boolean): Promise<Connection | null> {
-    const context = await this.connectionExecutor.execute({ key, resetCredentials });
+    const session = this.effects.applicationIfInitialized?.current;
+
+    if (!session?.active || this.connectionRequirements?.isActive() === false) {
+      return null;
+    }
+
+    const data = captureConnectionRequirement(session, { key, resetCredentials });
+    const context = await this.connectionExecutor.execute(data);
+
+    if (this.connectionRequirements?.isActive() === false || !data.admission?.current()) {
+      return null;
+    }
+
     const connection = context.getContext(this.connectionContext);
 
     return connection.connection;
@@ -109,41 +119,8 @@ export class ConnectionsManagerService {
     return undefined;
   }
 
-  async deleteConnection({ projectId, connectionId }: IConnectionInfoParams): Promise<boolean> {
-    const session = this.effects.applicationIfInitialized?.current;
-
-    if (!session?.active) {
-      return false;
-    }
-
-    const key = { projectId, connectionId };
-    const connection = await this.connectionInfoResource.load(key);
-
-    if (!session.active || !connection?.canDelete) {
-      return false;
-    }
-
-    const contexts = await this.onDelete.execute({
-      connections: [key],
-      state: 'before',
-    });
-
-    if (!session.active || ExecutorInterrupter.isInterrupted(contexts) || !this.connectionInfoResource.get(key)?.canDelete) {
-      return false;
-    }
-
-    await this.connectionInfoResource.deleteConnection(key);
-
-    if (!session.active) {
-      return false;
-    }
-
-    this.onDelete.execute({
-      connections: [key],
-      state: 'after',
-    });
-
-    return true;
+  deleteConnection(key: IConnectionInfoParams): Promise<boolean> {
+    return Effect.runPromise(this.lifecycle.deleteConnection(key));
   }
 
   hasAnyConnection(connected?: boolean): boolean {
@@ -154,84 +131,18 @@ export class ConnectionsManagerService {
     return !!this.projectConnections.length;
   }
 
-  connectionContext() {
+  connectionContext(): { connection: Connection | null } {
     return {
-      connection: null as Connection | null,
+      connection: null,
     };
   }
 
-  private async _closeConnectionAsync(key: IConnectionInfoParams) {
-    if (!this.connectionInfoResource.get(key)?.connected) {
-      return;
-    }
-
-    await this.connectionInfoResource.close(key);
+  closeAllConnections(): Promise<void> {
+    return Effect.runPromise(this.lifecycle.closeAllConnections());
   }
 
-  async closeAllConnections(): Promise<void> {
-    const session = this.effects.applicationIfInitialized?.current;
-
-    if (!session?.active || this.disconnecting) {
-      return;
-    }
-
-    const connectionParams = this.projectConnections.map(connection => createConnectionParam(connection));
-    const contexts = await this.onDisconnect.execute({
-      connections: connectionParams,
-      state: 'before',
-    });
-
-    if (!session.active || this.disconnecting || ExecutorInterrupter.isInterrupted(contexts)) {
-      return;
-    }
-
-    this.disconnecting = true;
-    const { controller, notification } = this.notificationService.processNotification(() => ProcessSnackbar, {}, { title: 'Disconnecting...' });
-
-    try {
-      for (const key of connectionParams) {
-        if (!session.active) {
-          break;
-        }
-
-        await this._closeConnectionAsync(key);
-      }
-
-      notification.close();
-    } catch (e: any) {
-      controller.reject(e);
-    } finally {
-      this.disconnecting = false;
-    }
-  }
-
-  async closeConnectionAsync({ projectId, connectionId }: IConnectionInfoParams): Promise<void> {
-    const session = this.effects.applicationIfInitialized?.current;
-    const key = { projectId, connectionId };
-    const connection = this.connectionInfoResource.get(key);
-
-    if (!session?.active || !connection?.connected) {
-      return;
-    }
-
-    const contexts = await this.onDisconnect.execute({
-      connections: [key],
-      state: 'before',
-    });
-
-    if (!session.active || ExecutorInterrupter.isInterrupted(contexts) || !this.connectionInfoResource.get(key)?.connected) {
-      return;
-    }
-
-    const { controller, notification } = this.notificationService.processNotification(() => ProcessSnackbar, {}, { title: 'Disconnecting...' });
-
-    try {
-      await this._closeConnectionAsync(key);
-
-      notification.close();
-    } catch (exception: any) {
-      controller.reject(exception);
-    }
+  closeConnectionAsync(key: IConnectionInfoParams): Promise<void> {
+    return Effect.runPromise(this.lifecycle.closeConnection(key));
   }
 
   loadObjectContainer(key: IConnectionInfoParams, catalogId?: string): Promise<IStructContainers | undefined> {

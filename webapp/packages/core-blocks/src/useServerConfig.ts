@@ -5,14 +5,13 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { useService } from '@cloudbeaver/core-di';
-import { type ServerConfig, ServerConfigResource, SessionExpireService } from '@cloudbeaver/core-root';
+import { type ServerConfig, useSessionExpiry } from '@cloudbeaver/core-root';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
-import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
+import { useEffectApplicationSessionOwner, useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import type { ServerConfigurationState } from '@cloudbeaver/core-root/ServerConfiguration/state/createServerConfigurationState.js';
 import { serverConfigurationState } from '@cloudbeaver/core-root/ServerConfiguration/state/serverConfigurationState.js';
 import { LoadingError } from '@cloudbeaver/core-utils';
-import { useAtomValue } from '@effect/atom-react';
+import { RegistryContext, useAtomValue } from '@effect/atom-react';
 import { Cause, Effect } from 'effect';
 import { AsyncResult, Atom } from 'effect/reactivity';
 import { useContext, useEffect, useMemo } from 'react';
@@ -20,6 +19,7 @@ import { useContext, useEffect, useMemo } from 'react';
 import { ErrorContext } from './ErrorContext.js';
 
 const initial = Atom.make<Atom.Type<ServerConfigurationState['query']>>(AsyncResult.initial());
+const empty = Atom.make<ServerConfig | null>(null);
 const loading = new WeakMap<EffectSession, Promise<void>>();
 
 function waitForConfiguration(session: EffectSession, state: ServerConfigurationState): Promise<void> {
@@ -34,26 +34,21 @@ function waitForConfiguration(session: EffectSession, state: ServerConfiguration
       loading.delete(session);
     }
   });
+
   loading.set(session, completion);
 
   return completion;
 }
 
-export function useServerConfig(active = true): { readonly data: ServerConfig | null; readonly resource: ServerConfigResource } {
-  const resource = useService(ServerConfigResource);
-  const expiry = useService(SessionExpireService);
-
-  return useServerConfigWith(resource, expiry, active);
-}
-
-export function useServerConfigWith(
-  resource: ServerConfigResource,
-  expiry: Pick<SessionExpireService, 'expired'>,
-  active = true,
-): ReturnType<typeof useServerConfig> {
+export function useServerConfig(active = true): { readonly data: ServerConfig | null } {
+  const expiry = useSessionExpiry();
   const errors = useContext(ErrorContext);
-  const session = useEffectSession();
+  const application = useEffectApplicationSessionOwner();
+  const target = useEffectSession();
+  const registry = useContext(RegistryContext);
+  const session = target?.active && application?.current === target && registry === target.registry ? target : null;
   const state = useAtomValue(serverConfigurationState);
+  const display = useAtomValue(session && state ? state.display : empty);
   const query = active && session?.active && !expiry.expired && state ? state.query : initial;
   const result = useAtomValue(query);
   const failure = useMemo(() => {
@@ -84,16 +79,13 @@ export function useServerConfigWith(
   }, [errors, failure, session]);
 
   return {
-    resource,
     get data() {
-      if (!session?.active) {
+      if (!session?.active || application?.current !== session) {
         return null;
       }
 
       // This is the same detached presentation used by imperative consumers
       // and DevTools; fetching and retry belong to the native query.
-      const display = resource.data;
-
       if (display !== null || query === initial || !state) {
         return display;
       }

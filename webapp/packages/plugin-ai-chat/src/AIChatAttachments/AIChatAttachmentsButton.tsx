@@ -9,10 +9,9 @@
 import { observer } from 'mobx-react-lite';
 import { useContext } from 'react';
 
-import { ActionIconButton, useTranslate } from '@cloudbeaver/core-blocks';
+import { useSessionNotifications, ActionIconButton, useTranslate } from '@cloudbeaver/core-blocks';
 import { promptForFiles } from '@cloudbeaver/core-browser';
 import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
 
 import { AIChatContext } from '../AIChat/AIChatContext.js';
 import type { IAIChatInputProps } from '../AIChat/AIChatInput/AIChatInputService.js';
@@ -24,7 +23,7 @@ export const AIChatAttachmentsButton = observer<IAIChatInputProps>(function AICh
   const { disabled } = useContext(AIChatContext);
 
   const aiChatAttachmentsService = useService(AIChatAttachmentsService);
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
 
   const label = translate('plugin_ai_chat_attachment_add');
 

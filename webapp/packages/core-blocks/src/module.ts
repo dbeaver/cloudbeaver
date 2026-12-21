@@ -7,17 +7,16 @@
  */
 
 import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
-import { BlocksLocaleService } from './BlocksLocaleService.js';
+import { registerLocale } from './BlocksLocaleService.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/core-blocks',
 
   configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
     if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(BlocksLocaleService);
-      registerBootstrapSlot(provider => provider.getService(BlocksLocaleService));
+      registerBootstrapSlot(registerLocale);
     } else {
-      serviceCollection.addSingleton(Bootstrap, BlocksLocaleService);
+      serviceCollection.addSingleton(Bootstrap, registerLocale);
     }
   },
 });

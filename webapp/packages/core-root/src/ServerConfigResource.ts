@@ -7,7 +7,7 @@
  */
 import { injectable } from '@cloudbeaver/core-di';
 import { SyncExecutor } from '@cloudbeaver/core-executor';
-import { CachedResourceParamKey, type CachedResource, type ResourceKey } from '@cloudbeaver/core-resource';
+import { CachedResourceParamKey, type ResourceKey } from '@cloudbeaver/core-resource';
 import type { ServerConfigFragment } from '@cloudbeaver/core-sdk';
 import type { ILoadableState } from '@cloudbeaver/core-utils';
 import { Cause, Option } from 'effect';
@@ -34,16 +34,13 @@ export class ServerConfigResource {
   readonly onDataReset = new SyncExecutor();
   readonly onDisplayChange = new SyncExecutor();
   private readonly observation = createAtom('Server configuration display');
-  private readonly rows = new WeakMap<ConfigurationValue, ServerConfig>();
-  private readResult?: () => ConfigurationResult | null;
+  private binding?: { result: () => ConfigurationResult | null; display: () => ServerConfig | null; update: (value: ServerConfig) => void };
 
   constructor(private readonly configuration: ServerConfigurationBootstrap) {}
 
   get data(): ServerConfig | null {
-    const result = this.result;
-    const value = result && Option.getOrNull(AsyncResult.value(result));
-
-    return value && this.toDisplay(value);
+    this.observation.reportObserved();
+    return this.binding?.display() ?? null;
   }
 
   isLoaded(): boolean {
@@ -81,11 +78,11 @@ export class ServerConfigResource {
     };
   }
 
-  load(_key?: void): Promise<ServerConfig> {
+  load(): Promise<ServerConfig> {
     return this.read(false);
   }
 
-  refresh(_key?: void): Promise<ServerConfig> {
+  refresh(): Promise<ServerConfig> {
     return this.read(true);
   }
 
@@ -119,20 +116,6 @@ export class ServerConfigResource {
     };
   }
 
-  preload<TKey>(resource: CachedResource<any, any, TKey, any, any>): this {
-    resource.before(async () => {
-      await this.load();
-    });
-
-    return this;
-  }
-
-  outdateResource<TKey>(resource: CachedResource<any, any, TKey, any, any>, map?: (key: ResourceKey<void>) => ResourceKey<TKey>): this {
-    this.onDataOutdated.addHandler(key => resource.markOutdated(map ? map(key) : undefined));
-
-    return this;
-  }
-
   applyDisplayModeOverrides(overrides: Partial<Pick<ServerConfig, 'distributed' | 'configurationMode'>>): void {
     const display = this.data;
 
@@ -141,13 +124,11 @@ export class ServerConfigResource {
     }
 
     runInAction(() => {
-      if (overrides.distributed !== undefined) {
-        display.distributed = overrides.distributed;
-      }
-
-      if (overrides.configurationMode !== undefined) {
-        display.configurationMode = overrides.configurationMode;
-      }
+      this.binding?.update({
+        ...display,
+        distributed: overrides.distributed ?? display.distributed,
+        configurationMode: overrides.configurationMode ?? display.configurationMode,
+      });
 
       this.observation.reportChanged();
       this.onDisplayChange.execute();
@@ -210,11 +191,11 @@ export class ServerConfigResource {
     return this.data?.publicCredentialsSaveEnabled ?? false;
   }
 
-  get resourceManagerEnabled() {
+  get resourceManagerEnabled(): boolean {
     return this.data?.resourceManagerEnabled ?? false;
   }
 
-  get secretManagerEnabled() {
+  get secretManagerEnabled(): boolean {
     return this.data?.secretManagerEnabled ?? false;
   }
 
@@ -238,8 +219,8 @@ export class ServerConfigResource {
     return this.execute({ _tag: 'Configure', configuration });
   }
 
-  bindDisplay(read: (() => ConfigurationResult | null) | undefined): void {
-    this.readResult = read;
+  bindDisplay(binding: ServerConfigResource['binding']): void {
+    this.binding = binding;
   }
 
   acceptStatus(updated: boolean): void {
@@ -256,7 +237,7 @@ export class ServerConfigResource {
 
   acceptReset(): void {
     runInAction(() => {
-      this.readResult = undefined;
+      this.binding = undefined;
       this.observation.reportChanged();
       this.onDataReset.execute();
       this.onDisplayChange.execute();
@@ -274,7 +255,7 @@ export class ServerConfigResource {
   private get result(): ConfigurationResult | null {
     this.observation.reportObserved();
 
-    return this.readResult?.() ?? null;
+    return this.binding?.result() ?? null;
   }
 
   private isResultOutdated(result: ConfigurationResult | null): boolean {
@@ -283,10 +264,10 @@ export class ServerConfigResource {
 
   private async read(refresh: boolean): Promise<ServerConfig> {
     const session = this.configuration.capture();
-    const value = await session.readSnapshot(refresh);
+    await session.readSnapshot(refresh);
     session.assertActive();
 
-    return this.toDisplay(value);
+    return session.display;
   }
 
   private async execute(command: ConfigurationCommand): Promise<void> {
@@ -295,16 +276,5 @@ export class ServerConfigResource {
     if (outcome._tag === 'RefreshFailed') {
       throw new ConfigurationSynchronizationFailed({ cause: outcome.error });
     }
-  }
-
-  private toDisplay(value: ConfigurationValue): ServerConfig {
-    let display = this.rows.get(value);
-
-    if (!display) {
-      display = structuredClone(value) as unknown as ServerConfig;
-      this.rows.set(value, display);
-    }
-
-    return display;
   }
 }

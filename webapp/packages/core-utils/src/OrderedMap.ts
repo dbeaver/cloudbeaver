@@ -5,50 +5,36 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, computed, makeObservable, observable } from 'mobx';
+import { Equal } from 'effect';
+import { AtomRef } from 'effect/reactivity';
 
 export class OrderedMap<K, V> {
-  private readonly indexes = observable.array<K>([], { deep: false });
-  private readonly map: Map<K, V> = new Map<K, V>();
+  private readonly entries = AtomRef.make<ReadonlyMap<K, V>>(new Map());
+  readonly subscribe = (listener: () => void): (() => void) => this.entries.subscribe(listener);
+  readonly getSnapshot = (): ReadonlyMap<K, V> => this.entries.value;
 
   get keys(): K[] {
-    return this.indexes;
+    return Array.from(this.entries.value.keys());
   }
 
   get values(): V[] {
-    return this.indexes.map(i => this.map.get(i)!);
+    return Array.from(this.entries.value.values());
   }
 
-  constructor(private readonly toKey?: (val: V) => K) {
-    makeObservable<OrderedMap<K, V>, 'map'>(this, {
-      map: observable.shallow,
-      keys: computed,
-      values: computed,
-      add: action,
-      addValue: action,
-      remove: action,
-      removeAll: action,
-      bulkUpdate: action,
-      bulkRewrite: action,
-      sort: action,
-    });
-  }
+  constructor(private readonly toKey?: (val: V) => K) {}
 
   get(key: K): V | undefined {
-    return this.map.get(key);
+    return this.entries.value.get(key);
   }
 
   has(key: K): boolean {
-    return this.map.has(key);
+    return this.entries.value.has(key);
   }
 
   add(key: K, value: V): void {
-    if (this.map.has(key)) {
-      return; // no overwrite
+    if (!this.has(key)) {
+      this.publish(new Map(this.entries.value).set(key, value));
     }
-
-    this.indexes.push(key);
-    this.map.set(key, value);
   }
 
   addValue(value: V): void {
@@ -60,34 +46,55 @@ export class OrderedMap<K, V> {
   }
 
   remove(key: K): void {
-    if (!this.map.has(key)) {
+    if (!this.has(key)) {
       return;
     }
 
-    this.map.delete(key);
-    this.indexes.remove(key);
+    const next = new Map(this.entries.value);
+    next.delete(key);
+    this.publish(next);
   }
 
   removeAll(): void {
-    this.indexes.clear();
-    this.map.clear();
+    if (this.entries.value.size) {
+      this.publish(new Map());
+    }
   }
 
   bulkUpdate(values: V[]): void {
+    const next = this.merge(new Map(this.entries.value), values);
+
+    if (next.size !== this.entries.value.size) {
+      this.publish(next);
+    }
+  }
+
+  bulkRewrite(values: V[]): void {
+    this.publish(this.merge(new Map(), values));
+  }
+
+  sort(comparator: (a: V, B: V) => number): void {
+    this.publish(new Map([...this.entries.value].sort((a, b) => comparator(a[1], b[1]))));
+  }
+
+  private merge(next: Map<K, V>, values: V[]): Map<K, V> {
     if (!this.toKey) {
       throw Error('no toKey method');
     }
 
-    values.forEach(v => this.add(this.toKey!(v), v));
+    for (const value of values) {
+      const key = this.toKey(value);
+
+      if (!next.has(key)) {
+        next.set(key, value);
+      }
+    }
+
+    return next;
   }
 
-  bulkRewrite(values: V[]): void {
-    this.removeAll();
-    this.bulkUpdate(values);
-  }
-
-  sort(comparator: (a: V, B: V) => number): void {
-    const sorted = this.indexes.slice().sort((a, b) => comparator(this.map.get(a)!, this.map.get(b)!));
-    this.indexes.replace(sorted);
+  private publish(next: Map<K, V>): void {
+    // Order is significant, and values can contain opaque UI resources.
+    this.entries.set(Equal.byReferenceUnsafe(next));
   }
 }

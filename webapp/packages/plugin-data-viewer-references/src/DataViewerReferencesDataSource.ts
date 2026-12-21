@@ -26,7 +26,7 @@ export class DataViewerReferencesDataSource extends ContainerDataSource<IDataCon
   private retired = false;
 
   constructor(
-    serviceProvider: IServiceProvider,
+    serviceProvider: IServiceProvider | undefined,
     connectionExecutionContextService: ConnectionExecutionContextService,
     graphQLService: GraphQLService,
     asyncTaskInfoService: AsyncTaskInfoService,

@@ -5,22 +5,24 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
-
 import { useS } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 
 import style from './ConnectionForm.module.css';
-import { ConnectionFormService } from './ConnectionFormService.js';
 import { ConnectionFormView, type IConnectionFormComponentProps } from './ConnectionFormView.js';
 
 export type { IConnectionFormComponentProps } from './ConnectionFormView.js';
 
-export const ConnectionForm = observer<IConnectionFormComponentProps>(function ConnectionForm(props) {
-  const connectionFormService = useService(ConnectionFormService);
+export function ConnectionForm(props: IConnectionFormComponentProps): React.ReactElement | null {
   const styles = useS(style);
-  const notificationService = useService(NotificationService);
+  const session = useEffectSession();
+  const { formState } = props;
 
-  return <ConnectionFormView {...props} renderInputs={{ form: connectionFormService, notifications: notificationService, styles }} />;
-});
+  if (!formState.current || (session && formState.access.session !== session)) {
+    return null;
+  }
+
+  const form = formState.service;
+
+  return <ConnectionFormView key={formState.id} {...props} renderInputs={{ form, notifications: form.inputs.notificationService, styles }} />;
+}

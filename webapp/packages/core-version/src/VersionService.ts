@@ -5,7 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { computed, makeObservable } from 'mobx';
 import { compare, gte, parse } from 'semver';
 
 import { injectable } from '@cloudbeaver/core-di';
@@ -21,14 +20,10 @@ export interface IProductVersion {
 @injectable(() => [ServerConfigResource])
 export class VersionService {
   get current(): string {
-    return this.getProductVersion(true).frontendVersion;
+    return readFrontendVersion(true);
   }
 
-  constructor(private readonly serverConfigResource: ServerConfigResource) {
-    makeObservable(this, {
-      current: computed,
-    });
-  }
+  constructor(private readonly serverConfigResource: ServerConfigResource) {}
 
   getProductVersion(short = false): IProductVersion {
     const frontendVersion = readFrontendVersion(short);
@@ -40,11 +35,11 @@ export class VersionService {
     };
   }
 
-  greaterOrEqual(v1: string, v2: string) {
+  greaterOrEqual(v1: string, v2: string): boolean {
     return gte(v1, v2);
   }
 
-  parseVersion(version: string) {
+  parseVersion(version: string): ReturnType<typeof parse> {
     return parse(version);
   }
 

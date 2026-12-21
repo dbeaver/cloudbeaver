@@ -63,6 +63,10 @@ export const ConnectionFormView = observer<IConnectionFormViewProps>(function Co
       const isCreate = formState.mode === FormMode.Create || optionsPart.state.hidden === true;
       const saved = await formState.save(context);
 
+      if (!formState.current) {
+        return;
+      }
+
       if (saved) {
         if (submitType === 'submit') {
           notificationService.notify(

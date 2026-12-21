@@ -23,6 +23,9 @@ export class NetworkStateService extends Bootstrap {
   readonly networkStateExecutor: IExecutor<boolean>;
   private readonly stateListeners = new Set<() => void>();
   private networkState: boolean;
+  private readonly online = () => this.setState(true);
+  private readonly offline = () => this.setState(false);
+  private releaseInterceptor?: () => void;
 
   constructor(private readonly graphQLService: GraphQLService) {
     super();
@@ -37,12 +40,22 @@ export class NetworkStateService extends Bootstrap {
   }
 
   override register(): void {
+    if (this.releaseInterceptor) {
+      return;
+    }
+
     this.publishState(window.navigator.onLine);
+    this.releaseInterceptor = this.graphQLService.transport.retainInterceptor(this.networkIssuesInterceptor.bind(this));
+    window.addEventListener('online', this.online);
+    window.addEventListener('offline', this.offline);
+  }
 
-    window.addEventListener('online', () => this.setState(true));
-    window.addEventListener('offline', () => this.setState(false));
-
-    this.graphQLService.registerInterceptor(this.networkIssuesInterceptor.bind(this));
+  protected override dispose(): void {
+    window.removeEventListener('online', this.online);
+    window.removeEventListener('offline', this.offline);
+    this.releaseInterceptor?.();
+    this.releaseInterceptor = undefined;
+    this.stateListeners.clear();
   }
 
   subscribeState(listener: () => void): () => void {

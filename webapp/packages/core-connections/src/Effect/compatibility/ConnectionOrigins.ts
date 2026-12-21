@@ -8,7 +8,7 @@
 import { injectable } from '@cloudbeaver/core-di';
 import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
 import { type ILoadableState, LoadingError } from '@cloudbeaver/core-utils';
-import { Cause } from 'effect';
+import { Cause, Effect } from 'effect';
 import { createAtom } from 'mobx';
 
 import type { IConnectionInfoParams } from '../../CONNECTION_INFO_PARAM_SCHEMA.js';
@@ -39,7 +39,7 @@ export class ConnectionOrigins {
     const read = () => binding?.read();
     const load = async (force: boolean) => {
       if (binding?.session.active) {
-        await binding.entry.load(force);
+        await Effect.runPromise(binding.entry.read(force));
       }
     };
 
@@ -47,8 +47,8 @@ export class ConnectionOrigins {
       get exception() {
         const result = read();
 
-        return result?._tag === 'Failure'
-          ? new LoadingError(() => void load(true).catch(() => {}), undefined, { cause: Cause.squash(result.cause) })
+        return binding && result?._tag === 'Failure'
+          ? new LoadingError(() => void Effect.runPromiseExit(binding.entry.retry(result)), undefined, { cause: Cause.squash(result.cause) })
           : null;
       },
       isLoaded: () => !binding?.session.active || read()?._tag === 'Success',
@@ -66,7 +66,7 @@ export class ConnectionOrigins {
       return;
     }
 
-    const entry = connectionOriginQuery.entry(session, this.connectionInfoResource, key);
+    const entry = connectionOriginQuery.entry(session, key);
     let observer = this.observers.get(entry);
 
     if (!observer) {

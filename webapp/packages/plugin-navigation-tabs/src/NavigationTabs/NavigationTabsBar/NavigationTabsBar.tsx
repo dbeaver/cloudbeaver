@@ -7,7 +7,6 @@
  */
 import { useMemo, type ReactElement } from 'react';
 
-import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { useService } from '@cloudbeaver/core-di';
 
 import { NavigationTabsService } from '../NavigationTabsService.js';
@@ -16,12 +15,11 @@ import { BoundNavigationTabsBar } from './BoundNavigationTabsBar.js';
 import { bindNavigationTabsBar } from './navigationTabsBarBinding.js';
 
 export function NavigationTabsBar({ className }: { className?: string }): ReactElement {
-  const userInfoResource = useService(UserInfoResource);
   const navigationTabsService = useService(NavigationTabsService);
   const navigationTabsSettingsService = useService(NavigationTabsSettingsService);
   const binding = useMemo(
-    () => bindNavigationTabsBar(userInfoResource.onUserChange, navigationTabsService, navigationTabsSettingsService),
-    [userInfoResource, navigationTabsService, navigationTabsSettingsService],
+    () => bindNavigationTabsBar(navigationTabsService, navigationTabsSettingsService),
+    [navigationTabsService, navigationTabsSettingsService],
   );
 
   return <BoundNavigationTabsBar className={className} binding={binding} />;

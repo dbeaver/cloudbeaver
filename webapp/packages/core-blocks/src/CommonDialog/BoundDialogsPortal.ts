@@ -5,8 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
-import { createElement } from 'react';
+import { createElement, useSyncExternalStore, type ReactElement } from 'react';
 
 import type { CommonDialogService } from '@cloudbeaver/core-dialogs';
 
@@ -19,12 +18,13 @@ import { NestedDialog } from './NestedDialog.js';
 
 export interface IBoundDialogsPortalProps {
   readonly theme: Parameters<typeof useSWithTheme>[0];
-  readonly dialogs: Pick<CommonDialogService, 'dialogs' | 'rejectDialog' | 'resolveDialog'>;
+  readonly dialogs: Pick<CommonDialogService, 'getSnapshot' | 'subscribe' | 'rejectDialog' | 'resolveDialog'>;
 }
 
-export const BoundDialogsPortal = observer(function BoundDialogsPortal({ theme, dialogs }: IBoundDialogsPortalProps) {
+export function BoundDialogsPortal({ theme, dialogs }: IBoundDialogsPortalProps): ReactElement | null {
   const styles = useSWithTheme(theme, style);
-  const activeDialog = dialogs.dialogs[dialogs.dialogs.length - 1];
+  const stack = useSyncExternalStore(dialogs.subscribe, dialogs.getSnapshot);
+  const activeDialog = stack.at(-1);
   const state = useObjectRef(
     () => ({
       reject(result?: any) {
@@ -55,7 +55,7 @@ export const BoundDialogsPortal = observer(function BoundDialogsPortal({ theme, 
       createElement(
         'div',
         { className: s(styles, { innerBox: true }) },
-        dialogs.dialogs.map((dialog, i, arr) =>
+        stack.map((dialog, i, arr) =>
           createElement(NestedDialog, {
             key: dialog.id,
             theme,
@@ -68,4 +68,4 @@ export const BoundDialogsPortal = observer(function BoundDialogsPortal({ theme, 
       ),
     ),
   );
-});
+}

@@ -143,12 +143,7 @@ export class AIProfilesResource {
       return Promise.reject(new AIProfileCatalogSuperseded('The AI profile catalog session is unavailable'));
     }
 
-    const read = loadAIProfileCatalog(
-      session,
-      () => this.userInfoResource.load(),
-      () => this.isCurrent(session),
-      force,
-    );
+    const read = loadAIProfileCatalog(session, () => this.isCurrent(session), force);
 
     if (force && this.isCurrent(session)) {
       this.onDataOutdated.execute(key);

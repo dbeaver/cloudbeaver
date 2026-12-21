@@ -5,13 +5,12 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, makeObservable, observable } from 'mobx';
+import { SubjectCreationPanel } from '../../SubjectCreationPanel.js';
 
-import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import { ExecutorInterrupter, type IExecutorHandler } from '@cloudbeaver/core-executor';
-import { OptionsPanelService, type OptionsPanelCloseEventData } from '@cloudbeaver/core-ui';
+import { importLazyComponent } from '@cloudbeaver/core-blocks';
+import { injectable } from '@cloudbeaver/core-di';
+import { CommonDialogService } from '@cloudbeaver/core-dialogs';
+import { OptionsPanelService } from '@cloudbeaver/core-ui';
 
 import { TeamsAdministrationFormService } from '../TeamsForm/TeamsAdministrationFormService.js';
 import { TeamsAdministrationFormState } from '../TeamsForm/TeamsAdministrationFormState.js';
@@ -19,70 +18,19 @@ import { TeamsAdministrationFormState } from '../TeamsForm/TeamsAdministrationFo
 const CreateTeam = importLazyComponent(() => import('./CreateTeam.js').then(m => m.CreateTeam));
 const panelGetter = () => CreateTeam;
 
-@injectable(() => [IServiceProvider, TeamsAdministrationFormService, OptionsPanelService, CommonDialogService])
-export class CreateTeamService {
-  formState: TeamsAdministrationFormState | null;
-
+@injectable(() => [TeamsAdministrationFormService, OptionsPanelService, CommonDialogService])
+export class CreateTeamService extends SubjectCreationPanel<TeamsAdministrationFormState> {
   constructor(
-    private readonly serviceProvider: IServiceProvider,
-    private readonly teamsAdministrationFormService: TeamsAdministrationFormService,
-    private readonly optionsPanelService: OptionsPanelService,
-    private readonly commonDialogService: CommonDialogService,
+    teamsAdministrationFormService: TeamsAdministrationFormService,
+    optionsPanelService: OptionsPanelService,
+    commonDialogService: CommonDialogService,
   ) {
-    this.formState = null;
-
-    this.optionsPanelService.closeTask.addHandler(this.closeHandler);
-
-    makeObservable(this, {
-      formState: observable,
-      cancelCreate: action.bound,
-      create: action.bound,
-    });
+    super(
+      optionsPanelService,
+      commonDialogService,
+      teamsAdministrationFormService.effects,
+      panelGetter,
+      () => new TeamsAdministrationFormState(teamsAdministrationFormService, { teamId: null }),
+    );
   }
-
-  async cancelCreate(): Promise<void> {
-    await this.optionsPanelService.close();
-  }
-
-  async create(): Promise<void> {
-    if (this.optionsPanelService.isOpen(panelGetter)) {
-      return;
-    }
-
-    const opened = await this.optionsPanelService.open(panelGetter);
-
-    if (opened) {
-      await this.dispose();
-      this.formState = new TeamsAdministrationFormState(this.serviceProvider, this.teamsAdministrationFormService, {
-        teamId: null,
-      });
-    }
-  }
-
-  async dispose(): Promise<void> {
-    await this.formState?.dispose();
-    this.formState = null;
-  }
-
-  private readonly closeHandler: IExecutorHandler<OptionsPanelCloseEventData> = async (data, contexts) => {
-    if (data !== 'before' || !this.optionsPanelService.isOpen(panelGetter)) {
-      return;
-    }
-
-    if (this.formState?.isChanged) {
-      const { status } = await this.commonDialogService.open(ConfirmationDialog, {
-        title: 'ui_discard_changes',
-        message: 'ui_discard_changes_message',
-        confirmActionText: 'ui_discard',
-        cancelActionText: 'ui_keep_editing',
-      });
-
-      if (status === DialogueStateResult.Rejected) {
-        ExecutorInterrupter.interrupt(contexts);
-        return;
-      }
-    }
-
-    await this.dispose();
-  };
 }

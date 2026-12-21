@@ -13,7 +13,7 @@ import { useConnectionSnapshot, useConnectionTypeColor } from '@cloudbeaver/core
 import { useDataContext } from '@cloudbeaver/core-data-context';
 import { useService } from '@cloudbeaver/core-di';
 import { NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
-import { ProjectInfoResource } from '@cloudbeaver/core-projects';
+import { useDisplayProject } from '@cloudbeaver/core-projects';
 import { type ITabData, Tab, TabIcon, TabTitle, useTab } from '@cloudbeaver/core-ui';
 import { CaptureViewContext } from '@cloudbeaver/core-view';
 import type { TabHandlerTabComponent } from '@cloudbeaver/plugin-navigation-tabs';
@@ -23,7 +23,6 @@ import type { IObjectViewerTabState } from './IObjectViewerTabState.js';
 
 export const ObjectViewerTab: TabHandlerTabComponent<IObjectViewerTabState> = observer(function ObjectViewerTab({ tab, onSelect, onClose }) {
   const navNodeManagerService = useService(NavNodeManagerService);
-  const projectInfoResource = useService(ProjectInfoResource);
   const viewContext = useContext(CaptureViewContext);
   const tabMenuContext = useDataContext(viewContext);
   const { node } = useNode(tab.handlerState.objectId);
@@ -35,7 +34,7 @@ export const ObjectViewerTab: TabHandlerTabComponent<IObjectViewerTabState> = ob
   const handleClose = onClose ? ({ tabId }: ITabData<any>) => onClose(tabId) : undefined;
   const title = node?.name || tab.handlerState.tabTitle;
   const connection = useConnectionSnapshot(tab.handlerState.connectionKey);
-  const project = connection ? projectInfoResource.get(connection.projectId) : undefined;
+  const project = useDisplayProject(connection?.projectId);
   const nodeInfo = node ? navNodeManagerService.getNodeContainerInfo(node.uri) : undefined;
 
   const tooltip = useObjectInfoTooltip(connection?.name, nodeInfo?.catalogId, nodeInfo?.schemaId, project?.name);

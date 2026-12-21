@@ -17,6 +17,7 @@ import {
   ACTION_UPLOAD,
   ActionService,
   type IAction,
+  type IKeyBindingHandlerOptions,
   KEY_BINDING_REDO,
   KEY_BINDING_SAVE,
   KEY_BINDING_UNDO,
@@ -87,7 +88,9 @@ export class MenuBootstrap extends Bootstrap {
     super();
   }
 
-  override register(): void {
+  override register(
+    addBinding: (binding: IKeyBindingHandlerOptions) => void = binding => this.keyBindingService.addKeyBindingHandler(binding),
+  ): void {
     if (!this.focusListeners) {
       this.focusListeners = new AbortController();
       const { signal } = this.focusListeners;
@@ -228,7 +231,7 @@ export class MenuBootstrap extends Bootstrap {
       getItems: (context, items) => [...items, ...EXECUTIONS_ACTIONS],
     });
 
-    this.keyBindingService.addKeyBindingHandler({
+    addBinding({
       id: 'sql-editor-save',
       binding: KEY_BINDING_SAVE,
       actions: [ACTION_SAVE],
@@ -305,7 +308,7 @@ export class MenuBootstrap extends Bootstrap {
       handler: this.sqlEditorActionHandler.bind(this),
     });
 
-    this.keyBindingService.addKeyBindingHandler({
+    addBinding({
       id: 'sql-editor-execute',
       binding: KEY_BINDING_SQL_EDITOR_EXECUTE,
       contexts: [DATA_CONTEXT_SQL_EDITOR_DATA],
@@ -313,7 +316,7 @@ export class MenuBootstrap extends Bootstrap {
       handler: this.sqlEditorActionHandler.bind(this),
     });
 
-    this.keyBindingService.addKeyBindingHandler({
+    addBinding({
       id: 'sql-editor-execute-new',
       binding: KEY_BINDING_SQL_EDITOR_EXECUTE_NEW,
       contexts: [DATA_CONTEXT_SQL_EDITOR_DATA],
@@ -321,7 +324,7 @@ export class MenuBootstrap extends Bootstrap {
       handler: this.sqlEditorActionHandler.bind(this),
     });
 
-    this.keyBindingService.addKeyBindingHandler({
+    addBinding({
       id: 'sql-editor-execute-script',
       binding: KEY_BINDING_SQL_EDITOR_EXECUTE_SCRIPT,
       contexts: [DATA_CONTEXT_SQL_EDITOR_DATA],
@@ -332,7 +335,7 @@ export class MenuBootstrap extends Bootstrap {
       handler: this.sqlEditorActionHandler.bind(this),
     });
 
-    this.keyBindingService.addKeyBindingHandler({
+    addBinding({
       id: 'sql-editor-format',
       binding: KEY_BINDING_SQL_EDITOR_FORMAT,
       contexts: [DATA_CONTEXT_SQL_EDITOR_DATA],
@@ -340,7 +343,7 @@ export class MenuBootstrap extends Bootstrap {
       handler: this.sqlEditorActionHandler.bind(this),
     });
 
-    this.keyBindingService.addKeyBindingHandler({
+    addBinding({
       id: 'sql-editor-redo',
       binding: KEY_BINDING_REDO,
       contexts: [DATA_CONTEXT_SQL_EDITOR_DATA],
@@ -348,7 +351,7 @@ export class MenuBootstrap extends Bootstrap {
       handler: this.sqlEditorActionHandler.bind(this),
     });
 
-    this.keyBindingService.addKeyBindingHandler({
+    addBinding({
       id: 'sql-editor-undo',
       binding: KEY_BINDING_UNDO,
       contexts: [DATA_CONTEXT_SQL_EDITOR_DATA],

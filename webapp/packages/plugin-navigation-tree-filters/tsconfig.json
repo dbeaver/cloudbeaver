@@ -32,6 +32,9 @@
       "path": "../core-navigation-tree"
     },
     {
+      "path": "../core-ui"
+    },
+    {
       "path": "../core-view"
     }
   ],

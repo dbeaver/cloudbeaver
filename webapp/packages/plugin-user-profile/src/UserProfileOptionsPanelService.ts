@@ -19,6 +19,8 @@ const panelGetter = () => UserProfileOptionsPanel;
 @injectable(() => [OptionsPanelService, UserInfoResource])
 export class UserProfileOptionsPanelService extends BaseOptionsPanelService<void> {
   readonly onOpen: ISyncExecutor;
+  readonly onSessionReset = new SyncExecutor();
+  private retired = false;
 
   constructor(
     optionsPanelService: OptionsPanelService,
@@ -27,11 +29,30 @@ export class UserProfileOptionsPanelService extends BaseOptionsPanelService<void
     super(optionsPanelService, panelGetter);
 
     this.onOpen = new SyncExecutor();
-    this.userInfoResource.onDataUpdate.addHandler(this.userUpdateHandler.bind(this));
+    this.userInfoResource.onDataUpdate.addHandler(this.userUpdateHandler);
+  }
+
+  resetSession(): void {
+    this.optionsPanelService.invalidate(panelGetter);
+    this.onSessionReset.execute();
+  }
+
+  dispose(): void {
+    this.retired = true;
+    this.userInfoResource.onDataUpdate.removeHandler(this.userUpdateHandler);
+    this.optionsPanelService.closeTask.removeNext(this.onClose);
   }
 
   override async open(): Promise<boolean> {
+    if (this.retired) {
+      return false;
+    }
+
     const state = await super.open();
+
+    if (this.retired) {
+      return false;
+    }
 
     if (state) {
       this.onOpen.execute();
@@ -55,13 +76,13 @@ export class UserProfileOptionsPanelService extends BaseOptionsPanelService<void
     await this.optionsPanelService.close(context);
   }
 
-  private userUpdateHandler() {
+  private readonly userUpdateHandler = () => {
     if (!this.isOpen()) {
       return;
     }
 
     if (!this.userInfoResource.hasAccess()) {
-      this.close(true);
+      void this.close(true);
     }
-  }
+  };
 }

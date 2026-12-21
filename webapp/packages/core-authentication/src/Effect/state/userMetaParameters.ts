@@ -5,7 +5,6 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import type { SessionResource } from '@cloudbeaver/core-root';
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import { serverSessionState } from '@cloudbeaver/core-root/Effect/state/serverSessionState.js';
 import { serverConfigurationState } from '@cloudbeaver/core-root/ServerConfiguration/state/serverConfigurationState.js';
@@ -17,7 +16,7 @@ import { Effect, Semaphore } from 'effect';
 import { GraphQLClient, GraphQLGroup } from 'effect/graphql';
 import { Atom } from 'effect/reactivity';
 
-import type { UserInfoResource } from '../../UserInfoResource.js';
+import { activeUserQuery, readActiveUser } from './ActiveUserQuery.js';
 import type { IUserMetaParameterOptions, UserMetaParameter } from '../../UserMetaParametersResource.js';
 import { activeUserRecord, activeUserSnapshot } from './activeUserState.js';
 
@@ -44,8 +43,6 @@ type Binding = NonNullable<Atom.Type<typeof binding>>;
 type Parameters = readonly UserMetaParameter[];
 
 interface Prerequisites {
-  readonly sessionResource: Pick<SessionResource, 'load'>;
-  readonly userInfoResource: Pick<UserInfoResource, 'load' | 'captureSessionAdmission'>;
   readonly isExpired: () => boolean;
   readonly locale: () => string;
 }
@@ -95,10 +92,12 @@ class UserMetaParametersSuperseded extends Error {}
 
 function capture(session: EffectSession, owner: Binding, prerequisites: Prerequisites) {
   const { registry } = session;
-  const admitted = prerequisites.userInfoResource.captureSessionAdmission();
+  const reader = registry.get(activeUserQuery);
   const identity = () => userIdentity(registry.get(activeUserSnapshot));
   const original = identity();
-  const current = () => session.active && !prerequisites.isExpired() && admitted() && registry.get(binding) === owner;
+  const current = () =>
+    session.active && !prerequisites.isExpired() && !!reader && registry.get(activeUserQuery) === reader && registry.get(binding) === owner;
+
   const assertCurrent = () => {
     if (!current()) {
       throw new UserMetaParametersSuperseded('The user metadata descriptor request was superseded');
@@ -111,29 +110,23 @@ function capture(session: EffectSession, owner: Binding, prerequisites: Prerequi
     async prepare(retry: boolean) {
       assertCurrent();
 
-      if (retry) {
-        await Effect.runPromise(
-          session.run(
-            Effect.gen(function* retrySessionPrerequisites() {
-              if ((yield* Atom.get(owner.configuration.query))._tag === 'Failure') {
-                yield* owner.configuration.refreshSnapshot;
-              }
+      await Effect.runPromise(
+        session.run(
+          Effect.gen(function* prepareSessionPrerequisites() {
+            yield* retry && (yield* Atom.get(owner.configuration.query))._tag === 'Failure'
+              ? owner.configuration.refreshSnapshot
+              : owner.configuration.readSnapshot;
 
-              yield* Effect.sync(assertCurrent);
+            yield* Effect.sync(assertCurrent);
+            yield* retry && (yield* Atom.get(owner.server.query))._tag === 'Failure'
+              ? owner.server.refreshSnapshot(prerequisites.locale())
+              : owner.server.readSnapshot(prerequisites.locale());
+          }),
+        ),
+      );
 
-              if ((yield* Atom.get(owner.server.query))._tag === 'Failure') {
-                yield* owner.server.refreshSnapshot(prerequisites.locale());
-              }
-            }),
-          ),
-        );
-
-        assertCurrent();
-      }
-
-      await prerequisites.sessionResource.load();
       assertCurrent();
-      const user = await prerequisites.userInfoResource.load(retry && registry.get(activeUserSnapshot).failed);
+      const user = await Effect.runPromise(readActiveUser(session, retry && registry.get(activeUserSnapshot).failed));
       assertCurrent();
 
       const userId = identity();

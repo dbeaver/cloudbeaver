@@ -9,8 +9,7 @@ import { observer } from 'mobx-react-lite';
 
 import { FieldCheckbox, GroupTitle, InputField, ObjectPropertyInfoForm, useServerConfig, useTranslate } from '@cloudbeaver/core-blocks';
 import { SSH_TUNNEL_ID, SSHKeyUploader, useNetworkHandlerCatalog } from '@cloudbeaver/plugin-network-handlers';
-import { useService } from '@cloudbeaver/core-di';
-import { ProjectInfoResource } from '@cloudbeaver/core-projects';
+import { useDisplayProject } from '@cloudbeaver/core-projects';
 import { NetworkHandlerAuthType, type NetworkHandlerConfigInput } from '@cloudbeaver/core-sdk';
 import { PROPERTY_FEATURE_SECURED } from './PROPERTY_FEATURE_SECURED.js';
 
@@ -33,8 +32,7 @@ export const NetworkHandlerAuthForm = observer<Props>(function NetworkHandlerAut
   const handler = useNetworkHandlerCatalog(true).find(row => row.id === id);
   const serverConfigResource = useServerConfig();
   const distributed = Boolean(serverConfigResource?.data?.distributed);
-  const projectInfoResource = useService(ProjectInfoResource);
-  const isSharedProject = projectInfoResource.isProjectShared(projectId);
+  const isSharedProject = useDisplayProject(projectId)?.shared === true;
 
   //@TODO Do not mutate state in component body
   if (!networkHandlersConfig.some(state => state.id === id)) {

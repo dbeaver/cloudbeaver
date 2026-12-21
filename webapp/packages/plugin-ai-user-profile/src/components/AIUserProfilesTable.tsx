@@ -9,8 +9,7 @@
 import { observer } from 'mobx-react-lite';
 
 import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
-import { useTranslate } from '@cloudbeaver/core-blocks';
+import { useSessionNotifications, useTranslate } from '@cloudbeaver/core-blocks';
 import { AIDefaultProfileService, AIProfilesTable, type AIProfile, type IAIProfilesTableColumn } from '@cloudbeaver/plugin-ai-profiles';
 
 import { AIProfileCredentialsPanelService } from '../AIProfileCredentialsPanelService.js';
@@ -22,7 +21,7 @@ interface Props {
 export const AIUserProfilesTable = observer<Props>(function AIUserProfilesTable({ profiles }) {
   const translate = useTranslate();
   const aiProfileCredentialsPanelService = useService(AIProfileCredentialsPanelService);
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
   const aiDefaultProfileService = useService(AIDefaultProfileService);
 
   async function setDefaultProfile(profileId: string): Promise<void> {

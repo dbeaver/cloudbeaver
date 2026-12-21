@@ -7,7 +7,14 @@
  */
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
 import { injectable } from '@cloudbeaver/core-di';
-import { ACTION_COLLAPSE_ALL, ActionService, type IAction, KeyBindingService, MenuService } from '@cloudbeaver/core-view';
+import {
+  ACTION_COLLAPSE_ALL,
+  ActionService,
+  type IAction,
+  type IKeyBindingHandlerOptions,
+  KeyBindingService,
+  MenuService,
+} from '@cloudbeaver/core-view';
 
 import { KEY_BINDING_COLLAPSE_ALL } from '../NavigationTree/ElementsTree/KEY_BINDING_COLLAPSE_ALL.js';
 import { DATA_CONTEXT_TREE_DATA, DATA_CONTEXT_TREE_REFRESH } from './DATA_CONTEXT_TREE.js';
@@ -23,7 +30,7 @@ export class TreeToolbarMenuService {
     private readonly keyBindingService: KeyBindingService,
   ) {}
 
-  register(): void {
+  register(addBinding: (binding: IKeyBindingHandlerOptions) => void = binding => this.keyBindingService.addKeyBindingHandler(binding)): void {
     this.actionService.addHandler({
       id: 'tree-toolbar-menu-base-handler',
       menus: [MENU_TREE_TOOLBAR],
@@ -56,7 +63,7 @@ export class TreeToolbarMenuService {
       getItems: (_, items) => [...items, MENU_TREE_SETTINGS, ACTION_TREE_REFRESH, ACTION_COLLAPSE_ALL],
     });
 
-    this.keyBindingService.addKeyBindingHandler({
+    addBinding({
       id: 'tree-collapse',
       binding: KEY_BINDING_COLLAPSE_ALL,
       actions: [ACTION_COLLAPSE_ALL],

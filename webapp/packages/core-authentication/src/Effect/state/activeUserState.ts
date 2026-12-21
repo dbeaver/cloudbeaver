@@ -27,6 +27,7 @@ export const emptyActiveUserRecord: IActiveUserRecord = {
 
 export const activeUserRecord = Atom.make(emptyActiveUserRecord).pipe(Atom.keepAlive);
 export const activeUserMetadataRevision = Atom.make(0).pipe(Atom.keepAlive);
+export const activeIdentityRevision = Atom.make(0).pipe(Atom.keepAlive);
 export const activeUserSnapshot = Atom.make(get => {
   const state = get(activeUserRecord);
   const value = AsyncResult.value(state.result);

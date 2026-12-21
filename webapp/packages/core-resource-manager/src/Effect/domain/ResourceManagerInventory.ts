@@ -60,10 +60,14 @@ export class ResourceManagerInventory {
   private rootListing: { readonly members: readonly string[]; readonly current: () => boolean; readonly fresh: boolean } | null = null;
   private readonly failures = new Map<string, Failure>();
   private readonly uses = new Map<string, Map<string, string | null>>();
+  private connectEvents?: () => () => void;
+  private disconnectEvents?: () => void;
   private readonly events = new Map<string, object>();
   private readonly heldDisplay = new Set<string>();
   private readonly reads = new Set<Work>();
   private readonly scheduled = new Map<Work, Promise<unknown>>();
+  private readonly rootListeners = new Set<(paths: readonly string[]) => void>();
+  private readonly projectInvalidations = new Set<(paths: readonly string[]) => void>();
   private readonly listeners = new Set<() => void>();
   private notificationQueued = false;
   private epoch = 0;
@@ -75,6 +79,34 @@ export class ResourceManagerInventory {
     const epoch = this.epoch;
 
     return () => this.active && this.epoch === epoch;
+  }
+
+  subscribeProjectRoots(listener: (paths: readonly string[]) => void): () => void {
+    this.rootListeners.add(listener);
+    return () => this.rootListeners.delete(listener);
+  }
+
+  publishProjectRoots(paths: readonly string[]): void {
+    for (const listener of this.rootListeners) {
+      listener(paths);
+    }
+  }
+
+  subscribeProjectInvalidations(listener: (paths: readonly string[]) => void): () => void {
+    this.projectInvalidations.add(listener);
+    return () => this.projectInvalidations.delete(listener);
+  }
+
+  invalidateProjects(paths: readonly string[]): void {
+    if (!this.active || paths.length === 0) {
+      return;
+    }
+
+    this.invalidate(paths.map(path => ({ kind: 'item', path })));
+
+    for (const listener of this.projectInvalidations) {
+      listener(paths);
+    }
   }
 
   subscribe(listener: () => void): () => void {
@@ -108,9 +140,13 @@ export class ResourceManagerInventory {
 
   close(): void {
     this.active = false;
+    this.connectEvents = undefined;
+    this.stopEvents();
     this.uses.clear();
     this.clear();
     this.listeners.clear();
+    this.rootListeners.clear();
+    this.projectInvalidations.clear();
   }
 
   clear(): void {
@@ -209,15 +245,63 @@ export class ResourceManagerInventory {
     return failure?.current() && (includeProperties !== false || !failure.includeProperties) ? failure.error : null;
   }
 
+  bindEvents(connect: () => () => void): () => void {
+    if (!this.active) {
+      return () => {};
+    }
+
+    this.connectEvents = connect;
+    this.startEvents();
+
+    return () => {
+      if (this.connectEvents === connect) {
+        this.connectEvents = undefined;
+        this.stopEvents();
+      }
+    };
+  }
+
+  private startEvents(): void {
+    const connect = this.connectEvents;
+
+    if (connect && this.uses.size && !this.disconnectEvents) {
+      const release = connect();
+
+      if (connect === this.connectEvents && this.uses.size && !this.disconnectEvents) {
+        this.disconnectEvents = release;
+      } else {
+        release();
+      }
+    }
+  }
+
+  private stopEvents(): void {
+    const release = this.disconnectEvents;
+    this.disconnectEvents = undefined;
+    release?.();
+  }
+
   use(id: string, paths: readonly string[]): void {
     if (this.active) {
       this.uses.set(id, new Map(paths.filter(Boolean).map(path => [path, this.projectIncarnationFor(path)])));
+
+      try {
+        this.startEvents();
+      } catch (error) {
+        this.uses.delete(id);
+        throw error;
+      }
+
       this.notifyChange();
     }
   }
 
   free(id: string): void {
     if (this.uses.delete(id)) {
+      if (!this.uses.size) {
+        this.stopEvents();
+      }
+
       this.notifyChange();
     }
   }

@@ -30,6 +30,10 @@ export class ConnectionListCoverage {
     return this.session.registry.get(snapshot).get(connectionListScopeKey(scope));
   }
 
+  hasFreshLists(): boolean {
+    return [...this.session.registry.get(snapshot).values()].some(record => record.fresh);
+  }
+
   accept(scope: ConnectionListScope): void {
     const records = new Map(this.session.registry.get(snapshot));
 

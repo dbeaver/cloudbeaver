@@ -68,7 +68,7 @@ export class UserFormInfoPart extends FormPart<IUserFormInfoState, IUserFormStat
       super.isOutdated() ||
       this.serverConfigResource.isOutdated() ||
       this.authRolesResource.isOutdated() ||
-      (userId !== undefined && (this.usersResource.isOutdated(userId) || this.adminUserMetadata.isOutdated(userId)))
+      (userId !== undefined && this.adminUserMetadata.isOutdated(userId))
     );
   }
 
@@ -77,9 +77,7 @@ export class UserFormInfoPart extends FormPart<IUserFormInfoState, IUserFormStat
 
     return (
       super.isLoaded() &&
-      (this.isChanged ||
-        (this.serverConfigResource.isLoaded() &&
-          (userId === undefined || (this.usersResource.isLoaded(userId) && this.adminUserMetadata.isLoaded(userId)))))
+      (this.isChanged || (this.serverConfigResource.isLoaded() && (userId === undefined || this.adminUserMetadata.isLoaded(userId))))
     );
   }
 
@@ -188,26 +186,30 @@ export class UserFormInfoPart extends FormPart<IUserFormInfoState, IUserFormStat
       }
 
       this.createAttempted = true;
-      await this.usersResource.create({ userId: values.userId, authRole, enabled: values.enabled }, user => {
-        if (!this.ownsBinding(binding)) {
-          return;
-        }
+      await this.usersResource.create(
+        { userId: values.userId, authRole, enabled: values.enabled },
+        user => {
+          if (!this.ownsBinding(binding)) {
+            return;
+          }
 
-        creationDetached = !ownsDraft();
-        const userId = user.userId;
-        const target = binding.metadata.user(userId);
+          creationDetached = !ownsDraft();
+          const userId = user.userId;
+          const target = binding.metadata.user(userId);
 
-        runInAction(() => {
-          this.formState.setState({ userId });
-          this.state.userId = userId;
-          this.initialState.userId = userId;
-          this.formState.setMode(FormMode.Edit);
-          binding = this.newBinding(binding.metadata, target);
-          this.binding = binding;
-          this.pendingCreate = true;
-          expectedId = userId;
-        });
-      });
+          runInAction(() => {
+            this.formState.setState({ userId });
+            this.state.userId = userId;
+            this.initialState.userId = userId;
+            this.formState.setMode(FormMode.Edit);
+            binding = this.newBinding(binding.metadata, target);
+            this.binding = binding;
+            this.pendingCreate = true;
+            expectedId = userId;
+          });
+        },
+        assertDraft,
+      );
     }
 
     assertDraft();
@@ -228,6 +230,14 @@ export class UserFormInfoPart extends FormPart<IUserFormInfoState, IUserFormStat
     if (values.password) {
       try {
         await this.usersResource.updateCredentials(userId, { profile: '0', credentials: { password: values.password } }, assertDraft);
+
+        if (this.ownsBinding(binding) && this.state === draft && draft.password === values.password) {
+          runInAction(() => {
+            this.state.password = '';
+            this.initialState.password = '';
+            values.password = '';
+          });
+        }
       } finally {
         target.invalidate();
       }
@@ -235,27 +245,27 @@ export class UserFormInfoPart extends FormPart<IUserFormInfoState, IUserFormStat
       assertDraft();
     }
 
-    const grantedTeams = this.usersResource.get(userId)?.grantedTeams ?? [];
+    const grantedTeams = user.grantedTeams;
     const revokeTeams = grantedTeams.filter(teamId => !values.teams.includes(teamId));
     const grantTeams = values.teams.filter(teamId => !grantedTeams.includes(teamId));
 
     for (const teamId of revokeTeams) {
-      await this.usersResource.revokeTeam(userId, teamId, true);
+      await this.usersResource.revokeTeam(userId, teamId, true, assertDraft);
       assertDraft();
     }
 
     for (const teamId of grantTeams) {
-      await this.usersResource.grantTeam(userId, teamId, true);
+      await this.usersResource.grantTeam(userId, teamId, true, assertDraft);
       assertDraft();
     }
 
-    if (updateRole && !isValuesEqual(authRole, this.usersResource.get(userId)?.authRole, '')) {
+    if (updateRole && !isValuesEqual(authRole, user.authRole, '')) {
       await this.usersResource.setAuthRole(userId, authRole, true, assertDraft);
       assertDraft();
     }
 
-    if (values.enabled !== (this.usersResource.get(userId)?.enabled ?? false)) {
-      await this.usersResource.enableUser(userId, values.enabled, true);
+    if (values.enabled !== user.enabled) {
+      await this.usersResource.enableUser(userId, values.enabled, true, assertDraft);
       assertDraft();
     }
 
@@ -364,7 +374,7 @@ export class UserFormInfoPart extends FormPart<IUserFormInfoState, IUserFormStat
     const metaParameters = await binding.target?.load(false, ownsLoad);
     assertLoad();
 
-    const user = userId === undefined ? undefined : this.usersResource.get(userId);
+    const user = userId === undefined ? undefined : this.adminUserMetadata.getUser(userId);
 
     if (userId !== undefined && user?.userId !== userId) {
       throw new Error('The user is not available for the metadata form');

@@ -7,9 +7,8 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { ColoredContainer, Form, Group, ToolsAction, ToolsPanel, useForm, useTranslate } from '@cloudbeaver/core-blocks';
+import { useSessionNotifications, ColoredContainer, Form, Group, ToolsAction, ToolsPanel, useForm, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
 import { UserSettingsService } from '@cloudbeaver/core-settings-user';
 import { Settings } from '@cloudbeaver/plugin-settings-panel';
 import { SettingsProviderService } from '@cloudbeaver/core-settings';
@@ -20,7 +19,7 @@ export const UserProfileSettings = observer(function UserProfileSettings() {
   const translate = useTranslate();
   const settingsProviderService = useService(SettingsProviderService);
   const userSettingsService = useService(UserSettingsService);
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
 
   const changed = userSettingsService.isEdited();
 

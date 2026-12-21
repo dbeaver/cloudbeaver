@@ -9,20 +9,16 @@ import { observer } from 'mobx-react-lite';
 import { useRef } from 'react';
 
 import { useFormValidator } from '@cloudbeaver/core-blocks';
-import { type ConnectionMetadataReader, useConnectionAuthPropertiesWith } from '@cloudbeaver/core-connections';
+import { useConnectionAuthProperties } from '@cloudbeaver/core-connections';
 
 import { getConnectionFormOptionsPart } from '../Options/getConnectionFormOptionsPart.js';
 import { type IAdvancedSettingsFormInputs, renderAdvancedSettingsForm, useAdvancedSettingsFormState } from './advancedSettingsForm.js';
 
-interface IBoundAdvancedSettingsProps extends IAdvancedSettingsFormInputs {
-  connectionMetadataReader: ConnectionMetadataReader;
-}
-
-export const BoundAdvancedSettings = observer<IBoundAdvancedSettingsProps>(function BoundAdvancedSettings({ connectionMetadataReader, ...props }) {
+export const BoundAdvancedSettings = observer<IAdvancedSettingsFormInputs>(function BoundAdvancedSettings(props) {
   const { formState } = props;
   const formRef = useRef<HTMLFormElement>(null);
   const optionsPart = getConnectionFormOptionsPart(formState);
-  const authProperties = useConnectionAuthPropertiesWith(connectionMetadataReader, optionsPart.connectionKey);
+  const authProperties = useConnectionAuthProperties(optionsPart.connectionKey);
   const settings = useAdvancedSettingsFormState(formState, optionsPart, authProperties);
 
   useFormValidator(formState.validationTask, formRef.current);

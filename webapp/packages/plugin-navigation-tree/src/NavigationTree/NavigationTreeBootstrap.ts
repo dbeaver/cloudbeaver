@@ -8,6 +8,7 @@
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { LeftBarPanelService } from '@cloudbeaver/core-ui';
+import type { IKeyBindingHandlerOptions } from '@cloudbeaver/core-view';
 
 import { NavigationTreeSettingsService } from '../NavigationTreeSettingsService.js';
 import { TreeSettingsMenuService } from '../TreeNew/TreeSettingsMenuService.js';
@@ -28,9 +29,9 @@ export class NavigationTreeBootstrap extends Bootstrap {
     super();
   }
 
-  override register(): void {
-    this.elementsTreeToolsMenuService.register();
-    this.treeToolbarMenuService.register();
+  override register(addTreeBinding?: (binding: IKeyBindingHandlerOptions) => void): void {
+    this.elementsTreeToolsMenuService.register(addTreeBinding);
+    this.treeToolbarMenuService.register(addTreeBinding);
     this.treeSettingsMenuService.register();
     this.leftBarPanelService.tabsContainer.add({
       key: 'navigation-tree-tab',

@@ -32,8 +32,9 @@ export class UserProfileSettingsPluginBootstrap extends Bootstrap {
   }
 
   override register(): void {
-    this.userProfileOptionsPanelService.onClose.addHandler(this.confirmDiscardChanges.bind(this));
-    this.userProfileTabsService.onBeforeTabChange.addHandler(this.confirmDiscardChanges.bind(this));
+    this.userProfileOptionsPanelService.onSessionReset.addHandler(this.resetSettings);
+    this.userProfileOptionsPanelService.onClose.addHandler(this.confirmDiscardChanges);
+    this.userProfileTabsService.onBeforeTabChange.addHandler(this.confirmDiscardChanges);
 
     this.userProfileTabsService.tabContainer.add({
       key: SETTINGS_TAB_ID,
@@ -68,7 +69,15 @@ export class UserProfileSettingsPluginBootstrap extends Bootstrap {
     });
   }
 
-  private async confirmDiscardChanges(_: unknown, contexts: IExecutionContextProvider<any>): Promise<void> {
+  protected override dispose(): void {
+    this.userProfileOptionsPanelService.onSessionReset.removeHandler(this.resetSettings);
+    this.userProfileOptionsPanelService.onClose.removeHandler(this.confirmDiscardChanges);
+    this.userProfileTabsService.onBeforeTabChange.removeHandler(this.confirmDiscardChanges);
+  }
+
+  private readonly resetSettings = () => this.userSettingsService.resetChanges();
+
+  private readonly confirmDiscardChanges = async (_: unknown, contexts: IExecutionContextProvider<any>): Promise<void> => {
     if (!this.userSettingsService.isEdited()) {
       return;
     }
@@ -86,5 +95,5 @@ export class UserProfileSettingsPluginBootstrap extends Bootstrap {
     }
 
     this.userSettingsService.resetChanges();
-  }
+  };
 }

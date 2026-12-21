@@ -9,12 +9,10 @@ import { action } from 'mobx';
 
 import { LoadingError } from '@cloudbeaver/core-utils';
 
-import type { CachedResource } from './CachedResource.js';
-
-export class ResourceError extends LoadingError {
+export class ResourceError<TKey = unknown> extends LoadingError {
   constructor(
-    private readonly cachedResource: Pick<CachedResource<any, any, any, any, any>, 'cleanError' | 'markOutdated'>,
-    private readonly key: any,
+    private readonly cachedResource: { cleanError(key: TKey): void; markOutdated(key: TKey): void },
+    private readonly key: TKey,
     message?: string,
     options?: ErrorOptions,
   ) {

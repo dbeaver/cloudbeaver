@@ -6,20 +6,16 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { useCallback, useContext, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
-import { BoundSelect, TranslationRenderContext } from '@cloudbeaver/core-blocks';
-import { useCurrentServiceProvider } from '@cloudbeaver/core-di';
+import { BoundSelect, useTranslationBinding } from '@cloudbeaver/core-blocks';
 
 import { LANGUAGE_SELECTOR_TITLE, type LanguageSelectProps, LanguageSelectorView } from './LanguageSelectorView.js';
-import { LegacyLanguageSelector } from './LegacyLanguageSelector.js';
 
 const subscribeEmpty = () => () => {};
 
-export function LanguageSelector(): React.JSX.Element {
-  const binding = useContext(TranslationRenderContext);
-  const provider = useCurrentServiceProvider();
-  const scopedBinding = binding?.provider === provider ? binding : null;
+export function LanguageSelector(): React.JSX.Element | null {
+  const scopedBinding = useTranslationBinding();
   const localizationService = scopedBinding?.languageSelection;
   const source = localizationService ? scopedBinding?.source : undefined;
   const getSnapshot = useCallback(() => source?.translate(LANGUAGE_SELECTOR_TITLE) ?? '', [source]);
@@ -31,7 +27,7 @@ export function LanguageSelector(): React.JSX.Element {
   );
 
   if (!localizationService || !renderSelect) {
-    return <LegacyLanguageSelector />;
+    return null;
   }
 
   return <LanguageSelectorView localizationService={localizationService} readTitle={readTitle} renderSelect={renderSelect} />;

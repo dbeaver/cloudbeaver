@@ -6,13 +6,14 @@
  * you may not use this file except in compliance with the License.
  */
 import { computed, makeObservable } from 'mobx';
-import type { SubscribeState } from 'router5';
+import type { Context } from 'effect';
 
 import { injectable } from '@cloudbeaver/core-di';
-import { Executor, ExecutorInterrupter, type IExecutionContextProvider, type IExecutor } from '@cloudbeaver/core-executor';
+import type { IExecutor } from '@cloudbeaver/core-executor';
 
-import { RouterService, type RouterTransitionData } from '../RouterService.js';
+import { RouterService } from '../RouterService.js';
 import type { IScreen, ScreenRoute } from './IScreen.js';
+import { ScreenRegistry } from './ScreenRegistry.js';
 
 @injectable(() => [RouterService])
 export class ScreenService {
@@ -21,16 +22,18 @@ export class ScreenService {
   }
 
   readonly routeChange: IExecutor;
+  private readonly registry: Context.Service.Shape<typeof ScreenRegistry>;
 
-  private readonly screens: Map<string, IScreen<any>>;
-  private readonly routeScreenMap: Map<string, string>;
+  constructor(
+    readonly routerService: RouterService,
+    registry?: Context.Service.Shape<typeof ScreenRegistry>,
+  ) {
+    this.registry = registry ?? ScreenRegistry.unscoped();
+    this.routeChange = this.registry.routeChange;
 
-  constructor(readonly routerService: RouterService) {
-    this.routeChange = new Executor();
-    this.screens = new Map<string, IScreen<any>>();
-    this.routeScreenMap = new Map<string, string>();
-    this.routerService.subscribe(this.onRouteChange.bind(this));
-    this.routerService.transitionTask.addHandler(this.routeTransition.bind(this));
+    if (!registry) {
+      ScreenRegistry.attachUnscoped(routerService, this.registry, route => this.getScreenByRoute(route));
+    }
 
     this.navigateToRoot = this.navigateToRoot.bind(this);
 
@@ -40,7 +43,7 @@ export class ScreenService {
   }
 
   navigateToRoot(): void {
-    const screen = Array.from(this.screens.values()).find(screen => screen.root);
+    const screen = this.registry.getRootScreen();
 
     if (screen) {
       this.routerService.router.navigate(screen.name);
@@ -56,19 +59,13 @@ export class ScreenService {
   }
 
   create<T extends Record<string, any>>(screen: IScreen<T>): void {
-    if (this.screens.has(screen.name)) {
-      return;
+    if (this.registry.register(screen)) {
+      this.addRoutes(screen.name, screen.routes);
     }
-
-    this.screens.set(screen.name, screen);
-    this.addRoutes(screen.name, screen.routes);
   }
 
   addRoutes(screen: string, routes: ScreenRoute[]): void {
-    for (const route of routes) {
-      this.routerService.router.add(route);
-      this.routeScreenMap.set(route.name, screen);
-    }
+    this.registry.addRoutes(screen, routes, route => this.routerService.router.add(route));
   }
 
   isActive(name: string): boolean;
@@ -89,44 +86,6 @@ export class ScreenService {
   }
 
   getScreenByRoute(route: string): IScreen<any> | undefined {
-    const screen = this.routeScreenMap.get(route);
-
-    if (!screen) {
-      return undefined;
-    }
-
-    return this.screens.get(screen);
-  }
-
-  private async routeTransition(data: RouterTransitionData, contexts: IExecutionContextProvider<RouterTransitionData>): Promise<void> {
-    if (!this.routerService.active || !data.fromState) {
-      return;
-    }
-
-    const screen = this.getScreenByRoute(data.fromState.name);
-
-    if (screen?.canDeActivate) {
-      const canDeactivate = await screen.canDeActivate(data.fromState, data.toState);
-
-      if (!canDeactivate || !this.routerService.active) {
-        ExecutorInterrupter.interrupt(contexts);
-      }
-    }
-  }
-
-  private async onRouteChange(state: SubscribeState) {
-    await this.routerService.executeWhileActive(this.routeChange, undefined);
-
-    if (!this.routerService.active) {
-      return;
-    }
-
-    if (state.previousRoute) {
-      await this.getScreenByRoute(state.previousRoute.name)?.onDeactivate?.(state.previousRoute, state.route);
-    }
-
-    if (this.routerService.active) {
-      await this.getScreenByRoute(state.route.name)?.onActivate?.(state.route, state.previousRoute);
-    }
+    return this.registry.getScreenByRoute(route);
   }
 }

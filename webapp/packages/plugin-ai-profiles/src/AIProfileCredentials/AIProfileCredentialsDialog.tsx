@@ -9,6 +9,8 @@
 import { observer } from 'mobx-react-lite';
 
 import {
+  useSessionNotifications,
+  useSessionDialogs,
   Button,
   CommonDialogBody,
   CommonDialogFooter,
@@ -23,8 +25,7 @@ import {
   useTranslate,
 } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult, type DialogComponent } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { DialogueStateResult, type DialogComponent } from '@cloudbeaver/core-dialogs';
 import { useAIEngineDescriptors } from '@cloudbeaver/plugin-ai';
 import type { IFormState } from '@cloudbeaver/core-ui';
 import { getFirstException } from '@cloudbeaver/core-utils';
@@ -45,8 +46,8 @@ export const AIProfileCredentialsDialog: DialogComponent<IAIProfileCredentialsDi
   rejectDialog,
 }) {
   const translate = useTranslate();
-  const notificationService = useService(NotificationService);
-  const commonDialogService = useService(CommonDialogService);
+  const notificationService = useSessionNotifications();
+  const commonDialogService = useSessionDialogs();
   const { formState } = payload;
   const aiProfilesResource = useService(AIProfilesResource);
   const engines = useAIEngineDescriptors();

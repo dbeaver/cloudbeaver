@@ -8,9 +8,9 @@
 
 import { observer } from 'mobx-react-lite';
 
-import { Form, Loader, Placeholder, StatusMessage, useForm, useObjectRef } from '@cloudbeaver/core-blocks';
+import { useSessionNotifications, Form, Loader, Placeholder, StatusMessage, useForm, useObjectRef } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { ENotificationType, NotificationService } from '@cloudbeaver/core-events';
+import { ENotificationType } from '@cloudbeaver/core-events';
 import { ExecutionContext } from '@cloudbeaver/core-executor';
 import { TabList, TabPanelList, TabsState, type IFormState } from '@cloudbeaver/core-ui';
 import { getFirstException } from '@cloudbeaver/core-utils';
@@ -21,14 +21,14 @@ import type { IConnectionPreferencesFormState } from './IConnectionPreferencesFo
 import { ConnectionPreferencesFormActionsContext, type IConnectionPreferencesFormActionsContext } from './ConnectionPreferencesFormActionsContext.js';
 import { getConnectionPreferencesFormInfoPart } from './ConnectionPreferencesFormInfo/getConnectionPreferencesFormInfoPart.js';
 
-export interface ConnectionPreferencesFormProps {
+export interface IConnectionPreferencesFormProps {
   formState: ConnectionPreferencesFormState;
   onCancel?: () => void;
 }
 
-export const ConnectionPreferencesForm = observer<ConnectionPreferencesFormProps>(function ConnectionPreferencesForm({ formState, onCancel }) {
+export const ConnectionPreferencesForm = observer<IConnectionPreferencesFormProps>(function ConnectionPreferencesForm({ formState, onCancel }) {
   const connectionPreferencesFormService = useService(ConnectionPreferencesFormService);
-  const notificationService = useService(NotificationService);
+  const notificationService = useSessionNotifications();
 
   const infoPart = getConnectionPreferencesFormInfoPart(formState);
   const exception = getFirstException(formState.exception);
@@ -40,12 +40,10 @@ export const ConnectionPreferencesForm = observer<ConnectionPreferencesFormProps
       const saved = await formState.save(context);
 
       if (saved) {
-        notificationService.logSuccess(
-          {
-            title: 'core_connections_connection_update_success',
-            message: infoPart.state.name,
-          },
-        );
+        notificationService.logSuccess({
+          title: 'core_connections_connection_update_success',
+          message: infoPart.state.name,
+        });
       }
     },
   });

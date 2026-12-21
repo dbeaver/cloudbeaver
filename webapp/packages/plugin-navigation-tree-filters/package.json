@@ -28,6 +28,7 @@
     "@cloudbeaver/core-events": "workspace:*",
     "@cloudbeaver/core-localization": "workspace:*",
     "@cloudbeaver/core-navigation-tree": "workspace:*",
+    "@cloudbeaver/core-ui": "workspace:*",
     "@cloudbeaver/core-view": "workspace:*",
     "react": "^19",
     "tslib": "^2"

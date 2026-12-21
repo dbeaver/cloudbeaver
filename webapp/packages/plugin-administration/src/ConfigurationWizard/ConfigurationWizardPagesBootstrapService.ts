@@ -5,18 +5,26 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import type { Context } from 'effect';
 import { createElement } from 'react';
 
-import { AdministrationItemService, AdministrationItemType, ConfigurationWizardService } from '@cloudbeaver/core-administration';
+import {
+  ADMINISTRATION_SERVER_CONFIGURATION_ITEM,
+  AdministrationItemService,
+  AdministrationItemType,
+  ConfigurationWizardService,
+} from '@cloudbeaver/core-administration';
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable, type IServiceProvider } from '@cloudbeaver/core-di';
+import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import type { ProductSession } from '@cloudbeaver/core-root/module';
+import { useEffectApplicationSessionOwner } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { ProductMetadataAccess, SessionDataResource, SessionExpireService } from '@cloudbeaver/core-root';
+import { ProductMetadataAccess, SessionExpireService } from '@cloudbeaver/core-root';
 import { formValidationContext } from '@cloudbeaver/core-ui';
 import { getFirstException } from '@cloudbeaver/core-utils';
 
-import { ADMINISTRATION_SERVER_CONFIGURATION_ITEM } from './ServerConfiguration/ADMINISTRATION_SERVER_CONFIGURATION_ITEM.js';
+import type { ConfigurationWizardCompletionBinding } from './ServerConfiguration/ConfigurationWizardCompletionBinding.js';
 import { ServerConfigurationFormService } from './ServerConfiguration/ServerConfigurationFormService.js';
 import { ServerConfigurationFormStateManager } from './ServerConfiguration/ServerConfigurationFormStateManager.js';
 import { ServerConfigurationService } from './ServerConfiguration/ServerConfigurationService.js';
@@ -38,7 +46,6 @@ export const WELCOME_WIZARD_PAGE_NAME = 'welcome';
   ServerConfigurationFormStateManager,
   CommonDialogService,
   ServerConfigurationService,
-  SessionDataResource,
   ProductMetadataAccess,
   ServerConfigurationFormService,
   NotificationService,
@@ -51,7 +58,6 @@ export class ConfigurationWizardPagesBootstrapService extends Bootstrap {
     private readonly serverConfigurationFormStateManager: ServerConfigurationFormStateManager,
     private readonly commonDialogService: CommonDialogService,
     private readonly serverConfigurationService: ServerConfigurationService,
-    private readonly sessionDataResource: SessionDataResource,
     private readonly productMetadata: ProductMetadataAccess,
     private readonly serverConfigurationFormService: ServerConfigurationFormService,
     private readonly notificationService: NotificationService,
@@ -61,10 +67,13 @@ export class ConfigurationWizardPagesBootstrapService extends Bootstrap {
   }
 
   override register(): void {
-    this.registerWithFinishPageProvider();
+    this.registerWithCompletion();
   }
 
-  registerWithFinishPageProvider(provider?: IServiceProvider): void {
+  registerWithCompletion(
+    application?: ProductSession['Service']['application'],
+    completion?: Context.Service.Shape<typeof ConfigurationWizardCompletionBinding>,
+  ): void {
     const ServerConfigurationPage = importLazyComponent(() =>
       import('./ServerConfiguration/ServerConfigurationPage.js').then(({ ServerConfigurationPage }) => {
         const bindings = {
@@ -77,8 +86,23 @@ export class ConfigurationWizardPagesBootstrapService extends Bootstrap {
           sessionExpiry: this.sessionExpireService,
         };
 
-        return ({ configurationWizard }: { configurationWizard: boolean }) =>
-          createElement(ServerConfigurationPage, { configurationWizard, bindings });
+        if (!application || !completion) {
+          return ({ configurationWizard }: { configurationWizard: boolean }) =>
+            createElement(ServerConfigurationPage, { configurationWizard, bindings });
+        }
+
+        const scopedBindings = { ...bindings, completion };
+
+        return function BoundServerConfigurationPage({ configurationWizard }: { configurationWizard: boolean }) {
+          if (useEffectApplicationSessionOwner() !== application) {
+            return null;
+          }
+
+          return createElement(ServerConfigurationPage, {
+            configurationWizard,
+            bindings: scopedBindings,
+          });
+        };
       }),
     );
 
@@ -99,7 +123,7 @@ export class ConfigurationWizardPagesBootstrapService extends Bootstrap {
       configurationWizardOptions: {
         description: 'administration_configuration_wizard_configuration_step_description',
         order: 1.5,
-        isDone: () => this.serverConfigurationService.isDone,
+        isDone: completion?.readIsDone ?? (() => this.serverConfigurationService.isDone),
         onFinish: async () => {
           const state = this.serverConfigurationFormStateManager.formState;
 
@@ -130,7 +154,7 @@ export class ConfigurationWizardPagesBootstrapService extends Bootstrap {
 
             state.assertActive();
             this.productMetadata.invalidate();
-            await this.sessionDataResource.refresh();
+            await state.editor.refreshSession();
             state.assertActive();
             await this.serverConfigurationFormStateManager.destroy();
           }
@@ -143,7 +167,7 @@ export class ConfigurationWizardPagesBootstrapService extends Bootstrap {
       onLoad: async () => {
         await this.serverConfigurationFormStateManager.create();
       },
-      onDeActivate: (configurationWizard, administration, nextAdministrationItem) => {
+      onDeActivate: configurationWizard => {
         // so onFinish can be called with all required data from the form during easy config mode
         if (configurationWizard) {
           return;
@@ -198,8 +222,8 @@ export class ConfigurationWizardPagesBootstrapService extends Bootstrap {
       getDrawerComponent: () => ServerConfigurationDrawerItem,
     });
 
-    const FinishContent = provider
-      ? importLazyComponent(() => import('./Finish/bindFinishPage.js').then(m => m.bindFinishPage(provider, this.configurationWizardService)))
+    const FinishContent = application
+      ? importLazyComponent(() => import('./Finish/bindFinishPage.js').then(m => m.bindFinishPage(application, this.configurationWizardService)))
       : FinishPage;
 
     this.administrationItemService.create({

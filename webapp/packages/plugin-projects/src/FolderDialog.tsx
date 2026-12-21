@@ -5,9 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observable } from 'mobx';
-import { observer } from 'mobx-react-lite';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 
 import {
   Button,
@@ -21,29 +19,17 @@ import {
   InputField,
   s,
   Translate,
-  useObservableRef,
   useS,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
 import type { DialogComponent } from '@cloudbeaver/core-dialogs';
-import { type ProjectInfo, useProjectDirectory } from '@cloudbeaver/core-projects';
-import { createPath, throttleAsync } from '@cloudbeaver/core-utils';
+import { type DirectoryProject, useProjectDirectory } from '@cloudbeaver/core-projects';
+import { createPath } from '@cloudbeaver/core-utils';
 
 import style from './FolderDialog.module.css';
 import { ProjectSelect } from './ProjectSelect.js';
 
-interface IFolderDialogState {
-  value: string;
-  projectId: string;
-  folder?: string;
-  message: string | undefined;
-  valid: boolean;
-  payload: FolderDialogPayload;
-  validationInProgress: boolean;
-  validate: () => Promise<void>;
-  setMessage: (message: string) => void;
-  setProjectId: (projectId: string) => void;
-}
+import { useFolderDraft } from './useFolderDraft.js';
 
 export interface IFolderDialogResult {
   folder?: string;
@@ -51,7 +37,7 @@ export interface IFolderDialogResult {
   projectId: string;
 }
 
-export interface FolderDialogPayload {
+export type FolderDialogPayload = {
   value: string;
   projectId: string;
   folder?: string;
@@ -65,10 +51,10 @@ export interface FolderDialogPayload {
   create?: boolean;
   title?: string;
   validation?: (result: IFolderDialogResult, setMessage: (message: string) => void) => Promise<boolean> | boolean;
-  filterProject?: (project: ProjectInfo) => boolean;
-}
+  filterProject?: (project: DirectoryProject) => boolean;
+};
 
-export const FolderDialog: DialogComponent<FolderDialogPayload, IFolderDialogResult> = observer(function FolderDialog({
+export const FolderDialog: DialogComponent<FolderDialogPayload, IFolderDialogResult> = function FolderDialog({
   payload,
   resolveDialog,
   rejectDialog,
@@ -78,7 +64,7 @@ export const FolderDialog: DialogComponent<FolderDialogPayload, IFolderDialogRes
   const translate = useTranslate();
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const { icon, folder, bigIcon, viewBox, value, projectId, selectProject, objectName, create, confirmActionText, filterProject } = payload;
+  const { icon, bigIcon, viewBox, selectProject, objectName, create, confirmActionText, filterProject } = payload;
   let { title } = payload;
 
   if (!title) {
@@ -91,107 +77,50 @@ export const FolderDialog: DialogComponent<FolderDialogPayload, IFolderDialogRes
     title += ` ${translate(objectName)}`;
   }
 
-  const state = useObservableRef<IFolderDialogState>(
-    () => ({
-      value,
-      projectId,
-      folder,
-      message: undefined,
-      valid: true,
-      validationInProgress: false,
-      validate: throttleAsync(async () => {
-        const { folder, value, projectId } = state;
-        state.message = undefined;
-        state.validationInProgress = true;
-        let valid: boolean | undefined;
+  const projects = useProjectDirectory();
+  const rows = projects.readDisplayProjects();
+  const state = useFolderDraft(payload, projects, resolveDialog);
 
-        try {
-          valid = await state.payload.validation?.({ folder, name: value, projectId }, (message: string) => {
-            if (state.folder === folder && state.value === value && state.projectId === projectId) {
-              state.setMessage(message);
-            }
-          });
-        } catch (exception: any) {
-          valid = false;
-          state.setMessage(exception.message);
-        }
-
-        if (state.folder === folder && state.value === value && state.projectId === projectId) {
-          state.valid = valid ?? true;
-          state.validationInProgress = false;
-        }
-      }, 300),
-      setMessage(message) {
-        this.message = message;
-      },
-      setProjectId(projectId) {
-        this.projectId = projectId;
-        this.folder = undefined;
-      },
-    }),
-    {
-      value: observable.ref,
-      projectId: observable.ref,
-      validationInProgress: observable.ref,
-      folder: observable.ref,
-      valid: observable.ref,
-      message: observable.ref,
-    },
-    {
-      payload,
-    },
-  );
-
-  const projects = useProjectDirectory({ active: !!state.projectId });
-
-  async function resolveHandler() {
-    try {
-      await state.validate();
-
-      if (state.valid) {
-        resolveDialog({ folder: state.folder, name: state.value, projectId: state.projectId });
-      }
-    } catch {}
+  function cancel() {
+    state.cancel();
+    rejectDialog();
   }
 
-  useEffect(() => {
-    state.validate().catch(() => {});
-  }, [state.value, state.projectId]);
-
   const errorMessage = state.valid ? ' ' : translate(state.message ?? 'ui_rename_taken_or_invalid');
-  const project = projects.readDisplayProjects().find(project => project.id === state.projectId);
+  const project = rows.find(project => project.id === state.projectId);
   const subTitle = createPath(project?.name ?? state.projectId, state.folder);
 
   return (
     <CommonDialogWrapper initialFocus={inputRef} size="small" className={className} fixedWidth>
-      <CommonDialogHeader subTitle={subTitle} title={title} icon={icon} viewBox={viewBox} bigIcon={bigIcon} onReject={rejectDialog} />
+      <CommonDialogHeader subTitle={subTitle} title={title} icon={icon} viewBox={viewBox} bigIcon={bigIcon} onReject={cancel} />
       <CommonDialogBody>
-        <Form onSubmit={resolveHandler}>
+        <Form onSubmit={state.submit}>
           <Container center gap>
             <InputField
               ref={inputRef}
               name="value"
-              state={state}
+              value={state.value}
+              aria-invalid={!state.valid}
               error={!state.valid}
               description={errorMessage}
               loading={state.validationInProgress}
-              onChange={() => state.validate().catch(() => {})}
+              onChange={state.setValue}
             >
               {translate('ui_name')}
             </InputField>
-            {selectProject && <ProjectSelect value={state.projectId} filter={filterProject} onChange={projectId => state.setProjectId(projectId)} />}
+            {selectProject && <ProjectSelect value={state.projectId} filter={filterProject} onChange={state.setProjectId} />}
           </Container>
         </Form>
       </CommonDialogBody>
       <CommonDialogFooter className={s(styles, { footer: true })}>
-        <Button type="button" variant="secondary" onClick={() => rejectDialog()}>
+        <Button type="button" variant="secondary" onClick={cancel}>
           <Translate token="ui_processing_cancel" />
         </Button>
         <Fill />
-        <Button type="button" disabled={!state.valid} onClick={resolveHandler}>
+        <Button type="button" disabled={!state.valid || !project} onClick={state.submit}>
           <Translate token={confirmActionText || (create ? 'ui_create' : 'ui_rename')} />
         </Button>
       </CommonDialogFooter>
     </CommonDialogWrapper>
   );
-});
+};

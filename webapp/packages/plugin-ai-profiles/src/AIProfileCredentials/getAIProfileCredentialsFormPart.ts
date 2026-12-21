@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { createDataContext, DATA_CONTEXT_DI_PROVIDER } from '@cloudbeaver/core-data-context';
+import { createDataContext } from '@cloudbeaver/core-data-context';
 import type { IFormState } from '@cloudbeaver/core-ui';
 import { AIEngineCatalogAccess } from '@cloudbeaver/plugin-ai';
 
@@ -16,9 +16,19 @@ import type { IAIProfileCredentialsFormState } from './IAIProfileCredentialsForm
 
 const DATA_CONTEXT_AI_PROFILE_CREDENTIALS_FORM_PART = createDataContext<AIProfileCredentialsFormPart>('ai-profile-credentials-form-part');
 
+const credentialsInputs = createDataContext<{ profiles: AIProfilesResource; engines: AIEngineCatalogAccess }>('ai-profile-credentials-inputs');
+
+export function bindCredentialsInputs(
+  formState: IFormState<IAIProfileCredentialsFormState>,
+  profiles: AIProfilesResource,
+  engines: AIEngineCatalogAccess,
+): void {
+  formState.dataContext.set(credentialsInputs, { profiles, engines }, formState.id);
+}
+
 export function getAIProfileCredentialsFormPart(formState: IFormState<IAIProfileCredentialsFormState>): AIProfileCredentialsFormPart {
   return formState.getPart(DATA_CONTEXT_AI_PROFILE_CREDENTIALS_FORM_PART, context => {
-    const di = context.get(DATA_CONTEXT_DI_PROVIDER)!;
-    return new AIProfileCredentialsFormPart(formState, di.getService(AIProfilesResource), di.getService(AIEngineCatalogAccess));
+    const { profiles, engines } = context.get(credentialsInputs)!;
+    return new AIProfileCredentialsFormPart(formState, profiles, engines);
   });
 }

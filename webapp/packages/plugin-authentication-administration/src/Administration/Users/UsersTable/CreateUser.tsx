@@ -5,6 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { useSyncExternalStore } from 'react';
 import { observer } from 'mobx-react-lite';
 
 import { Container, Group, GroupTitle, Loader, s, Translate, useS } from '@cloudbeaver/core-blocks';
@@ -17,8 +18,9 @@ import { CreateUserService } from './CreateUserService.js';
 export const CreateUser = observer(function CreateUser() {
   const styles = useS(style);
   const createUserService = useService(CreateUserService);
+  const formState = useSyncExternalStore(createUserService.subscribe, createUserService.getSnapshot);
 
-  if (!createUserService.formState) {
+  if (!formState) {
     return null;
   }
 
@@ -29,7 +31,7 @@ export const CreateUser = observer(function CreateUser() {
       </GroupTitle>
       <Container overflow vertical>
         <Loader suspense>
-          <AdministrationUserForm state={createUserService.formState} onClose={createUserService.cancelCreate} />
+          <AdministrationUserForm state={formState} onClose={createUserService.cancelCreate} />
         </Loader>
       </Container>
     </Group>

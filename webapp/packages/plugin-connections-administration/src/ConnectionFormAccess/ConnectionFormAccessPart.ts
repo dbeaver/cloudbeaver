@@ -7,9 +7,16 @@
  */
 import { FormPart, formSubmitContext, type IFormState } from '@cloudbeaver/core-ui';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
-import { type ConnectionInfoResource } from '@cloudbeaver/core-connections';
-import { action, makeObservable } from 'mobx';
-import { type IConnectionFormState, ConnectionFormOptionsPart } from '@cloudbeaver/plugin-connections';
+import {
+  captureConnectionAdmission,
+  isConnectionInfoParamEqual,
+  readConnectionEvidence,
+  readConnectionGrants,
+  saveConnectionGrants,
+} from '@cloudbeaver/core-connections';
+import { action, makeObservable, runInAction } from 'mobx';
+import { Effect } from 'effect';
+import { type IConnectionFormState, type ConnectionFormState, type ConnectionFormOptionsPart } from '@cloudbeaver/plugin-connections';
 import { getSubjectDifferences } from '@cloudbeaver/core-utils';
 
 function getDefaultState(): string[] {
@@ -17,12 +24,14 @@ function getDefaultState(): string[] {
 }
 
 export class ConnectionFormAccessPart extends FormPart<string[], IConnectionFormState> {
+  private current?: () => boolean;
+  private ownsConnection?: () => boolean;
+
   constructor(
-    formState: IFormState<IConnectionFormState>,
-    private readonly connectionInfoResource: ConnectionInfoResource,
+    private readonly draft: ConnectionFormState,
     private readonly optionsPart: ConnectionFormOptionsPart,
   ) {
-    super(formState, getDefaultState());
+    super(draft, getDefaultState());
 
     makeObservable(this, {
       revoke: action.bound,
@@ -31,19 +40,57 @@ export class ConnectionFormAccessPart extends FormPart<string[], IConnectionForm
   }
 
   override isOutdated(): boolean {
-    return Boolean(this.optionsPart.connectionKey && this.connectionInfoResource.isOutdated(this.optionsPart.connectionKey));
+    return super.isOutdated() || (!!this.optionsPart.connectionKey && !this.current?.());
+  }
+
+  override isLoaded(): boolean {
+    return super.isLoaded() && (this.isChanged || !this.optionsPart.connectionKey || !!this.current?.());
+  }
+
+  override isLoadable(): boolean {
+    return super.isLoadable() && this.draft.current;
   }
 
   protected override async loader(): Promise<void> {
-    if (!this.optionsPart.connectionKey) {
+    const key = this.optionsPart.connectionKey;
+
+    if (this.isChanged && this.ownsConnection && !this.ownsConnection()) {
+      throw new Error('The original connection access draft was superseded');
+    }
+
+    if (!key) {
+      this.current = undefined;
+      this.ownsConnection = undefined;
       this.setInitialState(getDefaultState());
+
       return;
     }
 
-    await this.connectionInfoResource.load(this.optionsPart.connectionKey);
-    const subjects = await this.connectionInfoResource.loadAccessSubjects(this.optionsPart.connectionKey);
+    const { session } = this.draft.access;
+    const { signal } = this.draft;
+    const admission = captureConnectionAdmission(session, key);
+    const ownsConnection = () => {
+      const current = this.optionsPart.connectionKey;
+      return this.draft.current && admission.current() && !!current && isConnectionInfoParamEqual(key, current);
+    };
 
-    this.setInitialState(subjects.map(subject => subject.subjectId));
+    const evidence = await Effect.runPromise(readConnectionEvidence(session, key), { signal });
+    const attached = () => ownsConnection() && evidence.isCurrent();
+
+    const result = await Effect.runPromise(readConnectionGrants(session, { kind: 'connection', key }, [], attached), { signal });
+
+    if (!result.isCurrent()) {
+      throw new Error('The connection access read was superseded');
+    }
+
+    this.current = result.isCurrent;
+    this.ownsConnection = ownsConnection;
+    const { subjectsToRevoke, subjectsToGrant } = getSubjectDifferences(this.initialState, this.state);
+    const subjects = result.rows.map(subject => subject.subjectId);
+    runInAction(() => {
+      this.initialState = subjects;
+      this.state = [...new Set([...subjects.filter(id => !subjectsToRevoke.includes(id)), ...subjectsToGrant])];
+    });
   }
 
   protected override async saveChanges(
@@ -58,24 +105,34 @@ export class ConnectionFormAccessPart extends FormPart<string[], IConnectionForm
 
     const { subjectsToRevoke, subjectsToGrant } = getSubjectDifferences(this.initialState, this.state);
 
-    const promises = [];
-
-    if (subjectsToRevoke.length > 0) {
-      promises.push(this.connectionInfoResource.deleteConnectionsAccess(this.optionsPart.connectionKey, subjectsToRevoke));
-    }
-
-    if (subjectsToGrant.length > 0) {
-      promises.push(this.connectionInfoResource.addConnectionsAccess(this.optionsPart.connectionKey, subjectsToGrant));
-    }
-
-    await Promise.all(promises);
+    const key = this.optionsPart.connectionKey;
+    const draft = this.state;
+    await Effect.runPromise(
+      saveConnectionGrants(
+        this.draft.access.session,
+        { kind: 'connection', key },
+        {
+          revoke: subjectsToRevoke,
+          grant: subjectsToGrant,
+          isCurrent: () => {
+            const current = this.optionsPart.connectionKey;
+            return !!this.ownsConnection?.() && this.state === draft && !!current && isConnectionInfoParamEqual(key, current);
+          },
+          acknowledge: ({ change, ids }) =>
+            runInAction(() => {
+              this.initialState =
+                change === 'revoke' ? this.initialState.filter(id => !ids.includes(id)) : [...new Set([...this.initialState, ...ids])];
+            }),
+        },
+      ),
+    );
   }
 
-  revoke(subjectIds: string[]) {
+  revoke(subjectIds: string[]): void {
     this.state = this.state.filter(subject => !subjectIds.includes(subject));
   }
 
-  grant(subjectIds: string[]) {
+  grant(subjectIds: string[]): void {
     this.state.push(...subjectIds);
   }
 }

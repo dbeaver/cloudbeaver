@@ -6,6 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { AppAuthService, UserInfoResource } from '@cloudbeaver/core-authentication';
+import { readActiveUser } from '@cloudbeaver/core-authentication/Effect/state/ActiveUserQuery.js';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { DataSynchronizationService, PermissionsService, ServerEventId, ServerLicenseStatusResource } from '@cloudbeaver/core-root';
 import { EffectCompatibilityBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/EffectCompatibilityBootstrap.js';
@@ -20,7 +21,7 @@ import { ProjectInfoResource } from '../../ProjectInfoResource.js';
 import { ProjectsService } from '../../ProjectsService.js';
 import type { ProjectDirectoryInputs } from '../state/ProjectDirectoryInputs.js';
 import { ProjectSnapshotUnavailable } from '../state/errors/ProjectSnapshotUnavailable.js';
-import { projectDirectoryState } from '../state/projectDirectoryState.js';
+import { activeProjectMembership, projectDirectoryState, selectedProjectIds } from '../state/projectDirectoryState.js';
 
 @injectable(() => [
   EffectCompatibilityBootstrap,
@@ -67,13 +68,16 @@ export class ProjectResourceCompatibilityBootstrap extends Bootstrap {
     const active = () => this.registrations === scope;
     const attach = (register: () => () => void) => Effect.acquireRelease(Effect.sync(register), release => Effect.sync(release));
     const projects = this.projectsService;
+    const application = this.runtime.application;
     const resource = this.projectInfoResource;
     const events = this.projectEvents;
     const navigation = this.navigationService.navigationTask;
     const selection = projects.onActiveProjectChange;
     const publishActiveProjects = () => {
-      if (active()) {
-        events.setActiveProjects(projects.activeProjects.map(project => project.id));
+      const session = application.current;
+
+      if (active() && session?.active) {
+        events.setActiveProjects(session.registry.get(activeProjectMembership).map(project => project.id));
       }
     };
 
@@ -129,7 +133,6 @@ export class ProjectResourceCompatibilityBootstrap extends Bootstrap {
           return () => events.onInit.removeHandler(publishActiveProjects);
         });
 
-        yield* attach(() => projects.attachSelectionRemoval());
         yield* attach(() =>
           events.onEvent<IProjectInfoEvent>(ServerEventId.CbRmProjectAdded, event => {
             resource.recordProjectEvent(event.projectId, 'Added', event);
@@ -145,7 +148,7 @@ export class ProjectResourceCompatibilityBootstrap extends Bootstrap {
 
         yield* attach(() =>
           events.onEvent<IProjectInfoEvent>(ServerEventId.CbRmProjectRemoved, event => {
-            const wasActive = projects.activeProjectIds.includes(event.projectId);
+            const wasActive = application.current?.registry.get(selectedProjectIds).includes(event.projectId) === true;
             const project = resource.get(event.projectId);
             const removal = resource.captureRemoval(event.projectId, wasActive, event);
             this.pruneRemovalConsents();
@@ -227,12 +230,16 @@ export class ProjectResourceCompatibilityBootstrap extends Bootstrap {
         const permissions = this.permissionsService;
         const projects = this.projectInfoResource;
         const inputs: ProjectDirectoryInputs = {
+          retainEvents: Effect.acquireRelease(
+            Effect.sync(() => (isCurrent() ? this.projectEvents.acquireDemand() : undefined)),
+            release => Effect.sync(() => release?.()),
+          ).pipe(Effect.asVoid),
           admit: Effect.gen(function* admitProjectRequest() {
             if (!isCurrent()) {
               return yield* unavailable('Retired');
             }
 
-            yield* preload(() => user.load());
+            yield* readActiveUser(target).pipe(Effect.mapError(error => (error instanceof Error ? error : new Error(String(error)))));
 
             if (!isCurrent()) {
               return yield* unavailable('Retired');
@@ -271,6 +278,7 @@ export class ProjectResourceCompatibilityBootstrap extends Bootstrap {
               yield* Effect.acquireRelease(Effect.andThen(Atom.set(state.inputs, inputs), state.invalidate), () =>
                 Atom.update(state.inputs, current => (current === inputs ? null : current)),
               );
+
               yield* Effect.acquireRelease(
                 Effect.sync(() => {
                   const invalidate = () => {
@@ -278,6 +286,7 @@ export class ProjectResourceCompatibilityBootstrap extends Bootstrap {
                       projects.markOutdated();
                     }
                   };
+
                   const stop = reaction(() => authentication.authenticated && !permissions.publicDisabled, invalidate);
                   user.onDataOutdated.addHandler(invalidate);
                   license.onDataOutdated.addHandler(invalidate);

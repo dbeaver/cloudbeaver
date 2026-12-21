@@ -9,38 +9,25 @@ import { Effect, Semaphore } from 'effect';
 
 export class ConnectionWorkLane {
   private readonly permit = Semaphore.makeUnsafe(1);
-  private readonly pending = new Set<Promise<unknown>>();
   private running = false;
 
   get executing(): boolean {
     return this.running;
   }
 
-  async wait(): Promise<void> {
-    await Promise.allSettled(this.pending);
-  }
-
-  run<A>(work: () => Promise<A>, after: () => void): Promise<A> {
-    const result = Effect.runPromise(
-      this.permit.withPermit(
-        Effect.tryPromise({
-          try: async () => {
-            this.running = true;
-
-            try {
-              return await work();
-            } finally {
-              this.running = false;
-              after();
-            }
-          },
-          catch: cause => cause,
+  schedule<A, E>(work: Effect.Effect<A, E>, after: () => void): Effect.Effect<A, E> {
+    return this.permit.withPermit(
+      Effect.acquireUseRelease(
+        Effect.sync(() => {
+          this.running = true;
         }),
+        () => work,
+        () =>
+          Effect.sync(() => {
+            this.running = false;
+            after();
+          }),
       ),
     );
-
-    this.pending.add(result);
-
-    return result.finally(() => this.pending.delete(result));
   }
 }

@@ -7,27 +7,26 @@
  */
 import type { EffectSession } from '@cloudbeaver/core-root/Effect/lifecycle/EffectSession.js';
 import { serverConfigurationState } from '@cloudbeaver/core-root/ServerConfiguration/state/serverConfigurationState.js';
-import { GraphQLRequestAdmission, sessionGraphQLTransport } from '@cloudbeaver/core-sdk/effect';
-import { Effect, Layer } from 'effect';
+import { GraphQLRequestAdmission } from '@cloudbeaver/core-sdk/effect';
+import { Cause, Effect, Exit, Fiber } from 'effect';
 import { Atom } from 'effect/reactivity';
 
 import type { AuthProvider } from '../../AuthProvider.js';
-import { AuthenticationApi } from '../api/AuthenticationApi.js';
+import { sessionAuthentication } from '../composition/sessionAuthentication.js';
 import { AuthenticationProviders } from '../domain/AuthenticationProviders.js';
 
 export class PublicAuthProvidersSuperseded extends Error {}
 
-const capability = AuthenticationProviders.layer.pipe(Layer.provide(AuthenticationApi.layer));
 const revision = Atom.make(0).pipe(Atom.keepAlive);
 const admission = Atom.make(get => {
-  const transport = get(sessionGraphQLTransport);
+  const authentication = get(sessionAuthentication);
   const configuration = get(serverConfigurationState);
 
-  if (!transport || !configuration) {
+  if (!authentication || !configuration) {
     return null;
   }
 
-  return { transport, configuration, configRevision: get(configuration.revision), revision: get(revision) };
+  return { authentication, configuration, configRevision: get(configuration.revision), revision: get(revision) };
 }).pipe(Atom.keepAlive);
 
 export interface IPublicAuthProviderSnapshot {
@@ -53,7 +52,7 @@ export const publicAuthProviders = Atom.make(get => {
   const current = get(admission);
   const previous = get(record);
 
-  if (!current || !previous || previous.admission.transport !== current.transport) {
+  if (!current || !previous || previous.admission.authentication !== current.authentication) {
     return emptyPublicAuthProviders;
   }
 
@@ -64,161 +63,122 @@ export const publicAuthProviders = Atom.make(get => {
   return { ...emptyPublicAuthProviders, rows: previous.snapshot.rows, loaded: previous.snapshot.loaded };
 }).pipe(Atom.keepAlive);
 
-interface Flight {
-  readonly admission: Admission;
+type Rows = readonly AuthProvider[];
+type Flight = {
   readonly callers: Set<() => boolean>;
-  readonly denied: boolean;
-  readonly promise: Promise<readonly AuthProvider[]>;
-}
+  readonly fiber: Fiber.Fiber<Rows, unknown>;
+};
 
-const flights = new WeakMap<EffectSession, Flight>();
-const alwaysCurrent = () => true;
+const pendingRead = Atom.make(get => {
+  const owner = get(admission);
+  return { owner, flight: undefined as Flight | undefined };
+}).pipe(Atom.keepAlive);
+
 const superseded = () => new PublicAuthProvidersSuperseded('The public authentication provider read was superseded');
 
-export function loadPublicAuthProviders(session: EffectSession, force = false, isCurrent?: () => boolean): Promise<readonly AuthProvider[]> {
-  const { registry } = session;
-  const captured = session.active ? registry.get(admission) : null;
-
-  if (!captured) {
-    return Promise.reject(new PublicAuthProvidersSuperseded('The public authentication provider session is unavailable'));
-  }
-
-  const ownsRead = isCurrent ?? alwaysCurrent;
-
-  if (!ownsRead()) {
-    return Promise.reject(superseded());
-  }
-
-  const assertAdmission = () => {
-    if (!session.active || registry.get(admission) !== captured) {
-      throw superseded();
-    }
-  };
-
-  const assertCaller = () => {
-    assertAdmission();
-
-    if (!ownsRead()) {
-      throw superseded();
-    }
-  };
-
-  const observe = (promise: Promise<readonly AuthProvider[]>) =>
-    isCurrent
-      ? promise.then(
-          rows => {
-            assertCaller();
-            return rows;
-          },
-          cause => {
-            assertCaller();
-            throw cause;
-          },
-        )
-      : promise;
-
-  const pending = flights.get(session);
-
-  if (pending?.admission === captured) {
-    if (pending.denied) {
-      return pending.promise.catch(() => {
-        assertCaller();
-        return loadPublicAuthProviders(session, force, isCurrent);
-      });
-    }
-
-    pending.callers.add(ownsRead);
-
-    return observe(pending.promise);
-  }
-
-  const previous = registry.get(publicAuthProviders);
-
-  if (!force && previous.fresh) {
-    return observe(Promise.resolve(previous.rows));
-  }
-
-  const callers = new Set([ownsRead]);
-  const hasCaller = () => {
-    for (const isCurrent of callers) {
-      if (isCurrent()) {
-        return true;
-      }
-    }
-
-    return false;
-  };
-
-  let denied = false;
+function fetchProviders(session: EffectSession, captured: Admission, force: boolean, admitted: () => boolean) {
   const enter = () => {
-    assertAdmission();
-
-    if (!hasCaller()) {
-      denied = true;
+    if (!admitted()) {
       throw superseded();
     }
   };
 
-  const settle = () => {
-    assertAdmission();
+  return session.run(
+    Effect.gen(function* fetchProviderCatalog() {
+      yield* Effect.try(enter);
+      const config = yield* Atom.get(captured.configuration.query);
+      yield* force && config._tag === 'Failure' && !config.waiting ? captured.configuration.refreshSnapshot : captured.configuration.readSnapshot;
+      yield* Effect.try(enter);
+      const value = yield* Effect.flatMap(AuthenticationProviders, catalog => catalog.readFresh()).pipe(
+        Effect.provide(captured.authentication),
+        Effect.provideService(GraphQLRequestAdmission, { enter }),
+      );
 
-    if (denied || !hasCaller()) {
-      denied = true;
-      registry.set(record, { admission: captured, snapshot: previous });
-      throw superseded();
-    }
-  };
+      return Object.freeze(structuredClone(value) as unknown as AuthProvider[]);
+    }),
+  );
+}
 
-  const request = Effect.gen(function* readPublicAuthProviders() {
-    yield* Effect.yieldNow;
-    yield* Effect.try(enter);
-    const config = yield* Atom.get(captured.configuration.query);
-    yield* force && config._tag === 'Failure' && !config.waiting ? captured.configuration.refreshSnapshot : captured.configuration.readSnapshot;
+export function readPublicAuthProviders(session: EffectSession, force = false, isCurrent: () => boolean = () => true): Effect.Effect<Rows, unknown> {
+  const { registry } = session;
+  return session.activate(
+    Effect.uninterruptibleMask(restore =>
+      Effect.gen(function* shareProviderCatalog() {
+        const slot = registry.get(pendingRead);
+        const captured = slot.owner;
+        const current = () => session.active && registry.get(pendingRead) === slot && isCurrent();
 
-    yield* Effect.try(enter);
+        if (!captured || !current()) {
+          return yield* Effect.fail(superseded());
+        }
 
-    return yield* Effect.flatMap(AuthenticationProviders, catalog => catalog.readFresh()).pipe(
-      Effect.provide(capability),
-      Effect.provide(captured.transport.protocolLayer),
-      Effect.provideService(GraphQLRequestAdmission, { enter }),
-    );
-  });
+        const previous = registry.get(publicAuthProviders);
 
-  const promise = Effect.runPromise(session.run(request))
-    .then(
-      value => {
-        settle();
-        const rows = Object.freeze(structuredClone(value) as unknown as AuthProvider[]);
-        registry.set(record, { admission: captured, snapshot: { ...emptyPublicAuthProviders, rows, loaded: true, fresh: true } });
-        assertAdmission();
+        if (!slot.flight && !force && previous.fresh) {
+          return previous.rows;
+        }
 
-        return rows;
-      },
-      cause => {
-        settle();
-        const exception = cause instanceof Error ? cause : new Error(String(cause), { cause });
-        registry.set(record, { admission: captured, snapshot: { ...previous, loading: false, fresh: false, exception } });
-        throw exception;
-      },
-    )
-    .finally(() => {
-      if (flights.get(session)?.promise === promise) {
-        flights.delete(session);
-      }
-    });
+        if (!slot.flight) {
+          const callers = new Set([current]);
+          const admitted = () => Array.from(callers).some(valid => valid());
+          const request = fetchProviders(session, captured, force, admitted).pipe(
+            Effect.onExit(exit =>
+              Effect.sync(() => {
+                if (slot.flight?.callers !== callers) {
+                  return;
+                }
 
-  flights.set(session, {
-    admission: captured,
-    callers,
-    get denied() {
-      return denied;
-    },
-    promise,
-  });
+                slot.flight = undefined;
 
-  registry.set(record, { admission: captured, snapshot: { ...previous, loading: true, exception: null } });
+                if (!session.active || registry.get(pendingRead) !== slot) {
+                  return;
+                }
 
-  return observe(promise);
+                let snapshot = previous;
+
+                if (admitted()) {
+                  if (Exit.isSuccess(exit)) {
+                    snapshot = { ...emptyPublicAuthProviders, rows: exit.value, loaded: true, fresh: true };
+                  } else if (!Cause.hasInterruptsOnly(exit.cause)) {
+                    const cause = Cause.squash(exit.cause);
+                    const exception = cause instanceof Error ? cause : new Error(String(cause), { cause });
+                    snapshot = { ...previous, loading: false, fresh: false, exception };
+                  }
+                }
+
+                registry.set(record, { admission: captured, snapshot });
+              }),
+            ),
+          );
+
+          const fiber = yield* Effect.forkScoped(Effect.interruptible(request), { startImmediately: false });
+          slot.flight = { callers, fiber };
+          registry.set(record, { admission: captured, snapshot: { ...previous, loading: true, exception: null } });
+        }
+
+        const flight = slot.flight;
+        flight.callers.add(current);
+        const exit = yield* Effect.exit(restore(Fiber.join(flight.fiber))).pipe(
+          Effect.ensuring(
+            Effect.suspend(() => {
+              flight.callers.delete(current);
+              return !flight.callers.size && slot.flight === flight ? Fiber.interrupt(flight.fiber) : Effect.void;
+            }),
+          ),
+        );
+
+        if (!current()) {
+          return yield* Effect.fail(superseded());
+        }
+
+        return yield* exit;
+      }),
+    ),
+  );
+}
+
+export function loadPublicAuthProviders(session: EffectSession, force = false, isCurrent?: () => boolean): Promise<Rows> {
+  return Effect.runPromise(readPublicAuthProviders(session, force, isCurrent));
 }
 
 export function invalidatePublicAuthProviders(session: EffectSession, deletedId?: string): void {

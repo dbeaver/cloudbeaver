@@ -8,7 +8,6 @@
 import { observer } from 'mobx-react-lite';
 import { useContext, useId, useLayoutEffect } from 'react';
 
-import { useCurrentServiceProvider } from '@cloudbeaver/core-di';
 import { useSelectStore, SelectField, clsx } from '@dbeaver/ui-kit';
 
 import { filterLayoutFakeProps, getLayoutProps } from '../Containers/filterLayoutFakeProps.js';
@@ -16,7 +15,7 @@ import type { ILayoutSizeProps } from '../Containers/ILayoutSizeProps.js';
 import { IconOrImage } from '../IconOrImage.js';
 import { Loader } from '../Loader/Loader.js';
 import { BoundTranslate } from '../localization/BoundTranslate.js';
-import { TranslationRenderContext, type TranslationRenderSource } from '../localization/TranslationRenderContext.js';
+import { useTranslationBinding, type TranslationRenderSource } from '../localization/TranslationRenderContext.js';
 import { useTranslate } from '../localization/useTranslate.js';
 import './Select.css';
 import { FieldLabel } from './FieldLabel.js';
@@ -83,9 +82,8 @@ const labelArgs = {};
 
 function useLegacySelectLabel(): RenderSelectLabel {
   const translate = useTranslate();
-  const translationBinding = useContext(TranslationRenderContext);
-  const provider = useCurrentServiceProvider();
-  const translationSource = translationBinding && translationBinding.provider === provider ? translationBinding.source : undefined;
+  const translationBinding = useTranslationBinding();
+  const translationSource = translationBinding?.source;
 
   return token => (translationSource ? <BoundTranslate source={translationSource} token={token} args={labelArgs} /> : translate(token));
 }

@@ -6,7 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable, type IServiceProvider } from '@cloudbeaver/core-di';
+import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import type { ProductSession } from '@cloudbeaver/core-root/module';
 import { VersionUpdateService } from '@cloudbeaver/core-version-update';
 import { ProductInfoService } from '@cloudbeaver/plugin-product-information-administration';
 
@@ -16,12 +17,12 @@ const DockerUpdateInstructions = importLazyComponent(() => import('./DockerUpdat
 const VersionUpdate = importLazyComponent(() => import('./VersionUpdate.js').then(m => m.VersionUpdate));
 
 export function prepareVersionUpdatePanels(
-  provider: IServiceProvider,
+  source: Pick<ProductSession['Service'], 'application' | 'localization'>,
   versionUpdate: VersionUpdateService,
 ): { panel: () => typeof VersionUpdate; generalInstructions: () => typeof DockerUpdateInstructions } {
-  const Panel = importLazyComponent(() => import('./bindVersionUpdate.js').then(m => m.bindVersionUpdate(provider, versionUpdate)));
+  const Panel = importLazyComponent(() => import('./bindVersionUpdate.js').then(m => m.bindVersionUpdate(source, versionUpdate)));
   const GeneralInstructions = importLazyComponent(() =>
-    import('./bindDockerUpdateInstructions.js').then(m => m.bindDockerUpdateInstructions(provider)),
+    import('./bindDockerUpdateInstructions.js').then(m => m.bindDockerUpdateInstructions(source)),
   );
 
   return { panel: () => Panel, generalInstructions: () => GeneralInstructions };
@@ -41,12 +42,6 @@ export class PluginBootstrap extends Bootstrap {
       () => VersionUpdate,
       () => DockerUpdateInstructions,
     );
-  }
-
-  registerWithProvider(provider: IServiceProvider): void {
-    const { panel, generalInstructions } = prepareVersionUpdatePanels(provider, this.versionUpdateService);
-
-    this.registerWithPanel(panel, generalInstructions);
   }
 
   private registerWithPanel(panel: () => typeof VersionUpdate, generalInstructions: () => typeof DockerUpdateInstructions): void {

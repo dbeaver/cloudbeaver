@@ -28,10 +28,17 @@ import { MenuSubMenuItem } from './MenuItem/MenuSubMenuItem.js';
 export class MenuService {
   private readonly handlers: Map<string, IMenuHandler<any>>;
   private readonly creators: IMenuItemsCreator[];
+  private retired = false;
 
   constructor(private readonly actionService: ActionService) {
     this.creators = [];
     this.handlers = new Map();
+  }
+
+  [Symbol.dispose](): void {
+    this.retired = true;
+    this.creators.length = 0;
+    this.handlers.clear();
   }
 
   createActionItem(context: IDataContextProvider, action: IAction): IMenuActionItem | null {
@@ -45,6 +52,10 @@ export class MenuService {
   }
 
   addCreator(creator: IMenuItemsCreatorOptions): void {
+    if (this.retired) {
+      throw new Error('The menu service is closed');
+    }
+
     this.creators.push({
       ...creator,
       menus: new Set(creator.menus),
@@ -53,15 +64,29 @@ export class MenuService {
   }
 
   setHandler<T = unknown>(handler: IMenuHandlerOptions<T>): void {
+    if (this.retired) {
+      throw new Error('The menu service is closed');
+    }
+
     if (this.handlers.has(handler.id)) {
       throw new Error(`Menu handler with same id (${handler.id}) already exists`);
     }
 
-    this.handlers.set(handler.id, {
+    const invoke = handler.handler;
+    const entry: IMenuHandler<T> = {
       ...handler,
+      handler:
+        invoke &&
+        (context => {
+          if (this.handlers.get(entry.id) === entry) {
+            return invoke.call(entry, context);
+          }
+        }),
       menus: new Set(handler.menus),
       contexts: new Set(handler.contexts),
-    });
+    };
+
+    this.handlers.set(entry.id, entry);
   }
 
   getHandler(contexts: IDataContextProvider): IMenuHandler | null {

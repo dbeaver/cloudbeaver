@@ -7,16 +7,16 @@
  */
 import { useContext } from 'react';
 
-import { useCurrentServiceProvider } from '@cloudbeaver/core-di';
+import { useEffectApplicationSessionOwner } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
 
 import { BoundTabMenu, BoundTabMenuWithExpiry, type ITabMenuProps, TabMenu } from './TabMenu.js';
 import { TabMenuBindingContext } from './TabMenuBindingScope.js';
 
 export const ShellTabMenu: React.FC<ITabMenuProps> = function ShellTabMenu(props) {
-  const provider = useCurrentServiceProvider();
+  const application = useEffectApplicationSessionOwner();
   const scope = useContext(TabMenuBindingContext);
 
-  if (!scope || scope.state !== props.state || scope.binding.provider !== provider) {
+  if (!scope || scope.state !== props.state || scope.binding.application !== application) {
     return <TabMenu {...props} />;
   }
 

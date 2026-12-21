@@ -6,45 +6,51 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { AppScreenService } from '@cloudbeaver/core-app';
-import { UserInfoResource } from '@cloudbeaver/core-authentication';
-import { Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
+import { acquireApplicationScreen } from '@cloudbeaver/core-app/module';
+import { ProductSession } from '@cloudbeaver/core-root/module';
+import { Context } from 'effect';
+import {
+  Bootstrap,
+  ModuleRegistry,
+  value,
+  type ApplicationServices,
+  type RegisterAfterBootstrap,
+  type RegisterBootstrapSlot,
+} from '@cloudbeaver/core-di';
 import { NavigationTabsSettingsService } from './NavigationTabs/NavigationTabsSettingsService.js';
 import { NavigationTabsService } from './NavigationTabs/NavigationTabsService.js';
-import { resolveNavigationTabsService } from './NavigationTabs/navigationTabsRegistration.js';
+import { acquireNavigationTabs } from './NavigationTabs/navigationTabsRegistration.js';
 import { PluginBootstrap } from './PluginBootstrap.js';
-import { LocaleService } from './LocaleService.js';
+import { registerLocale } from './LocaleService.js';
+
+export { acquireNavigationTabs };
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-navigation-tabs',
 
-  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
-    if (!registerBootstrapSlot) {
+  configure: (
+    serviceCollection,
+    _registerAfterBootstrap?: RegisterAfterBootstrap,
+    registerBootstrapSlot?: RegisterBootstrapSlot,
+    services?: ApplicationServices,
+  ) => {
+    const tabs = acquireNavigationTabs(services);
+    const app = acquireApplicationScreen(services);
+
+    if (!registerBootstrapSlot || !tabs || !app || !services) {
       serviceCollection
-        .addSingleton(Bootstrap, LocaleService)
+        .addSingleton(Bootstrap, registerLocale)
         .addSingleton(NavigationTabsSettingsService)
-        .addSingleton(NavigationTabsService, resolveNavigationTabsService)
+        .addSingleton(NavigationTabsService)
         .addSingleton(Bootstrap, PluginBootstrap);
 
       return;
     }
 
-    serviceCollection
-      .addSingleton(LocaleService)
-      .addSingleton(NavigationTabsSettingsService)
-      .addSingleton(NavigationTabsService, resolveNavigationTabsService)
-      .addSingleton(PluginBootstrap, provider => {
-        const appScreen = provider.getService(AppScreenService);
-        const settings = provider.getService(NavigationTabsSettingsService);
-
-        return new PluginBootstrap(appScreen, settings, () => [
-          provider.getService(UserInfoResource).onUserChange,
-          provider.getService(NavigationTabsService),
-          settings,
-        ]);
-      });
-
-    registerBootstrapSlot(provider => provider.getService(LocaleService));
-    registerBootstrapSlot(provider => provider.getService(PluginBootstrap));
+    const { settings } = Context.getUnsafe(services, ProductSession);
+    const preferences = new NavigationTabsSettingsService(settings.provider, settings.manager);
+    serviceCollection.addTransient(NavigationTabsService, value(tabs)).addTransient(NavigationTabsSettingsService, value(preferences));
+    registerBootstrapSlot(registerLocale);
+    registerBootstrapSlot(() => new PluginBootstrap(app.screen, preferences, () => [tabs, preferences]));
   },
 });

@@ -8,14 +8,12 @@
 import { useAtomValue, useAtomSuspense } from '@effect/atom-react';
 import { useCallback } from 'react';
 
-import { useService } from '@cloudbeaver/core-di';
 import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
-import { ThemeService } from '@cloudbeaver/core-theming';
+import { useThemeSnapshot } from '@cloudbeaver/core-blocks';
 import { LoadingError } from '@cloudbeaver/core-utils';
 import { Cause } from 'effect';
 import { AsyncResult, Atom } from 'effect/reactivity';
 
-import { ConnectionInfoResource } from '../ConnectionInfoResource.js';
 import { type ConnectionType, connectionTypeColor } from './ConnectionType.js';
 import { type ConnectionTypeCatalog, type ConnectionTypeResult, emptyConnectionTypes } from './ConnectionTypeCatalog.js';
 import { connectionTypeCatalogFor } from './connectionTypeCatalogFor.js';
@@ -25,9 +23,7 @@ const emptySnapshot = Atom.make(emptyConnectionTypes);
 
 export function useConnectionTypeCatalog(): ConnectionTypeCatalog | null {
   const session = useEffectSession();
-  const connectionInfoResource = useService(ConnectionInfoResource);
-
-  return session?.active ? connectionTypeCatalogFor(session, connectionInfoResource) : null;
+  return session?.active ? connectionTypeCatalogFor(session) : null;
 }
 
 export function useConnectionTypes(): ReadonlyMap<string, ConnectionType> {
@@ -70,7 +66,7 @@ export function useConnectionType(id: string | undefined): ConnectionType | unde
 }
 
 export function useConnectionTypeTheme(): string | undefined {
-  return useService(ThemeService).currentTheme?.type;
+  return useThemeSnapshot()?.type;
 }
 
 export function useColorForConnectionType(id: string | undefined): string | undefined {

@@ -8,7 +8,7 @@
 
 import type { IFormState } from '@cloudbeaver/core-ui';
 import { type IConnectionFormState, getConnectionFormOptionsPart } from '@cloudbeaver/plugin-connections';
-import { createDataContext, DATA_CONTEXT_DI_PROVIDER } from '@cloudbeaver/core-data-context';
+import { createDataContext } from '@cloudbeaver/core-data-context';
 import { NavigatorDefaultsBootstrap } from '@cloudbeaver/core-root/Effect/compatibility/NavigatorDefaultsBootstrap.js';
 import { ConnectionNavigatorSettings } from '@cloudbeaver/core-connections';
 
@@ -17,13 +17,14 @@ import { ConnectionViewService } from './ConnectionViewService.js';
 
 const DATA_CONTEXT_CONNECTION_FORM_VIEW_PART = createDataContext<ConnectionViewPart>('Connection Form View Part');
 
-export function getConnectionViewPart(formState: IFormState<IConnectionFormState>): ConnectionViewPart {
-  return formState.getPart(DATA_CONTEXT_CONNECTION_FORM_VIEW_PART, context => {
-    const di = context.get(DATA_CONTEXT_DI_PROVIDER)!;
+export function getConnectionViewPart(
+  formState: IFormState<IConnectionFormState>,
+  connectionViewService: ConnectionViewService,
+  connectionNavigatorSettings: ConnectionNavigatorSettings,
+  navigatorDefaults: NavigatorDefaultsBootstrap,
+): ConnectionViewPart {
+  return formState.getPart(DATA_CONTEXT_CONNECTION_FORM_VIEW_PART, () => {
     const optionsPart = getConnectionFormOptionsPart(formState);
-    const connectionViewService = di.getService(ConnectionViewService);
-    const connectionNavigatorSettings = di.getService(ConnectionNavigatorSettings);
-    const navigatorDefaults = di.getService(NavigatorDefaultsBootstrap);
 
     return new ConnectionViewPart(formState, optionsPart, connectionViewService, connectionNavigatorSettings, navigatorDefaults);
   });

@@ -13,26 +13,19 @@ import type { TabContainerPanelComponent } from '@cloudbeaver/core-ui';
 
 import type { IConnectionFormProps } from '../IConnectionFormState.js';
 import { BoundOptions } from './BoundOptions.js';
-import { OptionsCompatibility } from './OptionsCompatibility.js';
-import { useDefaultOptionsBinding } from './useDefaultOptionsSelectTranslation.js';
+import { connectionDraft } from '../ConnectionFormState.js';
 
 export const OptionsEntry: TabContainerPanelComponent<IConnectionFormProps> = observer(function OptionsEntry({ formState }) {
   const isAdmin = usePermission(EAdminPermission.admin);
-  const options = useDefaultOptionsBinding(formState);
+  const { service } = connectionDraft(formState);
 
-  if (options) {
-    const { binding, projectSharingReader } = options;
-
-    return (
-      <BoundOptions
-        formState={formState}
-        isAdmin={isAdmin}
-        mainPropertiesContainer={binding.mainPropertiesContainer}
-        authModelTranslation={binding.selectLabelTranslation}
-        readers={{ projectSharing: projectSharingReader, connectionMetadata: binding.connectionMetadataReader }}
-      />
-    );
-  }
-
-  return <OptionsCompatibility formState={formState} isAdmin={isAdmin} />;
+  return (
+    <BoundOptions
+      formState={formState}
+      isAdmin={isAdmin}
+      mainPropertiesContainer={service.mainPropertiesContainer}
+      authModelTranslation={service.inputs.localizationService}
+      projectSharingReader={service.inputs.projectInfoResource}
+    />
+  );
 });

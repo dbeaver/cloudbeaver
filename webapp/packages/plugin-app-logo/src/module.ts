@@ -7,35 +7,44 @@
  */
 
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { App, Bootstrap, ModuleRegistry, type RegisterAfterBootstrap, type RegisterBootstrapSlot } from '@cloudbeaver/core-di';
-import { PermissionsService, SessionExpireService } from '@cloudbeaver/core-root';
-import { ApplicationRegistration } from '@cloudbeaver/core-root/Effect/compatibility/ApplicationRegistration.js';
-import { ProductMetadataAccess } from '@cloudbeaver/core-root/Effect/compatibility/ProductMetadataAccess.js';
+import { Context } from 'effect';
+import {
+  Bootstrap,
+  ModuleRegistry,
+  value,
+  type ApplicationServices,
+  type RegisterAfterBootstrap,
+  type RegisterBootstrapSlot,
+} from '@cloudbeaver/core-di';
+import { ProductSession, ProductServer } from '@cloudbeaver/core-root/module';
+import { acquireTopNavigation } from '@cloudbeaver/plugin-top-app-bar/module';
+import { acquireProductVersion } from '@cloudbeaver/core-version/module';
+import { acquireHolidays } from '@cloudbeaver/plugin-holidays/module';
 import { AppLogoPluginBootstrap } from './PluginBootstrap.js';
-import { ScreenService } from '@cloudbeaver/core-routing';
+import { ProductRouting } from '@cloudbeaver/core-routing/module';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-app-logo',
 
-  configure: (serviceCollection, _registerAfterBootstrap?: RegisterAfterBootstrap, registerBootstrapSlot?: RegisterBootstrapSlot) => {
-    if (registerBootstrapSlot) {
-      serviceCollection.addSingleton(AppLogoPluginBootstrap);
-      registerBootstrapSlot(provider => {
-        const bootstrap = provider.getService(AppLogoPluginBootstrap);
-        const [registration] = provider.getServices(ApplicationRegistration);
+  configure: (
+    serviceCollection,
+    _registerAfterBootstrap?: RegisterAfterBootstrap,
+    registerBootstrapSlot?: RegisterBootstrapSlot,
+    services?: ApplicationServices,
+  ) => {
+    const top = acquireTopNavigation(services);
+    const version = acquireProductVersion(services);
+    const calendar = acquireHolidays(services);
 
-        if (!registration) {
-          return bootstrap;
-        }
-
-        const expiry = provider.getService(SessionExpireService);
-        const access = provider.getService(ProductMetadataAccess);
-        const permissions = provider.getService(PermissionsService);
-        const screens = provider.getService(ScreenService);
-        const app = provider.getService(App);
-        const isCurrent = () => app.getServiceProvider() === provider;
+    if (registerBootstrapSlot && services && top && version && calendar) {
+      const bootstrap = new AppLogoPluginBootstrap(top);
+      const { application } = Context.getUnsafe(services, ProductSession);
+      const { permissions } = Context.getUnsafe(services, ProductServer);
+      const { screens } = Context.getUnsafe(services, ProductRouting);
+      serviceCollection.addTransient(AppLogoPluginBootstrap, value(bootstrap));
+      registerBootstrapSlot(() => {
         const logo = importLazyComponent(() =>
-          import('./bindLogo.js').then(m => m.bindLogo(provider, expiry, access, permissions, screens, isCurrent)),
+          import('./bindLogo.js').then(m => m.bindLogo(application, permissions, screens, version, calendar.holidays)),
         );
 
         return { register: () => bootstrap.registerWithLogo(logo), load: () => bootstrap.load() };

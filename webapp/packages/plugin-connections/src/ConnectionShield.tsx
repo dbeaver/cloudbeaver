@@ -5,35 +5,60 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observer } from 'mobx-react-lite';
-import { type PropsWithChildren } from 'react';
+import { type PropsWithChildren, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import { Button, Loader, TextPlaceholder, useTranslate } from '@cloudbeaver/core-blocks';
-import { ConnectionsManagerService, type IConnectionInfoParams, useConnectionExactRead } from '@cloudbeaver/core-connections';
-import { useService } from '@cloudbeaver/core-di';
-import { NotificationService } from '@cloudbeaver/core-events';
+import { useSessionNotifications, Button, Loader, TextPlaceholder, useTranslate } from '@cloudbeaver/core-blocks';
+import { captureConnectionAdmission, type IConnectionInfoParams, useConnectionExactRead } from '@cloudbeaver/core-connections';
+import { useEffectSession } from '@cloudbeaver/core-root/Effect/react/useEffectSession.js';
+import { requestDatabaseConnection } from './ConnectionAuthService.js';
 
 export interface IConnectionShieldProps {
   connectionKey: IConnectionInfoParams | null;
 }
 
-export const ConnectionShield = observer<PropsWithChildren<IConnectionShieldProps>>(function ConnectionShield({ connectionKey, children }) {
+export function ConnectionShield({ connectionKey, children }: PropsWithChildren<IConnectionShieldProps>): React.ReactNode {
   const translate = useTranslate();
-  const connectionsManagerService = useService(ConnectionsManagerService);
-  const notificationService = useService(NotificationService);
+  const session = useEffectSession();
+  const notificationService = useSessionNotifications();
+  const pending = useRef<object | null>(null);
+  const owner = useMemo(
+    () => ({ session, projectId: connectionKey?.projectId, connectionId: connectionKey?.connectionId }),
+    [session, connectionKey?.projectId, connectionKey?.connectionId],
+  );
+
+  const [connecting, setConnecting] = useState<typeof owner | null>(null);
+  useLayoutEffect(
+    () => () => {
+      pending.current = null;
+    },
+    [owner],
+  );
 
   const { connection, loading, ready } = useConnectionExactRead(connectionKey);
   const isConnectionReady = !loading && ready && connection?.connected;
 
   async function handleConnect() {
-    if (isConnectionReady || !connection || !connectionKey) {
+    const request = session?.active && session.registry.get(requestDatabaseConnection);
+
+    if (isConnectionReady || !connection || !connectionKey || !session?.active || !request || pending.current) {
       return;
     }
 
+    const admission = captureConnectionAdmission(session, connectionKey);
+    pending.current = admission;
+    setConnecting(owner);
+
     try {
-      await connectionsManagerService.requireConnection(connectionKey);
+      await request(connectionKey);
     } catch (exception: any) {
-      notificationService.logException(exception);
+      if (pending.current === admission && admission.current()) {
+        notificationService.logException(exception);
+      }
+    } finally {
+      if (pending.current === admission) {
+        pending.current = null;
+        setConnecting(null);
+      }
     }
   }
 
@@ -44,7 +69,7 @@ export const ConnectionShield = observer<PropsWithChildren<IConnectionShieldProp
   if (!isConnectionReady) {
     return (
       <TextPlaceholder>
-        <Button type="button" onClick={handleConnect}>
+        <Button type="button" disabled={connecting === owner || !connection || !session?.active} onClick={handleConnect}>
           {translate('connections_connection_connect')}
         </Button>
       </TextPlaceholder>
@@ -52,4 +77,4 @@ export const ConnectionShield = observer<PropsWithChildren<IConnectionShieldProp
   }
 
   return children;
-});
+}

@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, makeObservable, observable, toJS } from 'mobx';
+import { action, makeObservable, observable, runInAction, toJS } from 'mobx';
 
 import { TempMap } from '@cloudbeaver/core-utils';
 
@@ -30,7 +30,11 @@ export class UserDataStore {
     const data = this.getData(this.getUserId());
 
     if (!(key in data) || validate?.(data[key] as T) === false) {
-      data[key] = observable(defaultValue());
+      const initial = observable(defaultValue());
+      // Keep user and key reads tracked; only initialization is a write.
+      runInAction(() => {
+        data[key] = initial;
+      });
     }
 
     return data[key] as T;
