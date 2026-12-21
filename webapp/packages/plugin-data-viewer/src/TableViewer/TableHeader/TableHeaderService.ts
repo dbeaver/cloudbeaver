@@ -52,18 +52,17 @@ export class TableHeaderService extends Bootstrap {
     super();
   }
 
-  isSqlFilterVisible({ source }: IDatabaseDataModel): boolean {
+  private isSqlFilterHidden({ source }: IDatabaseDataModel): boolean {
     return (
-      isResultSetDataSource(source) && !!source.options?.connectionKey && this.dataViewerService.isSqlFilterEnabled(source.options.connectionKey)
+      !isResultSetDataSource(source) ||
+      source.hasFeature(DatabaseDataFeature.References) ||
+      !source.options?.connectionKey ||
+      !this.dataViewerService.isSqlFilterEnabled(source.options.connectionKey)
     );
   }
 
   override register(): void {
-    this.tableHeaderPlaceholder.add(
-      TableWhereFilter,
-      1,
-      props => !isResultSetDataSource(props.model.source) || props.model.source.hasFeature(DatabaseDataFeature.References),
-    );
+    this.tableHeaderPlaceholder.add(TableWhereFilter, 1, props => this.isSqlFilterHidden(props.model));
 
     this.tableHeaderPlaceholder.add(TableHeaderMenu, 2, props => props.model.source.hasFeature(DatabaseDataFeature.References));
 
@@ -74,7 +73,7 @@ export class TableHeaderService extends Bootstrap {
         const model = context.get(DATA_CONTEXT_DV_DDM)!;
 
         if (action === DATA_VIEWER_CONSTRAINTS_DELETE_ACTION) {
-          return !this.isSqlFilterVisible(model);
+          return this.isSqlFilterHidden(model);
         }
 
         const allowedFeatures = [DatabaseDataFeature.DataEditor, DatabaseDataFeature.QueryResult];
