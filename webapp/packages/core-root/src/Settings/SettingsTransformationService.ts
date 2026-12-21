@@ -51,7 +51,7 @@ export class SettingsTransformationService {
       access: {
         scope: this.mapSettingScope(property.scopes || []),
       },
-      group: this.getSettingGroup(groups, property.category),
+      group: this.getSettingGroup(groups, property.groupId),
       type: convertObjectPropertyInfoType(property),
 
       name: property.displayName!,

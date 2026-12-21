@@ -6,12 +6,23 @@
  * you may not use this file except in compliance with the License.
  */
 import { inject } from '@cloudbeaver/core-di';
-import { ESettingsValueType, SettingsManagerService, SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
+import { EAdminPermission, HIGHEST_SETTINGS_LAYER, SessionPermissionsResource } from '@cloudbeaver/core-root';
+import {
+  createSettingsOverrideResolver,
+  ESettingsValueType,
+  SettingsManagerService,
+  SettingsProvider,
+  SettingsProviderService,
+  SettingsResolverService,
+} from '@cloudbeaver/core-settings';
 import { schema, schemaExtra } from '@cloudbeaver/core-utils';
 import { CONNECTIONS_SETTINGS_GROUP } from './CONNECTIONS_SETTINGS_GROUP.js';
 
+const READ_METADATA = 'permission.connection.metadata.read';
+
 const settingsSchema = schema.object({
   'core.connections.disabled': schemaExtra.stringedBoolean().default(false),
+  'core.connections.readMetadata': schemaExtra.stringedBoolean().optional(),
 });
 
 export type ConnectionsSettings = schema.infer<typeof settingsSchema>;
@@ -19,6 +30,15 @@ export type ConnectionsSettings = schema.infer<typeof settingsSchema>;
 export class ConnectionsSettingsService {
   private readonly settingsProviderService = inject(SettingsProviderService);
   private readonly settingsManagerService = inject(SettingsManagerService);
+  private readonly settingsResolverService = inject(SettingsResolverService);
+  private readonly sessionPermissionsResource = inject(SessionPermissionsResource);
+
+  get canReadMetadata(): boolean {
+    return (
+      this.sessionPermissionsResource.has(EAdminPermission.admin) ||
+      (this.settings.getValue('core.connections.readMetadata') ?? this.sessionPermissionsResource.has(READ_METADATA))
+    );
+  }
 
   get disabled(): boolean {
     return this.settings.getValue('core.connections.disabled');
@@ -27,6 +47,13 @@ export class ConnectionsSettingsService {
 
   constructor() {
     this.settings = this.settingsProviderService.createSettings(settingsSchema);
+    this.settingsResolverService.addResolver(
+      HIGHEST_SETTINGS_LAYER,
+      createSettingsOverrideResolver<typeof settingsSchema>(this.settingsProviderService.settingsResolver, {
+        'core.connections.readMetadata': READ_METADATA,
+      }),
+    );
+
     this.registerSettings();
   }
 

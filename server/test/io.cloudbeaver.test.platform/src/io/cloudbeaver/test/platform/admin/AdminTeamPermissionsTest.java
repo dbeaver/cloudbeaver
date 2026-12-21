@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 public class AdminTeamPermissionsTest extends CloudbeaverMockTest {
 
@@ -52,6 +53,36 @@ public class AdminTeamPermissionsTest extends CloudbeaverMockTest {
             Assertions.assertEquals("Cannot change permissions for team 'admin'", error.getMessage());
         }
         Assertions.assertEquals(original, controller.getSubjectPermissions(teamId));
+    }
+
+    @Test
+    public void testConnectionReadPermissionsAreMarkedHiddenAndPreservedWhenEditingTeam() throws Exception {
+        WebGQLClient client = CEAppStarter.createClient();
+        CEAppStarter.authenticateTestUser(client);
+        List<Map<String, Object>> listed = client.sendQuery("query { result: listPermissions { id hidden } }", Map.of());
+        Assertions.assertTrue(listed.contains(Map.of("id", DBWConstants.PERMISSION_ADMIN, "hidden", false)));
+        String dataRead = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION;
+        String metadataRead = DBWConstants.PERMISSION_READ_CONNECTION_METADATA;
+        Assertions.assertTrue(listed.contains(Map.of("id", dataRead, "hidden", true)));
+        Assertions.assertTrue(listed.contains(Map.of("id", metadataRead, "hidden", true)));
+
+        var controller = CEAppStarter.getTestApp().getSecurityController();
+        String teamId = "hidden-permissions-" + UUID.randomUUID();
+        controller.createTeam(teamId, teamId, null, "test");
+        try {
+            controller.setSubjectPermissions(teamId, List.of(dataRead, metadataRead), "test");
+            List<String> updated = List.of(dataRead, metadataRead, DBWConstants.PERMISSION_ADMIN);
+            List<Map<String, Object>> saved = client.sendQuery(
+                GQL_SET_SUBJECT_PERMISSIONS, Map.of("subjectId", teamId, "permissions", updated)
+            );
+            Assertions.assertEquals(
+                Set.copyOf(updated),
+                saved.stream().map(permission -> permission.get("id")).collect(Collectors.toSet())
+            );
+            Assertions.assertEquals(Set.copyOf(updated), controller.getSubjectPermissions(teamId));
+        } finally {
+            controller.deleteTeam(teamId, true);
+        }
     }
 
     @Test

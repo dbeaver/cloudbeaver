@@ -22,16 +22,13 @@ import io.cloudbeaver.model.app.ServletAppConfiguration;
 import io.cloudbeaver.model.app.ServletApplication;
 import io.cloudbeaver.model.config.WebDatabaseConfig;
 import io.cloudbeaver.service.security.db.CBDatabase;
-import io.cloudbeaver.utils.ServletAppUtils;
 import org.jkiss.code.NotNull;
 import org.jkiss.dbeaver.DBException;
 import org.jkiss.dbeaver.ext.h2.model.H2SQLDialect;
-import org.jkiss.dbeaver.model.runtime.DBRProgressMonitor;
 import org.jkiss.dbeaver.model.runtime.VoidProgressMonitor;
 import org.jkiss.dbeaver.model.security.SMAdminController;
 import org.jkiss.dbeaver.model.security.SMTeamGrantType;
 import org.jkiss.dbeaver.model.security.user.SMTeam;
-import org.jkiss.dbeaver.model.sql.db.InternalProxyConnection;
 import org.jkiss.dbeaver.registry.DataSourceProviderRegistry;
 import org.jkiss.dbeaver.registry.storage.H2Migrator;
 import org.junit.jupiter.api.Test;
@@ -74,7 +71,12 @@ public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
 
             database.migrate(connection);
 
-            assertVersion32(connection);
+            assertVersion34(connection);
+            try (var statement = connection.createStatement();
+                 var rows = statement.executeQuery("SELECT CRED_VERSION FROM CB_USER_CREDENTIALS WHERE CRED_VALUE='legacy'")) {
+                assertTrue(rows.next());
+                assertEquals(0, rows.getInt(1));
+            }
             assertEquals(Map.of(
                 "legacy-user/" + DEFAULT_TEAM, SMTeamGrantType.UNKNOWN,
                 "legacy-user/" + OTHER_TEAM, SMTeamGrantType.UNKNOWN,
@@ -127,7 +129,7 @@ public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
 
             database.migrate(connection);
 
-            assertVersion32(connection);
+            assertVersion34(connection);
             assertEquals(migrated, readGrantTypes(connection));
             assertEquals(metadata, readGrantMetadata(connection));
 
@@ -141,7 +143,7 @@ public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
             normalized.put("new-user/" + OTHER_TEAM, SMTeamGrantType.MANUAL);
             metadata = readGrantMetadata(connection);
             database.restart(connection);
-            assertVersion32(connection);
+            assertVersion34(connection);
             assertEquals(normalized, readGrantTypes(connection));
             assertEquals(metadata, readGrantMetadata(connection));
         }
@@ -159,7 +161,7 @@ public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
             // Exercise the production ordering: updateSchema, then validateInstancePersistentState.
             database.restart(connection);
 
-            assertVersion32(connection);
+            assertVersion34(connection);
             assertEquals(Map.of(
                 "legacy-user/" + DEFAULT_TEAM, SMTeamGrantType.UNKNOWN,
                 "legacy-user/" + OTHER_TEAM, SMTeamGrantType.AUTH_PROVIDER
@@ -191,7 +193,7 @@ public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
                 "provider-admin/" + ADMIN_TEAM, SMTeamGrantType.AUTH_PROVIDER,
                 "default-user/" + DEFAULT_TEAM, SMTeamGrantType.DEFAULT
             );
-            assertVersion32(connection);
+            assertVersion34(connection);
             assertEquals(expected, readGrantTypes(connection));
             assertEquals(metadata, readGrantMetadata(connection));
 
@@ -209,6 +211,8 @@ public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
             statement.execute("CREATE TABLE CB_USER_TEAM (USER_ID VARCHAR(128) NOT NULL, " +
                 "TEAM_ID VARCHAR(128) NOT NULL, TEAM_ROLE VARCHAR(128), GRANT_TIME TIMESTAMP NOT NULL, " +
                 "GRANTED_BY VARCHAR(128) NOT NULL, PRIMARY KEY (USER_ID, TEAM_ID))");
+            statement.execute("CREATE TABLE CB_USER_CREDENTIALS (CRED_VALUE VARCHAR(1024) NOT NULL)");
+            statement.execute("INSERT INTO CB_USER_CREDENTIALS (CRED_VALUE) VALUES ('legacy')");
             statement.execute("CREATE TABLE CB_TEAM (TEAM_ID VARCHAR(128) PRIMARY KEY)");
             statement.execute("INSERT INTO CB_TEAM VALUES ('configured-default'), ('other-team')");
             statement.execute("CREATE TABLE CB_AUTH_PERMISSIONS (SUBJECT_ID VARCHAR(128) NOT NULL, " +
@@ -325,11 +329,11 @@ public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
     private record GrantMetadata(@NotNull String teamRole, @NotNull Timestamp grantTime, @NotNull String grantedBy) {
     }
 
-    static void assertVersion32(@NotNull Connection connection) throws SQLException {
+    static void assertVersion34(@NotNull Connection connection) throws SQLException {
         try (var statement = connection.createStatement();
              ResultSet rows = statement.executeQuery("SELECT VERSION FROM CB_SCHEMA_INFO WHERE MODULE_ID='CB_CE'")) {
             assertTrue(rows.next());
-            assertEquals(32, rows.getInt(1));
+            assertEquals(34, rows.getInt(1));
         }
     }
 
@@ -375,15 +379,7 @@ public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
             databaseConfig.setUrl(url);
             Connection connection = jdbcDriver.connect(url, new Properties());
             assertNotNull(connection);
-            return new InternalProxyConnection(connection, databaseConfig);
-        }
-
-        @Override
-        protected void updateSchema(@NotNull DBRProgressMonitor monitor, @NotNull Connection connection) throws DBException {
-            try (var app = Mockito.mockStatic(ServletAppUtils.class, Mockito.withSettings().mockMaker("mock-maker-inline"))) {
-                app.when(ServletAppUtils::getServletApplication).thenReturn(getApplication());
-                super.updateSchema(monitor, connection);
-            }
+            return wrapConnection(connection);
         }
 
         void migrate(@NotNull Connection connection) throws DBException {

@@ -16,6 +16,7 @@
  */
 package io.cloudbeaver.service.navigator;
 
+import io.cloudbeaver.DBWConstants;
 import io.cloudbeaver.DBWebException;
 import io.cloudbeaver.WebAction;
 import io.cloudbeaver.model.WebConnectionInfo;
@@ -62,7 +63,7 @@ public interface DBWServiceNavigator extends DBWService {
         @NotNull String nodePath,
         @Nullable Boolean recursive) throws DBWebException;
 
-    @WebAction
+    @WebAction(requirePermissions = DBWConstants.PERMISSION_READ_CONNECTION_METADATA)
     @NotNull
     WebStructContainers getStructContainers(
         @NotNull String projectId,
