@@ -260,10 +260,10 @@ input AdminUserFilterInput {
     "Filter by enabled/disabled state"
     enabledState: Boolean
     "Filter by any of the specified authorization roles. An empty list includes all roles."
-    authRoles: [String!] @since(version: "26.3.1")
+    authRoles: [String!] @since(version: "26.3.2")
 }
 
-enum AdminUserOrderField @since(version: "26.3.1") {
+enum AdminUserOrderField @since(version: "26.3.2") {
     USER_ID
     AUTH_ROLE
     ENABLED
@@ -271,7 +271,7 @@ enum AdminUserOrderField @since(version: "26.3.1") {
 }
 
 "Single-column user ordering. Equal values are ordered by user ID; missing values are last."
-input AdminUserOrderInput @since(version: "26.3.1") {
+input AdminUserOrderInput @since(version: "26.3.2") {
     field: AdminUserOrderField!
     ascending: Boolean = true
 }
@@ -285,7 +285,7 @@ extend type Query {
     listUsers(
         page: PageInput!,
         filter: AdminUserFilterInput!,
-        order: AdminUserOrderInput @since(version: "26.3.1")
+        order: AdminUserOrderInput @since(version: "26.3.2")
     ): [AdminUserInfo!]!
     "Returns information about team by teamId. If teamId is not provided, returns information about all teams"
     listTeams(teamId: ID): [AdminTeamInfo!]!

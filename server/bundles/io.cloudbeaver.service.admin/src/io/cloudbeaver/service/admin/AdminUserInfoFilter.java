@@ -56,6 +56,7 @@ public class AdminUserInfoFilter {
         }
     }
 
+    @NotNull
     public SMUserFilter getFilter() {
         return filter;
     }
