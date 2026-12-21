@@ -28,7 +28,7 @@ export const VersionInfo = observer<Props>(function VersionInfo({ item }) {
   useResource(VersionInfo, VersionResource, item);
   const versions = versionResource.getReleaseNotes(item);
   const hasPatches = versions.some(version => versionService.isPatch(version.number));
-  const releaseDate = hasPatches ? undefined : versions[0]?.date;
+  const releaseDate = versionResource.get(item)?.date;
 
   return (
     <Group className={s(style, { group: true })} aria-labelledby={titleId} large>
