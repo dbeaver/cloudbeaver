@@ -15,6 +15,7 @@ import { type AdminUser, UsersResource, UsersResourceFilterKey } from '@cloudbea
 import { useExecutor, useObservableRef, useOffsetPagination, useResource } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
+import { isResourceAlias, isResourceKeyList } from '@cloudbeaver/core-resource';
 import { isArraysEqual } from '@cloudbeaver/core-utils';
 import { isDefined } from '@dbeaver/js-helpers';
 
@@ -42,24 +43,29 @@ export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): Sta
 
   const pagination = useOffsetPagination(UsersResource, { key });
   const loader = useResource(useUsersTable, UsersResource, pagination.currentPage);
-  const { resource } = loader;
 
   const invalidate = useCallback(async () => {
-    if (resource.isLoading(key)) {
-      await resource.waitLoad();
+    if (loader.resource.isLoading(key)) {
+      await loader.resource.waitLoad();
     }
 
-    resource.markOutdated(key);
-  }, [resource, key]);
+    loader.resource.markOutdated(key);
+  }, [loader.resource, key]);
 
   useEffect(() => () => void invalidate(), [invalidate]);
 
-  useExecutor({ executor: resource.onUserCreate, handlers: [invalidate] });
-  useExecutor({ executor: resource.onItemDelete, handlers: [invalidate] });
+  useExecutor({ executor: loader.resource.onUserCreate, handlers: [invalidate] });
+  useExecutor({ executor: loader.resource.onItemDelete, handlers: [invalidate] });
 
   useExecutor({
-    executor: resource.onDataOutdated,
-    handlers: [id => (typeof id === 'string' ? invalidate() : undefined)],
+    executor: loader.resource.onDataOutdated,
+    handlers: [
+      userKey => {
+        if (!isResourceKeyList(userKey) && !isResourceAlias(userKey)) {
+          void invalidate();
+        }
+      },
+    ],
   });
 
   const state = useObservableRef(

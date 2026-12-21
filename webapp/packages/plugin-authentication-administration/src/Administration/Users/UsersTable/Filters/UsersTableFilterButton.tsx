@@ -7,7 +7,7 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { IconOrImage, s, TagsCombobox, ToolbarAction, ToolbarActions, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { Checkbox, IconOrImage, s, ToolbarAction, ToolbarActions, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { Button, Popover, Radio, RadioGroup, usePopoverStore } from '@dbeaver/ui-kit';
 
 import styles from './UsersTableFilters.module.css';
@@ -79,15 +79,18 @@ export const UsersTableFilterButton = observer<Props>(function UsersTableFilterB
             ))}
           </RadioGroup>
           {roles.length > 0 && (
-            <TagsCombobox
-              items={roles.map(role => ({ id: role, label: role }))}
-              addedItems={draft.roles}
-              placeholder={translate('authentication_administration_users_filters_status_all')}
-              onAdd={draft.addRole}
-              onRemove={draft.removeRole}
-            >
-              {translate('authentication_user_role')}
-            </TagsCombobox>
+            <fieldset className={s(style, { roles: true })}>
+              <legend>{translate('authentication_user_role')}</legend>
+              {roles.map(role => (
+                <Checkbox
+                  key={role}
+                  size="small"
+                  label={role}
+                  checked={draft.roles.includes(role)}
+                  onChange={checked => (checked ? draft.addRole(role) : draft.removeRole(role))}
+                />
+              ))}
+            </fieldset>
           )}
         </div>
         <div className={s(style, { actions: true })}>
