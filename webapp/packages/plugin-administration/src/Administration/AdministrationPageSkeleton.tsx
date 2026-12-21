@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Skeleton, SkeletonGroup } from '@dbeaver/ui-kit';
+import { Skeleton, SkeletonGroup } from '@cloudbeaver/core-blocks';
 
 export function AdministrationPageSkeleton(): React.ReactElement {
   return (

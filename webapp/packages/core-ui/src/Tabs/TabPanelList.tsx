@@ -16,9 +16,10 @@ import { TabsContext } from './TabsContext.js';
 export interface TabPanelListProps {
   contents?: boolean;
   className?: string;
+  fallback?: React.ReactNode;
 }
 
-export const TabPanelList = observer<React.PropsWithChildren<TabPanelListProps>>(function TabPanelList({ contents, children, className }) {
+export const TabPanelList = observer<React.PropsWithChildren<TabPanelListProps>>(function TabPanelList({ contents, children, className, fallback }) {
   const state = useContext(TabsContext);
 
   if (!state) {
@@ -42,7 +43,7 @@ export const TabPanelList = observer<React.PropsWithChildren<TabPanelListProps>>
         .map(
           generateTabElement(
             (tabInfo, key) => (
-              <TabPanel key={key} tabId={key} contents={contents} className={className}>
+              <TabPanel key={key} tabId={key} contents={contents} className={className} fallback={fallback}>
                 {renderPanel(tabInfo, key)}
               </TabPanel>
             ),

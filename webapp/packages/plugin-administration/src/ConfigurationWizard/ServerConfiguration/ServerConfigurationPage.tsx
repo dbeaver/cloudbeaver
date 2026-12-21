@@ -16,7 +16,18 @@ import {
   type AdministrationItemContentComponent,
   ConfigurationWizardService,
 } from '@cloudbeaver/core-administration';
-import { Button, ConfirmationDialog, Form, useAutoLoad, useFocus, useForm, useFormValidator, useTranslate } from '@cloudbeaver/core-blocks';
+import {
+  Button,
+  ConfirmationDialog,
+  Form,
+  Skeleton,
+  SkeletonGroup,
+  useAutoLoad,
+  useFocus,
+  useForm,
+  useFormValidator,
+  useTranslate,
+} from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
@@ -137,7 +148,14 @@ export const ServerConfigurationPage: AdministrationItemContentComponent = obser
             <AdministrationTabList aria-label={translate('administration_configuration_wizard_configuration')} />
           </AdministrationPageNavigation>
           <AdministrationPageContent>
-            <TabPanelList contents />
+            <TabPanelList
+              contents
+              fallback={
+                <SkeletonGroup className="tw:w-full tw:max-w-2xl">
+                  <Skeleton className="tw:h-72 tw:rounded-lg" />
+                </SkeletonGroup>
+              }
+            />
           </AdministrationPageContent>
         </TabsState>
       </Form>

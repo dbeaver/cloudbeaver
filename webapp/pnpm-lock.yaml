@@ -2775,9 +2775,6 @@ importers:
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
-      '@dbeaver/ui-kit':
-        specifier: workspace:*
-        version: link:../../common-react/@dbeaver/ui-kit
       mobx:
         specifier: ^6
         version: 6.16.1

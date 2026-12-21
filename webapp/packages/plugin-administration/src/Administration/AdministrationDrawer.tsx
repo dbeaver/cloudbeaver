@@ -7,9 +7,8 @@
  */
 import { useDeferredValue } from 'react';
 
-import { Loader } from '@cloudbeaver/core-blocks';
+import { Loader, Skeleton, SkeletonGroup } from '@cloudbeaver/core-blocks';
 import { TabList } from '@cloudbeaver/core-ui';
-import { Skeleton, SkeletonGroup } from '@dbeaver/ui-kit';
 
 export function AdministrationDrawer({ children }: React.PropsWithChildren): React.ReactElement {
   // Keep the current menu visible while newly available items load.
