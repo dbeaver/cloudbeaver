@@ -23,14 +23,6 @@
       "path": "../core-utils"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "lib/**/*",
-    "**/node_modules"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["lib/**/*", "**/node_modules"]
 }
