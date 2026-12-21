@@ -73,7 +73,7 @@ export const PropertiesTable = observer<Props>(function PropertiesTable(props) {
 
       if (propertiesState[property.key] !== undefined && isUnique) {
         propertiesState[key] = propertiesState[property.key]!;
-        // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+        // oxlint-disable-next-line typescript/no-dynamic-delete
         delete propertiesState[property.key];
       }
     }
@@ -117,7 +117,7 @@ export const PropertiesTable = observer<Props>(function PropertiesTable(props) {
     }
 
     if (propertiesState?.[property.key] !== undefined) {
-      // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+      // oxlint-disable-next-line typescript/no-dynamic-delete
       delete propertiesState[property.key];
     }
 

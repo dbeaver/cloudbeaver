@@ -1,0 +1,9 @@
+{
+  "plugin_sql_editor_navigation_tab_action_sql_editor_new": "SQL",
+  "plugin_sql_editor_navigation_tab_action_sql_editor_new_tooltip": "Otwórz edytor SQL",
+  "plugin_sql_editor_navigation_tab_action_sql_editor_new_tooltip_context": "Otwórz edytor SQL dla {connection}",
+  "plugin_sql_editor_navigation_tab_data_source_save_confirmation_title": "Zapisz zmiany",
+  "plugin_sql_editor_navigation_tab_data_source_save_confirmation_message": "Czy chcesz zapisać zmiany?",
+  "plugin_sql_editor_navigation_tab_close_busy_title": "Edytor SQL jest zajęty",
+  "plugin_sql_editor_navigation_tab_close_busy_message": "Zatrzymaj trwającą operację lub poczekaj na jej zakończenie, a następnie zamknij kartę."
+}

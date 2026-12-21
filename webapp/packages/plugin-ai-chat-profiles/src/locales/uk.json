@@ -1,0 +1,6 @@
+{
+  "plugin_ai_chat_profile_group": "Активна конфігурація",
+  "plugin_ai_chat_profile_change_fail": "Не вдалося змінити профіль ШІ",
+  "plugin_ai_chat_profile_edit_credentials": "Редагувати облікові дані для {name}",
+  "plugin_ai_chat_profile_credentials_edit_fail": "Не вдалося відредагувати облікові дані профілю ШІ"
+}

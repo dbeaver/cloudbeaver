@@ -45,6 +45,8 @@ public class WebConnectionConfig {
     private String url;
 
     private Integer keepAliveInterval;
+    private Boolean closeIdleConnection;
+    private int closeIdleInterval = -1;
 
     private String name;
     private String description;
@@ -108,6 +110,11 @@ public class WebConnectionConfig {
             expertSettingsValues != null ? expertSettingsValues : params, WebExpertSettingsProperties.PROP_READ_ONLY);
 
         if (expertSettingsValues != null) {
+            if (expertSettingsValues.get(WebExpertSettingsProperties.PROP_CLOSE_IDLE_CONNECTION) != null) {
+                closeIdleConnection = JSONUtils.getBoolean(expertSettingsValues, WebExpertSettingsProperties.PROP_CLOSE_IDLE_CONNECTION);
+            }
+            closeIdleInterval = JSONUtils.getInteger(
+                expertSettingsValues, WebExpertSettingsProperties.PROP_CLOSE_IDLE_INTERVAL, -1);
             defaultAutoCommit = AutoCommitMode.from(
                 JSONUtils.getString(expertSettingsValues, WebExpertSettingsProperties.PROP_AUTO_COMMIT_MODE));
         } else {
@@ -355,6 +362,15 @@ public class WebConnectionConfig {
 
     public void setKeepAliveInterval(int keepAliveInterval) {
         this.keepAliveInterval = keepAliveInterval;
+    }
+
+    @Nullable
+    public Boolean isCloseIdleConnection() {
+        return closeIdleConnection;
+    }
+
+    public int getCloseIdleInterval() {
+        return closeIdleInterval;
     }
 
     @Property

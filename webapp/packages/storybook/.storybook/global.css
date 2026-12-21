@@ -1,4 +1,5 @@
 @import 'tailwindcss' layer(base) prefix(tw);
+@import '../../../tailwind.sources.css';
 
 @layer theme {
   :root {

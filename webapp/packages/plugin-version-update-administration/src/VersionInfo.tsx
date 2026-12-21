@@ -28,6 +28,7 @@ export const VersionInfo = observer<Props>(function VersionInfo({ item }) {
   useResource(VersionInfo, VersionResource, item);
   const versions = versionResource.getReleaseNotes(item);
   const hasPatches = versions.some(version => versionService.isPatch(version.number));
+  const releaseDate = versionResource.get(item)?.date;
 
   return (
     <Group className={s(style, { group: true })} aria-labelledby={titleId} large>
@@ -35,6 +36,7 @@ export const VersionInfo = observer<Props>(function VersionInfo({ item }) {
         {versions.length > 0
           ? `${translate('plugin_version_update_administration_release_notes')} · ${item}`
           : translate('version_update_version_no_info')}
+        {releaseDate && ` · ${releaseDate}`}
       </GroupTitle>
       {hasPatches && <p className={s(style, { description: true })}>{translate('plugin_version_update_administration_release_notes_description')}</p>}
       {versions.map(version => (

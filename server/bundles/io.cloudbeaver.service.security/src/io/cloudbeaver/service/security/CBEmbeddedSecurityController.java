@@ -78,7 +78,7 @@ import java.util.stream.Collectors;
  * Server controller
  */
 public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
-    implements SMAdminController, SMAuthenticationManager {
+    implements SMAdminController, SMAuthenticationManager, CredentialsUpdater {
 
     private static final Log log = Log.getLog(CBEmbeddedSecurityController.class);
 
@@ -1397,7 +1397,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
              JDBCTransaction txn = new JDBCTransaction(dbCon)
         ) {
             try {
-                lockUserUISettings(dbCon, userId);
+                lockUserRow(dbCon, userId);
                 try (PreparedStatement deleteStatement = dbCon.prepareStatement(
                     "DELETE FROM {table_prefix}CB_USER_STATE WHERE USER_ID=?");
                      PreparedStatement insertStatement = dbCon.prepareStatement(
@@ -1424,7 +1424,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         }
     }
 
-    private void lockUserUISettings(@NotNull Connection dbCon, @NotNull String userId) throws SQLException {
+    private void lockUserRow(@NotNull Connection dbCon, @NotNull String userId) throws SQLException {
         // Lock the parent row even before the first save to serialize replacements across server nodes.
         try (PreparedStatement dbStat = dbCon.prepareStatement(
             "UPDATE {table_prefix}CB_USER SET IS_ACTIVE=IS_ACTIVE WHERE USER_ID=?")) {
@@ -1563,67 +1563,135 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         @NotNull String authProviderId,
         @NotNull Map<String, Object> credentials
     ) throws DBException {
-        try (Connection dbCon = database.openConnection()) {
-            try (JDBCTransaction txn = new JDBCTransaction(dbCon)) {
-                setUserCredentials(dbCon, userId, authProviderId, credentials);
+        saveUserCredentials(userId, authProviderId, credentials, null);
+    }
+
+    @Override
+    public boolean replaceCredentialsIfUnchanged(
+        @NotNull String userId,
+        @NotNull String providerId,
+        @NotNull Map<String, Object> expectedCredentials,
+        @NotNull Map<String, Object> newCredentials
+    ) throws DBException {
+        return saveUserCredentials(userId, providerId, newCredentials, expectedCredentials);
+    }
+
+    private boolean saveUserCredentials(
+        @NotNull String userId,
+        @NotNull String authProviderId,
+        @NotNull Map<String, Object> credentials,
+        @Nullable Map<String, Object> expectedCredentials
+    ) throws DBException {
+        WebAuthProviderDescriptor authProvider = getAuthProvider(authProviderId);
+        String resolvedId = resolveCredentialsUserId(authProvider, userId);
+        var profile = getCredentialProfileByParameters(authProvider, credentials.keySet());
+        if (expectedCredentials != null) {
+            validateCredentialsReplacement(profile, expectedCredentials, credentials);
+        }
+        // Do not hold a database connection while waiting for password hashing.
+        var encodedCredentials = encodeCredentials(profile, resolvedId, credentials);
+        try (Connection dbCon = database.openConnection(); JDBCTransaction txn = new JDBCTransaction(dbCon)) {
+            try {
+                lockUserRow(dbCon, resolvedId);
+                if (expectedCredentials != null && !expectedCredentials.equals(readUserCredentials(dbCon, authProvider, resolvedId))) {
+                    txn.rollback();
+                    return false;
+                }
+                var existingUser = findUserByCredentials(dbCon, authProvider, credentials, false);
+                if (existingUser != null && !existingUser.equals(resolvedId)) {
+                    throw new DBException("Another user is already linked to the specified credentials");
+                }
+                writeUserCredentials(dbCon, resolvedId, authProvider, encodedCredentials);
                 txn.commit();
+                return true;
+            } catch (DBException | SQLException | RuntimeException e) {
+                try {
+                    txn.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                throw e;
             }
         } catch (SQLException e) {
             throw new DBCException("Error saving user credentials in database", e);
         }
     }
 
-    private void setUserCredentials(
-        @NotNull Connection dbCon,
-        @NotNull String userId,
-        @NotNull String authProviderId,
-        @NotNull Map<String, Object> credentials
-    ) throws DBException, SQLException {
-        WebAuthProviderDescriptor authProvider = getAuthProvider(authProviderId);
-        var existUserByCredentials = findUserByCredentials(dbCon, authProvider, credentials, false);
-        if (existUserByCredentials != null && !existUserByCredentials.equals(userId)) {
-            throw new DBException("Another user is already linked to the specified credentials");
-        }
-        List<String[]> transformedCredentials;
+    @NotNull
+    private String resolveCredentialsUserId(
+        @NotNull WebAuthProviderDescriptor authProvider,
+        @NotNull String userId
+    ) throws DBCException {
         if (authProvider.isCaseInsensitive() && !isSubjectExists(userId) && isSubjectExists(userId.toLowerCase())) {
-            log.warn("User with id '" + userId + "' not found, credentials will be set for the user: " + userId.toLowerCase());
-            userId = userId.toLowerCase();
+            String resolvedId = userId.toLowerCase();
+            log.warn("User with id '" + userId + "' not found, credentials will be set for the user: " + resolvedId);
+            return resolvedId;
         }
+        return userId;
+    }
+
+    private static void validateCredentialsReplacement(
+        @NotNull SMAuthCredentialsProfile profile,
+        @NotNull Map<String, Object> expectedCredentials,
+        @NotNull Map<String, Object> credentials
+    ) throws DBException {
+        boolean replacesStoredSecret = false;
+        for (var property : profile.getCredentialParameters()) {
+            var id = property.getId();
+            if (property.isIdentifying() && !Objects.equals(expectedCredentials.get(id), credentials.get(id))) {
+                throw new DBException("Cannot change identifying credentials during replacement");
+            }
+            if (property.getStorageEncryption() != null && expectedCredentials.containsKey(id) && credentials.containsKey(id)) {
+                replacesStoredSecret = true;
+            }
+        }
+        if (!replacesStoredSecret) {
+            throw new DBException("Expected an existing secret credential to replace");
+        }
+    }
+
+    @NotNull
+    private static Map<String, String> encodeCredentials(
+        @NotNull SMAuthCredentialsProfile profile,
+        @NotNull String userId,
+        @NotNull Map<String, Object> credentials
+    ) throws DBException {
+        Map<String, String> encoded = new LinkedHashMap<>();
         try {
-            SMAuthCredentialsProfile credProfile = getCredentialProfileByParameters(authProvider, credentials.keySet());
-            String finalUserId = userId;
-            transformedCredentials = credentials.entrySet().stream().map(cred -> {
-                String propertyName = cred.getKey();
-                AuthPropertyDescriptor property = credProfile.getCredentialParameter(propertyName);
+            for (var entry : credentials.entrySet()) {
+                String id = entry.getKey();
+                AuthPropertyDescriptor property = profile.getCredentialParameter(id);
                 if (property == null) {
-                    return null;
+                    continue;
                 }
-                String encodedValue = CommonUtils.toString(cred.getValue());
-                encodedValue = property.getEncryption().encrypt(finalUserId, encodedValue);
-                return new String[]{propertyName, encodedValue};
-            }).toList();
-        } catch (Exception e) {
+                String value = CommonUtils.toString(entry.getValue());
+                encoded.put(id, PasswordHasher.encryptForStorage(property, userId, value));
+            }
+            return encoded;
+        } catch (RuntimeException e) {
             throw new DBCException(e.getMessage(), e);
         }
-        JDBCUtils.executeStatement(
-            dbCon,
-            "DELETE FROM {table_prefix}CB_USER_CREDENTIALS WHERE USER_ID=? AND PROVIDER_ID=?",
-            userId,
-            authProvider.getId()
-        );
+    }
+
+    private void writeUserCredentials(
+        @NotNull Connection dbCon,
+        @NotNull String userId,
+        @NotNull WebAuthProviderDescriptor authProvider,
+        @NotNull Map<String, String> credentials
+    ) throws SQLException {
+        String authProviderId = authProvider.getId();
+        deleteUserCredentials(dbCon, userId, authProviderId);
         if (!CommonUtils.isEmpty(credentials)) {
             try (PreparedStatement dbStat = dbCon.prepareStatement(
                 "INSERT INTO {table_prefix}CB_USER_CREDENTIALS" +
-                    "(USER_ID,PROVIDER_ID,CRED_ID,CRED_VALUE) VALUES(?,?,?,?)")
+                    "(USER_ID,PROVIDER_ID,CRED_ID,CRED_VALUE,CRED_VERSION) VALUES(?,?,?,?,?)")
             ) {
-                for (String[] cred : transformedCredentials) {
-                    if (cred == null) {
-                        continue;
-                    }
-                    dbStat.setString(1, userId);
-                    dbStat.setString(2, authProvider.getId());
-                    dbStat.setString(3, cred[0]);
-                    dbStat.setString(4, cred[1]);
+                dbStat.setString(1, userId);
+                dbStat.setString(2, authProviderId);
+                dbStat.setInt(5, authProvider.getInstance().getCredentialsVersion());
+                for (var cred : credentials.entrySet()) {
+                    dbStat.setString(3, cred.getKey());
+                    dbStat.setString(4, cred.getValue());
                     dbStat.execute();
                 }
             }
@@ -1633,17 +1701,27 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
 
     @Override
     public void deleteUserCredentials(@NotNull String userId, @NotNull String authProviderId) throws DBException {
-        try (Connection dbCon = database.openConnection()) {
-            JDBCUtils.executeStatement(
-                dbCon,
-                "DELETE FROM {table_prefix}CB_USER_CREDENTIALS WHERE USER_ID=? AND PROVIDER_ID=?",
-                userId,
-                authProviderId
-            );
+        try (Connection dbCon = database.openConnection(); JDBCTransaction txn = new JDBCTransaction(dbCon)) {
+            lockUserRow(dbCon, userId);
+            deleteUserCredentials(dbCon, userId, authProviderId);
+            txn.commit();
         } catch (SQLException e) {
             throw new DBCException("Error deleting user credentials", e);
         }
         log.info(String.format("User credentials deleted: [userId=%s, providerId=%s]", userId, authProviderId));
+    }
+
+    private static void deleteUserCredentials(
+        @NotNull Connection dbCon,
+        @NotNull String userId,
+        @NotNull String authProviderId
+    ) throws SQLException {
+        JDBCUtils.executeStatement(
+            dbCon,
+            "DELETE FROM {table_prefix}CB_USER_CREDENTIALS WHERE USER_ID=? AND PROVIDER_ID=?",
+            userId,
+            authProviderId
+        );
     }
 
     @Nullable
@@ -1760,28 +1838,39 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
     }
 
     @NotNull
-    private Map<String, Object> getUserCredentials(WebAuthProviderDescriptor authProvider, String userId) throws DBCException {
+    private Map<String, Object> getUserCredentials(
+        @NotNull WebAuthProviderDescriptor authProvider,
+        @NotNull String userId
+    ) throws DBCException {
         try (Connection dbCon = database.openConnection()) {
-            try (PreparedStatement dbStat = dbCon.prepareStatement(
-                "SELECT CRED_ID,CRED_VALUE FROM {table_prefix}CB_USER_CREDENTIALS\n" +
-                    "WHERE USER_ID=? AND PROVIDER_ID=? AND CRED_ID<>?")) {
-                dbStat.setString(1, userId);
-
-                dbStat.setString(2, authProvider.getId());
-                dbStat.setString(3, CRED_ID_PROVISIONED);
-
-                try (ResultSet dbResult = dbStat.executeQuery()) {
-                    Map<String, Object> credentials = new LinkedHashMap<>();
-                    while (dbResult.next()) {
-                        credentials.put(dbResult.getString(1), dbResult.getString(2));
-                    }
-
-                    return credentials;
-                }
-            }
+            return readUserCredentials(dbCon, authProvider, userId);
         } catch (SQLException e) {
             throw new DBCException("Error reading user credentials", e);
         }
+    }
+
+    @NotNull
+    private static Map<String, Object> readUserCredentials(
+        @NotNull Connection dbCon,
+        @NotNull WebAuthProviderDescriptor authProvider,
+        @NotNull String userId
+    ) throws SQLException {
+        Map<String, Object> credentials = new LinkedHashMap<>();
+        try (PreparedStatement dbStat = dbCon.prepareStatement(
+            "SELECT CRED_ID,CRED_VALUE,CRED_VERSION FROM {table_prefix}CB_USER_CREDENTIALS\n" +
+                "WHERE USER_ID=? AND PROVIDER_ID=? AND CRED_ID<>?")) {
+            dbStat.setString(1, userId);
+            dbStat.setString(2, authProvider.getId());
+            dbStat.setString(3, CRED_ID_PROVISIONED);
+
+            try (ResultSet dbResult = dbStat.executeQuery()) {
+                while (dbResult.next()) {
+                    credentials.put(dbResult.getString(1), dbResult.getString(2));
+                    credentials.putIfAbsent(CredentialsUpdater.CRED_VERSION, dbResult.getInt(3));
+                }
+            }
+        }
+        return credentials;
     }
 
     @NotNull
@@ -2356,6 +2445,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         }
         var authProgressMonitor = new LoggingProgressMonitor(log);
         boolean isMainSession = previousSmSessionId == null;
+        SMAuthInfo pendingAuth;
         try (Connection dbCon = database.openConnection()) {
             try (JDBCTransaction txn = new JDBCTransaction(dbCon)) {
                 Map<String, Object> securedUserIdentifyingCredentials = userCredentials;
@@ -2442,26 +2532,24 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                     );
                 }
                 txn.commit();
-                return finishAuthentication(
-                    SMAuthInfo.inProgress(
-                        authAttemptId,
-                        null,
-                        null,
-                        Map.of(
-                            new SMAuthConfigurationReference(authProviderId, authProviderConfigurationId),
-                            securedUserIdentifyingCredentials
-                        ),
-                        isMainSession,
-                        forceSessionsLogout,
-                        appSessionId
+                pendingAuth = SMAuthInfo.inProgress(
+                    authAttemptId,
+                    null,
+                    null,
+                    Map.of(
+                        new SMAuthConfigurationReference(authProviderId, authProviderConfigurationId),
+                        securedUserIdentifyingCredentials
                     ),
-                    true,
-                    forceSessionsLogout
+                    isMainSession,
+                    forceSessionsLogout,
+                    appSessionId
                 );
             }
         } catch (SQLException e) {
             throw new DBException(e.getMessage(), e);
         }
+        // Release the connection before password verification can queue behind other sign-ins.
+        return finishAuthentication(pendingAuth, true, forceSessionsLogout);
     }
 
     @NotNull
@@ -3116,16 +3204,23 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                     detectedAuthRole = autoAssign.getAuthRole();
                 }
 
-                var resolvedUser = findOrCreateExternalUserByCredentials(
-                    authProvider,
-                    authAttemptSessionInfo.getSessionParams(),
-                    providerAuthData,
-                    finishAuthMonitor,
-                    activeUserId,
-                    activeUserId == null,
-                    detectedAuthRole,
-                    providerConfig
-                );
+                ExternalUserLookup resolvedUser;
+                try {
+                    resolvedUser = findOrCreateExternalUserByCredentials(
+                        authProvider,
+                        authAttemptSessionInfo.getSessionParams(),
+                        providerAuthData,
+                        finishAuthMonitor,
+                        activeUserId,
+                        activeUserId == null,
+                        detectedAuthRole,
+                        providerConfig
+                    );
+                } catch (SMAuthProviderUnavailableException e) {
+                    // A capacity timeout is not an incorrect password attempt for brute-force protection.
+                    updateAuthStatus(authId, SMAuthStatus.EXPIRED, dbStoredUserData, e.getMessage(), null);
+                    return SMAuthInfo.error(authId, e.getMessage(), isMainAuthSession, null, authInfo.getAppSessionId());
+                }
 
                 if (resolvedUser == null) {
                     var error = "Invalid user credentials";
@@ -3486,6 +3581,8 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         String userIdFromCredentials;
         try {
             userIdFromCredentials = smAuthProviderInstance.validateLocalAuth(progressMonitor, this, providerConfig, userCredentials, userId);
+        } catch (SMAuthProviderUnavailableException e) {
+            throw e;
         } catch (DBException e) {
             log.debug("Local auth validation error", e);
             return null;

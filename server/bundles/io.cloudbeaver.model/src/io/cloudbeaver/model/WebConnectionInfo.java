@@ -431,7 +431,7 @@ public class WebConnectionInfo {
             ? p -> WebCommonUtils.isAuthPropertyApplicable(p, credentialsProviders)
             : p -> true;
 
-        DBPPropertySource credentialsSource = authModel.createCredentialsSource(dataSourceContainer, configWithAuth);
+        DBPPropertySource credentialsSource = authModel.createCredentialsSource(dataSourceContainer, configWithAuth, session.getLocale());
         return Arrays.stream(credentialsSource.getProperties())
             .filter(predicate)
             .map(p -> new WebPropertyInfo(session, p, credentialsSource)).toArray(WebPropertyInfo[]::new);
@@ -510,10 +510,14 @@ public class WebConnectionInfo {
     }
 
     @Property
+    @NotNull
     public Map<String, Object> getExpertSettingsValues() {
         Map<String, Object> expertSettings = new LinkedHashMap<>();
+        DBPConnectionConfiguration configuration = dataSourceContainer.getConnectionConfiguration();
         expertSettings.put(WebExpertSettingsProperties.PROP_AUTO_COMMIT_MODE, AutoCommitMode.fromValue(isAutocommit()));
         expertSettings.put(WebExpertSettingsProperties.PROP_KEEP_ALIVE_INTERVAL, getKeepAliveInterval());
+        expertSettings.put(WebExpertSettingsProperties.PROP_CLOSE_IDLE_CONNECTION, configuration.isCloseIdleConnection());
+        expertSettings.put(WebExpertSettingsProperties.PROP_CLOSE_IDLE_INTERVAL, configuration.getCloseIdleInterval());
         expertSettings.put(WebExpertSettingsProperties.PROP_READ_ONLY, isReadOnly());
         expertSettings.put(WebExpertSettingsProperties.PROP_DEFAULT_CATALOG, getDefaultCatalogName());
         expertSettings.put(WebExpertSettingsProperties.PROP_DEFAULT_SCHEMA, getDefaultSchemaName());
@@ -563,7 +567,7 @@ public class WebConnectionInfo {
             return requiredAuthProvider;
         }
         if (connectionConfiguration.getAuthModel() instanceof DBAAuthModelExternal<?> externalAuthModel) {
-            return externalAuthModel.getRequiredExternalAuth(connectionConfiguration);
+            return externalAuthModel.getRequiredExternalAuth(dataSourceContainer, connectionConfiguration);
         }
         return null;
     }

@@ -23,7 +23,10 @@ import io.cloudbeaver.test.WebGQLClient;
 import org.jkiss.dbeaver.DBException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.FileSystem;
+import java.nio.file.FileSystems;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -68,6 +71,16 @@ public class FileSystemSecurityTest extends CloudbeaverMockTest {
             parent.resolve("name with spaces"),
             WebFSUtils.resolveSafeChild(parent, "name with spaces")
         );
+    }
+
+    @Test
+    public void resolvesChildInParentFileSystem(@TempDir Path tempDir) throws Exception {
+        try (FileSystem fileSystem = FileSystems.newFileSystem(tempDir.resolve("files.zip"), Map.of("create", "true"))) {
+            Path parent = fileSystem.getPath("/files");
+            String fileName = "DDL_Constraint_PRIMARY 2026-11-26 17-43-41 (1).sql";
+
+            Assertions.assertEquals(parent.resolve(fileName), WebFSUtils.resolveSafeChild(parent, fileName));
+        }
     }
 
     @Test

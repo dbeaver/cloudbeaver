@@ -1,0 +1,10 @@
+{
+  "data_editor_public_settings_disable_edit_name": "Desactivar edición",
+  "data_editor_public_settings_disable_edit_description": "Desactivar la edición de datos en el editor de datos para usuarios que no sean administradores",
+  "data_editor_public_settings_disable_data_copy_name": "Desactivar copia",
+  "data_editor_public_settings_disable_data_copy_description": "Desactivar la copia de datos en el editor de datos para usuarios que no sean administradores",
+  "data_editor_public_settings_disable_data_export_name": "Desactivar exportación",
+  "data_editor_public_settings_disable_data_export_description": "Desactivar la exportación de datos en el editor de datos para usuarios que no sean administradores",
+  "data_editor_public_settings_disable_data_import_name": "Desactivar importación",
+  "data_editor_public_settings_disable_data_import_description": "Desactivar la importación de datos en el editor de datos para usuarios que no sean administradores"
+}

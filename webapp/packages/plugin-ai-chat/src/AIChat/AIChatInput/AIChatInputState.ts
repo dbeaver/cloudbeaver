@@ -12,16 +12,23 @@ import { AIChatAttachmentsState } from '../../AIChatAttachments/AIChatAttachment
 
 export class AIChatInputState {
   prompt = '';
+  submitting = false;
   readonly attachments = new AIChatAttachmentsState();
 
   constructor(public conversationId: string | null) {
     makeObservable(this, {
       prompt: observable.ref,
+      submitting: observable.ref,
       setPrompt: action,
+      setSubmitting: action,
     });
   }
 
   setPrompt(prompt: string): void {
     this.prompt = prompt;
+  }
+
+  setSubmitting(submitting: boolean): void {
+    this.submitting = submitting;
   }
 }

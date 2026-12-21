@@ -1,0 +1,5 @@
+{
+  "core_events_notifications_settings_group": "Notificări",
+  "core_events_notifications_settings_pool_size": "Numărul maxim de notificări",
+  "core_events_notifications_settings_pool_size_description": "La depășirea acestui număr, cele mai vechi notificări vor fi șterse"
+}

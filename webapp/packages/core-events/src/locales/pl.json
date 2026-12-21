@@ -1,0 +1,5 @@
+{
+  "core_events_notifications_settings_group": "Powiadomienia",
+  "core_events_notifications_settings_pool_size": "Maksymalna liczba powiadomień",
+  "core_events_notifications_settings_pool_size_description": "Po przekroczeniu tej liczby najstarsze powiadomienia zostaną usunięte"
+}

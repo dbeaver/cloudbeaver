@@ -1,5 +1,5 @@
 import { Spinner } from '../../../index.js';
-import './spinner.stories.css';
+import './spinner.css';
 
 export function Documentation() {
   return (

@@ -120,6 +120,10 @@ export class AIChatInputService {
   }
 
   canSubmit(input: IAIChatInputContext, prompt: string): boolean {
+    if (this.getState(input).submitting) {
+      return false;
+    }
+
     const data: IAIChatInputValidation = { input, prompt, hasContent: prompt.trim().length > 0, valid: true };
     this.onValidate.execute(data);
 
@@ -131,6 +135,17 @@ export class AIChatInputService {
       return;
     }
 
+    const state = this.getState(input);
+    state.setSubmitting(true);
+
+    try {
+      return await this.submitDraft(input, prompt);
+    } finally {
+      state.setSubmitting(false);
+    }
+  }
+
+  private async submitDraft(input: IAIChatInputContext, prompt: string): Promise<AiSendChatMessageInfoFragment | undefined> {
     const data: IAIChatInputSubmission = { input, prompt: prompt.trim() };
     const context = new ExecutionContext(data);
     this.onPrepareSubmit.execute(data, context);

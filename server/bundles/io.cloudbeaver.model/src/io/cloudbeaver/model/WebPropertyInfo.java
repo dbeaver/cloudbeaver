@@ -49,12 +49,24 @@ public class WebPropertyInfo {
     private final DBPPropertyDescriptor property;
     @Nullable
     private final DBPPropertySource propertySource;
+    @Nullable
+    private final String groupId;
 
     public WebPropertyInfo(
         @NotNull WebSession session,
         @NotNull DBPPropertyDescriptor property,
         @Nullable DBPPropertySource propertySource
     ) {
+        this(session, property, propertySource, null);
+    }
+
+    public WebPropertyInfo(
+        @NotNull WebSession session,
+        @NotNull DBPPropertyDescriptor property,
+        @Nullable DBPPropertySource propertySource,
+        @Nullable String groupId
+    ) {
+        this.groupId = groupId;
         this.session = session;
         this.property = property;
         this.propertySource = propertySource;
@@ -116,7 +128,16 @@ public class WebPropertyInfo {
 
     @Nullable
     @Property
+    public String getGroupId() {
+        return groupId;
+    }
+
+    @Nullable
+    @Property
     public String getCategory() {
+        if (property instanceof PropertyDescriptor descriptor) {
+            return descriptor.getLocalizedCategory(session.getLocale());
+        }
         return property.getCategory();
     }
 

@@ -7,21 +7,21 @@
  */
 
 import { observer } from 'mobx-react-lite';
-import type { ComponentProps } from 'react';
+import type { FunctionComponent, PropsWithChildren } from 'react';
 
 import { s, SContext, type StyleRegistry, useS } from '@cloudbeaver/core-blocks';
-import { TabList, TabStyles, TabTitleStyles } from '@cloudbeaver/core-ui';
+import { TabList, TabStyles, TabTitleStyles, type TabListProps } from '@cloudbeaver/core-ui';
 
 import style from './AdministrationTabList.module.css';
 
-export type AdministrationTabListProps = ComponentProps<typeof TabList>;
+export type AdministrationTabListProps = PropsWithChildren<TabListProps>;
 
 const registry: StyleRegistry = [
   [TabStyles, { mode: 'append', styles: [style] }],
   [TabTitleStyles, { mode: 'append', styles: [style] }],
 ];
 
-export const AdministrationTabList = observer<AdministrationTabListProps>(function AdministrationTabList({ className, ...props }) {
+export const AdministrationTabList: FunctionComponent<AdministrationTabListProps> = observer(function AdministrationTabList({ className, ...props }) {
   const styles = useS(style);
 
   return (

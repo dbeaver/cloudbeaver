@@ -1,6 +1,6 @@
 /*
  * DBeaver - Universal Database Manager
- * Copyright (C) 2010-2024 DBeaver Corp and others
+ * Copyright (C) 2010-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,8 @@ package io.cloudbeaver.service.metadata.impl;
 import io.cloudbeaver.DBWebException;
 import io.cloudbeaver.model.session.WebSession;
 import io.cloudbeaver.service.metadata.DBWServiceMetadata;
+import org.jkiss.code.NotNull;
+import org.jkiss.code.Nullable;
 import org.jkiss.dbeaver.DBException;
 import org.jkiss.dbeaver.model.DBPScriptObject;
 import org.jkiss.dbeaver.model.DBPScriptObjectExt;
@@ -35,10 +37,15 @@ import java.util.Map;
 public class WebServiceMetadata implements DBWServiceMetadata {
 
 
+    @NotNull
     @Override
-    public String getNodeDDL(WebSession webSession, DBNNode dbNode, Map<String, Object> options) throws DBWebException {
-        validateDatabaseNode(dbNode);
-        DBSObject object = ((DBNDatabaseNode) dbNode).getObject();
+    public String getNodeDDL(
+        @NotNull WebSession webSession,
+        @NotNull String nodePath,
+        @Nullable Map<String, Object> options
+    ) throws DBWebException {
+        DBNDatabaseNode dbNode = resolveDatabaseNode(webSession, nodePath);
+        DBSObject object = dbNode.getObject();
         if (!(object instanceof DBPScriptObject)) {
             throw new DBWebException("Object '" + dbNode.getNodeUri() + "' doesn't support DDL");
         }
@@ -52,10 +59,11 @@ public class WebServiceMetadata implements DBWServiceMetadata {
         }
     }
 
+    @NotNull
     @Override
-    public String getNodeExtendedDDL(WebSession webSession, DBNNode dbNode) throws DBWebException {
-        validateDatabaseNode(dbNode);
-        DBSObject object = ((DBNDatabaseNode) dbNode).getObject();
+    public String getNodeExtendedDDL(@NotNull WebSession webSession, @NotNull String nodePath) throws DBWebException {
+        DBNDatabaseNode dbNode = resolveDatabaseNode(webSession, nodePath);
+        DBSObject object = dbNode.getObject();
         if (!(object instanceof DBPScriptObjectExt)) {
             throw new DBWebException("Object '" + dbNode.getNodeUri() + "' doesn't support extended DDL");
         }
@@ -66,9 +74,17 @@ public class WebServiceMetadata implements DBWServiceMetadata {
         }
     }
 
-    private void validateDatabaseNode(DBNNode dbNode) throws DBWebException {
-        if (!(dbNode instanceof DBNDatabaseNode)) {
-            throw new DBWebException("Node '" + dbNode.getNodeUri() + "' is not database node");
+    @NotNull
+    private DBNDatabaseNode resolveDatabaseNode(@NotNull WebSession webSession, @NotNull String nodePath) throws DBWebException {
+        DBNNode node;
+        try {
+            node = webSession.getNavigatorModelOrThrow().getNodeByPath(webSession.getProgressMonitor(), nodePath);
+        } catch (DBException e) {
+            throw new DBWebException(e.getMessage(), e);
         }
+        if (!(node instanceof DBNDatabaseNode databaseNode)) {
+            throw new DBWebException("Node '" + nodePath + "' is not a database node");
+        }
+        return databaseNode;
     }
 }

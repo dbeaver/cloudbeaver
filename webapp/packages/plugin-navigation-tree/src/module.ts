@@ -19,7 +19,6 @@ import { ElementsTreeService } from './NavigationTree/ElementsTree/ElementsTreeS
 import { TreeToolbarMenuService } from './TreeNew/TreeToolbarMenuService.js';
 import { TreeSettingsMenuService } from './TreeNew/TreeSettingsMenuService.js';
 import { TreeViewService } from './TreeNew/TreeViewService.js';
-import { LocaleService } from './LocaleService.js';
 import { NodeDeletionService } from './NodesManager/NodeDeletion/NodeDeletionService.js';
 
 export default ModuleRegistry.add({
@@ -27,7 +26,6 @@ export default ModuleRegistry.add({
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(Bootstrap, LocaleService)
       .addSingleton(Bootstrap, proxy(NavigationTreeBootstrap))
       .addSingleton(Bootstrap, proxy(NavNodeContextMenuService))
       .addSingleton(Dependency, proxy(NavigationTreeSettingsService))
