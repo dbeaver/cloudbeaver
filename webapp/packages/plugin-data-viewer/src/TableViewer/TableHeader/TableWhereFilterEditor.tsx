@@ -20,7 +20,10 @@ import { useWhereFilter } from './useWhereFilter.js';
 
 const AUTOCOMPLETE_WORD_SEPARATOR = /[^\w]/;
 
-export const TableWhereFilterEditor = observer(function TableWhereFilterEditor({ model, resultIndex }: Pick<ITableHeaderPlaceholderProps, 'model' | 'resultIndex'>) {
+export const TableWhereFilterEditor = observer(function TableWhereFilterEditor({
+  model,
+  resultIndex,
+}: Pick<ITableHeaderPlaceholderProps, 'model' | 'resultIndex'>) {
   const translate = useTranslate();
   const state = useWhereFilter(model, resultIndex);
   const data = useTableViewerHeaderData({ model, resultIndex });
@@ -52,7 +55,7 @@ export const TableWhereFilterEditor = observer(function TableWhereFilterEditor({
   return (
     <Container className={styles['imbeddedEditor']}>
       <CompositeProvider store={store}>
-        <Popover placement='bottom-start' open={autocompleteState.proposals.length > 0}>
+        <Popover placement="bottom-start" open={autocompleteState.proposals.length > 0}>
           <Popover.Anchor>
             <InlineEditor
               ref={inputRef}
@@ -69,11 +72,7 @@ export const TableWhereFilterEditor = observer(function TableWhereFilterEditor({
               onChange={state.set}
             />
           </Popover.Anchor>
-          <InputAutocompletionMenu
-            proposals={autocompleteState.proposals}
-            position={autocompleteState.position}
-            onSelect={handleSelect}
-          />
+          <InputAutocompletionMenu proposals={autocompleteState.proposals} position={autocompleteState.position} onSelect={handleSelect} />
         </Popover>
       </CompositeProvider>
     </Container>

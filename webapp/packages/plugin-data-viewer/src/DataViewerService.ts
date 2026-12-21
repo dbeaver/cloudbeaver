@@ -64,10 +64,12 @@ export class DataViewerService {
   isSqlFilterEnabled(connectionKey: IConnectionInfoParams): boolean {
     const connection = this.connectionInfoResource.get(connectionKey);
 
-    return !!connection
-      && this.dataViewerSettingsService.sqlFilterEnabled
-      && (!this.serverConfigResource.distributed || this.sessionPermissionsResource.has('sql-execute-query'))
-      && !connection.features.includes(EConnectionFeature.restrictScriptExecute);
+    return (
+      !!connection &&
+      this.dataViewerSettingsService.sqlFilterEnabled &&
+      (!this.serverConfigResource.distributed || this.sessionPermissionsResource.has('sql-execute-query')) &&
+      !connection.features.includes(EConnectionFeature.restrictScriptExecute)
+    );
   }
 
   isDataEditable(connection: Connection) {

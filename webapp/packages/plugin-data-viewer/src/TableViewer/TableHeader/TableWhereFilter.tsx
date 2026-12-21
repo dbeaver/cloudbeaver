@@ -19,8 +19,11 @@ import { TableWhereFilterEditor } from './TableWhereFilterEditor.js';
 export const TableWhereFilter: PlaceholderComponent<ITableHeaderPlaceholderProps> = observer(function TableWhereFilter({ model, resultIndex }) {
   const dataViewerService = useService(DataViewerService);
 
-  if (!isResultSetDataSource(model.source)
-    || !model.source.options?.connectionKey || !dataViewerService.isSqlFilterEnabled(model.source.options.connectionKey)) {
+  if (
+    !isResultSetDataSource(model.source) ||
+    !model.source.options?.connectionKey ||
+    !dataViewerService.isSqlFilterEnabled(model.source.options.connectionKey)
+  ) {
     return null;
   }
 
