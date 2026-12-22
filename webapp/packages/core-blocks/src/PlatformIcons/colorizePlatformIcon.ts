@@ -8,55 +8,49 @@
 import type { ThemeType } from '@cloudbeaver/core-theming';
 import { svgToDataUri } from '@cloudbeaver/core-utils';
 
-export type IconUrls = Record<ThemeType, string>;
+const accent = 'light-dark(#3387C5, #4489BF)';
+const background = 'light-dark(#FFFFFF, #434349)';
+const paints = new Map([
+  ['#71717A', 'light-dark(#71717A, #CCCCCC)'],
+  ['#B7B1AD', 'light-dark(#B7B1AD, #8F8985)'],
+  ['#3387C5', accent],
+  ['#338ECC', accent],
+  ['#338BC9', accent],
+  ['#3388C6', accent],
+  ['#14B8A6', 'light-dark(#14B8A6, #51B5A6)'],
+  ['#ED8000', 'light-dark(#ED8000, #DC8B4A)'],
+  ['#4FA143', 'light-dark(#4FA143, #62A858)'],
+  ['#B778F4', 'light-dark(#B778F4, #B284E3)'],
+  ['#F44D20', 'light-dark(#F44D20, #E17A60)'],
+  ['#FFFFFF', background],
+  ['#FFF', background],
+  ['WHITE', background],
+]);
 
-// Desktop's icon palette, including the legacy accent shades used by data types.
-const palette = [
-  ['#71717A', '#CCCCCC'],
-  ['#B7B1AD', '#8F8985'],
-  ['#3387C5', '#4489BF', '#338ECC', '#338BC9', '#3388C6'],
-  ['#14B8A6', '#51B5A6'],
-  ['#ED8000', '#DC8B4A'],
-  ['#4FA143', '#62A858'],
-  ['#B778F4', '#B284E3'],
-  ['#F44D20', '#E17A60'],
-  ['#FFFFFF', '#434349', '#FFF', 'WHITE'],
-] as const;
-
-const colors = new Map<string, Record<ThemeType, string>>();
-
-for (const [light, dark, ...aliases] of palette) {
-  for (const source of [light, ...aliases]) {
-    colors.set(source, { light, dark });
-  }
+export function getSchemeTargetId(scheme: ThemeType): string {
+  return 'cb-' + scheme;
 }
 
-export function colorizePlatformIcon(source: string): IconUrls | undefined {
-  const svg = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
+export function colorizePlatformIcon(source: string): string | undefined {
+  const document = new DOMParser().parseFromString(source, 'image/svg+xml');
+  const root = document.documentElement;
 
-  if (svg.localName !== 'svg') {
+  if (root.localName !== 'svg') {
     return undefined;
   }
 
-  const light = colorize(svg.cloneNode(true) as Element, 'light');
-  const dark = colorize(svg, 'dark');
-
-  return light && dark ? { light, dark } : undefined;
-}
-
-function colorize(root: Element, theme: ThemeType): string | undefined {
   let hasForeground = false;
 
   function replaceColor(color: string): string {
-    const replacement = colors.get(color.trim().toUpperCase());
+    const replacement = paints.get(color.trim().toUpperCase());
 
     if (!replacement) {
       return color;
     }
 
-    hasForeground ||= replacement.light !== '#FFFFFF';
+    hasForeground ||= replacement !== background;
 
-    return replacement[theme];
+    return replacement;
   }
 
   function replaceStyles(style: string): string {
@@ -91,5 +85,22 @@ function colorize(root: Element, theme: ThemeType): string | undefined {
   }
 
   // White alone is also common in vendor artwork.
-  return hasForeground ? svgToDataUri(new XMLSerializer().serializeToString(root)) : undefined;
+  if (!hasForeground) {
+    return undefined;
+  }
+
+  // SVG <image> in Firefox and canvas exports cannot rely on the embedding element's color scheme.
+  const style = document.createElementNS(root.namespaceURI, 'style');
+  style.textContent = ':root{color-scheme:light dark}';
+
+  for (const scheme of ['light', 'dark'] as const) {
+    const target = document.createElementNS(root.namespaceURI, 'g');
+    target.id = getSchemeTargetId(scheme);
+    root.appendChild(target);
+    style.textContent += `:root:has(> #${target.id}:target){color-scheme:only ${scheme}}`;
+  }
+
+  root.appendChild(style);
+
+  return svgToDataUri(new XMLSerializer().serializeToString(root));
 }

@@ -7,11 +7,7 @@
  */
 import { GlobalConstants } from '@cloudbeaver/core-utils';
 
-import { colorizePlatformIcon, type IconUrls } from './colorizePlatformIcon.js';
-
-function originalIconUrls(url: string): IconUrls {
-  return { light: url, dark: url };
-}
+import { colorizePlatformIcon } from './colorizePlatformIcon.js';
 
 export function isThemeablePlatformIcon(url: string): boolean {
   const prefix = GlobalConstants.absoluteUrl('platform:/plugin') + '/';
@@ -34,15 +30,15 @@ export function isThemeablePlatformIcon(url: string): boolean {
 }
 
 export class PlatformIconCache {
-  private readonly icons = new Map<string, Promise<IconUrls>>();
+  private readonly icons = new Map<string, Promise<string>>();
 
-  get(url: string): Promise<IconUrls> {
+  get(url: string): Promise<string> {
     let icon = this.icons.get(url);
 
     if (!icon) {
       icon = this.load(url).catch(() => {
         this.icons.delete(url);
-        return originalIconUrls(url);
+        return url;
       });
 
       this.icons.set(url, icon);
@@ -51,7 +47,7 @@ export class PlatformIconCache {
     return icon;
   }
 
-  private async load(url: string): Promise<IconUrls> {
+  private async load(url: string): Promise<string> {
     const response = await fetch(url);
 
     if (!response.ok) {
@@ -60,9 +56,9 @@ export class PlatformIconCache {
 
     // The images servlet can return an SVG for a legacy PNG path.
     if (response.headers.get('content-type')?.split(';')[0] !== 'image/svg+xml') {
-      return originalIconUrls(url);
+      return url;
     }
 
-    return colorizePlatformIcon(await response.text()) ?? originalIconUrls(url);
+    return colorizePlatformIcon(await response.text()) ?? url;
   }
 }

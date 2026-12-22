@@ -10,17 +10,25 @@ import { type IReactionDisposer, reaction } from 'mobx';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { ThemeService } from '@cloudbeaver/core-theming';
 
+import { getSchemeTargetId } from './colorizePlatformIcon.js';
 import { isThemeablePlatformIcon, PlatformIconCache } from './PlatformIconCache.js';
 
 export type IconElement = HTMLImageElement | SVGImageElement;
 
+interface IconSource {
+  url: string;
+  ready: Promise<void>;
+  themedUrl?: string;
+}
+
 const iconAttribute = 'data-platform-icon';
-const iconSelector = `img[${iconAttribute}], image[${iconAttribute}]`;
+const svgIconSelector = `image[${iconAttribute}]`;
 
 @injectable(() => [ThemeService])
 export class PlatformIconService extends Bootstrap {
+  private readonly supportsLightDark = CSS.supports('fill', 'light-dark(black, white)');
   private readonly cache = new PlatformIconCache();
-  private readonly sources = new WeakMap<IconElement, { url: string; ready: Promise<void> }>();
+  private readonly sources = new WeakMap<IconElement, IconSource>();
   private disposeReaction?: IReactionDisposer;
 
   constructor(private readonly themeService: ThemeService) {
@@ -30,15 +38,7 @@ export class PlatformIconService extends Bootstrap {
   override register(): void {
     this.disposeReaction = reaction(
       () => this.themeService.currentTheme?.type,
-      () => {
-        for (const image of document.querySelectorAll<IconElement>(iconSelector)) {
-          const source = this.sources.get(image);
-
-          if (source) {
-            this.update(image, source.url);
-          }
-        }
-      },
+      () => this.applySvgTheme(document.querySelectorAll<SVGImageElement>(svgIconSelector)),
     );
   }
 
@@ -47,7 +47,7 @@ export class PlatformIconService extends Bootstrap {
   }
 
   setIcon(image: IconElement, url: string): void {
-    if (!isThemeablePlatformIcon(url)) {
+    if (!this.supportsLightDark || !isThemeablePlatformIcon(url)) {
       this.clearIcon(image);
       this.setSource(image, url);
 
@@ -55,14 +55,20 @@ export class PlatformIconService extends Bootstrap {
     }
 
     if (this.sources.get(image)?.url !== url) {
-      image.setAttribute(iconAttribute, '');
+      if (image instanceof SVGImageElement) {
+        image.setAttribute(iconAttribute, '');
+      }
+
       this.update(image, url);
     }
   }
 
   async waitForIcons(root: ParentNode): Promise<void> {
-    const images = root.querySelectorAll<IconElement>(iconSelector);
+    const images = root.querySelectorAll<SVGImageElement>(svgIconSelector);
     await Promise.all(Array.from(images, image => this.sources.get(image)?.ready));
+
+    // Detached export nodes miss theme changes while their icons are loading.
+    this.applySvgTheme(images);
   }
 
   clearIcon(image: IconElement): void {
@@ -71,13 +77,40 @@ export class PlatformIconService extends Bootstrap {
   }
 
   private update(image: IconElement, url: string): void {
-    const ready = this.cache.get(url).then(urls => {
-      if (this.sources.get(image)?.url === url) {
-        this.setSource(image, urls[this.themeService.currentTheme?.type ?? 'light']);
+    const ready = this.cache.get(url).then(source => {
+      const current = this.sources.get(image);
+
+      if (current?.url !== url) {
+        return;
       }
+
+      if (image instanceof SVGImageElement && source !== url) {
+        current.themedUrl = source;
+        this.applySvgTheme([image]);
+
+        return;
+      }
+
+      this.setSource(image, source);
     });
 
     this.sources.set(image, { url, ready });
+  }
+
+  private applySvgTheme(images: Iterable<SVGImageElement>): void {
+    const target = getSchemeTargetId(this.themeService.currentTheme?.type ?? 'light');
+
+    for (const image of images) {
+      const url = this.sources.get(image)?.themedUrl;
+
+      if (url) {
+        const source = `${url}#${target}`;
+
+        if (image.href.baseVal !== source) {
+          this.setSource(image, source);
+        }
+      }
+    }
   }
 
   private setSource(image: IconElement, url: string): void {

@@ -49,11 +49,11 @@ describe('Platform icons', () => {
     const cache = new PlatformIconCache();
     const [first, second] = await Promise.all([cache.get(folder), cache.get(folder)]);
 
-    expect(decode(first.light)).toContain('stroke="#71717A"');
-    expect(decode(first.light)).toContain('fill:#3387C5');
-    expect(decode(second.dark)).toContain('fill="#434349" stroke="#CCCCCC"');
-    expect(decode(second.dark)).toContain('fill:#4489BF;stroke:#123456" mask="url(#fff)" opacity=".15"');
-    expect(decode(second.dark).match(/<\?xml/g)).toHaveLength(1);
+    expect(second).toBe(first);
+    expect(decode(first)).toContain('color-scheme:light dark');
+    expect(decode(first)).toContain('fill="light-dark(#FFFFFF, #434349)" stroke="light-dark(#71717A, #CCCCCC)"');
+    expect(decode(first)).toContain('fill:light-dark(#3387C5, #4489BF);stroke:#123456" mask="url(#fff)" opacity=".15"');
+    expect(decode(second).match(/<\?xml/g)).toHaveLength(1);
     expect(await cache.get(folder)).toBe(first);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
@@ -69,8 +69,8 @@ describe('Platform icons', () => {
     );
 
     const themed = await new PlatformIconCache().get(url);
-    expect(decode(themed.dark)).toContain('fill="#4489BF" stroke="#434349"');
-    expect(await new PlatformIconCache().get(url)).toEqual({ light: url, dark: url });
+    expect(decode(themed)).toContain('fill="light-dark(#3387C5, #4489BF)" stroke="light-dark(#FFFFFF, #434349)"');
+    expect(await new PlatformIconCache().get(url)).toEqual(url);
   });
 
   it('keeps white masks intact and does not treat a vendor logo with white details as a themed icon', async () => {
@@ -86,9 +86,9 @@ describe('Platform icons', () => {
     const overlay = await cache.get(folder);
     const logo = '/cb/api/images/platform:/plugin/org.jkiss.dbeaver.ext.tidblake/icons/tidb-small.svg';
 
-    expect(decode(overlay.dark)).toContain('<mask id="cutout" fill="white"><path fill="#fff"/></mask>');
-    expect(decode(overlay.dark)).toContain('fill="#E17A60"');
-    expect(await cache.get(logo)).toEqual({ light: logo, dark: logo });
+    expect(decode(overlay)).toContain('<mask id="cutout" fill="white"><path fill="#fff"/></mask>');
+    expect(decode(overlay)).toContain('fill="light-dark(#F44D20, #E17A60)"');
+    expect(await cache.get(logo)).toEqual(logo);
   });
 
   it('falls back to the original URL on errors and permits a retry', async () => {
@@ -101,7 +101,7 @@ describe('Platform icons', () => {
     );
 
     const cache = new PlatformIconCache();
-    expect(await cache.get(folder)).toEqual({ light: folder, dark: folder });
-    expect(decode((await cache.get(folder)).dark)).toContain('#62A858');
+    expect(await cache.get(folder)).toEqual(folder);
+    expect(decode(await cache.get(folder))).toContain('#62A858');
   });
 });
