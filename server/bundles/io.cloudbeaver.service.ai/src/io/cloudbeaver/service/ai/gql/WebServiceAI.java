@@ -49,6 +49,7 @@ import org.jkiss.dbeaver.model.data.json.JSONUtils;
 import org.jkiss.dbeaver.model.logical.DBSLogicalDataSource;
 import org.jkiss.dbeaver.model.navigator.DBNBrowseSettings;
 import org.jkiss.dbeaver.model.navigator.DBNDatabaseNode;
+import org.jkiss.dbeaver.model.navigator.DBNDataSource;
 import org.jkiss.dbeaver.model.preferences.DBPPropertyDescriptor;
 import org.jkiss.dbeaver.model.runtime.AbstractJob;
 import org.jkiss.dbeaver.model.runtime.DBRProgressMonitor;
@@ -496,35 +497,57 @@ public class WebServiceAI implements DBWServiceAI {
             DBRProgressMonitor monitor = webSession.getProgressMonitor();
             var navigator = WebAIUtils.getScopeNavigator(webSession, connection);
             return navigator.withConnection(connection, navigatorSettings, root -> {
-                DBNDatabaseNode parent = root;
-                if (parentId != null && !parentId.equals(root.getNodeUri())) {
-                    parent = WebAIUtils.resolveScopeNode(monitor, root, parentId);
-                    if (parent.getObject() instanceof DBSEntity) {
-                        throw new DBWebException("Invalid AI scope container");
-                    }
-                }
+                var parent = resolveScopeParent(monitor, root, parentId);
                 var settings = conversationId != null || !info.isCanEdit() ? new AIContextSettingsDataSource(connection) : null;
-                List<WebAIScopeObject> result = new ArrayList<>();
-                for (var item : AIScopeNavigator.getScopeChildren(monitor, parent)) {
-                    DBSObject object = item.object();
-                    if (DBUtils.getContainer(object) != connection) {
-                        continue;
-                    }
-                    if (settings != null && item.type() != AIScopeNavigator.Type.FOLDER &&
-                        !WebAIUtils.isScopeObjectAllowed(settings, DBUtils.getObjectFullId(object), true)) {
-                        continue;
-                    }
-                    var entry = new WebAIScopeObject(item.node().getNodeUri(), object, item.type());
-                    if (navigator.isShowSystemObjects() || !entry.system()) {
-                        result.add(entry);
-                    }
-                }
-                result.sort(Comparator.comparing(WebAIScopeObject::name, String.CASE_INSENSITIVE_ORDER));
-                return result;
+                return filterScopeObjects(
+                    AIScopeNavigator.getScopeChildren(monitor, parent), connection, settings, navigator.isShowSystemObjects()
+                );
             });
         } catch (DBException e) {
             throw new DBWebException("Error loading AI scope objects", e);
         }
+    }
+
+    @NotNull
+    private static DBNDatabaseNode resolveScopeParent(
+        @NotNull DBRProgressMonitor monitor,
+        @NotNull DBNDataSource root,
+        @Nullable String parentId
+    ) throws DBException {
+        if (parentId == null || parentId.equals(root.getNodeUri())) {
+            return root;
+        }
+        var parent = WebAIUtils.resolveScopeNode(monitor, root, parentId);
+        if (parent.getObject() instanceof DBSEntity) {
+            throw new DBWebException("Invalid AI scope container");
+        }
+        return parent;
+    }
+
+    @NotNull
+    private static List<WebAIScopeObject> filterScopeObjects(
+        @NotNull List<AIScopeNavigator.ScopeItem> children,
+        @NotNull DBPDataSourceContainer connection,
+        @Nullable AIContextSettingsDataSource settings,
+        boolean showSystemObjects
+    ) {
+        List<WebAIScopeObject> result = new ArrayList<>();
+        for (var item : children) {
+            DBSObject object = item.object();
+            if (DBUtils.getContainer(object) != connection) {
+                continue;
+            }
+            if (settings != null && item.type() != AIScopeNavigator.Type.FOLDER &&
+                !WebAIUtils.isScopeObjectAllowed(settings, DBUtils.getObjectFullId(object), true)) {
+                continue;
+            }
+            var entry = new WebAIScopeObject(item.node().getNodeUri(), object, item.type());
+            if (showSystemObjects || !entry.system()) {
+                result.add(entry);
+            }
+        }
+        result.sort(Comparator.comparing(WebAIScopeObject::name, String.CASE_INSENSITIVE_ORDER));
+        return result;
     }
 
     @NotNull
