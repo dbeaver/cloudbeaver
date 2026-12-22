@@ -22,12 +22,12 @@ import org.jkiss.code.Nullable;
 import org.jkiss.dbeaver.Log;
 import org.jkiss.dbeaver.model.data.DBDAttributeBinding;
 import org.jkiss.dbeaver.model.exec.DBCExecutionContext;
+import org.jkiss.dbeaver.model.exec.DBCResultSetProperties;
 import org.jkiss.dbeaver.model.exec.DBExecUtils;
 import org.jkiss.dbeaver.model.meta.Property;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Web SQL query resultset.
@@ -37,7 +37,7 @@ public class WebSQLQueryResultSet {
     private static final Log log = Log.getLog(WebSQLQueryResultSet.class);
 
     private WebSQLQueryResultColumn[] columns;
-    private Map<String, Object> metaData;
+    private DBCResultSetProperties metaData;
     private List<WebSQLQueryResultSetRow> rows = Collections.emptyList();
     private boolean hasMoreData;
     private WebSQLResultsInfo resultsInfo;
@@ -62,12 +62,12 @@ public class WebSQLQueryResultSet {
 
     @Nullable
     @Property
-    public Map<String, Object> getMetaData() {
+    public DBCResultSetProperties getMetaData() {
         return metaData;
     }
 
-    void setMetaData(@NotNull Map<String, Object> metaData) {
-        this.metaData = metaData.isEmpty() ? null : metaData;
+    void setMetaData(@Nullable DBCResultSetProperties metaData) {
+        this.metaData = metaData;
     }
 
     @Property
