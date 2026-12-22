@@ -7,8 +7,8 @@ settings:
 overrides:
   cross-spawn: '>=7.1.0 <8'
   '@fastify/busboy': '>=3.2.1'
-  probe-image-size: '>=7.5.0 <8'
-  parse5: '>=8.1.1 <9'
+  probe-image-size: '>=7.5.0'
+  parse5: '>=8.1.1'
   lodash: '>4.17.23'
   immutable: '>=5.1.8'
   fast-uri: '>=4.1.5'
