@@ -131,6 +131,22 @@ input AIChatAttachmentInput @since(version: "26.2.4") {
     image: AIImageAttachmentInput
 }
 
+enum AIScopeObjectType @since(version: "26.3.2") {
+    FOLDER
+    CATALOG
+    SCHEMA
+    TABLE
+    VIEW
+}
+
+type AIScopeObject @since(version: "26.3.2") {
+    id: ID!
+    name: String!
+    description: String
+    type: AIScopeObjectType!
+    system: Boolean!
+}
+
 type AIDataSourceSettingsInfo @since(version: "25.3.3") {
     "Indicates whether user confirmed meta transfer to AI for the current data source."
     metaTransferConfirmed: Boolean!
@@ -338,6 +354,17 @@ extend type Query @since(version: "23.2.2") {
     aiChatConversationInfo(conversationId: ID!, loadMetrics: Boolean): AIChatConversationInfo! @since(version: "25.1.1")
     "Returns list of AI chat conversations for the specified connection."
     aiListChatConversations(dataSourceId: DataSourceIdInput): [AIChatConversationInfo!]! @since(version: "25.1.1")
+
+    """
+    Direct children of a scope URI. Folders can be expanded but cannot be selected.
+    navigatorSettings applies to the entire AI scope navigator across all connections in this session.
+    """
+    aiScopeObjects(
+        dataSourceId: DataSourceIdInput!
+        parentId: ID
+        conversationId: ID
+        navigatorSettings: NavigatorSettingsInput
+    ): [AIScopeObject!]! @since(version: "26.3.2")
 
     "Returns AI settings for the specified connection."
     aiDataSourceSettings(dataSourceId: DataSourceIdInput!): AIDataSourceSettingsInfo! @since(version: "25.3.3")
