@@ -19,9 +19,8 @@ import { useTabsValidation } from './useTabsValidation.js';
 import { useTabsState } from './useTabsState.js';
 import { useTabsStore } from './useTabsStore.js';
 
-export const TabPanel: React.FC<TabPanelProps> = observer(function TabPanel({ tabId, children, contents, className, lazy, fallback }) {
+export const TabPanel: React.FC<TabPanelProps> = observer(function TabPanel({ tabId, children, contents, className, lazy }) {
   const tabContextState = useContext(TabsContext);
-  const parent = useContext(TabContext);
   const styles = useS(tabPanelStyles);
 
   if (!tabContextState) {
@@ -29,8 +28,7 @@ export const TabPanel: React.FC<TabPanelProps> = observer(function TabPanel({ ta
   }
 
   const panelRef = useTabsValidation(tabId);
-  const hasFallback = fallback !== undefined;
-  const tabContext = useMemo(() => ({ tabId, hasFallback }), [tabId, hasFallback]);
+  const tabContext = useMemo(() => ({ tabId }), [tabId]);
   const store = useTabsStore();
   const selectedId = useTabsState('selectedId');
   const selected = selectedId === tabId;
@@ -39,9 +37,6 @@ export const TabPanel: React.FC<TabPanelProps> = observer(function TabPanel({ ta
   if (enabled) {
     return null;
   }
-
-  // Let a nested lazy tab finish loading under the page skeleton.
-  const shareLoader = parent?.hasFallback && contents && (lazy || tabContextState.lazy) && !hasFallback;
 
   function renderChildren() {
     if (typeof children === 'function') {
@@ -55,13 +50,7 @@ export const TabPanel: React.FC<TabPanelProps> = observer(function TabPanel({ ta
   return (
     <TabContext.Provider value={tabContext}>
       <BaseTabPanel ref={panelRef} tabId={tabId} className={s(styles, { tabPanel: true, contents }, className)}>
-        {shareLoader ? (
-          renderChildren()
-        ) : (
-          <Loader suspense fallback={fallback}>
-            {renderChildren()}
-          </Loader>
-        )}
+        <Loader suspense>{renderChildren()}</Loader>
       </BaseTabPanel>
     </TabContext.Provider>
   );

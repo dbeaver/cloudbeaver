@@ -6,6 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
+import { Suspense } from 'react';
 
 import { AdministrationItemService, type IAdministrationItemRoute } from '@cloudbeaver/core-administration';
 import { TextPlaceholder, useTranslate } from '@cloudbeaver/core-blocks';
@@ -37,25 +38,20 @@ export const ItemContent = observer<Props>(function ItemContent({ activeScreen, 
     return <AdministrationPageSkeleton />;
   }
 
-  if (activeScreen.sub) {
-    const sub = administrationItemService.getItemSub(item, activeScreen.sub);
+  const sub = activeScreen.sub ? administrationItemService.getItemSub(item, activeScreen.sub) : null;
+  let content: React.ReactNode;
 
-    if (sub) {
-      const Component = sub.getComponent ? sub.getComponent() : item.getContentComponent();
-
-      return (
-        <TabPanel tabId={activeScreen.item} fallback={<AdministrationPageSkeleton />} contents>
-          <Component item={item} sub={sub} param={activeScreen.param} configurationWizard={configurationWizard} />
-        </TabPanel>
-      );
-    }
+  if (sub) {
+    const Component = sub.getComponent?.() ?? item.getContentComponent();
+    content = <Component item={item} sub={sub} param={activeScreen.param} configurationWizard={configurationWizard} />;
+  } else {
+    const Component = item.getContentComponent();
+    content = <Component item={item} configurationWizard={configurationWizard} />;
   }
 
-  const Component = item.getContentComponent();
-
   return (
-    <TabPanel tabId={activeScreen.item} fallback={<AdministrationPageSkeleton />} contents>
-      <Component item={item} configurationWizard={configurationWizard} />
+    <TabPanel tabId={activeScreen.item} contents>
+      <Suspense fallback={<AdministrationPageSkeleton />}>{content}</Suspense>
     </TabPanel>
   );
 });
