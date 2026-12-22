@@ -17047,7 +17047,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"parse5@npm:>=8.1.1 <9":
+"parse5@npm:>=8.1.1":
   version: 8.1.1
   resolution: "parse5@npm:8.1.1"
   dependencies:
@@ -17377,7 +17377,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"probe-image-size@npm:>=7.5.0 <8":
+"probe-image-size@npm:>=7.5.0":
   version: 7.5.0
   resolution: "probe-image-size@npm:7.5.0"
   dependencies:
