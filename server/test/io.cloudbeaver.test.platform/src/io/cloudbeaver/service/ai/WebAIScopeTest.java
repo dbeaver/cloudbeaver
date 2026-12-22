@@ -27,7 +27,6 @@ import org.jkiss.dbeaver.model.ai.AIDatabaseScope;
 import org.jkiss.dbeaver.model.app.DBPDataSourceRegistry;
 import org.jkiss.dbeaver.model.auth.impl.AbstractSessionPersistent;
 import org.jkiss.dbeaver.model.connection.DBPDriver;
-import org.jkiss.dbeaver.model.navigator.registry.DBNRegistry;
 import org.jkiss.dbeaver.registry.DataSourceNavigatorSettings;
 import org.junit.jupiter.api.Test;
 import org.mockito.AdditionalAnswers;
@@ -65,9 +64,7 @@ class WebAIScopeTest {
             when(connection.getDriver()).thenReturn(mock(DBPDriver.class));
         }
         doReturn(List.of(first, second)).when(registry).getDataSources();
-        try (var extensions = mockStatic(DBNRegistry.class, withSettings().mockMaker("mock-maker-inline"))) {
-            var emptyRegistry = mock(DBNRegistry.class);
-            extensions.when(DBNRegistry::getInstance).thenReturn(emptyRegistry);
+        try {
             var navigator = WebAIUtils.getScopeNavigator(session, first);
             assertSame(navigator, WebAIUtils.getScopeNavigator(session, second));
             var a = navigator.withConnection(first, null, node -> node);
