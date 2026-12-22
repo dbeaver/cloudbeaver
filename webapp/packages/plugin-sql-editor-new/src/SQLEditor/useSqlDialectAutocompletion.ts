@@ -8,6 +8,7 @@
 import { useMemo } from 'react';
 
 import { createLazyLoader, fuzzyMatch, useLazyImport, useObjectRef } from '@cloudbeaver/core-blocks';
+import { PlatformIconService } from '@cloudbeaver/core-blocks/platform-icons';
 import { useService } from '@cloudbeaver/core-di';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { GlobalConstants } from '@cloudbeaver/core-utils';
@@ -26,6 +27,7 @@ const COMPLETION_WORD = /[\w*]*/;
 export function useSqlDialectAutocompletion(data: ISQLEditorData): [Compartment, Extension] | null {
   const codemirror = useLazyImport(codemirrorPluginLoader);
   const localizationService = useService(LocalizationService);
+  const platformIconService = useService(PlatformIconService);
   const optionsRef = useObjectRef({ data });
 
   function fuzzyFilterProposals(proposals: SQLProposal[], word: string): SQLProposal[] {
@@ -167,7 +169,7 @@ export function useSqlDialectAutocompletion(data: ISQLEditorData): [Compartment,
             icon.setAttribute('aria-hidden', 'true');
 
             if (completion.icon) {
-              icon.setAttribute('src', GlobalConstants.absoluteUrl(completion.icon));
+              platformIconService.setIcon(icon, GlobalConstants.absoluteUrl(completion.icon));
             }
 
             return icon;
@@ -177,7 +179,7 @@ export function useSqlDialectAutocompletion(data: ISQLEditorData): [Compartment,
       ],
       icons: false, // disable native symbol based icons
     };
-  }, [codemirror, localizationService, optionsRef]);
+  }, [codemirror, localizationService, optionsRef, platformIconService]);
 
   return useMemo(() => codemirror?.createEditorAutocompletion(config) || null, [codemirror, config]);
 }

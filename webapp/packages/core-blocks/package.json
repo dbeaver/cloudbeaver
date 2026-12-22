@@ -13,6 +13,7 @@
   "exports": {
     ".": "./lib/index.js",
     "./module": "./lib/module.js",
+    "./platform-icons": "./lib/PlatformIcons/PlatformIconService.js",
     "./*.css": "./src/*.css"
   },
   "scripts": {
