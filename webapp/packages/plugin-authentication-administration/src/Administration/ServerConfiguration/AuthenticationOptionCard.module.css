@@ -7,7 +7,7 @@
  */
 
 .card {
-  gap: 16px;
+  gap: 12px;
   padding: 20px;
 
   &:has(input:focus-visible) {
