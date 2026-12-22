@@ -12,7 +12,8 @@
   "license": "Apache-2.0",
   "exports": {
     ".": "./lib/index.js",
-    "./module": "./lib/module.js"
+    "./module": "./lib/module.js",
+    "./testing": "./lib/__tests__/testing.js"
   },
   "scripts": {
     "build": "tsc -b",
@@ -33,11 +34,16 @@
     "@cloudbeaver/tsconfig": "workspace:*",
     "@dbeaver/cli": "workspace:*",
     "@dbeaver/react-tests": "workspace:*",
+    "@testing-library/jest-dom": "^8",
+    "@testing-library/react": "^16.3.3",
     "@types/react": "^19",
+    "@types/react-dom": "^19.3.0",
     "@wroud/di": "^0",
+    "@wroud/di-react": "^0",
+    "react": "^19",
+    "react-dom": "^19.3.1",
     "rimraf": "^6",
     "typescript": "^5",
-    "vite": "^8",
     "vitest": "^5"
   }
 }
