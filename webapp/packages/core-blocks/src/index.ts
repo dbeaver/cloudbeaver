@@ -53,7 +53,6 @@ export * from './layout/AppLogo.js';
 export * from './layout/TopAppBar.js';
 
 export * from './Loader/Loader.js';
-export { Skeleton, SkeletonGroup, type SkeletonProps, type SkeletonGroupProps } from '@dbeaver/ui-kit';
 export * from './Loader/useAutoLoad.js';
 
 export * from './localization/Translate.js';
