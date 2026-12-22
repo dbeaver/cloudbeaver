@@ -32,6 +32,68 @@ You can see a live demo of CloudBeaver server here: https://demo.cloudbeaver.io
 
 ## Changelog
 
+### 26.3.1 2026-12-21
+
+- AI Assistant:
+  - Added a loading indicator while sending large AI Chat messages.
+  - Restored AI Chat connection selection based on the active execution context instead of a saved connection preference.
+- Administration:
+  - Added a Users filter popover with an active-filter count, Apply and Reset actions, and adjusted administration form and table layouts.
+  - Added AI model suggestions without provider credentials for supported engines.
+- Authorization:
+  - Restricted reverse-proxy authentication to one enabled configuration and fixed selection of the enabled provider.
+  - Removed a misleading provider-type error on the first local sign-in after a server restart.
+- SQL Editor:
+  - Added automatic navigator refresh after DDL statements.
+  - Added a notification when closing an editor with a running query; Close all leaves busy editors open and closes the remaining tabs.
+  - Made Tab insert whitespace at the cursor or replace a partial single-line selection, while retaining indentation for whole-line and multiline selections.
+  - Applied SQL parameter and variable preference changes without signing in again.
+- Data Editor:
+  - Included the initially focused cell when starting a multi-selection with Ctrl/Cmd-click.
+  - Restored Generate SQL before the reset and column-pinning actions in the grid context menu.
+  - Restored keyboard shortcuts for canceling Data Editor edits and executing SQL in a new result tab.
+- Data transfer:
+  - JSON export now writes NaN and infinite values as strings to produce valid JSON.
+  - Preserved non-ASCII letters in table and column names in XML and DbUnit exports.
+- Accessibility:
+  - Added a visible keyboard focus indicator in the Navigator Tree.
+  - Fixed keyboard removal of drivers from the Disabled Drivers list.
+  - Identified sign-in and password input purposes for assistive technologies and autofill.
+  - Added accessible names, screen-reader announcements, and keyboard focus for AI Chat content and query actions.
+  - Added item-specific accessible names to Remove actions in Grouping configuration.
+- Connectivity:
+  - Added automatic idle connection closure settings to the connection form.
+  - Refreshed cached navigator branches when switching between Simple and Advanced connection views.
+- General:
+  - Reduced the JavaScript and CSS downloaded at startup through revised application bundle splitting.
+  - Removed a redundant service-worker update check during the first visit.
+- Security:
+  - Strengthened MySQL connection validation to prevent restricted driver settings from enabling unauthorized server-file access.
+  - Restricted ClickHouse driver file-access settings to prevent unauthorized access to server files and server-side code execution.
+  - Strengthened browser-origin validation for event transports to protect SQL confirmation workflows.
+  - Updated ws to 8.23.2 to address GHSA-37g9-w4hg-h9qr and addressed vulnerable tar dependencies, including CVE-2026-140230 and CVE-2026-140231; the current pnpm dependency graph no longer includes tar or node-gyp.
+- Databases and drivers:
+  - ClickHouse:
+    - Removed the obsolete legacy driver registration that caused startup errors
+    - Added support for BFloat16 and Array(BFloat16) values
+    - Fixed column metadata loading on servers older than 22.12
+    - Fixed row counts for SELECT queries with JOIN syntax the parser cannot recognize
+  - Cloudflare D1: Added driver support.
+  - DuckDB: Fixed active schema detection and SQL autocompletion.
+  - Firebird: Fixed procedure call generation to use only input parameters and the correct syntax for selectable and executable procedures.
+  - MySQL and MariaDB: Fixed quoting of identifiers named OFFSET in generated SQL.
+  - Oracle:
+    - Removed extra whitespace from generated ALTER COLUMN SET NULL statements
+    - Fixed schema-specific table filters being ignored when loading metadata
+  - PostgreSQL:
+    - Fixed SQL type names in generated DDL and table properties
+    - Fixed UPDATE FROM generation for tables without a unique key
+    - Fixed autocompletion after IS DISTINCT FROM
+    - Fixed duplicate index definitions in generated DDL for exclusion constraints
+  - SQL Server:
+    - Fixed alias completion in unfinished SELECT statements inside triggers
+    - Fixed column lengths in properties and DDL being read from the wrong database
+
 ### 26.3.0 2026-11-30
 
 ### Changes since 26.2.0
