@@ -47,6 +47,10 @@
   align-items: center;
   gap: 8px;
 
+  &:has(> :not(:empty)) {
+    margin-block: 8px;
+  }
+
   & .iconOrImage {
     height: 24px;
     width: 24px;
