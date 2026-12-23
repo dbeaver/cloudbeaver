@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -44,7 +44,8 @@ export const ColorPickerBase: React.FC<ColorPickerProps> = function ColorPicker(
   const inputRef = useRef<HTMLInputElement>(null);
   const id = useId();
   const deferredValue = useDeferredValue(value);
-  const colorPalette = useColorPalette(deferredValue, palette);
+  const colorPalette = useColorPalette(deferredValue || undefined, palette);
+  const inputValue = value ? normalizeColorToHex(value) : '#000000';
 
   useImperativeHandle(ref, () => inputRef.current as HTMLInputElement);
 
@@ -99,7 +100,7 @@ export const ColorPickerBase: React.FC<ColorPickerProps> = function ColorPicker(
           </ButtonIcon>
           {t('dbeaver_ui_kit_color_picker_custom', 'Custom')}
         </Button>
-        <input ref={inputRef} id={id} type="color" className="dbv-kit-color-picker" value={value} onChange={handleChange} {...props} />
+        <input ref={inputRef} id={id} type="color" className="dbv-kit-color-picker" value={inputValue} onChange={handleChange} {...props} />
       </Popover.PopoverContent>
     </Popover>
   );
