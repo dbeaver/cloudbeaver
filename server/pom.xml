@@ -32,6 +32,7 @@
             <id>full-build</id>
             <activation><property><name>!plain-api-server</name></property></activation>
             <modules>
+                <module>../../dbeaver/tools/jdbc-guard</module>
                 <module>drivers</module>
                 <!-- Products -->
                 <module>product</module>

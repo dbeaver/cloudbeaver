@@ -42,6 +42,7 @@ echo "Generate cloudbeaver.conf file"
 echo "Copy server packages"
 
 cp -rp ../server/product/web-server/target/products/io.cloudbeaver.product/all/all/all/* ./cloudbeaver/server
+cp -p ../../dbeaver/tools/jdbc-guard/target/jdbc-guard.jar ./cloudbeaver/server/
 cp -p ./scripts/* ./cloudbeaver
 mkdir cloudbeaver/samples
 
