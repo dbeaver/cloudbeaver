@@ -1,4 +1,5 @@
 {
+  "plugin_version_update_administration_view_all_release_notes": "Visualizza tutte le note di rilascio",
   "plugin_version_update_administration_version_selector_label": "Versione",
   "plugin_version_update_administration_recommendations_label": "Raccomandazioni",
   "plugin_version_update_administration_recommendations": "Si consiglia vivamente di evitare il ritorno a versioni precedenti del prodotto. Non possiamo garantire il corretto funzionamento dell’applicazione dopo questa procedura.",
