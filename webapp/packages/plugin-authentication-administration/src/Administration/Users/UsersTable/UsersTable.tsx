@@ -12,7 +12,7 @@ import { reaction } from 'mobx';
 
 import { Checkbox, Link, Placeholder, s, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { AdminUserOrderField, type AdminUserInfoFragment } from '@cloudbeaver/core-sdk';
+import type { AdminUserInfoFragment } from '@cloudbeaver/core-sdk';
 import { UsersResource } from '@cloudbeaver/core-authentication';
 import { NotificationService } from '@cloudbeaver/core-events';
 import {
@@ -40,21 +40,25 @@ interface Props {
   onLoadMore?: () => void;
 }
 
-const ID_COLUMN = { key: 'id', label: 'authentication_user_name', width: ADMINISTRATION_TABLE_DEFAULT_NAME_COLUMN_WIDTH };
-const ROLE_COLUMN = { key: 'role', label: 'authentication_user_role' };
-const TEAM_COLUMN = { key: 'team', label: 'authentication_user_team' };
-const ENABLED_COLUMN = { key: 'enabled', label: 'authentication_user_enabled' };
-const AUTH_COLUMN = { key: 'auth', label: 'authentication_administration_user_auth_methods' };
-const LAST_LOGIN_COLUMN = { key: 'lastLogin', label: 'plugin_authentication_administration_user_last_login' };
+interface IUserColumn extends IAdministrationTableColumn {
+  key: keyof AdminUserInfoFragment;
+  sortable?: boolean;
+}
 
-const COLUMNS: IAdministrationTableColumn[] = [ID_COLUMN, TEAM_COLUMN, AUTH_COLUMN, LAST_LOGIN_COLUMN, ENABLED_COLUMN];
-
-const SORT_FIELDS: Readonly<Record<string, AdminUserOrderField>> = {
-  [ID_COLUMN.key]: AdminUserOrderField.UserId,
-  [ROLE_COLUMN.key]: AdminUserOrderField.AuthRole,
-  [ENABLED_COLUMN.key]: AdminUserOrderField.Enabled,
-  [LAST_LOGIN_COLUMN.key]: AdminUserOrderField.LastLogin,
+const ID_COLUMN: IUserColumn = {
+  key: 'userId',
+  label: 'authentication_user_name',
+  width: ADMINISTRATION_TABLE_DEFAULT_NAME_COLUMN_WIDTH,
+  sortable: true,
 };
+
+const ROLE_COLUMN: IUserColumn = { key: 'authRole', label: 'authentication_user_role', sortable: true };
+const TEAM_COLUMN: IUserColumn = { key: 'grantedTeams', label: 'authentication_user_team' };
+const ENABLED_COLUMN: IUserColumn = { key: 'enabled', label: 'authentication_user_enabled', sortable: true };
+const AUTH_COLUMN: IUserColumn = { key: 'linkedAuthProviders', label: 'authentication_administration_user_auth_methods' };
+const LAST_LOGIN_COLUMN: IUserColumn = { key: 'lastLoginTime', label: 'plugin_authentication_administration_user_last_login', sortable: true };
+
+const COLUMNS = [ID_COLUMN, TEAM_COLUMN, AUTH_COLUMN, LAST_LOGIN_COLUMN, ENABLED_COLUMN];
 
 export const UsersTable = observer<Props>(function UsersTable({ ref, users, isManageable, displayAuthRole, sort, onLoadMore }) {
   const translate = useTranslate();
@@ -195,10 +199,10 @@ export const UsersTable = observer<Props>(function UsersTable({ ref, users, isMa
     translate,
   ]);
 
-  const columnSortable = useCreateGridReactiveValue((colIdx: number) => !!SORT_FIELDS[columns[colIdx]?.key ?? ''], null, [columns]);
+  const columnSortable = useCreateGridReactiveValue((colIdx: number) => columns[colIdx]?.sortable ?? false, null, [columns]);
 
   function getColumnSortingState(colIdx: number) {
-    return SORT_FIELDS[columns[colIdx]?.key ?? ''] === sort.field ? sort.order : null;
+    return columns[colIdx]?.key === sort.field ? sort.order : null;
   }
 
   const columnSortingState = useCreateGridReactiveValue(
@@ -208,10 +212,10 @@ export const UsersTable = observer<Props>(function UsersTable({ ref, users, isMa
   );
 
   function handleSort(colIdx: number, order: 'asc' | 'desc' | null) {
-    const field = SORT_FIELDS[columns[colIdx]?.key ?? ''];
+    const column = columns[colIdx];
 
-    if (field) {
-      sort.setSort(field, order);
+    if (column?.sortable) {
+      sort.setSort(column.key, order);
     }
   }
 

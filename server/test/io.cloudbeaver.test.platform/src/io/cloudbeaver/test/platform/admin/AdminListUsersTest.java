@@ -21,7 +21,10 @@ import io.cloudbeaver.app.CEAppStarter;
 import io.cloudbeaver.auth.provider.local.LocalAuthProvider;
 import io.cloudbeaver.test.WebGQLClient;
 import org.jkiss.code.NotNull;
+import org.jkiss.dbeaver.DBException;
+import org.jkiss.dbeaver.model.DBPPage;
 import org.jkiss.dbeaver.model.auth.SMAuthStatus;
+import org.jkiss.dbeaver.model.security.user.SMUserFilter;
 import org.jkiss.utils.SecurityUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +37,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class AdminListUsersTest extends CloudbeaverMockTest {
     private static final String LIST_USERS = """
@@ -66,9 +70,9 @@ public class AdminListUsersTest extends CloudbeaverMockTest {
         createUser("e", true, "other");
 
         var filter = Map.of("userIdMask", prefix, "enabledState", true, "authRoles", List.of("editor", "viewer"));
-        assertEquals(List.of(b, a), listUsers(filter, Map.of("field", "AUTH_ROLE"), 0, 2));
-        assertEquals(List.of(c), listUsers(filter, Map.of("field", "AUTH_ROLE"), 2, 2));
-        assertEquals(List.of(a, c, b), listUsers(filter, Map.of("field", "AUTH_ROLE", "ascending", false), 0, 3));
+        assertEquals(List.of(b, a), listUsers(filter, Map.of("field", "authRole"), 0, 2));
+        assertEquals(List.of(c), listUsers(filter, Map.of("field", "authRole"), 2, 2));
+        assertEquals(List.of(a, c, b), listUsers(filter, Map.of("field", "authRole", "ascending", false), 0, 3));
     }
 
     @Test
@@ -77,8 +81,17 @@ public class AdminListUsersTest extends CloudbeaverMockTest {
         String b = createUser("b", false, "editor");
         var filter = Map.of("userIdMask", prefix, "authRoles", List.of());
 
-        assertEquals(List.of(b, a), listUsers(filter, Map.of("field", "ENABLED"), 0, 2));
-        assertEquals(List.of(b, a), listUsers(filter, Map.of("field", "USER_ID", "ascending", false), 0, 2));
+        assertEquals(List.of(b, a), listUsers(filter, Map.of("field", "enabled"), 0, 2));
+        assertEquals(List.of(b, a), listUsers(filter, Map.of("field", "userId", "ascending", false), 0, 2));
+    }
+
+    @Test
+    void rejectUnsupportedOrderField() throws Exception {
+        var controller = CEAppStarter.getTestApp().getSecurityController();
+        var filter = new SMUserFilter(new DBPPage(0, 2));
+        filter.setOrderField("disabledBy");
+        DBException error = assertThrows(DBException.class, () -> controller.findUsers(filter));
+        assertEquals("Unsupported user ordering field", error.getMessage());
     }
 
     @Test
@@ -97,7 +110,7 @@ public class AdminListUsersTest extends CloudbeaverMockTest {
 
         for (boolean ascending : List.of(true, false)) {
             assertEquals(List.of(loggedIn, neverLoggedIn), listUsers(
-                Map.of("userIdMask", prefix), Map.of("field", "LAST_LOGIN", "ascending", ascending), 0, 2
+                Map.of("userIdMask", prefix), Map.of("field", "lastLoginTime", "ascending", ascending), 0, 2
             ));
         }
     }

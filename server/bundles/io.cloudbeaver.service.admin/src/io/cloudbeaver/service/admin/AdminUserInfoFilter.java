@@ -51,7 +51,7 @@ public class AdminUserInfoFilter {
         );
         this.filter.setAuthRoles(Set.copyOf(JSONUtils.getStringList(params, "authRoles")));
         if (orderParams != null) {
-            this.filter.setOrderField(SMUserFilter.OrderField.valueOf(JSONUtils.getString(orderParams, "field")));
+            this.filter.setOrderField(JSONUtils.getString(orderParams, "field"));
             this.filter.setAscending(JSONUtils.getBoolean(orderParams, "ascending", true));
         }
     }

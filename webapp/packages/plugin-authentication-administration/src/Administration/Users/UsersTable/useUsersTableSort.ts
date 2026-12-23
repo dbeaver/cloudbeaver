@@ -8,21 +8,23 @@
 import { action, observable } from 'mobx';
 
 import { useObservableRef } from '@cloudbeaver/core-blocks';
-import { AdminUserOrderField } from '@cloudbeaver/core-sdk';
+import type { AdminUserInfoFragment } from '@cloudbeaver/core-sdk';
+
+const DEFAULT_SORT_FIELD = 'userId';
 
 export interface IUsersTableSort {
-  field: AdminUserOrderField;
+  field: keyof AdminUserInfoFragment;
   order: 'asc' | 'desc';
-  setSort(field: AdminUserOrderField, order: 'asc' | 'desc' | null): void;
+  setSort(field: keyof AdminUserInfoFragment, order: 'asc' | 'desc' | null): void;
 }
 
 export function useUsersTableSort(): IUsersTableSort {
   return useObservableRef<IUsersTableSort>(
     () => ({
-      field: AdminUserOrderField.UserId,
+      field: DEFAULT_SORT_FIELD,
       order: 'asc',
       setSort(field, order) {
-        this.field = order === null ? AdminUserOrderField.UserId : field;
+        this.field = order === null ? DEFAULT_SORT_FIELD : field;
         this.order = order ?? 'asc';
       },
     }),

@@ -263,16 +263,10 @@ input AdminUserFilterInput {
     authRoles: [String!] @since(version: "26.3.2")
 }
 
-enum AdminUserOrderField @since(version: "26.3.2") {
-    USER_ID
-    AUTH_ROLE
-    ENABLED
-    LAST_LOGIN
-}
-
 "Single-column user ordering. Equal values are ordered by user ID; missing values are last."
 input AdminUserOrderInput @since(version: "26.3.2") {
-    field: AdminUserOrderField!
+    "User property to sort by: userId, authRole, enabled or lastLoginTime."
+    field: String!
     ascending: Boolean = true
 }
 

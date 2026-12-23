@@ -1129,17 +1129,18 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
     }
 
     @NotNull
-    private String getUsersOrder(@NotNull SMUserFilter filter) {
-        String column = switch (filter.getOrderField()) {
-            case USER_ID -> "USER_ID";
-            case AUTH_ROLE -> "DEFAULT_AUTH_ROLE";
-            case ENABLED -> "IS_ACTIVE";
-            case LAST_LOGIN -> "LAST_LOGIN_TIME";
-        };
+    private String getUsersOrder(@NotNull SMUserFilter filter) throws DBCException {
         String direction = filter.isAscending() ? " ASC" : " DESC";
-        if (filter.getOrderField() == SMUserFilter.OrderField.USER_ID) {
-            return column + direction;
+        String field = filter.getOrderField();
+        if (field == null || "userId".equals(field)) {
+            return "USER_ID" + direction;
         }
+        String column = switch (field) {
+            case "authRole" -> "DEFAULT_AUTH_ROLE";
+            case "enabled" -> "IS_ACTIVE";
+            case "lastLoginTime" -> "LAST_LOGIN_TIME";
+            default -> throw new DBCException("Unsupported user ordering field");
+        };
         // CASE keeps missing values last on all supported database dialects.
         return "CASE WHEN " + column + " IS NULL THEN 1 ELSE 0 END, " + column + direction + ", USER_ID ASC";
     }
