@@ -130,8 +130,12 @@ export class ResultSetTableFooterMenuService {
               label = cancelling ? 'ui_processing_canceling' : 'ui_processing_cancel';
               icon = 'cross';
             } else {
-              const currentCount = result.loadedFully ? result.count : `${result.count}+`;
-              label = String(result.totalCount ?? currentCount);
+              const count = result.totalCount ?? result.count;
+              label = count.toLocaleString();
+
+              if (result.totalCount == null && !result.loadedFully) {
+                label += '+';
+              }
             }
 
             return { ...action.info, label, icon };
