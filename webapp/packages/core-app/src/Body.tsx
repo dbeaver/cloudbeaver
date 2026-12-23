@@ -6,10 +6,10 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import { useDeferredValue, useLayoutEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 
 import { DialogsPortal, Loader, s, useResource, useS } from '@cloudbeaver/core-blocks';
-import { HideAppLoadingScreen, useService } from '@cloudbeaver/core-di';
+import { useService } from '@cloudbeaver/core-di';
 import { Notifications } from '@cloudbeaver/core-notifications';
 import { ProjectInfoResource } from '@cloudbeaver/core-projects';
 import { CachedMapAllKey } from '@cloudbeaver/core-resource';
@@ -32,10 +32,6 @@ export const Body = observer(function Body() {
   useResource(Body, SessionPermissionsResource, undefined);
   const screenService = useService(ScreenService);
   const Screen = screenService.screen?.component;
-  const params = screenService.routerService.params;
-  const screen = useMemo(() => Screen && <Screen {...params} />, [Screen, params]);
-  // Keep the startup screen visible until React can commit the first route.
-  const deferredScreen = useDeferredValue(screen, null);
   const { backendVersion } = useAppVersion();
 
   // TODO: must be loaded in place where it is used
@@ -68,9 +64,8 @@ export const Body = observer(function Body() {
           )}
         >
           <Loader className={s(styles, { loader: true })} suspense>
-            {deferredScreen}
+            {Screen && <Screen {...screenService.routerService.params} />}
           </Loader>
-          {deferredScreen !== null && <HideAppLoadingScreen />}
           <Loader suspense overlay>
             <DialogsPortal />
           </Loader>
