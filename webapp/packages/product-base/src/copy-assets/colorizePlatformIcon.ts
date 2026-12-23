@@ -7,7 +7,7 @@
  */
 import type { Window } from 'happy-dom';
 
-import { PLATFORM_ICON_CSS_PREFIX } from '@cloudbeaver/core-utils/platform-icons';
+import { PLATFORM_ICON_CSS_PREFIX } from '@cloudbeaver/core-utils';
 
 const iconRoles = new Map([
   ['#71717a', 'default'],

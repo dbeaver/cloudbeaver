@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { resolveIcon } from '@cloudbeaver/core-utils/platform-icons';
+import { resolveIcon } from '@cloudbeaver/core-utils';
 
 import { s } from './s.js';
 import style from './StaticImage.module.css';

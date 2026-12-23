@@ -10,7 +10,7 @@ import { existsSync, globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Plugin } from 'vite';
 
-import { getPlatformIconId } from '@cloudbeaver/core-utils/platform-icons';
+import { getPlatformIconId } from '@cloudbeaver/core-utils';
 
 import { colorizePlatformIcon } from './colorizePlatformIcon.js';
 
