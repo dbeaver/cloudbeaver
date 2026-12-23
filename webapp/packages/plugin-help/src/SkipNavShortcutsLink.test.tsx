@@ -15,11 +15,11 @@ import { LocalizationService } from '@cloudbeaver/core-localization';
 import { SessionExpireService } from '@cloudbeaver/core-root';
 import { ActionService, KeyBindingService } from '@cloudbeaver/core-view';
 
-import { registerHelpAction } from './registerHelpAction.js';
+import { registerHelpAction } from './actions/registerHelpAction.js';
 
 // Keep the cost of transforming the lazy dialog's dependency graph outside the interaction timeout.
 beforeAll(async () => {
-  await import('../Shortcuts/ShortcutsDialog.js');
+  await import('./Shortcuts/ShortcutsDialog.js');
 });
 
 afterEach(() => vi.unstubAllGlobals());
