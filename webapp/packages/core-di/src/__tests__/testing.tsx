@@ -5,10 +5,11 @@
  * Licensed under the Apache License, Version 2.0.
  * You may obtain a copy of the License at the project root.
  */
-import { render, type RenderResult } from '@testing-library/react';
+import { render, renderHook, type RenderHookResult, type RenderResult } from '@testing-library/react';
+import { userEvent, type UserEvent } from '@testing-library/user-event';
 import { type IServiceCollection, type IServiceProvider, ServiceContainerBuilder, value } from '@wroud/di';
 import { ServiceProvider } from '@wroud/di-react';
-import type { ReactElement } from 'react';
+import type { PropsWithChildren, ReactElement } from 'react';
 import { onTestFinished } from 'vitest';
 
 export type TestModule = (services: IServiceCollection) => void;
@@ -63,17 +64,33 @@ export function createTestService<T extends object>(service: new (...args: any[]
   return provider.getService(service);
 }
 
-/** Render with the same provider on rerenders. Vitest runs finish hooks in reverse order. */
-export function renderInApp(element: ReactElement, ...modules: TestModule[]): RenderResult {
+function createRenderOptions(modules: TestModule[]) {
   const provider = createTestContainer(...modules);
-  const result = render(element, {
-    wrapper: ({ children }) => <ServiceProvider provider={provider}>{children}</ServiceProvider>,
-  });
+  const container = document.body.appendChild(document.createElement('div'));
 
-  onTestFinished(() => {
-    result.unmount();
-    result.container.remove();
-  });
+  // Finish hooks run in reverse order: unmount, remove the host, then dispose services.
+  onTestFinished(() => container.remove());
+
+  return {
+    container,
+    baseElement: document.body,
+    wrapper: ({ children }: PropsWithChildren) => <ServiceProvider provider={provider}>{children}</ServiceProvider>,
+  };
+}
+
+export function renderInApp(element: ReactElement, ...modules: TestModule[]): RenderResult & { user: UserEvent } {
+  const user = userEvent.setup();
+  const view = render(element, createRenderOptions(modules));
+
+  onTestFinished(view.unmount);
+
+  return { ...view, user };
+}
+
+export function renderHookInApp<T>(hook: () => T, ...modules: TestModule[]): RenderHookResult<T, void> {
+  const result = renderHook<T, void>(hook, createRenderOptions(modules));
+
+  onTestFinished(result.unmount);
 
   return result;
 }
