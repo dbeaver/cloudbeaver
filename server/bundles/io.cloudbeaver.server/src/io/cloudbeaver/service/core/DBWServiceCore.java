@@ -139,6 +139,7 @@ public interface DBWServiceCore extends DBWService {
         @Nullable String selectedCredentials
     ) throws DBWebException;
 
+    @WebAction
     @WebProjectAction(requireProjectPermissions = {RMConstants.PERMISSION_PROJECT_DATASOURCES_EDIT})
     WebConnectionInfo createConnection(
         @NotNull WebSession webSession,
@@ -146,6 +147,7 @@ public interface DBWServiceCore extends DBWService {
         @WebParameterSecure @NotNull Map<String, Object> connectionConfig
     ) throws DBWebException;
 
+    @WebAction
     @WebProjectAction(requireProjectPermissions = {RMConstants.PERMISSION_PROJECT_DATASOURCES_EDIT})
     WebConnectionInfo updateConnection(
         @NotNull WebSession webSession,
@@ -153,6 +155,7 @@ public interface DBWServiceCore extends DBWService {
         @NotNull Map<String, Object> connectionConfig
     ) throws DBWebException;
 
+    @WebAction
     @WebProjectAction(requireProjectPermissions = {RMConstants.PERMISSION_PROJECT_DATASOURCES_EDIT})
     boolean deleteConnection(
         @NotNull WebSession webSession,
@@ -160,6 +163,7 @@ public interface DBWServiceCore extends DBWService {
         @NotNull String connectionId
     ) throws DBWebException;
 
+    @WebAction
     @WebProjectAction(requireProjectPermissions = {RMConstants.PERMISSION_PROJECT_DATASOURCES_EDIT})
     WebConnectionInfo copyConnectionFromNode(
         @NotNull WebSession webSession,
@@ -168,6 +172,7 @@ public interface DBWServiceCore extends DBWService {
         @NotNull Map<String, Object> connectionConfig
     ) throws DBWebException;
 
+    @WebAction
     @WebProjectAction(requireProjectPermissions = {RMConstants.PERMISSION_PROJECT_DATASOURCES_EDIT})
     WebConnectionInfo testConnection(
         @NotNull WebSession webSession,
@@ -175,6 +180,7 @@ public interface DBWServiceCore extends DBWService {
         @NotNull Map<String, Object> connectionConfig
     ) throws DBWebException;
 
+    @WebAction
     @WebProjectAction(requireProjectPermissions = {RMConstants.PERMISSION_PROJECT_DATASOURCES_EDIT})
     boolean changeConnectionUserPassword(
         @NotNull WebSession webSession,
@@ -184,6 +190,7 @@ public interface DBWServiceCore extends DBWService {
         @WebParameterSecure @NotNull String newPassword
     ) throws DBWebException;
 
+    @WebAction
     @WebProjectAction(requireProjectPermissions = {RMConstants.PERMISSION_PROJECT_DATASOURCES_EDIT})
     WebNetworkEndpointInfo testNetworkHandler(
         @NotNull WebSession webSession,
@@ -204,6 +211,7 @@ public interface DBWServiceCore extends DBWService {
     ///////////////////////////////////////////
     // Folders
 
+    @WebAction
     @WebProjectAction(requireProjectPermissions = {RMConstants.PERMISSION_PROJECT_DATASOURCES_EDIT})
     WebConnectionFolderInfo createConnectionFolder(
         @NotNull WebSession session,
@@ -211,6 +219,7 @@ public interface DBWServiceCore extends DBWService {
         @Nullable String parentNodePath,
         @NotNull String newName) throws DBWebException;
 
+    @WebAction
     @WebProjectAction(requireProjectPermissions = {RMConstants.PERMISSION_PROJECT_DATASOURCES_EDIT})
     WebConnectionFolderInfo renameConnectionFolder(
         @NotNull WebSession session,
@@ -219,6 +228,7 @@ public interface DBWServiceCore extends DBWService {
         @NotNull String folderPath,
         @NotNull String newName) throws DBWebException;
 
+    @WebAction
     @WebProjectAction(requireProjectPermissions = {RMConstants.PERMISSION_PROJECT_DATASOURCES_EDIT})
     boolean deleteConnectionFolder(
         @NotNull WebSession session,
