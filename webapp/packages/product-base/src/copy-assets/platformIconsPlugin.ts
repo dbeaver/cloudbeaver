@@ -13,7 +13,6 @@ import type { Plugin } from 'vite';
 import { getPlatformIconId } from '@cloudbeaver/core-utils/platform-icons';
 
 import { colorizePlatformIcon } from './colorizePlatformIcon.js';
-import { readPlatformIconPalette } from './readPlatformIconPalette.js';
 
 function isPlatformIcon(file: string): boolean {
   const iconPath = /^(?:org\.jkiss\.dbeaver|com\.dbeaver)\.[\w.-]+\/icons\/([\w./-]+\.svg)$/.exec(file)?.[1];
@@ -22,13 +21,15 @@ function isPlatformIcon(file: string): boolean {
   return !!iconPath && (iconPath.includes('/') || !/logo|icon/.test(iconPath));
 }
 
-function* readPlatformIcons(root: string, window: Window, roleByColor: ReadonlyMap<string, string>) {
+function* readPlatformIcons(root: string, window: Window) {
   if (!existsSync(root)) {
     return;
   }
 
-  for (const file of globSync('*/icons/**/*.svg', { cwd: root }).sort()) {
-    const key = file.split(path.sep).join('/');
+  const moduleName = path.basename(root);
+
+  for (const file of globSync('icons/**/*.svg', { cwd: root }).sort()) {
+    const key = moduleName + '/' + file.split(path.sep).join('/');
 
     if (!isPlatformIcon(key)) {
       continue;
@@ -40,7 +41,7 @@ function* readPlatformIcons(root: string, window: Window, roleByColor: ReadonlyM
     const hasPng = existsSync(stem + '.png') || existsSync(stem + '@2x.png');
 
     const id = getPlatformIconId(hasPng ? key : key.slice(0, -4));
-    const symbol = colorizePlatformIcon(window, readFileSync(name, 'utf8'), id, roleByColor);
+    const symbol = colorizePlatformIcon(window, readFileSync(name, 'utf8'), id);
 
     if (symbol) {
       yield symbol;
@@ -48,7 +49,7 @@ function* readPlatformIcons(root: string, window: Window, roleByColor: ReadonlyM
   }
 }
 
-export function platformIconsPlugin(directories: string[]): Plugin {
+export function platformIconsPlugin(modules: string[]): Plugin {
   const home = process.env['DBEAVER_DEV_HOME'] || path.resolve('../../../..');
   let sprite = '';
 
@@ -58,14 +59,7 @@ export function platformIconsPlugin(directories: string[]): Plugin {
       const window = new Window({ settings: { disableJavaScriptEvaluation: true, disableJavaScriptFileLoading: true, disableCSSFileLoading: true } });
 
       try {
-        const palette = readPlatformIconPalette(window, home);
-
-        if (!palette) {
-          return;
-        }
-
-        const symbols = directories.flatMap(directory => Array.from(readPlatformIcons(path.resolve(home, directory), window, palette.roleByColor)));
-        sprite = `<style>${palette.css}</style>${symbols.join('')}`;
+        sprite = modules.flatMap(directory => Array.from(readPlatformIcons(path.resolve(home, directory), window))).join('');
       } finally {
         await window.happyDOM.close();
       }

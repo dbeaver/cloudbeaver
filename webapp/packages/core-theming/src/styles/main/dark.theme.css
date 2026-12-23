@@ -13,3 +13,17 @@
 @import '../shared/variables.css';
 @import '../shared/link.css';
 @import '../shared/branding.css';
+
+@layer base {
+  .theme-dark {
+    --dbv-icon-default: #cccccc;
+    --dbv-icon-secondary: #8f8985;
+    --dbv-icon-accent: #4489bf;
+    --dbv-icon-tip: #51b5a6;
+    --dbv-icon-attention: #dc8b4a;
+    --dbv-icon-positive: #62a858;
+    --dbv-icon-important: #b284e3;
+    --dbv-icon-danger: #e17a60;
+    --dbv-icon-background: #434349;
+  }
+}

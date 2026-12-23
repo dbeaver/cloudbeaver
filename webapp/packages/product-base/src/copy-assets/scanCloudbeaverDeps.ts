@@ -9,7 +9,8 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
-export function scanCloudbeaverDeps(packagePath: string): string[] {
+export function scanCloudbeaverDeps(packagePath: string): { directories: string[]; platformIconModules: string[] } {
+  const platformIconModules = new Set<string>();
   const seen = new Set<string>();
   const pending = [fs.realpathSync(packagePath)];
 
@@ -20,8 +21,12 @@ export function scanCloudbeaverDeps(packagePath: string): string[] {
 
     seen.add(manifest);
 
-    const { dependencies, peerDependencies } = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+    const { dependencies, peerDependencies, platformIconModules: modules = [] } = JSON.parse(fs.readFileSync(manifest, 'utf8'));
     const require = createRequire(manifest);
+
+    for (const module of modules) {
+      platformIconModules.add(module);
+    }
 
     for (const name of Object.keys({ ...dependencies, ...peerDependencies })) {
       if (!name.startsWith('@cloudbeaver/')) {
@@ -42,5 +47,8 @@ export function scanCloudbeaverDeps(packagePath: string): string[] {
     }
   }
 
-  return Array.from(seen, manifest => path.dirname(manifest));
+  return {
+    directories: Array.from(seen, manifest => path.dirname(manifest)),
+    platformIconModules: Array.from(platformIconModules).sort(),
+  };
 }

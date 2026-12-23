@@ -9,6 +9,21 @@ import type { Window } from 'happy-dom';
 
 import { PLATFORM_ICON_CSS_PREFIX } from '@cloudbeaver/core-utils/platform-icons';
 
+const iconRoles = new Map([
+  ['#71717a', 'default'],
+  ['#b7b1ad', 'secondary'],
+  ['#3387c5', 'accent'],
+  ['#338ecc', 'accent'],
+  ['#338bc9', 'accent'],
+  ['#3388c6', 'accent'],
+  ['#14b8a6', 'tip'],
+  ['#ed8000', 'attention'],
+  ['#4fa143', 'positive'],
+  ['#b778f4', 'important'],
+  ['#f44d20', 'danger'],
+  ['#ffffff', 'background'],
+]);
+
 function normalizePaint(value: string): string {
   const color = value.trim().toLowerCase();
 
@@ -19,7 +34,7 @@ function normalizePaint(value: string): string {
   return color.replace(/^#([a-f0-9])([a-f0-9])([a-f0-9])$/, '#$1$1$2$2$3$3');
 }
 
-export function colorizePlatformIcon(window: Window, svgSource: string, id: string, roleByColor: ReadonlyMap<string, string>): string | undefined {
+export function colorizePlatformIcon(window: Window, svgSource: string, id: string): string | undefined {
   const document = new window.DOMParser().parseFromString(svgSource, 'image/svg+xml');
   const root = document.documentElement;
 
@@ -71,7 +86,7 @@ export function colorizePlatformIcon(window: Window, svgSource: string, id: stri
     for (const property of ['fill', 'stroke'] as const) {
       const style = element instanceof window.SVGElement && element.style.getPropertyValue(property);
       const value = style || element.getAttribute(property);
-      const role = value && roleByColor.get(normalizePaint(value));
+      const role = value && iconRoles.get(normalizePaint(value));
 
       if (role) {
         hasThemeColor = true;
