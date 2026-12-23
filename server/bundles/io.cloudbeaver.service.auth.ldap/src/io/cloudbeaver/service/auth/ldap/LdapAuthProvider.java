@@ -728,8 +728,6 @@ public class LdapAuthProvider implements SMAuthProviderExternal<SMSession>, SMBr
         @NotNull Map<String, Object> authParameters
     ) {
         DirContext context = null;
-        Set<String> result = new LinkedHashSet<>();
-        boolean authoritative = true;
         try {
             Map<String, String> environment = creteAuthEnvironment(ldapSettings);
             if (CommonUtils.isEmpty(ldapSettings.getBindUserDN())) {
@@ -749,33 +747,10 @@ public class LdapAuthProvider implements SMAuthProviderExternal<SMSession>, SMBr
             }
 
             context = initConnection(environment);
-            // Run both lookups independently: a failure in one must not discard the groups
-            // already collected by the other.
-            try {
-                LdapTeamAssignments groupsByMemberOfAttribute = findGroupsByMemberOfAttributeResult(fullDN, context);
-                log.debug("Found " + groupsByMemberOfAttribute.teamIds().size() + " groups by memberOf attribute");
-                result.addAll(groupsByMemberOfAttribute.teamIds());
-                authoritative &= groupsByMemberOfAttribute.authoritative();
-            } catch (Exception e) {
-                log.error("Failed to fetch groups by memberOf attribute. " + e.getMessage());
-                authoritative = false;
-            }
-            try {
-                LdapTeamAssignments groupsByMemberAttribute = findGroupsByMemberAttributeResult(
-                    fullDN,
-                    ldapSettings,
-                    context
-                );
-                log.debug("Found " + groupsByMemberAttribute.teamIds().size() + " groups by member attribute");
-                result.addAll(groupsByMemberAttribute.teamIds());
-                authoritative &= groupsByMemberAttribute.authoritative();
-            } catch (Exception e) {
-                log.error("Failed to fetch groups by member attribute. " + e.getMessage());
-                authoritative = false;
-            }
+            return resolveGroupsForMember(fullDN, ldapSettings, context);
         } catch (Exception e) {
             log.error("Group not found. " + e.getMessage());
-            authoritative = false;
+            return new LdapTeamAssignments(List.of(), false);
         } finally {
             try {
                 if (context != null) {
@@ -784,6 +759,40 @@ public class LdapAuthProvider implements SMAuthProviderExternal<SMSession>, SMBr
             } catch (Exception e) {
                 log.error("Close resource of ldap group search failed", e);
             }
+        }
+    }
+
+    @NotNull
+    protected LdapTeamAssignments resolveGroupsForMember(
+        @NotNull String fullDN,
+        @NotNull LdapSettings ldapSettings,
+        @NotNull DirContext context
+    ) {
+        Set<String> result = new LinkedHashSet<>();
+        boolean authoritative = true;
+        // Run both lookups independently: a failure in one must not discard the groups
+        // already collected by the other.
+        try {
+            LdapTeamAssignments groupsByMemberOfAttribute = findGroupsByMemberOfAttributeResult(fullDN, context);
+            log.debug("Found " + groupsByMemberOfAttribute.teamIds().size() + " groups by memberOf attribute");
+            result.addAll(groupsByMemberOfAttribute.teamIds());
+            authoritative &= groupsByMemberOfAttribute.authoritative();
+        } catch (Exception e) {
+            log.error("Failed to fetch groups by memberOf attribute. " + e.getMessage());
+            authoritative = false;
+        }
+        try {
+            LdapTeamAssignments groupsByMemberAttribute = findGroupsByMemberAttributeResult(
+                fullDN,
+                ldapSettings,
+                context
+            );
+            log.debug("Found " + groupsByMemberAttribute.teamIds().size() + " groups by member attribute");
+            result.addAll(groupsByMemberAttribute.teamIds());
+            authoritative &= groupsByMemberAttribute.authoritative();
+        } catch (Exception e) {
+            log.error("Failed to fetch groups by member attribute. " + e.getMessage());
+            authoritative = false;
         }
         log.debug("Resolved " + result.size() + " external group id(s) for member '" + fullDN + "': " + result);
         return new LdapTeamAssignments(new ArrayList<>(result), authoritative);
