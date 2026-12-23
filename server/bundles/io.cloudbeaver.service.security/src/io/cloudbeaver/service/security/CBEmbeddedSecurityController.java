@@ -437,7 +437,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         @NotNull SMUserImportList userImportList,
         @NotNull Set<String> updatedUsers
     ) throws DBException, SQLException {
-        SMTeam[] teams = getProvisioningTeams(userImportList);
+        Set<String> mappedTeamIds = getProvisioningTeamIds(userImportList);
         List<SMUserProvisioning> users = userImportList.getUsers();
         List<SMUserProvisioning> importedUsers = new ArrayList<>();
         Set<String> seen = new HashSet<>();
@@ -479,7 +479,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
             if (CommonUtils.isNotEmpty(userImportList.getAuthProviderId())) {
                 String providerId = userImportList.getAuthProviderId();
                 linkProvisionedAuthProvider(connection, targetUserId, providerId);
-                if (assignProvisionedTeams(connection, targetUserId, providerId, user, teams) && !created) {
+                if (assignProvisionedTeams(connection, targetUserId, providerId, user, mappedTeamIds) && !created) {
                     updatedUsers.add(targetUserId);
                 }
             }
@@ -488,9 +488,23 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
     }
 
     @NotNull
-    private SMTeam[] getProvisioningTeams(@NotNull SMUserImportList importList) throws DBCException {
-        return importList.getUsers().stream().anyMatch(user -> !user.getExternalTeamIds().isEmpty())
-            ? readAllTeams() : new SMTeam[0];
+    private Set<String> getProvisioningTeamIds(@NotNull SMUserImportList importList) throws DBCException {
+        String providerId = importList.getAuthProviderId();
+        if (CommonUtils.isEmpty(providerId) || importList.getUsers().stream().allMatch(user -> user.getTeamIds().isEmpty())) {
+            return Set.of();
+        }
+        WebAuthProviderDescriptor provider = WebAuthProviderRegistry.getInstance().getAuthProvider(providerId);
+        if (provider == null || !(provider.getInstance() instanceof SMAuthProviderAssigner assigner)) {
+            return Set.of();
+        }
+        String field = assigner.getExternalTeamIdMetadataFieldName();
+        if (CommonUtils.isEmpty(field)) {
+            return Set.of();
+        }
+        return Arrays.stream(readAllTeams())
+            .filter(team -> CommonUtils.isNotEmpty(team.getMetaParameters().get(field)))
+            .map(SMTeam::getTeamId)
+            .collect(Collectors.toSet());
     }
 
     private boolean assignProvisionedTeams(
@@ -498,18 +512,11 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         @NotNull String userId,
         @NotNull String providerId,
         @NotNull SMUserProvisioning user,
-        @NotNull SMTeam[] teams
-    ) throws DBException, SQLException {
-        if (user.getExternalTeamIds().isEmpty()) {
-            return false;
-        }
-        WebAuthProviderDescriptor provider = WebAuthProviderRegistry.getInstance().getAuthProvider(providerId);
-        if (provider == null) {
-            return false;
-        }
-        String[] teamIds = resolveMappedTeams(provider, user.getExternalTeamIds(), teams);
+        @NotNull Set<String> mappedTeamIds
+    ) throws DBCException, SQLException {
+        String[] teamIds = user.getTeamIds().stream().filter(mappedTeamIds::contains).toArray(String[]::new);
         // Provisioning only reports confirmed memberships. A partial list must not revoke existing grants.
-        return teamIds != null && teamIds.length > 0 && syncAuthProviderTeams(connection, userId, providerId, teamIds, false);
+        return teamIds.length > 0 && syncAuthProviderTeams(connection, userId, providerId, teamIds, false);
     }
 
     protected void linkProvisionedAuthProvider(
@@ -555,7 +562,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         }
         try (Connection connection = database.openConnection();
              JDBCTransaction transaction = new JDBCTransaction(connection)) {
-            SMTeam[] teams = getProvisioningTeams(userImportList);
+            Set<String> mappedTeamIds = getProvisioningTeamIds(userImportList);
             Set<String> updatedUsers = new HashSet<>();
             for (SMUserProvisioning user : userImportList.getUsers()) {
                 String userId = extractUserId(user);
@@ -570,7 +577,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                     throw new DBException("Imported user '" + userId + "' not found");
                 }
                 linkProvisionedAuthProvider(connection, existingUserId, authProviderId);
-                if (assignProvisionedTeams(connection, existingUserId, authProviderId, user, teams)) {
+                if (assignProvisionedTeams(connection, existingUserId, authProviderId, user, mappedTeamIds)) {
                     updatedUsers.add(existingUserId);
                 }
             }

@@ -20,6 +20,8 @@ import org.jkiss.code.NotNull;
 import org.jkiss.code.Nullable;
 import org.jkiss.dbeaver.model.data.json.JSONUtils;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -30,15 +32,23 @@ public class SMProvisioningFilter {
     private final Integer limit;
 
     @NotNull
-    private Set<String> mappedTeamIds = Set.of();
+    private Map<String, List<String>> teamIdsByGroup = Map.of();
 
     @NotNull
-    public Set<String> getMappedTeamIds() {
-        return mappedTeamIds;
+    public Set<String> getMappedGroupIds() {
+        return teamIdsByGroup.keySet();
     }
 
-    public void setMappedTeamIds(@NotNull Set<String> mappedTeamIds) {
-        this.mappedTeamIds = mappedTeamIds;
+    public void setTeamIdsByGroup(@NotNull Map<String, List<String>> teamIdsByGroup) {
+        this.teamIdsByGroup = teamIdsByGroup;
+    }
+
+    @NotNull
+    public List<String> resolveTeamIds(@NotNull Collection<String> groupIds) {
+        return groupIds.stream()
+            .flatMap(groupId -> teamIdsByGroup.getOrDefault(groupId, List.of()).stream())
+            .distinct()
+            .toList();
     }
 
     public SMProvisioningFilter(Map<String, Object> params) {

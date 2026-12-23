@@ -82,9 +82,22 @@ public class ExternalUserTeamSynchronizationTest extends CloudbeaverMockTest {
     }
 
     @Test
-    public void importMapsExternalGroupsAndPreservesMembershipOnPartialReimport() throws DBException {
+    public void importIgnoresUnmappedTeamsAndRawProviderGroups() throws DBException {
+        var user = new SMUserProvisioning(userId, Map.of(), null, List.of(teamId, EXTERNAL_GROUP));
+        var users = new SMUserImportList(List.of(user), null, LdapAuthProvider.LDAP_AUTH_PROVIDER_ID);
+        controller.importUsers(users);
+        assertFalse(Arrays.stream(controller.getUserTeams(userId)).anyMatch(team -> teamId.equals(team.getTeamId())));
+
         controller.setSubjectMetas(teamId, Map.of(LdapConstants.LDAP_META_GROUP_NAME, EXTERNAL_GROUP));
-        var user = new SMUserProvisioning(userId, Map.of(), null, List.of(EXTERNAL_GROUP.toUpperCase(), "unmapped"));
+        var rawGroup = new SMUserProvisioning(userId, Map.of(), null, List.of(EXTERNAL_GROUP));
+        controller.importUsers(new SMUserImportList(List.of(rawGroup), null, LdapAuthProvider.LDAP_AUTH_PROVIDER_ID));
+        assertFalse(Arrays.stream(controller.getUserTeams(userId)).anyMatch(team -> teamId.equals(team.getTeamId())));
+    }
+
+    @Test
+    public void importUsesCloudBeaverTeamIdsAndPreservesMembershipOnPartialReimport() throws DBException {
+        controller.setSubjectMetas(teamId, Map.of(LdapConstants.LDAP_META_GROUP_NAME, EXTERNAL_GROUP));
+        var user = new SMUserProvisioning(userId, Map.of(), null, List.of(teamId, "unmapped"));
         controller.importUsers(new SMUserImportList(List.of(user), null, LdapAuthProvider.LDAP_AUTH_PROVIDER_ID));
         assertTrue(Arrays.stream(controller.getUserTeams(userId)).anyMatch(team ->
             teamId.equals(team.getTeamId()) && team.getGrantType() == SMTeamGrantType.AUTH_PROVIDER));
