@@ -5,21 +5,18 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { makeObservable, observable } from 'mobx';
 
 import { ResultDataFormat, type SqlResultRow, type AsyncUpdateResultsDataBatchMutationVariables } from '@cloudbeaver/core-sdk';
 
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import type { IDatabaseResultSet } from '../../IDatabaseResultSet.js';
 import { DatabaseEditAction } from '../DatabaseEditAction.js';
 import { DatabaseEditChangeType, type IDatabaseDataEditApplyActionData } from '../IDatabaseDataEditAction.js';
 import { DocumentDataAction } from './DocumentDataAction.js';
 import type { IDatabaseDataDocument } from './IDatabaseDataDocument.js';
 import type { IDocumentElementKey } from './IDocumentElementKey.js';
-import { injectable } from '@cloudbeaver/core-di';
-import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, DocumentDataAction])
 export class DocumentEditAction<
   TKey extends IDocumentElementKey = IDocumentElementKey,
   TValue extends IDatabaseDataDocument = IDatabaseDataDocument,
@@ -28,12 +25,11 @@ export class DocumentEditAction<
   static override dataFormat = [ResultDataFormat.Document];
 
   readonly editedElements: Map<number, TValue>;
-  private readonly data: DocumentDataAction<TKey, TValue, TResult>;
+  private readonly data = inject(DocumentDataAction) as unknown as DocumentDataAction<TKey, TValue, TResult>;
 
-  constructor(source: IDatabaseDataSource, result: IDatabaseDataResult, data: DocumentDataAction<TKey, TValue, TResult>) {
-    super(source as unknown as IDatabaseDataSource<unknown, TResult>, result as TResult);
+  constructor() {
+    super();
     this.editedElements = new Map();
-    this.data = data;
 
     makeObservable(this, {
       editedElements: observable,

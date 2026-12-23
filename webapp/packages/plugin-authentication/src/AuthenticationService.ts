@@ -18,7 +18,7 @@ import {
   UserInfoResource,
   type UserLogoutInfo,
 } from '@cloudbeaver/core-authentication';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { Executor, ExecutorInterrupter, type IExecutionContextProvider, type IExecutorHandler } from '@cloudbeaver/core-executor';
@@ -34,22 +34,21 @@ import { isAutoLoginSessionAction } from './isAutoLoginSessionAction.js';
 
 export type AuthEventType = 'before' | 'after';
 
-@injectable(() => [
-  ScreenService,
-  AppAuthService,
-  AuthDialogService,
-  UserInfoResource,
-  NotificationService,
-  AdministrationScreenService,
-  AuthProviderService,
-  AuthProvidersResource,
-  SessionDataResource,
-  ServerConfigResource,
-  WindowsService,
-  SessionActionService,
-  NavigationService,
-])
 export class AuthenticationService extends Bootstrap {
+  private readonly screenService = inject(ScreenService);
+  private readonly appAuthService = inject(AppAuthService);
+  private readonly authDialogService = inject(AuthDialogService);
+  private readonly userInfoResource = inject(UserInfoResource);
+  private readonly notificationService = inject(NotificationService);
+  private readonly administrationScreenService = inject(AdministrationScreenService);
+  private readonly authProviderService = inject(AuthProviderService);
+  private readonly authProvidersResource = inject(AuthProvidersResource);
+  private readonly sessionDataResource = inject(SessionDataResource);
+  private readonly serverConfigResource = inject(ServerConfigResource);
+  private readonly windowsService = inject(WindowsService);
+  private readonly sessionActionService = inject(SessionActionService);
+  private readonly navigationService = inject(NavigationService);
+
   readonly onLogout: Executor<AuthEventType>;
   readonly onLogin: Executor<AuthEventType>;
 
@@ -58,28 +57,14 @@ export class AuthenticationService extends Bootstrap {
 
   private authPromise: Promise<DialogueStateResult> | null;
 
-  constructor(
-    private readonly screenService: ScreenService,
-    private readonly appAuthService: AppAuthService,
-    private readonly authDialogService: AuthDialogService,
-    private readonly userInfoResource: UserInfoResource,
-    private readonly notificationService: NotificationService,
-    private readonly administrationScreenService: AdministrationScreenService,
-    private readonly authProviderService: AuthProviderService,
-    private readonly authProvidersResource: AuthProvidersResource,
-    private readonly sessionDataResource: SessionDataResource,
-    private readonly serverConfigResource: ServerConfigResource,
-    private readonly windowsService: WindowsService,
-    private readonly sessionActionService: SessionActionService,
-    private readonly navigationService: NavigationService,
-  ) {
+  constructor() {
     super();
 
     this.onLogout = new Executor();
     this.onLogin = new Executor();
 
     this.onLogout.before(this.navigationService.navigationTask);
-    this.onLogin.before(this.navigationService.navigationTask, undefined, () => userInfoResource.isAnonymous());
+    this.onLogin.before(this.navigationService.navigationTask, undefined, () => this.userInfoResource.isAnonymous());
 
     this.authPromise = null;
     this.configureAuthProvider = null;

@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { EAdminPermission, HIGHEST_SETTINGS_LAYER, SessionPermissionsResource } from '@cloudbeaver/core-root';
 import {
   createSettingsOverrideResolver,
@@ -27,8 +27,12 @@ const settingsSchema = schema.object({
 
 export type ConnectionsSettings = schema.infer<typeof settingsSchema>;
 
-@injectable(() => [SettingsProviderService, SettingsManagerService, SettingsResolverService, SessionPermissionsResource])
 export class ConnectionsSettingsService {
+  private readonly settingsProviderService = inject(SettingsProviderService);
+  private readonly settingsManagerService = inject(SettingsManagerService);
+  private readonly settingsResolverService = inject(SettingsResolverService);
+  private readonly sessionPermissionsResource = inject(SessionPermissionsResource);
+
   get canReadMetadata(): boolean {
     return (
       this.sessionPermissionsResource.has(EAdminPermission.admin) ||
@@ -41,14 +45,9 @@ export class ConnectionsSettingsService {
   }
   readonly settings: SettingsProvider<typeof settingsSchema>;
 
-  constructor(
-    private readonly settingsProviderService: SettingsProviderService,
-    private readonly settingsManagerService: SettingsManagerService,
-    settingsResolverService: SettingsResolverService,
-    private readonly sessionPermissionsResource: SessionPermissionsResource,
-  ) {
+  constructor() {
     this.settings = this.settingsProviderService.createSettings(settingsSchema);
-    settingsResolverService.addResolver(
+    this.settingsResolverService.addResolver(
       HIGHEST_SETTINGS_LAYER,
       createSettingsOverrideResolver<typeof settingsSchema>(this.settingsProviderService.settingsResolver, {
         'core.connections.readMetadata': READ_METADATA,

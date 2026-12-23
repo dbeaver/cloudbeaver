@@ -7,7 +7,7 @@
  */
 import { useContext, useEffect, useMemo, useState } from 'react';
 
-import { type IServiceConstructor, useService } from '@cloudbeaver/core-di';
+import { type ServiceId, useService } from '@cloudbeaver/core-di';
 import {
   CachedDataResource,
   type CachedDataResourceGetter,
@@ -96,7 +96,7 @@ export function useResource<
   TIncludes extends Readonly<CachedResourceContext<TResource>>,
 >(
   component: { name: string },
-  ctor: IServiceConstructor<TResource> | TResource,
+  ctor: ServiceId<TResource> | TResource,
   keyObj: TResource extends any ? TKeyArg | null | ResourceKeyWithIncludes<TKeyArg, TIncludes> : never,
   actions?: IActions,
 ): TResult<TResource, TKeyArg, TIncludes>;
@@ -107,7 +107,7 @@ export function useResource<
   TIncludes extends CachedResourceContext<TResource>,
 >(
   component: { name: string },
-  ctor: IServiceConstructor<TResource> | TResource,
+  ctor: ServiceId<TResource> | TResource,
   keyObj: TResource extends any ? TKeyArg | null | ResourceKeyWithIncludes<TKeyArg, TIncludes> : never,
   actions?: IActions,
 ): IMapResourceResult<TResource, TIncludes> | IMapResourceListResult<TResource, TIncludes> | IDataResourceResult<TResource, TIncludes> {
@@ -119,7 +119,7 @@ export function useResource<
   const [loadingException, setLoadingException] = useState<Error | null>(null);
   const [loadFunctionName] = useState(`${component.name}.useResource(${resource.getName()}).load` as const);
 
-  actions = useObjectRef(actions ?? ({} as any));
+  const currentActions = useObjectRef(actions ?? ({} as any));
 
   const { key, includes, isChanged } = useResourceStableKey(resource, keyObj);
 
@@ -150,7 +150,7 @@ export function useResource<
     return resource.data;
   }
 
-  const preloaded = actions?.active !== false;
+  const preloaded = currentActions?.active !== false;
   const [loadMutex] = useState(() => new mutex.Mutex());
 
   const refObj = useObjectRef(
@@ -174,7 +174,7 @@ export function useResource<
           } catch (exception: any) {
             console.error(exception);
 
-            if (actions?.silent !== true && this.errorContext) {
+            if (currentActions?.silent !== true && this.errorContext) {
               const resourceException: Error | Error[] | null = resource.getException(key);
 
               if (isContainsException(resourceException)) {
@@ -209,7 +209,7 @@ export function useResource<
   const loading = getComputed(() => key !== null && resource.isLoading(key));
   const loaded = getComputed(() => key === null || resource.isLoaded(key, includes));
   const outdated = getComputed(() => key === null || resource.isOutdated(key, includes));
-  const canLoad = key !== null && actions?.freeze !== true && preloaded && outdated && !loading && !sessionExpireService.expired;
+  const canLoad = key !== null && currentActions?.freeze !== true && preloaded && outdated && !loading && !sessionExpireService.expired;
 
   const result = useMemo<IMapResourceResult<TResource, TIncludes> | IMapResourceListResult<TResource, TIncludes>>(
     () => ({
@@ -281,7 +281,7 @@ export function useResource<
       return;
     }
 
-    if (actions?.silent !== true && errorContext) {
+    if (currentActions?.silent !== true && errorContext) {
       const errors = Array.isArray(result.exception) ? result.exception : [result.exception];
 
       for (const error of errors) {
@@ -290,7 +290,7 @@ export function useResource<
         }
       }
     }
-  }, [errorContext, actions?.silent, result.exception, result.isError()]);
+  }, [errorContext, currentActions?.silent, result.exception, result.isError()]);
 
   useEffect(() => {
     if (canLoad) {
@@ -305,7 +305,7 @@ export function useResource<
     [],
   );
 
-  if (actions?.forceSuspense) {
+  if (currentActions?.forceSuspense) {
     result.data;
   }
 

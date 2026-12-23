@@ -6,13 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { ObjectViewerNavTreeLinkMenuService } from './ObjectViewerNavTreeLinkMenuService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-object-viewer-nav-tree-link',
-
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(Bootstrap, ObjectViewerNavTreeLinkMenuService);
-  },
-});
+export default Layer.module(ObjectViewerNavTreeLinkMenuService);

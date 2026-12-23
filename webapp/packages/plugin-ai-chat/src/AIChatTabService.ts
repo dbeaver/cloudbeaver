@@ -6,8 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { inject } from '@cloudbeaver/core-di';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable } from '@cloudbeaver/core-di';
 import { SideBarPanelService } from '@cloudbeaver/core-ui';
 import { getCachedDataResourceLoaderState } from '@cloudbeaver/core-resource';
 
@@ -18,13 +18,10 @@ const AI_CHAT_TAB_ID = 'ai-chat-tab';
 
 const AIChatPanel = importLazyComponent(() => import('./AIChatPanel.js').then(m => m.AIChatPanel));
 
-@injectable(() => [SideBarPanelService, AIChatService, AIFunctionsResource])
 export class AIChatTabService {
-  constructor(
-    private readonly sideBarPanelService: SideBarPanelService,
-    private readonly aiChatService: AIChatService,
-    private readonly aiFunctionsResource: AIFunctionsResource,
-  ) {}
+  private readonly sideBarPanelService = inject(SideBarPanelService);
+  private readonly aiChatService = inject(AIChatService);
+  private readonly aiFunctionsResource = inject(AIFunctionsResource);
 
   register(): void {
     this.sideBarPanelService.tabsContainer.add({

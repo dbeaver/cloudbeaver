@@ -7,24 +7,19 @@
  */
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
 import { NavigationTreeService, DATA_CONTEXT_ELEMENTS_TREE, MENU_ELEMENTS_TREE_TOOLS } from '@cloudbeaver/plugin-navigation-tree';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { ActionService, type IAction, KeyBindingService, MenuService } from '@cloudbeaver/core-view';
 import { ConnectionSchemaManagerService } from '@cloudbeaver/plugin-datasource-context-switch';
 
 import { ACTION_LINK_OBJECT } from './ACTION_LINK_OBJECT.js';
 import { KEY_BINDING_LINK_OBJECT } from './KEY_BINDING_LINK_OBJECT.js';
 
-@injectable(() => [ActionService, KeyBindingService, NavigationTreeService, ConnectionSchemaManagerService, MenuService])
 export class ObjectViewerNavTreeLinkMenuService extends Bootstrap {
-  constructor(
-    private readonly actionService: ActionService,
-    private readonly keyBindingService: KeyBindingService,
-    private readonly navigationTreeService: NavigationTreeService,
-    private readonly connectionSchemaManagerService: ConnectionSchemaManagerService,
-    private readonly menuService: MenuService,
-  ) {
-    super();
-  }
+  private readonly actionService = inject(ActionService);
+  private readonly keyBindingService = inject(KeyBindingService);
+  private readonly navigationTreeService = inject(NavigationTreeService);
+  private readonly connectionSchemaManagerService = inject(ConnectionSchemaManagerService);
+  private readonly menuService = inject(MenuService);
 
   override register() {
     this.navigationTreeService.registerAction(ACTION_LINK_OBJECT);

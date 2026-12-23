@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { computed, makeObservable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { ServerConfigResource } from '@cloudbeaver/core-root';
 import { GlobalConstants } from '@cloudbeaver/core-utils';
 
@@ -20,13 +20,14 @@ export interface IProductVersion {
   backendVersion: string;
 }
 
-@injectable(() => [ServerConfigResource])
 export class VersionService {
+  private readonly serverConfigResource = inject(ServerConfigResource);
+
   get current(): string {
     return this.getProductVersion(true).frontendVersion;
   }
 
-  constructor(private readonly serverConfigResource: ServerConfigResource) {
+  constructor() {
     makeObservable(this, {
       current: computed,
     });

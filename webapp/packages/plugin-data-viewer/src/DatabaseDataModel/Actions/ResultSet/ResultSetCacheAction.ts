@@ -5,36 +5,31 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { action, makeObservable, observable } from 'mobx';
 
 import { ResultDataFormat } from '@cloudbeaver/core-sdk';
 
 import { DatabaseDataAction } from '../../DatabaseDataAction.js';
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import type { IDatabaseResultSet } from '../../IDatabaseResultSet.js';
 import type { IDatabaseDataCacheAction } from '../IDatabaseDataCacheAction.js';
 import { ResultSetDataAction } from './ResultSetDataAction.js';
-import { injectable } from '@cloudbeaver/core-di';
-import { IDatabaseDataResult } from '../../IDatabaseDataResult.js';
 import type { IGridColumnKey, IGridDataKey, IGridRowKey } from '../Grid/IGridDataKey.js';
 
 const SHARED_CACHE_KEY = 'shared';
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, ResultSetDataAction])
 export class ResultSetCacheAction
   extends DatabaseDataAction<any, IDatabaseResultSet>
   implements IDatabaseDataCacheAction<IGridDataKey, IDatabaseResultSet>
 {
+  private readonly data = inject(ResultSetDataAction);
+
   static dataFormat = [ResultDataFormat.Resultset];
 
   private readonly cache: Map<string, Map<symbol, any>>;
 
-  constructor(
-    source: IDatabaseDataSource,
-    result: IDatabaseDataResult,
-    private readonly data: ResultSetDataAction,
-  ) {
-    super(source as unknown as IDatabaseDataSource<unknown, IDatabaseResultSet>, result as IDatabaseResultSet);
+  constructor() {
+    super();
 
     this.cache = new Map();
 

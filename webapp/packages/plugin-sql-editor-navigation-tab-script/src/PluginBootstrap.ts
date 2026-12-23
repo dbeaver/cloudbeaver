@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import type { IExecutionContextProvider } from '@cloudbeaver/core-executor';
@@ -39,48 +39,29 @@ import { KEY_BINDING_SQL_EDITOR_SAVE_AS_SCRIPT } from './KEY_BINDING_SQL_EDITOR_
 import { ResourceSqlDataSource } from './ResourceSqlDataSource.js';
 import { SqlEditorTabResourceService } from './SqlEditorTabResourceService.js';
 
-@injectable(() => [
-  NavNodeManagerService,
-  NavNodeInfoResource,
-  NavigationTabsService,
-  NotificationService,
-  SqlEditorNavigatorService,
-  ResourceManagerService,
-  ProjectsService,
-  ProjectInfoResource,
-  SqlEditorTabResourceService,
-  CommonDialogService,
-  ActionService,
-  MenuService,
-  SqlDataSourceService,
-  SqlEditorSettingsService,
-  ResourceManagerResource,
-  ResourceManagerScriptsService,
-  KeyBindingService,
-  SqlEditorView,
-])
 export class PluginBootstrap extends Bootstrap {
-  constructor(
-    private readonly navNodeManagerService: NavNodeManagerService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
-    private readonly navigationTabsService: NavigationTabsService,
-    private readonly notificationService: NotificationService,
-    private readonly sqlEditorNavigatorService: SqlEditorNavigatorService,
-    private readonly resourceManagerService: ResourceManagerService,
-    private readonly projectsService: ProjectsService,
-    private readonly projectInfoResource: ProjectInfoResource,
-    private readonly sqlEditorTabResourceService: SqlEditorTabResourceService,
-    private readonly commonDialogService: CommonDialogService,
-    private readonly actionService: ActionService,
-    private readonly menuService: MenuService,
-    private readonly sqlDataSourceService: SqlDataSourceService,
-    private readonly sqlEditorSettingsService: SqlEditorSettingsService,
-    private readonly resourceManagerResource: ResourceManagerResource,
-    private readonly resourceManagerScriptsService: ResourceManagerScriptsService,
-    private readonly keyBindingService: KeyBindingService,
-    private readonly sqlEditorView: SqlEditorView,
-  ) {
+  private readonly navNodeManagerService = inject(NavNodeManagerService);
+  private readonly navNodeInfoResource = inject(NavNodeInfoResource);
+  private readonly navigationTabsService = inject(NavigationTabsService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly sqlEditorNavigatorService = inject(SqlEditorNavigatorService);
+  private readonly resourceManagerService = inject(ResourceManagerService);
+  private readonly projectsService = inject(ProjectsService);
+  private readonly projectInfoResource = inject(ProjectInfoResource);
+  private readonly sqlEditorTabResourceService = inject(SqlEditorTabResourceService);
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly actionService = inject(ActionService);
+  private readonly menuService = inject(MenuService);
+  private readonly sqlDataSourceService = inject(SqlDataSourceService);
+  private readonly sqlEditorSettingsService = inject(SqlEditorSettingsService);
+  private readonly resourceManagerResource = inject(ResourceManagerResource);
+  private readonly resourceManagerScriptsService = inject(ResourceManagerScriptsService);
+  private readonly keyBindingService = inject(KeyBindingService);
+  private readonly sqlEditorView = inject(SqlEditorView);
+
+  constructor() {
     super();
+
     this.saveAsScriptHandler = this.saveAsScriptHandler.bind(this);
   }
 

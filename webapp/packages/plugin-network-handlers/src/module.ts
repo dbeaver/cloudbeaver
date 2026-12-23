@@ -6,13 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { NetworkHandlerResource } from './NetworkHandlerResource.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-network-handlers',
-
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(Dependency, proxy(NetworkHandlerResource)).addSingleton(NetworkHandlerResource);
-  },
-});
+export default Layer.module(NetworkHandlerResource);

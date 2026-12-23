@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { ObjectViewerTabService } from './ObjectViewerTabService.js';
 import { ObjectViewerBootstrap } from './ObjectViewerBootstrap.js';
 import { ObjectPropertyTableFooterService } from './ObjectPropertiesPage/ObjectPropertyTable/ObjectPropertyTableFooterService.js';
@@ -15,17 +15,12 @@ import { VirtualFolderViewBootstrap } from './ObjectPropertiesPage/NavNodeView/V
 import { NavNodeMetadataViewBootstrap } from './ObjectPropertiesPage/NavNodeView/NavNodeMetadata/NavNodeMetadataViewBootstrap.js';
 import { DBObjectPageService } from './ObjectPage/DBObjectPageService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-object-viewer',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, ObjectViewerBootstrap)
-      .addSingleton(Bootstrap, VirtualFolderViewBootstrap)
-      .addSingleton(Bootstrap, NavNodeMetadataViewBootstrap)
-      .addSingleton(ObjectViewerTabService)
-      .addSingleton(ObjectPropertyTableFooterService)
-      .addSingleton(ObjectPropertiesPageService)
-      .addSingleton(DBObjectPageService);
-  },
-});
+export default Layer.module(
+  ObjectViewerBootstrap,
+  VirtualFolderViewBootstrap,
+  NavNodeMetadataViewBootstrap,
+  ObjectViewerTabService,
+  ObjectPropertyTableFooterService,
+  ObjectPropertiesPageService,
+  DBObjectPageService,
+);

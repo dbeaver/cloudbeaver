@@ -7,7 +7,7 @@
  */
 
 import { importLazyComponent, PlaceholderContainer } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import {
   ActionService,
   DATA_CONTEXT_MENU,
@@ -38,17 +38,12 @@ export interface ITableHeaderPlaceholderProps {
   simple: boolean;
 }
 
-@injectable(() => [MenuService, ActionService, KeyBindingService])
 export class TableHeaderService extends Bootstrap {
-  readonly tableHeaderPlaceholder = new PlaceholderContainer<ITableHeaderPlaceholderProps>();
+  private readonly menuService = inject(MenuService);
+  private readonly actionService = inject(ActionService);
+  private readonly keyBindingService = inject(KeyBindingService);
 
-  constructor(
-    private readonly menuService: MenuService,
-    private readonly actionService: ActionService,
-    private readonly keyBindingService: KeyBindingService,
-  ) {
-    super();
-  }
+  readonly tableHeaderPlaceholder = new PlaceholderContainer<ITableHeaderPlaceholderProps>();
 
   override register(): void {
     this.tableHeaderPlaceholder.add(

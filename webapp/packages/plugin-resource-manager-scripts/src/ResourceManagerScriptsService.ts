@@ -5,11 +5,11 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { computed, makeObservable } from 'mobx';
 
 import { UserConfigurationStorage, UserDataService } from '@cloudbeaver/core-authentication';
 import { type IConnectionExecutionContextInfo, NOT_INITIALIZED_CONTEXT_ID } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import type { ProjectInfo } from '@cloudbeaver/core-projects';
 import { getRmResourceKey, ResourceManagerResource } from '@cloudbeaver/core-resource-manager';
 import { ServerConfigResource } from '@cloudbeaver/core-root';
@@ -34,16 +34,15 @@ interface IResourceProperties {
 
 export const SCRIPTS_TAB_ID = 'resource-manager-scripts-tab';
 
-@injectable(() => [
-  UserDataService,
-  ServerConfigResource,
-  ResourceManagerService,
-  ResourceManagerResource,
-  ResourceManagerScriptsSettingsService,
-  SideBarPanelService,
-  UserConfigurationStorage,
-])
 export class ResourceManagerScriptsService {
+  private readonly userDataService = inject(UserDataService);
+  private readonly serverConfigResource = inject(ServerConfigResource);
+  private readonly resourceManagerService = inject(ResourceManagerService);
+  private readonly resourceManagerResource = inject(ResourceManagerResource);
+  private readonly resourceManagerScriptsSettingsService = inject(ResourceManagerScriptsSettingsService);
+  private readonly sideBarPanelService = inject(SideBarPanelService);
+  private readonly userConfigurationStorage = inject(UserConfigurationStorage);
+
   get active() {
     return this.enabled && this.settings.active;
   }
@@ -58,15 +57,7 @@ export class ResourceManagerScriptsService {
     return this.resourceManagerService.enabled && !this.resourceManagerScriptsSettingsService.disabled;
   }
 
-  constructor(
-    private readonly userDataService: UserDataService,
-    private readonly serverConfigResource: ServerConfigResource,
-    private readonly resourceManagerService: ResourceManagerService,
-    private readonly resourceManagerResource: ResourceManagerResource,
-    private readonly resourceManagerScriptsSettingsService: ResourceManagerScriptsSettingsService,
-    private readonly sideBarPanelService: SideBarPanelService,
-    private readonly userConfigurationStorage: UserConfigurationStorage,
-  ) {
+  constructor() {
     this.togglePanel = this.togglePanel.bind(this);
 
     makeObservable(this, {

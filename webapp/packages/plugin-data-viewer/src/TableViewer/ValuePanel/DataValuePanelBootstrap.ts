@@ -7,7 +7,7 @@
  */
 import React from 'react';
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 
 import { DataPresentationService, DataPresentationType } from '../../DataPresentationService.js';
 import { DataValuePanelService } from './DataValuePanelService.js';
@@ -18,14 +18,9 @@ export const ValuePanel = React.lazy(async () => {
   return { default: ValuePanel };
 });
 
-@injectable(() => [DataPresentationService, DataValuePanelService])
 export class DataValuePanelBootstrap extends Bootstrap {
-  constructor(
-    private readonly dataPresentationService: DataPresentationService,
-    private readonly dataValuePanelService: DataValuePanelService,
-  ) {
-    super();
-  }
+  private readonly dataPresentationService = inject(DataPresentationService);
+  private readonly dataValuePanelService = inject(DataValuePanelService);
 
   override register(): void | Promise<void> {
     this.dataPresentationService.add({

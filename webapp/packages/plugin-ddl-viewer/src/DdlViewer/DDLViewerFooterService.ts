@@ -5,8 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { ConnectionInfoResource, createConnectionParam } from '@cloudbeaver/core-connections';
-import { injectable } from '@cloudbeaver/core-di';
 import { EObjectFeature, NavNodeInfoResource, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
 import { MetadataMap } from '@cloudbeaver/core-utils';
 import { download, withTimestamp } from '@dbeaver/js-helpers';
@@ -20,27 +20,16 @@ import { DATA_CONTEXT_DDL_VIEWER_NODE } from './DATA_CONTEXT_DDL_VIEWER_NODE.js'
 import { DATA_CONTEXT_DDL_VIEWER_QUERY } from './DATA_CONTEXT_DDL_VIEWER_QUERY.js';
 import { MENU_DDL_VIEWER_FOOTER } from './MENU_DDL_VIEWER_FOOTER.js';
 
-@injectable(() => [
-  NavNodeManagerService,
-  ActionService,
-  MenuService,
-  SqlEditorNavigatorService,
-  ConnectionInfoResource,
-  NavNodeInfoResource,
-  SqlGeneratorsResource,
-])
 export class DDLViewerFooterService {
-  private readonly fullDdlState = new MetadataMap<string, boolean>(() => false);
+  private readonly navNodeManagerService = inject(NavNodeManagerService);
+  private readonly actionService = inject(ActionService);
+  private readonly menuService = inject(MenuService);
+  private readonly sqlEditorNavigatorService = inject(SqlEditorNavigatorService);
+  private readonly connectionInfoResource = inject(ConnectionInfoResource);
+  private readonly navNodeInfoResource = inject(NavNodeInfoResource);
+  private readonly sqlGeneratorsResource = inject(SqlGeneratorsResource);
 
-  constructor(
-    private readonly navNodeManagerService: NavNodeManagerService,
-    private readonly actionService: ActionService,
-    private readonly menuService: MenuService,
-    private readonly sqlEditorNavigatorService: SqlEditorNavigatorService,
-    private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
-    private readonly sqlGeneratorsResource: SqlGeneratorsResource,
-  ) {}
+  private readonly fullDdlState = new MetadataMap<string, boolean>(() => false);
 
   isFullDdlEnabled(nodeId: string): boolean {
     return this.fullDdlState.get(nodeId);

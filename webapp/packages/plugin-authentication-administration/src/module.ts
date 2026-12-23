@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { PluginBootstrap } from './PluginBootstrap.js';
 import { UsersTableOptionsPanelService } from './Administration/Users/UsersTable/UsersTableOptionsPanelService.js';
 import { CreateUserService } from './Administration/Users/UsersTable/CreateUserService.js';
@@ -29,32 +29,26 @@ import { GrantedConnectionsTabService } from './Administration/Users/Teams/Teams
 import { TeamsAdministrationNavService } from './Administration/Users/Teams/TeamsAdministrationNavService.js';
 import { TeamsAdministrationService } from './Administration/Users/Teams/TeamsAdministrationService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-authentication-administration',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, PluginBootstrap)
-      .addSingleton(Bootstrap, CreateUserBootstrap)
-      .addSingleton(Bootstrap, UserFormBaseBootstrap)
-      .addSingleton(Bootstrap, UserFormOriginPartBootstrap)
-      .addSingleton(Bootstrap, UserFormInfoPartBootstrap)
-      .addSingleton(Bootstrap, UserFormConnectionAccessPartBootstrap)
-      .addSingleton(Bootstrap, proxy(UsersAdministrationService))
-      .addSingleton(Bootstrap, TeamOptionsTabService)
-      .addSingleton(Bootstrap, GrantedUsersTabService)
-      .addSingleton(Bootstrap, GrantedConnectionsTabService)
-      .addSingleton(TeamsAdministrationService)
-      .addSingleton(UsersTableOptionsPanelService)
-      .addSingleton(CreateUserService)
-      .addSingleton(AdministrationUsersManagementService)
-      .addSingleton(UsersAdministrationService)
-      .addSingleton(UsersAdministrationNavigationService)
-      .addSingleton(UserFormInfoPartService)
-      .addSingleton(TeamsTableOptionsPanelService)
-      .addSingleton(AdministrationUserFormService)
-      .addSingleton(CreateTeamService)
-      .addSingleton(TeamsAdministrationFormService)
-      .addSingleton(TeamsAdministrationNavService);
-  },
-});
+export default Layer.module(
+  PluginBootstrap,
+  CreateUserBootstrap,
+  UserFormBaseBootstrap,
+  UserFormOriginPartBootstrap,
+  UserFormInfoPartBootstrap,
+  UserFormConnectionAccessPartBootstrap,
+  UsersAdministrationService,
+  TeamOptionsTabService,
+  GrantedUsersTabService,
+  GrantedConnectionsTabService,
+  TeamsAdministrationService,
+  UsersTableOptionsPanelService,
+  CreateUserService,
+  AdministrationUsersManagementService,
+  UsersAdministrationNavigationService,
+  UserFormInfoPartService,
+  TeamsTableOptionsPanelService,
+  AdministrationUserFormService,
+  CreateTeamService,
+  TeamsAdministrationFormService,
+  TeamsAdministrationNavService,
+);

@@ -6,18 +6,15 @@
  * you may not use this file except in compliance with the License.
  */
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { DataPresentationService, DataPresentationType, GridDataResultAction, IDatabaseDataResultAction } from '@cloudbeaver/plugin-data-viewer';
 
 const ConditionalFormattingPresentation = importLazyComponent(() =>
   import('./presentation/ConditionalFormattingPresentation.js').then(module => module.ConditionalFormattingPresentation),
 );
 
-@injectable(() => [DataPresentationService])
 export class DVConditionalFormattingPluginBootstrap extends Bootstrap {
-  constructor(private readonly dataPresentationService: DataPresentationService) {
-    super();
-  }
+  private readonly dataPresentationService = inject(DataPresentationService);
 
   override register(): void {
     this.registerPresentation();

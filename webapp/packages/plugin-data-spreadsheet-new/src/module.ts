@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { SpreadsheetBootstrap } from './SpreadsheetBootstrap.js';
 import { DataGridSettingsService } from './DataGridSettingsService.js';
 import { DataGridContextMenuSaveContentService } from './DataGrid/DataGridContextMenu/DataGridContextMenuSaveContentService.js';
@@ -14,17 +14,11 @@ import { DataGridContextMenuOrderService } from './DataGrid/DataGridContextMenu/
 import { DataGridContextMenuFilterService } from './DataGrid/DataGridContextMenu/DataGridContextMenuFilter/DataGridContextMenuFilterService.js';
 import { DataGridContextMenuCellEditingService } from './DataGrid/DataGridContextMenu/DataGridContextMenuCellEditingService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-data-spreadsheet-new',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Dependency, proxy(DataGridSettingsService))
-      .addSingleton(Bootstrap, SpreadsheetBootstrap)
-      .addSingleton(DataGridContextMenuCellEditingService)
-      .addSingleton(DataGridSettingsService)
-      .addSingleton(DataGridContextMenuSaveContentService)
-      .addSingleton(DataGridContextMenuOrderService)
-      .addSingleton(DataGridContextMenuFilterService);
-  },
-});
+export default Layer.module(
+  DataGridSettingsService,
+  SpreadsheetBootstrap,
+  DataGridContextMenuCellEditingService,
+  DataGridContextMenuSaveContentService,
+  DataGridContextMenuOrderService,
+  DataGridContextMenuFilterService,
+);

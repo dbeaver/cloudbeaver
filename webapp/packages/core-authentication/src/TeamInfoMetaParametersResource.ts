@@ -1,23 +1,22 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { injectable } from '@cloudbeaver/core-di';
+import { inject } from '@cloudbeaver/core-di';
 import { CachedMapAllKey, CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { GraphQLService } from '@cloudbeaver/core-sdk';
 
 import type { TeamMetaParameter } from './TeamMetaParametersResource.js';
 import { TeamsResource } from './TeamsResource.js';
 
-@injectable(() => [GraphQLService, TeamsResource])
 export class TeamInfoMetaParametersResource extends CachedMapResource<string, TeamMetaParameter> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly teamsResource: TeamsResource,
-  ) {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly teamsResource = inject(TeamsResource);
+
+  constructor() {
     super();
 
     this.sync(this.teamsResource);

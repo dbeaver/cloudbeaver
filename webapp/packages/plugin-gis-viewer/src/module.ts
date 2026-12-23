@@ -6,17 +6,10 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { ModuleRegistry, Bootstrap } from '@cloudbeaver/core-di';
+import { Layer, type AnyLayer } from '@cloudbeaver/core-di';
 import { GISViewerBootstrap } from './GISViewerBootstrap.js';
 import { ResultSetGISAction } from './ResultSetGISAction.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-gis-viewer',
+const module: AnyLayer = Layer.wire(Layer.classes(GISViewerBootstrap), Layer.scopedService(ResultSetGISAction));
 
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, GISViewerBootstrap)
-
-      .addScoped(ResultSetGISAction);
-  },
-});
+export default module;

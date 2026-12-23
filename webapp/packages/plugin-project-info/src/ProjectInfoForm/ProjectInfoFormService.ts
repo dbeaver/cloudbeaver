@@ -8,7 +8,7 @@
 
 import { action, makeObservable, observable } from 'mobx';
 
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
+import { Container, inject } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { FormBaseService, FormMode, FormState } from '@cloudbeaver/core-ui';
@@ -16,17 +16,14 @@ import { FormBaseService, FormMode, FormState } from '@cloudbeaver/core-ui';
 import type { IProjectInfoFormState } from './IProjectInfoFormState.js';
 import { ProjectInfoOptionsPanelService } from './ProjectInfoOptionsPanelService.js';
 
-@injectable(() => [LocalizationService, NotificationService, ProjectInfoOptionsPanelService, IServiceProvider])
 export class ProjectInfoFormService extends FormBaseService<IProjectInfoFormState> {
+  private readonly projectInfoOptionsPanelService = inject(ProjectInfoOptionsPanelService);
+  private readonly serviceProvider: Container<any> = inject(Container);
+
   formState: FormState<IProjectInfoFormState> | null;
 
-  constructor(
-    localizationService: LocalizationService,
-    notificationService: NotificationService,
-    private readonly projectInfoOptionsPanelService: ProjectInfoOptionsPanelService,
-    private readonly serviceProvider: IServiceProvider,
-  ) {
-    super(localizationService, notificationService, 'ProjectInfoForm');
+  constructor() {
+    super(inject(LocalizationService), inject(NotificationService), 'ProjectInfoForm');
 
     this.formState = null;
 

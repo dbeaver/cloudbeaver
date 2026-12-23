@@ -6,9 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { inject } from '@cloudbeaver/core-di';
 import { runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapResource, isResourceAlias, type ResourceKey, resourceKeyList, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
@@ -58,26 +58,18 @@ interface IMessageStreamData {
 
 const BLOCKING_ROLES = [AiMessageType.Assistant, AiMessageType.Confirmation];
 
-@injectable(() => [
-  GraphQLService,
-  LocalizationService,
-  AIChatMessageEventHandler,
-  AIChatFunctionRegistryService,
-  AIChatConversationsResource,
-  UserInfoResource,
-])
 export class AIChatMessagesResource extends CachedMapResource<string, AiMessage[]> {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly localizationService = inject(LocalizationService);
+  private readonly aiChatMessageEventHandler = inject(AIChatMessageEventHandler);
+  private readonly aiChatFunctionRegistryService = inject(AIChatFunctionRegistryService);
+  private readonly aiChatConversationsResource = inject(AIChatConversationsResource);
+
   onMessageStream: SyncExecutor<IMessageStreamData>;
 
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly localizationService: LocalizationService,
-    private readonly aiChatMessageEventHandler: AIChatMessageEventHandler,
-    private readonly aiChatFunctionRegistryService: AIChatFunctionRegistryService,
-    private readonly aiChatConversationsResource: AIChatConversationsResource,
-    userInfoResource: UserInfoResource,
-  ) {
+  constructor() {
     super();
+    const userInfoResource = inject(UserInfoResource);
 
     this.onMessageStream = new SyncExecutor();
 
@@ -85,15 +77,15 @@ export class AIChatMessagesResource extends CachedMapResource<string, AiMessage[
       this.clear();
     });
 
-    aiChatConversationsResource.onItemDelete.addHandler(this.delete.bind(this));
-    aiChatConversationsResource.onDataOutdated.addHandler(this.markOutdated.bind(this));
+    this.aiChatConversationsResource.onItemDelete.addHandler(this.delete.bind(this));
+    this.aiChatConversationsResource.onDataOutdated.addHandler(this.markOutdated.bind(this));
 
-    aiChatMessageEventHandler.onEvent<IAiChatMessageEvent>(
+    this.aiChatMessageEventHandler.onEvent<IAiChatMessageEvent>(
       CbServerEventId.CbAiChatMessage,
       data => {
         const param = createMessageParam(data.messageId, data.conversationId);
         const hasMessage = !!this.getMessage(param);
-        const conversation = aiChatConversationsResource.get(data.conversationId);
+        const conversation = this.aiChatConversationsResource.get(data.conversationId);
 
         if (!hasMessage) {
           const message: AiMessage = {
@@ -128,12 +120,12 @@ export class AIChatMessagesResource extends CachedMapResource<string, AiMessage[
       this,
     );
 
-    aiChatMessageEventHandler.onEvent<IAiChatMessageChunkEvent>(
+    this.aiChatMessageEventHandler.onEvent<IAiChatMessageChunkEvent>(
       CbServerEventId.CbAiChatMessageChunk,
       data => {
         const param = createMessageParam(data.messageId, data.conversationId);
         const prevMessage = this.getMessage(param);
-        const conversation = aiChatConversationsResource.get(data.conversationId);
+        const conversation = this.aiChatConversationsResource.get(data.conversationId);
 
         runInAction(() => {
           if (data.chunk && prevMessage) {
@@ -153,7 +145,7 @@ export class AIChatMessagesResource extends CachedMapResource<string, AiMessage[
       this,
     );
 
-    aiChatMessageEventHandler.onEvent<WsaiChatMessageErrorEvent>(
+    this.aiChatMessageEventHandler.onEvent<WsaiChatMessageErrorEvent>(
       CbServerEventId.CbAiChatMessageError,
       data => {
         const param = createMessageParam(data.messageId, data.conversationId);
@@ -175,7 +167,7 @@ export class AIChatMessagesResource extends CachedMapResource<string, AiMessage[
     this.onMessageStream.addHandler(data => {
       if (data.state === 'end') {
         const message = this.getMessage(data.param);
-        const conversation = aiChatConversationsResource.get(data.param.conversationId);
+        const conversation = this.aiChatConversationsResource.get(data.param.conversationId);
 
         if (conversation?.waitingForResponse) {
           conversation.waitingForResponse = false;

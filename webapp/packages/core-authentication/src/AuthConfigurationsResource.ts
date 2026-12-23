@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { runInAction } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import {
   CachedMapAllKey,
   CachedMapResource,
@@ -28,13 +28,12 @@ export type AuthConfiguration = AdminAuthProviderConfiguration;
 
 type NewConfiguration = AuthConfiguration & { [NEW_CONFIGURATION_SYMBOL]: boolean; timestamp: number };
 
-@injectable(() => [GraphQLService, SessionPermissionsResource])
 export class AuthConfigurationsResource extends CachedMapResource<string, AuthConfiguration, GetAuthProviderConfigurationsQueryVariables> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    sessionPermissionsResource: SessionPermissionsResource,
-  ) {
+  private readonly graphQLService = inject(GraphQLService);
+
+  constructor() {
     super(() => new Map(), []);
+    const sessionPermissionsResource = inject(SessionPermissionsResource);
 
     sessionPermissionsResource.require(this, EAdminPermission.admin).outdateResource(this);
   }

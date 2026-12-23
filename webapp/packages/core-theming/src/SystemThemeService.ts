@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { makeObservable, observable } from 'mobx';
 import { ThemeService, type ITheme } from './ThemeService.js';
 import { ROOT_SETTINGS_LAYER, SettingsResolverService } from '@cloudbeaver/core-settings';
@@ -15,16 +15,16 @@ import type { IThemeSettingsKey } from './ThemeSettingsService.js';
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
-@injectable(() => [ThemeService, SettingsResolverService])
 export class SystemThemeService extends Bootstrap {
+  private readonly themeService = inject(ThemeService);
+  private readonly settingsResolverService = inject(SettingsResolverService);
+
   private dynamicTheme: ITheme | null;
   private readonly mediaQueryList: MediaQueryList;
 
-  constructor(
-    private readonly themeService: ThemeService,
-    private readonly settingsResolverService: SettingsResolverService,
-  ) {
+  constructor() {
     super();
+
     this.dynamicTheme = null;
     this.updateSystemTheme = this.updateSystemTheme.bind(this);
     this.mediaQueryList = window.matchMedia(DARK_QUERY);
@@ -35,22 +35,22 @@ export class SystemThemeService extends Bootstrap {
   }
 
   override register(): void | Promise<void> {
-    const systemThemeService = this;
+    const getTheme = () => this.dynamicTheme;
     this.themeService.addTheme({
       id: 'system',
       name: 'ui_system_theme',
       get class(): string {
-        return systemThemeService.dynamicTheme?.class || '';
+        return getTheme()?.class || '';
       },
       get type() {
-        return systemThemeService.dynamicTheme?.type || 'light';
+        return getTheme()?.type || 'light';
       },
       loaded: false,
-      async loader() {
-        await systemThemeService.updateSystemTheme();
+      loader: async () => {
+        await this.updateSystemTheme();
 
-        if (systemThemeService.dynamicTheme) {
-          await systemThemeService.themeService.loadTheme(systemThemeService.dynamicTheme.id);
+        if (this.dynamicTheme) {
+          await this.themeService.loadTheme(this.dynamicTheme.id);
         }
       },
     });

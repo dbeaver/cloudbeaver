@@ -6,17 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { SystemInformationResource } from './SystemInformationResource.js';
 import { SystemInformationBootstrap } from './SystemInformationBootstrap.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-system-information-administration',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Dependency, proxy(SystemInformationResource))
-      .addSingleton(Bootstrap, SystemInformationBootstrap)
-      .addSingleton(SystemInformationResource);
-  },
-});
+export default Layer.module(SystemInformationResource, SystemInformationBootstrap);

@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { inject } from '@cloudbeaver/core-di';
 import { observable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { Executor, type IExecutor } from '@cloudbeaver/core-executor';
 import { DetailsError, GQLError } from '@cloudbeaver/core-sdk';
 import { errorOf, OrderedMap } from '@cloudbeaver/core-utils';
@@ -27,8 +27,9 @@ import { ProcessNotificationController } from './ProcessNotificationController.j
 export const DELAY_DELETING = 1000;
 const TIMESTAMP_DIFFERENCE_THRESHOLD = 100;
 
-@injectable(() => [EventsSettingsService])
 export class NotificationService {
+  private readonly eventsSettingsService = inject(EventsSettingsService);
+
   // todo change to common new Map()
 
   readonly notificationList: OrderedMap<number, INotification<any>>;
@@ -39,7 +40,7 @@ export class NotificationService {
     return this.notificationList.values.filter(notification => !notification.isSilent);
   }
 
-  constructor(private readonly eventsSettingsService: EventsSettingsService) {
+  constructor() {
     this.notificationList = new OrderedMap<number, INotification<any>>(({ id }) => id);
     this.closeTask = new Executor();
     this.notificationNextId = 0;

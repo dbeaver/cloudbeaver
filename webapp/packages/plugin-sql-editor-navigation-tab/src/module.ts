@@ -6,20 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { SqlEditorTabService } from './SqlEditorTabService.js';
 import { SqlEditorNavigatorService } from './SqlEditorNavigatorService.js';
 import { SqlEditorBootstrap } from './SqlEditorBootstrap.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-sql-editor-navigation-tab',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, proxy(SqlEditorBootstrap))
-      .addSingleton(Bootstrap, proxy(SqlEditorTabService))
-      .addSingleton(SqlEditorTabService)
-      .addSingleton(SqlEditorBootstrap)
-      .addSingleton(SqlEditorNavigatorService);
-  },
-});
+export default Layer.module(SqlEditorBootstrap, SqlEditorTabService, SqlEditorNavigatorService);

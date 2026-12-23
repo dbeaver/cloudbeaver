@@ -18,7 +18,7 @@ const DATA_CONTEXT_CONNECTION_PREFERENCES_FORM_INFO_PART = createDataContext<Con
 export function getConnectionPreferencesFormInfoPart(formState: IFormState<IConnectionPreferencesFormState>): ConnectionPreferencesFormInfoPart {
   return formState.getPart(DATA_CONTEXT_CONNECTION_PREFERENCES_FORM_INFO_PART, context => {
     const di = context.get(DATA_CONTEXT_DI_PROVIDER)!;
-    const connectionPreferencesInfoResource = di.getService(ConnectionPreferencesInfoResource);
+    const connectionPreferencesInfoResource = di.getUnsafe(ConnectionPreferencesInfoResource);
 
     return new ConnectionPreferencesFormInfoPart(formState, connectionPreferencesInfoResource);
   });

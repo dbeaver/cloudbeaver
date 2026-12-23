@@ -6,16 +6,10 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { ModuleRegistry } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { ViewService } from './View/ViewService.js';
 import { MenuService } from './Menu/MenuService.js';
 import { KeyBindingService } from './Action/KeyBinding/KeyBindingService.js';
 import { ActionService } from './Action/ActionService.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/core-view',
-
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(ActionService).addSingleton(ViewService).addSingleton(MenuService).addSingleton(KeyBindingService);
-  },
-});
+export default Layer.module(ActionService, ViewService, MenuService, KeyBindingService);

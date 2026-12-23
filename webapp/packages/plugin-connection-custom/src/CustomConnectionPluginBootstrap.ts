@@ -8,7 +8,7 @@
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { ConnectionsManagerService, getFolderPath } from '@cloudbeaver/core-connections';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { DATA_CONTEXT_NAV_NODE, isConnectionFolder, isProjectNode, NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
 import { getProjectNodeId, ProjectInfoResource } from '@cloudbeaver/core-projects';
@@ -29,31 +29,16 @@ import { CustomConnectionSettingsService } from './CustomConnectionSettingsServi
 const DriverSelectorDialog = importLazyComponent(() => import('./DriverSelector/DriverSelectorDialog.js').then(m => m.DriverSelectorDialog));
 const WelcomeNewConnection = importLazyComponent(() => import('./WelcomeNewConnection.js').then(m => m.WelcomeNewConnection));
 
-@injectable(() => [
-  CommonDialogService,
-  ProjectInfoResource,
-  MenuService,
-  ActionService,
-  ConnectionsManagerService,
-  CustomConnectionSettingsService,
-  TreeSelectionService,
-  NavigationTabsService,
-  NavNodeInfoResource,
-])
 export class CustomConnectionPluginBootstrap extends Bootstrap {
-  constructor(
-    private readonly commonDialogService: CommonDialogService,
-    private readonly projectInfoResource: ProjectInfoResource,
-    private readonly menuService: MenuService,
-    private readonly actionService: ActionService,
-    private readonly connectionsManagerService: ConnectionsManagerService,
-    private readonly customConnectionSettingsService: CustomConnectionSettingsService,
-    private readonly treeSelectionService: TreeSelectionService,
-    private readonly navigationTabsService: NavigationTabsService,
-    private readonly navNodeInfoResource: NavNodeInfoResource,
-  ) {
-    super();
-  }
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly projectInfoResource = inject(ProjectInfoResource);
+  private readonly menuService = inject(MenuService);
+  private readonly actionService = inject(ActionService);
+  private readonly connectionsManagerService = inject(ConnectionsManagerService);
+  private readonly customConnectionSettingsService = inject(CustomConnectionSettingsService);
+  private readonly treeSelectionService = inject(TreeSelectionService);
+  private readonly navigationTabsService = inject(NavigationTabsService);
+  private readonly navNodeInfoResource = inject(NavNodeInfoResource);
 
   override register(): void | Promise<void> {
     this.navigationTabsService.welcomeContainer.add(WelcomeNewConnection, undefined, () => this.isConnectionFeatureDisabled(true));

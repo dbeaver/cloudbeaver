@@ -6,8 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { inject } from '@cloudbeaver/core-di';
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
-import { injectable } from '@cloudbeaver/core-di';
 import { CachedMapAllKey, CachedMapResource, resourceKeyList } from '@cloudbeaver/core-resource';
 import { ServerConfigResource, ServerEventId, WorkspaceConfigEventHandler } from '@cloudbeaver/core-root';
 import {
@@ -22,16 +22,15 @@ import { AISettingsResource } from '@cloudbeaver/plugin-ai';
 
 export type AIProfile = AiConfigurationProfileInfo;
 
-@injectable(() => [GraphQLService, ServerConfigResource, WorkspaceConfigEventHandler, UserInfoResource, AISettingsResource])
 export class AIProfilesResource extends CachedMapResource<string, AIProfile> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    serverConfigResource: ServerConfigResource,
-    workspaceConfigEventHandler: WorkspaceConfigEventHandler,
-    userInfoResource: UserInfoResource,
-    private readonly aiSettingsResource: AISettingsResource,
-  ) {
+  private readonly graphQLService = inject(GraphQLService);
+  private readonly aiSettingsResource = inject(AISettingsResource);
+
+  constructor() {
     super();
+    const serverConfigResource = inject(ServerConfigResource);
+    const workspaceConfigEventHandler = inject(WorkspaceConfigEventHandler);
+    const userInfoResource = inject(UserInfoResource);
 
     this.sync(
       serverConfigResource,

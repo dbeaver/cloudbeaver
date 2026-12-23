@@ -7,7 +7,6 @@
  */
 import { computed, makeObservable } from 'mobx';
 
-import { IDatabaseDataSource } from '../../IDatabaseDataSource.js';
 import { DatabaseDataResultAction } from '../DatabaseDataResultAction.js';
 import type { IGridColumnKey, IGridDataKey, IGridRowKey } from './IGridDataKey.js';
 import { GridDataKeysUtils } from './GridDataKeysUtils.js';
@@ -23,8 +22,8 @@ export abstract class GridDataResultAction<
   abstract get rows(): TRow[];
   abstract get columns(): TColumn[];
 
-  constructor(source: IDatabaseDataSource<any, TResult>, result: TResult) {
-    super(source, result);
+  constructor() {
+    super();
     makeObservable(this, {
       rows: computed,
       columns: computed,

@@ -6,12 +6,10 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { injectable } from '@cloudbeaver/core-di';
 import { TabsContainer } from '@cloudbeaver/core-ui';
 
 import type { ISqlExecutionPlanViewProps } from './ISqlExecutionPlanViewProps.js';
 
-@injectable()
 export class SqlExecutionPlanViewService {
   readonly tabs: TabsContainer<ISqlExecutionPlanViewProps>;
 

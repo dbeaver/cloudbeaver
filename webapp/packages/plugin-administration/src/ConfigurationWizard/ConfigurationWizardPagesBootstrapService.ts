@@ -7,7 +7,7 @@
  */
 import { AdministrationItemService, AdministrationItemType, ConfigurationWizardService } from '@cloudbeaver/core-administration';
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { Bootstrap, inject } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { SessionDataResource } from '@cloudbeaver/core-root';
 import { formValidationContext } from '@cloudbeaver/core-ui';
@@ -32,25 +32,13 @@ const WelcomePage = importLazyComponent(() => import('./Welcome/WelcomePage.js')
 
 export const WELCOME_WIZARD_PAGE_NAME = 'welcome';
 
-@injectable(() => [
-  AdministrationItemService,
-  ConfigurationWizardService,
-  ServerConfigurationFormStateManager,
-  CommonDialogService,
-  ServerConfigurationService,
-  SessionDataResource,
-])
 export class ConfigurationWizardPagesBootstrapService extends Bootstrap {
-  constructor(
-    private readonly administrationItemService: AdministrationItemService,
-    private readonly configurationWizardService: ConfigurationWizardService,
-    private readonly serverConfigurationFormStateManager: ServerConfigurationFormStateManager,
-    private readonly commonDialogService: CommonDialogService,
-    private readonly serverConfigurationService: ServerConfigurationService,
-    private readonly sessionDataResource: SessionDataResource,
-  ) {
-    super();
-  }
+  private readonly administrationItemService = inject(AdministrationItemService);
+  private readonly configurationWizardService = inject(ConfigurationWizardService);
+  private readonly serverConfigurationFormStateManager = inject(ServerConfigurationFormStateManager);
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly serverConfigurationService = inject(ServerConfigurationService);
+  private readonly sessionDataResource = inject(SessionDataResource);
 
   override register(): void {
     this.administrationItemService.create({

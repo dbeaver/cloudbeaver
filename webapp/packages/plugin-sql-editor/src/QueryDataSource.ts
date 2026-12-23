@@ -8,7 +8,7 @@
 import { makeObservable, observable } from 'mobx';
 
 import { createConnectionParam, type IConnectionExecutionContextInfo } from '@cloudbeaver/core-connections';
-import type { IServiceProvider } from '@cloudbeaver/core-di';
+import type { Container } from '@cloudbeaver/core-di';
 import { executorHandlerFilter, type IExecutorHandler, type ITask } from '@cloudbeaver/core-executor';
 import {
   AsyncTask,
@@ -41,7 +41,6 @@ import {
 } from '@cloudbeaver/plugin-data-viewer';
 import { DialogueStateResult, type CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { ConfirmationDialog } from '@cloudbeaver/core-blocks';
-import { renderQueryParamsForConfirmation } from './renderQueryParamsForConfirmation.js';
 
 export interface IDataQueryOptions extends IDatabaseDataOptions {
   query: string;
@@ -68,7 +67,7 @@ export class QueryDataSource<TOptions extends IDataQueryOptions = IDataQueryOpti
   private currentQueryAsyncTask: AsyncTask | null;
   private queryParamsEventHandler: IExecutorHandler<IBaseAsyncTaskEvent, any>;
   constructor(
-    override readonly serviceProvider: IServiceProvider,
+    override readonly serviceProvider: Container<any>,
     private readonly commonDialogService: CommonDialogService,
     private readonly asyncTaskInfoEventHandler: AsyncTaskInfoEventHandler,
     graphQLService: GraphQLService,
@@ -334,6 +333,7 @@ export class QueryDataSource<TOptions extends IDataQueryOptions = IDataQueryOpti
 
       // TODO: this UI thing should be moved outside of the `plugin-sql-editor` package to use sql editor component for preview
       //       it is partially fixed, but still this UI code should be somewhere else
+      const { renderQueryParamsForConfirmation } = await import('./renderQueryParamsForConfirmation.js');
       const dialogPromise = this.commonDialogService.open(ConfirmationDialog, {
         title: queryParamsEvent.title,
         message: queryParamsEvent.message,

@@ -7,7 +7,7 @@
  */
 import { action, computed, observable } from 'mobx';
 
-import { type IServiceConstructor, useService } from '@cloudbeaver/core-di';
+import { type ServiceId, useService } from '@cloudbeaver/core-di';
 import {
   CACHED_RESOURCE_DEFAULT_PAGE_LIMIT,
   CACHED_RESOURCE_DEFAULT_PAGE_OFFSET,
@@ -48,10 +48,11 @@ interface IOffsetPaginationPrivate<TKey extends ResourceKey<any>> extends IOffse
   resource: CachedMapResource<any, any, any, any>;
   _key: ResourceKeyAlias<any, Readonly<ICachedResourceOffsetPageOptions>> | ResourceKeyListAlias<any, Readonly<ICachedResourceOffsetPageOptions>>;
   _target: TKey | undefined;
+  setTarget(target: TKey | undefined, limit: number): void;
 }
 
 export function useOffsetPagination<TResource extends CachedMapResource<any, any, any, any>, TKey extends ResourceKey<any>>(
-  ctor: IServiceConstructor<TResource>,
+  ctor: ServiceId<TResource>,
   options?: IOptions<TKey>,
 ): IOffsetPagination<TKey> {
   const targetKey = options?.key;
@@ -85,6 +86,12 @@ export function useOffsetPagination<TResource extends CachedMapResource<any, any
       get hasNextPage(): boolean {
         return this.resource.offsetPagination.hasNextPage(this._key);
       },
+      setTarget(target: TKey | undefined, limit: number) {
+        if (!this.resource.isIntersect(target, this._target)) {
+          this._target = target;
+          this._key = createPageKey(this.offset, limit, target);
+        }
+      },
       loadMore() {
         if (this.hasNextPage) {
           this._key = createPageKey(this.offset + this._key.options.limit, this._key.options.limit, this._target);
@@ -100,16 +107,14 @@ export function useOffsetPagination<TResource extends CachedMapResource<any, any
       currentPage: computed,
       allPages: computed,
       hasNextPage: computed,
+      setTarget: action.bound,
       loadMore: action.bound,
       refresh: action.bound,
     },
     { resource, offset },
   );
 
-  if (!resource.isIntersect(targetKey, pagination._target)) {
-    pagination._key = createPageKey(offset, pageSize, targetKey);
-    pagination._target = targetKey;
-  }
+  pagination.setTarget(targetKey, pageSize);
 
   return pagination;
 }

@@ -6,9 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { inject } from '@cloudbeaver/core-di';
 import { computed, makeObservable } from 'mobx';
 
-import { injectable } from '@cloudbeaver/core-di';
 import { createConnectionParam, isConnectionInfoParamEqual, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
 import { NavigationTabsService } from '@cloudbeaver/plugin-navigation-tabs';
 import { isSQLEditorTab, SqlEditorNavigatorService } from '@cloudbeaver/plugin-sql-editor-navigation-tab';
@@ -31,35 +31,23 @@ import { AIChatConversationsResource } from '../AIChatConversation/AIChatConvers
 
 const AI_CHAT_ID_METADATA_KEY = 'aiChatId';
 
-@injectable(() => [
-  SqlEditorService,
-  NavigationTabsService,
-  SqlEditorNavigatorService,
-  AIChatContextService,
-  AIChatConversationsResource,
-  NotificationService,
-  SqlDataSourceService,
-  LocalizationService,
-  CommonDialogService,
-  SqlEditorPermissionService,
-])
 export class AIChatMessageActionsService {
+  private readonly sqlEditorService = inject(SqlEditorService);
+  private readonly navigationTabsService = inject(NavigationTabsService);
+  private readonly sqlEditorNavigatorService = inject(SqlEditorNavigatorService);
+  private readonly aiChatContextService = inject(AIChatContextService);
+  private readonly aiChatConversationsResource = inject(AIChatConversationsResource);
+  private readonly notificationService = inject(NotificationService);
+  private readonly sqlDataSourceService = inject(SqlDataSourceService);
+  private readonly localizationService = inject(LocalizationService);
+  private readonly commonDialogService = inject(CommonDialogService);
+  private readonly sqlEditorPermissionService = inject(SqlEditorPermissionService);
+
   get isDisabled(): boolean {
     return !this.aiChatContextService.currentContext;
   }
 
-  constructor(
-    private readonly sqlEditorService: SqlEditorService,
-    private readonly navigationTabsService: NavigationTabsService,
-    private readonly sqlEditorNavigatorService: SqlEditorNavigatorService,
-    private readonly aiChatContextService: AIChatContextService,
-    private readonly aiChatConversationsResource: AIChatConversationsResource,
-    private readonly notificationService: NotificationService,
-    private readonly sqlDataSourceService: SqlDataSourceService,
-    private readonly localizationService: LocalizationService,
-    private readonly commonDialogService: CommonDialogService,
-    private readonly sqlEditorPermissionService: SqlEditorPermissionService,
-  ) {
+  constructor() {
     makeObservable(this, {
       isDisabled: computed,
     });

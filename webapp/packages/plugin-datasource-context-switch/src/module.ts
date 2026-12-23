@@ -6,19 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
+import { Layer } from '@cloudbeaver/core-di';
 import { PluginBootstrap } from './PluginBootstrap.js';
 import { ConnectionSchemaManagerService } from './ConnectionSchemaManager/ConnectionSchemaManagerService.js';
 import { ConnectionSchemaManagerBootstrap } from './ConnectionSchemaManager/ConnectionSchemaManagerBootstrap.js';
 
-export default ModuleRegistry.add({
-  name: '@cloudbeaver/plugin-datasource-context-switch',
-
-  configure: serviceCollection => {
-    serviceCollection
-      .addSingleton(Bootstrap, proxy(ConnectionSchemaManagerBootstrap))
-      .addSingleton(Bootstrap, PluginBootstrap)
-      .addSingleton(ConnectionSchemaManagerBootstrap)
-      .addSingleton(ConnectionSchemaManagerService);
-  },
-});
+export default Layer.module(ConnectionSchemaManagerBootstrap, PluginBootstrap, ConnectionSchemaManagerService);
