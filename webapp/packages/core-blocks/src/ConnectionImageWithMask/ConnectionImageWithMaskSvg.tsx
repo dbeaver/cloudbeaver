@@ -5,7 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { useImageSource } from '../PlatformIcons/useImageSource.js';
+import { GlobalConstants, isValidUrl } from '@cloudbeaver/core-utils';
+
+import { getPlatformIcon } from '../PlatformIcons/getPlatformIcon.js';
 import { useS } from '../useS.js';
 import style from './ConnectionImageWithMaskSvg.module.css';
 
@@ -21,12 +23,14 @@ interface Props {
 
 export const ConnectionImageWithMaskSvg: React.FC<Props> = ({ icon, connected, maskId, size = 16, markerRadius = 4, paddingSize = 0, className }) => {
   const styles = useS(style);
-  const { ref, url } = useImageSource(icon);
 
   if (!icon) {
     return null;
   }
 
+  const url = isValidUrl(icon) ? icon : GlobalConstants.absoluteUrl(icon);
+  const href = getPlatformIcon(url);
+  const mask = connected ? `url(#${maskId})` : undefined;
   const circleOffset = 2;
   const rectOffset = 1;
   const circleParams = {
@@ -53,8 +57,8 @@ export const ConnectionImageWithMaskSvg: React.FC<Props> = ({ icon, connected, m
           mask={`url(#${maskId})`}
         />
       </mask>
-      <rect className={styles['background']} x="0" y="0" width={size} height={size} mask={connected ? `url(#${maskId})` : undefined} />
-      <image ref={ref} xlinkHref={url} width={size} height={size} mask={connected ? `url(#${maskId})` : undefined} />
+      <rect className={styles['background']} x="0" y="0" width={size} height={size} mask={mask} />
+      {href ? <use href={href} width={size} height={size} mask={mask} /> : <image xlinkHref={url} width={size} height={size} mask={mask} />}
     </svg>
   );
 };

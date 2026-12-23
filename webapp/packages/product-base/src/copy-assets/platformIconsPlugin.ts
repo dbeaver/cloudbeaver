@@ -6,12 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 import { Window } from 'happy-dom';
-import { createHash } from 'node:crypto';
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Plugin } from 'vite';
 
 import { colorizePlatformIcon } from './colorizePlatformIcon.js';
+import { readPlatformIconPalette } from './readPlatformIconPalette.js';
 
 function isPlatformIcon(file: string): boolean {
   if (file === 'org.jkiss.dbeaver.model/icons/connection/database_icon.svg') {
@@ -21,7 +21,7 @@ function isPlatformIcon(file: string): boolean {
   return /^(?:org\.jkiss\.dbeaver|com\.dbeaver)\.[\w.-]+\/icons\/[\w./-]+\.svg$/i.test(file) && !/(?:logo|icon)[^/]*$/i.test(file);
 }
 
-function* readPlatformIcons(root: string, window: Window) {
+function* readPlatformIcons(root: string, window: Window, sources: ReadonlyMap<string, string>) {
   if (!existsSync(root)) {
     return;
   }
@@ -34,63 +34,54 @@ function* readPlatformIcons(root: string, window: Window) {
     }
 
     const name = path.join(root, file);
-    const svg = colorizePlatformIcon(window, readFileSync(name, 'utf8'));
-
-    if (!svg) {
-      continue;
-    }
-
     // CBImageServlet only falls back from PNG to SVG when neither PNG size exists.
     const stem = name.slice(0, -4);
     const hasPng = existsSync(stem + '.png') || existsSync(stem + '@2x.png');
 
-    yield { key: hasPng ? key : key.slice(0, -4), svg };
+    const id = 'dbv-' + (hasPng ? key : key.slice(0, -4)).replace(/[._/]/g, char => '_' + char.charCodeAt(0));
+    const symbol = colorizePlatformIcon(window, readFileSync(name, 'utf8'), id, sources);
+
+    if (symbol) {
+      yield symbol;
+    }
   }
 }
 
 export function platformIconsPlugin(directories: string[]): Plugin {
   const home = process.env['DBEAVER_DEV_HOME'] || path.resolve('../../../..');
-  const assets = new Map<string, string>();
+  let sprite = '';
 
   return {
     name: 'platform-icons',
     async config() {
-      const icons: Record<string, string> = {};
       const window = new Window({ settings: { disableJavaScriptEvaluation: true, disableJavaScriptFileLoading: true, disableCSSFileLoading: true } });
 
       try {
-        for (const directory of directories) {
-          for (const { key, svg } of readPlatformIcons(path.resolve(home, directory), window)) {
-            const hash = createHash('sha256').update(svg).digest('hex').slice(0, 16);
-            const url = `icons/platform/${hash}.svg`;
-            assets.set(url, svg);
-            icons[key] = url;
-          }
-        }
-      } finally {
-        await window.happyDOM.close();
-      }
+        const palette = readPlatformIconPalette(window, home);
 
-      return { define: { _PLATFORM_ICONS_: JSON.stringify(icons) } };
-    },
-    configureServer(server) {
-      server.middlewares.use((request, response, next) => {
-        const url = new URL(request.url ?? '/', 'http://localhost');
-        const svg = assets.get(url.pathname.slice(1));
-
-        if (!svg) {
-          next();
+        if (!palette) {
           return;
         }
 
-        response.setHeader('Content-Type', 'image/svg+xml');
-        response.end(svg);
-      });
-    },
-    generateBundle() {
-      for (const [fileName, source] of assets) {
-        this.emitFile({ type: 'asset', fileName, source });
+        const symbols = directories.flatMap(directory => Array.from(readPlatformIcons(path.resolve(home, directory), window, palette.sources)));
+        sprite = `<style>${palette.css}</style>${symbols.join('')}`;
+      } finally {
+        await window.happyDOM.close();
       }
+    },
+    transformIndexHtml(html, context) {
+      if (!sprite || !context.filename.endsWith('index.html')) {
+        return html;
+      }
+
+      return [
+        {
+          tag: 'svg',
+          attrs: { id: 'dbv-platform-icons', width: '0', height: '0', 'aria-hidden': 'true', style: 'position:absolute' },
+          children: sprite,
+          injectTo: 'body-prepend',
+        },
+      ];
     },
   };
 }

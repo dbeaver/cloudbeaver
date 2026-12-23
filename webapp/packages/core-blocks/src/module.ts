@@ -6,14 +6,10 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
-
-import { PlatformIconService } from './PlatformIcons/PlatformIconService.js';
+import { ModuleRegistry } from '@cloudbeaver/core-di';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/core-blocks',
 
-  configure: serviceCollection => {
-    serviceCollection.addSingleton(PlatformIconService).addSingleton(Bootstrap, proxy(PlatformIconService));
-  },
+  configure: () => {},
 });

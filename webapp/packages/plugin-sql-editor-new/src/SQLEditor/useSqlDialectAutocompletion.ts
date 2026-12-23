@@ -8,7 +8,7 @@
 import { useMemo } from 'react';
 
 import { createLazyLoader, fuzzyMatch, useLazyImport, useObjectRef } from '@cloudbeaver/core-blocks';
-import { PlatformIconService } from '@cloudbeaver/core-blocks/platform-icons';
+import { getPlatformIcon } from '@cloudbeaver/core-blocks/platform-icons';
 import { useService } from '@cloudbeaver/core-di';
 import { LocalizationService } from '@cloudbeaver/core-localization';
 import { GlobalConstants } from '@cloudbeaver/core-utils';
@@ -27,7 +27,6 @@ const COMPLETION_WORD = /[\w*]*/;
 export function useSqlDialectAutocompletion(data: ISQLEditorData): [Compartment, Extension] | null {
   const codemirror = useLazyImport(codemirrorPluginLoader);
   const localizationService = useService(LocalizationService);
-  const platformIconService = useService(PlatformIconService);
   const optionsRef = useObjectRef({ data });
 
   function fuzzyFilterProposals(proposals: SQLProposal[], word: string): SQLProposal[] {
@@ -164,13 +163,20 @@ export function useSqlDialectAutocompletion(data: ISQLEditorData): [Compartment,
       addToOptions: [
         {
           render(completion: SqlCompletion) {
-            const icon = document.createElement('img');
+            const url = completion.icon && GlobalConstants.absoluteUrl(completion.icon);
+            const href = url && getPlatformIcon(url);
+            const icon = href ? document.createElementNS('http://www.w3.org/2000/svg', 'svg') : document.createElement('img');
+
+            if (href) {
+              const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+              use.setAttribute('href', href);
+              icon.append(use);
+            } else if (url) {
+              icon.setAttribute('src', url);
+            }
+
             icon.classList.add('cm-completionIcon');
             icon.setAttribute('aria-hidden', 'true');
-
-            if (completion.icon) {
-              platformIconService.setIcon(icon, GlobalConstants.absoluteUrl(completion.icon));
-            }
 
             return icon;
           },
@@ -179,7 +185,7 @@ export function useSqlDialectAutocompletion(data: ISQLEditorData): [Compartment,
       ],
       icons: false, // disable native symbol based icons
     };
-  }, [codemirror, localizationService, optionsRef, platformIconService]);
+  }, [codemirror, localizationService, optionsRef]);
 
   return useMemo(() => codemirror?.createEditorAutocompletion(config) || null, [codemirror, config]);
 }

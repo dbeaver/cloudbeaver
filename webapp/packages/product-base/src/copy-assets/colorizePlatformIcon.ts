@@ -7,95 +7,83 @@
  */
 import type { Window } from 'happy-dom';
 
-const accent = 'light-dark(#3387C5, #4489BF)';
-const background = 'light-dark(#FFFFFF, #434349)';
-const paints = new Map([
-  ['#71717A', 'light-dark(#71717A, #CCCCCC)'],
-  ['#B7B1AD', 'light-dark(#B7B1AD, #8F8985)'],
-  ['#3387C5', accent],
-  ['#338ECC', accent],
-  ['#338BC9', accent],
-  ['#3388C6', accent],
-  ['#14B8A6', 'light-dark(#14B8A6, #51B5A6)'],
-  ['#ED8000', 'light-dark(#ED8000, #DC8B4A)'],
-  ['#4FA143', 'light-dark(#4FA143, #62A858)'],
-  ['#B778F4', 'light-dark(#B778F4, #B284E3)'],
-  ['#F44D20', 'light-dark(#F44D20, #E17A60)'],
-  ['#FFFFFF', background],
-  ['#FFF', background],
-  ['WHITE', background],
-]);
+function normalizePaint(value: string): string {
+  const color = value.trim().toLowerCase();
 
-export function colorizePlatformIcon(window: Window, source: string): string | undefined {
+  if (color === 'white') {
+    return '#ffffff';
+  }
+
+  return color.replace(/^#([a-f0-9])([a-f0-9])([a-f0-9])$/, '#$1$1$2$2$3$3');
+}
+
+export function colorizePlatformIcon(window: Window, source: string, id: string, sources: ReadonlyMap<string, string>): string | undefined {
   const document = new window.DOMParser().parseFromString(source, 'image/svg+xml');
   const root = document.documentElement;
 
-  if (root?.localName !== 'svg' || root.querySelector('#light, #dark')) {
+  if (root?.localName !== 'svg' || !root.hasAttribute('viewBox')) {
     return undefined;
   }
 
+  const symbol = document.createElementNS(root.namespaceURI, 'symbol');
+  symbol.id = id;
+  symbol.setAttribute('viewBox', root.getAttribute('viewBox')!);
+
+  for (const attribute of ['fill', 'stroke', 'style']) {
+    const value = root.getAttribute(attribute);
+
+    if (value) {
+      symbol.setAttribute(attribute, value);
+    }
+  }
+
+  symbol.append(...root.childNodes);
   let hasForeground = false;
 
-  function replaceColor(color: string): string {
-    const replacement = paints.get(color.trim().toUpperCase());
-
-    if (!replacement) {
-      return color;
+  for (const element of [symbol, ...symbol.querySelectorAll('*')]) {
+    // Only inline graphics. External resources, scripts and global styles stay on the server.
+    if (!/^(symbol|path|g|defs|rect|circle|ellipse|line|polygon|polyline|clipPath|mask|title)$/.test(element.localName)) {
+      return undefined;
     }
 
-    hasForeground ||= replacement !== background;
+    for (const { name, value } of Array.from(element.attributes)) {
+      if (!value) {
+        continue;
+      }
 
-    return replacement;
-  }
+      if (/^on|href$/i.test(name) || /url\(\s*[^#]/i.test(value)) {
+        return undefined;
+      }
 
-  function replaceStyles(style: string): string {
-    return style.replace(
-      /(?<![\w-])(fill|stroke)\s*:\s*(#[\da-f]{6}|#[\da-f]{3}|white)(?=\s*(?:;|}|!important|$))/gi,
-      (_, property: string, color: string) => property + ':' + replaceColor(color),
-    );
-  }
+      if (name === 'id' && element !== symbol) {
+        element.id = id + '-' + value;
+      } else if (value.includes('url(#')) {
+        element.setAttribute(name, value.replaceAll('url(#', 'url(#' + id + '-'));
+      }
+    }
 
-  for (const element of [root, ...root.querySelectorAll('[fill], [stroke], [style], style')]) {
     if (element.closest('mask')) {
       continue;
     }
 
-    for (const attribute of ['fill', 'stroke']) {
-      const color = element.getAttribute(attribute);
+    for (const property of ['fill', 'stroke'] as const) {
+      const style = element instanceof window.SVGElement && element.style.getPropertyValue(property);
+      const value = style || element.getAttribute(property);
+      const role = value && sources.get(normalizePaint(value));
 
-      if (color) {
-        element.setAttribute(attribute, replaceColor(color));
+      if (role) {
+        hasForeground ||= role !== 'background';
+        const token = `var(--dbv-icon-${role})`;
+
+        if (style && element instanceof window.SVGElement) {
+          element.style.setProperty(property, token);
+        } else {
+          element.setAttribute(property, token);
+        }
       }
-    }
-
-    const style = element.getAttribute('style');
-
-    if (style) {
-      element.setAttribute('style', replaceStyles(style));
-    }
-
-    if (element.localName === 'style' && element.textContent) {
-      element.textContent = replaceStyles(element.textContent);
     }
   }
 
   // White alone is also common in vendor artwork.
-  if (!hasForeground) {
-    return undefined;
-  }
-
-  // SVG <image> in Firefox and canvas exports cannot rely on the embedding element's color scheme.
-  const style = document.createElementNS(root.namespaceURI, 'style');
-  style.textContent = ':root{color-scheme:light dark}';
-
-  for (const scheme of ['light', 'dark']) {
-    const target = document.createElementNS(root.namespaceURI, 'g');
-    target.id = scheme;
-    root.appendChild(target);
-    style.textContent += `:root:has(> #${target.id}:target){color-scheme:only ${scheme}}`;
-  }
-
-  root.appendChild(style);
-
-  return new window.XMLSerializer().serializeToString(root);
+  return hasForeground ? new window.XMLSerializer().serializeToString(symbol) : undefined;
 }
