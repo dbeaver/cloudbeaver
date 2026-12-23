@@ -1,5 +1,6 @@
 {
   "plugin_version_update_administration_release_notes": "Notas da versão",
+  "plugin_version_update_administration_view_all_release_notes": "Ver todas as notas de versão",
   "plugin_version_update_administration_release_notes_description": "Inclui as notas das correções até a versão selecionada e as notas da versão base.",
   "plugin_version_update_administration_base_release": "Versão base",
   "plugin_version_update_administration_version_selector_label": "Versão",
