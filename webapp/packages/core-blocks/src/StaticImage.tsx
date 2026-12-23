@@ -37,7 +37,8 @@ export const StaticImage: React.FC<Props> = function StaticImage({ icon, classNa
         aria-label={imgProps['aria-label'] ?? title}
         className={imageClassName}
         width={width ?? 16}
-        height={imgProps.height ?? width ?? 16}
+        height={imgProps.height}
+        viewBox="0 0 16 16"
         onClick={onClick}
       >
         {title && <title>{title}</title>}
