@@ -5,8 +5,15 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { GlobalConstants, isValidUrl } from '@cloudbeaver/core-utils';
-import { getPlatformIconId } from '@cloudbeaver/core-utils/platform-icons';
+import { GlobalConstants } from './GlobalConstants.js';
+import { isValidUrl } from './isValidUrl.js';
+
+export const PLATFORM_ICON_CSS_PREFIX = '--dbv-icon-';
+
+export function getPlatformIconId(path: string): string {
+  // Diagram export resolves SVG references with querySelector, so IDs must be valid CSS identifiers.
+  return 'dbv-' + path.replace(/[._/]/g, char => '_' + char.charCodeAt(0));
+}
 
 export function resolveIcon(icon?: string | null): { url: string; href?: string } {
   if (!icon) {
@@ -18,7 +25,7 @@ export function resolveIcon(icon?: string | null): { url: string; href?: string 
   return { url, href: getPlatformIcon(url) };
 }
 
-export function getPlatformIcon(url: string): string | undefined {
+function getPlatformIcon(url: string): string | undefined {
   const prefix = GlobalConstants.absoluteUrl('platform:/plugin') + '/';
 
   if (!url.startsWith(prefix)) {

@@ -9,6 +9,8 @@ import type { Window } from 'happy-dom';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { PLATFORM_ICON_CSS_PREFIX } from '@cloudbeaver/core-utils/platform-icons';
+
 function readTheme(window: Window, file: string) {
   const sheet = new window.CSSStyleSheet();
   const colors = new Map<string, string>();
@@ -53,7 +55,7 @@ export function readPlatformIconPalette(window: Window, home: string): { roleByC
   }
 
   function declarations(colors: Map<string, string>) {
-    return Array.from(colors, ([role, color]) => `--dbv-icon-${role}:${color};`).join('');
+    return Array.from(colors, ([role, color]) => `${PLATFORM_ICON_CSS_PREFIX}${role}:${color};`).join('');
   }
 
   return {

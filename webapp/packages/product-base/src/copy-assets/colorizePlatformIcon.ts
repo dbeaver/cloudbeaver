@@ -7,6 +7,8 @@
  */
 import type { Window } from 'happy-dom';
 
+import { PLATFORM_ICON_CSS_PREFIX } from '@cloudbeaver/core-utils/platform-icons';
+
 function normalizePaint(value: string): string {
   const color = value.trim().toLowerCase();
 
@@ -38,7 +40,7 @@ export function colorizePlatformIcon(window: Window, svgSource: string, id: stri
   }
 
   symbol.append(...root.childNodes);
-  let hasForeground = false;
+  let hasThemeColor = false;
 
   for (const element of [symbol, ...symbol.querySelectorAll('*')]) {
     // Only inline graphics. External resources, scripts and global styles stay on the server.
@@ -72,8 +74,8 @@ export function colorizePlatformIcon(window: Window, svgSource: string, id: stri
       const role = value && roleByColor.get(normalizePaint(value));
 
       if (role) {
-        hasForeground ||= role !== 'background';
-        const token = `var(--dbv-icon-${role})`;
+        hasThemeColor = true;
+        const token = `var(${PLATFORM_ICON_CSS_PREFIX}${role})`;
 
         if (style && element instanceof window.SVGElement) {
           element.style.setProperty(property, token);
@@ -84,6 +86,5 @@ export function colorizePlatformIcon(window: Window, svgSource: string, id: stri
     }
   }
 
-  // White alone is also common in vendor artwork.
-  return hasForeground ? new window.XMLSerializer().serializeToString(symbol) : undefined;
+  return hasThemeColor ? new window.XMLSerializer().serializeToString(symbol) : undefined;
 }

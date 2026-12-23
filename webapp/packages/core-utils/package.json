@@ -13,7 +13,7 @@
   "exports": {
     ".": "./lib/index.js",
     "./module": "./lib/module.js",
-    "./platform-icons": "./lib/getPlatformIconId.js"
+    "./platform-icons": "./lib/platformIcons.js"
   },
   "scripts": {
     "build": "tsc -b",

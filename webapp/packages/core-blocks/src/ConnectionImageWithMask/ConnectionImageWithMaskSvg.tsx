@@ -5,7 +5,8 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { resolveIcon } from '../PlatformIcons/getPlatformIcon.js';
+import { resolveIcon } from '@cloudbeaver/core-utils/platform-icons';
+
 import { useS } from '../useS.js';
 import style from './ConnectionImageWithMaskSvg.module.css';
 
