@@ -5,27 +5,21 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { UserConfigurationStorage, UserDataService } from '@cloudbeaver/core-authentication';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
 import { injectable } from '@cloudbeaver/core-di';
 import { ACTION_COLLAPSE_ALL, ACTION_FILTER, ActionService, type IAction, KeyBindingService, MenuService } from '@cloudbeaver/core-view';
 
-import { getNavigationTreeUserSettingsId } from '../../getNavigationTreeUserSettingsId.js';
 import { DATA_CONTEXT_ELEMENTS_TREE } from '../DATA_CONTEXT_ELEMENTS_TREE.js';
 import { KEY_BINDING_COLLAPSE_ALL } from '../KEY_BINDING_COLLAPSE_ALL.js';
 import { MENU_ELEMENTS_TREE_TOOLS } from './MENU_ELEMENTS_TREE_TOOLS.js';
-import { createElementsTreeSettings, validateElementsTreeSettings } from './NavigationTreeSettings/createElementsTreeSettings.js';
-import { DATA_CONTEXT_NAV_TREE_ROOT } from './NavigationTreeSettings/DATA_CONTEXT_NAV_TREE_ROOT.js';
 import { KEY_BINDING_ENABLE_FILTER } from './NavigationTreeSettings/KEY_BINDING_ENABLE_FILTER.js';
 
-@injectable(() => [ActionService, KeyBindingService, UserDataService, MenuService, UserConfigurationStorage])
+@injectable(() => [ActionService, KeyBindingService, MenuService])
 export class ElementsTreeToolsMenuService {
   constructor(
     private readonly actionService: ActionService,
     private readonly keyBindingService: KeyBindingService,
-    private readonly userDataService: UserDataService,
     private readonly menuService: MenuService,
-    private readonly userConfigurationStorage: UserConfigurationStorage,
   ) {}
 
   register() {
@@ -59,7 +53,7 @@ export class ElementsTreeToolsMenuService {
     this.actionService.addHandler({
       id: 'nav-tree-filter',
       actions: [ACTION_FILTER],
-      contexts: [DATA_CONTEXT_NAV_TREE_ROOT],
+      contexts: [DATA_CONTEXT_ELEMENTS_TREE],
       handler: this.switchFilter.bind(this),
     });
 
@@ -97,18 +91,12 @@ export class ElementsTreeToolsMenuService {
     });
   }
 
-  private switchFilter(contexts: IDataContextProvider, action: IAction) {
-    const context = contexts.get(DATA_CONTEXT_NAV_TREE_ROOT);
+  private switchFilter(contexts: IDataContextProvider) {
+    const settings = contexts.get(DATA_CONTEXT_ELEMENTS_TREE)?.settings;
 
-    if (context === undefined) {
-      return;
+    if (settings) {
+      settings.filter = !settings.filter;
     }
-
-    const state = this.userDataService
-      .withStorage(this.userConfigurationStorage)
-      .getUserData(getNavigationTreeUserSettingsId(context), createElementsTreeSettings, validateElementsTreeSettings);
-
-    state.filter = !state.filter;
   }
 
   private elementsTreeActionHandler(contexts: IDataContextProvider, action: IAction) {

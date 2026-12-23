@@ -25,7 +25,7 @@ import {
   validateElementsTreeSettings,
 } from '@cloudbeaver/plugin-navigation-tree';
 import { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
-import { UserConfigurationStorage, UserInfoResource } from '@cloudbeaver/core-authentication';
+import { UserConfigurationStorage, UserDataService, UserInfoResource } from '@cloudbeaver/core-authentication';
 
 import { navigationTreeProjectFilter } from './ProjectsRenderer/navigationTreeProjectFilter.js';
 import { navigationTreeProjectSearchCompare } from './ProjectsRenderer/navigationTreeProjectSearchCompare.js';
@@ -45,6 +45,7 @@ interface Props extends React.PropsWithChildren {
 export const ResourceManagerTree: React.FC<Props> = observer(function ResourceManagerTree({ resourceTypeId, children }) {
   const styles = useS(style);
   const root = RESOURCES_NODE_PATH;
+  const userDataKey = resourceTypeId ? `${root}:${resourceTypeId}` : root;
 
   const projectsNavNodeService = useService(ProjectsNavNodeService);
   const projectsService = useService(ProjectsService);
@@ -55,14 +56,26 @@ export const ResourceManagerTree: React.FC<Props> = observer(function ResourceMa
   const navTreeResource = useService(NavTreeResource);
   const userInfoResource = useService(UserInfoResource);
   const userConfigurationStorage = useService(UserConfigurationStorage);
+  const userDataService = useService(UserDataService);
 
   const key = getComputed<string[]>(() => projectsService.activeProjects.map(project => getRmResourcePath(project.id)), isArraysEqual);
   useResource(ResourceManagerTree, ResourceManagerResource, resourceKeyList(key));
 
   const settings = useUserData<IElementsTreeSettings>(
-    getNavigationTreeUserSettingsId(root),
-    createElementsTreeSettings,
-    () => {},
+    getNavigationTreeUserSettingsId(userDataKey),
+    () => {
+      if (!resourceTypeId) {
+        return createElementsTreeSettings();
+      }
+
+      // Seed each resource type once from the previously shared preferences.
+      const previous = userDataService
+        .withStorage(userConfigurationStorage)
+        .getUserData(getNavigationTreeUserSettingsId(root), createElementsTreeSettings, validateElementsTreeSettings);
+
+      return createElementsTreeSettings(previous);
+    },
+    undefined,
     validateElementsTreeSettings,
     userConfigurationStorage,
   );
