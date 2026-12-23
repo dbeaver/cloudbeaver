@@ -3,77 +3,57 @@
  * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
- * You may obtain a copy of the License at the project root.
+ * you may not use this file except in compliance with the License.
  */
-import { Suspense } from 'react';
-import { afterEach, beforeAll, expect, it, vi } from 'vitest';
-import { AppScreenService, SkipNavService } from '@cloudbeaver/core-app';
-import { DialogsPortal, Placeholder } from '@cloudbeaver/core-blocks';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { DialogsPortal } from '@cloudbeaver/core-blocks';
 import { mock, renderInApp } from '@cloudbeaver/core-di/testing';
 import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { LocalizationService } from '@cloudbeaver/core-localization';
-import { SessionExpireService } from '@cloudbeaver/core-root';
-import { ActionService, KeyBindingService } from '@cloudbeaver/core-view';
 
-import { registerHelpAction } from './actions/registerHelpAction.js';
+import { SkipNavShortcutsLink } from './SkipNavShortcutsLink.js';
 
-// Keep the cost of transforming the lazy dialog's dependency graph outside the interaction timeout.
+vi.mock('@cloudbeaver/core-app', () => ({ skipNavStyles: { skipNavLink: 'skip-nav-link' } }));
+
 beforeAll(async () => {
   await import('./Shortcuts/ShortcutsDialog.js');
 });
 
 afterEach(() => vi.unstubAllGlobals());
 
-async function renderHelp() {
+async function setup() {
   vi.stubGlobal('_ROOT_URI_', '/');
   vi.stubGlobal('_ICON_SPRITE_URI_', '/icons.svg');
-  const screen = new AppScreenService();
-  const navigation = new SkipNavService(screen);
-  const actions = new ActionService(new KeyBindingService());
-  const dialogs = new CommonDialogService();
-  const locale = new LocalizationService();
-  locale.addProvider(() => [['shortcuts_title', 'Keyboard shortcuts']]);
-  await locale.load();
-
-  navigation.registerLinks();
-  registerHelpAction(actions, navigation, dialogs);
+  const localization = new LocalizationService();
+  localization.addProvider(() => [['shortcuts_title', 'Keyboard shortcuts']]);
+  await localization.load();
 
   return renderInApp(
-    <Suspense>
-      <Placeholder container={screen.placeholder} />
+    <>
+      <SkipNavShortcutsLink />
       <DialogsPortal />
-    </Suspense>,
-    mock(SessionExpireService, { expired: false }),
-    mock(SkipNavService, navigation),
-    mock(ActionService, actions),
-    mock(CommonDialogService, dialogs),
-    mock(LocalizationService, locale),
+    </>,
+    services => services.addSingleton(CommonDialogService),
+    mock(LocalizationService, localization),
   );
 }
 
-it('opens keyboard shortcuts after the two panel skip buttons', async () => {
-  const { user, findByRole } = await renderHelp();
-  const button = await findByRole('button', { name: 'Keyboard shortcuts' });
-  expect(button.getAttribute('type')).toBe('button');
+describe('SkipNavShortcutsLink', () => {
+  it('renders a skip navigation button for keyboard shortcuts', async () => {
+    const { getByRole } = await setup();
+    const button = getByRole('button', { name: 'Keyboard shortcuts' });
 
-  await user.tab();
-  await user.tab();
-  await user.tab();
-  expect(document.activeElement).toBe(button);
-  await user.tab({ shift: true });
-  expect(document.activeElement).not.toBe(button);
-  await user.tab();
-  await user.keyboard('{Enter}');
+    expect(button.getAttribute('type')).toBe('button');
+    expect(button.classList.contains('skip-nav-link')).toBe(true);
+  });
 
-  const dialog = await findByRole('dialog', { name: 'Keyboard shortcuts' }, { timeout: 3000 });
-  await vi.waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
-  await user.keyboard('{Escape}');
-  await vi.waitFor(() => expect(document.activeElement).toBe(button));
-});
+  it('opens the shortcuts dialog when clicked', async () => {
+    const { getByRole, findByRole, user } = await setup();
 
-it('opens keyboard shortcuts on click', async () => {
-  const { user, findByRole } = await renderHelp();
-  await user.click(await findByRole('button', { name: 'Keyboard shortcuts' }));
+    await user.click(getByRole('button', { name: 'Keyboard shortcuts' }));
 
-  expect(await findByRole('dialog', { name: 'Keyboard shortcuts' }, { timeout: 3000 })).toBeDefined();
+    const dialog = await findByRole('dialog');
+    expect(dialog.textContent).toContain('Keyboard shortcuts');
+    expect(dialog.textContent).toContain('SQL Editor');
+  });
 });

@@ -17,8 +17,9 @@ import { MENU_APP_STATE } from '@cloudbeaver/plugin-top-app-bar';
 import { NavigationTabsService } from '@cloudbeaver/plugin-navigation-tabs';
 
 import { ACTION_APP_HELP } from './actions/ACTION_APP_HELP.js';
-import { registerHelpAction } from './actions/registerHelpAction.js';
 
+const SkipNavShortcutsLink = importLazyComponent(() => import('./SkipNavShortcutsLink.js').then(m => m.SkipNavShortcutsLink));
+const ShortcutsDialog = importLazyComponent(() => import('./Shortcuts/ShortcutsDialog.js').then(m => m.ShortcutsDialog));
 const WelcomeDocs = importLazyComponent(() => import('./WelcomeDocs.js').then(m => m.WelcomeDocs));
 
 @injectable(() => [
@@ -53,7 +54,7 @@ export class PluginBootstrap extends Bootstrap {
     this.navigationTabsService.welcomeContainer.add(WelcomeDocs, undefined);
     this.addTopAppMenuItems();
     this.addMultiTabSupportNotification();
-    registerHelpAction(this.actionService, this.skipNavService, this.commonDialogService);
+    this.skipNavService.extraLinks.add(SkipNavShortcutsLink);
   }
 
   private addMultiTabSupportNotification() {
@@ -99,6 +100,19 @@ export class PluginBootstrap extends Bootstrap {
         items.splice(items.length - 1, 0, ...extracted);
 
         return items;
+      },
+    });
+
+    this.actionService.addHandler({
+      id: 'app-help',
+      actions: [ACTION_APP_HELP],
+      handler: async (context, action) => {
+        switch (action) {
+          case ACTION_APP_HELP: {
+            await this.commonDialogService.open(ShortcutsDialog, undefined);
+            break;
+          }
+        }
       },
     });
   }
