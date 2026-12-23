@@ -26,6 +26,9 @@
       "path": "../core-di"
     },
     {
+      "path": "../core-links"
+    },
+    {
       "path": "../core-resource"
     },
     {

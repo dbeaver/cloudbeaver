@@ -22,6 +22,7 @@ import org.jkiss.code.Nullable;
 import org.jkiss.dbeaver.Log;
 import org.jkiss.dbeaver.model.data.DBDAttributeBinding;
 import org.jkiss.dbeaver.model.exec.DBCExecutionContext;
+import org.jkiss.dbeaver.model.exec.DBCResultSetProperties;
 import org.jkiss.dbeaver.model.exec.DBExecUtils;
 import org.jkiss.dbeaver.model.meta.Property;
 
@@ -36,6 +37,7 @@ public class WebSQLQueryResultSet {
     private static final Log log = Log.getLog(WebSQLQueryResultSet.class);
 
     private WebSQLQueryResultColumn[] columns;
+    private DBCResultSetProperties metaData;
     private List<WebSQLQueryResultSetRow> rows = Collections.emptyList();
     private boolean hasMoreData;
     private WebSQLResultsInfo resultsInfo;
@@ -56,6 +58,16 @@ public class WebSQLQueryResultSet {
     @Property
     public String getId() {
         return resultsInfo == null ? null : resultsInfo.getId();
+    }
+
+    @Nullable
+    @Property
+    public DBCResultSetProperties getMetaData() {
+        return metaData;
+    }
+
+    void setMetaData(@Nullable DBCResultSetProperties metaData) {
+        this.metaData = metaData;
     }
 
     @Property
