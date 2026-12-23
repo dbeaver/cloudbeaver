@@ -9359,6 +9359,9 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
+      '@cloudbeaver/core-links':
+        specifier: workspace:*
+        version: link:../core-links
       '@cloudbeaver/core-resource':
         specifier: workspace:*
         version: link:../core-resource
