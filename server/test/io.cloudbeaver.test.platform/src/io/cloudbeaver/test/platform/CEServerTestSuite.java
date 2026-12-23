@@ -112,7 +112,9 @@ import org.junit.platform.suite.api.Suite;
         GroupingEndpointTest.class,
         ForeignKeyNavigationEndpointTest.class,
         DataFilterConstraintsTest.class,
-        DataTransferImportTest.class
+        DataTransferImportTest.class,
+        WebServiceSQLPermissionsTest.class,
+        GroupingFunctionValidationTest.class
     }
 )
 public class CEServerTestSuite {
