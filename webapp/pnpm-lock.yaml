@@ -563,6 +563,9 @@ importers:
       '@cloudbeaver/core-client-activity':
         specifier: workspace:*
         version: link:../core-client-activity
+      '@cloudbeaver/core-data-context':
+        specifier: workspace:*
+        version: link:../core-data-context
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
@@ -596,6 +599,9 @@ importers:
       '@cloudbeaver/core-version':
         specifier: workspace:*
         version: link:../core-version
+      '@cloudbeaver/core-view':
+        specifier: workspace:*
+        version: link:../core-view
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit
@@ -6026,9 +6032,6 @@ importers:
       '@cloudbeaver/plugin-top-app-bar':
         specifier: workspace:*
         version: link:../plugin-top-app-bar
-      '@dbeaver/ui-kit':
-        specifier: workspace:^
-        version: link:../../common-react/@dbeaver/ui-kit
       mobx:
         specifier: ^6
         version: 6.16.1
@@ -6048,9 +6051,6 @@ importers:
       '@cloudbeaver/core-cli':
         specifier: workspace:*
         version: link:../core-cli
-      '@cloudbeaver/tests-runner':
-        specifier: workspace:*
-        version: link:../tests-runner
       '@cloudbeaver/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
@@ -6075,9 +6075,6 @@ importers:
       typescript-plugin-css-modules:
         specifier: ^5
         version: 5.3.1(supports-color@11.0.0)(typescript@5.9.3)
-      vite:
-        specifier: ^8
-        version: 8.4.2(@types/node@24.19.4)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@11.0.0))(sass@1.109.0)(stylus@0.62.0(supports-color@11.0.0))(terser@5.51.4)(yaml@2.9.1)
       vitest:
         specifier: '>=5.1.2 <6'
         version: 5.1.2(@types/node@24.19.4)(happy-dom@21.0.4)(msw@3.0.10(@types/node@24.19.4)(graphql@16.15.0)(supports-color@11.0.0)(typescript@5.9.3)(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@11.0.0))(sass@1.109.0)(stylus@0.62.0(supports-color@11.0.0))(terser@5.51.4)(yaml@2.9.1)))(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@11.0.0))(sass@1.109.0)(stylus@0.62.0(supports-color@11.0.0))(terser@5.51.4)(yaml@2.9.1))

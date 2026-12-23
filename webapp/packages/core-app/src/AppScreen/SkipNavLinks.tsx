@@ -8,9 +8,9 @@
 import { observer } from 'mobx-react-lite';
 import { Placeholder, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { UnstyledButton } from '@dbeaver/ui-kit';
 
 import { PANEL_ID_LEFT_SIDEBAR, PANEL_ID_MAIN_CONTENT } from './AppScreenService.js';
+import { SkipNavButton } from './SkipNavButton.js';
 import { SkipNavService } from './SkipNavService.js';
 import styles from './SkipNavLinks.module.css';
 
@@ -25,12 +25,8 @@ export const SkipNavLinks = observer(function SkipNavLinks(): React.ReactElement
 
   return (
     <nav aria-label={translate('app_skip_nav_label')} className={styles['skipNav']}>
-      <UnstyledButton type="button" className={styles['skipNavLink']} onClick={() => focusPanel(PANEL_ID_LEFT_SIDEBAR)}>
-        {translate('app_skip_nav_navigator')}
-      </UnstyledButton>
-      <UnstyledButton type="button" className={styles['skipNavLink']} onClick={() => focusPanel(PANEL_ID_MAIN_CONTENT)}>
-        {translate('app_skip_nav_main_content')}
-      </UnstyledButton>
+      <SkipNavButton onClick={() => focusPanel(PANEL_ID_LEFT_SIDEBAR)}>{translate('app_skip_nav_navigator')}</SkipNavButton>
+      <SkipNavButton onClick={() => focusPanel(PANEL_ID_MAIN_CONTENT)}>{translate('app_skip_nav_main_content')}</SkipNavButton>
       <Placeholder container={skipNavService.extraLinks} />
     </nav>
   );

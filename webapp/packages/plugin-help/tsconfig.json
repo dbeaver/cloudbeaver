@@ -11,9 +11,6 @@
       "path": "../../common-react/@dbeaver/react-tests"
     },
     {
-      "path": "../../common-react/@dbeaver/ui-kit"
-    },
-    {
       "path": "../../common-typescript/@dbeaver/cli"
     },
     {
@@ -78,19 +75,8 @@
     },
     {
       "path": "../plugin-top-app-bar"
-    },
-    {
-      "path": "../tests-runner"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["**/node_modules", "lib/**/*"]
 }

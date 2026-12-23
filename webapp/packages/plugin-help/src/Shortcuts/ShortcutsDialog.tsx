@@ -31,7 +31,7 @@ export const ShortcutsDialog: DialogComponent = function ShortcutsDialog({ rejec
   const styles = useS(style);
 
   return (
-    <CommonDialogWrapper size="large">
+    <CommonDialogWrapper size="large" aria-label={translate('shortcuts_title')}>
       <CommonDialogHeader title={translate('shortcuts_title')} onReject={rejectDialog} />
       <CommonDialogBody>
         <Container className={s(styles, { container: true })} gap wrap overflow>

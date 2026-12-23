@@ -20,6 +20,9 @@
       "path": "../core-client-activity"
     },
     {
+      "path": "../core-data-context"
+    },
+    {
       "path": "../core-di"
     },
     {
@@ -51,6 +54,9 @@
     },
     {
       "path": "../core-version"
+    },
+    {
+      "path": "../core-view"
     }
   ],
   "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
