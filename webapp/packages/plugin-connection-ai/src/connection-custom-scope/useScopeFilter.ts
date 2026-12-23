@@ -9,10 +9,9 @@
 import { computed, observable } from 'mobx';
 
 import { useObjectRef, useObservableRef } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { EObjectFeature, NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
-import { NavigationTreeService } from '@cloudbeaver/plugin-navigation-tree';
+import { EObjectFeature } from '@cloudbeaver/core-navigation-tree';
 
+import type { AiScopeResource } from './AiScopeResource.js';
 import { isScopeLeaf } from './isScopeLeaf.js';
 import { isScopeObject } from './isScopeObject.js';
 import { getScopeFilterResult } from './getScopeFilterResult.js';
@@ -25,10 +24,8 @@ interface ScopeFilter {
   readonly result: IScopeFilterResult | null;
 }
 
-export function useScopeFilter(rootId: string, isAllowed: (id: string) => boolean): ScopeFilter {
-  const options = useObjectRef({ rootId, isAllowed });
-  const navNodeInfoResource = useService(NavNodeInfoResource);
-  const navigationTreeService = useService(NavigationTreeService);
+export function useScopeFilter(rootId: string, scope: AiScopeResource): ScopeFilter {
+  const options = useObjectRef({ rootId, scope });
 
   return useObservableRef<ScopeFilter>(
     () => ({
@@ -47,12 +44,12 @@ export function useScopeFilter(rootId: string, isAllowed: (id: string) => boolea
         while (pending.length) {
           const id = pending.pop()!;
 
-          if (visited.has(id) || !options.isAllowed(id)) {
+          if (visited.has(id)) {
             continue;
           }
 
           visited.add(id);
-          const node = navNodeInfoResource.get(id);
+          const node = options.scope.nodes.get(id);
 
           if (!node) {
             continue;
@@ -65,11 +62,11 @@ export function useScopeFilter(rootId: string, isAllowed: (id: string) => boolea
           }
 
           if (!isScopeLeaf(node)) {
-            pending.push(...(navigationTreeService.getChildren(id) ?? []));
+            pending.push(...options.scope.getChildren(id));
           }
         }
 
-        return getScopeFilterResult(this.query.trim(), items, visited, id => navNodeInfoResource.getParents(id));
+        return getScopeFilterResult(this.query.trim(), items, visited, options.scope.getParents);
       },
     }),
     { query: observable.ref, containers: observable.ref, objects: observable.ref, result: computed },

@@ -10,10 +10,9 @@ import { forwardRef, use } from 'react';
 import { observer } from 'mobx-react-lite';
 
 import { TreeNodeSelect, TreeNodeControl, TreeNodeExpand, TreeNodeIcon, TreeNodeName, useTranslate } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
 import { TreeContext, TreeDataContext, TreeSelectionContext, type NodeControlComponent } from '@cloudbeaver/plugin-navigation-tree';
 
+import { AiScopeContext } from './AiScopeContext.js';
 import { isScopeObject } from './isScopeObject.js';
 
 export const AiScopeNodeControl: NodeControlComponent = observer(
@@ -21,12 +20,12 @@ export const AiScopeNodeControl: NodeControlComponent = observer(
     const data = use(TreeDataContext)!;
     const tree = use(TreeContext)!;
     const selection = use(TreeSelectionContext)!;
-    const navNodeInfoResource = useService(NavNodeInfoResource);
+    const scope = use(AiScopeContext)!;
     const translate = useTranslate();
-    const node = navNodeInfoResource.get(nodeId)!;
+    const node = scope.nodes.get(nodeId)!;
     const { selected, indeterminate } = selection.getSelection(nodeId);
-    const inherited = navNodeInfoResource.getParents(nodeId).some(parent => selection.isSelected(parent));
-    const selectable = isScopeObject(node);
+    const inherited = scope.getParents(nodeId).some(parent => selection.isSelected(parent));
+    const selectable = scope.isAllowed(nodeId) && isScopeObject(node);
     const emptyFolder = !data.getNode(nodeId).leaf && data.getState(nodeId).expanded && data.getUnfilteredChildren(nodeId).length === 0;
     const disabled = !selectable || emptyFolder || inherited;
 

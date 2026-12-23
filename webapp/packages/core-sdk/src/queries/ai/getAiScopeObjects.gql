@@ -1,0 +1,7 @@
+query getAiScopeObjects($dataSourceId: DataSourceIdInput!, $parentId: ID, $conversationId: ID) {
+  objects: aiScopeObjects(dataSourceId: $dataSourceId, parentId: $parentId, conversationId: $conversationId) {
+    id
+    name
+    type
+  }
+}

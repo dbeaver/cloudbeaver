@@ -68,6 +68,8 @@ export const AIChatConversationScope = observer<IAIChatConversationMenuProps>(fu
         }
 
         const { status, result } = await commonDialogService.open(AiScopeDialog, {
+          dataSourceId: key,
+          conversationId: conversation.id,
           rootId: connection.nodePath ?? NodeManagerUtils.connectionIdToConnectionNodeId(key.projectId, key.connectionId),
           selectedIds: conversation.settings?.customObjectIds ?? [],
           title: 'plugin_ai_chat_scope_custom_dialog_title',
