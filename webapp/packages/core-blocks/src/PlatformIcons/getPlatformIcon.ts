@@ -8,8 +8,12 @@
 import { GlobalConstants, isValidUrl } from '@cloudbeaver/core-utils';
 import { getPlatformIconId } from '@cloudbeaver/core-utils/platform-icons';
 
-export function resolveIcon(icon = ''): { url: string; href?: string } {
-  const url = !icon || isValidUrl(icon) || icon.startsWith(GlobalConstants.serviceURI + '/') ? icon : GlobalConstants.absoluteUrl(icon);
+export function resolveIcon(icon?: string | null): { url: string; href?: string } {
+  if (!icon) {
+    return { url: '' };
+  }
+
+  const url = isValidUrl(icon) || icon.startsWith(GlobalConstants.serviceURI + '/') ? icon : GlobalConstants.absoluteUrl(icon);
 
   return { url, href: getPlatformIcon(url) };
 }

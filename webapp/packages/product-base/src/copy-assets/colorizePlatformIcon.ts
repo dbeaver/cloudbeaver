@@ -41,7 +41,7 @@ export function colorizePlatformIcon(window: Window, svgSource: string, id: stri
   let hasForeground = false;
 
   for (const element of [symbol, ...symbol.querySelectorAll('*')]) {
-    // Only inline graphics. External reroleByColor, scripts and global styles stay on the server.
+    // Only inline graphics. External resources, scripts and global styles stay on the server.
     if (!/^(symbol|path|g|defs|rect|circle|ellipse|line|polygon|polyline|clipPath|mask|title)$/.test(element.localName)) {
       return undefined;
     }
