@@ -10,35 +10,35 @@ import { useId, useRef } from 'react';
 
 import { Button, Form, InputField, useS, useTranslate } from '@cloudbeaver/core-blocks';
 
-import type { NavFiltersFormPart } from '../NavFiltersFormPart.js';
 import type { NavFilterMasks } from '../NavNodeFilters.js';
 import styles from './FiltersTable.module.css';
 import { FiltersTableItem } from './FiltersTableItem.js';
+import type { IFilterEditor } from './useFilterEditor.js';
 
 interface Props {
   title: string;
-  part: NavFiltersFormPart;
+  editor: IFilterEditor;
   list: keyof NavFilterMasks;
 }
 
-export const FiltersTable = observer<Props>(function FiltersTable({ title, part, list }) {
+export const FiltersTable = observer<Props>(function FiltersTable({ title, editor, list }) {
   const translate = useTranslate();
   const style = useS(styles);
   const titleId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const filters = part.current[list];
+  const filters = editor.filters[list];
   const addLabel = `${translate('ui_add')} · ${title}`;
   const clearLabel = translate('ui_clear');
 
   function clear() {
-    part.clear(list);
+    editor.clear(list);
     inputRef.current?.focus();
   }
 
   return (
     <section className={style['panel']} aria-labelledby={titleId}>
-      <Form onSubmit={() => part.add(list)}>
+      <Form onSubmit={() => editor.add(list)}>
         <div className={style['heading']}>
           <span id={titleId}>{title}</span>
           {filters.length > 0 && (
@@ -54,7 +54,7 @@ export const FiltersTable = observer<Props>(function FiltersTable({ title, part,
             aria-labelledby={titleId}
             placeholder={translate('plugin_navigation_tree_filters_placeholder')}
             name={list}
-            state={part.state.pending}
+            state={editor.pending}
           />
           <Button
             className={style['add']}
@@ -64,14 +64,14 @@ export const FiltersTable = observer<Props>(function FiltersTable({ title, part,
             viewBox="0 0 24 24"
             aria-label={addLabel}
             title={addLabel}
-            disabled={!part.canAdd(list)}
+            disabled={!editor.canAdd(list)}
           />
         </div>
       </Form>
       {filters.length ? (
         <ul className={style['list']}>
           {filters.map(mask => (
-            <FiltersTableItem key={mask} name={mask} part={part} list={list} />
+            <FiltersTableItem key={mask} name={mask} editor={editor} list={list} />
           ))}
         </ul>
       ) : (

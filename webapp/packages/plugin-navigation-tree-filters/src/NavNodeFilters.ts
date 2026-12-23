@@ -7,7 +7,7 @@
  */
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
 import { DATA_CONTEXT_NAV_NODE, ENodeFeature, type NavNode } from '@cloudbeaver/core-navigation-tree';
-import type { GetNavigatorUserFilterQuery, NavigatorNodeFilter } from '@cloudbeaver/core-sdk';
+import type { GetNavNodeFiltersQuery, NavigatorNodeFilter } from '@cloudbeaver/core-sdk';
 import { DATA_CONTEXT_SUBMENU_ITEM, type IMenuSubMenuItem } from '@cloudbeaver/core-view';
 import { DATA_CONTEXT_NAV_NODE_ACTIONS } from '@cloudbeaver/plugin-navigation-tree';
 
@@ -35,7 +35,13 @@ export function getNavFilterNode(context: IDataContextProvider): NavNode | undef
 
 export type NavFilterScope = 'user' | 'shared';
 export type NavFilterMasks = Required<NavigatorNodeFilter>;
-export type SavedNodeFilters = GetNavigatorUserFilterQuery['navNodeInfo'];
+export type SavedNodeFilters = GetNavNodeFiltersQuery['navNodeInfo'];
+
+export interface INavFilterEdit {
+  list: keyof NavFilterMasks;
+  mask: string;
+  value: string;
+}
 
 function copyMasks(filter?: NavigatorNodeFilter): NavFilterMasks {
   return { include: [...(filter?.include ?? [])], exclude: [...(filter?.exclude ?? [])] };
@@ -84,4 +90,15 @@ export function updateNavFilterMask(masks: readonly string[], value: string, pre
   }
 
   return masks.map(item => (item === previous ? mask : item));
+}
+
+export function getNavFilterDraft(filters: NavFilterMasks, edit: INavFilterEdit | null): NavFilterMasks | null {
+  if (!edit) {
+    return filters;
+  }
+
+  const { list, mask, value } = edit;
+  const masks = updateNavFilterMask(filters[list], value, mask);
+
+  return masks && { ...filters, [list]: masks };
 }

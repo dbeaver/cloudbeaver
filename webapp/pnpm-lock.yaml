@@ -6563,9 +6563,6 @@ importers:
       '@cloudbeaver/core-events':
         specifier: workspace:*
         version: link:../core-events
-      '@cloudbeaver/core-executor':
-        specifier: workspace:*
-        version: link:../core-executor
       '@cloudbeaver/core-localization':
         specifier: workspace:*
         version: link:../core-localization

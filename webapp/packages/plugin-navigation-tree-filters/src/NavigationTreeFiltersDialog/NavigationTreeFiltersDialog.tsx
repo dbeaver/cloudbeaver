@@ -29,7 +29,7 @@ import { type INavFiltersPayload, useNavFiltersDialog } from './useNavFiltersDia
 export const NavigationTreeFiltersDialog = observer<DialogComponentProps<INavFiltersPayload>>(function NavigationTreeFiltersDialog(props) {
   const translate = useTranslate();
   const style = useS(styles);
-  const { part, path, disabled, canApply, select, close, submit } = useNavFiltersDialog(props);
+  const { editor, scope, canEditShared, path, disabled, canApply, select, close, submit } = useNavFiltersDialog(props);
 
   return (
     <CommonDialogWrapper size="large" className={style['dialog']}>
@@ -47,8 +47,8 @@ export const NavigationTreeFiltersDialog = observer<DialogComponentProps<INavFil
       <CommonDialogBody noOverflow>
         <div className={s(style, { content: true })} inert={disabled}>
           <div className={s(style, { scope: true })}>
-            {part.initialState.shared ? (
-              <RadioGroup name="scope" aria-label={translate('plugin_navigation_tree_filters_scope')} value={part.scope} onChange={select}>
+            {canEditShared ? (
+              <RadioGroup name="scope" aria-label={translate('plugin_navigation_tree_filters_scope')} value={scope} onChange={select}>
                 <Radio value="user" small keepSize>
                   {translate('plugin_navigation_tree_filters_user')}
                 </Radio>
@@ -60,13 +60,13 @@ export const NavigationTreeFiltersDialog = observer<DialogComponentProps<INavFil
               translate('plugin_navigation_tree_filters_user')
             )}
           </div>
-          <div key={part.scope} className={s(style, { tablesContainer: true })}>
-            <FiltersTable title={translate('plugin_navigation_tree_filters_include')} part={part} list="include" />
-            <FiltersTable title={translate('plugin_navigation_tree_filters_exclude')} part={part} list="exclude" />
+          <div key={scope} className={s(style, { tablesContainer: true })}>
+            <FiltersTable title={translate('plugin_navigation_tree_filters_include')} editor={editor} list="include" />
+            <FiltersTable title={translate('plugin_navigation_tree_filters_exclude')} editor={editor} list="exclude" />
           </div>
           <div className={style['hints']}>
             <div aria-live="polite">
-              {part.editValid ? (
+              {editor.editValid ? (
                 <InfoItem info="plugin_navigation_tree_filters_info" icon="/icons/preload/info_icon_sm.svg" compact />
               ) : (
                 <InfoItem className={style['error']} info="plugin_navigation_tree_filters_invalid" icon="/icons/preload/error_icon_sm.svg" compact />

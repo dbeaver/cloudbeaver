@@ -19,7 +19,7 @@ import {
   type ResourceKeySimple,
   ResourceKeyUtils,
 } from '@cloudbeaver/core-resource';
-import { GraphQLService, type NavNodeInfoFragment } from '@cloudbeaver/core-sdk';
+import { GraphQLService, type NavigatorNodeFilter, type NavNodeInfoFragment } from '@cloudbeaver/core-sdk';
 import { getPathParents, MetadataMap } from '@cloudbeaver/core-utils';
 
 import type { NavNode } from './EntityTypes.js';
@@ -149,8 +149,8 @@ export class NavNodeInfoResource extends CachedMapResource<string, NavNode, Reco
     return node;
   }
 
-  async loadNodeFilter(nodePath: string) {
-    const { navNodeInfo } = await this.graphQLService.sdk.getNavigatorUserFilter({ nodePath });
+  async loadNodeFilter(nodePath: string): Promise<NavigatorNodeFilter | undefined> {
+    const { navNodeInfo } = await this.graphQLService.sdk.getNavNodeFilters({ nodePath });
 
     return navNodeInfo.userFilter;
   }

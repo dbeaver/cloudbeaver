@@ -19,8 +19,8 @@ import { ACTION_RESET_FILTERS, DATA_CONTEXT_NAV_NODE_ACTIONS, MENU_NAV_TREE } fr
 import { getNavFiltersFormPart } from './getNavFiltersFormPart.js';
 import { MENU_NAVIGATION_TREE_FILTERS, TableFiltersMenuItem } from './MENU_NAVIGATION_TREE_FILTERS.js';
 import { NavFiltersFormService } from './NavFiltersFormService.js';
-import { NavFiltersResource } from './NavFiltersResource.js';
 import { canFilter, getNavFilterNode, type NavFilterScope } from './NavNodeFilters.js';
+import { NavNodeFiltersResource } from './NavNodeFiltersResource.js';
 
 const NavigationTreeFiltersDialog = importLazyComponent(() =>
   import('./NavigationTreeFiltersDialog/NavigationTreeFiltersDialog.js').then(m => m.NavigationTreeFiltersDialog),
@@ -31,7 +31,7 @@ const NavigationTreeFiltersDialog = importLazyComponent(() =>
   MenuService,
   ActionService,
   LocalizationService,
-  NavFiltersResource,
+  NavNodeFiltersResource,
   NavFiltersFormService,
   NotificationService,
 ])
@@ -41,7 +41,7 @@ export class NavigationTreeFiltersBootstrap extends Bootstrap {
     private readonly menuService: MenuService,
     private readonly actionService: ActionService,
     private readonly localizationService: LocalizationService,
-    private readonly navFiltersResource: NavFiltersResource,
+    private readonly navNodeFiltersResource: NavNodeFiltersResource,
     private readonly navFiltersFormService: NavFiltersFormService,
     private readonly notificationService: NotificationService,
   ) {
@@ -53,28 +53,24 @@ export class NavigationTreeFiltersBootstrap extends Bootstrap {
       return 'plugin_navigation_tree_filters_reset_shared';
     }
 
-    return this.navFiltersResource.canEditShared(nodePath) ? 'plugin_navigation_tree_filters_reset_user' : 'plugin_navigation_tree_filters_reset';
+    return this.navNodeFiltersResource.canEditShared(nodePath) ? 'plugin_navigation_tree_filters_reset_user' : 'plugin_navigation_tree_filters_reset';
   }
 
   private async reset(nodePath: string, scope: NavFilterScope): Promise<void> {
-    if (this.navFiltersResource.isLoading(nodePath)) {
+    if (this.navNodeFiltersResource.isLoading(nodePath)) {
       return;
     }
 
-    this.navFiltersResource.markLoading(nodePath, true);
-
     try {
-      await this.navFiltersResource.save(nodePath, scope, { include: [], exclude: [] });
+      await this.navNodeFiltersResource.applyFilters(nodePath, scope, { include: [], exclude: [] });
     } catch (exception: any) {
       this.notificationService.logException(exception, 'plugin_navigation_tree_filters_reset_fail');
-    } finally {
-      this.navFiltersResource.markLoading(nodePath, false);
     }
   }
 
   override register(): void {
     const getResetPath = (context: IDataContextProvider) => context.get(DATA_CONTEXT_NAV_NODE)!.uri;
-    const getResetScope = (context: IDataContextProvider) => this.navFiltersResource.getResetScopes(getResetPath(context))[0];
+    const getResetScope = (context: IDataContextProvider) => this.navNodeFiltersResource.getResetScopes(getResetPath(context))[0];
 
     this.actionService.addHandler({
       id: 'reset-navigator-filters',
@@ -84,7 +80,7 @@ export class NavigationTreeFiltersBootstrap extends Bootstrap {
         const node = context.get(DATA_CONTEXT_NAV_NODE);
         return canFilter(node) && node.filtered;
       },
-      getLoader: context => getCachedMapResourceLoaderState(this.navFiltersResource, () => getResetPath(context)),
+      getLoader: context => getCachedMapResourceLoaderState(this.navNodeFiltersResource, () => getResetPath(context)),
       isHidden: context => !getResetScope(context),
       getActionInfo: (context, action) => {
         const scope = getResetScope(context);
@@ -130,7 +126,8 @@ export class NavigationTreeFiltersBootstrap extends Bootstrap {
           tooltip: `${status} · ${name}`,
         };
       },
-      getLoader: context => getCachedMapResourceLoaderState(this.navFiltersResource, () => getNavFilterNode(context)?.uri ?? null, undefined, true),
+      getLoader: context =>
+        getCachedMapResourceLoaderState(this.navNodeFiltersResource, () => getNavFilterNode(context)?.uri ?? null, undefined, true),
     });
 
     this.menuService.addCreator({
@@ -178,7 +175,7 @@ export class NavigationTreeFiltersBootstrap extends Bootstrap {
           ),
         ];
 
-        for (const scope of this.navFiltersResource.getResetScopes(node.uri)) {
+        for (const scope of this.navNodeFiltersResource.getResetScopes(node.uri)) {
           actions.push(
             new MenuBaseItem(
               {

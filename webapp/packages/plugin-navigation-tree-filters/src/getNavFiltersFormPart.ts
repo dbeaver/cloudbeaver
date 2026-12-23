@@ -10,13 +10,13 @@ import type { IFormState } from '@cloudbeaver/core-ui';
 
 import { NavFiltersFormPart } from './NavFiltersFormPart.js';
 import type { INavFiltersFormState } from './NavFiltersFormService.js';
-import { NavFiltersResource } from './NavFiltersResource.js';
+import { NavNodeFiltersResource } from './NavNodeFiltersResource.js';
 
 const DATA_CONTEXT_NAV_FILTERS_FORM_PART = createDataContext<NavFiltersFormPart>('nav-filters-form-part');
 
 export function getNavFiltersFormPart(formState: IFormState<INavFiltersFormState>): NavFiltersFormPart {
   return formState.getPart(DATA_CONTEXT_NAV_FILTERS_FORM_PART, context => {
     const di = context.get(DATA_CONTEXT_DI_PROVIDER)!;
-    return new NavFiltersFormPart(formState, di.getService(NavFiltersResource));
+    return new NavFiltersFormPart(formState, di.getService(NavNodeFiltersResource));
   });
 }

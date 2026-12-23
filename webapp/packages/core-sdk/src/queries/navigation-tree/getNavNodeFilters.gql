@@ -1,4 +1,4 @@
-query getNavigatorUserFilter($nodePath: ID!, $withShared: Boolean! = false) {
+query getNavNodeFilters($nodePath: ID!, $withShared: Boolean! = false) {
   navNodeInfo(nodePath: $nodePath) {
     filter @include(if: $withShared) {
       include

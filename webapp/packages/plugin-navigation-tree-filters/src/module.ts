@@ -9,7 +9,7 @@
 import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
 import { NavigationTreeFiltersBootstrap } from './NavigationTreeFiltersBootstrap.js';
 import { NavFiltersFormService } from './NavFiltersFormService.js';
-import { NavFiltersResource } from './NavFiltersResource.js';
+import { NavNodeFiltersResource } from './NavNodeFiltersResource.js';
 import { TableFiltersBootstrap } from './TableFiltersBootstrap.js';
 
 export default ModuleRegistry.add({
@@ -17,7 +17,7 @@ export default ModuleRegistry.add({
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(NavFiltersResource)
+      .addSingleton(NavNodeFiltersResource)
       .addSingleton(NavFiltersFormService)
       .addSingleton(Bootstrap, NavigationTreeFiltersBootstrap)
       .addSingleton(Bootstrap, TableFiltersBootstrap);

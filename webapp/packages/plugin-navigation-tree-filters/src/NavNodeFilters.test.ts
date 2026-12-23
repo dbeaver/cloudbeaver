@@ -13,7 +13,7 @@ import { DATA_CONTEXT_SUBMENU_ITEM } from '@cloudbeaver/core-view';
 import { DATA_CONTEXT_NAV_NODE_ACTIONS } from '@cloudbeaver/plugin-navigation-tree';
 
 import { TableFiltersMenuItem } from './MENU_NAVIGATION_TREE_FILTERS.js';
-import { getFilterResetScopes, getNavFilterNode, getNavFilterMasks, updateNavFilterMask } from './NavNodeFilters.js';
+import { getFilterResetScopes, getNavFilterDraft, getNavFilterMasks, getNavFilterNode, updateNavFilterMask } from './NavNodeFilters.js';
 
 describe('Navigator filter target', () => {
   const folder: NavNode = {
@@ -74,6 +74,21 @@ describe('Navigator filters', () => {
     expect(updateNavFilterMask(masks, '  finance%  ', 'hr%')).toEqual(['sales%', 'finance%']);
     expect(updateNavFilterMask(masks, ' hr% ', 'hr%')).toEqual(masks);
     expect(masks).toEqual(['sales%', 'hr%']);
+  });
+
+  it('previews an unfinished edit only in the selected list and drops it on cancel', () => {
+    const filters = { include: ['sales%'], exclude: ['hr%', 'tmp%'] };
+    const draft = getNavFilterDraft(filters, { list: 'exclude', mask: 'hr%', value: ' private% ' });
+
+    expect(draft).toEqual({ include: ['sales%'], exclude: ['private%', 'tmp%'] });
+    expect(getNavFilterDraft(filters, null)).toEqual({ include: ['sales%'], exclude: ['hr%', 'tmp%'] });
+  });
+
+  it('blocks applying a duplicate inline edit even after the other list has changed', () => {
+    const filters = { include: ['sales%', 'hr%'], exclude: ['tmp%'] };
+
+    expect(getNavFilterDraft(filters, { list: 'include', mask: 'sales%', value: ' hr% ' })).toBeNull();
+    expect(filters).toEqual({ include: ['sales%', 'hr%'], exclude: ['tmp%'] });
   });
 
   it('rejects empty and duplicate edits without losing other changes', () => {

@@ -16,7 +16,7 @@ import { GraphQLService } from '@cloudbeaver/core-sdk';
 import { getFilterResetScopes, type NavFilterMasks, type NavFilterScope, type SavedNodeFilters } from './NavNodeFilters.js';
 
 @injectable(() => [GraphQLService, NavNodeInfoResource, NavTreeResource, ConnectionInfoResource, SessionPermissionsResource, UserInfoResource])
-export class NavFiltersResource extends CachedMapResource<string, SavedNodeFilters> {
+export class NavNodeFiltersResource extends CachedMapResource<string, SavedNodeFilters> {
   constructor(
     private readonly graphQLService: GraphQLService,
     navNodeInfoResource: NavNodeInfoResource,
@@ -43,23 +43,25 @@ export class NavFiltersResource extends CachedMapResource<string, SavedNodeFilte
     return saved ? getFilterResetScopes(saved, this.canEditShared(nodePath)) : [];
   }
 
-  async save(nodePath: string, scope: NavFilterScope, { include, exclude }: NavFilterMasks): Promise<void> {
-    if (scope === 'user') {
-      await this.navTreeResource.setFilter(nodePath, include, exclude);
-      return;
-    }
+  async applyFilters(nodePath: string, scope: NavFilterScope, { include, exclude }: NavFilterMasks): Promise<void> {
+    await this.performUpdate(nodePath, undefined, async () => {
+      if (scope === 'user') {
+        await this.navTreeResource.setFilter(nodePath, include, exclude);
+        return;
+      }
 
-    if (!this.canEditShared(nodePath)) {
-      throw new Error('Connection edit access is required to change shared navigator filters');
-    }
+      if (!this.canEditShared(nodePath)) {
+        throw new Error('Connection edit access is required to change shared navigator filters');
+      }
 
-    await this.graphQLService.sdk.navSetFolderFilter({ nodePath, include, exclude });
-    await this.navTreeResource.refreshNode(nodePath);
+      await this.graphQLService.sdk.navSetFolderFilter({ nodePath, include, exclude });
+      await this.navTreeResource.refreshNode(nodePath);
+    });
   }
 
   protected async loader(key: ResourceKey<string>): Promise<Map<string, SavedNodeFilters>> {
     await ResourceKeyUtils.forEachAsync(this.aliases.transformToKey(key), async nodePath => {
-      const { navNodeInfo } = await this.graphQLService.sdk.getNavigatorUserFilter({ nodePath, withShared: this.canEditShared(nodePath) });
+      const { navNodeInfo } = await this.graphQLService.sdk.getNavNodeFilters({ nodePath, withShared: this.canEditShared(nodePath) });
       this.set(nodePath, navNodeInfo);
     });
 

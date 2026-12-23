@@ -11,11 +11,12 @@ import { CommonDialogService, type DialogComponentProps, DialogueStateResult } f
 import { NotificationService } from '@cloudbeaver/core-events';
 import { type NavNode, NavNodeInfoResource, ROOT_NODE_PATH } from '@cloudbeaver/core-navigation-tree';
 import type { IFormState } from '@cloudbeaver/core-ui';
+import { isObjectsEqual } from '@cloudbeaver/core-utils';
 
 import { getNavFiltersFormPart } from '../getNavFiltersFormPart.js';
-import type { NavFiltersFormPart } from '../NavFiltersFormPart.js';
 import type { INavFiltersFormState } from '../NavFiltersFormService.js';
 import type { NavFilterScope } from '../NavNodeFilters.js';
+import { type IFilterEditor, useFilterEditor } from './useFilterEditor.js';
 
 export interface INavFiltersPayload {
   node: NavNode;
@@ -24,7 +25,9 @@ export interface INavFiltersPayload {
 }
 
 interface IDialog {
-  part: NavFiltersFormPart;
+  editor: IFilterEditor;
+  scope: NavFilterScope;
+  canEditShared: boolean;
   path: string;
   disabled: boolean;
   canApply: boolean;
@@ -46,11 +49,16 @@ export function useNavFiltersDialog({ resolveDialog, payload: { node, formState,
   const part = getNavFiltersFormPart(formState);
   useAutoLoad(useNavFiltersDialog, part);
 
+  const canEditShared = !!part.initialState.shared;
+  const { scope } = formState.state;
+  const editor = useFilterEditor(part.state[scope]!);
+
   const disabled = formState.isDisabled || !!formState.savingPromise;
-  const canApply = !disabled && part.isLoaded() && !part.isOutdated() && part.isCurrentScopeChanged && part.editValid;
+  const changed = !isObjectsEqual(part.initialState[scope], editor.draft);
+  const canApply = !disabled && part.isLoaded() && !part.isOutdated() && changed && editor.editValid;
 
   async function confirmDiscard(): Promise<boolean> {
-    if (!formState.isChanged) {
+    if (!changed && !editor.hasPending) {
       return true;
     }
 
@@ -70,14 +78,16 @@ export function useNavFiltersDialog({ resolveDialog, payload: { node, formState,
     }
   }
 
-  async function select(scope: NavFilterScope) {
-    if (!disabled && scope !== part.scope && (await confirmDiscard())) {
-      part.select(scope);
+  async function select(nextScope: NavFilterScope) {
+    if (!disabled && scope !== nextScope && (await confirmDiscard()) && part.initialState[nextScope]) {
+      formState.reset();
+      editor.reset();
+      formState.setState({ ...formState.state, scope: nextScope });
     }
   }
 
   async function submit() {
-    if (!canApply) {
+    if (!canApply || !editor.finishEdit()) {
       return;
     }
 
@@ -88,5 +98,5 @@ export function useNavFiltersDialog({ resolveDialog, payload: { node, formState,
     }
   }
 
-  return { part, path, disabled, canApply, select, close, submit };
+  return { editor, scope, canEditShared, path, disabled, canApply, select, close, submit };
 }
