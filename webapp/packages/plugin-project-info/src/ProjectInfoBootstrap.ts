@@ -12,10 +12,12 @@ import { ActionService, MenuService } from '@cloudbeaver/core-view';
 
 import { ACTION_PROJECT_INFO } from './actions/ACTION_PROJECT_INFO.js';
 import { ProjectInfoFormService } from './ProjectInfoForm/ProjectInfoFormService.js';
+import { ProjectInfoFormOptionsTabService } from './ProjectInfoForm/Options/ProjectInfoFormOptionsTabService.js';
 
-@injectable(() => [ActionService, MenuService, ProjectInfoFormService])
+@injectable(() => [ProjectInfoFormOptionsTabService, ActionService, MenuService, ProjectInfoFormService])
 export class ProjectInfoBootstrap extends Bootstrap {
   constructor(
+    private readonly projectInfoFormOptionsTabService: ProjectInfoFormOptionsTabService,
     private readonly actionService: ActionService,
     private readonly menuService: MenuService,
     private readonly projectInfoFormService: ProjectInfoFormService,
@@ -23,7 +25,7 @@ export class ProjectInfoBootstrap extends Bootstrap {
     super();
   }
 
-  override register() {
+  override register(): void {
     this.menuService.addCreator({
       root: true,
       contexts: [DATA_CONTEXT_NAV_NODE],
@@ -47,5 +49,7 @@ export class ProjectInfoBootstrap extends Bootstrap {
         }
       },
     });
+
+    this.projectInfoFormOptionsTabService.register();
   }
 }

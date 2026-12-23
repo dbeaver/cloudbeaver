@@ -13,12 +13,21 @@ import { NavigationTreeSettingsService } from '../NavigationTreeSettingsService.
 import { TreeSettingsMenuService } from '../TreeNew/TreeSettingsMenuService.js';
 import { TreeToolbarMenuService } from '../TreeNew/TreeToolbarMenuService.js';
 import { ElementsTreeToolsMenuService } from './ElementsTree/ElementsTreeTools/ElementsTreeToolsMenuService.js';
+import { NavNodeContextMenuService } from '../NodesManager/NavNodeContextMenuService.js';
 
 const NavigationTreePanel = importLazyComponent(() => import('./NavigationTreePanel.js').then(m => m.NavigationTreePanel));
 
-@injectable(() => [NavigationTreeSettingsService, ElementsTreeToolsMenuService, TreeToolbarMenuService, TreeSettingsMenuService, LeftBarPanelService])
+@injectable(() => [
+  NavNodeContextMenuService,
+  NavigationTreeSettingsService,
+  ElementsTreeToolsMenuService,
+  TreeToolbarMenuService,
+  TreeSettingsMenuService,
+  LeftBarPanelService,
+])
 export class NavigationTreeBootstrap extends Bootstrap {
   constructor(
+    private readonly navNodeContextMenuService: NavNodeContextMenuService,
     private readonly navigationTreeSettingsService: NavigationTreeSettingsService,
     private readonly elementsTreeToolsMenuService: ElementsTreeToolsMenuService,
     private readonly treeToolbarMenuService: TreeToolbarMenuService,
@@ -39,5 +48,7 @@ export class NavigationTreeBootstrap extends Bootstrap {
       isHidden: () => this.navigationTreeSettingsService.disabled,
       panel: () => NavigationTreePanel,
     });
+
+    this.navNodeContextMenuService.register();
   }
 }

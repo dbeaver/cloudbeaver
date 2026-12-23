@@ -7,7 +7,7 @@
  */
 import { AdministrationItemService, AdministrationItemType, ConfigurationWizardService } from '@cloudbeaver/core-administration';
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { SessionDataResource } from '@cloudbeaver/core-root';
 import { formValidationContext } from '@cloudbeaver/core-ui';
@@ -40,7 +40,7 @@ export const WELCOME_WIZARD_PAGE_NAME = 'welcome';
   ServerConfigurationService,
   SessionDataResource,
 ])
-export class ConfigurationWizardPagesBootstrapService extends Bootstrap {
+export class ConfigurationWizardPagesBootstrapService {
   constructor(
     private readonly administrationItemService: AdministrationItemService,
     private readonly configurationWizardService: ConfigurationWizardService,
@@ -48,11 +48,9 @@ export class ConfigurationWizardPagesBootstrapService extends Bootstrap {
     private readonly commonDialogService: CommonDialogService,
     private readonly serverConfigurationService: ServerConfigurationService,
     private readonly sessionDataResource: SessionDataResource,
-  ) {
-    super();
-  }
+  ) {}
 
-  override register(): void {
+  register(): void {
     this.administrationItemService.create({
       name: WELCOME_WIZARD_PAGE_NAME,
       type: AdministrationItemType.ConfigurationWizard,

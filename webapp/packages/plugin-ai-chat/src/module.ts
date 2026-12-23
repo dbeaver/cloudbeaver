@@ -10,7 +10,7 @@ import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-
 import { AIChatTabService } from './AIChatTabService.js';
 import { AIChatSettingsService } from './AIChatSettingsService.js';
 import { AIChatService } from './AIChat/AIChatService.js';
-import { AIChatServiceBootstrap } from './AIChatServiceBootstrap.js';
+import { AIChatBootstrap } from './AIChatBootstrap.js';
 import { AIChatMessageActionsService } from './AIChat/AIChatMessage/AIChatMessageActionsService.js';
 import { AIChatMessageEventHandler } from './AIChat/AIChatMessage/AIChatMessageEventHandler.js';
 import { AIChatMessagesResource } from './AIChat/AIChatMessage/AIChatMessagesResource.js';
@@ -32,8 +32,7 @@ export default ModuleRegistry.add({
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(Bootstrap, AIChatServiceBootstrap)
-      .addSingleton(Bootstrap, proxy(AIChatContextService))
+      .addSingleton(Bootstrap, AIChatBootstrap)
       .addSingleton(Dependency, proxy(AIChatSettingsService))
       .addSingleton(Dependency, proxy(AIChatMessagesResource))
       .addSingleton(Dependency, proxy(AIChatConversationsResource))

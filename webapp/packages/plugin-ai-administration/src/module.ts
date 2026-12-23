@@ -20,7 +20,6 @@ export default ModuleRegistry.add({
     serviceCollection
       .addSingleton(Bootstrap, proxy(AIAdministrationBootstrap))
       .addSingleton(AIAdministrationBootstrap)
-      .addSingleton(Bootstrap, proxy(AIAdministrationTabsService))
       .addSingleton(AISettingsService)
       .addSingleton(AIAdministrationTabsService)
       .addSingleton(AdministrationAISettingsFormService)

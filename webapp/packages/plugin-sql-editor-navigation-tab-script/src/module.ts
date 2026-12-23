@@ -7,9 +7,9 @@
  */
 
 import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
-import { ResourceSqlDataSourceBootstrap } from './ResourceSqlDataSourceBootstrap.js';
+import { ResourceSqlDataSourceService } from './ResourceSqlDataSourceService.js';
 import { SqlEditorTabResourceService } from './SqlEditorTabResourceService.js';
-import { PluginBootstrap } from './PluginBootstrap.js';
+import { SqlEditorNavigationTabScriptBootstrap } from './SqlEditorNavigationTabScriptBootstrap.js';
 import { ResourceEditorSettingsService } from './ResourceEditorSettingsService.js';
 
 export default ModuleRegistry.add({
@@ -18,8 +18,8 @@ export default ModuleRegistry.add({
   configure: serviceCollection => {
     serviceCollection
       .addSingleton(Dependency, proxy(ResourceEditorSettingsService))
-      .addSingleton(Bootstrap, ResourceSqlDataSourceBootstrap)
-      .addSingleton(Bootstrap, PluginBootstrap)
+      .addSingleton(ResourceSqlDataSourceService)
+      .addSingleton(Bootstrap, SqlEditorNavigationTabScriptBootstrap)
       .addSingleton(ResourceEditorSettingsService)
       .addSingleton(SqlEditorTabResourceService);
   },

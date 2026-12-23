@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { injectable } from '@cloudbeaver/core-di';
 
 import { ConnectionFormService } from '../ConnectionFormService.js';
 import { getConnectionFormOptionsPart } from '../Options/getConnectionFormOptionsPart.js';
@@ -14,12 +14,10 @@ import { importLazyComponent } from '@cloudbeaver/core-blocks';
 const DriverProperties = importLazyComponent(() => import('./DriverProperties.js').then(m => m.DriverProperties));
 
 @injectable(() => [ConnectionFormService])
-export class ConnectionDriverPropertiesTabService extends Bootstrap {
-  constructor(private readonly connectionFormService: ConnectionFormService) {
-    super();
-  }
+export class ConnectionDriverPropertiesTabService {
+  constructor(private readonly connectionFormService: ConnectionFormService) {}
 
-  override register(): void {
+  register(): void {
     this.connectionFormService.parts.add({
       key: 'driver_properties',
       name: 'plugin_connections_connection_form_part_properties',

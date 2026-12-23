@@ -5,26 +5,25 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import type { IAdministrationItem } from '@cloudbeaver/core-administration';
+import { injectable } from '@cloudbeaver/core-di';
 import { TabsContainer } from '@cloudbeaver/core-ui';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { EAIAdministrationSub } from './AIAdministrationNavigationService.js';
-import { AIAdministrationBootstrap } from './AIAdministrationBootstrap.js';
 
 const AIAdministrationMainTabPanel = importLazyComponent(() =>
   import('./AIAdministrationMainTabPanel.js').then(module => module.AIAdministrationMainTabPanel),
 );
 
-@injectable(() => [AIAdministrationBootstrap])
-export class AIAdministrationTabsService extends Bootstrap {
+@injectable()
+export class AIAdministrationTabsService {
   readonly tabsContainer: TabsContainer;
 
-  constructor(private readonly aiAdministrationBootstrap: AIAdministrationBootstrap) {
-    super();
+  constructor() {
     this.tabsContainer = new TabsContainer('AI Administration');
   }
 
-  override register(): void {
+  register(administrationItem: IAdministrationItem): void {
     this.tabsContainer.add({
       key: EAIAdministrationSub.Settings,
       name: 'ui_settings',
@@ -32,6 +31,6 @@ export class AIAdministrationTabsService extends Bootstrap {
       panel: () => AIAdministrationMainTabPanel,
     });
 
-    this.aiAdministrationBootstrap.administrationItem.sub.push({ name: EAIAdministrationSub.Settings });
+    administrationItem.sub.push({ name: EAIAdministrationSub.Settings });
   }
 }

@@ -9,17 +9,16 @@
 import { Bootstrap, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
 import { SqlEditorTabService } from './SqlEditorTabService.js';
 import { SqlEditorNavigatorService } from './SqlEditorNavigatorService.js';
-import { SqlEditorBootstrap } from './SqlEditorBootstrap.js';
+import { SqlEditorNavigationTabBootstrap } from './SqlEditorNavigationTabBootstrap.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-sql-editor-navigation-tab',
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(Bootstrap, proxy(SqlEditorBootstrap))
-      .addSingleton(Bootstrap, proxy(SqlEditorTabService))
+      .addSingleton(Bootstrap, proxy(SqlEditorNavigationTabBootstrap))
       .addSingleton(SqlEditorTabService)
-      .addSingleton(SqlEditorBootstrap)
+      .addSingleton(SqlEditorNavigationTabBootstrap)
       .addSingleton(SqlEditorNavigatorService);
   },
 });

@@ -17,10 +17,12 @@ import { getSqlGenerationActions } from './getSqlGenerationActions.js';
 import { MENU_SQL_GENERATORS } from './MENU_SQL_GENERATORS.js';
 import { getSqlGenerationNodes, isSqlGenerationNode } from './sqlGenerationSelection.js';
 import { SqlGenerationService } from './SqlGenerationService.js';
+import { GeneratorMenuService } from '../GeneratorMenuService.js';
 
-@injectable(() => [SqlGeneratorsResource, SqlGenerationService, MenuService, NavNodeInfoResource])
+@injectable(() => [GeneratorMenuService, SqlGeneratorsResource, SqlGenerationService, MenuService, NavNodeInfoResource])
 export class SqlGeneratorsBootstrap extends Bootstrap {
   constructor(
+    private readonly generatorMenuService: GeneratorMenuService,
     private readonly sqlGeneratorsResource: SqlGeneratorsResource,
     private readonly sqlGenerationService: SqlGenerationService,
     private readonly menuService: MenuService,
@@ -30,6 +32,9 @@ export class SqlGeneratorsBootstrap extends Bootstrap {
   }
 
   override register(): void {
+    this.sqlGenerationService.register();
+    this.generatorMenuService.register();
+
     this.menuService.setHandler({
       id: 'node-sql-generators',
       menus: [MENU_SQL_GENERATORS],

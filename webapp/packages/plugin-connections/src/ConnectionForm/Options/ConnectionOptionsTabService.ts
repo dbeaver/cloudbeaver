@@ -7,7 +7,7 @@
  */
 import React from 'react';
 
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { injectable } from '@cloudbeaver/core-di';
 
 import { ConnectionFormService } from '../ConnectionFormService.js';
 import type { OptionsPanel } from './OptionsPanel.js';
@@ -18,12 +18,10 @@ export const Options: React.LazyExoticComponent<typeof OptionsPanel> = React.laz
 });
 
 @injectable(() => [ConnectionFormService])
-export class ConnectionOptionsTabService extends Bootstrap {
-  constructor(private readonly connectionFormService: ConnectionFormService) {
-    super();
-  }
+export class ConnectionOptionsTabService {
+  constructor(private readonly connectionFormService: ConnectionFormService) {}
 
-  override register(): void {
+  register(): void {
     this.connectionFormService.parts.add({
       key: 'options',
       name: 'plugin_connections_connection_form_part_main',

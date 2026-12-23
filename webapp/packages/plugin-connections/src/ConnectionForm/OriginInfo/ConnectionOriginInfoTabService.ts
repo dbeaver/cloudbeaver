@@ -7,7 +7,7 @@
  */
 
 import { ConnectionInfoOriginResource, isLocalConnection } from '@cloudbeaver/core-connections';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { injectable } from '@cloudbeaver/core-di';
 
 import { ConnectionFormService } from '../ConnectionFormService.js';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
@@ -21,15 +21,13 @@ const OriginInfo = importLazyComponent(() => import('./OriginInfo.js').then(m =>
 const OriginInfoTab = importLazyComponent(() => import('./OriginInfoTab.js').then(m => m.OriginInfoTab));
 
 @injectable(() => [ConnectionFormService, ConnectionInfoOriginResource])
-export class ConnectionOriginInfoTabService extends Bootstrap {
+export class ConnectionOriginInfoTabService {
   constructor(
     private readonly connectionFormService: ConnectionFormService,
     private readonly connectionInfoOriginResource: ConnectionInfoOriginResource,
-  ) {
-    super();
-  }
+  ) {}
 
-  override register(): void {
+  register(): void {
     this.connectionFormService.parts.add({
       key: 'origin',
       icon: '/icons/core_blocks_globe.svg',

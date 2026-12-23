@@ -18,7 +18,7 @@ import {
   UserInfoResource,
   type UserLogoutInfo,
 } from '@cloudbeaver/core-authentication';
-import { Bootstrap, injectable } from '@cloudbeaver/core-di';
+import { injectable } from '@cloudbeaver/core-di';
 import { DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { Executor, ExecutorInterrupter, type IExecutionContextProvider, type IExecutorHandler } from '@cloudbeaver/core-executor';
@@ -49,7 +49,7 @@ export type AuthEventType = 'before' | 'after';
   SessionActionService,
   NavigationService,
 ])
-export class AuthenticationService extends Bootstrap {
+export class AuthenticationService {
   readonly onLogout: Executor<AuthEventType>;
   readonly onLogin: Executor<AuthEventType>;
 
@@ -73,8 +73,6 @@ export class AuthenticationService extends Bootstrap {
     private readonly sessionActionService: SessionActionService,
     private readonly navigationService: NavigationService,
   ) {
-    super();
-
     this.onLogout = new Executor();
     this.onLogin = new Executor();
 
@@ -218,7 +216,7 @@ export class AuthenticationService extends Bootstrap {
     await this.auth(true, { accessRequest: true, providerId: null, linkUser: false });
   }
 
-  override register(): void {
+  register(): void {
     // this.sessionDataResource.beforeLoad.addHandler(
     //   ExecutorInterrupter.interrupter(() => this.appAuthService.isAuthNeeded())
     // );
