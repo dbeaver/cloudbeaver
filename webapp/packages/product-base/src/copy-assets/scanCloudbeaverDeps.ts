@@ -9,7 +9,11 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
-export function scanCloudbeaverDeps(packagePath: string): { directories: string[]; platformIconModules: string[] } {
+export function scanCloudbeaverDeps(packagePath: string): string[] {
+  return scanProductDependencies(packagePath).directories;
+}
+
+export function scanProductDependencies(packagePath: string): { directories: string[]; platformIconModules: string[] } {
   const platformIconModules = new Set<string>();
   const seen = new Set<string>();
   const pending = [fs.realpathSync(packagePath)];

@@ -22,7 +22,7 @@ export interface IIconSpriteAsset {
   uri: string;
 }
 
-export function getIconSpriteAsset(assets = getAssets().publicDirectories): IIconSpriteAsset {
+export function getIconSpriteAsset(assets = getAssets()): IIconSpriteAsset {
   const iconSpritePath = assets.map(asset => path.join(asset, ICON_SPRITE_PATH)).find(asset => fs.existsSync(asset));
 
   if (!iconSpritePath) {
@@ -37,7 +37,8 @@ export function getIconSpriteAsset(assets = getAssets().publicDirectories): IIco
   };
 }
 
-export function copyAssetsPlugin(iconSprite = getIconSpriteAsset(), assets = getAssets().publicDirectories): PluginOption {
+export function copyAssetsPlugin(sprite?: IIconSpriteAsset, assets = getAssets()): PluginOption {
+  const iconSprite = sprite ?? getIconSpriteAsset(assets);
   const normalizedAssets = assets.map(asset =>
     path
       .normalize(`${asset}/**`)

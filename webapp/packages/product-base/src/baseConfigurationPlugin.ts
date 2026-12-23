@@ -15,7 +15,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 import { baseHtmlPlugin } from './baseHtmlPlugin.js';
 import { copyAssetsPlugin, getIconSpriteAsset } from './copy-assets/copyAssetsPlugin.js';
-import { getAssets } from './copy-assets/getAssets.js';
+import { getProductAssets } from './copy-assets/getAssets.js';
 import { platformIconsPlugin } from './copy-assets/platformIconsPlugin.js';
 import { productCatalogs } from './localization/productCatalogs.js';
 import { manualChunks } from './manualChunks.js';
@@ -26,7 +26,7 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
   const isProduction = mode === 'production';
   const envServer = process.env['server'];
   const productVersion = isProduction ? withTimestamp(packageJson.version) : packageJson.version;
-  const { publicDirectories, platformIconModules } = getAssets();
+  const { publicDirectories, platformIconModules } = getProductAssets();
   const iconSprite = getIconSpriteAsset(publicDirectories);
 
   return [
