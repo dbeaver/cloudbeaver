@@ -167,6 +167,7 @@ public interface DBWServiceAI extends DBWService {
     ) throws DBWebException;
 
     @NotNull
+    @WebAction
     @WebProjectAction(requireProjectPermissions = RMConstants.PERMISSION_PROJECT_DATASOURCES_EDIT)
     WebAIDataSourceSettings saveDataSourceAiSettings(
         @NotNull HttpServletRequest request,
