@@ -49,18 +49,12 @@ export const ColorPickerBase: React.FC<ColorPickerProps> = function ColorPicker(
 
   useImperativeHandle(ref, () => inputRef.current as HTMLInputElement);
 
-  const handleColorSelect = useCallback((color: string) => {
-    const input = inputRef.current;
-    if (!input) {
-      return;
-    }
-
-    const hexColor = normalizeColorToHex(color);
-    const nativeValueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-    nativeValueSetter?.call(input, hexColor);
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-  }, []);
+  const handleColorSelect = useCallback(
+    (color: string) => {
+      onChange?.(normalizeColorToHex(color).toLowerCase());
+    },
+    [onChange],
+  );
 
   function handleChange(event: React.ChangeEvent<HTMLInputElement>) {
     const selectedColor = event.target.value;
@@ -96,7 +90,7 @@ export const ColorPickerBase: React.FC<ColorPickerProps> = function ColorPicker(
 
         <Button render={<label htmlFor={id} />} type="button" size="small" variant="secondary" className="tw:w-full tw:shrink-0">
           <ButtonIcon placement="start">
-            <ColorIndicator color={deferredValue} isSelected={colorPalette.isCustomColor(deferredValue)} />
+            <ColorIndicator color={deferredValue || 'transparent'} isSelected={colorPalette.isCustomColor(deferredValue)} />
           </ButtonIcon>
           {t('dbeaver_ui_kit_color_picker_custom', 'Custom')}
         </Button>
