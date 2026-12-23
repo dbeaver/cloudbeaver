@@ -52,9 +52,9 @@ public class WebGroupPropertiesInfo<T extends PropertyDescriptor> {
     @Property
     public List<WebPropertyInfo> getSettings() {
         return groups.stream()
-            .flatMap(group -> group.getSettings().stream())
-            .filter(setting -> !setting.isDesktop())
-            .map(setting -> new WebPropertyInfo(webSession, setting))
+            .flatMap(group -> group.getSettings().stream()
+                .filter(setting -> !setting.isDesktop())
+                .map(setting -> new WebPropertyInfo(webSession, setting, null, group.getFullId())))
             .collect(Collectors.toList());
     }
 }
