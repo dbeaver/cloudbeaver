@@ -5,7 +5,14 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { GlobalConstants } from '@cloudbeaver/core-utils';
+import { GlobalConstants, isValidUrl } from '@cloudbeaver/core-utils';
+import { getPlatformIconId } from '@cloudbeaver/core-utils/platform-icons';
+
+export function resolveIcon(icon = ''): { url: string; href?: string } {
+  const url = !icon || isValidUrl(icon) || icon.startsWith(GlobalConstants.serviceURI + '/') ? icon : GlobalConstants.absoluteUrl(icon);
+
+  return { url, href: getPlatformIcon(url) };
+}
 
 export function getPlatformIcon(url: string): string | undefined {
   const prefix = GlobalConstants.absoluteUrl('platform:/plugin') + '/';
@@ -26,7 +33,7 @@ export function getPlatformIcon(url: string): string | undefined {
 }
 
 function findSymbol(path: string): string | undefined {
-  const id = 'dbv-' + path.replace(/[._/]/g, char => '_' + char.charCodeAt(0));
+  const id = getPlatformIconId(path);
 
   return document.getElementById(id)?.localName === 'symbol' ? '#' + id : undefined;
 }

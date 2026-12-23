@@ -8,10 +8,9 @@
 import { useMemo } from 'react';
 
 import { createLazyLoader, fuzzyMatch, useLazyImport, useObjectRef } from '@cloudbeaver/core-blocks';
-import { getPlatformIcon } from '@cloudbeaver/core-blocks/platform-icons';
+import { resolveIcon } from '@cloudbeaver/core-blocks/platform-icons';
 import { useService } from '@cloudbeaver/core-di';
 import { LocalizationService } from '@cloudbeaver/core-localization';
-import { GlobalConstants } from '@cloudbeaver/core-utils';
 import type { Compartment, Completion, CompletionConfig, CompletionContext, CompletionResult, Extension } from '@cloudbeaver/plugin-codemirror6';
 import type { ISQLEditorData, SQLProposal } from '@cloudbeaver/plugin-sql-editor';
 
@@ -163,8 +162,7 @@ export function useSqlDialectAutocompletion(data: ISQLEditorData): [Compartment,
       addToOptions: [
         {
           render(completion: SqlCompletion) {
-            const url = completion.icon && GlobalConstants.absoluteUrl(completion.icon);
-            const href = url && getPlatformIcon(url);
+            const { url, href } = resolveIcon(completion.icon);
             const icon = href ? document.createElementNS('http://www.w3.org/2000/svg', 'svg') : document.createElement('img');
 
             if (href) {

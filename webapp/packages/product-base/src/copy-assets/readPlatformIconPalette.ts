@@ -25,7 +25,7 @@ function readTheme(window: Window, file: string) {
   return colors;
 }
 
-export function readPlatformIconPalette(window: Window, home: string): { sources: Map<string, string>; css: string } | undefined {
+export function readPlatformIconPalette(window: Window, home: string): { roleByColor: Map<string, string>; css: string } | undefined {
   const ui = path.join(home, 'dbeaver/plugins/org.jkiss.dbeaver.ui');
   const registry = path.join(ui, 'plugin.xml');
   const light = path.join(ui, 'css/e4-dbeaver-widgets.css');
@@ -36,7 +36,7 @@ export function readPlatformIconPalette(window: Window, home: string): { sources
   }
 
   const document = new window.DOMParser().parseFromString(readFileSync(registry, 'utf8'), 'application/xml');
-  const sources = new Map<string, string>();
+  const roleByColor = new Map<string, string>();
   const lightColors = readTheme(window, light);
   const darkColors = readTheme(window, dark);
   const prefix = 'org.jkiss.dbeaver.ui.icons.';
@@ -48,7 +48,7 @@ export function readPlatformIconPalette(window: Window, home: string): { sources
 
     if (rgb?.length === 3 && lightColors.has(role) && darkColors.has(role)) {
       const hex = rgb.map(value => value.toString(16).padStart(2, '0')).join('');
-      sources.set('#' + hex, role);
+      roleByColor.set('#' + hex, role);
     }
   }
 
@@ -57,7 +57,7 @@ export function readPlatformIconPalette(window: Window, home: string): { sources
   }
 
   return {
-    sources,
+    roleByColor,
     css: `@layer base{.theme-light{${declarations(lightColors)}}.theme-dark{${declarations(darkColors)}}}`,
   };
 }

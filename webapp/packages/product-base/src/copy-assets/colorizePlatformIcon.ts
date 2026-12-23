@@ -17,8 +17,8 @@ function normalizePaint(value: string): string {
   return color.replace(/^#([a-f0-9])([a-f0-9])([a-f0-9])$/, '#$1$1$2$2$3$3');
 }
 
-export function colorizePlatformIcon(window: Window, source: string, id: string, sources: ReadonlyMap<string, string>): string | undefined {
-  const document = new window.DOMParser().parseFromString(source, 'image/svg+xml');
+export function colorizePlatformIcon(window: Window, svgSource: string, id: string, roleByColor: ReadonlyMap<string, string>): string | undefined {
+  const document = new window.DOMParser().parseFromString(svgSource, 'image/svg+xml');
   const root = document.documentElement;
 
   if (root?.localName !== 'svg' || !root.hasAttribute('viewBox')) {
@@ -41,7 +41,7 @@ export function colorizePlatformIcon(window: Window, source: string, id: string,
   let hasForeground = false;
 
   for (const element of [symbol, ...symbol.querySelectorAll('*')]) {
-    // Only inline graphics. External resources, scripts and global styles stay on the server.
+    // Only inline graphics. External reroleByColor, scripts and global styles stay on the server.
     if (!/^(symbol|path|g|defs|rect|circle|ellipse|line|polygon|polyline|clipPath|mask|title)$/.test(element.localName)) {
       return undefined;
     }
@@ -69,7 +69,7 @@ export function colorizePlatformIcon(window: Window, source: string, id: string,
     for (const property of ['fill', 'stroke'] as const) {
       const style = element instanceof window.SVGElement && element.style.getPropertyValue(property);
       const value = style || element.getAttribute(property);
-      const role = value && sources.get(normalizePaint(value));
+      const role = value && roleByColor.get(normalizePaint(value));
 
       if (role) {
         hasForeground ||= role !== 'background';

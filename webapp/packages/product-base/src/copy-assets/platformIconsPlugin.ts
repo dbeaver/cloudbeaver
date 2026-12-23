@@ -10,18 +10,19 @@ import { existsSync, globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Plugin } from 'vite';
 
+import { getPlatformIconId } from '@cloudbeaver/core-utils/platform-icons';
+
 import { colorizePlatformIcon } from './colorizePlatformIcon.js';
 import { readPlatformIconPalette } from './readPlatformIconPalette.js';
 
 function isPlatformIcon(file: string): boolean {
-  if (file === 'org.jkiss.dbeaver.model/icons/connection/database_icon.svg') {
-    return true;
-  }
+  const iconPath = /^(?:org\.jkiss\.dbeaver|com\.dbeaver)\.[\w.-]+\/icons\/([\w./-]+\.svg)$/.exec(file)?.[1];
 
-  return /^(?:org\.jkiss\.dbeaver|com\.dbeaver)\.[\w.-]+\/icons\/[\w./-]+\.svg$/i.test(file) && !/(?:logo|icon)[^/]*$/i.test(file);
+  // Desktop excludes brand artwork only directly under icons/.
+  return !!iconPath && (iconPath.includes('/') || !/logo|icon/.test(iconPath));
 }
 
-function* readPlatformIcons(root: string, window: Window, sources: ReadonlyMap<string, string>) {
+function* readPlatformIcons(root: string, window: Window, roleByColor: ReadonlyMap<string, string>) {
   if (!existsSync(root)) {
     return;
   }
@@ -38,8 +39,8 @@ function* readPlatformIcons(root: string, window: Window, sources: ReadonlyMap<s
     const stem = name.slice(0, -4);
     const hasPng = existsSync(stem + '.png') || existsSync(stem + '@2x.png');
 
-    const id = 'dbv-' + (hasPng ? key : key.slice(0, -4)).replace(/[._/]/g, char => '_' + char.charCodeAt(0));
-    const symbol = colorizePlatformIcon(window, readFileSync(name, 'utf8'), id, sources);
+    const id = getPlatformIconId(hasPng ? key : key.slice(0, -4));
+    const symbol = colorizePlatformIcon(window, readFileSync(name, 'utf8'), id, roleByColor);
 
     if (symbol) {
       yield symbol;
@@ -63,7 +64,7 @@ export function platformIconsPlugin(directories: string[]): Plugin {
           return;
         }
 
-        const symbols = directories.flatMap(directory => Array.from(readPlatformIcons(path.resolve(home, directory), window, palette.sources)));
+        const symbols = directories.flatMap(directory => Array.from(readPlatformIcons(path.resolve(home, directory), window, palette.roleByColor)));
         sprite = `<style>${palette.css}</style>${symbols.join('')}`;
       } finally {
         await window.happyDOM.close();

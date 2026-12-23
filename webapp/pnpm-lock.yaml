@@ -9422,6 +9422,9 @@ importers:
 
   packages/product-base:
     dependencies:
+      '@cloudbeaver/core-utils':
+        specifier: workspace:*
+        version: link:../core-utils
       '@lingui/message-utils':
         specifier: ^6
         version: 6.12.0
