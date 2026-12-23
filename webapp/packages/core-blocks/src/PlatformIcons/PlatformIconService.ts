@@ -9,26 +9,34 @@ import { type IReactionDisposer, reaction } from 'mobx';
 
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { ThemeService } from '@cloudbeaver/core-theming';
+import { GlobalConstants } from '@cloudbeaver/core-utils';
 
-import { getSchemeTargetId } from './colorizePlatformIcon.js';
-import { isThemeablePlatformIcon, PlatformIconCache } from './PlatformIconCache.js';
+declare const _PLATFORM_ICONS_: Record<string, string> | undefined;
 
 export type IconElement = HTMLImageElement | SVGImageElement;
 
-interface IconSource {
-  url: string;
-  ready: Promise<void>;
-  themedUrl?: string;
-}
-
+const icons = typeof _PLATFORM_ICONS_ === 'undefined' ? {} : _PLATFORM_ICONS_;
 const iconAttribute = 'data-platform-icon';
 const svgIconSelector = `image[${iconAttribute}]`;
+
+function getPlatformIconAsset(url: string): string | undefined {
+  const prefix = GlobalConstants.absoluteUrl('platform:/plugin') + '/';
+
+  if (!url.startsWith(prefix)) {
+    return undefined;
+  }
+
+  const path = url.slice(prefix.length);
+  const stem = path.replace(/\.(svg|png)$/, '');
+
+  // An extensionless entry serves both SVG and legacy PNG requests.
+  return stem !== path ? (icons[path] ?? icons[stem]) : undefined;
+}
 
 @injectable(() => [ThemeService])
 export class PlatformIconService extends Bootstrap {
   private readonly supportsLightDark = CSS.supports('fill', 'light-dark(black, white)');
-  private readonly cache = new PlatformIconCache();
-  private readonly sources = new WeakMap<IconElement, IconSource>();
+  private readonly serverUrls = new WeakMap<IconElement, string>();
   private disposeReaction?: IReactionDisposer;
 
   constructor(private readonly themeService: ThemeService) {
@@ -47,68 +55,88 @@ export class PlatformIconService extends Bootstrap {
   }
 
   setIcon(image: IconElement, url: string): void {
-    if (!this.supportsLightDark || !isThemeablePlatformIcon(url)) {
-      this.clearIcon(image);
-      this.setSource(image, url);
-
+    if (this.serverUrls.get(image) === url) {
       return;
     }
 
-    if (this.sources.get(image)?.url !== url) {
-      if (image instanceof SVGImageElement) {
-        image.setAttribute(iconAttribute, '');
-      }
+    const asset = this.supportsLightDark && getPlatformIconAsset(url);
 
-      this.update(image, url);
+    if (typeof asset !== 'string') {
+      this.setServerIcon(image, url);
+      return;
     }
+
+    this.serverUrls.set(image, url);
+    image.addEventListener('error', this.useServerIcon, { once: true });
+
+    let source = GlobalConstants.absoluteRootUrl(asset);
+
+    if (image instanceof SVGImageElement) {
+      image.setAttribute(iconAttribute, '');
+      source += '#' + this.scheme;
+    }
+
+    this.setSource(image, source);
   }
 
   async waitForIcons(root: ParentNode): Promise<void> {
     const images = root.querySelectorAll<SVGImageElement>(svgIconSelector);
-    await Promise.all(Array.from(images, image => this.sources.get(image)?.ready));
+    const pending = new Map<string, Promise<void>>();
+
+    // HTMLImageElement.decode() also works in browsers without SVGImageElement.decode().
+    function decode(url: string): Promise<void> {
+      let result = pending.get(url);
+
+      if (!result) {
+        const icon = new Image();
+        icon.src = url;
+        result = icon.decode();
+        pending.set(url, result);
+      }
+
+      return result;
+    }
+
+    await Promise.all(Array.from(images, image => decode(image.href.baseVal).catch(() => this.fallback(image))));
 
     // Detached export nodes miss theme changes while their icons are loading.
     this.applySvgTheme(images);
   }
 
   clearIcon(image: IconElement): void {
-    this.sources.delete(image);
+    this.serverUrls.delete(image);
+    image.removeEventListener('error', this.useServerIcon);
     image.removeAttribute(iconAttribute);
   }
 
-  private update(image: IconElement, url: string): void {
-    const ready = this.cache.get(url).then(source => {
-      const current = this.sources.get(image);
+  private get scheme() {
+    return this.themeService.currentTheme?.type ?? 'light';
+  }
 
-      if (current?.url !== url) {
-        return;
-      }
+  private readonly useServerIcon = (event: Event) => {
+    this.fallback(event.currentTarget as IconElement);
+  };
 
-      if (image instanceof SVGImageElement && source !== url) {
-        current.themedUrl = source;
-        this.applySvgTheme([image]);
+  private fallback(image: IconElement): void {
+    const url = this.serverUrls.get(image);
 
-        return;
-      }
+    if (url) {
+      this.setServerIcon(image, url);
+    }
+  }
 
-      this.setSource(image, source);
-    });
-
-    this.sources.set(image, { url, ready });
+  private setServerIcon(image: IconElement, url: string): void {
+    this.clearIcon(image);
+    this.setSource(image, url);
   }
 
   private applySvgTheme(images: Iterable<SVGImageElement>): void {
-    const target = getSchemeTargetId(this.themeService.currentTheme?.type ?? 'light');
+    const scheme = this.scheme;
 
     for (const image of images) {
-      const url = this.sources.get(image)?.themedUrl;
-
-      if (url) {
-        const source = `${url}#${target}`;
-
-        if (image.href.baseVal !== source) {
-          this.setSource(image, source);
-        }
+      if (image.hasAttribute(iconAttribute)) {
+        const source = image.href.baseVal.split('#')[0] + '#' + scheme;
+        this.setSource(image, source);
       }
     }
   }
@@ -116,7 +144,7 @@ export class PlatformIconService extends Bootstrap {
   private setSource(image: IconElement, url: string): void {
     if (image instanceof HTMLImageElement) {
       image.src = url;
-    } else {
+    } else if (image.href.baseVal !== url) {
       image.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', url);
     }
   }

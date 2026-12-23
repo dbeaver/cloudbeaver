@@ -15,6 +15,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 import { baseHtmlPlugin } from './baseHtmlPlugin.js';
 import { copyAssetsPlugin, getIconSpriteAsset } from './copy-assets/copyAssetsPlugin.js';
+import { platformIconsPlugin } from './copy-assets/platformIconsPlugin.js';
 import { productCatalogs } from './localization/productCatalogs.js';
 import { manualChunks } from './manualChunks.js';
 import tailwindcss from '@tailwindcss/vite';
@@ -46,6 +47,7 @@ export function baseConfigurationPlugin(mode: string, packageJson: any): PluginO
       iconSpriteUri: iconSprite.uri,
     }),
     copyAssetsPlugin(iconSprite),
+    platformIconsPlugin(['dbeaver/plugins', ...(packageJson.product?.additionalPlatformIconDirectories ?? [])]),
     legacy({
       modernTargets: 'last 3 years, not dead',
       modernPolyfills: true,

@@ -5,8 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import type { ThemeType } from '@cloudbeaver/core-theming';
-import { svgToDataUri } from '@cloudbeaver/core-utils';
+import type { Window } from 'happy-dom';
 
 const accent = 'light-dark(#3387C5, #4489BF)';
 const background = 'light-dark(#FFFFFF, #434349)';
@@ -27,15 +26,11 @@ const paints = new Map([
   ['WHITE', background],
 ]);
 
-export function getSchemeTargetId(scheme: ThemeType): string {
-  return 'cb-' + scheme;
-}
-
-export function colorizePlatformIcon(source: string): string | undefined {
-  const document = new DOMParser().parseFromString(source, 'image/svg+xml');
+export function colorizePlatformIcon(window: Window, source: string): string | undefined {
+  const document = new window.DOMParser().parseFromString(source, 'image/svg+xml');
   const root = document.documentElement;
 
-  if (root.localName !== 'svg') {
+  if (root?.localName !== 'svg' || root.querySelector('#light, #dark')) {
     return undefined;
   }
 
@@ -93,14 +88,14 @@ export function colorizePlatformIcon(source: string): string | undefined {
   const style = document.createElementNS(root.namespaceURI, 'style');
   style.textContent = ':root{color-scheme:light dark}';
 
-  for (const scheme of ['light', 'dark'] as const) {
+  for (const scheme of ['light', 'dark']) {
     const target = document.createElementNS(root.namespaceURI, 'g');
-    target.id = getSchemeTargetId(scheme);
+    target.id = scheme;
     root.appendChild(target);
     style.textContent += `:root:has(> #${target.id}:target){color-scheme:only ${scheme}}`;
   }
 
   root.appendChild(style);
 
-  return svgToDataUri(new XMLSerializer().serializeToString(root));
+  return new window.XMLSerializer().serializeToString(root);
 }

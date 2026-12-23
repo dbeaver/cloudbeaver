@@ -9443,6 +9443,9 @@ importers:
       fs-extra:
         specifier: ^11
         version: 11.4.1
+      happy-dom:
+        specifier: '>=21.0.4'
+        version: 21.0.4
       tslib:
         specifier: ^2
         version: 2.9.1
