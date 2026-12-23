@@ -13,6 +13,7 @@
   "exports": {
     ".": "./lib/index.js",
     "./module": "./lib/module.js",
+    "./testing": "./lib/__tests__/testing.js",
     "./*.css": "./src/*.css"
   },
   "scripts": {

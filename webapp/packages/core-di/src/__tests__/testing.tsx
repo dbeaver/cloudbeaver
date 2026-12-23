@@ -12,7 +12,8 @@ import { ServiceProvider } from '@wroud/di-react';
 import type { PropsWithChildren, ReactElement } from 'react';
 import { onTestFinished } from 'vitest';
 
-export type TestModule = (services: IServiceCollection) => void;
+/** React renders also let a fixture mount a sibling, such as a dialog host, under the same provider. */
+export type TestModule = (services: IServiceCollection, mount?: (element: ReactElement) => void) => void;
 type ServiceToken<T> = abstract new (...args: any[]) => T;
 
 /** Registers the supplied object by reference. Create mutable fixtures inside each test. */
@@ -41,9 +42,9 @@ export function strictMock<T extends object>(service: ServiceToken<T>, implement
 
 /** Wroud resolves the last registration for a single service; getServices keeps all registrations. */
 export function testModule(...modules: TestModule[]): TestModule {
-  return services => {
+  return (services, mount) => {
     for (const register of modules) {
-      register(services);
+      register(services, mount);
     }
   };
 }
@@ -65,7 +66,8 @@ export function createTestService<T extends object>(service: new (...args: any[]
 }
 
 function createRenderOptions(modules: TestModule[]) {
-  const provider = createTestContainer(...modules);
+  const hosts: ReactElement[] = [];
+  const provider = createTestContainer(services => testModule(...modules)(services, element => hosts.push(element)));
   const container = document.body.appendChild(document.createElement('div'));
 
   // Finish hooks run in reverse order: unmount, remove the host, then dispose services.
@@ -74,7 +76,12 @@ function createRenderOptions(modules: TestModule[]) {
   return {
     container,
     baseElement: document.body,
-    wrapper: ({ children }: PropsWithChildren) => <ServiceProvider provider={provider}>{children}</ServiceProvider>,
+    wrapper: ({ children }: PropsWithChildren) => (
+      <ServiceProvider provider={provider}>
+        {children}
+        {hosts}
+      </ServiceProvider>
+    ),
   };
 }
 

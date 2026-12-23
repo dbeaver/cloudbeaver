@@ -5,11 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { DialogsPortal } from '@cloudbeaver/core-blocks';
-import { mock, renderInApp } from '@cloudbeaver/core-di/testing';
-import { CommonDialogService } from '@cloudbeaver/core-dialogs';
-import { LocalizationService } from '@cloudbeaver/core-localization';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { withDialogs, withLocalization } from '@cloudbeaver/core-blocks/testing';
+import { renderInApp } from '@cloudbeaver/core-di/testing';
 
 import { SkipNavShortcutsLink } from './SkipNavShortcutsLink.js';
 
@@ -19,28 +17,13 @@ beforeAll(async () => {
   await import('./Shortcuts/ShortcutsDialog.js');
 });
 
-afterEach(() => vi.unstubAllGlobals());
-
-async function setup() {
-  vi.stubGlobal('_ROOT_URI_', '/');
-  vi.stubGlobal('_ICON_SPRITE_URI_', '/icons.svg');
-  const localization = new LocalizationService();
-  localization.addProvider(() => [['shortcuts_title', 'Keyboard shortcuts']]);
-  await localization.load();
-
-  return renderInApp(
-    <>
-      <SkipNavShortcutsLink />
-      <DialogsPortal />
-    </>,
-    services => services.addSingleton(CommonDialogService),
-    mock(LocalizationService, localization),
-  );
+function setup() {
+  return renderInApp(<SkipNavShortcutsLink />, withDialogs(), withLocalization({ shortcuts_title: 'Keyboard shortcuts' }));
 }
 
 describe('SkipNavShortcutsLink', () => {
-  it('renders a skip navigation button for keyboard shortcuts', async () => {
-    const { getByRole } = await setup();
+  it('renders a skip navigation button for keyboard shortcuts', () => {
+    const { getByRole } = setup();
     const button = getByRole('button', { name: 'Keyboard shortcuts' });
 
     expect(button.getAttribute('type')).toBe('button');
@@ -48,7 +31,7 @@ describe('SkipNavShortcutsLink', () => {
   });
 
   it('opens the shortcuts dialog when clicked', async () => {
-    const { getByRole, findByRole, user } = await setup();
+    const { getByRole, findByRole, user } = setup();
 
     await user.click(getByRole('button', { name: 'Keyboard shortcuts' }));
 
