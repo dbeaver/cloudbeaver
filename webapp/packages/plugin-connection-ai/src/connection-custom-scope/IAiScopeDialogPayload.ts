@@ -13,14 +13,6 @@ export interface IAiScopeDialogPayload {
   conversationId?: string;
   rootId: string;
   selectedIds: string[];
-  preview?: ReadonlyMap<string, string>;
   allowedIds?: string[] | null;
   title: string;
 }
-
-export interface IAiScopeDialogResult {
-  selectedIds: string[];
-  preview: Map<string, string>;
-}
-
-export const PREVIEW_LIMIT = 3;

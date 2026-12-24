@@ -6,19 +6,55 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { CONNECTION_INFO_PARAM_SCHEMA, isConnectionInfoParamEqual } from '@cloudbeaver/core-connections';
+import {
+  CONNECTION_INFO_PARAM_SCHEMA,
+  ConnectionInfoResource,
+  isConnectionInfoParamEqual,
+  type IConnectionInfoParams,
+} from '@cloudbeaver/core-connections';
 import { injectable } from '@cloudbeaver/core-di';
-import { CachedMapResource, isResourceAlias, ResourceKeyUtils, type ResourceKey } from '@cloudbeaver/core-resource';
+import {
+  CachedMapResource,
+  isResourceAlias,
+  resourceKeyList,
+  ResourceKeyUtils,
+  type ResourceKey,
+  type ResourceKeySimple,
+} from '@cloudbeaver/core-resource';
 import { GraphQLService, type GetAiScopeObjectsQuery, type GetAiScopeObjectsQueryVariables } from '@cloudbeaver/core-sdk';
+import { getPathParent } from '@cloudbeaver/core-utils';
 
 export type AiScopeNode = GetAiScopeObjectsQuery['objects'][number];
 type AiScopeKey = GetAiScopeObjectsQueryVariables;
 type AiScopeChildren = Map<string, AiScopeNode>;
 
-@injectable(() => [GraphQLService])
+@injectable(() => [GraphQLService, ConnectionInfoResource])
 export class AiScopeResource extends CachedMapResource<AiScopeKey, AiScopeChildren> {
-  constructor(private readonly graphQLService: GraphQLService) {
+  constructor(
+    private readonly graphQLService: GraphQLService,
+    private readonly connectionInfoResource: ConnectionInfoResource,
+  ) {
     super();
+
+    connectionInfoResource.onConnectionClose.addHandler(this.deleteConnection.bind(this));
+    connectionInfoResource.onItemDelete.addHandler(this.deleteConnection.bind(this));
+    // Clearing the connection list on user change does not emit individual deletions.
+    connectionInfoResource.onDataUpdate.addHandler(() => {
+      if (!connectionInfoResource.keys.length) {
+        this.clear();
+      }
+    });
+  }
+
+  getNode(dataSourceId: IConnectionInfoParams, id: string, conversationId?: string): AiScopeNode | undefined {
+    const parentId = getPathParent(id);
+
+    // Root children are requested without a parentId.
+    return this.get({ dataSourceId, conversationId, parentId })?.get(id) ?? this.get({ dataSourceId, conversationId })?.get(id);
+  }
+
+  private deleteConnection(key: ResourceKeySimple<IConnectionInfoParams>): void {
+    this.delete(resourceKeyList(this.keys.filter(({ dataSourceId }) => ResourceKeyUtils.isIntersect(key, dataSourceId, isConnectionInfoParamEqual))));
   }
 
   protected async loader(key: ResourceKey<AiScopeKey>): Promise<Map<AiScopeKey, AiScopeChildren>> {
@@ -28,7 +64,10 @@ export class AiScopeResource extends CachedMapResource<AiScopeKey, AiScopeChildr
 
     await ResourceKeyUtils.forEachAsync(key, async params => {
       const { objects } = await this.graphQLService.sdk.getAiScopeObjects(params);
-      this.set(params, new Map(objects.map(node => [node.id, node])));
+
+      if (this.connectionInfoResource.isConnected(params.dataSourceId)) {
+        this.set(params, new Map(objects.map(node => [node.id, node])));
+      }
     });
 
     return this.data;

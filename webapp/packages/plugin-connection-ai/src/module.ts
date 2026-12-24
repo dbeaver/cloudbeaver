@@ -27,7 +27,7 @@ export default ModuleRegistry.add({
       .addSingleton(ConnectionInfoAiResource)
       .addSingleton(ConnectionInfoAiScopeResource)
       .addSingleton(ConnectionFormAiService)
-      .addTransient(AiScopeResource)
+      .addSingleton(AiScopeResource)
       .addSingleton(AIChatScopeService)
       .addSingleton(AIChatConversationScopeResource)
       .addSingleton(ConnectionAiSettingsService)

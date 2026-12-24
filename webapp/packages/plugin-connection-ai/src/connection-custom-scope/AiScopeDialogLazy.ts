@@ -9,8 +9,8 @@
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import type { DialogComponent } from '@cloudbeaver/core-dialogs';
 
-import type { IAiScopeDialogPayload, IAiScopeDialogResult } from './IAiScopeDialogPayload.js';
+import type { IAiScopeDialogPayload } from './IAiScopeDialogPayload.js';
 
-export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, IAiScopeDialogResult> = importLazyComponent(() =>
+export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, string[]> = importLazyComponent(() =>
   import('./AiScopeDialog.js').then(m => m.AiScopeDialog),
 );

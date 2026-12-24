@@ -26,7 +26,7 @@ import type { DialogComponent } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { NavTreeSettingsService } from '@cloudbeaver/core-navigation-tree';
 import { AiScopeObjectType } from '@cloudbeaver/core-sdk';
-import { getPathParent, getPathParents } from '@cloudbeaver/core-utils';
+import { getPathParents } from '@cloudbeaver/core-utils';
 import { Tree, useTreeData, type INodeRenderer } from '@cloudbeaver/plugin-navigation-tree';
 
 import { useAiScopeSelection } from './useAiScopeSelection.js';
@@ -38,7 +38,7 @@ import { MORE_PREFIX } from './MORE_PREFIX.js';
 import { useScopeFilter } from './useScopeFilter.js';
 import { AiScopeFilterMenu } from './AiScopeFilterMenu.js';
 import { AiScopeResource, type AiScopeNode as ScopeNode } from './AiScopeResource.js';
-import { PREVIEW_LIMIT, type IAiScopeDialogPayload, type IAiScopeDialogResult } from './IAiScopeDialogPayload.js';
+import type { IAiScopeDialogPayload } from './IAiScopeDialogPayload.js';
 import { getScopeSelectionRoots } from './getScopeSelectionRoots.js';
 
 const nameOrder = new Intl.Collator(undefined, { sensitivity: 'accent' });
@@ -49,7 +49,7 @@ const icons = {
   [AiScopeObjectType.View]: 'view',
 };
 
-export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, IAiScopeDialogResult> = observer(function AiScopeDialog({
+export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, string[]> = observer(function AiScopeDialog({
   payload,
   resolveDialog,
   rejectDialog,
@@ -74,7 +74,7 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, IAiScopeDialo
   }
 
   function getObject(id: string): ScopeNode | undefined {
-    return resource.get(getKey(getPathParent(id)))?.get(id);
+    return resource.getNode(dataSourceId, id, conversationId);
   }
 
   // Keep the original URIs, but skip folder levels in the picker.
@@ -82,11 +82,13 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, IAiScopeDialo
     const key = getKey(id);
 
     if (id === rootId) {
-      await root.load();
-    } else if (resource.getException(key)) {
-      await resource.refresh(key);
+      await root.reload();
+
+      if (resource.getException(key)) {
+        return [];
+      }
     } else {
-      await resource.load(key);
+      await resource.refresh(key);
     }
 
     const children = resource.get(key);
@@ -101,7 +103,7 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, IAiScopeDialo
     return groups.flat();
   }
 
-  const [branches] = useState(() => observable.map<string, { children: string[]; visibleCount?: number }>());
+  const [branches] = useState(() => observable.map<string, { objects: ScopeNode[]; visibleCount?: number }>());
 
   const selection = useAiScopeSelection({
     selectedIds: payload.selectedIds.filter(isAllowed),
@@ -109,7 +111,7 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, IAiScopeDialo
     canSelect: id => isAllowed(id) && isScopeObject(getObject(id)),
   });
 
-  const filter = useScopeFilter(() => resource.values.flatMap(branch => [...branch.values()]).filter(node => isVisible(node.id)));
+  const filter = useScopeFilter(() => Array.from(branches.values()).flatMap(branch => branch.objects));
   const renderers: INodeRenderer[] = useMemo(
     () => [
       id => {
@@ -147,7 +149,7 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, IAiScopeDialo
       id.startsWith(MORE_PREFIX)
         ? id.slice(MORE_PREFIX.length)
         : (getPathParents(id).findLast(parent => parent === rootId || isScopeObject(getObject(parent))) ?? null),
-    getChildren: id => branches.get(id)?.children ?? [],
+    getChildren: id => branches.get(id)?.objects.map(node => node.id) ?? [],
     childrenTransformers: [
       (_, id, children) => {
         const { result } = filter;
@@ -193,40 +195,13 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, IAiScopeDialo
           return;
         }
 
-        const children = objects.sort((a, b) => nameOrder.compare(a.name, b.name)).map(node => node.id);
-        branches.set(id, { children });
+        branches.set(id, { objects: objects.sort((a, b) => nameOrder.compare(a.name, b.name)) });
       } catch (exception: any) {
         data.updateState(id, { expanded: false });
         notificationService.logException(exception, 'plugin_ai_scope_load_error');
       }
     },
   });
-
-  function handleApply() {
-    const selectedIds = getScopeSelectionRoots([...selection.selectedIds].filter(isAllowed), getPathParents).sort();
-    const preview = new Map<string, string>();
-
-    for (const id of selectedIds.slice(0, PREVIEW_LIMIT)) {
-      const node = getObject(id);
-      let name = node?.name ?? payload.preview?.get(id);
-
-      if (node && isScopeLeaf(node)) {
-        const schema = getPathParents(id)
-          .map(getObject)
-          .find(parent => parent?.type === AiScopeObjectType.Schema);
-
-        if (schema) {
-          name = `${schema.name}.${node.name}`;
-        }
-      }
-
-      if (name !== undefined) {
-        preview.set(id, name);
-      }
-    }
-
-    resolveDialog({ selectedIds, preview });
-  }
 
   return (
     <CommonDialogWrapper size="large">
@@ -265,7 +240,10 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, IAiScopeDialo
         <Button type="button" variant="secondary" onClick={() => rejectDialog()}>
           {translate('ui_processing_cancel')}
         </Button>
-        <Button type="button" onClick={handleApply}>
+        <Button
+          type="button"
+          onClick={() => resolveDialog(getScopeSelectionRoots([...selection.selectedIds].filter(isAllowed), getPathParents).sort())}
+        >
           {translate('ui_apply')}
         </Button>
       </CommonDialogFooter>

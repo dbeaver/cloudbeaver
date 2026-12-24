@@ -77,12 +77,12 @@ export const AIChatConversationScope = observer<IAIChatConversationMenuProps>(fu
           allowedIds,
         });
 
-        if (status !== DialogueStateResult.Resolved || !result) {
+        if (status !== DialogueStateResult.Resolved) {
           return;
         }
 
         await aiChatConversationsService.updateConversation(conversation.id, {
-          settings: { customObjectIds: result.selectedIds },
+          settings: { customObjectIds: result },
         });
       }
 
