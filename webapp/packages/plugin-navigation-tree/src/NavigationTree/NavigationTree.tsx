@@ -17,15 +17,13 @@ import { CaptureView } from '@cloudbeaver/core-view';
 import { useConnectionTypeLoader } from '@cloudbeaver/core-connections';
 
 import { ElementsTreeToolsStyles } from '../index.js';
+import { NavigationTreeSettingsService } from '../NavigationTreeSettingsService.js';
 import { NavNodeViewService } from '../NodesManager/NavNodeView/NavNodeViewService.js';
 import { navigationTreeConnectionGroupFilter } from './ConnectionGroup/navigationTreeConnectionGroupFilter.js';
 import { navigationTreeConnectionGroupRenderers } from './ConnectionGroup/navigationTreeConnectionGroupRenderer.js';
 import { navTreeConnectionRenderer } from './ConnectionsRenderer/navTreeConnectionRenderer.js';
 import { ElementsTree } from './ElementsTree/ElementsTree.js';
-import {
-  createElementsTreeSettings,
-  validateElementsTreeSettings,
-} from './ElementsTree/ElementsTreeTools/NavigationTreeSettings/createElementsTreeSettings.js';
+import { validateElementsTreeSettings } from './ElementsTree/ElementsTreeTools/NavigationTreeSettings/createElementsTreeSettings.js';
 import { ObjectsDescriptionSettingsPlaceholderElement } from './ElementsTree/ElementsTreeTools/NavigationTreeSettings/ObjectsDescriptionSettingsForm.js';
 import { transformDescriptionNodeInfo } from './ElementsTree/transformDescriptionNodeInfo.js';
 import { transformFilteredNodeInfo } from './ElementsTree/transformFilteredNodeInfo.js';
@@ -60,6 +58,7 @@ export const NavigationTree = observer(function NavigationTree() {
   const projectsNavNodeService = useService(ProjectsNavNodeService);
   const projectsService = useService(ProjectsService);
   const navigationTreeService = useService(NavigationTreeService);
+  const navigationTreeSettingsService = useService(NavigationTreeSettingsService);
   const navNodeInfoResource = useService(NavNodeInfoResource);
   const navTreeResource = useService(NavTreeResource);
   const navNodeViewService = useService(NavNodeViewService);
@@ -74,7 +73,7 @@ export const NavigationTree = observer(function NavigationTree() {
 
   const settings = useUserData<IElementsTreeSettings>(
     getNavigationTreeUserSettingsId(root),
-    createElementsTreeSettings,
+    () => navigationTreeSettingsService.createTreeSettings(),
     () => {},
     validateElementsTreeSettings,
     userConfigurationStorage,
