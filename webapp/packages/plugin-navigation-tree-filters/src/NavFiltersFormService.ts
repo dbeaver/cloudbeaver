@@ -8,8 +8,9 @@
 import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { LocalizationService } from '@cloudbeaver/core-localization';
-import { FormBaseService, FormMode, FormState } from '@cloudbeaver/core-ui';
+import { FormBaseService, FormMode, FormState, type IFormProps } from '@cloudbeaver/core-ui';
 
+import type { IFilterEditor } from './NavigationTreeFiltersDialog/useFilterEditor.js';
 import type { NavFilterScope } from './NavNodeFilters.js';
 
 export interface INavFiltersFormState {
@@ -17,8 +18,12 @@ export interface INavFiltersFormState {
   scope: NavFilterScope;
 }
 
+export interface INavFiltersFormProps extends IFormProps<INavFiltersFormState> {
+  editors: Record<string, IFilterEditor | undefined>;
+}
+
 @injectable(() => [LocalizationService, NotificationService, IServiceProvider])
-export class NavFiltersFormService extends FormBaseService<INavFiltersFormState> {
+export class NavFiltersFormService extends FormBaseService<INavFiltersFormState, INavFiltersFormProps> {
   constructor(
     localizationService: LocalizationService,
     notificationService: NotificationService,

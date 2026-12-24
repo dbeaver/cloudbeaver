@@ -35,9 +35,23 @@
   min-height: 0;
 }
 
-.scope {
-  display: flex;
-  flex-wrap: wrap;
+.tabTitle:only-child {
+  margin-inline: 7px;
+}
+
+.marker {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 8px;
+  border-radius: 50%;
+  background: var(--theme-primary);
+}
+
+.status {
+  composes: theme-typography--caption from global;
+  margin-inline-end: auto;
+  align-self: center;
 }
 
 .tablesContainer {
@@ -73,6 +87,7 @@
 .footerContainer {
   width: 100%;
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   justify-content: flex-end;
 }

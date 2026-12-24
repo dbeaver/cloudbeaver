@@ -8,6 +8,7 @@
 import { action, computed, observable } from 'mobx';
 
 import { useObservableRef } from '@cloudbeaver/core-blocks';
+import { isObjectsEqual } from '@cloudbeaver/core-utils';
 
 import { getNavFilterDraft, getValidMask, type INavFilterEdit, type NavFilterMasks, updateNavFilterMask } from '../NavNodeFilters.js';
 
@@ -19,8 +20,9 @@ export interface IFilterEditor {
   readonly editing: INavFilterEdit | null;
   readonly draft: NavFilterMasks | null;
   readonly editValid: boolean;
-  readonly hasPending: boolean;
-  reset(): void;
+  readonly changed: boolean;
+  readonly dirty: boolean;
+  markApplied(): void;
   canAdd(list: MaskList): boolean;
   add(list: MaskList): void;
   remove(list: MaskList, mask: string): void;
@@ -30,11 +32,16 @@ export interface IFilterEditor {
   finishEdit(): boolean;
 }
 
-export function useFilterEditor(filters: NavFilterMasks): IFilterEditor {
+export function useFilterEditor(saved?: NavFilterMasks): IFilterEditor {
   return useObservableRef(
     () => ({
+      edits: null as NavFilterMasks | null,
       pending: { include: '', exclude: '' },
       editing: null as INavFilterEdit | null,
+
+      get filters(): NavFilterMasks {
+        return this.edits ?? this.saved ?? { include: [], exclude: [] };
+      },
 
       get draft(): NavFilterMasks | null {
         return getNavFilterDraft(this.filters, this.editing);
@@ -44,13 +51,16 @@ export function useFilterEditor(filters: NavFilterMasks): IFilterEditor {
         return this.draft !== null;
       },
 
-      get hasPending(): boolean {
-        return Object.values(this.pending).some(value => value.trim().length > 0);
+      get changed(): boolean {
+        return !!this.saved && !isObjectsEqual(this.saved, this.draft);
       },
 
-      reset() {
-        this.pending = { include: '', exclude: '' };
-        this.cancelEdit();
+      get dirty(): boolean {
+        return this.changed || Object.values(this.pending).some(value => value.trim().length > 0);
+      },
+
+      markApplied() {
+        this.edits = null;
       },
 
       canAdd(list: MaskList) {
@@ -61,13 +71,13 @@ export function useFilterEditor(filters: NavFilterMasks): IFilterEditor {
         const masks = updateNavFilterMask(this.filters[list], this.pending[list]);
 
         if (masks) {
-          this.filters[list] = masks;
+          this.edits = { ...this.filters, [list]: masks };
           this.pending[list] = '';
         }
       },
 
       remove(list: MaskList, mask: string) {
-        this.filters[list] = this.filters[list].filter(value => value !== mask);
+        this.edits = { ...this.filters, [list]: this.filters[list].filter(value => value !== mask) };
       },
 
       clear(list: MaskList) {
@@ -75,7 +85,7 @@ export function useFilterEditor(filters: NavFilterMasks): IFilterEditor {
           this.cancelEdit();
         }
 
-        this.filters[list] = [];
+        this.edits = { ...this.filters, [list]: [] };
       },
 
       startEdit(list: MaskList, mask: string) {
@@ -94,7 +104,7 @@ export function useFilterEditor(filters: NavFilterMasks): IFilterEditor {
         }
 
         if (this.editing) {
-          this.filters[this.editing.list] = this.draft[this.editing.list];
+          this.edits = this.draft;
           this.cancelEdit();
         }
 
@@ -102,11 +112,15 @@ export function useFilterEditor(filters: NavFilterMasks): IFilterEditor {
       },
     }),
     {
-      filters: observable.ref,
+      saved: observable.ref,
+      edits: observable.ref,
+      filters: computed,
       pending: observable.deep,
       editing: observable.deep,
       draft: computed,
-      reset: action.bound,
+      changed: computed,
+      dirty: computed,
+      markApplied: action.bound,
       add: action.bound,
       remove: action.bound,
       clear: action.bound,
@@ -114,6 +128,6 @@ export function useFilterEditor(filters: NavFilterMasks): IFilterEditor {
       cancelEdit: action.bound,
       finishEdit: action.bound,
     },
-    { filters },
+    { saved },
   );
 }

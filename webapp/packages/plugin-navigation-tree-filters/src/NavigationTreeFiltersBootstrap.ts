@@ -26,6 +26,9 @@ const NavigationTreeFiltersDialog = importLazyComponent(() =>
   import('./NavigationTreeFiltersDialog/NavigationTreeFiltersDialog.js').then(m => m.NavigationTreeFiltersDialog),
 );
 
+const NavFiltersTab = importLazyComponent(() => import('./NavigationTreeFiltersDialog/NavFiltersTab.js').then(m => m.NavFiltersTab));
+const NavFiltersPanel = importLazyComponent(() => import('./NavigationTreeFiltersDialog/NavFiltersPanel.js').then(m => m.NavFiltersPanel));
+
 @injectable(() => [
   CommonDialogService,
   MenuService,
@@ -69,6 +72,21 @@ export class NavigationTreeFiltersBootstrap extends Bootstrap {
   }
 
   override register(): void {
+    this.navFiltersFormService.parts.add({
+      key: 'user',
+      name: 'plugin_navigation_tree_filters_user',
+      tab: () => NavFiltersTab,
+      panel: () => NavFiltersPanel,
+    });
+
+    this.navFiltersFormService.parts.add({
+      key: 'shared',
+      name: 'plugin_navigation_tree_filters_shared',
+      tab: () => NavFiltersTab,
+      panel: () => NavFiltersPanel,
+      isHidden: (_, context) => !context || !this.navNodeFiltersResource.canEditShared(context.formState.state.nodePath),
+    });
+
     const getResetPath = (context: IDataContextProvider) => context.get(DATA_CONTEXT_NAV_NODE)!.uri;
     const getResetScope = (context: IDataContextProvider) => this.navNodeFiltersResource.getResetScopes(getResetPath(context))[0];
 

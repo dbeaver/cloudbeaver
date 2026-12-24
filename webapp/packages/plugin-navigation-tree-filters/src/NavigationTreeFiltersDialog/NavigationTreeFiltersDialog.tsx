@@ -14,22 +14,25 @@ import {
   CommonDialogHeader,
   CommonDialogWrapper,
   InfoItem,
-  Radio,
-  RadioGroup,
   s,
   useS,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
+import { useService } from '@cloudbeaver/core-di';
 import type { DialogComponentProps } from '@cloudbeaver/core-dialogs';
+import { TabList, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
 
-import { FiltersTable } from './FiltersTable.js';
+import { NavFiltersFormService } from '../NavFiltersFormService.js';
 import styles from './NavigationTreeFiltersDialog.module.css';
 import { type INavFiltersPayload, useNavFiltersDialog } from './useNavFiltersDialog.js';
 
 export const NavigationTreeFiltersDialog = observer<DialogComponentProps<INavFiltersPayload>>(function NavigationTreeFiltersDialog(props) {
   const translate = useTranslate();
   const style = useS(styles);
-  const { editor, scope, canEditShared, path, disabled, canApply, select, close, submit } = useNavFiltersDialog(props);
+  const navFiltersFormService = useService(NavFiltersFormService);
+  const { formState } = props.payload;
+  const { editors, editor, scope, path, disabled, canApply, applied, select, close, submit } = useNavFiltersDialog(props);
+  const applyLabel = scope === 'shared' ? 'plugin_navigation_tree_filters_apply_shared' : 'plugin_navigation_tree_filters_apply_user';
 
   return (
     <CommonDialogWrapper size="large" className={style['dialog']}>
@@ -46,24 +49,10 @@ export const NavigationTreeFiltersDialog = observer<DialogComponentProps<INavFil
       />
       <CommonDialogBody noOverflow>
         <div className={s(style, { content: true })} inert={disabled}>
-          <div className={s(style, { scope: true })}>
-            {canEditShared ? (
-              <RadioGroup name="scope" aria-label={translate('plugin_navigation_tree_filters_scope')} value={scope} onChange={select}>
-                <Radio value="user" small keepSize>
-                  {translate('plugin_navigation_tree_filters_user')}
-                </Radio>
-                <Radio value="shared" small keepSize>
-                  {translate('plugin_navigation_tree_filters_shared')}
-                </Radio>
-              </RadioGroup>
-            ) : (
-              translate('plugin_navigation_tree_filters_user')
-            )}
-          </div>
-          <div key={scope} className={s(style, { tablesContainer: true })}>
-            <FiltersTable title={translate('plugin_navigation_tree_filters_include')} editor={editor} list="include" />
-            <FiltersTable title={translate('plugin_navigation_tree_filters_exclude')} editor={editor} list="exclude" />
-          </div>
+          <TabsState container={navFiltersFormService.parts} formState={formState} editors={editors} currentTabId={scope} onChange={select}>
+            <TabList aria-label="plugin_navigation_tree_filters_scope" underline />
+            <TabPanelList contents />
+          </TabsState>
           <div className={style['hints']}>
             <div aria-live="polite">
               {editor.editValid ? (
@@ -79,11 +68,14 @@ export const NavigationTreeFiltersDialog = observer<DialogComponentProps<INavFil
       </CommonDialogBody>
       <CommonDialogFooter>
         <div className={s(style, { footerContainer: true })}>
+          <span className={style['status']} role="status">
+            {applied && !editor.dirty && translate('plugin_navigation_tree_filters_applied')}
+          </span>
           <Button variant="secondary" disabled={disabled} onClick={close}>
             {translate('ui_close')}
           </Button>
           <Button disabled={!canApply} loader onClick={submit}>
-            {translate('ui_apply')}
+            {translate(editors['shared'] ? applyLabel : 'ui_apply')}
           </Button>
         </div>
       </CommonDialogFooter>
