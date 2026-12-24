@@ -31,7 +31,7 @@ export const UserInfo = observer<Props>(function UserInfo({ info }) {
       title={translate('plugin_user_profile_menu')}
       onClick={() => userProfileTabsService.open()}
     >
-      <IconOrImage className={s(style, { iconOrImage: true })} icon="/icons/plugin_user_profile_m.svg" />
+      <IconOrImage className={s(style, { iconOrImage: true })} icon="/icons/plugin_user_profile_sm.svg" />
       <div className={s(style, { userName: true })}>{info.displayName || info.userId}</div>
     </Command>
   );

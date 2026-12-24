@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -12,6 +12,7 @@ import { useService } from '@cloudbeaver/core-di';
 import { type ISettingDescription, ROOT_SETTINGS_GROUP, SettingsGroup, SettingsManagerService } from '@cloudbeaver/core-settings';
 
 interface ISettings {
+  readonly loading: boolean;
   settings: Map<SettingsGroup, ISettingDescription<any>[]>;
   groups: Set<SettingsGroup>;
 }
@@ -23,6 +24,11 @@ export function useSettings(accessor?: string[]): ISettings {
 
   return useObservableRef(
     () => ({
+      get loading() {
+        return this.settingsManagerService.loaders.some(
+          loader => !loader.lazy && loader.isLoadable?.() !== false && !loader.isLoaded() && !loader.isError(),
+        );
+      },
       get settings() {
         const map = new Map();
         const settings = this.settingsManagerService.activeSettings
@@ -51,6 +57,7 @@ export function useSettings(accessor?: string[]): ISettings {
       },
     }),
     {
+      loading: computed,
       settings: computed,
       groups: computed,
       settingsManagerService: observable.ref,

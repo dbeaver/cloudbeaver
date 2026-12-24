@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -159,7 +159,7 @@ export class TransactionManagerBootstrap extends Bootstrap {
 
         if (action === ACTION_DATASOURCE_TRANSACTION_COMMIT_MODE_TOGGLE) {
           const auto = transaction.autoCommit;
-          const icon = `/icons/commit_mode_${auto ? 'auto' : 'manual'}_m.svg`;
+          const icon = `/icons/commit_mode_${auto ? 'auto' : 'manual'}.svg`;
           const label = `plugin_datasource_transaction_manager_commit_mode_switch_to_${auto ? 'manual' : 'auto'}`;
 
           return { ...action.info, icon, label: '', tooltip: label };

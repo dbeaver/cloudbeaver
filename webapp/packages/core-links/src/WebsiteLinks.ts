@@ -54,7 +54,9 @@ export const WEBSITE_LINKS = {
   API_TOKEN_DOCUMENTATION_PAGE: 'https://dbeaver.com/docs/cloudbeaver/Generate-API-access-token/',
 
   ENTERPRISE_BUY_PRODUCT_PAGE: 'https://dbeaver.com/products/cloudbeaver-enterprise/',
+  ENTERPRISE_RELEASE_NOTES_PAGE: 'https://dbeaver.com/cloudbeaver-enterprise-release-notes/',
   TEAM_EDITION_BUY_PRODUCT_PAGE: 'https://dbeaver.com/products/team-edition/',
+  TEAM_EDITION_RELEASE_NOTES_PAGE: 'https://dbeaver.com/dbeaver-team-release-notes/',
   LATEST_COMMUNITY_VERSION_PAGE: 'https://dbeaver.com/product/cloudbeaver-ce-version.json',
   TEAM_ARCHIVE: 'https://dbeaver.com/downloads-team',
   CONTACT_PAGE: 'https://dbeaver.com/contact/',

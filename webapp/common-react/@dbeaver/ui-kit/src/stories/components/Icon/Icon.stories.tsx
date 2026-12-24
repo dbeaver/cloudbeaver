@@ -15,7 +15,7 @@ const iconNames = [
   'arrow-down',
 ] as Array<IconProps['name']>;
 
-const sizes = ['small', 'medium', 'large'] as const;
+const sizes = ['small', 'large'] as const;
 
 export function Documentation() {
   return (
@@ -65,7 +65,7 @@ export function Documentation() {
           <tr>
             <td className="tw:border tw:p-2">size</td>
             <td className="tw:border tw:p-2">
-              <pre>small | medium | large</pre>
+              <pre>small | large</pre>
             </td>
             <td className="tw:border tw:p-2">Size of the icon. Default is 'small'.</td>
           </tr>
@@ -117,12 +117,12 @@ export function Sizes() {
   return (
     <div>
       <h1>Icon Sizes</h1>
-      <p>Icons come in three different sizes: small (16px), medium (24px), and large (32px).</p>
+      <p>Icons come in two sizes, small (16 px) and large (32 px).</p>
       <div className="tw:space-y-6 tw:mt-4">
         {sizes.map(size => (
           <div key={size} className="tw:space-y-2">
             <h3 className="tw:text-lg tw:font-semibold tw:capitalize">
-              {size} ({size === 'small' ? '16px' : size === 'medium' ? '24px' : '32px'})
+              {size} ({size === 'small' ? '16 px' : '32 px'})
             </h3>
             <div className="tw:flex tw:gap-4 tw:flex-wrap">
               {iconNames.map(iconName => (
@@ -155,7 +155,7 @@ export function WithColors() {
             <div className="tw:flex tw:gap-4 tw:flex-wrap">
               {iconNames.slice(0, 5).map(iconName => (
                 <div key={`${color}-${iconName}`} className="tw:flex tw:flex-col tw:items-center tw:p-2 tw:border tw:rounded">
-                  <Icon name={iconName} size="medium" color={color} />
+                  <Icon name={iconName} color={color} />
                   <code className="tw:text-xs tw:mt-1">{iconName}</code>
                 </div>
               ))}
@@ -176,7 +176,7 @@ export function UsageExamples() {
           <h3 className="tw:text-lg tw:font-semibold">In Buttons</h3>
           <Button>
             <ButtonIcon placement="start">
-              <Icon name="cross" size="medium" color="white" className="tw:h-4 tw:w-4" />
+              <Icon name="cross" color="white" />
             </ButtonIcon>
             Close
           </Button>
@@ -186,15 +186,15 @@ export function UsageExamples() {
           <h3 className="tw:text-lg tw:font-semibold">As Status Indicators</h3>
           <div className="tw:space-y-2">
             <div className="tw:flex tw:items-center tw:gap-2">
-              <Icon name="sort-asc" size="medium" color="green" />
+              <Icon name="sort-asc" color="green" />
               <span>Sorted ascending</span>
             </div>
             <div className="tw:flex tw:items-center tw:gap-2">
-              <Icon name="sort-desc" size="medium" color="red" />
+              <Icon name="sort-desc" color="red" />
               <span>Sorted descending</span>
             </div>
             <div className="tw:flex tw:items-center tw:gap-2">
-              <Icon name="sort-unknown" size="medium" color="gray" />
+              <Icon name="sort-unknown" color="gray" />
               <span>Unsorted</span>
             </div>
           </div>
@@ -211,7 +211,7 @@ export function UsageExamples() {
                 transform: 'rotate(15deg)',
               }}
             />
-            <Icon name="regex" size="medium" className="tw:opacity-50 tw:hover:opacity-100 tw:transition-opacity" />
+            <Icon name="regex" className="tw:opacity-50 tw:hover:opacity-100 tw:transition-opacity" />
           </div>
         </div>
       </div>

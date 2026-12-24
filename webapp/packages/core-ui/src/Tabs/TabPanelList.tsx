@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import { useContext } from 'react';
+import { Fragment, useContext } from 'react';
 
 import { generateTabElement } from './generateTabElement.js';
 import { TabPanel } from './TabPanel.js';
@@ -16,9 +16,15 @@ import { TabsContext } from './TabsContext.js';
 export interface TabPanelListProps {
   contents?: boolean;
   className?: string;
+  panelWrapper?: React.ComponentType<React.PropsWithChildren>;
 }
 
-export const TabPanelList = observer<React.PropsWithChildren<TabPanelListProps>>(function TabPanelList({ contents, children, className }) {
+export const TabPanelList = observer<React.PropsWithChildren<TabPanelListProps>>(function TabPanelList({
+  contents,
+  children,
+  className,
+  panelWrapper: Wrapper = Fragment,
+}) {
   const state = useContext(TabsContext);
 
   if (!state) {
@@ -43,7 +49,7 @@ export const TabPanelList = observer<React.PropsWithChildren<TabPanelListProps>>
           generateTabElement(
             (tabInfo, key) => (
               <TabPanel key={key} tabId={key} contents={contents} className={className}>
-                {renderPanel(tabInfo, key)}
+                <Wrapper>{renderPanel(tabInfo, key)}</Wrapper>
               </TabPanel>
             ),
             state.props,

@@ -8,7 +8,7 @@
 import { observer } from 'mobx-react-lite';
 import { useCallback, useRef } from 'react';
 
-import { Dialog, IconButton } from '@dbeaver/ui-kit';
+import { Dialog, IconButton, Skeleton, SkeletonGroup } from '@dbeaver/ui-kit';
 
 import { Icon } from '../Icon.js';
 import { Loader } from '../Loader/Loader.js';
@@ -58,7 +58,16 @@ export const SlideDialog = observer<SlideDialogProps>(function SlideDialog({ ope
         >
           <Icon className="tw:size-4.5" name="cross" viewBox="0 0 24 24" />
         </IconButton>
-        <Loader className="dbv-slide-dialog__loader" suspense>
+        <Loader
+          suspense
+          fallback={
+            <SkeletonGroup className="dbv-slide-dialog__loader tw:flex tw:w-full tw:max-w-2xl tw:flex-col tw:gap-6 tw:p-6">
+              <Skeleton className="tw:h-6 tw:w-40 tw:max-w-full" />
+              <Skeleton className="tw:h-28 tw:rounded-lg" />
+              <Skeleton className="tw:h-16 tw:rounded-lg" />
+            </SkeletonGroup>
+          }
+        >
           {children}
         </Loader>
       </Dialog>

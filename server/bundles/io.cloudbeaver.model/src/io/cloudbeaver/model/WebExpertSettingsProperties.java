@@ -56,7 +56,7 @@ public class WebExpertSettingsProperties implements DBPObject {
         return DBPConnectionConfiguration.CLOSE_IDLE_CONNECTION_DEFAULT;
     }
 
-    @Property(order = 3, id = PROP_CLOSE_IDLE_INTERVAL, min = 0, readOnlyExpr = "!object." + PROP_CLOSE_IDLE_CONNECTION)
+    @Property(order = 3, id = PROP_CLOSE_IDLE_INTERVAL, min = 0, hideExpr = "!object." + PROP_CLOSE_IDLE_CONNECTION)
     public int getCloseIdle() {
         return 0;
     }
