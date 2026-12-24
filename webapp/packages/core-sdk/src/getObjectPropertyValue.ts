@@ -21,7 +21,13 @@ export function getObjectPropertyDefaultValue(property: IObjectPropertyInfo) {
 
 export function getObjectPropertyDisplayValue(property: IObjectPropertyInfo) {
   const controlType = getObjectPropertyType(property);
-  return String(getValue(property.value, controlType));
+  const value = String(getValue(property.value, controlType));
+
+  if ((property.id === 'rowCount' || property.id === 'rowCountEstimate') && /^\d+$/.test(value)) {
+    return BigInt(value).toLocaleString();
+  }
+
+  return value;
 }
 
 function getValue(value: any, controlType: ObjectPropertyType): any {

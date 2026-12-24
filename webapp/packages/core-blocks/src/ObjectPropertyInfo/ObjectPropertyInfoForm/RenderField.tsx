@@ -11,6 +11,7 @@ import { useId } from 'react';
 import {
   ConditionType,
   getObjectPropertyDefaultValue,
+  getObjectPropertyDisplayValue,
   getObjectPropertyOptionName,
   getObjectPropertyOptionValue,
   getObjectPropertyType,
@@ -95,7 +96,11 @@ export const RenderField = observer<RenderFieldProps>(function RenderField({
   }
 
   const required = isRequired && !readonly;
-  const value = getObjectPropertyValue(property);
+  const value =
+    readonly && (property.id === 'rowCount' || property.id === 'rowCountEstimate')
+      ? getObjectPropertyDisplayValue(property)
+      : getObjectPropertyValue(property);
+
   const defaultValue = getObjectPropertyDefaultValue(property);
   const hint = property.hint === property.displayName ? undefined : property.hint;
 
