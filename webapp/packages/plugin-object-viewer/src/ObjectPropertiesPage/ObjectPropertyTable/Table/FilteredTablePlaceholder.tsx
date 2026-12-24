@@ -7,12 +7,12 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { Button, Icon, TextPlaceholder, useAutoLoad, useS, useTranslate } from '@cloudbeaver/core-blocks';
-import { useDataContext, useDataContextLink } from '@cloudbeaver/core-data-context';
-import { useService } from '@cloudbeaver/core-di';
+import { Icon, TextPlaceholder, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { useDataContextLink } from '@cloudbeaver/core-data-context';
 import { DATA_CONTEXT_NAV_NODE, type NavNode } from '@cloudbeaver/core-navigation-tree';
-import { ActionService } from '@cloudbeaver/core-view';
-import { ACTION_RESET_FILTERS } from '@cloudbeaver/plugin-navigation-tree';
+import { MenuBar } from '@cloudbeaver/core-ui';
+import { useMenu } from '@cloudbeaver/core-view';
+import { MENU_NAV_TREE_FILTERS_RESET } from '@cloudbeaver/plugin-navigation-tree';
 
 import styles from './Table.module.css';
 
@@ -23,23 +23,15 @@ interface Props {
 export const FilteredTablePlaceholder = observer<Props>(function FilteredTablePlaceholder({ folder }) {
   const style = useS(styles);
   const translate = useTranslate();
-  const actionService = useService(ActionService);
-  const context = useDataContext();
+  const menu = useMenu({ menu: MENU_NAV_TREE_FILTERS_RESET });
 
-  useDataContextLink(context, (context, id) => context.set(DATA_CONTEXT_NAV_NODE, folder, id));
-
-  const reset = actionService.getAction(context, ACTION_RESET_FILTERS);
-  useAutoLoad(FilteredTablePlaceholder, reset?.handler.getLoader?.(context, ACTION_RESET_FILTERS) ?? []);
+  useDataContextLink(menu.context, (context, id) => context.set(DATA_CONTEXT_NAV_NODE, folder, id));
 
   return (
     <TextPlaceholder className={style['filtered']}>
       <Icon name="filter" viewBox="0 0 32 32" width={28} height={28} />
       <span>{translate('plugin_object_viewer_table_no_matches')}</span>
-      {reset && !reset.isHidden() && (
-        <Button variant="secondary" disabled={reset.isLoading() || reset.isDisabled()} onClick={() => reset.activate()}>
-          {translate(reset.actionInfo.label)}
-        </Button>
-      )}
+      <MenuBar menu={menu} compact={false} aria-label={translate('ui_reset')} />
     </TextPlaceholder>
   );
 });

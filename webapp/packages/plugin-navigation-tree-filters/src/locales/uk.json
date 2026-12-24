@@ -17,7 +17,7 @@
   "plugin_navigation_tree_filters_shared": "Усі користувачі",
   "plugin_navigation_tree_filters_apply_user": "Застосувати для мене",
   "plugin_navigation_tree_filters_apply_shared": "Застосувати для всіх",
-  "plugin_navigation_tree_filters_applied": "Застосовано",
+  "plugin_navigation_tree_filters_applied": "Фільтри застосовано",
   "plugin_navigation_tree_filters_reset_user": "Скинути фільтри поточного користувача",
   "plugin_navigation_tree_filters_reset_shared": "Скинути фільтри для всіх користувачів",
   "plugin_navigation_tree_filters_hint": "Фільтри визначають, які об’єкти користувачі бачать у навігаторі, списках об’єктів і підказках SQL. Права доступу до бази даних не змінюються.",

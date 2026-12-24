@@ -13,7 +13,11 @@ import { Tab, type TabContainerTabComponent, TabTitle } from '@cloudbeaver/core-
 import type { INavFiltersFormProps } from '../NavFiltersFormService.js';
 import styles from './NavigationTreeFiltersDialog.module.css';
 
-export const NavFiltersTab: TabContainerTabComponent<INavFiltersFormProps> = observer(function NavFiltersTab({ editors, formState, ...props }) {
+export const NavFiltersTab: TabContainerTabComponent<INavFiltersFormProps> = observer(function NavFiltersTab({
+  formState,
+  filtersByScope,
+  ...props
+}) {
   const style = useS(styles);
   const translate = useTranslate();
   const name = formState.service.parts.getTabInfo(props.tabId)?.name;
@@ -21,7 +25,7 @@ export const NavFiltersTab: TabContainerTabComponent<INavFiltersFormProps> = obs
   return (
     <Tab {...props}>
       <TabTitle className={style['tabTitle']}>{translate(name)}</TabTitle>
-      {editors[props.tabId]?.dirty && (
+      {filtersByScope[props.tabId]?.dirty && (
         <span className={style['marker']}>
           <span className="tw:sr-only">{translate('ui_save_reminder')}</span>
         </span>

@@ -17,7 +17,7 @@
   "plugin_navigation_tree_filters_shared": "모든 사용자",
   "plugin_navigation_tree_filters_apply_user": "나에게 적용",
   "plugin_navigation_tree_filters_apply_shared": "모든 사용자에게 적용",
-  "plugin_navigation_tree_filters_applied": "적용됨",
+  "plugin_navigation_tree_filters_applied": "필터가 적용되었습니다",
   "plugin_navigation_tree_filters_reset_user": "현재 사용자 필터 초기화",
   "plugin_navigation_tree_filters_reset_shared": "모든 사용자의 공통 필터 초기화",
   "plugin_navigation_tree_filters_hint": "필터는 탐색기, 객체 목록, SQL 자동 완성에 표시할 객체를 결정합니다. 데이터베이스 권한은 변경되지 않습니다.",

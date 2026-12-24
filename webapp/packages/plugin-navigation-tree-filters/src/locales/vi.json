@@ -17,7 +17,7 @@
   "plugin_navigation_tree_filters_shared": "Tất cả người dùng",
   "plugin_navigation_tree_filters_apply_user": "Áp dụng cho tôi",
   "plugin_navigation_tree_filters_apply_shared": "Áp dụng cho tất cả người dùng",
-  "plugin_navigation_tree_filters_applied": "Đã áp dụng",
+  "plugin_navigation_tree_filters_applied": "Đã áp dụng bộ lọc",
   "plugin_navigation_tree_filters_reset_user": "Đặt lại bộ lọc của người dùng hiện tại",
   "plugin_navigation_tree_filters_reset_shared": "Đặt lại bộ lọc chung cho tất cả người dùng",
   "plugin_navigation_tree_filters_hint": "Bộ lọc xác định những gì người dùng thấy trong trình điều hướng, danh sách đối tượng và gợi ý SQL. Quyền truy cập cơ sở dữ liệu không thay đổi.",

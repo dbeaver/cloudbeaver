@@ -17,7 +17,7 @@
   "plugin_navigation_tree_filters_shared": "Tous les utilisateurs",
   "plugin_navigation_tree_filters_apply_user": "Appliquer pour moi",
   "plugin_navigation_tree_filters_apply_shared": "Appliquer à tous les utilisateurs",
-  "plugin_navigation_tree_filters_applied": "Appliqué",
+  "plugin_navigation_tree_filters_applied": "Filtres appliqués",
   "plugin_navigation_tree_filters_reset_user": "Réinitialiser les filtres de l’utilisateur actuel",
   "plugin_navigation_tree_filters_reset_shared": "Réinitialiser les filtres pour tous les utilisateurs",
   "plugin_navigation_tree_filters_hint": "Les filtres déterminent ce que les utilisateurs voient dans le navigateur, les listes d’objets et les suggestions SQL. Les droits d’accès à la base de données restent inchangés.",

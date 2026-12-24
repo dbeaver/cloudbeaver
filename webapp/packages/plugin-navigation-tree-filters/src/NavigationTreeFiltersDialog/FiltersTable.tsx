@@ -13,32 +13,32 @@ import { Button, Form, InputField, useS, useTranslate } from '@cloudbeaver/core-
 import type { NavFilterMasks } from '../NavNodeFilters.js';
 import styles from './FiltersTable.module.css';
 import { FiltersTableItem } from './FiltersTableItem.js';
-import type { IFilterEditor } from './useFilterEditor.js';
+import type { IFilters } from './useFilters.js';
 
 interface Props {
   title: string;
-  editor: IFilterEditor;
+  model: IFilters;
   list: keyof NavFilterMasks;
 }
 
-export const FiltersTable = observer<Props>(function FiltersTable({ title, editor, list }) {
+export const FiltersTable = observer<Props>(function FiltersTable({ title, model, list }) {
   const translate = useTranslate();
   const style = useS(styles);
   const titleId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const filters = editor.filters[list];
+  const filters = model.part.state[list];
   const addLabel = `${translate('ui_add')} · ${title}`;
   const clearLabel = translate('ui_clear');
 
   function clear() {
-    editor.clear(list);
+    model.clear(list);
     inputRef.current?.focus();
   }
 
   return (
     <section className={style['panel']} aria-labelledby={titleId}>
-      <Form onSubmit={() => editor.add(list)}>
+      <Form onSubmit={() => model.add(list)}>
         <div className={style['heading']}>
           <span id={titleId}>{title}</span>
           {filters.length > 0 && (
@@ -54,7 +54,8 @@ export const FiltersTable = observer<Props>(function FiltersTable({ title, edito
             aria-labelledby={titleId}
             placeholder={translate('plugin_navigation_tree_filters_placeholder')}
             name={list}
-            state={editor.pending}
+            state={model.pending}
+            error={!!model.pending[list].trim() && !model.canAdd(list)}
           />
           <Button
             className={style['add']}
@@ -64,14 +65,14 @@ export const FiltersTable = observer<Props>(function FiltersTable({ title, edito
             viewBox="0 0 24 24"
             aria-label={addLabel}
             title={addLabel}
-            disabled={!editor.canAdd(list)}
+            disabled={!model.canAdd(list)}
           />
         </div>
       </Form>
       {filters.length ? (
         <ul className={style['list']}>
           {filters.map(mask => (
-            <FiltersTableItem key={mask} name={mask} editor={editor} list={list} />
+            <FiltersTableItem key={mask} name={mask} model={model} list={list} />
           ))}
         </ul>
       ) : (

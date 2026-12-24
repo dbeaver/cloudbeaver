@@ -104,17 +104,17 @@ describe('Navigator filters', () => {
   it('does not expose shared masks or shared reset without permission', () => {
     const saved = { filter: { include: ['public%'] } };
     expect(getNavFilterMasks(saved, false).shared).toBeUndefined();
-    expect(getFilterResetScopes(saved, false)).toEqual([]);
-    expect(getFilterResetScopes({ ...saved, userFilter: { exclude: ['tmp%'] } }, false)).toEqual(['user']);
+    expect(getFilterResetScopes(getNavFilterMasks(saved, false))).toEqual([]);
+    expect(getFilterResetScopes(getNavFilterMasks({ ...saved, userFilter: { exclude: ['tmp%'] } }, false))).toEqual(['user']);
   });
 
   it('offers resets only for nonempty filters defined on the selected node', () => {
     const filter = { exclude: ['tmp%'] };
     const userFilter = { include: ['sales%'] };
 
-    expect(getFilterResetScopes({}, true)).toEqual([]);
-    expect(getFilterResetScopes({ filter, userFilter: { include: [] } }, true)).toEqual(['shared']);
-    expect(getFilterResetScopes({ userFilter }, true)).toEqual(['user']);
-    expect(getFilterResetScopes({ filter, userFilter }, true)).toEqual(['user', 'shared']);
+    expect(getFilterResetScopes(getNavFilterMasks({}, true))).toEqual([]);
+    expect(getFilterResetScopes(getNavFilterMasks({ filter, userFilter: { include: [] } }, true))).toEqual(['shared']);
+    expect(getFilterResetScopes(getNavFilterMasks({ userFilter }, true))).toEqual(['user']);
+    expect(getFilterResetScopes(getNavFilterMasks({ filter, userFilter }, true))).toEqual(['user', 'shared']);
   });
 });

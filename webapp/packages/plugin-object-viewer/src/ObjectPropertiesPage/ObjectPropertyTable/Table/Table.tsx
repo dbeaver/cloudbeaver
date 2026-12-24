@@ -70,6 +70,17 @@ export const Table = observer<ITableProps>(function Table({ objects, hasNextPage
     ],
   });
 
+  useExecutor({
+    executor: navTreeResource.onDataOutdated,
+    handlers: [
+      function handleFolderRefresh(key) {
+        if (navTreeResource.isIntersect(key, objectId)) {
+          tableState.unselect();
+        }
+      },
+    ],
+  });
+
   const columnCount = useCreateGridReactiveValue(
     () => columns.length + 1,
     onValueChange => reaction(() => columns.length + 1, onValueChange),

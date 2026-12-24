@@ -5,72 +5,69 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { runInAction } from 'mobx';
 import { useState } from 'react';
 
-import { ConfirmationDialog, useAutoLoad, useTranslate } from '@cloudbeaver/core-blocks';
+import { ConfirmationDialog, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService, type DialogComponentProps, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { type NavNode, NavNodeInfoResource, ROOT_NODE_PATH } from '@cloudbeaver/core-navigation-tree';
+import { getNodeDisplayName, type NavNode, NavNodeInfoResource, ROOT_NODE_PATH } from '@cloudbeaver/core-navigation-tree';
 import type { IFormState, ITabData } from '@cloudbeaver/core-ui';
 
-import { getNavFiltersFormPart } from '../getNavFiltersFormPart.js';
 import type { INavFiltersFormProps, INavFiltersFormState } from '../NavFiltersFormService.js';
 import type { NavFilterScope } from '../NavNodeFilters.js';
-import { type IFilterEditor, useFilterEditor } from './useFilterEditor.js';
+import { NavNodeFiltersResource } from '../NavNodeFiltersResource.js';
+import { type IFilters, useFilters } from './useFilters.js';
 
 export interface INavFiltersPayload {
   node: NavNode;
   formState: IFormState<INavFiltersFormState>;
+  sharedFormState: IFormState<INavFiltersFormState>;
   onClose(): void;
 }
 
 interface IDialog {
-  editors: INavFiltersFormProps['editors'];
-  editor: IFilterEditor;
+  filtersByScope: INavFiltersFormProps['filtersByScope'];
+  model: IFilters;
   scope: NavFilterScope;
   path: string;
   disabled: boolean;
   canApply: boolean;
-  applied: boolean;
   select(tab: ITabData<INavFiltersFormProps>): void;
   close(): Promise<void>;
   submit(): Promise<void>;
 }
 
-export function useNavFiltersDialog({ payload: { node, formState, onClose } }: DialogComponentProps<INavFiltersPayload>): IDialog {
+export function useNavFiltersDialog({ payload: { node, formState, sharedFormState, onClose } }: DialogComponentProps<INavFiltersPayload>): IDialog {
   const translate = useTranslate();
   const [selected, setSelected] = useState(formState.state.scope);
-  const [applied, setApplied] = useState(false);
-  const commonDialogService = useService(CommonDialogService);
   const notificationService = useService(NotificationService);
+  const commonDialogService = useService(CommonDialogService);
   const navNodeInfoResource = useService(NavNodeInfoResource);
+  const navNodeFiltersResource = useService(NavNodeFiltersResource);
   const path = [...navNodeInfoResource.getParents(node.uri), node.uri]
     .filter(id => id !== ROOT_NODE_PATH)
     .map(id => navNodeInfoResource.get(id)?.name)
     .filter(Boolean)
     .join(' › ');
 
-  const part = getNavFiltersFormPart(formState);
-  useAutoLoad(useNavFiltersDialog, part);
+  const user = useFilters(formState);
+  const shared = useFilters(sharedFormState);
+  const filtersByScope = { user, shared: navNodeFiltersResource.canEditShared(node.uri) ? shared : undefined };
+  const model = filtersByScope[selected] ?? user;
+  const { form, part } = model;
+  const scope = form.state.scope;
 
-  const user = useFilterEditor(part.initialState.user);
-  const shared = useFilterEditor(part.initialState.shared);
-  const editors = { user, shared: part.initialState.shared ? shared : undefined };
-  const scope = editors[selected] ? selected : 'user';
-  const editor = editors[scope] ?? user;
-
-  const disabled = formState.isDisabled || !!formState.savingPromise;
-  const canApply = !disabled && part.isLoaded() && !part.isOutdated() && editor.changed && editor.editValid;
+  const disabled = form.isDisabled || !!form.savingPromise;
+  const canApply = !disabled && part.isLoaded() && !part.isOutdated() && model.changed && model.editValid;
 
   async function close() {
     if (disabled) {
       return;
     }
 
-    const dirty = Object.entries(editors)
-      .filter(([, editor]) => editor?.dirty)
+    const dirty = Object.entries(filtersByScope)
+      .filter(([, model]) => model?.dirty)
       .map(([key]) => translate(formState.service.parts.getTabInfo(key)?.name));
 
     if (dirty.length) {
@@ -91,31 +88,23 @@ export function useNavFiltersDialog({ payload: { node, formState, onClose } }: D
   }
 
   function select({ tabId }: ITabData<INavFiltersFormProps>) {
-    if (!disabled && (tabId === 'user' || (tabId === 'shared' && editors.shared))) {
-      setApplied(false);
+    if (!disabled && (tabId === 'user' || (tabId === 'shared' && filtersByScope.shared))) {
       setSelected(tabId);
     }
   }
 
   async function submit() {
-    if (!canApply || !editor.finishEdit()) {
+    if (!canApply || !model.finishEdit()) {
       return;
     }
 
-    runInAction(() => {
-      formState.setState({ ...formState.state, scope });
-      part.state[scope] = editor.filters;
-    });
-
-    setApplied(false);
-
-    if (await formState.save()) {
-      editor.markApplied();
-      setApplied(true);
-    } else if (part.exception) {
-      notificationService.logException(part.exception, 'plugin_navigation_tree_filters_submit_fail');
+    if (await form.save()) {
+      notificationService.logSuccess({
+        title: 'plugin_navigation_tree_filters_applied',
+        message: `${getNodeDisplayName(node)} · ${translate(form.service.parts.getTabInfo(scope)?.name)}`,
+      });
     }
   }
 
-  return { editors, editor, scope, path, disabled, canApply, applied, select, close, submit };
+  return { filtersByScope, model, scope, path, disabled, canApply, select, close, submit };
 }

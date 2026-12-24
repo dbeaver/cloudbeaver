@@ -17,7 +17,7 @@
   "plugin_navigation_tree_filters_shared": "جميع المستخدمين",
   "plugin_navigation_tree_filters_apply_user": "تطبيق عليّ",
   "plugin_navigation_tree_filters_apply_shared": "تطبيق على جميع المستخدمين",
-  "plugin_navigation_tree_filters_applied": "تم التطبيق",
+  "plugin_navigation_tree_filters_applied": "تم تطبيق عوامل التصفية",
   "plugin_navigation_tree_filters_reset_user": "إعادة تعيين عوامل تصفية المستخدم الحالي",
   "plugin_navigation_tree_filters_reset_shared": "إعادة تعيين عوامل التصفية لجميع المستخدمين",
   "plugin_navigation_tree_filters_hint": "تحدد عوامل التصفية ما يراه المستخدمون في المستكشف وقوائم الكائنات واقتراحات SQL. لا تتغير أذونات قاعدة البيانات.",

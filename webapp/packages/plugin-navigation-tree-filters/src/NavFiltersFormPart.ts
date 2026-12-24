@@ -8,15 +8,15 @@
 import { FormPart, type IFormState } from '@cloudbeaver/core-ui';
 
 import type { INavFiltersFormState } from './NavFiltersFormService.js';
-import { getNavFilterMasks, type INavFilterMasksByScope } from './NavNodeFilters.js';
+import type { NavFilterMasks } from './NavNodeFilters.js';
 import type { NavNodeFiltersResource } from './NavNodeFiltersResource.js';
 
-export class NavFiltersFormPart extends FormPart<INavFilterMasksByScope, INavFiltersFormState> {
+export class NavFiltersFormPart extends FormPart<NavFilterMasks, INavFiltersFormState> {
   constructor(
     formState: IFormState<INavFiltersFormState>,
     private readonly navNodeFiltersResource: NavNodeFiltersResource,
   ) {
-    super(formState, { user: { include: [], exclude: [] } });
+    super(formState, { include: [], exclude: [] });
   }
 
   private get nodePath(): string {
@@ -24,7 +24,9 @@ export class NavFiltersFormPart extends FormPart<INavFilterMasksByScope, INavFil
   }
 
   override isOutdated(): boolean {
-    return super.isOutdated() || this.navNodeFiltersResource.isOutdated(this.nodePath);
+    // The other tab may have already reloaded the shared resource.
+    const masks = this.navNodeFiltersResource.get(this.nodePath)?.[this.formState.state.scope];
+    return super.isOutdated() || this.navNodeFiltersResource.isOutdated(this.nodePath) || (masks !== undefined && masks !== this.initialState);
   }
 
   override isLoaded(): boolean {
@@ -32,14 +34,13 @@ export class NavFiltersFormPart extends FormPart<INavFilterMasksByScope, INavFil
   }
 
   protected override async loader(): Promise<void> {
-    const saved = await this.navNodeFiltersResource.load(this.nodePath);
-    const masks = getNavFilterMasks(saved, this.navNodeFiltersResource.canEditShared(this.nodePath));
+    const masks = await this.navNodeFiltersResource.load(this.nodePath);
 
-    this.setInitialState(masks);
+    this.setInitialState(masks[this.formState.state.scope] ?? { include: [], exclude: [] });
   }
 
   protected override async saveChanges(): Promise<void> {
     const { nodePath, scope } = this.formState.state;
-    await this.navNodeFiltersResource.applyFilters(nodePath, scope, this.state[scope]!);
+    await this.navNodeFiltersResource.applyFilters(nodePath, scope, this.state);
   }
 }

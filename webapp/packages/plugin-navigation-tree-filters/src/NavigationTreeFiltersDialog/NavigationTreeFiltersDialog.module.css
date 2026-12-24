@@ -48,12 +48,6 @@
   background: var(--theme-primary);
 }
 
-.status {
-  composes: theme-typography--caption from global;
-  margin-inline-end: auto;
-  align-self: center;
-}
-
 .tablesContainer {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 264px), 1fr));

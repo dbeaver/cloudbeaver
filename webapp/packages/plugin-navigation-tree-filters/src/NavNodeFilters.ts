@@ -8,8 +8,8 @@
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
 import { DATA_CONTEXT_NAV_NODE, ENodeFeature, type NavNode } from '@cloudbeaver/core-navigation-tree';
 import type { GetNavNodeFiltersQuery, NavigatorNodeFilter } from '@cloudbeaver/core-sdk';
-import { DATA_CONTEXT_SUBMENU_ITEM, type IMenuSubMenuItem } from '@cloudbeaver/core-view';
-import { DATA_CONTEXT_NAV_NODE_ACTIONS } from '@cloudbeaver/plugin-navigation-tree';
+import { DATA_CONTEXT_MENU, DATA_CONTEXT_SUBMENU_ITEM, type IMenuSubMenuItem } from '@cloudbeaver/core-view';
+import { DATA_CONTEXT_NAV_NODE_ACTIONS, MENU_NAV_TREE_FILTERS_RESET } from '@cloudbeaver/plugin-navigation-tree';
 
 import { TableFiltersMenuItem } from './MENU_NAVIGATION_TREE_FILTERS.js';
 
@@ -22,6 +22,11 @@ export function createTableFiltersMenuItem(node?: NavNode): IMenuSubMenuItem | u
 }
 
 export function getNavFilterNode(context: IDataContextProvider): NavNode | undefined {
+  if (context.getOwn(DATA_CONTEXT_MENU) === MENU_NAV_TREE_FILTERS_RESET) {
+    const node = context.getOwn(DATA_CONTEXT_NAV_NODE);
+    return canFilter(node) ? node : undefined;
+  }
+
   const item = context.get(DATA_CONTEXT_SUBMENU_ITEM);
 
   if (item instanceof TableFiltersMenuItem) {
@@ -35,7 +40,6 @@ export function getNavFilterNode(context: IDataContextProvider): NavNode | undef
 
 export type NavFilterScope = 'user' | 'shared';
 export type NavFilterMasks = Required<NavigatorNodeFilter>;
-export type SavedNodeFilters = GetNavNodeFiltersQuery['navNodeInfo'];
 
 export interface INavFilterEdit {
   list: keyof NavFilterMasks;
@@ -47,30 +51,30 @@ function copyMasks(filter?: NavigatorNodeFilter): NavFilterMasks {
   return { include: [...(filter?.include ?? [])], exclude: [...(filter?.exclude ?? [])] };
 }
 
-export function getFilterResetScopes(saved: SavedNodeFilters, canEditShared: boolean): NavFilterScope[] {
-  const scopes: NavFilterScope[] = [];
-
-  if (saved.userFilter?.include?.length || saved.userFilter?.exclude?.length) {
-    scopes.push('user');
-  }
-
-  if (canEditShared && (saved.filter?.include?.length || saved.filter?.exclude?.length)) {
-    scopes.push('shared');
-  }
-
-  return scopes;
-}
-
 export interface INavFilterMasksByScope {
   user: NavFilterMasks;
   shared?: NavFilterMasks;
 }
 
-export function getNavFilterMasks(saved: SavedNodeFilters, canEditShared: boolean): INavFilterMasksByScope {
+export function getNavFilterMasks(saved: GetNavNodeFiltersQuery['navNodeInfo'], canEditShared: boolean): INavFilterMasksByScope {
   return {
     user: copyMasks(saved.userFilter),
     shared: canEditShared ? copyMasks(saved.filter) : undefined,
   };
+}
+
+export function getFilterResetScopes({ user, shared }: INavFilterMasksByScope): NavFilterScope[] {
+  const scopes: NavFilterScope[] = [];
+
+  if (user.include.length || user.exclude.length) {
+    scopes.push('user');
+  }
+
+  if (shared && (shared.include.length || shared.exclude.length)) {
+    scopes.push('shared');
+  }
+
+  return scopes;
 }
 
 export function getValidMask(masks: readonly string[], value: string, previous?: string): string | null {

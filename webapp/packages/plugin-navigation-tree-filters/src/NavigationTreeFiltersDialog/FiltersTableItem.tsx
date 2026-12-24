@@ -7,66 +7,48 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { ActionIconButton, Icon, InputField, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { ActionIconButton, Icon, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { InlineEditor } from '@cloudbeaver/core-ui';
 
 import type { NavFilterMasks } from '../NavNodeFilters.js';
 import styles from './FiltersTableItem.module.css';
-import type { IFilterEditor } from './useFilterEditor.js';
+import type { IFilters } from './useFilters.js';
 
 interface Props {
   name: string;
   list: keyof NavFilterMasks;
-  editor: IFilterEditor;
+  model: IFilters;
 }
 
-export const FiltersTableItem = observer<Props>(function FiltersTableItem({ name, list, editor }) {
+export const FiltersTableItem = observer<Props>(function FiltersTableItem({ name, list, model }) {
   const style = useS(styles);
   const translate = useTranslate();
   const editLabel = `${translate('ui_edit')} · ${name}`;
   const removeLabel = `${translate('ui_remove')} · ${name}`;
-  const editing = editor.editing;
+  const editing = model.editing;
 
   if (editing?.list === list && editing.mask === name) {
     return (
       <li
         className={style['item']}
-        onKeyDown={event => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
+        onKeyDownCapture={event => {
+          if (event.key === 'Enter' && event.nativeEvent.isComposing) {
             event.stopPropagation();
-            editor.cancelEdit();
           }
         }}
       >
-        <InputField
+        <InlineEditor
           className={style['input']}
           aria-label={editLabel}
-          name="value"
-          state={editing}
-          error={!editor.editValid}
-          aria-invalid={!editor.editValid}
-          onKeyDown={event => {
-            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              editor.finishEdit();
-            }
-          }}
-          autoFocus
-        />
-        <ActionIconButton
-          name="apply"
-          viewBox="0 0 12 10"
-          title={translate('ui_apply')}
-          aria-label={`${translate('ui_apply')} · ${name}`}
-          disabled={!editor.editValid}
-          onClick={editor.finishEdit}
-        />
-        <ActionIconButton
-          name="cross"
-          viewBox="0 0 24 24"
-          title={translate('ui_cancel')}
-          aria-label={translate('ui_cancel')}
-          onClick={editor.cancelEdit}
+          value={editing.value}
+          aria-invalid={!model.editValid}
+          disableSave={!model.editValid}
+          controlsPosition="inside"
+          onChange={model.changeEdit}
+          onSave={model.finishEdit}
+          onReject={model.cancelEdit}
+          simple
+          autofocus
         />
       </li>
     );
@@ -79,13 +61,13 @@ export const FiltersTableItem = observer<Props>(function FiltersTableItem({ name
         className={style['edit']}
         aria-label={editLabel}
         title={editLabel}
-        disabled={!editor.editValid}
-        onClick={() => editor.startEdit(list, name)}
+        disabled={!model.editValid}
+        onClick={() => model.startEdit(list, name)}
       >
         <span className={style['mask']}>{name}</span>
         <Icon name="edit" viewBox="0 0 13 13" width={16} height={16} />
       </button>
-      <ActionIconButton name="cross" viewBox="0 0 24 24" aria-label={removeLabel} title={removeLabel} onClick={() => editor.remove(list, name)} />
+      <ActionIconButton name="cross" viewBox="0 0 24 24" aria-label={removeLabel} title={removeLabel} onClick={() => model.remove(list, name)} />
     </li>
   );
 });
