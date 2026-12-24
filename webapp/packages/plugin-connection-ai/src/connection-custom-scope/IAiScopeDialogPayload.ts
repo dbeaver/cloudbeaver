@@ -13,6 +13,7 @@ export interface IAiScopeDialogPayload {
   conversationId?: string;
   rootId: string;
   selectedIds: string[];
+  preview?: ReadonlyMap<string, string>;
   allowedIds?: string[] | null;
   title: string;
 }

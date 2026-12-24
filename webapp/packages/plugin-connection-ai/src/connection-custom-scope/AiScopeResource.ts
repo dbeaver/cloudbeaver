@@ -6,48 +6,29 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { isConnectionInfoParamEqual } from '@cloudbeaver/core-connections';
+import { CONNECTION_INFO_PARAM_SCHEMA, isConnectionInfoParamEqual } from '@cloudbeaver/core-connections';
 import { injectable } from '@cloudbeaver/core-di';
-import { NavTreeSettingsService } from '@cloudbeaver/core-navigation-tree';
 import { CachedMapResource, isResourceAlias, ResourceKeyUtils, type ResourceKey } from '@cloudbeaver/core-resource';
 import { GraphQLService, type GetAiScopeObjectsQuery, type GetAiScopeObjectsQueryVariables } from '@cloudbeaver/core-sdk';
 
 export type AiScopeNode = GetAiScopeObjectsQuery['objects'][number];
 type AiScopeKey = GetAiScopeObjectsQueryVariables;
+type AiScopeChildren = Map<string, AiScopeNode>;
 
-interface IAiScopeBranch {
-  objects: Map<string, AiScopeNode>;
-  limit: number;
-}
-
-@injectable(() => [GraphQLService, NavTreeSettingsService])
-export class AiScopeResource extends CachedMapResource<AiScopeKey, IAiScopeBranch> {
-  constructor(
-    private readonly graphQLService: GraphQLService,
-    private readonly navTreeSettingsService: NavTreeSettingsService,
-  ) {
+@injectable(() => [GraphQLService])
+export class AiScopeResource extends CachedMapResource<AiScopeKey, AiScopeChildren> {
+  constructor(private readonly graphQLService: GraphQLService) {
     super();
   }
 
-  loadMore(key: AiScopeKey, count: number): void {
-    const branch = this.get(key);
-
-    if (branch) {
-      branch.limit = count + this.navTreeSettingsService.childrenLimit;
-    }
-  }
-
-  protected async loader(key: ResourceKey<AiScopeKey>): Promise<Map<AiScopeKey, IAiScopeBranch>> {
+  protected async loader(key: ResourceKey<AiScopeKey>): Promise<Map<AiScopeKey, AiScopeChildren>> {
     if (isResourceAlias(key)) {
       throw new Error('Resource alias is not supported');
     }
 
     await ResourceKeyUtils.forEachAsync(key, async params => {
       const { objects } = await this.graphQLService.sdk.getAiScopeObjects(params);
-      this.set(params, {
-        objects: new Map(objects.map(node => [node.id, node])),
-        limit: this.navTreeSettingsService.childrenLimit,
-      });
+      this.set(params, new Map(objects.map(node => [node.id, node])));
     });
 
     return this.data;
@@ -62,6 +43,6 @@ export class AiScopeResource extends CachedMapResource<AiScopeKey, IAiScopeBranc
   }
 
   protected validateKey(key: AiScopeKey): boolean {
-    return typeof key?.dataSourceId?.projectId === 'string' && typeof key.dataSourceId.connectionId === 'string';
+    return CONNECTION_INFO_PARAM_SCHEMA.safeParse(key?.dataSourceId).success;
   }
 }

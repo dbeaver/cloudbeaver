@@ -132,22 +132,12 @@ export const ConnectionAiScope = observer<ConnectionFormAiContainerProps>(functi
         dataSourceId: key,
         rootId,
         title: 'plugin_ai_scope_configure',
+        preview,
         selectedIds: part.state.scope === AiDatabaseScope.Custom ? part.state.customObjectIds : [],
       });
 
       if (status === DialogueStateResult.Resolved && result) {
-        // Collapsed branches may not have been loaded in this dialog.
-        const nextPreview = new Map(result.preview);
-
-        for (const id of result.selectedIds.slice(0, PREVIEW_LIMIT)) {
-          const name = preview.get(id);
-
-          if (name && !nextPreview.has(id)) {
-            nextPreview.set(id, name);
-          }
-        }
-
-        setPreview(nextPreview);
+        setPreview(result.preview);
         runInAction(() => {
           part.state.scope = AiDatabaseScope.Custom;
           part.state.customObjectIds = result.selectedIds;

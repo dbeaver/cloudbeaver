@@ -16,8 +16,6 @@ import type { INodeSelection, ITreeCheckboxSelection } from '@cloudbeaver/plugin
 
 import type { AiScopeNode } from './AiScopeResource.js';
 import { getScopeSelectionRoots } from './getScopeSelectionRoots.js';
-import { PREVIEW_LIMIT, type IAiScopeDialogResult } from './IAiScopeDialogPayload.js';
-import { isScopeLeaf } from './isScopeLeaf.js';
 
 interface Options {
   selectedIds: string[];
@@ -27,10 +25,10 @@ interface Options {
 
 export interface IAiScopeSelection extends ITreeCheckboxSelection {
   readonly selectedIds: ObservableSet<string>;
+  readonly selectedRoots: string[];
   readonly parents: ReadonlySet<string>;
   isVisible(id: string): boolean;
   canSelect(id: string): boolean;
-  getResult(): IAiScopeDialogResult;
   isInherited(id: string): boolean;
 }
 
@@ -59,6 +57,9 @@ export function useAiScopeSelection(options: Options): Readonly<IAiScopeSelectio
       type: 'checkbox',
       selectionState,
       selectedIds: observable.set(optionsRef.selectedIds.filter(isAllowed)),
+      get selectedRoots(): string[] {
+        return getScopeSelectionRoots([...this.selectedIds].filter(isAllowed)).sort();
+      },
       get parents(): ReadonlySet<string> {
         return new Set([...this.selectedIds].flatMap(getPathParents));
       },
@@ -87,26 +88,6 @@ export function useAiScopeSelection(options: Options): Readonly<IAiScopeSelectio
           }
         }
       },
-      getResult(): IAiScopeDialogResult {
-        const selectedIds = getScopeSelectionRoots([...this.selectedIds].filter(isAllowed)).sort();
-        const preview = new Map<string, string>();
-
-        for (const id of selectedIds.slice(0, PREVIEW_LIMIT)) {
-          const node = optionsRef.getObject(id);
-
-          if (node) {
-            const schema =
-              isScopeLeaf(node) &&
-              getPathParents(id)
-                .map(optionsRef.getObject)
-                .find(parent => parent?.type === AiScopeObjectType.Schema);
-
-            preview.set(id, schema ? `${schema.name}.${node.name}` : node.name);
-          }
-        }
-
-        return { selectedIds, preview };
-      },
       clear(): void {
         this.selectedIds.clear();
       },
@@ -116,7 +97,7 @@ export function useAiScopeSelection(options: Options): Readonly<IAiScopeSelectio
         }
       },
     }),
-    { parents: computed, select: action.bound, clear: action.bound, selectAll: action.bound },
+    { selectedRoots: computed, parents: computed, select: action.bound, clear: action.bound, selectAll: action.bound },
     false,
     ['getSelection', 'isSelected', 'isInherited', 'isVisible'],
   );

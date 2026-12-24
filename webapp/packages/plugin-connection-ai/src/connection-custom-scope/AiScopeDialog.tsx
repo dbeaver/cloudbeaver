@@ -26,7 +26,7 @@ import { AiScopeMoreNode } from './AiScopeMoreNode.js';
 import { MORE_PREFIX } from './MORE_PREFIX.js';
 import { useAiScopeTree } from './useAiScopeTree.js';
 import { AiScopeFilterMenu } from './AiScopeFilterMenu.js';
-import type { IAiScopeDialogPayload, IAiScopeDialogResult } from './IAiScopeDialogPayload.js';
+import { PREVIEW_LIMIT, type IAiScopeDialogPayload, type IAiScopeDialogResult } from './IAiScopeDialogPayload.js';
 
 const renderers: INodeRenderer[] = [id => (id.startsWith(MORE_PREFIX) ? AiScopeMoreNode : AiScopeNode)];
 
@@ -36,7 +36,22 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, IAiScopeDialo
   rejectDialog,
 }) {
   const translate = useTranslate();
-  const { data, selection, filter } = useAiScopeTree(payload);
+  const { data, selection, filter, getObjectName } = useAiScopeTree(payload);
+
+  function handleApply() {
+    const selectedIds = selection.selectedRoots;
+    const preview = new Map<string, string>();
+
+    for (const id of selectedIds.slice(0, PREVIEW_LIMIT)) {
+      const name = getObjectName(id) ?? payload.preview?.get(id);
+
+      if (name !== undefined) {
+        preview.set(id, name);
+      }
+    }
+
+    resolveDialog({ selectedIds, preview });
+  }
 
   return (
     <CommonDialogWrapper size="large">
@@ -75,7 +90,7 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, IAiScopeDialo
         <Button type="button" variant="secondary" onClick={() => rejectDialog()}>
           {translate('ui_processing_cancel')}
         </Button>
-        <Button type="button" onClick={() => resolveDialog(selection.getResult())}>
+        <Button type="button" onClick={handleApply}>
           {translate('ui_apply')}
         </Button>
       </CommonDialogFooter>
