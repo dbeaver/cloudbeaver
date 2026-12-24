@@ -64,6 +64,7 @@ import org.jkiss.dbeaver.model.websocket.event.session.WSAuthEvent;
 import org.jkiss.utils.ArrayUtils;
 import org.jkiss.utils.CommonUtils;
 import org.jkiss.utils.SecurityUtils;
+import org.jkiss.utils.function.ThrowableConsumer;
 
 import java.lang.reflect.Type;
 import java.net.URI;
@@ -94,6 +95,8 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         .serializeNulls()
         .setObjectToNumberStrategy(ToNumberPolicy.BIG_DECIMAL)
         .create();
+    // Keep IN lists within the database parameter limits even when the caller requests all subjects.
+    private static final int SUBJECT_BATCH_SIZE = 1000;
     private static final int MAX_UI_SETTINGS_BYTES = 64_000;
 
     protected final T application;
@@ -878,57 +881,40 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
             teamsById.put(team.getTeamId(), team);
         }
 
-        List<String> requestedUserIds = new ArrayList<>(userIds);
         Map<String, Map<String, SMUserTeam>> usersTeams = new LinkedHashMap<>();
-        String userParameters = SQLUtils.generateParamList(requestedUserIds.size());
         String defaultUserTeam = getDefaultUserTeam();
         try (Connection dbCon = database.openConnection()) {
-            try (PreparedStatement dbStat = dbCon.prepareStatement(
-                "SELECT USER_ID FROM {table_prefix}CB_USER WHERE USER_ID IN (" + userParameters + ")")
-            ) {
-                int index = 1;
-                for (String userId : requestedUserIds) {
-                    dbStat.setString(index++, userId);
-                }
-                try (ResultSet dbResult = dbStat.executeQuery()) {
-                    while (dbResult.next()) {
-                        usersTeams.put(dbResult.getString("USER_ID"), new LinkedHashMap<>());
-                    }
-                }
-            }
-            try (PreparedStatement dbStat = dbCon.prepareStatement(
+            readSubjectRows(
+                dbCon,
+                "SELECT USER_ID FROM {table_prefix}CB_USER WHERE USER_ID IN ",
+                userIds,
+                row -> usersTeams.put(row.getString("USER_ID"), new LinkedHashMap<>())
+            );
+            readSubjectRows(
+                dbCon,
                 "SELECT USER_ID,TEAM_ID,TEAM_ROLE,GRANT_TYPE,GRANTED_BY " +
-                    "FROM {table_prefix}CB_USER_TEAM WHERE USER_ID IN (" + userParameters + ")")
-            ) {
-                int index = 1;
-                for (String userId : requestedUserIds) {
-                    dbStat.setString(index++, userId);
-                }
-                try (ResultSet dbResult = dbStat.executeQuery()) {
-                    while (dbResult.next()) {
-                        String userId = dbResult.getString("USER_ID");
-                        Map<String, SMUserTeam> userTeams = usersTeams.get(userId);
-                        SMTeam team = teamsById.get(dbResult.getString("TEAM_ID"));
-                        if (userTeams == null || team == null) {
-                            continue;
-                        }
-                        String teamRole = dbResult.getString("TEAM_ROLE");
-                        boolean isDefaultTeam = team.getTeamId().equals(defaultUserTeam);
-                        userTeams.put(team.getTeamId(), new SMUserTeam(
-                            team,
-                            teamRole,
-                            isDefaultTeam
-                                ? SMTeamGrantType.DEFAULT
-                                : SMTeamGrantType.valueOf(dbResult.getString("GRANT_TYPE")),
-                            isDefaultTeam ? userId : dbResult.getString("GRANTED_BY")
-                        ));
+                    "FROM {table_prefix}CB_USER_TEAM WHERE USER_ID IN ",
+                userIds,
+                row -> {
+                    String userId = row.getString("USER_ID");
+                    Map<String, SMUserTeam> userTeams = usersTeams.get(userId);
+                    SMTeam team = teamsById.get(row.getString("TEAM_ID"));
+                    if (userTeams == null || team == null) {
+                        return;
                     }
+                    boolean isDefaultTeam = team.getTeamId().equals(defaultUserTeam);
+                    userTeams.put(team.getTeamId(), new SMUserTeam(
+                        team,
+                        row.getString("TEAM_ROLE"),
+                        isDefaultTeam ? SMTeamGrantType.DEFAULT : SMTeamGrantType.valueOf(row.getString("GRANT_TYPE")),
+                        isDefaultTeam ? userId : row.getString("GRANTED_BY")
+                    ));
                 }
-            }
+            );
 
             SMTeam defaultTeam = teamsById.get(defaultUserTeam);
             Map<String, SMUserTeam[]> result = new LinkedHashMap<>();
-            for (String userId : requestedUserIds) {
+            for (String userId : userIds) {
                 Map<String, SMUserTeam> userTeams = usersTeams.get(userId);
                 if (userTeams == null) {
                     result.put(userId, new SMUserTeam[0]);
@@ -1055,7 +1041,8 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
             try (PreparedStatement dbStat = dbCon.prepareStatement(
                 "SELECT USER_ID,IS_ACTIVE,DEFAULT_AUTH_ROLE,CHANGE_DATE,DISABLED_BY,"
                     + "DISABLE_REASON,LAST_LOGIN_TIME FROM {table_prefix}CB_USER"
-                    + buildUsersFilter(filter) + "\nORDER BY USER_ID " + getOffsetLimitPart(filter))) {
+                    + buildUsersFilter(filter) + "\nORDER BY " + getUserOrder(filter.getSort())
+                    + getOffsetLimitPart(filter.getPage()))) {
                 setUsersFilterValues(dbStat, filter, 1);
 
                 try (ResultSet dbResult = dbStat.executeQuery()) {
@@ -1069,30 +1056,28 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                 return new SMUser[0];
             }
 
-            readSubjectsMetas(dbCon, SMSubjectType.user, filter.getUserIdMask(), result);
-            String teamsSql =
-                "SELECT USER_ID,TEAM_ID FROM {table_prefix}CB_USER_TEAM\n" +
-                "WHERE USER_ID IN (" + SQLUtils.generateParamList(result.size()) + ")";
-            // Read teams
-            try (PreparedStatement dbStat = dbCon.prepareStatement(teamsSql)) {
-                int parameterIndex = 1;
-                for (String userId : result.keySet()) {
-                    dbStat.setString(parameterIndex++, userId);
+            readSubjectsMetas(dbCon, result);
+            readSubjectRows(
+                dbCon,
+                "SELECT USER_ID,TEAM_ID FROM {table_prefix}CB_USER_TEAM WHERE USER_ID IN ",
+                result.keySet(),
+                row -> {
+                    SMUser user = result.get(row.getString("USER_ID"));
+                    user.setUserTeams(ArrayUtils.add(String.class, user.getUserTeams(), row.getString("TEAM_ID")));
                 }
-                try (ResultSet dbResult = dbStat.executeQuery()) {
-                    while (dbResult.next()) {
-                        String userId = dbResult.getString(1);
-                        String teamId = dbResult.getString(2);
-                        SMUser user = result.get(userId);
-                        if (user != null) {
-                            String[] teams = ArrayUtils.add(String.class, user.getUserTeams(), teamId);
-                            user.setUserTeams(teams);
-                        }
-                    }
-                }
-            }
+            );
             if (filter.isIncludeLinkedProviders()) {
-                readUsersLinkedProviders(dbCon, result);
+                readSubjectRows(
+                    dbCon,
+                    "SELECT DISTINCT USER_ID,PROVIDER_ID FROM {table_prefix}CB_USER_CREDENTIALS WHERE USER_ID IN ",
+                    result.keySet(),
+                    row -> {
+                        SMUser user = result.get(row.getString("USER_ID"));
+                        user.setLinkedAuthProviders(
+                            ArrayUtils.add(String.class, user.getLinkedAuthProviders(), row.getString("PROVIDER_ID"))
+                        );
+                    }
+                );
             }
             return result.values().toArray(new SMUser[0]);
         } catch (SQLException e) {
@@ -1100,32 +1085,49 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         }
     }
 
-    private void readUsersLinkedProviders(@NotNull Connection dbCon, @NotNull Map<String, SMUser> users)
-        throws SQLException {
-        String credentialsSql =
-            "SELECT DISTINCT USER_ID,PROVIDER_ID FROM {table_prefix}CB_USER_CREDENTIALS\n" +
-            "WHERE USER_ID IN (" + SQLUtils.generateParamList(users.size()) + ")";
-        try (PreparedStatement dbStat = dbCon.prepareStatement(credentialsSql)) {
-            int parameterIndex = 1;
-            for (String userId : users.keySet()) {
-                dbStat.setString(parameterIndex++, userId);
-            }
-            try (ResultSet dbResult = dbStat.executeQuery()) {
-                while (dbResult.next()) {
-                    String userId = dbResult.getString(1);
-                    String providerId = dbResult.getString(2);
-                    SMUser user = users.get(userId);
-                    if (user != null) {
-                        user.setLinkedAuthProviders(
-                            ArrayUtils.add(String.class, user.getLinkedAuthProviders(), providerId));
+    private void readSubjectRows(
+        @NotNull Connection connection,
+        @NotNull String query,
+        @NotNull Set<String> subjectIds,
+        @NotNull ThrowableConsumer<ResultSet, SQLException> reader
+    ) throws SQLException {
+        Iterator<String> ids = subjectIds.iterator();
+        for (int remaining = subjectIds.size(); remaining > 0; remaining -= SUBJECT_BATCH_SIZE) {
+            int size = Math.min(remaining, SUBJECT_BATCH_SIZE);
+            String sql = query + "(" + SQLUtils.generateParamList(size) + ")";
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                for (int i = 1; i <= size; i++) {
+                    statement.setString(i, ids.next());
+                }
+                try (ResultSet rows = statement.executeQuery()) {
+                    while (rows.next()) {
+                        reader.accept(rows);
                     }
                 }
             }
         }
     }
 
-    private String getOffsetLimitPart(@NotNull SMUserFilter filter) {
-        return database.getDialect().getOffsetLimitQueryPart(filter.getPage().getOffset(), filter.getPage().getLimit());
+    @NotNull
+    private String getUserOrder(@Nullable SortOrder<SMUserFilter.SortField> sort) {
+        if (sort == null) {
+            return "USER_ID";
+        }
+        String direction = sort.desc() ? " DESC" : " ASC";
+        return switch (sort.field()) {
+            case USER_ID -> "USER_ID" + direction;
+            case ENABLED -> "IS_ACTIVE" + direction + ", USER_ID";
+            case LAST_LOGIN -> "CASE WHEN LAST_LOGIN_TIME IS NULL THEN 1 ELSE 0 END, LAST_LOGIN_TIME"
+                + direction + ", USER_ID";
+        };
+    }
+
+    @NotNull
+    private String getOffsetLimitPart(@NotNull DBPPage page) {
+        if (page.getOffset() == 0 && page.getLimit() == Integer.MAX_VALUE) {
+            return "";
+        }
+        return " " + database.getDialect().getOffsetLimitQueryPart(page.getOffset(), page.getLimit());
     }
 
     private String buildUsersFilter(SMUserFilter filter) {
@@ -1190,32 +1192,19 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         }
     }
 
-    private void readSubjectsMetas(Connection dbCon, SMSubjectType subjectType, String userIdMask,
-                                   Map<String, ? extends SMSubject> result) throws SQLException {
-        // Read metas
-        try (PreparedStatement dbStat = dbCon.prepareStatement(
-            "SELECT m.SUBJECT_ID,m.META_ID,m.META_VALUE FROM {table_prefix}CB_AUTH_SUBJECT s, " +
-                "{table_prefix}CB_SUBJECT_META m\n" +
-                "WHERE s.SUBJECT_TYPE=? AND s.SUBJECT_ID=m.SUBJECT_ID" +
-                (CommonUtils.isEmpty(userIdMask) ? "" : " AND s.SUBJECT_ID LIKE ?"))
-        ) {
-            dbStat.setString(1, subjectType.getCode());
-            if (!CommonUtils.isEmpty(userIdMask)) {
-                dbStat.setString(2, "%" + userIdMask + "%");
-            }
-            try (ResultSet dbResult = dbStat.executeQuery()) {
-                while (dbResult.next()) {
-                    String subjectId = dbResult.getString(1);
-                    SMSubject subject = result.get(subjectId);
-                    if (subject != null) {
-                        subject.setMetaParameter(
-                            dbResult.getString(2),
-                            dbResult.getString(3)
-                        );
-                    }
-                }
-            }
-        }
+    private void readSubjectsMetas(
+        @NotNull Connection connection,
+        @NotNull Map<String, ? extends SMSubject> subjects
+    ) throws SQLException {
+        readSubjectRows(
+            connection,
+            "SELECT SUBJECT_ID,META_ID,META_VALUE FROM {table_prefix}CB_SUBJECT_META WHERE SUBJECT_ID IN ",
+            subjects.keySet(),
+            row -> subjects.get(row.getString("SUBJECT_ID")).setMetaParameter(
+                row.getString("META_ID"),
+                row.getString("META_VALUE")
+            )
+        );
     }
 
     private void saveSubjectMetas(Connection dbCon, String subjectId, Map<String, String> metaParameters) throws SQLException {
@@ -1892,16 +1881,38 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
     @NotNull
     @Override
     public SMTeam[] readAllTeams() throws DBCException {
+        return findTeams(new SMTeamFilter(null, null, new DBPPage(0, Integer.MAX_VALUE)));
+    }
+
+    @NotNull
+    private String getTeamOrder(@Nullable SortOrder<SMTeamFilter.SortField> sort) {
+        if (sort == null) {
+            return "T.TEAM_ID";
+        }
+        String direction = sort.desc() ? " DESC" : " ASC";
+        return switch (sort.field()) {
+            case TEAM_ID -> "T.TEAM_ID" + direction;
+            case TEAM_NAME -> "T.TEAM_NAME" + direction + ", T.TEAM_ID";
+        };
+    }
+
+    @NotNull
+    @Override
+    public SMTeam[] findTeams(@NotNull SMTeamFilter filter) throws DBCException {
         try (Connection dbCon = database.openConnection()) {
-            String defaultUserTeam = getDefaultUserTeam();
             Map<String, SMTeam> teams = new LinkedHashMap<>();
-            String query =
-                """
-                    SELECT T.*, S.IS_SECRET_STORAGE FROM {table_prefix}CB_TEAM T, \
-                    {table_prefix}CB_AUTH_SUBJECT S \
-                    WHERE T.TEAM_ID IN (S.SUBJECT_ID, ?) ORDER BY TEAM_ID""";
+            // Keep the default team even without an auth subject, without duplicating it before pagination.
+            String query = """
+                SELECT T.*, S.IS_SECRET_STORAGE FROM {table_prefix}CB_TEAM T
+                LEFT JOIN {table_prefix}CB_AUTH_SUBJECT S ON T.TEAM_ID = S.SUBJECT_ID
+                WHERE (S.SUBJECT_ID IS NOT NULL OR T.TEAM_ID = ?)
+                """ + (CommonUtils.isEmpty(filter.teamId()) ? "" : " AND T.TEAM_ID = ?")
+                + " ORDER BY " + getTeamOrder(filter.sort()) + getOffsetLimitPart(filter.page());
             try (PreparedStatement dbPreparedStatement = dbCon.prepareStatement(query)) {
-                dbPreparedStatement.setString(1, defaultUserTeam);
+                dbPreparedStatement.setString(1, getDefaultUserTeam());
+                if (!CommonUtils.isEmpty(filter.teamId())) {
+                    dbPreparedStatement.setString(2, filter.teamId());
+                }
                 try (ResultSet dbResult = dbPreparedStatement.executeQuery()) {
                     while (dbResult.next()) {
                         SMTeam team = fetchTeam(dbResult);
@@ -1909,23 +1920,13 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                     }
                 }
             }
-            query = """
-                SELECT SUBJECT_ID,PERMISSION_ID
-                FROM {table_prefix}CB_AUTH_PERMISSIONS AP, {table_prefix}CB_TEAM R
-                WHERE AP.SUBJECT_ID IN (R.TEAM_ID,?)
-                """;
-            try (PreparedStatement dbPreparedStatement = dbCon.prepareStatement(query)) {
-                dbPreparedStatement.setString(1, defaultUserTeam);
-                try (ResultSet dbResult = dbPreparedStatement.executeQuery()) {
-                    while (dbResult.next()) {
-                        SMTeam team = teams.get(dbResult.getString(1));
-                        if (team != null) {
-                            team.addPermission(dbResult.getString(2));
-                        }
-                    }
-                }
-            }
-            readSubjectsMetas(dbCon, SMSubjectType.team, null, teams);
+            readSubjectRows(
+                dbCon,
+                "SELECT SUBJECT_ID,PERMISSION_ID FROM {table_prefix}CB_AUTH_PERMISSIONS WHERE SUBJECT_ID IN ",
+                teams.keySet(),
+                row -> teams.get(row.getString("SUBJECT_ID")).addPermission(row.getString("PERMISSION_ID"))
+            );
+            readSubjectsMetas(dbCon, teams);
             return teams.values().toArray(new SMTeam[0]);
         } catch (SQLException e) {
             throw new DBCException("Error reading teams from database", e);

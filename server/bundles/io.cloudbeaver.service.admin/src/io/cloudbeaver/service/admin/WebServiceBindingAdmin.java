@@ -16,6 +16,8 @@
  */
 package io.cloudbeaver.service.admin;
 
+import graphql.schema.DataFetchingEnvironment;
+import io.cloudbeaver.DBWebException;
 import io.cloudbeaver.WebServiceUtils;
 import io.cloudbeaver.server.CBApplication;
 import io.cloudbeaver.server.graphql.GraphQLEndpoint;
@@ -26,8 +28,16 @@ import io.cloudbeaver.service.WebServiceBindingBase;
 import io.cloudbeaver.service.admin.impl.WebAdminLogsServlet;
 import io.cloudbeaver.service.admin.impl.WebServiceAdmin;
 import org.jkiss.code.NotNull;
+import org.jkiss.code.Nullable;
 import org.jkiss.dbeaver.DBException;
+import org.jkiss.dbeaver.model.DBPPage;
+import org.jkiss.dbeaver.model.data.json.JSONUtils;
+import org.jkiss.dbeaver.model.security.user.SMTeamFilter;
+import org.jkiss.dbeaver.model.security.user.SMUserFilter;
+import org.jkiss.dbeaver.model.security.user.SortOrder;
 import org.jkiss.utils.CommonUtils;
+
+import java.util.Map;
 
 /**
  * Web service implementation
@@ -41,6 +51,35 @@ public class WebServiceBindingAdmin extends WebServiceBindingBase<DBWServiceAdmi
         super(DBWServiceAdmin.class, new WebServiceAdmin(), SCHEMA_FILE_NAME);
     }
 
+    @NotNull
+    private static DBPPage getPage(@NotNull DataFetchingEnvironment env) throws DBWebException {
+        Map<String, Object> page = env.getArgument("page");
+        int offset = page == null ? 0 : JSONUtils.getInteger(page, "offset", 0);
+        int limit = page == null ? Integer.MAX_VALUE : JSONUtils.getInteger(page, "limit", Integer.MAX_VALUE);
+        if (offset < 0 || limit < 0) {
+            throw new DBWebException("Page offset and limit must be non-negative");
+        }
+        return new DBPPage(offset, limit);
+    }
+
+    @NotNull
+    private static DBPPage withLookahead(@NotNull DBPPage page) {
+        int limit = page.getLimit();
+        return limit == Integer.MAX_VALUE ? page : new DBPPage(page.getOffset(), limit + 1);
+    }
+
+    @Nullable
+    private static <T extends Enum<T>> SortOrder<T> getSort(
+        @NotNull DataFetchingEnvironment env,
+        @NotNull Class<T> type
+    ) {
+        Map<String, Object> sort = env.getArgument("sort");
+        return sort == null ? null : new SortOrder<>(
+            Enum.valueOf(type, JSONUtils.getString(sort, "field")),
+            JSONUtils.getBoolean(sort, "desc")
+        );
+    }
+
     @Override
     public void bindWiring(DBWBindingContext model) {
         model.getQueryType()
@@ -48,6 +87,24 @@ public class WebServiceBindingAdmin extends WebServiceBindingBase<DBWServiceAdmi
                 "adminUserInfo",
                 env -> getService(env).getUserById(getWebSession(env), getArgumentVal(env, "userId"))
             )
+            .dataFetcher("listUsersPage", env -> {
+                DBPPage page = getPage(env);
+                var filter = new AdminUserInfoFilter(
+                    getArgument(env, "filter"),
+                    getSort(env, SMUserFilter.SortField.class),
+                    withLookahead(page)
+                );
+                return WebListResponse.of(getService(env).listUsers(getWebSession(env), filter), page.getLimit());
+            })
+            .dataFetcher("listTeamsPage", env -> {
+                DBPPage page = getPage(env);
+                var filter = new SMTeamFilter(
+                    getArgument(env, "teamId"),
+                    getSort(env, SMTeamFilter.SortField.class),
+                    withLookahead(page)
+                );
+                return WebListResponse.of(getService(env).findTeams(getWebSession(env), filter), page.getLimit());
+            })
             .dataFetcher(
                 "listUsers",
                 env -> getService(env).listUsers(
