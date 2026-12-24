@@ -6,6 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
+import { Suspense } from 'react';
 
 import {
   Card,
@@ -14,6 +15,8 @@ import {
   IconOrImage,
   InputField,
   Placeholder,
+  Skeleton,
+  SkeletonGroup,
   Switch,
   Textarea,
   useResource,
@@ -119,12 +122,20 @@ export const ServerConfigurationInfoForm = observer<Props>(function ServerConfig
             )}
           </div>
         </Switch>
-        <Placeholder
-          container={serverConfigurationService.serverInfoContainer}
-          configurationWizard={configurationWizard}
-          state={state}
-          formState={formState}
-        />
+        <Suspense
+          fallback={
+            <SkeletonGroup>
+              <Skeleton className="tw:h-16 tw:max-w-sm" />
+            </SkeletonGroup>
+          }
+        >
+          <Placeholder
+            container={serverConfigurationService.serverInfoContainer}
+            configurationWizard={configurationWizard}
+            state={state}
+            formState={formState}
+          />
+        </Suspense>
       </Container>
     </Card>
   );
