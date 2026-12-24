@@ -30,10 +30,12 @@ export const StaticImage: React.FC<Props> = function StaticImage({ icon, classNa
   const { url, href } = resolveIcon(icon);
   const imageClassName = s(styles, { block }, className);
 
-  // Extra img props can include handlers that require an HTMLImageElement.
-  if (href && Object.keys(imgProps).every(key => key === 'height' || key === 'role' || key === 'aria-label')) {
+  if (href) {
     return (
       <svg
+        id={imgProps.id}
+        style={imgProps.style}
+        aria-hidden={imgProps['aria-hidden']}
         role={imgProps.role ?? 'img'}
         aria-label={imgProps['aria-label'] ?? title}
         className={imageClassName}

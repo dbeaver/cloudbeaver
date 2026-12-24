@@ -37,13 +37,10 @@
     height: 32px;
   }
 
-  & .loader {
-    width: 24px;
-  }
-
+  & .loader,
   & .iconOrImage {
-    width: 16px;
-    height: 16px;
+    width: 24px;
+    height: 24px;
   }
 
   & .menuBarItemBox {
