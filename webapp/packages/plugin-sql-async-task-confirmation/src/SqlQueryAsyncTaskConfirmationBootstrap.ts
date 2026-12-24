@@ -5,7 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { ConfirmationDialog, type ConfirmationDialogResult } from '@cloudbeaver/core-blocks';
+import { createElement } from 'react';
+
+import { ConfirmationDialog, type ConfirmationDialogResult, importLazyComponent } from '@cloudbeaver/core-blocks';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult, type DialogResult } from '@cloudbeaver/core-dialogs';
 import { executorHandlerFilter } from '@cloudbeaver/core-executor';
@@ -18,7 +20,8 @@ import {
   AsyncTask,
 } from '@cloudbeaver/core-root';
 import type { WsSessionTaskConfirmationEvent, WsSessionTaskQueryConfirmationRequestEvent } from '@cloudbeaver/core-sdk';
-import { renderQueryForConfirmation } from './renderQueryForConfirmation.js';
+
+const RenderQuery = importLazyComponent(() => import('./renderQueryForConfirmation.js').then(m => m.RenderQuery));
 
 @injectable(() => [AsyncTaskInfoService, CommonDialogService, AsyncTaskInfoEventHandler])
 export class SqlQueryAsyncTaskConfirmationBootstrap extends Bootstrap {
@@ -46,7 +49,7 @@ export class SqlQueryAsyncTaskConfirmationBootstrap extends Bootstrap {
       icon: '/icons/preload/warning_icon_sm.svg',
       showSkipConfirmations: true,
       size: 'large',
-      children: () => renderQueryForConfirmation(confirmationEvent.query),
+      children: () => createElement(RenderQuery, { query: confirmationEvent.query }),
     });
 
     this.pendingConfirmations.set(confirmationEvent.taskId, dialogPromise);

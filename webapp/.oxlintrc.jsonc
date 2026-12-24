@@ -1,5 +1,16 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "extends": ["./packages/lint-rules/config.jsonc"],
+  "overrides": [
+    {
+      // These legacy forms replace their state during render when the selected entity changes.
+      "files": [
+        "packages/plugin-connections/src/ConnectionForm/useConnectionFormState.ts",
+        "packages/plugin-authentication-administration/src/Administration/Users/UsersTable/useAdministrationUserFormState.ts",
+        "packages/plugin-authentication-administration/src/Administration/Users/Teams/TeamsForm/useTeamsAdministrationFormState.ts",
+      ],
+      "rules": { "react/refs": "warn" },
+    },
+  ],
   "ignorePatterns": ["**/*", "!packages/", "!packages/**", "**/node_modules/", "**/lib/", "**/dist/", "**/coverage/", "**/allure-results/"],
 }

@@ -61,7 +61,7 @@ export function useGroupingDataModel(
           model,
           dispose() {
             this.model.dispose();
-            tableViewerStorageService.remove(state.modelId);
+            tableViewerStorageService.remove(this.model.id);
           },
         };
       }
@@ -70,7 +70,6 @@ export function useGroupingDataModel(
 
       source.setKeepExecutionContextOnDispose(true);
       const model = tableViewerStorageService.add(new DatabaseDataModel(source));
-      state.modelId = model.id;
 
       model.setAccess(DatabaseDataAccessMode.Readonly).setCountGain(dataViewerSettingsService.getDefaultRowsCount()).setSlice(0);
 
