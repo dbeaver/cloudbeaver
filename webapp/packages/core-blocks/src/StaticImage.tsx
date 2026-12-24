@@ -33,6 +33,9 @@ export const StaticImage: React.FC<Props> = function StaticImage({ icon, classNa
   if (href) {
     return (
       <svg
+        id={imgProps.id}
+        style={imgProps.style}
+        aria-hidden={imgProps['aria-hidden']}
         role={imgProps.role ?? 'img'}
         aria-label={imgProps['aria-label'] ?? title}
         className={imageClassName}
