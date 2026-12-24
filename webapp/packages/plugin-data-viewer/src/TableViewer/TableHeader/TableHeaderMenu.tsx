@@ -1,13 +1,13 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
 
-import { type PlaceholderComponent, useS } from '@cloudbeaver/core-blocks';
+import { type PlaceholderComponent, s, useS } from '@cloudbeaver/core-blocks';
 import { useDataContextLink } from '@cloudbeaver/core-data-context';
 import { MenuBar, MenuBarGroupStyles, MenuBarItemStyles, MenuBarStyles } from '@cloudbeaver/core-ui';
 import { useMenu } from '@cloudbeaver/core-view';
@@ -28,5 +28,5 @@ export const TableHeaderMenu: PlaceholderComponent<ITableHeaderPlaceholderProps>
     context.set(DATA_CONTEXT_DV_SIMPLE, simple, id);
   });
 
-  return <MenuBar className={menuBarStyles['floating']} menu={menu} />;
+  return <MenuBar className={s(menuBarStyles, { floating: true }, 'tw:ml-auto')} menu={menu} />;
 });

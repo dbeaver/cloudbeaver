@@ -264,7 +264,7 @@ export const SearchPanel = forwardRef<ISearchPanelRef, ISearchPanelProps>(functi
             title={translate('ui_search_panel_close', 'Close')}
             onClick={onClose}
           >
-            <Icon name="cross" size="medium" className="tw:h-[16px]" />
+            <Icon name="cross" />
           </IconButton>
         </div>
 

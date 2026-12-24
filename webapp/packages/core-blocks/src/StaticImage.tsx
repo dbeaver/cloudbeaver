@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { GlobalConstants, isValidUrl } from '@cloudbeaver/core-utils';
+import { resolveIcon } from '@cloudbeaver/core-utils';
 
 import { s } from './s.js';
 import style from './StaticImage.module.css';
@@ -27,7 +27,26 @@ export const StaticImage: React.FC<Props> = function StaticImage({ icon, classNa
     return null;
   }
 
-  const url = isValidUrl(icon) ? icon : GlobalConstants.absoluteUrl(icon);
+  const { url, href } = resolveIcon(icon);
+  const imageClassName = s(styles, { block }, className);
 
-  return <img {...imgProps} alt={title} className={s(styles, { block }, className)} src={url} title={title} width={width} onClick={onClick} />;
+  // Extra img props can include handlers that require an HTMLImageElement.
+  if (href && Object.keys(imgProps).every(key => key === 'height' || key === 'role' || key === 'aria-label')) {
+    return (
+      <svg
+        role={imgProps.role ?? 'img'}
+        aria-label={imgProps['aria-label'] ?? title}
+        className={imageClassName}
+        width={width ?? 16}
+        height={imgProps.height}
+        viewBox="0 0 16 16"
+        onClick={onClick}
+      >
+        {title && <title>{title}</title>}
+        <use href={href} />
+      </svg>
+    );
+  }
+
+  return <img {...imgProps} alt={title} className={imageClassName} src={url} title={title} width={width} onClick={onClick} />;
 };

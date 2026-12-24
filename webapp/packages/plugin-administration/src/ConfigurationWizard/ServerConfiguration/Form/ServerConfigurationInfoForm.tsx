@@ -117,7 +117,7 @@ export const ServerConfigurationInfoForm = observer<Props>(function ServerConfig
               <IconOrImage
                 title={translate('administration_configuration_wizard_configuration_secure_cookies_warning')}
                 icon="/icons/preload/warning_icon.svg"
-                width={24}
+                width={16}
               />
             )}
           </div>

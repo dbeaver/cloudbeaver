@@ -607,13 +607,7 @@ public class WebServiceSQL implements DBWServiceSQL {
         boolean readLogs,
         boolean useEvents
     ) throws DBException {
-        if (DBWorkbench.isDistributed() && !webSession.hasPermission(DBWConstants.PERMISSION_SQL_EXECUTE_QUERY)) {
-            throw new DBWebException("Permission denied");
-        }
-        if (!contextInfo.getProcessor().getConnection().getDataSourceContainer()
-            .hasModifyPermission(DBPDataSourcePermission.PERMISSION_EXECUTE_SCRIPTS)) {
-            throw new DBWebException("Script execution is restricted for this connection");
-        }
+        checkScriptExecutionPermissions(webSession, contextInfo);
         return WebSQLUtils.createAsyncTaskExecuteSqlQuery(
             webSession,
             contextInfo,
@@ -626,6 +620,31 @@ public class WebServiceSQL implements DBWServiceSQL {
         );
     }
 
+    private static void checkFilterPermissions(
+        @NotNull WebSQLContextInfo contextInfo,
+        @Nullable WebSQLDataFilter filter
+    ) throws DBWebException {
+        if (filter != null) {
+            filter.checkSqlPermissions(
+                contextInfo.getWebSession(),
+                contextInfo.getProcessor().getConnection().getDataSourceContainer()
+            );
+        }
+    }
+
+    private static void checkScriptExecutionPermissions(
+        @NotNull WebSession webSession,
+        @NotNull WebSQLContextInfo contextInfo
+    ) throws DBWebException {
+        if (DBWorkbench.isDistributed() && !webSession.hasPermission(DBWConstants.PERMISSION_SQL_EXECUTE_QUERY)) {
+            throw new DBWebException("Permission denied");
+        }
+        if (!contextInfo.getProcessor().getConnection().getDataSourceContainer()
+            .hasModifyPermission(DBPDataSourcePermission.PERMISSION_EXECUTE_SCRIPTS)) {
+            throw new DBWebException("Script execution is restricted for this connection");
+        }
+    }
+
     @Override
     public WebAsyncTaskInfo asyncReadDataFromContainer(
         @NotNull WebSQLContextInfo contextInfo,
@@ -633,7 +652,8 @@ public class WebServiceSQL implements DBWServiceSQL {
         @Nullable String resultId,
         @Nullable WebSQLDataFilter filter,
         @Nullable WebDataFormat dataFormat
-    ) {
+    ) throws DBWebException {
+        checkFilterPermissions(contextInfo, filter);
         WebAsyncTaskProcessor<String> runnable = new WebAsyncTaskProcessor<>() {
             @Override
             public void run(DBRProgressMonitor monitor) throws InvocationTargetException {
@@ -714,7 +734,9 @@ public class WebServiceSQL implements DBWServiceSQL {
         @NotNull WebSQLContextInfo contextInfo,
         @NotNull String sql,
         @NotNull Map<String, Object> configuration
-    ) {
+    ) throws DBWebException {
+        WebSession webSession = contextInfo.getWebSession();
+        checkScriptExecutionPermissions(webSession, contextInfo);
         WebAsyncTaskProcessor<String> runnable = new WebAsyncTaskProcessor<>() {
             @Override
             public void run(DBRProgressMonitor monitor) throws InvocationTargetException {
@@ -731,7 +753,7 @@ public class WebServiceSQL implements DBWServiceSQL {
                 }
             }
         };
-        return contextInfo.getProcessor().getWebSession().createAndRunAsyncTask("SQL query execution plan explain", runnable);
+        return webSession.createAndRunAsyncTask("SQL query execution plan explain", runnable);
     }
 
     @Override
@@ -783,13 +805,14 @@ public class WebServiceSQL implements DBWServiceSQL {
                 .toList();
 
             var dataSource = contextInfo.getProcessor().getConnection().getDataSource();
+            SQLDialect dialect = getSqlDialectFromConnection(dataSource.getContainer());
             var groupingQueryGenerator = new SQLGroupingQueryGenerator(
                 dataSource,
                 resultsInfo.getDataContainer(),
-                getSqlDialectFromConnection(dataSource.getContainer()),
+                dialect,
                 contextInfo.getProcessor().getSyntaxManager(),
                 groupingAttributes,
-                functions == null ? List.of(SQLGroupingQueryGenerator.DEFAULT_FUNCTION) : functions, // backward compatibility
+                WebSQLGroupingFunctions.validateOrDefault(functions, resultsInfo.getAttributes(), dialect),
                 CommonUtils.getBoolean(showDuplicatesOnly, false));
             return groupingQueryGenerator.generateGroupingQuery(resultsInfo.getQueryText());
         } catch (DBException e) {
@@ -810,6 +833,7 @@ public class WebServiceSQL implements DBWServiceSQL {
         @Nullable WebDataFormat dataFormat,
         boolean isInteractive
     ) throws DBException {
+        checkFilterPermissions(contextInfo, filter);
         return WebSQLUtils.createAsyncTaskExecuteSqlQuery(
             webSession,
             contextInfo,

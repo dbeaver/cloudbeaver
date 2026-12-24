@@ -9359,6 +9359,9 @@ importers:
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
+      '@cloudbeaver/core-links':
+        specifier: workspace:*
+        version: link:../core-links
       '@cloudbeaver/core-resource':
         specifier: workspace:*
         version: link:../core-resource
@@ -9423,6 +9426,9 @@ importers:
 
   packages/product-base:
     dependencies:
+      '@cloudbeaver/core-utils':
+        specifier: workspace:*
+        version: link:../core-utils
       '@lingui/message-utils':
         specifier: ^6
         version: 6.12.0
@@ -9444,6 +9450,9 @@ importers:
       fs-extra:
         specifier: ^11
         version: 11.4.1
+      happy-dom:
+        specifier: '>=21.0.4'
+        version: 21.0.4
       tslib:
         specifier: ^2
         version: 2.9.1
