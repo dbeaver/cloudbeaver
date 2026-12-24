@@ -12,8 +12,13 @@ import { ESettingsValueType, SettingsManagerService, SettingsProvider, SettingsP
 import { schema, schemaExtra } from '@cloudbeaver/core-utils';
 import { NAVIGATION_TREE_SETTINGS_GROUP } from '@cloudbeaver/core-navigation-tree';
 
+import { createElementsTreeSettings } from './NavigationTree/ElementsTree/ElementsTreeTools/NavigationTreeSettings/createElementsTreeSettings.js';
+import type { IElementsTreeSettings } from './NavigationTree/ElementsTree/useElementsTree.js';
+
 const defaultSettings = schema.object({
   'plugin.navigation-tree.disabled': schemaExtra.stringedBoolean().default(false),
+  'plugin.navigation-tree.filter': schemaExtra.stringedBoolean().default(false),
+  'plugin.navigation-tree.groupByProject': schemaExtra.stringedBoolean().default(true),
 });
 
 export type NavigationTreeSettings = schema.infer<typeof defaultSettings>;
@@ -22,6 +27,14 @@ export type NavigationTreeSettings = schema.infer<typeof defaultSettings>;
 export class NavigationTreeSettingsService {
   get disabled(): boolean {
     return this.settings.getValue('plugin.navigation-tree.disabled');
+  }
+
+  get filter(): boolean {
+    return this.settings.getValue('plugin.navigation-tree.filter');
+  }
+
+  get groupByProject(): boolean {
+    return this.settings.getValue('plugin.navigation-tree.groupByProject');
   }
 
   readonly settings: SettingsProvider<typeof defaultSettings>;
@@ -36,7 +49,13 @@ export class NavigationTreeSettingsService {
 
     makeObservable(this, {
       disabled: computed,
+      filter: computed,
+      groupByProject: computed,
     });
+  }
+
+  createTreeSettings(): IElementsTreeSettings {
+    return createElementsTreeSettings({ filter: this.filter, projects: this.groupByProject });
   }
 
   private registerSettings() {
