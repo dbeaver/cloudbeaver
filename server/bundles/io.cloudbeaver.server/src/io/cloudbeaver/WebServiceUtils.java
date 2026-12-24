@@ -201,6 +201,9 @@ public class WebServiceUtils extends WebCommonUtils {
         @Nullable DBPDataSourceContainer dataSourceContainer,
         @NotNull DBPConnectionConfiguration cfg
     ) {
+        if (!isDriverEnabled(driver)) {
+            return new WebPropertyInfo[0];
+        }
         try {
             DBPPropertyDescriptor[] properties = driver.getDataSourceProvider().getConnectionProperties(
                 webSession.getProgressMonitor(),
