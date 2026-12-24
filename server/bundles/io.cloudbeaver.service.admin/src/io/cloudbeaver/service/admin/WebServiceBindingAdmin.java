@@ -87,7 +87,7 @@ public class WebServiceBindingAdmin extends WebServiceBindingBase<DBWServiceAdmi
                 "adminUserInfo",
                 env -> getService(env).getUserById(getWebSession(env), getArgumentVal(env, "userId"))
             )
-            .dataFetcher("listUsersPage", env -> {
+            .dataFetcher("adminListUsersPage", env -> {
                 DBPPage page = getPage(env);
                 var filter = new AdminUserInfoFilter(
                     getArgument(env, "filter"),
@@ -96,7 +96,7 @@ public class WebServiceBindingAdmin extends WebServiceBindingBase<DBWServiceAdmi
                 );
                 return WebListResponse.of(getService(env).listUsers(getWebSession(env), filter), page.getLimit());
             })
-            .dataFetcher("listTeamsPage", env -> {
+            .dataFetcher("adminListTeamsPage", env -> {
                 DBPPage page = getPage(env);
                 var filter = new SMTeamFilter(
                     getArgument(env, "teamId"),

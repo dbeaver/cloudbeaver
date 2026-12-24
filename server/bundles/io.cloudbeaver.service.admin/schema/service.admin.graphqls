@@ -296,14 +296,14 @@ extend type Query {
     #### Users and teams
 
     "Returns matching users ordered by ID by default. Omit page to return all matches."
-    listUsersPage(
+    adminListUsersPage(
         filter: AdminUserFilterInput
         sort: AdminUserSortInput
         page: PageInput
     ): AdminUserListResponse! @since(version: "26.3.2")
 
     "Returns matching teams ordered by ID by default. Omit page to return all matches."
-    listTeamsPage(
+    adminListTeamsPage(
         teamId: ID
         sort: AdminTeamSortInput
         page: PageInput
@@ -314,10 +314,10 @@ extend type Query {
     adminUserInfo(userId: ID!): AdminUserInfo!
     "Returns all users with pagination and filter"
     listUsers(page: PageInput!, filter: AdminUserFilterInput!): [AdminUserInfo!]!
-        @deprecated(reason: "Since 26.3.2. Use listUsersPage instead.")
+        @deprecated(reason: "Since 26.3.2. Use adminListUsersPage instead.")
     "Returns information about team by teamId. If teamId is not provided, returns information about all teams"
     listTeams(teamId: ID): [AdminTeamInfo!]!
-        @deprecated(reason: "Since 26.3.2. Use listTeamsPage instead.")
+        @deprecated(reason: "Since 26.3.2. Use adminListTeamsPage instead.")
     "Returns all permissions"
     listPermissions: [AdminPermissionInfo!]!
     "Returns all auth roles based on the license"

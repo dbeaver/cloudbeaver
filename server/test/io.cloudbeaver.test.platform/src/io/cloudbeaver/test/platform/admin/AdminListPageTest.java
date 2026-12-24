@@ -40,7 +40,7 @@ public class AdminListPageTest extends CloudbeaverMockTest {
             }
             String query = """
                 query($page: PageInput) {
-                    result: listUsersPage(
+                    result: adminListUsersPage(
                         filter: {userIdMask: "page-test-"}
                         sort: {field: ENABLED, desc: true}
                         page: $page
@@ -49,7 +49,7 @@ public class AdminListPageTest extends CloudbeaverMockTest {
             for (boolean desc : List.of(false, true)) {
                 Map<String, Object> users = client.sendQuery("""
                     query($desc: Boolean!) {
-                        result: listUsersPage(sort: {field: LAST_LOGIN, desc: $desc}) {
+                        result: adminListUsersPage(sort: {field: LAST_LOGIN, desc: $desc}) {
                             hasMore objects { userId lastLoginTime }
                         }
                     }""", Map.of("desc", desc));
@@ -77,7 +77,7 @@ public class AdminListPageTest extends CloudbeaverMockTest {
                 Map.of("hasMore", false, "objects", List.of(c, b)),
                 client.sendQuery("""
                     query {
-                        result: listUsersPage(
+                        result: adminListUsersPage(
                             filter: {userIdMask: "page-test-", enabledState: true}
                             sort: {field: USER_ID, desc: true}
                         ) { hasMore objects { userId } }
@@ -122,7 +122,7 @@ public class AdminListPageTest extends CloudbeaverMockTest {
             controller.createTeam(second, "Page A", null, "test");
             String query = """
                 query($page: PageInput, $id: ID) {
-                    result: listTeamsPage(teamId: $id, sort: {field: TEAM_NAME}, page: $page) {
+                    result: adminListTeamsPage(teamId: $id, sort: {field: TEAM_NAME}, page: $page) {
                         hasMore objects { teamId }
                     }
                 }""";
@@ -137,7 +137,9 @@ public class AdminListPageTest extends CloudbeaverMockTest {
             Assertions.assertEquals(
                 Map.of("hasMore", false, "objects", legacy.reversed()),
                 client.sendQuery("""
-                    query { result: listTeamsPage(sort: {field: TEAM_ID, desc: true}) { hasMore objects { teamId } } }
+                    query {
+                        result: adminListTeamsPage(sort: {field: TEAM_ID, desc: true}) { hasMore objects { teamId } }
+                    }
                     """, Map.of())
             );
             for (int i = 0; i < teams.size(); i++) {
