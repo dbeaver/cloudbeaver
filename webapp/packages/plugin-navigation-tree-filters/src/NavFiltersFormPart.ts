@@ -9,7 +9,7 @@ import { FormPart, type IFormState } from '@cloudbeaver/core-ui';
 
 import type { INavFiltersFormState } from './NavFiltersFormService.js';
 import type { NavFilterMasks } from './NavNodeFilters.js';
-import type { NavNodeFiltersResource } from './NavNodeFiltersResource.js';
+import type { NavNodeFiltersResource } from './NavUserFiltersResource.js';
 
 export class NavFiltersFormPart extends FormPart<NavFilterMasks, INavFiltersFormState> {
   constructor(

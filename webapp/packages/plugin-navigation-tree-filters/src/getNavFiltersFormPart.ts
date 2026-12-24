@@ -10,7 +10,8 @@ import type { IFormState } from '@cloudbeaver/core-ui';
 
 import { NavFiltersFormPart } from './NavFiltersFormPart.js';
 import type { INavFiltersFormState } from './NavFiltersFormService.js';
-import { NavAllUsersFiltersResource, NavUserFiltersResource } from './NavNodeFiltersResource.js';
+import { NavAllUsersFiltersResource } from './NavAllUsersFiltersResource.js';
+import { NavUserFiltersResource } from './NavUserFiltersResource.js';
 
 const DATA_CONTEXT_NAV_FILTERS_FORM_PART = createDataContext<NavFiltersFormPart>('nav-filters-form-part');
 

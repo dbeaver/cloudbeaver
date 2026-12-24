@@ -16,7 +16,7 @@ import type { IFormState, ITabData } from '@cloudbeaver/core-ui';
 
 import type { INavFiltersFormProps, INavFiltersFormState } from '../NavFiltersFormService.js';
 import type { NavFilterScope } from '../NavNodeFilters.js';
-import { NavAllUsersFiltersResource } from '../NavNodeFiltersResource.js';
+import { NavAllUsersFiltersResource } from '../NavAllUsersFiltersResource.js';
 import { type IFilters, useFilters } from './useFilters.js';
 
 export interface INavFiltersPayload {
