@@ -6,9 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { getPathParents } from '@cloudbeaver/core-utils';
-
-export function getScopeSelectionRoots(selectedIds: Iterable<string>): string[] {
+export function getScopeSelectionRoots(selectedIds: Iterable<string>, getParents: (id: string) => string[]): string[] {
   const selected = new Set(selectedIds);
-  return [...selected].filter(id => !getPathParents(id).some(parent => selected.has(parent)));
+  return [...selected].filter(id => !getParents(id).some(parent => selected.has(parent)));
 }

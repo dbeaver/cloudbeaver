@@ -9,10 +9,11 @@
 import { computed, observable } from 'mobx';
 
 import { useObjectRef, useObservableRef } from '@cloudbeaver/core-blocks';
-import { AiScopeObjectType } from '@cloudbeaver/core-sdk';
+import { getPathParents } from '@cloudbeaver/core-utils';
 
 import type { AiScopeNode } from './AiScopeResource.js';
 import { isScopeLeaf } from './isScopeLeaf.js';
+import { isScopeObject } from './isScopeObject.js';
 import { getScopeFilterResult } from './getScopeFilterResult.js';
 import type { IScopeFilterResult } from './IScopeFilterResult.js';
 
@@ -32,16 +33,26 @@ export function useScopeFilter(getNodes: () => AiScopeNode[]): ScopeFilter {
       containers: true,
       objects: true,
       get result(): ScopeFilter['result'] {
-        const query = this.query.trim();
-
-        if (!query) {
+        if (!this.query.trim()) {
           return null;
         }
 
-        const nodes = options.getNodes();
-        const items = nodes.filter(node => node.type !== AiScopeObjectType.Folder && (isScopeLeaf(node) ? this.objects : this.containers));
+        const items: { uri: string; name: string }[] = [];
+        const loadedIds: string[] = [];
 
-        return getScopeFilterResult(query, items, nodes);
+        for (const node of options.getNodes()) {
+          if (!isScopeObject(node)) {
+            continue;
+          }
+
+          loadedIds.push(node.id);
+
+          if (isScopeLeaf(node) ? this.objects : this.containers) {
+            items.push({ uri: node.id, name: node.name || node.id });
+          }
+        }
+
+        return getScopeFilterResult(this.query.trim(), items, loadedIds, getPathParents);
       },
     }),
     { query: observable.ref, containers: observable.ref, objects: observable.ref, result: computed },

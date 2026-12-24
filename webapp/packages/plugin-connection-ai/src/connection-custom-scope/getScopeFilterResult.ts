@@ -6,32 +6,34 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { getPathParents } from '@cloudbeaver/core-utils';
-
-import type { AiScopeNode } from './AiScopeResource.js';
 import type { IScopeFilterResult } from './IScopeFilterResult.js';
 
-export function getScopeFilterResult(query: string, items: AiScopeNode[], nodes: AiScopeNode[]): IScopeFilterResult {
+export function getScopeFilterResult(
+  query: string,
+  items: { uri: string; name: string }[],
+  loadedIds: Iterable<string>,
+  getParents: (id: string) => string[],
+): IScopeFilterResult {
   const matches = new Set<string>();
   const expanded = new Set<string>();
   const search = query.toLowerCase();
 
   for (const item of items) {
-    if (!(item.name || item.id).toLowerCase().includes(search)) {
+    if (!item.name.toLowerCase().includes(search)) {
       continue;
     }
 
-    matches.add(item.id);
+    matches.add(item.uri);
 
-    for (const parent of getPathParents(item.id)) {
+    for (const parent of getParents(item.uri)) {
       expanded.add(parent);
     }
   }
 
   const visible = new Set([...matches, ...expanded]);
 
-  for (const { id } of nodes) {
-    if (getPathParents(id).some(parent => matches.has(parent))) {
+  for (const id of loadedIds) {
+    if (getParents(id).some(parent => matches.has(parent))) {
       visible.add(id);
     }
   }

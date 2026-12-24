@@ -17,7 +17,7 @@ import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dial
 import { NotificationService } from '@cloudbeaver/core-events';
 import { NodeManagerUtils } from '@cloudbeaver/core-navigation-tree';
 import { AiDatabaseScope } from '@cloudbeaver/core-sdk';
-import { getPathName } from '@cloudbeaver/core-utils';
+import { getPathParents } from '@cloudbeaver/core-utils';
 import type { ConnectionFormAiContainerProps } from '../../connection-ai-settings/ConnectionFormAiService.js';
 import { getConnectionFormOptionsPart } from '@cloudbeaver/plugin-connections';
 import { PREVIEW_LIMIT } from '../IAiScopeDialogPayload.js';
@@ -43,7 +43,7 @@ export const ConnectionAiScope = observer<ConnectionFormAiContainerProps>(functi
 
   const disabled = !options.connectionKey || !part.isLoaded() || formState.isDisabled || formState.isReadOnly || part.isReadOnly || part.isError();
   const custom = part.state.scope === AiDatabaseScope.Custom;
-  const selectedIds = custom ? getScopeSelectionRoots(part.state.customObjectIds) : [];
+  const selectedIds = custom ? getScopeSelectionRoots(part.state.customObjectIds, getPathParents) : [];
   const previewIds = selectedIds.slice(0, PREVIEW_LIMIT);
   const remaining = selectedIds.length - previewIds.length;
   const connected = !!options.connectionKey && !!connectionInfoResource.get(options.connectionKey)?.connected;
@@ -86,7 +86,7 @@ export const ConnectionAiScope = observer<ConnectionFormAiContainerProps>(functi
       return name;
     }
 
-    const segment = getPathName(id) || id;
+    const segment = id.split('/').pop() || id;
 
     try {
       return decodeURIComponent(segment);

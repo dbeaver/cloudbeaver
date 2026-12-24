@@ -10,24 +10,18 @@ import { action, computed, observable, type ObservableSet } from 'mobx';
 import { useState } from 'react';
 
 import { useObjectRef, useObservableRef } from '@cloudbeaver/core-blocks';
-import { AiScopeObjectType } from '@cloudbeaver/core-sdk';
-import { getPathParents, MetadataMap } from '@cloudbeaver/core-utils';
+import { MetadataMap } from '@cloudbeaver/core-utils';
 import type { INodeSelection, ITreeCheckboxSelection } from '@cloudbeaver/plugin-navigation-tree';
-
-import type { AiScopeNode } from './AiScopeResource.js';
-import { getScopeSelectionRoots } from './getScopeSelectionRoots.js';
 
 interface Options {
   selectedIds: string[];
-  allowedIds?: string[] | null;
-  getObject(id: string): AiScopeNode | undefined;
+  getParents(id: string): string[];
+  canSelect(id: string): boolean;
 }
 
 export interface IAiScopeSelection extends ITreeCheckboxSelection {
   readonly selectedIds: ObservableSet<string>;
-  readonly selectedRoots: string[];
   readonly parents: ReadonlySet<string>;
-  isVisible(id: string): boolean;
   canSelect(id: string): boolean;
   isInherited(id: string): boolean;
 }
@@ -35,11 +29,6 @@ export interface IAiScopeSelection extends ITreeCheckboxSelection {
 /** Selecting a container includes unloaded descendants without traversing the database. */
 export function useAiScopeSelection(options: Options): Readonly<IAiScopeSelection> {
   const optionsRef = useObjectRef(options);
-
-  function isAllowed(id: string): boolean {
-    return optionsRef.allowedIds == null || optionsRef.allowedIds.some(parent => id === parent || id.startsWith(parent + '/'));
-  }
-
   const [selectionState] = useState<MetadataMap<string, INodeSelection>>(
     () =>
       new MetadataMap<string, INodeSelection>(id => ({
@@ -56,22 +45,13 @@ export function useAiScopeSelection(options: Options): Readonly<IAiScopeSelectio
     () => ({
       type: 'checkbox',
       selectionState,
-      selectedIds: observable.set(optionsRef.selectedIds.filter(isAllowed)),
-      get selectedRoots(): string[] {
-        return getScopeSelectionRoots([...this.selectedIds].filter(isAllowed)).sort();
-      },
+      selectedIds: observable.set(optionsRef.selectedIds),
       get parents(): ReadonlySet<string> {
-        return new Set([...this.selectedIds].flatMap(getPathParents));
+        return new Set([...this.selectedIds].flatMap(optionsRef.getParents));
       },
-      isVisible(id: string): boolean {
-        return isAllowed(id) || !!optionsRef.allowedIds?.some(child => child.startsWith(id + '/'));
-      },
-      canSelect(id: string): boolean {
-        const node = optionsRef.getObject(id);
-        return !!node && node.type !== AiScopeObjectType.Folder && isAllowed(id);
-      },
+      canSelect: id => optionsRef.canSelect(id),
       isInherited(id: string): boolean {
-        return getPathParents(id).some(parent => this.selectedIds.has(parent));
+        return optionsRef.getParents(id).some(parent => this.selectedIds.has(parent));
       },
       isSelected(id: string): boolean {
         return this.selectedIds.has(id) || this.isInherited(id);
@@ -80,7 +60,7 @@ export function useAiScopeSelection(options: Options): Readonly<IAiScopeSelectio
         return selectionState.get(id);
       },
       select(id: string, selected?: boolean): void {
-        if (this.canSelect(id) && !this.isInherited(id)) {
+        if (optionsRef.canSelect(id) && !this.isInherited(id)) {
           if (selected ?? !this.isSelected(id)) {
             this.selectedIds.add(id);
           } else {
@@ -97,9 +77,9 @@ export function useAiScopeSelection(options: Options): Readonly<IAiScopeSelectio
         }
       },
     }),
-    { selectedRoots: computed, parents: computed, select: action.bound, clear: action.bound, selectAll: action.bound },
+    { parents: computed, select: action.bound, clear: action.bound, selectAll: action.bound },
     false,
-    ['getSelection', 'isSelected', 'isInherited', 'isVisible'],
+    ['getSelection', 'isSelected', 'isInherited'],
   );
 
   return selection;
