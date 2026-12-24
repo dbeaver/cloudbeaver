@@ -5,10 +5,10 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { useId, useState } from 'react';
+import { Suspense, useId, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 
-import { Container, Filter, getComputed, Group, s, TextPlaceholder, useTranslate } from '@cloudbeaver/core-blocks';
+import { Container, Filter, getComputed, Group, s, Skeleton, SkeletonGroup, TextPlaceholder, useTranslate } from '@cloudbeaver/core-blocks';
 import { type IEditableSettingsSource, type ISettingsResolverSource, ROOT_SETTINGS_GROUP, SettingsGroup } from '@cloudbeaver/core-settings';
 import { useTreeData, useTreeFilter } from '@cloudbeaver/plugin-navigation-tree';
 import { SyncExecutor } from '@cloudbeaver/core-executor';
@@ -74,6 +74,14 @@ export const Settings = observer<ISettingsProps>(function Settings({ resolver, s
   });
 
   if (settings.settings.size === 0) {
+    if (settings.loading) {
+      return (
+        <SkeletonGroup className="tw:w-full tw:max-w-2xl">
+          <Skeleton className="tw:h-72 tw:rounded-lg" />
+        </SkeletonGroup>
+      );
+    }
+
     return <TextPlaceholder>{translate('plugin_settings_panel_empty')}</TextPlaceholder>;
   }
 
@@ -85,9 +93,13 @@ export const Settings = observer<ISettingsProps>(function Settings({ resolver, s
 
   return (
     <Container gap overflow noWrap>
-      <Group className={s(classes, { settingsGroups: true })} hidden={isGroupsHidden} vertical box keepSize overflow>
-        <SettingsGroups treeData={treeData} onClick={handleClick} />
-      </Group>
+      {!isGroupsHidden && (
+        <Group className={s(classes, { settingsGroups: true })} vertical box keepSize overflow>
+          <Suspense fallback={<Skeleton className="tw:h-full" />}>
+            <SettingsGroups treeData={treeData} onClick={handleClick} />
+          </Suspense>
+        </Group>
+      )}
       <Container className={s(classes, { settingsContainer: true })} overflow vertical gap compact noWrap>
         <Container hidden={isGroupsHidden} gap keepSize>
           <Filter
