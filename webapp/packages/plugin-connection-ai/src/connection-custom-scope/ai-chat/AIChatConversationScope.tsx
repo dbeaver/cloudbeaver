@@ -61,7 +61,8 @@ export const AIChatConversationScope = observer<IAIChatConversationMenuProps>(fu
         }
 
         const settings = await connectionInfoAiResource.refresh(key);
-        const allowedScope = settings.scope === AiDatabaseScope.Custom ? await connectionInfoAiScopeResource.load(key) : null;
+        const allowedIds =
+          settings.scope === AiDatabaseScope.Custom ? ((await connectionInfoAiScopeResource.load(key))?.customObjectIds ?? []) : null;
 
         if (!connectionInfoResource.isConnected(key)) {
           return;
@@ -73,15 +74,15 @@ export const AIChatConversationScope = observer<IAIChatConversationMenuProps>(fu
           rootId: connection.nodePath ?? NodeManagerUtils.connectionIdToConnectionNodeId(key.projectId, key.connectionId),
           selectedIds: conversation.settings?.customObjectIds ?? [],
           title: 'plugin_ai_chat_scope_custom_dialog_title',
-          allowedIds: allowedScope ? (allowedScope.customObjectIds ?? []) : null,
+          allowedIds,
         });
 
-        if (status !== DialogueStateResult.Resolved) {
+        if (status !== DialogueStateResult.Resolved || !result) {
           return;
         }
 
         await aiChatConversationsService.updateConversation(conversation.id, {
-          settings: { customObjectIds: result },
+          settings: { customObjectIds: result.selectedIds },
         });
       }
 

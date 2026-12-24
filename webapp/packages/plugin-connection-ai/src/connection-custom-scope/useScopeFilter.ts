@@ -9,11 +9,10 @@
 import { computed, observable } from 'mobx';
 
 import { useObjectRef, useObservableRef } from '@cloudbeaver/core-blocks';
-import { EObjectFeature } from '@cloudbeaver/core-navigation-tree';
+import { AiScopeObjectType } from '@cloudbeaver/core-sdk';
 
-import type { AiScopeResource } from './AiScopeResource.js';
+import type { AiScopeNode } from './AiScopeResource.js';
 import { isScopeLeaf } from './isScopeLeaf.js';
-import { isScopeObject } from './isScopeObject.js';
 import { getScopeFilterResult } from './getScopeFilterResult.js';
 import type { IScopeFilterResult } from './IScopeFilterResult.js';
 
@@ -24,8 +23,8 @@ interface ScopeFilter {
   readonly result: IScopeFilterResult | null;
 }
 
-export function useScopeFilter(rootId: string, scope: AiScopeResource): ScopeFilter {
-  const options = useObjectRef({ rootId, scope });
+export function useScopeFilter(getNodes: () => AiScopeNode[]): ScopeFilter {
+  const options = useObjectRef({ getNodes });
 
   return useObservableRef<ScopeFilter>(
     () => ({
@@ -33,40 +32,16 @@ export function useScopeFilter(rootId: string, scope: AiScopeResource): ScopeFil
       containers: true,
       objects: true,
       get result(): ScopeFilter['result'] {
-        if (!this.query.trim()) {
+        const query = this.query.trim();
+
+        if (!query) {
           return null;
         }
 
-        const items: { uri: string; name: string }[] = [];
-        const pending = [options.rootId];
-        const visited = new Set<string>();
+        const nodes = options.getNodes();
+        const items = nodes.filter(node => node.type !== AiScopeObjectType.Folder && (isScopeLeaf(node) ? this.objects : this.containers));
 
-        while (pending.length) {
-          const id = pending.pop()!;
-
-          if (visited.has(id)) {
-            continue;
-          }
-
-          visited.add(id);
-          const node = options.scope.nodes.get(id);
-
-          if (!node) {
-            continue;
-          }
-
-          const container = node.objectFeatures.some(feature => feature === EObjectFeature.catalog || feature === EObjectFeature.schema);
-
-          if (id !== options.rootId && isScopeObject(node) && (container ? this.containers : this.objects)) {
-            items.push({ uri: id, name: node.name || node.uri });
-          }
-
-          if (!isScopeLeaf(node)) {
-            pending.push(...options.scope.getChildren(id));
-          }
-        }
-
-        return getScopeFilterResult(this.query.trim(), items, visited, options.scope.getParents);
+        return getScopeFilterResult(query, items, nodes);
       },
     }),
     { query: observable.ref, containers: observable.ref, objects: observable.ref, result: computed },

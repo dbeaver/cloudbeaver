@@ -6,15 +6,20 @@
  * you may not use this file except in compliance with the License.
  */
 
-import type { NavNode } from '@cloudbeaver/core-navigation-tree';
 import type { DataSourceIdInput } from '@cloudbeaver/core-sdk';
 
 export interface IAiScopeDialogPayload {
   dataSourceId: DataSourceIdInput;
   conversationId?: string;
-  nodes?: Map<string, NavNode>;
   rootId: string;
   selectedIds: string[];
   allowedIds?: string[] | null;
   title: string;
 }
+
+export interface IAiScopeDialogResult {
+  selectedIds: string[];
+  preview: Map<string, string>;
+}
+
+export const PREVIEW_LIMIT = 3;

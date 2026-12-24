@@ -9,17 +9,14 @@
 import { use } from 'react';
 
 import { Button, useTranslate } from '@cloudbeaver/core-blocks';
-import type { NodeComponent } from '@cloudbeaver/plugin-navigation-tree';
-
-import { AiScopeContext } from './AiScopeContext.js';
-import { MORE_PREFIX } from './MORE_PREFIX.js';
+import { TreeDataContext, type NodeComponent } from '@cloudbeaver/plugin-navigation-tree';
 
 export const AiScopeMoreNode: NodeComponent = function AiScopeMoreNode({ nodeId }) {
   const translate = useTranslate();
-  const scope = use(AiScopeContext)!;
+  const data = use(TreeDataContext)!;
 
   return (
-    <Button type="button" size="small" variant="ghost" onClick={() => scope.loadMore(nodeId.slice(MORE_PREFIX.length))}>
+    <Button type="button" size="small" variant="ghost" onClick={() => data.load(nodeId, true)}>
       {translate('ui_load_more')}
     </Button>
   );

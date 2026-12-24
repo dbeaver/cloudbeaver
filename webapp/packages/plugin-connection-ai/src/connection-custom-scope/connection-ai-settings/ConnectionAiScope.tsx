@@ -15,19 +15,18 @@ import { ConnectionInfoResource, ConnectionsManagerService } from '@cloudbeaver/
 import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { EObjectFeature, type NavNode, NodeManagerUtils } from '@cloudbeaver/core-navigation-tree';
+import { NodeManagerUtils } from '@cloudbeaver/core-navigation-tree';
 import { AiDatabaseScope } from '@cloudbeaver/core-sdk';
-import { getPathParents } from '@cloudbeaver/core-utils';
+import { getPathName } from '@cloudbeaver/core-utils';
 import type { ConnectionFormAiContainerProps } from '../../connection-ai-settings/ConnectionFormAiService.js';
 import { getConnectionFormOptionsPart } from '@cloudbeaver/plugin-connections';
+import { PREVIEW_LIMIT } from '../IAiScopeDialogPayload.js';
 import { AiScopeDialog } from '../AiScopeDialogLazy.js';
 import { getScopeSelectionRoots } from '../getScopeSelectionRoots.js';
 
 import { getConnectionAiScopePart } from './getConnectionAiScopePart.js';
 import { SelectionSummary } from './SelectionSummary.js';
 import { ConnectionInfoAiResource } from '../../ConnectionInfoAiResource.js';
-
-const PREVIEW_LIMIT = 3;
 
 export const ConnectionAiScope = observer<ConnectionFormAiContainerProps>(function ConnectionAiScope({ formState, metaTransferConfirmed = false }) {
   const translate = useTranslate();
@@ -38,13 +37,13 @@ export const ConnectionAiScope = observer<ConnectionFormAiContainerProps>(functi
   const connectionInfoAiResource = useService(ConnectionInfoAiResource);
   const commonDialogService = useService(CommonDialogService);
   const notificationService = useService(NotificationService);
-  const [nodes, setNodes] = useState(() => new Map<string, NavNode>());
+  const [preview, setPreview] = useState(() => new Map<string, string>());
 
   useAutoLoad(ConnectionAiScope, [part]);
 
   const disabled = !options.connectionKey || !part.isLoaded() || formState.isDisabled || formState.isReadOnly || part.isReadOnly || part.isError();
   const custom = part.state.scope === AiDatabaseScope.Custom;
-  const selectedIds = custom ? getScopeSelectionRoots(part.state.customObjectIds, getPathParents) : [];
+  const selectedIds = custom ? getScopeSelectionRoots(part.state.customObjectIds) : [];
   const previewIds = selectedIds.slice(0, PREVIEW_LIMIT);
   const remaining = selectedIds.length - previewIds.length;
   const connected = !!options.connectionKey && !!connectionInfoResource.get(options.connectionKey)?.connected;
@@ -81,23 +80,13 @@ export const ConnectionAiScope = observer<ConnectionFormAiContainerProps>(functi
   }
 
   function getObjectName(id: string): string {
-    const node = nodes.get(id);
+    const name = preview.get(id);
 
-    if (node?.name) {
-      if (node.objectFeatures.includes(EObjectFeature.entity)) {
-        const schema = getPathParents(id)
-          .map(parent => nodes.get(parent))
-          .find(parent => parent?.objectFeatures.includes(EObjectFeature.schema));
-
-        if (schema?.name) {
-          return `${schema.name}.${node.name}`;
-        }
-      }
-
-      return node.name;
+    if (name) {
+      return name;
     }
 
-    const segment = id.split('/').pop() || id;
+    const segment = getPathName(id) || id;
 
     try {
       return decodeURIComponent(segment);
@@ -139,21 +128,29 @@ export const ConnectionAiScope = observer<ConnectionFormAiContainerProps>(functi
       }
 
       const rootId = connection.nodePath ?? NodeManagerUtils.connectionIdToConnectionNodeId(key.projectId, key.connectionId);
-      const scopeNodes = new Map<string, NavNode>();
       const { status, result } = await commonDialogService.open(AiScopeDialog, {
         dataSourceId: key,
-        nodes: scopeNodes,
         rootId,
         title: 'plugin_ai_scope_configure',
         selectedIds: part.state.scope === AiDatabaseScope.Custom ? part.state.customObjectIds : [],
       });
 
       if (status === DialogueStateResult.Resolved && result) {
-        const preview = result.slice(0, PREVIEW_LIMIT).flatMap(id => [...getPathParents(id), id]);
-        setNodes(new Map(preview.filter(id => scopeNodes.has(id)).map(id => [id, scopeNodes.get(id)!])));
+        // Collapsed branches may not have been loaded in this dialog.
+        const nextPreview = new Map(result.preview);
+
+        for (const id of result.selectedIds.slice(0, PREVIEW_LIMIT)) {
+          const name = preview.get(id);
+
+          if (name && !nextPreview.has(id)) {
+            nextPreview.set(id, name);
+          }
+        }
+
+        setPreview(nextPreview);
         runInAction(() => {
           part.state.scope = AiDatabaseScope.Custom;
-          part.state.customObjectIds = result;
+          part.state.customObjectIds = result.selectedIds;
         });
       }
     } catch (exception: any) {

@@ -9,25 +9,33 @@
 import { forwardRef, use } from 'react';
 import { observer } from 'mobx-react-lite';
 
-import { TreeNodeSelect, TreeNodeControl, TreeNodeExpand, TreeNodeIcon, TreeNodeName, useTranslate } from '@cloudbeaver/core-blocks';
+import { clsx } from '@dbeaver/ui-kit';
+import {
+  TreeNodeSelect,
+  TreeNodeControl,
+  TreeNodeDescription,
+  TreeNodeExpand,
+  TreeNodeIcon,
+  TreeNodeName,
+  useTranslate,
+} from '@cloudbeaver/core-blocks';
 import { TreeContext, TreeDataContext, TreeSelectionContext, type NodeControlComponent } from '@cloudbeaver/plugin-navigation-tree';
 
-import { AiScopeContext } from './AiScopeContext.js';
-import { isScopeObject } from './isScopeObject.js';
+import type { IAiScopeSelection } from './useAiScopeSelection.js';
 
 export const AiScopeNodeControl: NodeControlComponent = observer(
   forwardRef(function AiScopeNodeControl({ nodeId }, ref) {
     const data = use(TreeDataContext)!;
     const tree = use(TreeContext)!;
-    const selection = use(TreeSelectionContext)!;
-    const scope = use(AiScopeContext)!;
+    const selection = use(TreeSelectionContext) as IAiScopeSelection;
     const translate = useTranslate();
-    const node = scope.nodes.get(nodeId)!;
+    const node = data.getNode(nodeId);
     const { selected, indeterminate } = selection.getSelection(nodeId);
-    const inherited = scope.getParents(nodeId).some(parent => selection.isSelected(parent));
-    const selectable = scope.isAllowed(nodeId) && isScopeObject(node);
-    const emptyFolder = !data.getNode(nodeId).leaf && data.getState(nodeId).expanded && data.getUnfilteredChildren(nodeId).length === 0;
-    const disabled = !selectable || emptyFolder || inherited;
+    const inherited = selection.isInherited(nodeId);
+    const selectable = selection.canSelect(nodeId);
+    const { expanded } = data.getState(nodeId);
+    const emptyFolder = !node.leaf && expanded && data.getUnfilteredChildren(nodeId).length === 0;
+    const disabled = !selectable || (emptyFolder && !selected) || inherited;
 
     return (
       <TreeNodeControl
@@ -37,17 +45,30 @@ export const AiScopeNodeControl: NodeControlComponent = observer(
         tabIndex={-1}
       >
         <TreeNodeSelect
-          aria-label={node.name || node.uri}
-          selected={selectable && !emptyFolder && selected}
-          indeterminate={selectable && indeterminate}
+          aria-label={node.name}
+          selected={selectable && selected}
+          indeterminate={indeterminate}
           disabled={disabled}
           title={disabled ? translate(inherited ? 'plugin_ai_scope_inherited' : 'plugin_ai_scope_folder') : undefined}
-          onSelect={() => (selection.type === 'checkbox' ? selection.select(nodeId) : undefined)}
+          onSelect={() => selection.select(nodeId)}
         />
-        <TreeNodeExpand disabled={emptyFolder} leaf={data.getNode(nodeId).leaf} />
+        <TreeNodeExpand disabled={emptyFolder} leaf={node.leaf} />
         <TreeNodeIcon className="tw:w-4! tw:h-4! tw:mx-2!" icon={node.icon} />
-        <TreeNodeName className="tw:justify-between tw:grow" title={node.name}>
-          <div className="tw:truncate tw:grow">{node.name}</div>
+        <TreeNodeName
+          className="tw:grow tw:min-w-0 tw:gap-2"
+          title={node.name}
+          onDoubleClick={node.leaf || emptyFolder ? undefined : () => tree.expandNode(nodeId, !expanded)}
+        >
+          <span
+            className={clsx('tw:truncate tw:grow', { 'tw:font-bold': selected && !inherited, 'tw:text-(--theme-text-hint-on-light)': inherited })}
+          >
+            {node.name}
+          </span>
+          {node.tooltip && (
+            <TreeNodeDescription className="tw:basis-3/10 tw:shrink-0 tw:truncate" title={node.tooltip}>
+              {node.tooltip}
+            </TreeNodeDescription>
+          )}
         </TreeNodeName>
       </TreeNodeControl>
     );

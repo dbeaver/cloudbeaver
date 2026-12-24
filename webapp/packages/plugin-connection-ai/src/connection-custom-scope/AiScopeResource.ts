@@ -6,108 +6,62 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { observable, runInAction } from 'mobx';
-
-import { ENodeFeature, EObjectFeature, type NavNode } from '@cloudbeaver/core-navigation-tree';
+import { isConnectionInfoParamEqual } from '@cloudbeaver/core-connections';
+import { injectable } from '@cloudbeaver/core-di';
+import { NavTreeSettingsService } from '@cloudbeaver/core-navigation-tree';
 import { CachedMapResource, isResourceAlias, ResourceKeyUtils, type ResourceKey } from '@cloudbeaver/core-resource';
-import { AiScopeObjectType, type Sdk } from '@cloudbeaver/core-sdk';
-import { getPathParents } from '@cloudbeaver/core-utils';
+import { GraphQLService, type GetAiScopeObjectsQuery, type GetAiScopeObjectsQueryVariables } from '@cloudbeaver/core-sdk';
 
-import type { IAiScopeDialogPayload } from './IAiScopeDialogPayload.js';
+export type AiScopeNode = GetAiScopeObjectsQuery['objects'][number];
+type AiScopeKey = GetAiScopeObjectsQueryVariables;
 
-const nodeTypes = {
-  [AiScopeObjectType.Folder]: { icon: 'folder', features: [] },
-  [AiScopeObjectType.Catalog]: { icon: 'database', features: [ENodeFeature.objectContainer, EObjectFeature.catalog] },
-  [AiScopeObjectType.Schema]: { icon: 'schema', features: [ENodeFeature.objectContainer, EObjectFeature.schema] },
-  [AiScopeObjectType.Table]: { icon: 'table', features: [EObjectFeature.entity] },
-  [AiScopeObjectType.View]: { icon: 'view', features: [EObjectFeature.entity] },
-};
-
-function createNode(uri: string, name: string, type: AiScopeObjectType, parentId?: string): NavNode {
-  const { icon, features } = nodeTypes[type];
-  return {
-    uri,
-    name,
-    parentId,
-    objectFeatures: features,
-    icon: `platform:/plugin/org.jkiss.dbeaver.model/icons/tree/${icon}.svg`,
-    hasChildren: type !== AiScopeObjectType.Table && type !== AiScopeObjectType.View,
-    folder: type === AiScopeObjectType.Folder,
-    inline: false,
-    navigable: true,
-    filtered: false,
-  };
+interface IAiScopeBranch {
+  objects: Map<string, AiScopeNode>;
+  limit: number;
 }
 
-/** A private tree per dialog. Only the AI endpoint supplies its nodes. */
-export class AiScopeResource extends CachedMapResource<string, string[]> {
-  readonly nodes: Map<string, NavNode>;
-  readonly getParents = getPathParents;
-  private readonly savedPaths: Set<string>;
-  private readonly limits = observable.map<string, number>();
-
+@injectable(() => [GraphQLService, NavTreeSettingsService])
+export class AiScopeResource extends CachedMapResource<AiScopeKey, IAiScopeBranch> {
   constructor(
-    private readonly getObjects: Sdk['getAiScopeObjects'],
-    private readonly scope: IAiScopeDialogPayload,
-    private readonly pageSize: number,
+    private readonly graphQLService: GraphQLService,
+    private readonly navTreeSettingsService: NavTreeSettingsService,
   ) {
     super();
-    this.savedPaths = new Set(scope.selectedIds.flatMap(id => [...getPathParents(id), id]));
-    this.nodes = scope.nodes ?? new Map();
-    this.nodes.set(scope.rootId, createNode(scope.rootId, '', AiScopeObjectType.Folder));
   }
 
-  readonly isAllowed = (id: string): boolean =>
-    this.scope.allowedIds == null || this.scope.allowedIds.some(parent => id === parent || id.startsWith(parent + '/'));
+  loadMore(key: AiScopeKey, count: number): void {
+    const branch = this.get(key);
 
-  isVisible(id: string): boolean {
-    return this.isAllowed(id) || !!this.scope.allowedIds?.some(child => child.startsWith(id + '/'));
+    if (branch) {
+      branch.limit = count + this.navTreeSettingsService.childrenLimit;
+    }
   }
 
-  getChildren(id: string): string[] {
-    return this.get(id)?.slice(0, this.limits.get(id) ?? this.pageSize) ?? [];
-  }
-
-  hasMore(id: string): boolean {
-    return (this.get(id)?.length ?? 0) > (this.limits.get(id) ?? this.pageSize);
-  }
-
-  loadMore(id: string): void {
-    runInAction(() => this.limits.set(id, (this.limits.get(id) ?? this.pageSize) + this.pageSize));
-  }
-
-  protected async loader(key: ResourceKey<string>): Promise<Map<string, string[]>> {
+  protected async loader(key: ResourceKey<AiScopeKey>): Promise<Map<AiScopeKey, IAiScopeBranch>> {
     if (isResourceAlias(key)) {
       throw new Error('Resource alias is not supported');
     }
 
-    const { dataSourceId, conversationId, rootId } = this.scope;
-
-    await ResourceKeyUtils.forEachAsync(key, async id => {
-      const { objects } = await this.getObjects({ dataSourceId, conversationId, parentId: id === rootId ? undefined : id });
-      const children = objects
-        .filter(node => this.isVisible(node.id))
-        .map(node => {
-          this.nodes.set(node.id, createNode(node.id, node.name, node.type, id));
-          return node.id;
-        });
-
-      // The API returns the entire level. Reveal pages containing saved selections on reopen.
-      const last = children.findLastIndex(child => this.savedPaths.has(child));
-
-      runInAction(() => {
-        if (last >= this.pageSize) {
-          this.limits.set(id, Math.ceil((last + 1) / this.pageSize) * this.pageSize);
-        }
-
-        this.set(id, children);
+    await ResourceKeyUtils.forEachAsync(key, async params => {
+      const { objects } = await this.graphQLService.sdk.getAiScopeObjects(params);
+      this.set(params, {
+        objects: new Map(objects.map(node => [node.id, node])),
+        limit: this.navTreeSettingsService.childrenLimit,
       });
     });
 
     return this.data;
   }
 
-  protected validateKey(key: string): boolean {
-    return typeof key === 'string';
+  override isKeyEqual(first: AiScopeKey, second: AiScopeKey): boolean {
+    return (
+      first.parentId === second.parentId &&
+      first.conversationId === second.conversationId &&
+      isConnectionInfoParamEqual(first.dataSourceId, second.dataSourceId)
+    );
+  }
+
+  protected validateKey(key: AiScopeKey): boolean {
+    return typeof key?.dataSourceId?.projectId === 'string' && typeof key.dataSourceId.connectionId === 'string';
   }
 }

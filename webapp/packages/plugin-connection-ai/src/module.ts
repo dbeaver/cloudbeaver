@@ -13,6 +13,7 @@ import { ConnectionInfoAiScopeResource } from './ConnectionInfoAiScopeResource.j
 import { ConnectionAiSettingsService } from './connection-ai-settings/ConnectionAiSettingsService.js';
 import { ConnectionFormAiService } from './connection-ai-settings/ConnectionFormAiService.js';
 import { ConnectionAiScopeService } from './connection-custom-scope/connection-ai-settings/ConnectionAiScopeService.js';
+import { AiScopeResource } from './connection-custom-scope/AiScopeResource.js';
 import { AIChatScopeService } from './connection-custom-scope/ai-chat/AIChatScopeService.js';
 import { AIChatConversationScopeResource } from './connection-custom-scope/ai-chat/AIChatConversationScopeResource.js';
 import { PluginBootstrap } from './PluginBootstrap.js';
@@ -26,6 +27,7 @@ export default ModuleRegistry.add({
       .addSingleton(ConnectionInfoAiResource)
       .addSingleton(ConnectionInfoAiScopeResource)
       .addSingleton(ConnectionFormAiService)
+      .addTransient(AiScopeResource)
       .addSingleton(AIChatScopeService)
       .addSingleton(AIChatConversationScopeResource)
       .addSingleton(ConnectionAiSettingsService)
