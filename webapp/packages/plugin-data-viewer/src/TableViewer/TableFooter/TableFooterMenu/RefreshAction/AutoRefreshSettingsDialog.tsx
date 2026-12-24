@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -54,7 +54,7 @@ export const AutoRefreshSettingsDialog = observer<DialogComponentProps<Payload>>
 
   return (
     <CommonDialogWrapper size="small">
-      <CommonDialogHeader title="plugin_data_viewer_auto_refresh_settings" icon="/icons/settings_cog_m.svg" onReject={rejectDialog} />
+      <CommonDialogHeader title="plugin_data_viewer_auto_refresh_settings" icon="/icons/settings_cog.svg" onReject={rejectDialog} />
       <CommonDialogBody noBodyPadding noOverflow>
         <div className={s(styles, { wrapper: true })}>
           <Form ref={formRef} onSubmit={() => resolve()}>

@@ -30,6 +30,7 @@ const defaultSettings = schema.object({
   'plugin.data-viewer.fetchMax': schema.coerce.number().min(FETCH_MIN).default(FETCH_MAX),
   'resultset.maxrows': schema.coerce.number().min(FETCH_MIN).max(FETCH_MAX).default(DEFAULT_FETCH_SIZE),
   'plugin.data-viewer.export.disabled': schemaExtra.stringedBoolean().default(false),
+  'plugin.data-viewer.sqlFilterEnabled': schemaExtra.stringedBoolean().default(true),
 });
 
 export type DataViewerSettingsSchema = typeof defaultSettings;
@@ -57,6 +58,10 @@ export class DataViewerSettingsService {
 
   get disableExportData(): boolean {
     return this.settings.getValue('plugin.data-viewer.export.disabled');
+  }
+
+  get sqlFilterEnabled(): boolean {
+    return this.settings.getValue('plugin.data-viewer.sqlFilterEnabled');
   }
 
   get maxFetchSize(): number {
@@ -101,6 +106,10 @@ export class DataViewerSettingsService {
         'plugin.data-viewer.export.disabled': {
           key: 'permission.data-editor.export',
           map: value => !value,
+        },
+        'plugin.data-viewer.sqlFilterEnabled': {
+          key: 'permission.sql.script.execution',
+          filter: value => !value,
         },
       }),
     );

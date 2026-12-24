@@ -7,7 +7,12 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { AdministrationPageLayout, AdministrationPageNavigation, type AdministrationItemContentComponent } from '@cloudbeaver/core-administration';
+import {
+  AdministrationPageLayout,
+  AdministrationPageNavigation,
+  AdministrationTabContent,
+  type AdministrationItemContentComponent,
+} from '@cloudbeaver/core-administration';
 import { useService } from '@cloudbeaver/core-di';
 import { type ITabData, TabPanel, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
 
@@ -37,12 +42,16 @@ export const UsersAdministration: AdministrationItemContentComponent = observer(
           <UsersAdministrationTabs />
         </AdministrationPageNavigation>
         <TabPanel tabId={EUsersAdministrationSub.Users} contents>
-          <UsersPage param={param} />
+          <AdministrationTabContent>
+            <UsersPage param={param} />
+          </AdministrationTabContent>
         </TabPanel>
         <TabPanel tabId={EUsersAdministrationSub.Teams} contents>
-          <TeamsPage />
+          <AdministrationTabContent>
+            <TeamsPage />
+          </AdministrationTabContent>
         </TabPanel>
-        <TabPanelList contents />
+        <TabPanelList contents panelWrapper={AdministrationTabContent} />
       </TabsState>
     </AdministrationPageLayout>
   );
