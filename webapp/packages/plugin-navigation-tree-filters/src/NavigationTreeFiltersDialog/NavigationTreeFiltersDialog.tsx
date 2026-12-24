@@ -33,7 +33,7 @@ export const NavigationTreeFiltersDialog = observer<DialogComponentProps<INavFil
   const { filtersByScope, model, scope, path, disabled, canApply, select, close, submit } = useNavFiltersDialog(props);
   const { form, part } = model;
   const title = translate('plugin_navigation_tree_filters_configuration', undefined, { name: props.payload.node.name });
-  const applyLabel = scope === 'shared' ? 'plugin_navigation_tree_filters_apply_shared' : 'plugin_navigation_tree_filters_apply_user';
+  const applyLabel = scope === 'allUsers' ? 'plugin_navigation_tree_filters_apply_all_users' : 'plugin_navigation_tree_filters_apply_user';
 
   return (
     <CommonDialogWrapper size="large" aria-label={title} className={style['dialog']}>
@@ -81,7 +81,7 @@ export const NavigationTreeFiltersDialog = observer<DialogComponentProps<INavFil
             {translate('ui_close')}
           </Button>
           <Button disabled={!canApply} loader onClick={submit}>
-            {translate(filtersByScope['shared'] ? applyLabel : 'ui_apply')}
+            {translate(filtersByScope['allUsers'] ? applyLabel : 'ui_apply')}
           </Button>
         </div>
       </CommonDialogFooter>

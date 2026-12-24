@@ -45,19 +45,19 @@ export class NavFiltersFormService extends FormBaseService<INavFiltersFormState,
   }
 
   async open(node: NavNode): Promise<void> {
-    const formState = this.create(node.uri, 'user');
-    const sharedFormState = this.create(node.uri, 'shared');
+    const userFormState = this.create(node.uri, 'user');
+    const allUsersFormState = this.create(node.uri, 'allUsers');
 
     try {
       const dialog = this.commonDialogService.open(
         NavigationTreeFiltersDialog,
-        { node, formState, sharedFormState, onClose: () => this.commonDialogService.rejectDialog(dialog) },
+        { node, userFormState, allUsersFormState, onClose: () => this.commonDialogService.rejectDialog(dialog) },
         { persistent: true },
       );
 
       await dialog;
     } finally {
-      await Promise.all([formState.dispose(), sharedFormState.dispose()]);
+      await Promise.all([userFormState.dispose(), allUsersFormState.dispose()]);
     }
   }
 }

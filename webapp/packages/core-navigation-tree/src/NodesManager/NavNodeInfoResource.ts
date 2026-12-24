@@ -149,10 +149,14 @@ export class NavNodeInfoResource extends CachedMapResource<string, NavNode, Reco
     return node;
   }
 
-  async loadNodeFilter(nodePath: string): Promise<NavigatorNodeFilter | undefined> {
-    const { navNodeInfo } = await this.graphQLService.sdk.getNavNodeFilters({ nodePath });
-
+  async loadUserFilter(nodePath: string): Promise<NavigatorNodeFilter | undefined> {
+    const { navNodeInfo } = await this.graphQLService.sdk.getNavNodeUserFilter({ nodePath });
     return navNodeInfo.userFilter;
+  }
+
+  async loadAllUsersFilter(nodePath: string): Promise<NavigatorNodeFilter | undefined> {
+    const { navNodeInfo } = await this.graphQLService.sdk.getNavNodeAllUsersFilter({ nodePath });
+    return navNodeInfo.filter;
   }
 
   private async loadNodeInfo(nodePath: string): Promise<NavNode> {

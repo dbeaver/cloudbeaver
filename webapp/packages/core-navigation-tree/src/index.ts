@@ -13,6 +13,7 @@ export * from './NavTreeSettingsService.js';
 export * from './NodesManager/extensions/IObjectNavNodeProvider.js';
 export * from './NodesManager/DBObjectResource.js';
 export * from './NodesManager/DATA_CONTEXT_ACTIVE_NODE.js';
+export * from './NodesManager/DATA_CONTEXT_NAV_FILTER_NODE.js';
 export * from './NodesManager/DATA_CONTEXT_NAV_NODE.js';
 export * from './NodesManager/DATA_CONTEXT_NAV_NODE_ID.js';
 export * from './NodesManager/DATA_CONTEXT_NAV_NODES.js';

@@ -9,17 +9,16 @@
 import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
 import { NavigationTreeFiltersBootstrap } from './NavigationTreeFiltersBootstrap.js';
 import { NavFiltersFormService } from './NavFiltersFormService.js';
-import { NavNodeFiltersResource } from './NavNodeFiltersResource.js';
-import { TableFiltersBootstrap } from './TableFiltersBootstrap.js';
+import { NavAllUsersFiltersResource, NavUserFiltersResource } from './NavNodeFiltersResource.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-navigation-tree-filters',
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(NavNodeFiltersResource)
+      .addSingleton(NavUserFiltersResource)
+      .addSingleton(NavAllUsersFiltersResource)
       .addSingleton(NavFiltersFormService)
-      .addSingleton(Bootstrap, NavigationTreeFiltersBootstrap)
-      .addSingleton(Bootstrap, TableFiltersBootstrap);
+      .addSingleton(Bootstrap, NavigationTreeFiltersBootstrap);
   },
 });

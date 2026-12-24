@@ -7,10 +7,10 @@
  */
 import { createAction } from '@cloudbeaver/core-view';
 
-export const ACTION_RESET_FILTERS = createAction('reset-filters', {
-  label: 'ui_reset',
+export const ACTION_RESET_USER_FILTERS = createAction('reset-user-filters', {
+  label: 'plugin_navigation_tree_filters_reset_user',
 });
 
-export const ACTION_RESET_SHARED_FILTERS = createAction('reset-shared-filters', {
-  label: 'ui_reset',
+export const ACTION_RESET_ALL_USERS_FILTERS = createAction('reset-all-users-filters', {
+  label: 'plugin_navigation_tree_filters_reset_all_users',
 });

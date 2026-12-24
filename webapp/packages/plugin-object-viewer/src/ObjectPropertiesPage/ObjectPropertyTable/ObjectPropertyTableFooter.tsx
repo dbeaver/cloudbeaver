@@ -10,7 +10,13 @@ import { observer } from 'mobx-react-lite';
 import { s, type TableState, useS } from '@cloudbeaver/core-blocks';
 import { useDataContextLink } from '@cloudbeaver/core-data-context';
 import { useService } from '@cloudbeaver/core-di';
-import { DATA_CONTEXT_NAV_NODE_ID, DATA_CONTEXT_NAV_NODES, type NavNode, NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
+import {
+  DATA_CONTEXT_NAV_FILTER_NODE,
+  DATA_CONTEXT_NAV_NODE_ID,
+  DATA_CONTEXT_NAV_NODES,
+  type NavNode,
+  NavNodeInfoResource,
+} from '@cloudbeaver/core-navigation-tree';
 import { resourceKeyList } from '@cloudbeaver/core-resource';
 import { MenuBar, MenuBarGroupStyles, MenuBarItemStyles, MenuBarStyles } from '@cloudbeaver/core-ui';
 import { useMenu } from '@cloudbeaver/core-view';
@@ -36,6 +42,7 @@ export const ObjectPropertyTableFooter = observer<Props>(function ObjectProperty
   useDataContextLink(menu.context, (context, id) => {
     context.set(DATA_CONTEXT_NAV_NODES, getSelected, id);
     context.set(DATA_CONTEXT_NAV_NODE_ID, nodeId, id);
+    context.set(DATA_CONTEXT_NAV_FILTER_NODE, navNodeInfoResource.get(nodeId), id);
   });
 
   return <MenuBar className={s(styles, { floating: true, withLabel: true }, className)} style={style} menu={menu} compact={false} />;

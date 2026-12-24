@@ -24,9 +24,7 @@ export class NavFiltersFormPart extends FormPart<NavFilterMasks, INavFiltersForm
   }
 
   override isOutdated(): boolean {
-    // The other tab may have already reloaded the shared resource.
-    const masks = this.navNodeFiltersResource.get(this.nodePath)?.[this.formState.state.scope];
-    return super.isOutdated() || this.navNodeFiltersResource.isOutdated(this.nodePath) || (masks !== undefined && masks !== this.initialState);
+    return this.navNodeFiltersResource.isOutdated(this.nodePath);
   }
 
   override isLoaded(): boolean {
@@ -34,13 +32,10 @@ export class NavFiltersFormPart extends FormPart<NavFilterMasks, INavFiltersForm
   }
 
   protected override async loader(): Promise<void> {
-    const masks = await this.navNodeFiltersResource.load(this.nodePath);
-
-    this.setInitialState(masks[this.formState.state.scope] ?? { include: [], exclude: [] });
+    this.setInitialState(await this.navNodeFiltersResource.load(this.nodePath));
   }
 
   protected override async saveChanges(): Promise<void> {
-    const { nodePath, scope } = this.formState.state;
-    await this.navNodeFiltersResource.applyFilters(nodePath, scope, this.state);
+    await this.navNodeFiltersResource.applyFilters(this.nodePath, this.state);
   }
 }

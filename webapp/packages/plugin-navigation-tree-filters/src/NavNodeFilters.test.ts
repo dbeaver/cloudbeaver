@@ -8,12 +8,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { DataContext } from '@cloudbeaver/core-data-context';
-import { DATA_CONTEXT_NAV_NODE, ENodeFeature, type NavNode } from '@cloudbeaver/core-navigation-tree';
-import { DATA_CONTEXT_SUBMENU_ITEM } from '@cloudbeaver/core-view';
-import { DATA_CONTEXT_NAV_NODE_ACTIONS } from '@cloudbeaver/plugin-navigation-tree';
+import { DATA_CONTEXT_NAV_FILTER_NODE, DATA_CONTEXT_NAV_NODE, ENodeFeature, type NavNode } from '@cloudbeaver/core-navigation-tree';
+import { DATA_CONTEXT_MENU } from '@cloudbeaver/core-view';
+import { DATA_CONTEXT_NAV_NODE_ACTIONS, MENU_NAV_TREE_FILTERS_RESET } from '@cloudbeaver/plugin-navigation-tree';
 
-import { TableFiltersMenuItem } from './MENU_NAVIGATION_TREE_FILTERS.js';
-import { getFilterResetScopes, getNavFilterDraft, getNavFilterMasks, getNavFilterNode, updateNavFilterMask } from './NavNodeFilters.js';
+import { getNavFilterDraft, getNavFilterMasks, getNavFilterNode, hasNavFilters, updateNavFilterMask } from './NavNodeFilters.js';
 
 describe('Navigator filter target', () => {
   const folder: NavNode = {
@@ -29,16 +28,23 @@ describe('Navigator filter target', () => {
 
   it('offers the folder filter from the tree menu and both table footers, including nested menus', () => {
     const tree = new DataContext().set(DATA_CONTEXT_NAV_NODE, folder, 'tree').set(DATA_CONTEXT_NAV_NODE_ACTIONS, {}, 'tree');
-    const footer = new DataContext().set(DATA_CONTEXT_SUBMENU_ITEM, new TableFiltersMenuItem(folder), 'footer');
+    const footer = new DataContext().set(DATA_CONTEXT_NAV_FILTER_NODE, folder, 'footer');
 
     expect(getNavFilterNode(tree)).toBe(folder);
     expect(getNavFilterNode(footer)).toBe(folder);
     expect(getNavFilterNode(new DataContext(footer))).toBe(folder);
   });
 
+  it('resets the folder in the empty table even when the parent menu has a different target', () => {
+    const parent = new DataContext().set(DATA_CONTEXT_NAV_FILTER_NODE, { ...folder, uri: 'node://other' }, 'footer');
+    const reset = new DataContext(parent).set(DATA_CONTEXT_MENU, MENU_NAV_TREE_FILTERS_RESET, 'reset').set(DATA_CONTEXT_NAV_NODE, folder, 'reset');
+
+    expect(getNavFilterNode(reset)).toBe(folder);
+  });
+
   it('does not offer navigator filters in cell menus or for unsupported folders', () => {
     const cell = new DataContext().set(DATA_CONTEXT_NAV_NODE, folder, 'cell');
-    const footer = new DataContext().set(DATA_CONTEXT_SUBMENU_ITEM, new TableFiltersMenuItem({ ...folder, features: [] }), 'footer');
+    const footer = new DataContext().set(DATA_CONTEXT_NAV_FILTER_NODE, { ...folder, features: [] }, 'footer');
 
     expect(getNavFilterNode(cell)).toBeUndefined();
     expect(getNavFilterNode(footer)).toBeUndefined();
@@ -46,22 +52,17 @@ describe('Navigator filter target', () => {
 });
 
 describe('Navigator filters', () => {
-  it('starts with an empty personal filter even when the connection already has restrictions', () => {
-    const filters = getNavFilterMasks({ filter: { exclude: ['private%'] } }, true);
-
-    expect(filters.user).toEqual({ include: [], exclude: [] });
-    expect(filters.shared?.exclude).toEqual(['private%']);
+  it('starts with empty masks when the selected scope has no saved filter', () => {
+    expect(getNavFilterMasks()).toEqual({ include: [], exclude: [] });
   });
 
-  it('keeps both drafts separate from each other and from the saved masks', () => {
-    const saved = { userFilter: { include: ['my%'] }, filter: { exclude: ['private%'] } };
-    const filters = getNavFilterMasks(saved, true);
+  it('keeps drafts independent of saved masks', () => {
+    const saved = { include: ['my%'], exclude: ['private%'] };
+    const masks = getNavFilterMasks(saved);
 
-    filters.user.include.unshift('other%');
-    filters.shared!.exclude.splice(0, 1, 'internal%');
-    expect(filters.user).toEqual({ include: ['other%', 'my%'], exclude: [] });
-    expect(filters.shared).toEqual({ include: [], exclude: ['internal%'] });
-    expect(saved).toEqual({ userFilter: { include: ['my%'] }, filter: { exclude: ['private%'] } });
+    masks.include.unshift('other%');
+    masks.exclude.splice(0, 1, 'internal%');
+    expect(saved).toEqual({ include: ['my%'], exclude: ['private%'] });
   });
 
   it('adds a trimmed mask at the front and prevents duplicate additions', () => {
@@ -101,20 +102,10 @@ describe('Navigator filters', () => {
     expect(masks).toEqual(['tmp%', 'test%']);
   });
 
-  it('does not expose shared masks or shared reset without permission', () => {
-    const saved = { filter: { include: ['public%'] } };
-    expect(getNavFilterMasks(saved, false).shared).toBeUndefined();
-    expect(getFilterResetScopes(getNavFilterMasks(saved, false))).toEqual([]);
-    expect(getFilterResetScopes(getNavFilterMasks({ ...saved, userFilter: { exclude: ['tmp%'] } }, false))).toEqual(['user']);
-  });
-
-  it('offers resets only for nonempty filters defined on the selected node', () => {
-    const filter = { exclude: ['tmp%'] };
-    const userFilter = { include: ['sales%'] };
-
-    expect(getFilterResetScopes(getNavFilterMasks({}, true))).toEqual([]);
-    expect(getFilterResetScopes(getNavFilterMasks({ filter, userFilter: { include: [] } }, true))).toEqual(['shared']);
-    expect(getFilterResetScopes(getNavFilterMasks({ userFilter }, true))).toEqual(['user']);
-    expect(getFilterResetScopes(getNavFilterMasks({ filter, userFilter }, true))).toEqual(['user', 'shared']);
+  it('offers reset only for a nonempty filter in the selected scope', () => {
+    expect(hasNavFilters(undefined)).toBe(false);
+    expect(hasNavFilters(getNavFilterMasks())).toBe(false);
+    expect(hasNavFilters(getNavFilterMasks({ include: ['sales%'] }))).toBe(true);
+    expect(hasNavFilters(getNavFilterMasks({ exclude: ['tmp%'] }))).toBe(true);
   });
 });

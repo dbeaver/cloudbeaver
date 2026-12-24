@@ -5230,40 +5230,6 @@ importers:
         specifier: ^5
         version: 5.3.1(supports-color@11.0.0)(typescript@5.9.3)
 
-  packages/plugin-data-viewer-navigation-filters:
-    dependencies:
-      '@cloudbeaver/core-di':
-        specifier: workspace:*
-        version: link:../core-di
-      '@cloudbeaver/core-navigation-tree':
-        specifier: workspace:*
-        version: link:../core-navigation-tree
-      '@cloudbeaver/core-view':
-        specifier: workspace:*
-        version: link:../core-view
-      '@cloudbeaver/plugin-data-viewer':
-        specifier: workspace:*
-        version: link:../plugin-data-viewer
-      '@cloudbeaver/plugin-navigation-tree-filters':
-        specifier: workspace:*
-        version: link:../plugin-navigation-tree-filters
-      tslib:
-        specifier: ^2
-        version: 2.9.1
-    devDependencies:
-      '@cloudbeaver/core-cli':
-        specifier: workspace:*
-        version: link:../core-cli
-      '@cloudbeaver/tsconfig':
-        specifier: workspace:*
-        version: link:../tsconfig
-      rimraf:
-        specifier: ^6
-        version: 6.1.4
-      typescript:
-        specifier: ^5.9.3
-        version: 5.9.3
-
   packages/plugin-data-viewer-references:
     dependencies:
       '@cloudbeaver/core-blocks':
@@ -7743,9 +7709,6 @@ importers:
       '@cloudbeaver/plugin-data-viewer-conditional-formatting':
         specifier: workspace:*
         version: link:../plugin-data-viewer-conditional-formatting
-      '@cloudbeaver/plugin-data-viewer-navigation-filters':
-        specifier: workspace:*
-        version: link:../plugin-data-viewer-navigation-filters
       '@cloudbeaver/plugin-data-viewer-references':
         specifier: workspace:*
         version: link:../plugin-data-viewer-references

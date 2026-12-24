@@ -9,48 +9,49 @@ import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { LocalizationService } from '@cloudbeaver/core-localization';
-import { DATA_CONTEXT_NAV_NODE } from '@cloudbeaver/core-navigation-tree';
+import { DATA_CONTEXT_NAV_FILTER_NODE, DATA_CONTEXT_NAV_NODE } from '@cloudbeaver/core-navigation-tree';
 import { getCachedMapResourceLoaderState } from '@cloudbeaver/core-resource';
-import { ActionService, DATA_CONTEXT_SUBMENU_ITEM, getMenuLabelClipped, MenuBaseItem, MenuService } from '@cloudbeaver/core-view';
+import { ActionService, DATA_CONTEXT_MENU, getMenuLabelClipped, MenuBaseItem, MenuService } from '@cloudbeaver/core-view';
 import { DATA_CONTEXT_NAV_NODE_ACTIONS, MENU_NAV_TREE, MENU_NAV_TREE_FILTERS_RESET } from '@cloudbeaver/plugin-navigation-tree';
 
-import { ACTION_RESET_FILTERS, ACTION_RESET_SHARED_FILTERS } from './ACTION_RESET_FILTERS.js';
-import { MENU_NAVIGATION_TREE_FILTERS, TableFiltersMenuItem } from './MENU_NAVIGATION_TREE_FILTERS.js';
+import { ACTION_RESET_ALL_USERS_FILTERS, ACTION_RESET_USER_FILTERS } from './ACTION_RESET_FILTERS.js';
+import { MENU_NAVIGATION_TREE_FILTERS } from './MENU_NAVIGATION_TREE_FILTERS.js';
 import { NavFiltersFormService } from './NavFiltersFormService.js';
-import { getNavFilterNode, type NavFilterScope } from './NavNodeFilters.js';
-import { NavNodeFiltersResource } from './NavNodeFiltersResource.js';
+import { getNavFilterNode } from './NavNodeFilters.js';
+import { NavAllUsersFiltersResource, type NavNodeFiltersResource, NavUserFiltersResource } from './NavNodeFiltersResource.js';
 
 const NavFiltersTab = importLazyComponent(() => import('./NavigationTreeFiltersDialog/NavFiltersTab.js').then(m => m.NavFiltersTab));
 const NavFiltersPanel = importLazyComponent(() => import('./NavigationTreeFiltersDialog/NavFiltersPanel.js').then(m => m.NavFiltersPanel));
 
-@injectable(() => [MenuService, ActionService, LocalizationService, NavNodeFiltersResource, NavFiltersFormService, NotificationService])
+@injectable(() => [
+  MenuService,
+  ActionService,
+  LocalizationService,
+  NavUserFiltersResource,
+  NavAllUsersFiltersResource,
+  NavFiltersFormService,
+  NotificationService,
+])
 export class NavigationTreeFiltersBootstrap extends Bootstrap {
   constructor(
     private readonly menuService: MenuService,
     private readonly actionService: ActionService,
     private readonly localizationService: LocalizationService,
-    private readonly navNodeFiltersResource: NavNodeFiltersResource,
+    private readonly navUserFiltersResource: NavUserFiltersResource,
+    private readonly navAllUsersFiltersResource: NavAllUsersFiltersResource,
     private readonly navFiltersFormService: NavFiltersFormService,
     private readonly notificationService: NotificationService,
   ) {
     super();
   }
 
-  private getResetLabel(nodePath: string, scope: NavFilterScope): string {
-    if (scope === 'shared') {
-      return 'plugin_navigation_tree_filters_reset_shared';
-    }
-
-    return this.navNodeFiltersResource.canEditShared(nodePath) ? 'plugin_navigation_tree_filters_reset_user' : 'plugin_navigation_tree_filters_reset';
-  }
-
-  private async reset(nodePath: string, scope: NavFilterScope): Promise<void> {
-    if (this.navNodeFiltersResource.isLoading(nodePath) || !this.navNodeFiltersResource.getResetScopes(nodePath).includes(scope)) {
+  private async reset(nodePath: string, resource: NavNodeFiltersResource): Promise<void> {
+    if (resource.isLoading(nodePath) || !resource.hasFilters(nodePath)) {
       return;
     }
 
     try {
-      await this.navNodeFiltersResource.applyFilters(nodePath, scope, { include: [], exclude: [] });
+      await resource.applyFilters(nodePath, { include: [], exclude: [] });
     } catch (exception: any) {
       this.notificationService.logException(exception, 'plugin_navigation_tree_filters_reset_fail');
     }
@@ -65,11 +66,11 @@ export class NavigationTreeFiltersBootstrap extends Bootstrap {
     });
 
     this.navFiltersFormService.parts.add({
-      key: 'shared',
-      name: 'plugin_navigation_tree_filters_shared',
+      key: 'allUsers',
+      name: 'plugin_navigation_tree_filters_all_users',
       tab: () => NavFiltersTab,
       panel: () => NavFiltersPanel,
-      isHidden: (_, context) => !context?.filtersByScope['shared'],
+      isHidden: (_, context) => !context?.filtersByScope['allUsers'],
     });
 
     this.menuService.addCreator({
@@ -79,27 +80,24 @@ export class NavigationTreeFiltersBootstrap extends Bootstrap {
       getItems: (context, items) => [...items, MENU_NAVIGATION_TREE_FILTERS],
     });
 
+    this.menuService.addCreator({
+      root: true,
+      isApplicable: context => context.hasOwn(DATA_CONTEXT_NAV_FILTER_NODE) && !!getNavFilterNode(context),
+      getItems: (_, items) => [...items, MENU_NAVIGATION_TREE_FILTERS],
+    });
+
     const menus = [MENU_NAVIGATION_TREE_FILTERS, MENU_NAV_TREE_FILTERS_RESET];
 
     this.menuService.setHandler({
       id: 'navigation-tree-filters',
-      menus,
-      isApplicable: context => !!getNavFilterNode(context),
-      getLoader: (context, menu) =>
-        getCachedMapResourceLoaderState(
-          this.navNodeFiltersResource,
-          () => getNavFilterNode(context)?.uri ?? null,
-          undefined,
-          menu === MENU_NAVIGATION_TREE_FILTERS,
-        ),
+      menus: [MENU_NAVIGATION_TREE_FILTERS],
       getInfo: (context, menu) => {
-        const item = context.get(DATA_CONTEXT_SUBMENU_ITEM);
+        const node = context.get(DATA_CONTEXT_NAV_FILTER_NODE);
 
-        if (!(item instanceof TableFiltersMenuItem)) {
+        if (!node) {
           return menu.info;
         }
 
-        const { node } = item;
         const status = this.localizationService.translate(
           node.filtered ? 'plugin_navigation_tree_filtered' : 'plugin_navigation_tree_filters_navigator',
         );
@@ -143,12 +141,12 @@ export class NavigationTreeFiltersBootstrap extends Bootstrap {
     this.menuService.addCreator({
       menus,
       isApplicable: context => !!getNavFilterNode(context),
-      getItems: (_, items) => [...items, ACTION_RESET_FILTERS, ACTION_RESET_SHARED_FILTERS],
+      getItems: (_, items) => [...items, ACTION_RESET_USER_FILTERS, ACTION_RESET_ALL_USERS_FILTERS],
     });
 
-    for (const [action, scope] of [
-      [ACTION_RESET_FILTERS, 'user'],
-      [ACTION_RESET_SHARED_FILTERS, 'shared'],
+    for (const [action, resource] of [
+      [ACTION_RESET_USER_FILTERS, this.navUserFiltersResource],
+      [ACTION_RESET_ALL_USERS_FILTERS, this.navAllUsersFiltersResource],
     ] as const) {
       this.actionService.addHandler({
         id: action.id,
@@ -156,12 +154,20 @@ export class NavigationTreeFiltersBootstrap extends Bootstrap {
         actions: [action],
         isActionApplicable: context => {
           const node = getNavFilterNode(context);
-          return !!node && (scope === 'user' || this.navNodeFiltersResource.canEditShared(node.uri));
+          return !!node && (action === ACTION_RESET_USER_FILTERS || this.navAllUsersFiltersResource.canEdit(node.uri));
         },
-        isDisabled: context => this.navNodeFiltersResource.isLoading(getNavFilterNode(context)!.uri),
-        isHidden: context => !this.navNodeFiltersResource.getResetScopes(getNavFilterNode(context)!.uri).includes(scope),
-        getActionInfo: context => ({ label: this.getResetLabel(getNavFilterNode(context)!.uri, scope) }),
-        handler: context => this.reset(getNavFilterNode(context)!.uri, scope),
+        getLoader: context =>
+          getCachedMapResourceLoaderState(
+            resource,
+            () => getNavFilterNode(context)?.uri ?? null,
+            undefined,
+            context.getOwn(DATA_CONTEXT_MENU) === MENU_NAVIGATION_TREE_FILTERS,
+          ),
+        isDisabled: context => resource.isLoading(getNavFilterNode(context)!.uri),
+        isHidden: context => !resource.hasFilters(getNavFilterNode(context)!.uri),
+        getActionInfo: context =>
+          this.navAllUsersFiltersResource.canEdit(getNavFilterNode(context)!.uri) ? action.info : { label: 'plugin_navigation_tree_filters_reset' },
+        handler: context => this.reset(getNavFilterNode(context)!.uri, resource),
       });
     }
   }

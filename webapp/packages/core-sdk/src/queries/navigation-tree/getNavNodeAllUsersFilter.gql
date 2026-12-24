@@ -1,0 +1,8 @@
+query getNavNodeAllUsersFilter($nodePath: ID!) {
+  navNodeInfo(nodePath: $nodePath) {
+    filter {
+      include
+      exclude
+    }
+  }
+}
