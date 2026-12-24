@@ -9,29 +9,24 @@ import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { ConnectionInfoResource } from '@cloudbeaver/core-connections';
 import { injectable } from '@cloudbeaver/core-di';
 import { NavNodeInfoResource, NavTreeResource } from '@cloudbeaver/core-navigation-tree';
-import { EAdminPermission, SessionPermissionsResource } from '@cloudbeaver/core-root';
 import type { NavigatorNodeFilter } from '@cloudbeaver/core-sdk';
 
 import type { NavFilterMasks } from './NavNodeFilters.js';
 import { NavNodeFiltersResource } from './NavUserFiltersResource.js';
 
-@injectable(() => [NavNodeInfoResource, NavTreeResource, UserInfoResource, ConnectionInfoResource, SessionPermissionsResource])
+@injectable(() => [NavNodeInfoResource, NavTreeResource, UserInfoResource, ConnectionInfoResource])
 export class NavAllUsersFiltersResource extends NavNodeFiltersResource {
   constructor(
     navNodeInfoResource: NavNodeInfoResource,
     navTreeResource: NavTreeResource,
     userInfoResource: UserInfoResource,
     private readonly connectionInfoResource: ConnectionInfoResource,
-    private readonly sessionPermissionsResource: SessionPermissionsResource,
   ) {
     super(navNodeInfoResource, navTreeResource, userInfoResource);
-
-    this.preloadResource(sessionPermissionsResource, () => undefined);
-    sessionPermissionsResource.onDataOutdated.addHandler(() => this.clear());
   }
 
   canEdit(nodePath: string): boolean {
-    return this.sessionPermissionsResource.has(EAdminPermission.admin) && !!this.connectionInfoResource.getConnectionForNode(nodePath)?.canEdit;
+    return !!this.connectionInfoResource.getConnectionForNode(nodePath)?.canEdit;
   }
 
   protected loadFilter(nodePath: string): Promise<NavigatorNodeFilter | undefined> {

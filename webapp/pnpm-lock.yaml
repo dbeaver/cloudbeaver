@@ -6539,9 +6539,6 @@ importers:
       '@cloudbeaver/core-resource':
         specifier: workspace:*
         version: link:../core-resource
-      '@cloudbeaver/core-root':
-        specifier: workspace:*
-        version: link:../core-root
       '@cloudbeaver/core-sdk':
         specifier: workspace:*
         version: link:../core-sdk
