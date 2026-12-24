@@ -192,7 +192,7 @@ export const Table = observer<ITableProps>(function Table({ objects, hasNextPage
       )}
       {hasNextPage && (
         <div className={s(styles, { info: true })}>
-          <Link title={translate('app_navigationTree_limited')} onClick={loadMore}>
+          <Link title={translate('app_navigationTree_limited', undefined, { limit: navTreeResource.childrenLimit })} onClick={loadMore}>
             {translate('ui_load_more')}
           </Link>
         </div>

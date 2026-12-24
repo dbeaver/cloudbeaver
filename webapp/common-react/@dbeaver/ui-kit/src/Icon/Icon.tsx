@@ -27,17 +27,20 @@ type IconNames =
 export interface IconProps {
   name: IconNames;
   className?: string;
+  /** Legacy 'medium' values use the small icon. */
   size?: 'small' | 'medium' | 'large';
   color?: string;
   style?: React.CSSProperties;
 }
 
 export function Icon({ name, className, size = 'small', color, style }: IconProps) {
-  const sizeAffix = size === 'small' ? '_sm' : size === 'large' ? '' : '_m';
-  const w = size === 'small' ? 16 : size === 'large' ? 32 : 24;
+  const pixels = size === 'large' ? 32 : 16;
+  // The sprite has only one symbol each for cross and chevron.
+  const suffix = name === 'cross' ? '_m' : name === 'chevron' || size !== 'large' ? '_sm' : '';
+
   return (
-    <svg width={w} height={w} viewBox={`0 0 ${w} ${w}`} className={clsx('dbv-kit-icon', className)} style={{ color, ...style }}>
-      <use href={`#icon-${name}${sizeAffix}`} />
+    <svg width={pixels} height={pixels} viewBox={`0 0 ${pixels} ${pixels}`} className={clsx('dbv-kit-icon', className)} style={{ color, ...style }}>
+      <use href={`#icon-${name}${suffix}`} />
     </svg>
   );
 }
