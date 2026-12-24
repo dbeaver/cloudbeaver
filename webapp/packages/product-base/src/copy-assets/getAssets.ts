@@ -8,12 +8,21 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { scanCloudbeaverDeps } from './scanCloudbeaverDeps.js';
+import { scanProductDependencies } from './scanCloudbeaverDeps.js';
 
-export function getAssets(packagePath: string): string[] {
-  const patterns = scanCloudbeaverDeps(packagePath)
+export function getAssets(packagePath?: string): string[] {
+  return getProductAssets(packagePath).publicDirectories;
+}
+
+export function getProductAssets(packagePath = path.join(process.cwd(), 'package.json')): {
+  publicDirectories: string[];
+  platformIconModules: string[];
+} {
+  const { directories, platformIconModules } = scanProductDependencies(packagePath);
+  const publicDirectories = directories
     .reverse()
-    .map(directory => path.join(directory, 'public'));
+    .map(directory => path.join(directory, 'public'))
+    .filter(directory => fs.existsSync(directory));
 
-  return patterns.filter(pattern => fs.existsSync(pattern));
+  return { publicDirectories, platformIconModules };
 }
