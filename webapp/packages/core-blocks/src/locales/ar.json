@@ -16,5 +16,7 @@
   "core_blocks_export_image_dialog_title": "تصدير كصورة",
   "core_blocks_export_image_dialog_format": "تنسيق الملف",
   "core_blocks_export_image_dialog_transparent_background": "خلفية شفافة",
-  "core_blocks_dialog_element_close_tooltip": "إغلاق اللوحة"
+  "core_blocks_dialog_element_close_tooltip": "إغلاق اللوحة",
+  "core_blocks_split_collapse": "طي اللوحة",
+  "core_blocks_split_expand": "توسيع اللوحة"
 }

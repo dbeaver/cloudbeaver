@@ -11,6 +11,8 @@
   "plugin_authentication_administration_team_grant_manual": "مسؤول",
   "plugin_authentication_administration_team_grant_provider": "مزود المصادقة",
   "plugin_authentication_administration_team_grant_default": "الفريق الافتراضي",
+  "plugin_authentication_administration_team_grant_unknown": "مصدر غير معروف",
+  "plugin_authentication_administration_team_grant_unknown_tooltip": "مصدر عضوية هذا الفريق غير معروف.",
   "plugin_authentication_administration_team_grant_manual_tooltip": "أضافه المسؤول يدوياً.",
   "plugin_authentication_administration_team_grant_default_tooltip": "أُضيف المستخدم تلقائياً لأن هذا الفريق معدّ كفريق افتراضي للمستخدمين.",
   "plugin_authentication_administration_team_grant_provider_tooltip": "يُعيّنه مزود المصادقة وتتم مزامنته عند تسجيل الدخول.",
