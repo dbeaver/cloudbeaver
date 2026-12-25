@@ -128,7 +128,9 @@ public final class WebNavigatorFilterUtils {
         var serializer = new FilterSerializer<DataSourceDescriptor>();
         var savedFilters = serializer.deserializeObjectFilterConfig(entries.toString());
         var lookup = new FilterLookupDataSource(dataSource);
-        savedFilters.forEach(lookup::addFilter);
+        for (var savedFilter : savedFilters) {
+            lookup.addFilter(savedFilter);
+        }
         DBSObjectFilter existing = lookup.getObjectFilter(childClass, parent, true);
         if (existing == null && filter == null) {
             return false;
