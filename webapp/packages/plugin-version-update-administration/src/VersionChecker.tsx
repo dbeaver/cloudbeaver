@@ -10,7 +10,7 @@ import { observer } from 'mobx-react-lite';
 import { Cell, CellStyles, IconOrImage, Link, SContext, type StyleRegistry, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
-import { VersionResource, VersionService } from '@cloudbeaver/core-version';
+import { VersionResource } from '@cloudbeaver/core-version';
 import { VersionUpdateService } from '@cloudbeaver/core-version-update';
 
 import VersionCheckerCellStyles from './VersionCheckerCellStyles.module.css';
@@ -28,14 +28,13 @@ const registry: StyleRegistry = [
 export const VersionChecker = observer(function VersionChecker() {
   const translate = useTranslate();
   const versionUpdateService = useService(VersionUpdateService);
-  const versionService = useService(VersionService);
   const versionResource = useService(VersionResource);
 
   const icon = versionUpdateService.newVersionAvailable ? '/icons/preload/info_icon.svg' : '/icons/preload/success_icon.svg';
   const text = versionUpdateService.newVersionAvailable ? 'version_update_new_version_available' : 'version_update_version_is_up_to_date';
   const description =
-    versionService.current && versionResource.latest
-      ? `${translate('version_current')}: ${versionService.current}, ${translate('version_latest')}: ${versionResource.latest.number}`
+    versionUpdateService.currentVersion && versionResource.latest
+      ? `${translate('version_current')}: ${versionUpdateService.currentVersion}, ${translate('version_latest')}: ${versionResource.latest.number}`
       : '';
 
   return (

@@ -21,6 +21,7 @@ import io.cloudbeaver.WebConnectionConfigInputHandlerTest;
 import io.cloudbeaver.app.CEAppStarter;
 import io.cloudbeaver.model.WebConnectionInfoTest;
 import io.cloudbeaver.model.WebGroupPropertiesInfoTest;
+import io.cloudbeaver.model.WebServerConfigTest;
 import io.cloudbeaver.model.navigator.WebDatabaseObjectInfoTest;
 import io.cloudbeaver.model.navigator.WebNavigatorNodeInfoTest;
 import io.cloudbeaver.model.navigator.WebServiceNavigatorPermissionsTest;
@@ -82,6 +83,7 @@ import org.junit.platform.suite.api.Suite;
         WebConnectionConfigInputHandlerTest.class,
         WebConnectionInfoTest.class,
         WebGroupPropertiesInfoTest.class,
+        WebServerConfigTest.class,
         WebDataSourceUtilsTest.class,
         WSEventHandlerWorkspaceConfigUpdateTest.class,
         WebNavigatorNodeInfoTest.class,

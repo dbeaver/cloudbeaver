@@ -1,6 +1,6 @@
 /*
  * DBeaver - Universal Database Manager
- * Copyright (C) 2010-2025 DBeaver Corp and others
+ * Copyright (C) 2010-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -53,8 +53,15 @@ public class WebServerConfig {
     }
 
     @Property
+    @NotNull
     public String getVersion() {
-        return GeneralUtils.getProductVersion().toString();
+        var version = GeneralUtils.getProductVersion();
+        int patch = GeneralUtils.getProductPatchNumber();
+        if (patch == 0) {
+            return version.toString();
+        }
+        String release = version.getMajor() + "." + version.getMinor() + "." + version.getMicro() + "." + patch;
+        return version.getQualifier().isEmpty() ? release : release + "." + version.getQualifier();
     }
 
     @Property

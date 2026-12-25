@@ -35,6 +35,7 @@ cd ..\..\..\deploy
 echo Copy server packages
 
 xcopy /E /Q ..\server\product\web-server\target\products\io.cloudbeaver.product\all\all\all\* cloudbeaver\server >NUL
+xcopy /H /Y ..\server\product\web-server\target\products\io.cloudbeaver.product\all\all\all\.eclipseproduct cloudbeaver\server\ >NUL || exit /b 1
 copy scripts\* cloudbeaver >NUL
 mkdir cloudbeaver\samples
 
