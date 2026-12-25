@@ -7,7 +7,7 @@
  */
 
 .card {
-  gap: 16px;
+  gap: 12px;
   padding: 20px;
 
   &:has(input:focus-visible) {
@@ -83,15 +83,17 @@
 
 .content {
   display: flex;
-  align-items: flex-end;
+  align-items: last baseline;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 16px;
   min-width: 0;
 }
 
-.description {
+.content .description {
   flex: 1 1 16rem;
+  min-height: var(--dbv-kit-control-height-medium);
+  align-content: center;
   overflow-wrap: anywhere;
 }
 
