@@ -1074,8 +1074,9 @@ public class WebServiceNavigatorTest {
         return filter;
     }
 
-    private static class TestDataSource extends DataSourceDescriptor {
-        TestDataSource(@NotNull DataSourceRegistry<?> registry, @NotNull String id) {
+    // Mockito creates the spy in a separate OSGi class loader.
+    public static class TestDataSource extends DataSourceDescriptor {
+        public TestDataSource(@NotNull DataSourceRegistry<?> registry, @NotNull String id) {
             super(registry, mock(DBPDataSourceConfigurationStorage.class), DataSourceOriginLocal.INSTANCE,
                 id, mock(DBPDriver.class), new DBPConnectionConfiguration());
         }
