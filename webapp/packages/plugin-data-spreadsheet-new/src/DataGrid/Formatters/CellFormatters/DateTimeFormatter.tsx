@@ -13,6 +13,7 @@ import { NullFormatter as GridNullFormatter } from '@cloudbeaver/plugin-data-gri
 
 import { CellContext } from '../../CellRenderer/CellContext.js';
 import { DateTimeKind, useFormattingContext } from '../../FormattingContext.js';
+import { parseDateValue } from '../../helpers/parseDateValue.js';
 import { TableDataContext } from '../../TableDataContext.js';
 import type { ICellFormatterProps } from '../ICellFormatterProps.js';
 
@@ -38,12 +39,11 @@ export const DateTimeFormatter = observer<ICellFormatterProps>(function DateTime
     return <GridNullFormatter />;
   }
 
-  let date = new Date(displayValue);
+  let date = parseDateValue(displayValue);
   let dateFormatter: Intl.DateTimeFormat | null = null;
 
   if (formattingContext.formatters) {
     const extendedDateKind = formattingContext.getExtendedDateKind(cellContext.cell.column);
-
 
     switch (extendedDateKind) {
       case DateTimeKind.DateTime:
