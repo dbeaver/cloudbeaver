@@ -1,56 +1,76 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-.table {
-  composes: theme-background-surface theme-text-on-surface from global;
-}
-.header {
-  composes: theme-border-color-background theme-background-surface theme-text-on-surface from global;
-  overflow: hidden;
-  position: sticky;
-  top: 0;
-  z-index: 1;
+.panel {
   display: flex;
   flex-direction: column;
-  padding-bottom: 16px;
-  gap: 16px;
-  border-bottom: 1px solid;
-  flex: 1 0 auto;
+  min-width: 0;
+  min-height: 0;
+  gap: 12px;
+  border: 1px solid var(--theme-background);
+  border-radius: 6px;
+  padding: 14px 16px;
 }
-.headerActions {
-  width: 100%;
+
+.heading {
+  composes: theme-typography--body1 from global;
   display: flex;
-  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-height: 24px;
+  margin-bottom: 8px;
+  font-weight: 500;
+
+  & > span {
+    margin-inline-end: auto;
+  }
+
+  & button {
+    min-width: 0;
+    padding-inline: 6px;
+  }
 }
-.group {
-  position: relative;
-}
-.group,
-.container,
-.tableContainer {
-  height: 100%;
-}
-.container {
+
+.controls {
   display: flex;
-  flex-direction: column;
-  width: 100%;
+  align-items: flex-end;
+  gap: 8px;
 }
-.tableContainer {
-  overflow: auto;
-}
+
 .inputField {
   flex: 1;
+  min-width: 0;
 }
-.submittingForm {
-  width: 100%;
+
+.controls .add {
+  width: 32px;
+  min-width: 32px;
+  padding: 0;
 }
-.headerTitle {
+
+.list {
+  overflow: auto;
+  list-style: none;
   margin: 0;
+  padding: 0;
 }
-.button {
-  font-size: 20px !important;
+
+@media (max-height: 600px) {
+  .panel {
+    gap: 8px;
+    padding-block: 10px;
+  }
+}
+
+.empty {
+  composes: theme-typography--caption from global;
+  display: grid;
+  place-items: center;
+  flex: 1;
+  color: color-mix(in srgb, currentColor 65%, transparent);
 }

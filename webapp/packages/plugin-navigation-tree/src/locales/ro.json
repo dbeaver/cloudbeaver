@@ -1,4 +1,5 @@
 {
+  "plugin_navigation_tree_filtered": "Filtrat",
   "plugin_navigation_tree_delete_success": "Ștergere finalizată cu succes",
   "plugin_navigation_tree_delete_partial": "Ștergere finalizată parțial",
   "plugin_navigation_tree_delete_result": "Șterse: {count} din {total} obiecte selectate.",

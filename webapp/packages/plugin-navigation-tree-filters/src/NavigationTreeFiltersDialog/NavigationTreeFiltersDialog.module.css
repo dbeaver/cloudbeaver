@@ -1,25 +1,112 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-.footerContainer {
-  width: 100%;
+.dialog[data-size='large'] {
+  width: min(720px, calc(100vw - 32px));
+  min-width: 0;
+  min-height: 0;
+  height: min(572px, calc(100dvh - 32px));
+}
+
+.dialog .header {
+  padding-bottom: 12px !important;
+}
+
+.path {
+  display: block;
+  margin-top: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-height: 3.2em;
+  line-height: 1.6;
+  overflow: auto;
+  color: color-mix(in srgb, currentColor 80%, transparent);
+}
+
+.content {
   display: flex;
-  gap: 14px;
-  justify-content: flex-end;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+}
+
+.tabTitle:only-child {
+  margin-inline: 7px;
+}
+
+.marker {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 8px;
+  border-radius: 50%;
+  background: var(--theme-primary);
 }
 
 .tablesContainer {
-  padding: 0 24px;
-  display: flex;
-  gap: 24px;
-  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 264px), 1fr));
+  grid-auto-rows: minmax(152px, 1fr);
+  gap: 16px;
+  flex: 1;
+  min-height: 152px;
 }
 
-.tableContainer {
-  overflow: auto;
-  flex: 1;
+.hints {
+  composes: theme-typography--caption from global;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  line-height: 18px;
+  color: color-mix(in srgb, currentColor 85%, transparent);
+}
+
+.dialog .hints img {
+  flex-shrink: 0;
+  align-self: flex-start;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+}
+
+.error {
+  color: var(--theme-negative);
+}
+
+.footerContainer {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+@media (max-width: 640px) {
+  .dialog[data-size='large'] {
+    height: min(784px, calc(100dvh - 32px));
+  }
+
+  .tablesContainer {
+    min-height: 320px;
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-height: 600px) {
+  .dialog .header {
+    padding-block: 16px 8px !important;
+  }
+
+  .content {
+    gap: 10px;
+  }
+
+  .hints {
+    gap: 4px;
+  }
 }

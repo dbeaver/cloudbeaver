@@ -8,7 +8,7 @@
 import { observer } from 'mobx-react-lite';
 import { useEffect } from 'react';
 
-import { s, TextPlaceholder, useOffsetPagination, useResource, useTranslate } from '@cloudbeaver/core-blocks';
+import { s, useOffsetPagination, useResource } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { type DBObject, DBObjectParentKey, DBObjectResource, NavTreeResource } from '@cloudbeaver/core-navigation-tree';
 import { isDefined } from '@dbeaver/js-helpers';
@@ -23,8 +23,7 @@ interface ObjectPropertyTableProps {
   className?: string;
 }
 
-export const ObjectPropertyTable = observer<ObjectPropertyTableProps>(function ObjectPropertyTable({ objectId, parentId, className }) {
-  const translate = useTranslate();
+export const ObjectPropertyTable = observer<ObjectPropertyTableProps>(function ObjectPropertyTable({ objectId, className }) {
   const navNodeViewService = useService(NavNodeViewService);
   const navTreeResource = useResource(ObjectPropertyTable, NavTreeResource, objectId, { forceSuspense: true });
 
@@ -33,7 +32,9 @@ export const ObjectPropertyTable = observer<ObjectPropertyTableProps>(function O
     pageSize: navTreeResource.resource.childrenLimit,
   });
 
-  const dbObjectLoader = useResource(ObjectPropertyTable, DBObjectResource, pagination.currentPage);
+  const dbObjectLoader = useResource(ObjectPropertyTable, DBObjectResource, pagination.currentPage, {
+    forceSuspense: pagination.currentPage.options.offset === 0,
+  });
 
   const allData = dbObjectLoader.resource.get(pagination.allPages).filter(isDefined);
   const { nodes, duplicates } = navNodeViewService.filterDuplicates(allData.map(node => node?.uri) || []);
@@ -45,14 +46,8 @@ export const ObjectPropertyTable = observer<ObjectPropertyTableProps>(function O
   });
 
   return (
-    <>
-      {nodes.size === 0 ? (
-        <TextPlaceholder>{translate('plugin_object_viewer_table_no_items')}</TextPlaceholder>
-      ) : (
-        <div className={s(styles, { box: true }, className)}>
-          <TableLoader objects={objects} hasNextPage={pagination.hasNextPage} objectId={objectId} loadMore={pagination.loadMore} />
-        </div>
-      )}
-    </>
+    <div className={s(styles, { box: true }, className)}>
+      <TableLoader objects={objects} hasNextPage={pagination.hasNextPage} objectId={objectId} loadMore={pagination.loadMore} />
+    </div>
   );
 });

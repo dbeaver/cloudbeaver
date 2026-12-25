@@ -1,4 +1,5 @@
 {
+  "plugin_navigation_tree_filtered": "필터 적용됨",
   "plugin_navigation_tree_delete_success": "삭제가 완료되었습니다",
   "plugin_navigation_tree_delete_partial": "삭제가 일부 완료되었습니다",
   "plugin_navigation_tree_delete_result": "삭제됨: 선택한 객체 {total}개 중 {count}개.",

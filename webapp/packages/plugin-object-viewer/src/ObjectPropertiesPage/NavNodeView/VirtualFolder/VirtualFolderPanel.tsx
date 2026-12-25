@@ -8,7 +8,7 @@
 import { observer } from 'mobx-react-lite';
 import { useEffect } from 'react';
 
-import { TextPlaceholder, useOffsetPagination, useResource, useTranslate } from '@cloudbeaver/core-blocks';
+import { useOffsetPagination, useResource } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { type DBObject, DBObjectParentKey, DBObjectResource, NavNodeInfoResource, NavTreeResource } from '@cloudbeaver/core-navigation-tree';
 import { isDefined } from '@dbeaver/js-helpers';
@@ -19,7 +19,6 @@ import classes from './VirtualFolderPanel.module.css';
 import { VirtualFolderUtils } from './VirtualFolderUtils.js';
 
 export const VirtualFolderPanel: NavNodeTransformViewComponent = observer(function VirtualFolderPanel({ folderId, nodeId }) {
-  const translate = useTranslate();
   const nodeType = VirtualFolderUtils.getNodeType(folderId);
   const navNodeViewService = useService(NavNodeViewService);
   const navNodeInfoResource = useService(NavNodeInfoResource);
@@ -30,7 +29,9 @@ export const VirtualFolderPanel: NavNodeTransformViewComponent = observer(functi
     pageSize: tree.resource.childrenLimit,
   });
 
-  const dbObjectLoader = useResource(VirtualFolderPanel, DBObjectResource, pagination.currentPage);
+  const dbObjectLoader = useResource(VirtualFolderPanel, DBObjectResource, pagination.currentPage, {
+    forceSuspense: pagination.currentPage.options.offset === 0,
+  });
 
   const allData = dbObjectLoader.resource.get(pagination.allPages).filter(isDefined);
   const { nodes, duplicates } = navNodeViewService.filterDuplicates(allData.map(node => node?.uri) || []);
@@ -44,14 +45,8 @@ export const VirtualFolderPanel: NavNodeTransformViewComponent = observer(functi
   });
 
   return (
-    <>
-      {objects.length === 0 ? (
-        <TextPlaceholder>{translate('plugin_object_viewer_table_no_items')}</TextPlaceholder>
-      ) : (
-        <div className={classes['tabWrapper']}>
-          <TableLoader objects={objects} objectId={nodeId} hasNextPage={pagination?.hasNextPage ?? false} loadMore={pagination.loadMore} />
-        </div>
-      )}
-    </>
+    <div className={classes['tabWrapper']}>
+      <TableLoader objects={objects} objectId={nodeId} hasNextPage={pagination?.hasNextPage ?? false} loadMore={pagination.loadMore} />
+    </div>
   );
 });

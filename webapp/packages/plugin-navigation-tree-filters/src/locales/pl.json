@@ -1,11 +1,26 @@
 {
   "plugin_navigation_tree_filters_title": "Filtry",
-  "plugin_navigation_tree_filters_info": "Możesz używać masek (%, _ i *)",
+  "plugin_navigation_tree_filters_navigator": "Filtry nawigatora",
+  "plugin_navigation_tree_filters_info": "We wzorcu % i * zastępują dowolną liczbę znaków, a _ zastępuje jeden znak.",
+  "plugin_navigation_tree_filters_invalid": "Wprowadź niepusty wzorzec, którego nie ma jeszcze na tej liście.",
+  "plugin_navigation_tree_filters_placeholder": "Nazwa lub wzorzec",
+  "plugin_navigation_tree_filters_empty": "Brak wzorców",
   "plugin_navigation_tree_filters_configuration": "Skonfiguruj filtr \"{name}\"",
   "plugin_navigation_tree_filters_reset": "Zresetuj filtr",
   "plugin_navigation_tree_filters_filter": "Filtr",
   "plugin_navigation_tree_filters_include": "Uwzględnij",
   "plugin_navigation_tree_filters_exclude": "Wyklucz",
   "plugin_navigation_tree_filters_submit_fail": "Nie udało się zastosować filtrów",
-  "plugin_navigation_tree_filters_reset_fail": "Nie udało się zresetować filtrów"
+  "plugin_navigation_tree_filters_reset_fail": "Nie udało się zresetować filtrów",
+  "plugin_navigation_tree_filters_scope": "Zakres filtra",
+  "plugin_navigation_tree_filters_user": "Bieżący użytkownik",
+  "plugin_navigation_tree_filters_all_users": "Wszyscy użytkownicy",
+  "plugin_navigation_tree_filters_apply_user": "Zastosuj dla mnie",
+  "plugin_navigation_tree_filters_apply_all_users": "Zastosuj dla wszystkich użytkowników",
+  "plugin_navigation_tree_filters_applied": "Zastosowano filtry",
+  "plugin_navigation_tree_filters_reset_user": "Zresetuj filtry bieżącego użytkownika",
+  "plugin_navigation_tree_filters_reset_all_users": "Zresetuj filtry dla wszystkich użytkowników",
+  "plugin_navigation_tree_filters_hint": "Filtry określają, co użytkownicy widzą w nawigatorze, na listach obiektów i w podpowiedziach SQL. Uprawnienia do bazy danych pozostają bez zmian.",
+  "plugin_navigation_tree_filters_ai_hint": "Te filtry nie wpływają na zakres dostępu AI. Aby zmienić filtry dla AI, użyj funkcji AI Custom Scope.",
+  "plugin_navigation_tree_filters_load_fail": "Nie udało się wczytać filtrów"
 }

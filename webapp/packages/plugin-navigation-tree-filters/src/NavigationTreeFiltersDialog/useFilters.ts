@@ -5,108 +5,132 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, observable } from 'mobx';
+import { action, computed, observable } from 'mobx';
 
 import { useObservableRef } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
-import type { NavigatorNodeFilter } from '@cloudbeaver/core-sdk';
-import type { ILoadableState } from '@cloudbeaver/core-utils';
+import type { IFormState } from '@cloudbeaver/core-ui';
+import { isObjectsEqual } from '@cloudbeaver/core-utils';
 
-interface State extends ILoadableState {
-  filters: Required<NavigatorNodeFilter>;
-  navNodeInfoResource: NavNodeInfoResource;
-  nodePath: string;
-  loading: boolean;
-  loaded: boolean;
-  exception: Error | null;
-  load: () => Promise<void>;
-  include: (value: string | string[]) => void;
-  exclude: (value: string | string[]) => void;
-  deleteInclude: (value: string) => void;
-  deleteExclude: (value: string) => void;
+import { getNavFiltersFormPart } from '../getNavFiltersFormPart.js';
+import type { INavFiltersFormState } from '../NavFiltersFormService.js';
+import type { NavFiltersFormPart } from '../NavFiltersFormPart.js';
+import { getNavFilterDraft, getValidMask, type INavFilterEdit, type NavFilterMasks, updateNavFilterMask } from '../NavNodeFilters.js';
+
+type MaskList = keyof NavFilterMasks;
+
+export interface IFilters {
+  readonly form: IFormState<INavFiltersFormState>;
+  readonly part: NavFiltersFormPart;
+  readonly pending: Record<MaskList, string>;
+  readonly editing: INavFilterEdit | null;
+  readonly editValid: boolean;
+  readonly changed: boolean;
+  readonly dirty: boolean;
+  changeEdit(value: string): void;
+  canAdd(list: MaskList): boolean;
+  add(list: MaskList): void;
+  remove(list: MaskList, mask: string): void;
+  clear(list: MaskList): void;
+  startEdit(list: MaskList, mask: string): void;
+  cancelEdit(): void;
+  finishEdit(): boolean;
 }
 
-export function useFilters(nodePath: string) {
-  const navNodeInfoResource = useService(NavNodeInfoResource);
+export function useFilters(form: IFormState<INavFiltersFormState>): IFilters {
+  const part = getNavFiltersFormPart(form);
 
-  const state = useObservableRef<State>(
+  return useObservableRef(
     () => ({
-      filters: { exclude: [], include: [] },
-      loading: false,
-      loaded: false,
-      exception: null,
-      isLoading() {
-        return this.loading;
+      pending: { include: '', exclude: '' },
+      editing: null as INavFilterEdit | null,
+
+      get draft(): NavFilterMasks | null {
+        return getNavFilterDraft(this.part.state, this.editing);
       },
-      isLoaded() {
-        return this.loaded;
+
+      get editValid(): boolean {
+        return this.draft !== null;
       },
-      isError() {
-        return !!this.exception;
+
+      get changed(): boolean {
+        return this.editing ? !isObjectsEqual(this.part.initialState, this.draft) : this.form.isChanged;
       },
-      async load() {
-        if (this.loaded || this.loading) {
-          return;
-        }
 
-        try {
-          this.loading = true;
-          const filters = await this.navNodeInfoResource.loadNodeFilter(this.nodePath);
+      get dirty(): boolean {
+        return this.changed || Object.values(this.pending).some(value => value.trim().length > 0);
+      },
 
-          if (filters?.exclude) {
-            this.exclude(filters.exclude);
-          }
-
-          if (filters?.include) {
-            this.include(filters.include);
-          }
-
-          this.loaded = true;
-        } catch (exception: any) {
-          this.exception = exception;
-        } finally {
-          this.loading = false;
+      changeEdit(value: string) {
+        if (this.editing) {
+          this.editing.value = value;
         }
       },
-      deleteInclude(value: string) {
-        this.filters.include = this.filters.include.filter(filter => filter !== value);
+
+      canAdd(list: MaskList) {
+        return getValidMask(this.part.state[list], this.pending[list]) !== null;
       },
-      deleteExclude(value: string) {
-        this.filters.exclude = this.filters.exclude.filter(filter => filter !== value);
-      },
-      include(value) {
-        if (Array.isArray(value)) {
-          this.filters.include.push(...value);
-        } else {
-          if (!this.filters.include.includes(value)) {
-            this.filters.include.unshift(value);
-          }
+
+      add(list: MaskList) {
+        const masks = updateNavFilterMask(this.part.state[list], this.pending[list]);
+
+        if (masks) {
+          this.part.state[list] = masks;
+          this.pending[list] = '';
         }
       },
-      exclude(value) {
-        if (Array.isArray(value)) {
-          this.filters.exclude.push(...value);
-        } else {
-          if (!this.filters.exclude.includes(value)) {
-            this.filters.exclude.unshift(value);
-          }
+
+      remove(list: MaskList, mask: string) {
+        this.part.state[list] = this.part.state[list].filter(value => value !== mask);
+      },
+
+      clear(list: MaskList) {
+        if (this.editing?.list === list) {
+          this.cancelEdit();
         }
+
+        this.part.state[list] = [];
+      },
+
+      startEdit(list: MaskList, mask: string) {
+        if (this.finishEdit()) {
+          this.editing = { list, mask, value: mask };
+        }
+      },
+
+      cancelEdit() {
+        this.editing = null;
+      },
+
+      finishEdit(): boolean {
+        if (!this.draft) {
+          return false;
+        }
+
+        if (this.editing) {
+          const { list } = this.editing;
+          this.part.state[list] = this.draft[list];
+          this.cancelEdit();
+        }
+
+        return true;
       },
     }),
     {
-      loading: observable.ref,
-      loaded: observable.ref,
-      exception: observable.ref,
-      filters: observable,
-      load: action.bound,
-      include: action.bound,
-      exclude: action.bound,
-      deleteInclude: action.bound,
-      deleteExclude: action.bound,
+      part: observable.ref,
+      form: observable.ref,
+      pending: observable.deep,
+      editing: observable.deep,
+      draft: computed,
+      changed: computed,
+      dirty: computed,
+      changeEdit: action.bound,
+      add: action.bound,
+      remove: action.bound,
+      clear: action.bound,
+      startEdit: action.bound,
+      cancelEdit: action.bound,
+      finishEdit: action.bound,
     },
-    { nodePath, navNodeInfoResource },
+    { part, form },
   );
-
-  return state;
 }

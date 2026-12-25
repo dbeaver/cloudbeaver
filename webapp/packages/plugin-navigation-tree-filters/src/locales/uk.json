@@ -1,11 +1,26 @@
 {
   "plugin_navigation_tree_filters_title": "Фільтри",
-  "plugin_navigation_tree_filters_info": "Можна використовувати маски (%, _ та *)",
+  "plugin_navigation_tree_filters_navigator": "Фільтри навігатора",
+  "plugin_navigation_tree_filters_info": "У масці % і * замінюють будь-яку кількість символів, а _ — один символ.",
+  "plugin_navigation_tree_filters_invalid": "Введіть непорожню маску, якої ще немає в цьому списку.",
+  "plugin_navigation_tree_filters_placeholder": "Ім’я або маска",
+  "plugin_navigation_tree_filters_empty": "Масок поки немає",
   "plugin_navigation_tree_filters_configuration": "Налаштувати фільтр \"{name}\"",
   "plugin_navigation_tree_filters_reset": "Скинути фільтр",
   "plugin_navigation_tree_filters_filter": "Фільтр",
   "plugin_navigation_tree_filters_include": "Включити",
   "plugin_navigation_tree_filters_exclude": "Виключити",
   "plugin_navigation_tree_filters_submit_fail": "Не вдалося застосувати фільтри",
-  "plugin_navigation_tree_filters_reset_fail": "Не вдалося скинути фільтри"
+  "plugin_navigation_tree_filters_reset_fail": "Не вдалося скинути фільтри",
+  "plugin_navigation_tree_filters_scope": "Для кого діє фільтр",
+  "plugin_navigation_tree_filters_user": "Поточний користувач",
+  "plugin_navigation_tree_filters_all_users": "Усі користувачі",
+  "plugin_navigation_tree_filters_apply_user": "Застосувати для мене",
+  "plugin_navigation_tree_filters_apply_all_users": "Застосувати для всіх",
+  "plugin_navigation_tree_filters_applied": "Фільтри застосовано",
+  "plugin_navigation_tree_filters_reset_user": "Скинути фільтри поточного користувача",
+  "plugin_navigation_tree_filters_reset_all_users": "Скинути фільтри для всіх користувачів",
+  "plugin_navigation_tree_filters_hint": "Фільтри визначають, які об’єкти користувачі бачать у навігаторі, списках об’єктів і підказках SQL. Права доступу до бази даних не змінюються.",
+  "plugin_navigation_tree_filters_ai_hint": "Ці фільтри не впливають на доступ ШІ. Щоб змінити фільтри для ШІ, скористайтеся функцією AI Custom Scope.",
+  "plugin_navigation_tree_filters_load_fail": "Не вдалося завантажити фільтри"
 }

@@ -44,20 +44,9 @@ export class DBObjectResource extends CachedMapResource<string, DBObject> {
     this.navNodeInfoResource.outdateResource(this);
     this.navNodeInfoResource.deleteInResource(this);
 
-    this.navTreeResource.onDataOutdated.addHandler(key => {
-      ResourceKeyUtils.forEach(key, nodeId => {
-        const pageAlias = this.aliases.isAlias(nodeId, CachedResourceOffsetPageKey) || this.aliases.isAlias(nodeId, CachedResourceOffsetPageListKey);
-
-        if (pageAlias) {
-          const pageTarget = this.aliases.isAlias(nodeId, CachedResourceOffsetPageTargetKey);
-          this.markOutdated(DBObjectParentKey(pageTarget?.options.target));
-        }
-
-        if (!isResourceAlias(nodeId)) {
-          this.markOutdated(DBObjectParentKey(nodeId));
-        }
-      });
-    });
+    const markChildrenOutdated = this.markChildrenOutdated.bind(this);
+    this.navTreeResource.onItemDelete.addHandler(markChildrenOutdated);
+    this.navTreeResource.onDataOutdated.addHandler(markChildrenOutdated);
 
     this.beforeLoad.addHandler(async (originalKey, context) => {
       const parentKey = this.aliases.isAlias(originalKey, DBObjectParentKey);
@@ -141,6 +130,21 @@ export class DBObjectResource extends CachedMapResource<string, DBObject> {
     }
 
     return this.data;
+  }
+
+  private markChildrenOutdated(key: ResourceKey<string>): void {
+    ResourceKeyUtils.forEach(key, nodeId => {
+      const pageAlias = this.aliases.isAlias(nodeId, CachedResourceOffsetPageKey) || this.aliases.isAlias(nodeId, CachedResourceOffsetPageListKey);
+
+      if (pageAlias) {
+        const pageTarget = this.aliases.isAlias(nodeId, CachedResourceOffsetPageTargetKey);
+        this.markOutdated(DBObjectParentKey(pageTarget?.options.target));
+      }
+
+      if (!isResourceAlias(nodeId)) {
+        this.markOutdated(DBObjectParentKey(nodeId));
+      }
+    });
   }
 
   private async loadFromChildren(parentId: string, offset: number, limit: number): Promise<DBObject[]> {

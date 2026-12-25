@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -13,85 +13,76 @@ import {
   CommonDialogFooter,
   CommonDialogHeader,
   CommonDialogWrapper,
-  Group,
-  Loader,
-  s,
-  useAutoLoad,
+  InfoItem,
+  StatusMessage,
   useS,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import type { DialogComponentProps } from '@cloudbeaver/core-dialogs';
-import { NotificationService } from '@cloudbeaver/core-events';
-import { type NavNode, NavTreeResource } from '@cloudbeaver/core-navigation-tree';
+import { TabList, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
 
-import { FiltersTable } from './FiltersTable.js';
+import { NavFiltersFormService } from '../NavFiltersFormService.js';
 import styles from './NavigationTreeFiltersDialog.module.css';
-import { useFilters } from './useFilters.js';
+import { type INavFiltersPayload, useNavFiltersDialog } from './useNavFiltersDialog.js';
 
-interface Payload {
-  node: NavNode;
-}
-
-export const NavigationTreeFiltersDialog = observer<DialogComponentProps<Payload>>(function NavigationTreeFiltersDialog({
-  rejectDialog,
-  resolveDialog,
-  payload,
-}) {
+export const NavigationTreeFiltersDialog = observer<DialogComponentProps<INavFiltersPayload>>(function NavigationTreeFiltersDialog(props) {
   const translate = useTranslate();
   const style = useS(styles);
-  const notificationService = useService(NotificationService);
-  const navTreeResource = useService(NavTreeResource);
-  const state = useFilters(payload.node.uri);
-
-  useAutoLoad(NavigationTreeFiltersDialog, state);
-
-  async function submit() {
-    try {
-      await navTreeResource.setFilter(payload.node.uri, state.filters.include, state.filters.exclude);
-      resolveDialog();
-    } catch (exception: any) {
-      notificationService.logException(exception, 'plugin_navigation_tree_filters_submit_fail');
-    }
-  }
+  const navFiltersFormService = useService(NavFiltersFormService);
+  const { filtersByScope, model, scope, path, disabled, canApply, select, close, submit } = useNavFiltersDialog(props);
+  const { form, part } = model;
+  const title = translate('plugin_navigation_tree_filters_configuration', undefined, { name: props.payload.node.name });
+  const applyLabel = scope === 'allUsers' ? 'plugin_navigation_tree_filters_apply_all_users' : 'plugin_navigation_tree_filters_apply_user';
 
   return (
-    <CommonDialogWrapper size="large">
+    <CommonDialogWrapper size="large" aria-label={title} className={style['dialog']}>
       <CommonDialogHeader
-        title={translate('plugin_navigation_tree_filters_configuration', undefined, { name: payload.node.name })}
+        className={style['header']}
+        title={title}
+        subTitle={
+          <span className={style['path']} title={path}>
+            {path}
+          </span>
+        }
         icon="filter"
-        onReject={rejectDialog}
+        onReject={disabled ? undefined : close}
       />
-      <CommonDialogBody noOverflow noBodyPadding>
-        <Loader state={state}>
-          <Group box>
-            <div className={s(style, { tablesContainer: true })}>
-              <div className={s(style, { tableContainer: true })}>
-                <FiltersTable
-                  title={translate('plugin_navigation_tree_filters_include')}
-                  filters={state.filters.include}
-                  onAdd={state.include}
-                  onDelete={state.deleteInclude}
-                />
-              </div>
-              <div className={s(style, { tableContainer: true })}>
-                <FiltersTable
-                  title={translate('plugin_navigation_tree_filters_exclude')}
-                  filters={state.filters.exclude}
-                  onAdd={state.exclude}
-                  onDelete={state.deleteExclude}
-                />
-              </div>
+      <CommonDialogBody noOverflow>
+        {part.exception && (
+          <StatusMessage
+            exception={part.exception}
+            message={
+              part.isLoaded() && !part.isOutdated() ? 'plugin_navigation_tree_filters_submit_fail' : 'plugin_navigation_tree_filters_load_fail'
+            }
+          />
+        )}
+        <div className={style['content']} inert={disabled || !part.isLoaded()}>
+          <TabsState container={navFiltersFormService.parts} formState={form} filtersByScope={filtersByScope} currentTabId={scope} onChange={select}>
+            <TabList aria-label="plugin_navigation_tree_filters_scope" underline />
+            <TabPanelList contents />
+          </TabsState>
+          <div className={style['hints']}>
+            <div aria-live="polite">
+              {model.editValid ? (
+                <InfoItem info="plugin_navigation_tree_filters_info" icon="/icons/preload/info_icon_sm.svg" compact />
+              ) : (
+                <InfoItem className={style['error']} info="plugin_navigation_tree_filters_invalid" icon="/icons/preload/error_icon_sm.svg" compact />
+              )}
             </div>
-          </Group>
-        </Loader>
+            <InfoItem info="plugin_navigation_tree_filters_hint" icon="/icons/preload/info_icon_sm.svg" compact />
+            <InfoItem info="plugin_navigation_tree_filters_ai_hint" icon="/icons/preload/info_icon_sm.svg" compact />
+          </div>
+        </div>
       </CommonDialogBody>
       <CommonDialogFooter>
-        <div className={s(style, { footerContainer: true })}>
-          <Button variant="secondary" onClick={() => rejectDialog()}>
+        <div className={style['footerContainer']}>
+          <Button variant="secondary" disabled={disabled} onClick={close}>
             {translate('ui_close')}
           </Button>
-          <Button onClick={submit}>{translate('ui_apply')}</Button>
+          <Button disabled={!canApply} loader onClick={submit}>
+            {translate(filtersByScope['allUsers'] ? applyLabel : 'ui_apply')}
+          </Button>
         </div>
       </CommonDialogFooter>
     </CommonDialogWrapper>

@@ -1,11 +1,26 @@
 {
   "plugin_navigation_tree_filters_title": "Filter",
-  "plugin_navigation_tree_filters_info": "Sie können Platzhalter (%, _ und *) verwenden",
+  "plugin_navigation_tree_filters_navigator": "Navigatorfilter",
+  "plugin_navigation_tree_filters_info": "In einem Muster stehen % und * für beliebig viele Zeichen und _ für ein einzelnes Zeichen.",
+  "plugin_navigation_tree_filters_invalid": "Geben Sie ein nicht leeres Muster ein, das noch nicht in dieser Liste steht.",
+  "plugin_navigation_tree_filters_placeholder": "Name oder Muster",
+  "plugin_navigation_tree_filters_empty": "Noch keine Muster",
   "plugin_navigation_tree_filters_configuration": "Filter für \"{name}\" konfigurieren",
   "plugin_navigation_tree_filters_reset": "Filter zurücksetzen",
   "plugin_navigation_tree_filters_filter": "Filter",
   "plugin_navigation_tree_filters_include": "Einschließen",
   "plugin_navigation_tree_filters_exclude": "Ausschließen",
   "plugin_navigation_tree_filters_submit_fail": "Filter konnten nicht angewendet werden",
-  "plugin_navigation_tree_filters_reset_fail": "Filter konnten nicht zurückgesetzt werden"
+  "plugin_navigation_tree_filters_reset_fail": "Filter konnten nicht zurückgesetzt werden",
+  "plugin_navigation_tree_filters_scope": "Geltungsbereich",
+  "plugin_navigation_tree_filters_user": "Aktueller Benutzer",
+  "plugin_navigation_tree_filters_all_users": "Alle Benutzer",
+  "plugin_navigation_tree_filters_apply_user": "Für mich anwenden",
+  "plugin_navigation_tree_filters_apply_all_users": "Für alle Benutzer anwenden",
+  "plugin_navigation_tree_filters_applied": "Filter angewendet",
+  "plugin_navigation_tree_filters_reset_user": "Filter des aktuellen Benutzers zurücksetzen",
+  "plugin_navigation_tree_filters_reset_all_users": "Filter für alle Benutzer zurücksetzen",
+  "plugin_navigation_tree_filters_hint": "Filter bestimmen, was Benutzer im Navigator, in der Objektansicht und in SQL-Vorschlägen sehen. Die Datenbankberechtigungen bleiben unverändert.",
+  "plugin_navigation_tree_filters_ai_hint": "Diese Filter haben keinen Einfluss auf den Zugriff der KI. Verwenden Sie AI Custom Scope, um die Filter für die KI zu ändern.",
+  "plugin_navigation_tree_filters_load_fail": "Filter konnten nicht geladen werden"
 }

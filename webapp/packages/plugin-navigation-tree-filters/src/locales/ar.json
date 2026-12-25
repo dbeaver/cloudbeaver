@@ -1,11 +1,26 @@
 {
   "plugin_navigation_tree_filters_title": "عوامل التصفية",
-  "plugin_navigation_tree_filters_info": "يمكنك استخدام أنماط المطابقة (%,_and*)",
+  "plugin_navigation_tree_filters_navigator": "عوامل تصفية المستكشف",
+  "plugin_navigation_tree_filters_info": "في النمط، يطابق الرمزان % و * أي عدد من الأحرف، ويطابق الرمز _ حرفًا واحدًا.",
+  "plugin_navigation_tree_filters_invalid": "أدخل نمطًا غير فارغ وغير موجود في هذه القائمة.",
+  "plugin_navigation_tree_filters_placeholder": "الاسم أو النمط",
+  "plugin_navigation_tree_filters_empty": "لم تتم إضافة أنماط",
   "plugin_navigation_tree_filters_configuration": "إعداد عامل التصفية \"{name}\"",
   "plugin_navigation_tree_filters_reset": "إعادة تعيين عامل التصفية",
   "plugin_navigation_tree_filters_filter": "تصفية",
   "plugin_navigation_tree_filters_include": "تضمين",
   "plugin_navigation_tree_filters_exclude": "استبعاد",
   "plugin_navigation_tree_filters_submit_fail": "تعذر تطبيق عوامل التصفية",
-  "plugin_navigation_tree_filters_reset_fail": "تعذر إعادة تعيين عوامل التصفية"
+  "plugin_navigation_tree_filters_reset_fail": "تعذر إعادة تعيين عوامل التصفية",
+  "plugin_navigation_tree_filters_scope": "نطاق التصفية",
+  "plugin_navigation_tree_filters_user": "المستخدم الحالي",
+  "plugin_navigation_tree_filters_all_users": "جميع المستخدمين",
+  "plugin_navigation_tree_filters_apply_user": "تطبيق عليّ",
+  "plugin_navigation_tree_filters_apply_all_users": "تطبيق على جميع المستخدمين",
+  "plugin_navigation_tree_filters_applied": "تم تطبيق عوامل التصفية",
+  "plugin_navigation_tree_filters_reset_user": "إعادة تعيين عوامل تصفية المستخدم الحالي",
+  "plugin_navigation_tree_filters_reset_all_users": "إعادة تعيين عوامل التصفية لجميع المستخدمين",
+  "plugin_navigation_tree_filters_hint": "تحدد عوامل التصفية ما يراه المستخدمون في المستكشف وقوائم الكائنات واقتراحات SQL. لا تتغير أذونات قاعدة البيانات.",
+  "plugin_navigation_tree_filters_ai_hint": "لا تؤثر هذه الفلاتر على صلاحيات وصول الذكاء الاصطناعي. لتغيير فلاتر الذكاء الاصطناعي، استخدم AI Custom Scope.",
+  "plugin_navigation_tree_filters_load_fail": "تعذر تحميل عوامل التصفية"
 }

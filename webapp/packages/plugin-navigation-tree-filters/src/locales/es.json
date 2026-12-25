@@ -1,11 +1,26 @@
 {
   "plugin_navigation_tree_filters_title": "Filtros",
-  "plugin_navigation_tree_filters_info": "Puede usar máscaras (%, _ y *)",
+  "plugin_navigation_tree_filters_navigator": "Filtros del navegador",
+  "plugin_navigation_tree_filters_info": "En un patrón, % y * representan cualquier cantidad de caracteres y _ representa un solo carácter.",
+  "plugin_navigation_tree_filters_invalid": "Introduzca un patrón no vacío que aún no esté en esta lista.",
+  "plugin_navigation_tree_filters_placeholder": "Nombre o patrón",
+  "plugin_navigation_tree_filters_empty": "Sin patrones",
   "plugin_navigation_tree_filters_configuration": "Configurar filtro de \"{name}\"",
   "plugin_navigation_tree_filters_reset": "Restablecer filtro",
   "plugin_navigation_tree_filters_filter": "Filtro",
   "plugin_navigation_tree_filters_include": "Incluir",
   "plugin_navigation_tree_filters_exclude": "Excluir",
   "plugin_navigation_tree_filters_submit_fail": "No se pudieron aplicar los filtros",
-  "plugin_navigation_tree_filters_reset_fail": "No se pudieron restablecer los filtros"
+  "plugin_navigation_tree_filters_reset_fail": "No se pudieron restablecer los filtros",
+  "plugin_navigation_tree_filters_scope": "Ámbito del filtro",
+  "plugin_navigation_tree_filters_user": "Usuario actual",
+  "plugin_navigation_tree_filters_all_users": "Todos los usuarios",
+  "plugin_navigation_tree_filters_apply_user": "Aplicar para mí",
+  "plugin_navigation_tree_filters_apply_all_users": "Aplicar para todos los usuarios",
+  "plugin_navigation_tree_filters_applied": "Filtros aplicados",
+  "plugin_navigation_tree_filters_reset_user": "Restablecer los filtros del usuario actual",
+  "plugin_navigation_tree_filters_reset_all_users": "Restablecer los filtros para todos los usuarios",
+  "plugin_navigation_tree_filters_hint": "Los filtros determinan qué ven los usuarios en el navegador, las listas de objetos y las sugerencias SQL. Los permisos de la base de datos no cambian.",
+  "plugin_navigation_tree_filters_ai_hint": "Estos filtros no afectan al acceso de la IA. Para cambiar los filtros de la IA, use AI Custom Scope.",
+  "plugin_navigation_tree_filters_load_fail": "No se pudieron cargar los filtros"
 }
