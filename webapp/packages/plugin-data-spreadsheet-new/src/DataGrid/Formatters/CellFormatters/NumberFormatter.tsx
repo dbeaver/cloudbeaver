@@ -13,6 +13,7 @@ import { NullFormatter as GridNullFormatter } from '@cloudbeaver/plugin-data-gri
 
 import { CellContext } from '../../CellRenderer/CellContext.js';
 import { useFormattingContext } from '../../FormattingContext.js';
+import { formatNumberValue } from '../../helpers/formatNumberValue.js';
 import { TableDataContext } from '../../TableDataContext.js';
 import type { ICellFormatterProps } from '../ICellFormatterProps.js';
 
@@ -37,11 +38,7 @@ export const NumberFormatter = observer<ICellFormatterProps>(function NumberForm
   let value = displayValue;
 
   if (formattingContext.formatters) {
-    const numberValue = Number(displayValue);
-
-    if (!isNaN(numberValue) && displayValue.trim() !== '') {
-      value = formattingContext.formatters.number.format(numberValue);
-    }
+    value = formatNumberValue(formattingContext.formatters.number, displayValue);
   }
 
   return (
