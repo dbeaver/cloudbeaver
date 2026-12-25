@@ -12,6 +12,7 @@ import {
   defer,
   delayWhen,
   filter,
+  firstValueFrom,
   from,
   map,
   merge,
@@ -41,6 +42,7 @@ import {
 import { isNetworkFetchError, NetworkError } from './NetworkError.js';
 import type { IBaseServerEvent, IServerEventCallback, IServerEventEmitter, Unsubscribe } from './ServerEventEmitter/IServerEventEmitter.js';
 import { SessionExpireService } from './SessionExpireService.js';
+import { TopicSubscriptions } from './TopicSubscriptions.js';
 import { TransportSubject } from './TransportSubject.js';
 
 export { ServerEventId, SessionEventTopic, ClientEventId };
@@ -69,6 +71,7 @@ export class SessionEventSource implements IServerEventEmitter<ISessionEvent, IS
 
   private readonly errorSubject: Subject<Error>;
   private readonly subject: TransportSubject<ISessionEvent>;
+  private readonly topics: TopicSubscriptions<SessionEventTopic>;
   private readonly oldEventsSubject: Subject<ISessionEvent>;
   private readonly emitSubject: Subject<ISessionEvent>;
   private readonly disconnectSubject: Subject<boolean>;
@@ -86,6 +89,13 @@ export class SessionEventSource implements IServerEventEmitter<ISessionEvent, IS
     this.disconnected = false;
 
     this.subject = new TransportSubject<ISessionEvent>(environmentService);
+    this.topics = new TopicSubscriptions<SessionEventTopic>(async (topicId, subscribe) => {
+      await firstValueFrom(this.subject.ready$.pipe(this.handleDisconnected<void>()));
+      await this.subject.send({
+        id: subscribe ? ClientEventId.CbClientTopicSubscribe : ClientEventId.CbClientTopicUnsubscribe,
+        topicId,
+      });
+    });
 
     const ready$ = defer(() => from(this.onActivate.execute())).pipe(shareReplay(1));
 
@@ -135,13 +145,13 @@ export class SessionEventSource implements IServerEventEmitter<ISessionEvent, IS
     };
   }
 
+  ensureTopicSubscription(topicId: SessionEventTopic): Promise<void> {
+    return this.topics.subscribe(topicId);
+  }
+
   multiplex<T = ISessionEvent>(topicId: SessionEventTopic, mapTo: (event: ISessionEvent) => T = e => e as T): Observable<T> {
     return new Observable((observer: Observer<T>) => {
-      try {
-        this.emitSubject.next({ id: ClientEventId.CbClientTopicSubscribe, topicId } as ITopicSubEvent);
-      } catch (err) {
-        observer.error(err);
-      }
+      void this.ensureTopicSubscription(topicId).catch(error => this.errorSubject.next(error));
 
       const subscription = this.eventsSubject.subscribe({
         next: x => {
@@ -158,11 +168,7 @@ export class SessionEventSource implements IServerEventEmitter<ISessionEvent, IS
       });
 
       return () => {
-        try {
-          this.emitSubject.next({ id: ClientEventId.CbClientTopicUnsubscribe, topicId } as ITopicSubEvent);
-        } catch (err) {
-          observer.error(err);
-        }
+        void this.topics.unsubscribe(topicId).catch(error => this.errorSubject.next(error));
 
         subscription.unsubscribe();
       };
@@ -184,8 +190,8 @@ export class SessionEventSource implements IServerEventEmitter<ISessionEvent, IS
     this.disconnectSubject.next(this.disconnected);
   }
 
-  private handleDisconnected() {
-    return delayWhen<ISessionEvent>(() => {
+  private handleDisconnected<T = ISessionEvent>() {
+    return delayWhen<T>(() => {
       if (this.disconnected) {
         return this.disconnectSubject.pipe(filter(disconnected => !disconnected));
       }
