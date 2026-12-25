@@ -188,7 +188,7 @@ public class LocalAuthProvider implements SMAuthProvider<LocalAuthSession>, SMBr
 
         var replacement = credentialsWithPassword(storedCredentials, newPassword);
         if (smController instanceof CredentialsUpdater updater) {
-            if (!updater.replaceCredentialsIfUnchanged(userName, PROVIDER_ID, storedCredentials, replacement)) {
+            if (!updater.changePasswordIfUnchanged(userName, PROVIDER_ID, storedCredentials, replacement)) {
                 throw new DBException("Invalid user name or password");
             }
         } else {

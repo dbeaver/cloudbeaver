@@ -1573,7 +1573,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         @NotNull String authProviderId,
         @NotNull Map<String, Object> credentials
     ) throws DBException {
-        saveUserCredentials(userId, authProviderId, credentials, null);
+        saveUserCredentials(userId, authProviderId, credentials, null, true);
     }
 
     @Override
@@ -1583,14 +1583,25 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         @NotNull Map<String, Object> expectedCredentials,
         @NotNull Map<String, Object> newCredentials
     ) throws DBException {
-        return saveUserCredentials(userId, providerId, newCredentials, expectedCredentials);
+        return saveUserCredentials(userId, providerId, newCredentials, expectedCredentials, false);
+    }
+
+    @Override
+    public boolean changePasswordIfUnchanged(
+        @NotNull String userId,
+        @NotNull String providerId,
+        @NotNull Map<String, Object> expectedCredentials,
+        @NotNull Map<String, Object> newCredentials
+    ) throws DBException {
+        return saveUserCredentials(userId, providerId, newCredentials, expectedCredentials, true);
     }
 
     private boolean saveUserCredentials(
         @NotNull String userId,
         @NotNull String authProviderId,
         @NotNull Map<String, Object> credentials,
-        @Nullable Map<String, Object> expectedCredentials
+        @Nullable Map<String, Object> expectedCredentials,
+        boolean passwordChange
     ) throws DBException {
         WebAuthProviderDescriptor authProvider = getAuthProvider(authProviderId);
         String resolvedId = resolveCredentialsUserId(authProvider, userId);
@@ -1600,6 +1611,10 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         }
         // Do not hold a database connection while waiting for password hashing.
         var encodedCredentials = encodeCredentials(profile, resolvedId, credentials);
+        // Linking an external identity to the active user must preserve their sessions.
+        boolean revokeSessions = passwordChange && !(authProvider.getInstance() instanceof SMAuthProviderExternal<?>);
+        var current = revokeSessions ? credentialsProvider.getActiveUserCredentials() : null;
+        List<String> sessionIds = List.of();
         try (Connection dbCon = database.openConnection(); JDBCTransaction txn = new JDBCTransaction(dbCon)) {
             try {
                 lockUserRow(dbCon, resolvedId);
@@ -1607,13 +1622,22 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                     txn.rollback();
                     return false;
                 }
+                if (revokeSessions) {
+                    validateSelfServiceSession(dbCon, resolvedId, current);
+                }
                 var existingUser = findUserByCredentials(dbCon, authProvider, credentials, false);
                 if (existingUser != null && !existingUser.equals(resolvedId)) {
                     throw new DBException("Another user is already linked to the specified credentials");
                 }
                 writeUserCredentials(dbCon, resolvedId, authProvider, encodedCredentials);
+                if (revokeSessions) {
+                    // Include expired access tokens whose refresh tokens may still be valid.
+                    sessionIds = JDBCUtils.queryStrings(
+                        dbCon, "SELECT DISTINCT SESSION_ID FROM {table_prefix}CB_AUTH_TOKEN WHERE USER_ID=?", resolvedId
+                    );
+                    invalidateAllUserTokens(dbCon, resolvedId);
+                }
                 txn.commit();
-                return true;
             } catch (DBException | SQLException | RuntimeException e) {
                 try {
                     txn.rollback();
@@ -1624,6 +1648,30 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
             }
         } catch (SQLException e) {
             throw new DBCException("Error saving user credentials in database", e);
+        }
+        // An empty list would close every user's sessions.
+        if (!sessionIds.isEmpty()) {
+            application.getEventController().addEvent(new WSUserCloseSessionsEvent(sessionIds, getSmSessionId(), resolvedId));
+        }
+        return true;
+    }
+
+    private void validateSelfServiceSession(
+        @NotNull Connection dbCon,
+        @NotNull String userId,
+        @Nullable SMCredentials current
+    ) throws SQLException, SMException {
+        if (current == null || !userId.equals(current.getUserId())) {
+            return;
+        }
+        // Another password change may have revoked this token while we waited for the user lock.
+        String sessionId = JDBCUtils.queryString(
+            dbCon,
+            "SELECT SESSION_ID FROM {table_prefix}CB_AUTH_TOKEN WHERE TOKEN_ID=? AND USER_ID=?",
+            current.getSmAccessToken(), userId
+        );
+        if (CommonUtils.isEmpty(sessionId)) {
+            throw new SMException("Session has been revoked");
         }
     }
 
@@ -3006,6 +3054,11 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
             }
         }
 
+        // Serialize token replacement with password changes before consuming the old pair.
+        String updatedAuthRole = preserveAuthRole ? authRole : updateUserAuthRoleIfNeeded(userId, null);
+        if (userId != null) {
+            lockUserRow(dbCon, userId);
+        }
         // Only the request that consumes the old token pair may create its replacement.
         try (PreparedStatement dbStat = dbCon.prepareStatement(
             "DELETE FROM {table_prefix}CB_AUTH_TOKEN " +
@@ -3017,10 +3070,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                 throw new SMException("Invalid or expired refresh token");
             }
         }
-        return generateNewSessionToken(
-            sessionId, userId,
-            preserveAuthRole ? authRole : updateUserAuthRoleIfNeeded(userId, null), dbCon, isServiceToken
-        );
+        return generateNewSessionToken(sessionId, userId, updatedAuthRole, dbCon, isServiceToken);
     }
 
     private void invalidateUserTokens(String smToken) throws DBCException {
@@ -3045,11 +3095,14 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
 
     private void invalidateAllUserTokens(@NotNull String userId) throws DBCException {
         try (Connection dbCon = database.openConnection()) {
-            JDBCUtils.executeStatement(
-                dbCon, "DELETE FROM {table_prefix}CB_AUTH_TOKEN WHERE USER_ID=?", userId);
+            invalidateAllUserTokens(dbCon, userId);
         } catch (SQLException e) {
             throw new DBCException("Session invalidation failed", e);
         }
+    }
+
+    private void invalidateAllUserTokens(@NotNull Connection dbCon, @NotNull String userId) throws SQLException {
+        JDBCUtils.executeStatement(dbCon, "DELETE FROM {table_prefix}CB_AUTH_TOKEN WHERE USER_ID=?", userId);
     }
 
     @NotNull
