@@ -13,6 +13,7 @@ import type { IGridColumnKey, ResultSetCacheAction } from '@cloudbeaver/plugin-d
 
 import { DataGridSettingsService } from '../DataGridSettingsService.js';
 import { detectDateTimeKind } from './helpers/detectDateTimeKind.js';
+import { createNumberFormat } from './helpers/formatNumberValue.js';
 import { DateTimeKind, type IDataGridFormatters, type IFormattingContext } from './FormattingContext.js';
 import type { ITableData } from './TableDataContext.js';
 
@@ -56,7 +57,7 @@ export function useFormatting(tableData: ITableData, cache: ResultSetCacheAction
             month: 'numeric',
             day: 'numeric',
           }),
-          number: new Intl.NumberFormat(locale),
+          number: createNumberFormat(locale),
         };
       },
       getExtendedDateKind(columnKey: IGridColumnKey): DateTimeKind {
