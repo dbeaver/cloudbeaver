@@ -20,7 +20,6 @@ import { AiDatabaseScope } from '@cloudbeaver/core-sdk';
 
 import { AIChatConversationsService, AIChatContext, type IAIChatConversationMenuProps } from '@cloudbeaver/plugin-ai-chat';
 
-import { AIChatConversationCustomScopeResource } from './AIChatConversationCustomScopeResource.js';
 import { AIChatConversationScopeResource } from './AIChatConversationScopeResource.js';
 import { ConnectionInfoAiResource } from '../../ConnectionInfoAiResource.js';
 import { ConnectionInfoAiScopeResource } from '../../ConnectionInfoAiScopeResource.js';
@@ -42,7 +41,6 @@ export const AIChatConversationScope = observer<IAIChatConversationMenuProps>(fu
   const connectionInfoAiScopeResource = useService(ConnectionInfoAiScopeResource);
   const commonDialogService = useService(CommonDialogService);
   const aiChatConversationsService = useService(AIChatConversationsService);
-  const aiChatConversationCustomScopeResource = useService(AIChatConversationCustomScopeResource);
   const aiChatConversationScopeResource = useService(AIChatConversationScopeResource);
 
   const { data: container } = useResource(AIChatConversationScope, ContainerResource, conversation.dataSourceId ?? null);
@@ -64,7 +62,7 @@ export const AIChatConversationScope = observer<IAIChatConversationMenuProps>(fu
 
         const [settings, selectedIds] = await Promise.all([
           connectionInfoAiResource.refresh(key),
-          aiChatConversationCustomScopeResource.refresh(conversation.id),
+          aiChatConversationScopeResource.loadCustomObjectIds(conversation.id),
         ]);
 
         const allowedIds =

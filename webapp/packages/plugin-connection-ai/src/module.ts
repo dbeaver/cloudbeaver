@@ -15,7 +15,6 @@ import { ConnectionFormAiService } from './connection-ai-settings/ConnectionForm
 import { ConnectionAiScopeService } from './connection-custom-scope/connection-ai-settings/ConnectionAiScopeService.js';
 import { AiScopeResource } from './connection-custom-scope/AiScopeResource.js';
 import { AIChatScopeService } from './connection-custom-scope/ai-chat/AIChatScopeService.js';
-import { AIChatConversationCustomScopeResource } from './connection-custom-scope/ai-chat/AIChatConversationCustomScopeResource.js';
 import { AIChatConversationScopeResource } from './connection-custom-scope/ai-chat/AIChatConversationScopeResource.js';
 import { PluginBootstrap } from './PluginBootstrap.js';
 
@@ -30,7 +29,6 @@ export default ModuleRegistry.add({
       .addSingleton(ConnectionFormAiService)
       .addSingleton(AiScopeResource)
       .addSingleton(AIChatScopeService)
-      .addSingleton(AIChatConversationCustomScopeResource)
       .addSingleton(AIChatConversationScopeResource)
       .addSingleton(ConnectionAiSettingsService)
       .addSingleton(ConnectionAiScopeService)

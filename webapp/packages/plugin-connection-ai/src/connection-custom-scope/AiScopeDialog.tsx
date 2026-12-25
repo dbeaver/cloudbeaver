@@ -61,7 +61,8 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, string[]> = o
     return { dataSourceId, conversationId, parentId };
   }
 
-  const { resource: scope, data: root } = useResource(AiScopeDialog, AiScopeResource, allowedIds?.length === 0 ? null : getKey(rootId));
+  const noAllowedObjects = allowedIds?.length === 0;
+  const { resource: scope } = useResource(AiScopeDialog, AiScopeResource, noAllowedObjects ? null : getKey(rootId), { forceSuspense: true });
 
   function isAllowed(id: string) {
     return allowedIds == null || allowedIds.some(parent => id === parent || id.startsWith(parent + '/'));
@@ -72,11 +73,11 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, string[]> = o
   }
 
   function getBranch(id: string) {
-    return id === rootId ? root : scope.get(getKey(id));
+    return noAllowedObjects ? undefined : scope.get(getKey(id));
   }
 
-  function canSelect(id: string) {
-    return isAllowed(id) && isScopeObject(getObject(id));
+  function canSelect(id: string, node = getObject(id)) {
+    return isAllowed(id) && isScopeObject(node);
   }
 
   const selectedIds = payload.selectedIds.filter(isAllowed);
@@ -118,21 +119,15 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, string[]> = o
       return {
         name: node?.name || id,
         icon: node && `platform:/plugin/org.jkiss.dbeaver.model/icons/tree/${icons[node.type]}.svg`,
-        leaf: node && isScopeLeaf(node),
-        selectable: canSelect(id),
+        leaf: !node || isScopeLeaf(node),
+        selectable: node && canSelect(id, node),
       };
     },
     getParent: id => (id.startsWith(MORE_PREFIX) ? id.slice(MORE_PREFIX.length) : getPathParent(id)),
     getChildren(id) {
-      const branch = getBranch(id);
+      const children = [...(getBranch(id)?.keys() ?? [])];
 
-      if (!branch) {
-        return [];
-      }
-
-      const children = [...branch.keys()];
-
-      return hasMorePagesForResourceKey(scope, getKey(id)) ? [...children, MORE_PREFIX + id] : children;
+      return children.length > 0 && hasMorePagesForResourceKey(scope, getKey(id)) ? [...children, MORE_PREFIX + id] : children;
     },
     childrenTransformers: [
       (_, id, children) => children.filter(child => child.startsWith(MORE_PREFIX) || !filter.result || filter.result.visible.has(child)),
@@ -141,16 +136,12 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, string[]> = o
     async load(id) {
       const more = id.startsWith(MORE_PREFIX);
 
-      if (!more) {
-        const node = getObject(id);
-
-        if (!node || isScopeLeaf(node)) {
-          return;
-        }
+      if (id === rootId || (!more && data.getNode(id).leaf)) {
+        return;
       }
 
       try {
-        await scope.loadPage(getKey(more ? id.slice(MORE_PREFIX.length) : id), more);
+        await scope.loadPage(getKey(more ? data.getParent(id)! : id), more);
       } catch (exception: any) {
         if (!more) {
           data.updateState(id, { expanded: false });
