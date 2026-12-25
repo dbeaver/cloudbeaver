@@ -542,7 +542,7 @@ public class WebConnectionInfo {
 
     @Property
     public boolean isCanEdit() {
-        return hasProjectPermission(RMProjectPermission.DATA_SOURCES_EDIT);
+        return canEdit(session, dataSourceContainer);
     }
 
     @Property
@@ -578,12 +578,12 @@ public class WebConnectionInfo {
         return null;
     }
 
-    private boolean hasProjectPermission(@NotNull RMProjectPermission projectPermission) {
+    public static boolean canEdit(@NotNull WebSession session, @NotNull DBPDataSourceContainer dataSourceContainer) {
         DBPProject project = dataSourceContainer.getProject();
         if (!(project instanceof WebProjectImpl webProject)) {
             return false;
         }
-        return SMUtils.hasProjectPermission(session, webProject.getRMProject(), projectPermission);
+        return SMUtils.hasProjectPermission(session, webProject.getRMProject(), RMProjectPermission.DATA_SOURCES_EDIT);
     }
 
     private boolean canViewReadOnlyConnections() {

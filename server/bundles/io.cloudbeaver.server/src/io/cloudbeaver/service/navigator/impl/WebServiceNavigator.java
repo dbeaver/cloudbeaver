@@ -230,7 +230,7 @@ public class WebServiceNavigator implements DBWServiceNavigator {
         try {
             DBNDatabaseNode node = getDatabaseNode(webSession, nodePath);
             DBPDataSourceContainer dataSource = node.getDataSourceContainer();
-            if (!new WebConnectionInfo(webSession, dataSource).isCanEdit()) {
+            if (!WebConnectionInfo.canEdit(webSession, dataSource)) {
                 throw new DBWebException("Connection edit access is required to change shared navigator filters");
             }
             DBXTreeItem itemsMeta = DBNUtils.getValidItemsMeta(webSession.getProgressMonitor(), node);

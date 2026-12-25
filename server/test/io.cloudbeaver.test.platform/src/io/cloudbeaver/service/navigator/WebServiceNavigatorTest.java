@@ -58,6 +58,7 @@ import org.jkiss.dbeaver.registry.*;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.io.StringWriter;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -574,7 +575,7 @@ public class WebServiceNavigatorTest {
     }
 
     @Test
-    void runtimeFiltersRemainIndependentOfSavedLocalFilterGetters() throws Exception {
+    void connectionFilterTracksSharedEditsButIgnoresPersonalAndInheritedFilters() throws Exception {
         Fixture f = new Fixture(true);
         DBSObjectFilter global = filter("global_%", true);
         f.dataSource.setObjectFilter(DBSTable.class, null, global);
@@ -595,6 +596,8 @@ public class WebServiceNavigatorTest {
         }
         f.dataSource.setObjectFilter(DBSTable.class, f.parent, f.shared);
         assertSame(f.shared, f.node.getNodeFilter(f.meta, true));
+        assertFilter(f.info().getFilter(), false, "shared_%", null);
+        f.dataSource.setObjectFilter(DBSTable.class, f.parent, null);
         assertNull(f.info().getFilter());
         assertNull(f.info().getUserFilter());
     }
@@ -684,8 +687,6 @@ public class WebServiceNavigatorTest {
     void personalOnlyDoesNotAppearAsConnectionFilter() throws Exception {
         Fixture f = new Fixture(true);
         f.connectionFilters(List.of());
-        f.sharedGlobal = false;
-        f.dataSource.getObjectFilters().clear();
         assertTrue(service.setUserNavigatorNodeFilter(f.session, "node", List.of("personal_%"), List.of("personal_hidden%")));
 
         DBSObjectFilter runtime = f.node.getNodeFilter(f.meta, true);
@@ -713,7 +714,7 @@ public class WebServiceNavigatorTest {
         assertFilter(runtime, true, "personal_%", "personal_hidden%");
         assertSame(runtime, f.node.getNodeFilter(f.meta, true));
         assertEquals("schema", f.serializer.deserializeObjectFilterConfig(f.savedFilters()).getFirst().objectID());
-        verify(f.rm).getProjectsDataSources("project", new String[] {"connection"});
+        verifyNoInteractions(f.rm);
         f.assertNoSharedSave();
     }
 
@@ -952,23 +953,29 @@ public class WebServiceNavigatorTest {
         verify(f.registry, atLeastOnce()).getPreferenceStore();
         verify(f.registry, atLeastOnce()).getProject();
         verifyNoMoreInteractions(f.registry);
-        verify(f.rm, times(3)).getProjectsDataSources("project", new String[] {"connection"});
+        verifyNoInteractions(f.rm);
         verifyNoInteractions(f.security);
         f.assertNoSharedSave();
     }
 
     @Test
-    void resourceManagerFailurePropagatesInsteadOfReturningLiveFilter() throws Exception {
+    void connectionSerializationPreservesSharedFilterUnderPersonalOverride() throws Exception {
         Fixture f = new Fixture(true);
         f.localShared();
         f.savePersonalFilters(List.of(filterConfig("schema", "personal_%", null)));
-        DBException failure = new DBException("canonical configuration unavailable");
-        when(f.rm.getProjectsDataSources("project", new String[] {"connection"})).thenThrow(failure);
         DBSObjectFilter runtime = f.node.getNodeFilter(f.meta, true);
         assertFilter(runtime, true, "personal_%", null);
 
-        DBWebException error = assertThrows(DBWebException.class, () -> f.info().getFilter());
-        assertSame(failure, error.getCause());
+        var buffer = new StringWriter();
+        try (var writer = JSONUtils.GSON.newJsonWriter(buffer)) {
+            f.serializer.saveObjectFilters(writer, null, f.dataSource, false);
+        }
+        var saved = f.serializer.deserializeObjectFilterConfig(buffer.toString());
+        assertTrue(saved.stream().noneMatch(entry -> entry.filter().getInclude().contains("personal_%")));
+        var local = saved.stream().filter(entry -> "schema".equals(entry.objectID())).findFirst().orElseThrow();
+        assertFilter(local.filter(), false, "shared_%", "shared_hidden%");
+        assertFilter(f.info().getFilter(), false, "shared_%", "shared_hidden%");
+        verifyNoInteractions(f.rm);
         assertSame(runtime, f.node.getNodeFilter(f.meta, true));
         assertFilter(f.info().getUserFilter(), true, "personal_%", null);
         f.assertNoSharedSave();
@@ -1036,6 +1043,20 @@ public class WebServiceNavigatorTest {
         return filter;
     }
 
+    private static class TestDataSource extends DataSourceDescriptor {
+        TestDataSource(@NotNull DataSourceRegistry<?> registry, @NotNull String id) {
+            super(registry, mock(DBPDataSourceConfigurationStorage.class), DataSourceOriginLocal.INSTANCE,
+                id, mock(DBPDriver.class), new DBPConnectionConfiguration());
+        }
+
+        void loadFilters(@NotNull List<FilterSerializer.FilterConfiguration> filters) {
+            clearFilters();
+            for (var entry : filters) {
+                setObjectFilter(entry.typeName(), entry.objectID(), entry.filter());
+            }
+        }
+    }
+
     private static class Fixture {
         final WebSession session = mock(WebSession.class);
         final WebUserContext user = mock(WebUserContext.class);
@@ -1049,11 +1070,10 @@ public class WebServiceNavigatorTest {
         final DBSObjectFilter shared = filter("shared_%", false);
         final DBSObject parent = mock(DBSObject.class, withSettings().extraInterfaces(DBPQualifiedObject.class));
         final WebSessionProjectImpl project;
-        final DataSourceDescriptor dataSource;
+        final TestDataSource dataSource;
         final String projectId;
         final String connectionId;
-        boolean sharedGlobal = true;
-        boolean sharedLocal;
+        List<FilterSerializer.FilterConfiguration> sharedFilters;
         boolean settingsAvailable = true;
         boolean inMemory;
         WebConnectionInfo bindingConnection;
@@ -1098,20 +1118,13 @@ public class WebServiceNavigatorTest {
                 }
             };
             when(registry.getProject()).thenReturn(project);
-            dataSource = spy(new DataSourceDescriptor(registry, mock(DBPDataSourceConfigurationStorage.class),
-                DataSourceOriginLocal.INSTANCE, connectionId, mock(DBPDriver.class), new DBPConnectionConfiguration()));
-            connectionFilters(List.of(filterConfig(null, "shared_%", null)));
+            dataSource = spy(new TestDataSource(registry, connectionId));
             when(registry.getDataSource(connectionId)).thenReturn(dataSource);
-            dataSource.setObjectFilter(DBSTable.class, null, shared);
+            sharedFilters = List.of(new FilterSerializer.FilterConfiguration(DBSTable.class.getName(), null, shared));
+            dataSource.loadFilters(sharedFilters);
             // Model the registry's configuration reload: shared config first, then the actual saved personal JSON.
             doAnswer(invocation -> {
-                dataSource.getObjectFilters().clear();
-                if (sharedGlobal) {
-                    dataSource.setObjectFilter(DBSTable.class, null, shared);
-                }
-                if (sharedLocal) {
-                    dataSource.setObjectFilter(DBSTable.class, parent, shared);
-                }
+                dataSource.loadFilters(sharedFilters);
                 UserDBSObjectFilterUtils.setUserObjectFilters(dataSource, settings());
                 return null;
             }).when(registry).refreshConfig(List.of(connectionId));
@@ -1155,18 +1168,18 @@ public class WebServiceNavigatorTest {
             return settings().get(FILTER_KEY);
         }
 
-        void connectionFilters(List<Map<String, Object>> filters) throws Exception {
-            when(rm.getProjectsDataSources(projectId, new String[] {connectionId})).thenReturn(
-                JSONUtils.GSON.toJson(Map.of("connections", Map.of(connectionId, Map.of("filters", filters)))));
+        void connectionFilters(@NotNull List<Map<String, Object>> filters) {
+            sharedFilters = filters.stream().map(serializer::deserializeObjectFilterConfig).toList();
+            dataSource.loadFilters(sharedFilters);
         }
 
-        void localShared() throws Exception {
-            sharedLocal = true;
+        void localShared() {
             shared.addExclude("shared_hidden%");
-            dataSource.setObjectFilter(DBSTable.class, parent, shared);
-            connectionFilters(List.of(
-                filterConfig("unrelated_schema", "other_shared_%", null),
-                filterConfig("schema", "shared_%", "shared_hidden%")));
+            sharedFilters = List.of(
+                new FilterSerializer.FilterConfiguration(DBSTable.class.getName(), null, shared),
+                serializer.deserializeObjectFilterConfig(filterConfig("unrelated_schema", "other_shared_%", null)),
+                new FilterSerializer.FilterConfiguration(DBSTable.class.getName(), "schema", shared));
+            dataSource.loadFilters(sharedFilters);
         }
 
         void savePersonalFilters(List<Map<String, Object>> filters) throws Exception {

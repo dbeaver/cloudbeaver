@@ -40,7 +40,6 @@ import org.jkiss.dbeaver.registry.RegistryConstants;
 import org.jkiss.dbeaver.registry.UserDBSObjectFilterUtils;
 
 import java.io.IOException;
-import java.io.StringReader;
 import java.io.StringWriter;
 import java.util.List;
 import java.util.Map;
@@ -69,7 +68,7 @@ public final class WebNavigatorFilterUtils {
     public static DBSObjectFilter getConnectionFilter(
         @NotNull DBNDatabaseNode node,
         @Nullable DBXTreeItem itemsMeta
-    ) throws DBException {
+    ) {
         Class<?> childClass = node.getChildrenOrFolderClass(itemsMeta);
         if (childClass == null || !(node.getDataSourceContainer() instanceof DataSourceDescriptor dataSource)) {
             return null;
@@ -80,24 +79,8 @@ public final class WebNavigatorFilterUtils {
             DBSObjectFilter filter = node.getNodeFilter(itemsMeta, true);
             return filter == null || filter.isUserFilter() ? null : new DBSObjectFilter(filter);
         }
-        if (!(dataSource.getProject() instanceof BaseWebProjectImpl project)) {
-            throw new DBWebException("Cannot read connection filters for navigator node '" + node.getNodeUri() + "'");
-        }
-        // Read the canonical configuration through RM, not the user's overlaid session registry. Deserialize
-        // only the filters; do not copy credentials or install any settings in the live datasource.
-        String configuration = project.getResourceController().getProjectsDataSources(
-            project.getId(), new String[] {dataSource.getId()});
-        Map<String, Object> root = JSONUtils.parseMap(JSONUtils.GSON, new StringReader(configuration));
-        Map<String, Object> connection = JSONUtils.getObject(JSONUtils.getObject(root, "connections"), dataSource.getId());
-        if (JSONUtils.getObjectList(connection, RegistryConstants.TAG_FILTERS).isEmpty()) {
-            return null;
-        }
-        FilterLookupDataSource filters = new FilterLookupDataSource(dataSource);
-        FilterSerializer<DataSourceDescriptor> serializer = new FilterSerializer<>();
-        for (Map<String, Object> filter : JSONUtils.getObjectList(connection, RegistryConstants.TAG_FILTERS)) {
-            filters.addFilter(serializer.deserializeObjectFilterConfig(filter));
-        }
-        return filters.getObjectFilter(childClass, node.getFilterObject(), true);
+        DBSObjectFilter filter = dataSource.getConnectionFilter(childClass, node.getFilterObject());
+        return filter == null ? null : new DBSObjectFilter(filter);
     }
 
     public static void setConnectionFilter(
