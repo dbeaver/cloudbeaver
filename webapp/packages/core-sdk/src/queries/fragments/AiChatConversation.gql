@@ -8,7 +8,6 @@ fragment AiChatConversation on AIChatConversationInfo {
   }
   settings {
     metaTransferConfirmed
-    customObjectIds
   }
   waitingForResponse
   promptGeneratorId

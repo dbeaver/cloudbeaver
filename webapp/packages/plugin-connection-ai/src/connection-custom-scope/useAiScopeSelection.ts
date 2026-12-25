@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { action, computed, observable, type ObservableSet } from 'mobx';
+import { action, observable, type ObservableSet } from 'mobx';
 import { useState } from 'react';
 
 import { useObjectRef, useObservableRef } from '@cloudbeaver/core-blocks';
@@ -19,10 +19,8 @@ interface Options {
   canSelect(id: string): boolean;
 }
 
-export interface IAiScopeSelection extends ITreeCheckboxSelection {
+interface IAiScopeSelection extends ITreeCheckboxSelection {
   readonly selectedIds: ObservableSet<string>;
-  readonly parents: ReadonlySet<string>;
-  canSelect(id: string): boolean;
   isInherited(id: string): boolean;
 }
 
@@ -36,7 +34,7 @@ export function useAiScopeSelection(options: Options): Readonly<IAiScopeSelectio
           return selection.isSelected(id);
         },
         get indeterminate(): boolean {
-          return !selection.isSelected(id) && selection.parents.has(id);
+          return !selection.isSelected(id) && [...selection.selectedIds].some(selected => optionsRef.getParents(selected).includes(id));
         },
       })),
   );
@@ -46,10 +44,6 @@ export function useAiScopeSelection(options: Options): Readonly<IAiScopeSelectio
       type: 'checkbox',
       selectionState,
       selectedIds: observable.set(optionsRef.selectedIds),
-      get parents(): ReadonlySet<string> {
-        return new Set([...this.selectedIds].flatMap(optionsRef.getParents));
-      },
-      canSelect: id => optionsRef.canSelect(id),
       isInherited(id: string): boolean {
         return optionsRef.getParents(id).some(parent => this.selectedIds.has(parent));
       },
@@ -77,7 +71,7 @@ export function useAiScopeSelection(options: Options): Readonly<IAiScopeSelectio
         }
       },
     }),
-    { parents: computed, select: action.bound, clear: action.bound, selectAll: action.bound },
+    { select: action.bound, clear: action.bound, selectAll: action.bound },
     false,
     ['getSelection', 'isSelected', 'isInherited'],
   );

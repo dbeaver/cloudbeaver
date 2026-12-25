@@ -30,21 +30,36 @@ import {
 import { GraphQLService, type GetAiScopeObjectsQuery, type GetAiScopeObjectsQueryVariables } from '@cloudbeaver/core-sdk';
 import { getPathParent } from '@cloudbeaver/core-utils';
 
+import { ConnectionInfoAiResource } from '../ConnectionInfoAiResource.js';
+
 export type AiScopeNode = GetAiScopeObjectsQuery['objects'][number];
 type AiScopeKey = Omit<GetAiScopeObjectsQueryVariables, 'offset' | 'limit'>;
 type AiScopeChildren = Map<string, AiScopeNode>;
 
-@injectable(() => [GraphQLService, ConnectionInfoResource, NavTreeSettingsService])
+export function appendScopePage(children: AiScopeChildren, objects: AiScopeNode[], limit: number): { ids: string[]; hasMore: boolean } {
+  const page = objects.slice(0, limit);
+
+  for (const node of page) {
+    children.set(node.id, node);
+  }
+
+  return { ids: page.map(node => node.id), hasMore: objects.length > limit };
+}
+
+@injectable(() => [GraphQLService, ConnectionInfoResource, NavTreeSettingsService, ConnectionInfoAiResource])
 export class AiScopeResource extends CachedMapResource<AiScopeKey, AiScopeChildren> {
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly navTreeSettingsService: NavTreeSettingsService,
+    connectionInfoAiResource: ConnectionInfoAiResource,
   ) {
     super();
 
-    connectionInfoResource.onConnectionClose.addHandler(this.deleteConnection.bind(this));
-    connectionInfoResource.onItemDelete.addHandler(this.deleteConnection.bind(this));
+    connectionInfoResource.onConnectionClose.addHandler(key => this.deleteConnection(key));
+    connectionInfoResource.onItemDelete.addHandler(key => this.deleteConnection(key));
+    // Chat branches depend on the connection's allowed objects.
+    connectionInfoAiResource.onItemUpdate.addHandler(key => this.deleteConnection(key, true));
     // Clearing the connection list on user change does not emit individual deletions.
     connectionInfoResource.onDataUpdate.addHandler(() => {
       if (!connectionInfoResource.keys.length) {
@@ -54,10 +69,7 @@ export class AiScopeResource extends CachedMapResource<AiScopeKey, AiScopeChildr
   }
 
   getNode(dataSourceId: IConnectionInfoParams, id: string, conversationId?: string): AiScopeNode | undefined {
-    const parentId = getPathParent(id);
-
-    // Root children are requested without a parentId.
-    return this.get({ dataSourceId, conversationId, parentId })?.get(id) ?? this.get({ dataSourceId, conversationId })?.get(id);
+    return this.get({ dataSourceId, conversationId, parentId: getPathParent(id) })?.get(id);
   }
 
   async loadPage(key: AiScopeKey, more: boolean): Promise<void> {
@@ -72,8 +84,13 @@ export class AiScopeResource extends CachedMapResource<AiScopeKey, AiScopeChildr
     }
   }
 
-  private deleteConnection(key: ResourceKeySimple<IConnectionInfoParams>): void {
-    this.delete(resourceKeyList(this.keys.filter(({ dataSourceId }) => ResourceKeyUtils.isIntersect(key, dataSourceId, isConnectionInfoParamEqual))));
+  private deleteConnection(key: ResourceKeySimple<IConnectionInfoParams>, chatOnly = false): void {
+    const branches = this.keys.filter(
+      ({ dataSourceId, conversationId }) =>
+        (!chatOnly || conversationId != null) && ResourceKeyUtils.isIntersect(key, dataSourceId, isConnectionInfoParamEqual),
+    );
+
+    this.delete(resourceKeyList(branches));
   }
 
   protected async loader(key: ResourceKey<AiScopeKey>): Promise<Map<AiScopeKey, AiScopeChildren>> {
@@ -88,7 +105,6 @@ export class AiScopeResource extends CachedMapResource<AiScopeKey, AiScopeChildr
       }
 
       const target = CachedResourceOffsetPageTargetKey(params);
-      const page = objects.slice(0, limit);
       const children = this.get(params) ?? new Map<string, AiScopeNode>();
 
       runInAction(() => {
@@ -97,16 +113,9 @@ export class AiScopeResource extends CachedMapResource<AiScopeKey, AiScopeChildr
           this.metadata.delete(target);
         }
 
-        for (const node of page) {
-          children.set(node.id, node);
-        }
-
+        const { ids, hasMore } = appendScopePage(children, objects, limit);
         this.set(params, children);
-        this.offsetPagination.setPage(
-          CachedResourceOffsetPageKey(offset, page.length).setParent(target),
-          page.map(node => node.id),
-          objects.length > limit,
-        );
+        this.offsetPagination.setPage(CachedResourceOffsetPageKey(offset, ids.length).setParent(target), ids, hasMore);
       });
     });
 

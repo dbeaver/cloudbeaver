@@ -24,7 +24,7 @@ interface ScopeFilter {
   readonly result: IScopeFilterResult | null;
 }
 
-export function useScopeFilter(rootId: string, getChildren: (id: string) => AiScopeNode[]): ScopeFilter {
+export function useScopeFilter(rootId: string, getChildren: (id: string) => Iterable<AiScopeNode>): ScopeFilter {
   const options = useObjectRef({ rootId, getChildren });
 
   return useObservableRef<ScopeFilter>(

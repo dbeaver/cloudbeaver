@@ -17,6 +17,7 @@ import {
   CommonDialogWrapper,
   Filter,
   Translate,
+  useResource,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
@@ -53,39 +54,36 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, string[]> = o
   rejectDialog,
 }) {
   const translate = useTranslate();
-  const aiScopeResource = useService(AiScopeResource);
   const notificationService = useService(NotificationService);
   const { rootId, dataSourceId, conversationId, allowedIds } = payload;
+
+  function getKey(parentId: string) {
+    return { dataSourceId, conversationId, parentId };
+  }
+
+  const { resource: scope, data: root } = useResource(AiScopeDialog, AiScopeResource, allowedIds?.length === 0 ? null : getKey(rootId));
 
   function isAllowed(id: string) {
     return allowedIds == null || allowedIds.some(parent => id === parent || id.startsWith(parent + '/'));
   }
 
-  function isVisible(id: string) {
-    return isAllowed(id) || !!allowedIds?.some(child => child.startsWith(id + '/'));
-  }
-
-  function getKey(id: string) {
-    return { dataSourceId, conversationId, parentId: id === rootId ? undefined : id };
-  }
-
   function getObject(id: string) {
-    return aiScopeResource.getNode(dataSourceId, id, conversationId);
+    return scope.getNode(dataSourceId, id, conversationId);
   }
 
-  function getChildren(id: string) {
-    const children = aiScopeResource.get(getKey(id));
-    return children ? [...children.values()].filter(node => isVisible(node.id)) : [];
+  function getBranch(id: string) {
+    return id === rootId ? root : scope.get(getKey(id));
   }
 
-  const selection = useAiScopeSelection({
-    selectedIds: payload.selectedIds.filter(isAllowed),
-    getParents: getPathParents,
-    canSelect: id => isAllowed(id) && isScopeObject(getObject(id)),
-  });
+  function canSelect(id: string) {
+    return isAllowed(id) && isScopeObject(getObject(id));
+  }
+
+  const selectedIds = payload.selectedIds.filter(isAllowed);
+  const selection = useAiScopeSelection({ selectedIds, getParents: getPathParents, canSelect });
 
   const [treeState] = useState(() => {
-    const parents = selection.parents;
+    const parents = new Set(selectedIds.flatMap(getPathParents));
     return new MetadataMap<string, ITreeNodeState>(id => ({
       expanded: parents.has(id) || id === rootId,
       selected: false,
@@ -93,7 +91,7 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, string[]> = o
     }));
   });
 
-  const filter = useScopeFilter(rootId, getChildren);
+  const filter = useScopeFilter(rootId, id => getBranch(id)?.values() ?? []);
   const renderers: INodeRenderer[] = useMemo(
     () => [
       id => {
@@ -121,27 +119,38 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, string[]> = o
         name: node?.name || id,
         icon: node && `platform:/plugin/org.jkiss.dbeaver.model/icons/tree/${icons[node.type]}.svg`,
         leaf: node && isScopeLeaf(node),
+        selectable: canSelect(id),
       };
     },
     getParent: id => (id.startsWith(MORE_PREFIX) ? id.slice(MORE_PREFIX.length) : getPathParent(id)),
     getChildren(id) {
-      const children = getChildren(id).map(node => node.id);
+      const branch = getBranch(id);
 
-      return hasMorePagesForResourceKey(aiScopeResource, getKey(id)) ? [...children, MORE_PREFIX + id] : children;
+      if (!branch) {
+        return [];
+      }
+
+      const children = [...branch.keys()];
+
+      return hasMorePagesForResourceKey(scope, getKey(id)) ? [...children, MORE_PREFIX + id] : children;
     },
     childrenTransformers: [
       (_, id, children) => children.filter(child => child.startsWith(MORE_PREFIX) || !filter.result || filter.result.visible.has(child)),
     ],
     stateTransformers: [(_, id, state) => (filter.result?.expanded.has(id) ? { ...state, expanded: true } : state)],
     async load(id) {
-      if (allowedIds?.length === 0) {
-        return;
-      }
-
       const more = id.startsWith(MORE_PREFIX);
 
+      if (!more) {
+        const node = getObject(id);
+
+        if (!node || isScopeLeaf(node)) {
+          return;
+        }
+      }
+
       try {
-        await aiScopeResource.loadPage(getKey(more ? id.slice(MORE_PREFIX.length) : id), more);
+        await scope.loadPage(getKey(more ? id.slice(MORE_PREFIX.length) : id), more);
       } catch (exception: any) {
         if (!more) {
           data.updateState(id, { expanded: false });
@@ -189,10 +198,7 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, string[]> = o
         <Button type="button" variant="secondary" onClick={() => rejectDialog()}>
           {translate('ui_processing_cancel')}
         </Button>
-        <Button
-          type="button"
-          onClick={() => resolveDialog(getScopeSelectionRoots([...selection.selectedIds].filter(isAllowed), getPathParents).sort())}
-        >
+        <Button type="button" onClick={() => resolveDialog(getScopeSelectionRoots(selection.selectedIds, getPathParents).sort())}>
           {translate('ui_apply')}
         </Button>
       </CommonDialogFooter>

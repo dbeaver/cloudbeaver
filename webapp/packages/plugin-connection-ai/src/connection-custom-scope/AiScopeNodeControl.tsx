@@ -10,22 +10,20 @@ import { forwardRef, use } from 'react';
 import { observer } from 'mobx-react-lite';
 
 import { TreeNodeSelect, TreeNodeControl, TreeNodeExpand, TreeNodeIcon, TreeNodeName, useTranslate } from '@cloudbeaver/core-blocks';
+import { getPathParents } from '@cloudbeaver/core-utils';
 import { TreeContext, TreeDataContext, TreeSelectionContext, type NodeControlComponent } from '@cloudbeaver/plugin-navigation-tree';
-
-import type { IAiScopeSelection } from './useAiScopeSelection.js';
 
 export const AiScopeNodeControl: NodeControlComponent = observer(
   forwardRef(function AiScopeNodeControl({ nodeId }, ref) {
     const data = use(TreeDataContext)!;
     const tree = use(TreeContext)!;
-    const selection = use(TreeSelectionContext) as IAiScopeSelection;
+    const selection = use(TreeSelectionContext)!;
     const translate = useTranslate();
     const node = data.getNode(nodeId);
     const { selected, indeterminate } = selection.getSelection(nodeId);
-    const inherited = selection.isInherited(nodeId);
-    const selectable = selection.canSelect(nodeId);
-    const { expanded } = data.getState(nodeId);
-    const emptyFolder = !node.leaf && expanded && data.getUnfilteredChildren(nodeId).length === 0;
+    const inherited = getPathParents(nodeId).some(parent => selection.isSelected(parent));
+    const selectable = 'selectable' in node && node.selectable === true;
+    const emptyFolder = !node.leaf && data.getState(nodeId).expanded && data.getUnfilteredChildren(nodeId).length === 0;
     const disabled = !selectable || (emptyFolder && !selected) || inherited;
 
     return (
@@ -38,10 +36,10 @@ export const AiScopeNodeControl: NodeControlComponent = observer(
         <TreeNodeSelect
           aria-label={node.name}
           selected={selectable && selected}
-          indeterminate={indeterminate}
+          indeterminate={selectable && indeterminate}
           disabled={disabled}
           title={disabled ? translate(inherited ? 'plugin_ai_scope_inherited' : 'plugin_ai_scope_folder') : undefined}
-          onSelect={() => selection.select(nodeId)}
+          onSelect={() => (selection.type === 'checkbox' ? selection.select(nodeId) : undefined)}
         />
         <TreeNodeExpand disabled={emptyFolder} leaf={node.leaf} />
         <TreeNodeIcon className="tw:w-4! tw:h-4! tw:mx-2!" icon={node.icon} />
