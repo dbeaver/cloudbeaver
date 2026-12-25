@@ -959,6 +959,37 @@ public class WebServiceNavigatorTest {
     }
 
     @Test
+    void sharedEditsUseRegistryAndKeepPersonalFilterActive() throws Exception {
+        Fixture f = new Fixture(true);
+        f.localShared();
+        f.savePersonalFilters(List.of(filterConfig("schema", "personal_%", null)));
+        DBSObjectFilter personal = f.node.getNodeFilter(f.meta, true);
+        clearInvocations(f.registry);
+
+        WebNavigatorFilterUtils.setConnectionFilter(f.node, f.meta, filter("edited_%", false));
+        assertFilter(f.info().getFilter(), false, "edited_%", null);
+        assertSame(personal, f.node.getNodeFilter(f.meta, true));
+        WebNavigatorFilterUtils.setConnectionFilter(f.node, f.meta, null);
+        assertNull(f.info().getFilter());
+        assertSame(personal, f.node.getNodeFilter(f.meta, true));
+        verify(f.registry, times(2)).updateDataSource(f.dataSource, false);
+        verify(f.registry, never()).refreshConfig(anyList());
+        verifyNoInteractions(f.rm);
+    }
+
+    @Test
+    void failedSharedSaveRestoresConnectionFilter() throws Exception {
+        Fixture f = new Fixture(true);
+        f.localShared();
+        doThrow(new DBException("storage unavailable")).when(f.registry).checkForErrors();
+
+        assertThrows(DBException.class,
+            () -> WebNavigatorFilterUtils.setConnectionFilter(f.node, f.meta, filter("edited_%", false)));
+        assertFilter(f.info().getFilter(), false, "shared_%", "shared_hidden%");
+        assertSame(f.shared, f.node.getNodeFilter(f.meta, true));
+    }
+
+    @Test
     void connectionSerializationPreservesSharedFilterUnderPersonalOverride() throws Exception {
         Fixture f = new Fixture(true);
         f.localShared();
