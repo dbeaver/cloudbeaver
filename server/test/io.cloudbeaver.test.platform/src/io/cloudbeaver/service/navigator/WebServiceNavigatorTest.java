@@ -93,7 +93,7 @@ public class WebServiceNavigatorTest {
         assertTrue(local.isEnabled());
         assertEquals(List.of("mine_%"), local.getInclude());
         assertEquals(List.of("mine_hidden%"), local.getExclude());
-        // The personal getter now deserializes an independent saved-settings snapshot.
+        // The web API returns a snapshot of the registry entry.
         DBSObjectFilter runtime = f.node.getNodeFilter(f.meta, true);
         assertNotSame(local, runtime);
         assertEquals(local, runtime);
@@ -296,13 +296,13 @@ public class WebServiceNavigatorTest {
     }
 
     @Test
-    void nodeResetAndNullIncludeDeletionUseSavedPersonalFilterAfterRuntimeSharedOverwrite() throws Exception {
+    void nodeResetAndNullIncludeDeletionUsePersonalFilterAfterConnectionEdit() throws Exception {
         for (boolean reset : List.of(true, false)) {
             Fixture f = new Fixture(true);
             f.localShared();
             f.savePersonalFilters(List.of(filterConfig("schema", "saved_personal_%", "saved_hidden%")));
-            f.dataSource.setObjectFilter(DBSTable.class, f.parent, f.shared);
-            assertSame(f.shared, f.node.getNodeFilter(f.meta, true));
+            f.dataSource.setConnectionFilter(DBSTable.class, f.parent, filter("edited_%", false));
+            assertSame(f.dataSource.getUserFilter(DBSTable.class, f.parent), f.node.getNodeFilter(f.meta, true));
             assertFilter(f.info().getUserFilter(), true, "saved_personal_%", "saved_hidden%");
             clearInvocations(f.security, f.registry, f.node);
 
@@ -763,16 +763,16 @@ public class WebServiceNavigatorTest {
     }
 
     @Test
-    void creatingPersonalFilterPreservesUnrelatedSavedFilterOverwrittenInRuntime() throws Exception {
-        assertPersonalWritePreservesSavedFilterOverwrittenInRuntime(false);
+    void creatingPersonalFilterPreservesUnrelatedOverride() throws Exception {
+        assertPersonalWritePreservesUnrelatedOverride(false);
     }
 
     @Test
-    void updatingPersonalFilterPreservesUnrelatedSavedFilterOverwrittenInRuntime() throws Exception {
-        assertPersonalWritePreservesSavedFilterOverwrittenInRuntime(true);
+    void updatingPersonalFilterPreservesUnrelatedOverride() throws Exception {
+        assertPersonalWritePreservesUnrelatedOverride(true);
     }
 
-    private void assertPersonalWritePreservesSavedFilterOverwrittenInRuntime(boolean update) throws Exception {
+    private void assertPersonalWritePreservesUnrelatedOverride(boolean update) throws Exception {
         Fixture f = new Fixture(true);
         f.localShared();
         DBNDatabaseNode second = f.node("second", "other_schema");
@@ -782,9 +782,8 @@ public class WebServiceNavigatorTest {
         if (update) {
             service.setUserNavigatorNodeFilter(f.session, "second", List.of("old_b_%"), null);
         }
-        // Saved A remains personal, but its live entry no longer has the personal flag.
-        f.dataSource.setObjectFilter(DBSTable.class, f.parent, f.shared);
-        assertSame(f.shared, f.node.getNodeFilter(f.meta, true));
+        f.dataSource.setConnectionFilter(DBSTable.class, f.parent, filter("edited_%", false));
+        assertSame(f.dataSource.getUserFilter(DBSTable.class, f.parent), f.node.getNodeFilter(f.meta, true));
         assertFilter(f.info().getUserFilter(), true, "saved_a_%", "saved_a_hidden%");
         clearInvocations(f.security, f.registry, f.node, second);
 
@@ -825,7 +824,8 @@ public class WebServiceNavigatorTest {
             if (update) {
                 service.setUserNavigatorNodeFilter(f.session, "second", List.of("old_b_%"), null);
             }
-            f.dataSource.setObjectFilter(DBSTable.class, f.parent, f.shared);
+            DBSObjectFilter previousA = f.node.getNodeFilter(f.meta, true);
+            f.dataSource.setConnectionFilter(DBSTable.class, f.parent, filter("edited_%", false));
             Map<String, String> before = Map.copyOf(f.settings());
             DBSObjectFilter previousB = second.getNodeFilter(f.meta, true);
             clearInvocations(f.security, f.registry, f.node, second, f.dataSource);
@@ -837,7 +837,7 @@ public class WebServiceNavigatorTest {
 
             assertSame(failure, error.getCause());
             assertEquals(before, f.settings());
-            assertSame(f.shared, f.node.getNodeFilter(f.meta, true));
+            assertSame(previousA, f.node.getNodeFilter(f.meta, true));
             assertSame(previousB, second.getNodeFilter(f.meta, true));
             assertFilter(f.info().getUserFilter(), true, "saved_a_%", null);
             if (update) {
@@ -851,6 +851,23 @@ public class WebServiceNavigatorTest {
             verify(f.dataSource, never()).setObjectFilter(any(Class.class), any(), any());
             f.assertNoSharedSave();
         }
+    }
+
+    @Test
+    void localConnectionFilterPrecedesInheritedUserFilterUntilOverridden() throws Exception {
+        Fixture f = new Fixture(true);
+        f.localShared();
+        f.savePersonalFilters(List.of(filterConfig(null, "personal_global_%", null)));
+        assertSame(f.shared, f.node.getNodeFilter(f.meta, false));
+        assertNull(f.dataSource.getUserFilter(DBSTable.class, f.parent));
+
+        DBSObjectFilter disabled = filter("disabled_%", true);
+        disabled.setEnabled(false);
+        f.dataSource.setUserFilter(DBSTable.class, f.parent, disabled);
+        assertSame(disabled, f.node.getNodeFilter(f.meta, true));
+        assertSame(f.dataSource.getUserFilter(DBSTable.class, null), f.node.getNodeFilter(f.meta, false));
+        f.dataSource.setUserFilter(DBSTable.class, f.parent, null);
+        assertSame(f.shared, f.node.getNodeFilter(f.meta, false));
     }
 
     @Test
@@ -869,18 +886,21 @@ public class WebServiceNavigatorTest {
     }
 
     @Test
-    void savedPersonalFilterSurvivesRuntimeMapBeingOverwrittenWithSharedFilter() throws Exception {
+    void personalGetterAndPresenceFlagUseRegistryWithoutReadingSavedSettings() throws Exception {
         Fixture f = new Fixture(true);
         f.localShared();
         f.savePersonalFilters(List.of(filterConfig("schema", "saved_personal_%", "saved_hidden%")));
         String saved = f.savedFilters();
-        f.dataSource.setObjectFilter(DBSTable.class, f.parent, f.shared);
+        DBSObjectFilter personal = filter("in_memory_%", true);
+        f.dataSource.setUserFilter(DBSTable.class, f.parent, personal);
+        f.settingsAvailable = false;
 
-        assertSame(f.shared, f.node.getNodeFilter(f.meta, true));
-        assertFilter(f.info().getUserFilter(), true, "saved_personal_%", "saved_hidden%");
+        assertTrue(UserDBSObjectFilterUtils.hasUserFilters(f.dataSource));
+        assertEquals(personal, f.info().getUserFilter());
         assertFilter(f.info().getFilter(), false, "shared_%", "shared_hidden%");
+        f.settingsAvailable = true;
         assertEquals(saved, f.savedFilters());
-        assertSame(f.shared, f.node.getNodeFilter(f.meta, true));
+        assertSame(personal, f.node.getNodeFilter(f.meta, true));
         f.assertNoSharedSave();
     }
 
@@ -935,10 +955,9 @@ public class WebServiceNavigatorTest {
         }
 
         List<FilterMapping> after = List.copyOf(f.dataSource.getObjectFilters());
-        assertEquals(mappings.size(), after.size());
-        for (int i = 0; i < mappings.size(); i++) {
-            assertSame(mappings.get(i), after.get(i));
-        }
+        assertEquals(mappings, after);
+        assertSame(runtime, f.dataSource.getUserFilter(DBSTable.class, f.parent));
+        assertSame(f.shared, f.dataSource.getConnectionFilter(DBSTable.class, f.parent));
         assertEquals(settings, f.settings());
         assertSame(navigatorSettings, f.dataSource.getNavigatorSettings());
         assertFilter(runtime, true, "personal_%", "personal_hidden%");
@@ -950,7 +969,7 @@ public class WebServiceNavigatorTest {
         assertEquals(Map.of("live-auth", "live-secret"), credentials.getAuthProperties());
         verify(f.dataSource, never()).getConnectionConfiguration();
         verify(f.dataSource, never()).setObjectFilter(any(Class.class), any(), any());
-        verify(f.registry, atLeastOnce()).getPreferenceStore();
+        verify(f.registry, never()).getPreferenceStore();
         verify(f.registry, atLeastOnce()).getProject();
         verifyNoMoreInteractions(f.registry);
         verifyNoInteractions(f.rm);
