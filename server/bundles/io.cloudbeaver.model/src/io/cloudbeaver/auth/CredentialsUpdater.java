@@ -31,4 +31,14 @@ public interface CredentialsUpdater {
         @NotNull Map<String, Object> expectedCredentials,
         @NotNull Map<String, Object> newCredentials
     ) throws DBException;
+
+    /** Explicit password changes may revoke sessions, unlike transparent storage upgrades. */
+    default boolean changePasswordIfUnchanged(
+        @NotNull String userId,
+        @NotNull String providerId,
+        @NotNull Map<String, Object> expectedCredentials,
+        @NotNull Map<String, Object> newCredentials
+    ) throws DBException {
+        return replaceCredentialsIfUnchanged(userId, providerId, expectedCredentials, newCredentials);
+    }
 }

@@ -54,7 +54,10 @@ public class WebConnectionConfigInputHandler<T extends WebConnectionConfig, C ex
         if (CommonUtils.isEmpty(driverId)) {
             throw new DBWebException("Driver must be specified");
         }
-        DBPDriver driver = WebDataSourceUtils.getDriverById(driverId);
+        DBPDriver driver = webSession.getApplication().getDriverRegistry().getApplicableDrivers().stream()
+            .filter(candidate -> driverId.equals(candidate.getFullId()))
+            .findFirst()
+            .orElseThrow(() -> new DBWebException("Driver '" + driverId + "' is not available"));
 
         C newDataSource = createDataSourceContainerFromInput(driver);
 
