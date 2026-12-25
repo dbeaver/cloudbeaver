@@ -7,7 +7,7 @@
  */
 
 import { observer } from 'mobx-react-lite';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import {
   Button,
@@ -22,22 +22,23 @@ import {
 import { useService } from '@cloudbeaver/core-di';
 import type { DialogComponent } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
+import { hasMorePagesForResourceKey } from '@cloudbeaver/core-resource';
 import { AiScopeObjectType } from '@cloudbeaver/core-sdk';
-import { getPathParents, MetadataMap } from '@cloudbeaver/core-utils';
+import { getPathParent, getPathParents, MetadataMap } from '@cloudbeaver/core-utils';
 import { Tree, useTreeData, type INodeRenderer, type ITreeNodeState } from '@cloudbeaver/plugin-navigation-tree';
 
 import { useAiScopeSelection } from './useAiScopeSelection.js';
 import { AiScopeNode } from './AiScopeNode.js';
+import { AiScopeMoreNode } from './AiScopeMoreNode.js';
 import { isScopeLeaf } from './isScopeLeaf.js';
 import { isScopeObject } from './isScopeObject.js';
+import { MORE_PREFIX } from './MORE_PREFIX.js';
 import { useScopeFilter } from './useScopeFilter.js';
 import { AiScopeFilterMenu } from './AiScopeFilterMenu.js';
-import { AiScopeResource, type AiScopeNode as ScopeNode } from './AiScopeResource.js';
+import { AiScopeResource } from './AiScopeResource.js';
 import type { IAiScopeDialogPayload } from './IAiScopeDialogPayload.js';
 import { getScopeSelectionRoots } from './getScopeSelectionRoots.js';
 
-const renderers: INodeRenderer[] = [() => AiScopeNode];
-const nameOrder = new Intl.Collator(undefined, { sensitivity: 'accent' });
 const icons = {
   [AiScopeObjectType.Folder]: 'folder',
   [AiScopeObjectType.Catalog]: 'database',
@@ -72,27 +73,9 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, string[]> = o
     return aiScopeResource.getNode(dataSourceId, id, conversationId);
   }
 
-  function getDirectChildren(id: string) {
+  function getChildren(id: string) {
     const children = aiScopeResource.get(getKey(id));
     return children ? [...children.values()].filter(node => isVisible(node.id)) : [];
-  }
-
-  async function loadBranch(id: string): Promise<void> {
-    const key = getKey(id);
-
-    if (aiScopeResource.getException(key)) {
-      await aiScopeResource.refresh(key);
-    } else {
-      await aiScopeResource.load(key);
-    }
-
-    const folders = getDirectChildren(id).filter(node => node.type === AiScopeObjectType.Folder);
-    await Promise.all(folders.map(folder => loadBranch(folder.id)));
-  }
-
-  // Keep the original URIs, but skip folder levels in the picker.
-  function getChildren(id: string): ScopeNode[] {
-    return getDirectChildren(id).flatMap(node => (node.type === AiScopeObjectType.Folder ? getChildren(node.id) : node));
   }
 
   const selection = useAiScopeSelection({
@@ -111,10 +94,27 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, string[]> = o
   });
 
   const filter = useScopeFilter(rootId, getChildren);
+  const renderers: INodeRenderer[] = useMemo(
+    () => [
+      id => {
+        if (id.startsWith(MORE_PREFIX)) {
+          return AiScopeMoreNode;
+        }
+
+        return AiScopeNode;
+      },
+    ],
+    [],
+  );
+
   const data = useTreeData({
     rootId,
     externalState: treeState,
     getNode(id) {
+      if (id.startsWith(MORE_PREFIX)) {
+        return { name: translate('ui_load_more'), leaf: true };
+      }
+
       const node = getObject(id);
 
       return {
@@ -123,15 +123,14 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, string[]> = o
         leaf: node && isScopeLeaf(node),
       };
     },
-    getChildren: id =>
-      getChildren(id)
-        .sort((a, b) => nameOrder.compare(a.name, b.name))
-        .map(node => node.id),
+    getParent: id => (id.startsWith(MORE_PREFIX) ? id.slice(MORE_PREFIX.length) : getPathParent(id)),
+    getChildren(id) {
+      const children = getChildren(id).map(node => node.id);
+
+      return hasMorePagesForResourceKey(aiScopeResource, getKey(id)) ? [...children, MORE_PREFIX + id] : children;
+    },
     childrenTransformers: [
-      (_, id, children) => {
-        const { result } = filter;
-        return result ? children.filter(child => result.visible.has(child)) : children;
-      },
+      (_, id, children) => children.filter(child => child.startsWith(MORE_PREFIX) || !filter.result || filter.result.visible.has(child)),
     ],
     stateTransformers: [(_, id, state) => (filter.result?.expanded.has(id) ? { ...state, expanded: true } : state)],
     async load(id) {
@@ -139,10 +138,15 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, string[]> = o
         return;
       }
 
+      const more = id.startsWith(MORE_PREFIX);
+
       try {
-        await loadBranch(id);
+        await aiScopeResource.loadPage(getKey(more ? id.slice(MORE_PREFIX.length) : id), more);
       } catch (exception: any) {
-        data.updateState(id, { expanded: false });
+        if (!more) {
+          data.updateState(id, { expanded: false });
+        }
+
         notificationService.logException(exception, 'plugin_ai_scope_load_error');
       }
     },

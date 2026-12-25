@@ -166,7 +166,9 @@ public interface DBWServiceAI extends DBWService {
         @NotNull DataSourceId dataSourceId,
         @Nullable String parentId,
         @Nullable String conversationId,
-        @Nullable DBNBrowseSettings navigatorSettings
+        @Nullable DBNBrowseSettings navigatorSettings,
+        @Nullable Integer offset,
+        @Nullable Integer limit
     ) throws DBWebException;
 
     @NotNull

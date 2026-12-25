@@ -356,7 +356,8 @@ extend type Query @since(version: "23.2.2") {
     aiListChatConversations(dataSourceId: DataSourceIdInput): [AIChatConversationInfo!]! @since(version: "25.1.1")
 
     """
-    Direct children of a scope URI. Folders can be expanded but cannot be selected.
+    Direct children of a scope URI, paged after filtering and sorting by name.
+    Folders are hidden by default and cannot be selected.
     navigatorSettings applies to the entire AI scope navigator across all connections in this session.
     """
     aiScopeObjects(
@@ -364,6 +365,8 @@ extend type Query @since(version: "23.2.2") {
         parentId: ID
         conversationId: ID
         navigatorSettings: NavigatorSettingsInput
+        offset: Int
+        limit: Int
     ): [AIScopeObject!]! @since(version: "26.3.2")
 
     "Returns AI settings for the specified connection."

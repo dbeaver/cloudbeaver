@@ -8,7 +8,7 @@
 
 import { computed, observable } from 'mobx';
 
-import { useObservableRef } from '@cloudbeaver/core-blocks';
+import { useObjectRef, useObservableRef } from '@cloudbeaver/core-blocks';
 import { getPathParents } from '@cloudbeaver/core-utils';
 
 import type { AiScopeNode } from './AiScopeResource.js';
@@ -25,7 +25,9 @@ interface ScopeFilter {
 }
 
 export function useScopeFilter(rootId: string, getChildren: (id: string) => AiScopeNode[]): ScopeFilter {
-  return useObservableRef(
+  const options = useObjectRef({ rootId, getChildren });
+
+  return useObservableRef<ScopeFilter>(
     () => ({
       query: '',
       containers: true,
@@ -37,10 +39,10 @@ export function useScopeFilter(rootId: string, getChildren: (id: string) => AiSc
 
         const items: { uri: string; name: string }[] = [];
         const loadedIds: string[] = [];
-        const pending = [this.rootId];
+        const pending = [options.rootId];
 
         while (pending.length) {
-          for (const node of this.getChildren(pending.pop()!)) {
+          for (const node of options.getChildren(pending.pop()!)) {
             loadedIds.push(node.id);
             const leaf = isScopeLeaf(node);
 
@@ -57,14 +59,7 @@ export function useScopeFilter(rootId: string, getChildren: (id: string) => AiSc
         return getScopeFilterResult(this.query.trim(), items, loadedIds, getPathParents);
       },
     }),
-    {
-      query: observable.ref,
-      containers: observable.ref,
-      objects: observable.ref,
-      result: computed,
-      rootId: observable.ref,
-      getChildren: observable.ref,
-    },
-    { rootId, getChildren },
+    { query: observable.ref, containers: observable.ref, objects: observable.ref, result: computed },
+    false,
   );
 }

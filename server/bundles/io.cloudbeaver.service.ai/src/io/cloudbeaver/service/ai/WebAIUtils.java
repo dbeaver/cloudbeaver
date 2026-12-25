@@ -20,6 +20,7 @@ import io.cloudbeaver.DBWebException;
 import io.cloudbeaver.model.session.WebSession;
 import io.cloudbeaver.service.ai.model.WebAIChatConversation;
 import io.cloudbeaver.service.ai.model.WebAIMessage;
+import io.cloudbeaver.service.ai.model.WebAIScopeObject;
 import io.cloudbeaver.service.ai.model.WebAISendChatMessageInfo;
 import io.cloudbeaver.service.ai.model.WebAiChatResponseConsumer;
 import io.cloudbeaver.service.ai.model.events.WSAiChatMessageChunkEvent;
@@ -46,10 +47,12 @@ import org.jkiss.dbeaver.model.navigator.DBNNode;
 import org.jkiss.dbeaver.model.runtime.AbstractJob;
 import org.jkiss.dbeaver.model.runtime.DBRProgressMonitor;
 import org.jkiss.dbeaver.model.struct.DBSObject;
+import org.jkiss.dbeaver.registry.DataSourceNavigatorSettings;
 import org.jkiss.utils.CommonUtils;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -75,9 +78,31 @@ public class WebAIUtils {
         }
         return session.getAttribute(
             AIScopeNavigator.class.getName(),
-            key -> new AIScopeNavigator(workspace, connection.getNavigatorSettings()),
+            key -> {
+                var settings = new DataSourceNavigatorSettings(connection.getNavigatorSettings());
+                settings.setShowOnlyEntities(true);
+                settings.setHideFolders(true);
+                return new AIScopeNavigator(workspace, settings);
+            },
             AIScopeNavigator::dispose
         );
+    }
+
+    @NotNull
+    public static List<WebAIScopeObject> getScopePage(
+        @NotNull List<WebAIScopeObject> objects,
+        @Nullable Integer offset,
+        @Nullable Integer limit
+    ) throws DBWebException {
+        if ((offset != null && offset < 0) || (limit != null && limit < 0)) {
+            throw new DBWebException("AI scope offset and limit must be non-negative");
+        }
+        return objects.stream()
+            .sorted(Comparator.comparing(WebAIScopeObject::name, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(WebAIScopeObject::id))
+            .skip(offset == null ? 0 : offset)
+            .limit(limit == null ? objects.size() : limit)
+            .toList();
     }
 
     @NotNull

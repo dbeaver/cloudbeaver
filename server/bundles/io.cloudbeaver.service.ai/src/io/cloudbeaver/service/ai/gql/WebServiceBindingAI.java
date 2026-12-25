@@ -96,7 +96,9 @@ public class WebServiceBindingAI extends WebServiceBindingBase<DBWServiceAI> imp
                     JSONUtils.deserializeObject(getArgumentVal(env, "dataSourceId"), DataSourceId.class),
                     env.getArgument("parentId"),
                     env.getArgument("conversationId"),
-                    WebServiceUtils.parseNavigatorSettings(env.getArgument("navigatorSettings"))
+                    WebServiceUtils.parseNavigatorSettings(env.getArgument("navigatorSettings")),
+                    env.getArgument("offset"),
+                    env.getArgument("limit")
                 )
             ).dataFetcher(
                 "aiDataSourceSettings",

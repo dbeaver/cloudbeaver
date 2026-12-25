@@ -6,6 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { runInAction } from 'mobx';
+
 import {
   CONNECTION_INFO_PARAM_SCHEMA,
   ConnectionInfoResource,
@@ -13,9 +15,13 @@ import {
   type IConnectionInfoParams,
 } from '@cloudbeaver/core-connections';
 import { injectable } from '@cloudbeaver/core-di';
+import { NavTreeSettingsService } from '@cloudbeaver/core-navigation-tree';
 import {
   CachedMapResource,
-  isResourceAlias,
+  CachedResourceOffsetPageKey,
+  CachedResourceOffsetPageTargetKey,
+  getNextPageOffset,
+  getOffsetPageKeyInfo,
   resourceKeyList,
   ResourceKeyUtils,
   type ResourceKey,
@@ -25,14 +31,15 @@ import { GraphQLService, type GetAiScopeObjectsQuery, type GetAiScopeObjectsQuer
 import { getPathParent } from '@cloudbeaver/core-utils';
 
 export type AiScopeNode = GetAiScopeObjectsQuery['objects'][number];
-type AiScopeKey = GetAiScopeObjectsQueryVariables;
+type AiScopeKey = Omit<GetAiScopeObjectsQueryVariables, 'offset' | 'limit'>;
 type AiScopeChildren = Map<string, AiScopeNode>;
 
-@injectable(() => [GraphQLService, ConnectionInfoResource])
+@injectable(() => [GraphQLService, ConnectionInfoResource, NavTreeSettingsService])
 export class AiScopeResource extends CachedMapResource<AiScopeKey, AiScopeChildren> {
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly connectionInfoResource: ConnectionInfoResource,
+    private readonly navTreeSettingsService: NavTreeSettingsService,
   ) {
     super();
 
@@ -53,27 +60,65 @@ export class AiScopeResource extends CachedMapResource<AiScopeKey, AiScopeChildr
     return this.get({ dataSourceId, conversationId, parentId })?.get(id) ?? this.get({ dataSourceId, conversationId })?.get(id);
   }
 
+  async loadPage(key: AiScopeKey, more: boolean): Promise<void> {
+    const target = CachedResourceOffsetPageTargetKey(key);
+    const info = more && this.offsetPagination.getPageInfo(CachedResourceOffsetPageKey(0, 0).setParent(target));
+    const page = info ? CachedResourceOffsetPageKey(getNextPageOffset(info), this.navTreeSettingsService.childrenLimit).setParent(target) : key;
+
+    if (this.getException(page)) {
+      await this.refresh(page);
+    } else {
+      await this.load(page);
+    }
+  }
+
   private deleteConnection(key: ResourceKeySimple<IConnectionInfoParams>): void {
     this.delete(resourceKeyList(this.keys.filter(({ dataSourceId }) => ResourceKeyUtils.isIntersect(key, dataSourceId, isConnectionInfoParamEqual))));
   }
 
   protected async loader(key: ResourceKey<AiScopeKey>): Promise<Map<AiScopeKey, AiScopeChildren>> {
-    if (isResourceAlias(key)) {
-      throw new Error('Resource alias is not supported');
-    }
+    const { offset, limit } = getOffsetPageKeyInfo(this, key, undefined, this.navTreeSettingsService.childrenLimit);
 
-    await ResourceKeyUtils.forEachAsync(key, async params => {
-      const { objects } = await this.graphQLService.sdk.getAiScopeObjects(params);
+    await ResourceKeyUtils.forEachAsync(this.aliases.transformToKey(key), async params => {
+      // One extra object tells us whether to show Load More on a full page.
+      const { objects } = await this.graphQLService.sdk.getAiScopeObjects({ ...params, offset, limit: limit + 1 });
 
-      if (this.connectionInfoResource.isConnected(params.dataSourceId)) {
-        this.set(params, new Map(objects.map(node => [node.id, node])));
+      if (!this.connectionInfoResource.isConnected(params.dataSourceId)) {
+        return;
       }
+
+      const target = CachedResourceOffsetPageTargetKey(params);
+      const page = objects.slice(0, limit);
+      const children = this.get(params) ?? new Map<string, AiScopeNode>();
+
+      runInAction(() => {
+        if (!offset) {
+          children.clear();
+          this.metadata.delete(target);
+        }
+
+        for (const node of page) {
+          children.set(node.id, node);
+        }
+
+        this.set(params, children);
+        this.offsetPagination.setPage(
+          CachedResourceOffsetPageKey(offset, page.length).setParent(target),
+          page.map(node => node.id),
+          objects.length > limit,
+        );
+      });
     });
 
     return this.data;
   }
 
   override isKeyEqual(first: AiScopeKey, second: AiScopeKey): boolean {
+    // Page aliases are stored as strings alongside the branch keys.
+    if (typeof first === 'string' || typeof second === 'string') {
+      return first === second;
+    }
+
     return (
       first.parentId === second.parentId &&
       first.conversationId === second.conversationId &&

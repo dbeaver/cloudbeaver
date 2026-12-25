@@ -20,23 +20,59 @@ import io.cloudbeaver.DBWebException;
 import io.cloudbeaver.WebSessionProjectImpl;
 import io.cloudbeaver.model.session.WebSession;
 import io.cloudbeaver.model.session.WebSessionWorkspace;
+import io.cloudbeaver.service.ai.model.WebAIScopeObject;
+import io.cloudbeaver.test.platform.CloudbeaverDBTest;
 import org.jkiss.dbeaver.model.DBPDataSource;
 import org.jkiss.dbeaver.model.DBPDataSourceContainer;
+import org.jkiss.dbeaver.model.DBPRefreshableObject;
 import org.jkiss.dbeaver.model.ai.AIContextSettingsDataSource;
 import org.jkiss.dbeaver.model.ai.AIDatabaseScope;
+import org.jkiss.dbeaver.model.ai.AIScopeNavigator;
 import org.jkiss.dbeaver.model.app.DBPDataSourceRegistry;
 import org.jkiss.dbeaver.model.auth.impl.AbstractSessionPersistent;
 import org.jkiss.dbeaver.model.connection.DBPDriver;
 import org.jkiss.dbeaver.registry.DataSourceNavigatorSettings;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.AdditionalAnswers;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-class WebAIScopeTest {
+public class WebAIScopeTest {
+    @Nested
+    class ScopeQuery extends CloudbeaverDBTest {
+        @Test
+        void pagesTablesAndViewsTogether() throws Exception {
+            try (var statement = databaseSession.createStatement()) {
+                statement.execute("CREATE SCHEMA AI_SCOPE");
+                statement.execute("CREATE TABLE AI_SCOPE.B (ID INT)");
+                statement.execute("CREATE VIEW AI_SCOPE.A AS SELECT * FROM AI_SCOPE.B");
+            }
+            ((DBPRefreshableObject) databaseContainer.getDataSource()).refreshObject(monitor);
+            String query = """
+                query scope($source: DataSourceIdInput!, $parent: ID, $offset: Int, $limit: Int) {
+                    result: aiScopeObjects(dataSourceId: $source, parentId: $parent, offset: $offset, limit: $limit) {
+                        id name type
+                    }
+                }""";
+            var source = Map.of("projectId", globalProject.getId(), "connectionId", databaseContainer.getId());
+            List<Map<String, String>> schemas = client.sendQuery(query, Map.of("source", source));
+            String parent = schemas.stream().filter(row -> "AI_SCOPE".equals(row.get("name")))
+                .findFirst().orElseThrow(() -> new AssertionError(schemas)).get("id");
+            List<Map<String, String>> first = client.sendQuery(query, Map.of("source", source, "parent", parent, "limit", 1));
+            List<Map<String, String>> next = client.sendQuery(query, Map.of("source", source, "parent", parent, "offset", 1, "limit", 1));
+            assertEquals(List.of("VIEW"), first.stream().map(row -> row.get("type")).toList());
+            assertEquals(List.of("TABLE"), next.stream().map(row -> row.get("type")).toList());
+            String path = next.getFirst().get("id");
+            var ids = WebAIUtils.convertNodePathsToObjectIds(webSession, databaseContainer, new String[] {path}, false);
+            assertEquals(List.of(path), WebAIUtils.convertObjectIdsToNodePaths(webSession, databaseContainer, ids));
+        }
+    }
+
     @Test
     void sessionReusesNavigatorAcrossConnectionsAndReleasesItOnReset() throws Exception {
         var attributes = mock(
@@ -73,20 +109,22 @@ class WebAIScopeTest {
             assertSame(second, b.getDataSourceContainer());
 
             var view = new DataSourceNavigatorSettings(first.getNavigatorSettings());
-            assertSame(a, navigator.withConnection(first, view, node -> node));
+            view.setShowOnlyEntities(true);
             view.setHideFolders(true);
+            assertSame(a, navigator.withConnection(first, view, node -> node));
+            view.setHideFolders(false);
             view.setShowSystemObjects(true);
-            var flat = navigator.withConnection(first, view, node -> node);
-            assertNotSame(a, flat);
-            assertSame(navigator, flat.getModel());
+            var grouped = navigator.withConnection(first, view, node -> node);
+            assertNotSame(a, grouped);
+            assertSame(navigator, grouped.getModel());
             assertNotSame(b, navigator.withConnection(second, null, node -> node));
-            assertSame(flat, navigator.withConnection(first, new DataSourceNavigatorSettings(view), node -> node));
+            assertSame(grouped, navigator.withConnection(first, new DataSourceNavigatorSettings(view), node -> node));
             assertFalse(second.getNavigatorSettings().isHideFolders());
             view.setShowSystemObjects(false);
             assertTrue(WebAIUtils.getScopeNavigator(session, second).isShowSystemObjects());
             var other = navigator.withConnection(second, view, node -> node);
             assertFalse(WebAIUtils.getScopeNavigator(session, first).isShowSystemObjects());
-            assertSame(flat, navigator.withConnection(first, null, node -> node));
+            assertSame(grouped, navigator.withConnection(first, null, node -> node));
 
             when(first.getDataSource()).thenReturn(null);
             assertThrows(DBWebException.class, () -> WebAIUtils.getScopeNavigator(session, first));
@@ -110,6 +148,23 @@ class WebAIScopeTest {
         } finally {
             attributes.close();
         }
+    }
+
+    @Test
+    void scopePagesUseStableOrderAcrossTablesAndViews() throws DBWebException {
+        var a = new WebAIScopeObject("1", "Orders", null, AIScopeNavigator.Type.VIEW, false);
+        var b = new WebAIScopeObject("2", "orders", null, AIScopeNavigator.Type.TABLE, false);
+        var c = new WebAIScopeObject("3", "Users", null, AIScopeNavigator.Type.TABLE, false);
+        var items = List.of(c, b, a);
+
+        assertEquals(List.of(a, b, c), WebAIUtils.getScopePage(items, null, null));
+        assertEquals(List.of(a, b), WebAIUtils.getScopePage(items, null, 2));
+        assertEquals(List.of(c), WebAIUtils.getScopePage(items, 2, 2));
+        assertEquals(List.of(b, c), WebAIUtils.getScopePage(items, 1, null));
+        assertTrue(WebAIUtils.getScopePage(items, 4, Integer.MAX_VALUE).isEmpty());
+        assertTrue(WebAIUtils.getScopePage(items, 0, 0).isEmpty());
+        assertThrows(DBWebException.class, () -> WebAIUtils.getScopePage(items, -1, 2));
+        assertThrows(DBWebException.class, () -> WebAIUtils.getScopePage(items, 0, -1));
     }
 
     @Test

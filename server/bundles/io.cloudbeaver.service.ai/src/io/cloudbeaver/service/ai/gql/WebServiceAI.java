@@ -483,7 +483,9 @@ public class WebServiceAI implements DBWServiceAI {
         @NotNull DataSourceId dataSourceId,
         @Nullable String parentId,
         @Nullable String conversationId,
-        @Nullable DBNBrowseSettings navigatorSettings
+        @Nullable DBNBrowseSettings navigatorSettings,
+        @Nullable Integer offset,
+        @Nullable Integer limit
     ) throws DBWebException {
         WebAIUtils.validateAiPluginEnabled();
         var info = WebDataSourceUtils.getWebConnectionInfo(webSession, dataSourceId.projectId(), dataSourceId.connectionId());
@@ -499,9 +501,10 @@ public class WebServiceAI implements DBWServiceAI {
             return navigator.withConnection(connection, navigatorSettings, root -> {
                 var parent = resolveScopeParent(monitor, root, parentId);
                 var settings = conversationId != null || !info.isCanEdit() ? new AIContextSettingsDataSource(connection) : null;
-                return filterScopeObjects(
+                var objects = filterScopeObjects(
                     AIScopeNavigator.getScopeChildren(monitor, parent), connection, settings, navigator.isShowSystemObjects()
                 );
+                return WebAIUtils.getScopePage(objects, offset, limit);
             });
         } catch (DBException e) {
             throw new DBWebException("Error loading AI scope objects", e);
@@ -546,7 +549,6 @@ public class WebServiceAI implements DBWServiceAI {
                 result.add(entry);
             }
         }
-        result.sort(Comparator.comparing(WebAIScopeObject::name, String.CASE_INSENSITIVE_ORDER));
         return result;
     }
 
