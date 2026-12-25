@@ -8,7 +8,7 @@
 
 import { computed, observable } from 'mobx';
 
-import { useObjectRef, useObservableRef } from '@cloudbeaver/core-blocks';
+import { useObservableRef } from '@cloudbeaver/core-blocks';
 import { getPathParents } from '@cloudbeaver/core-utils';
 
 import type { AiScopeNode } from './AiScopeResource.js';
@@ -24,10 +24,8 @@ interface ScopeFilter {
   readonly result: IScopeFilterResult | null;
 }
 
-export function useScopeFilter(getNodes: () => AiScopeNode[]): ScopeFilter {
-  const options = useObjectRef({ getNodes });
-
-  return useObservableRef<ScopeFilter>(
+export function useScopeFilter(rootId: string, getChildren: (id: string) => AiScopeNode[]): ScopeFilter {
+  return useObservableRef(
     () => ({
       query: '',
       containers: true,
@@ -39,23 +37,34 @@ export function useScopeFilter(getNodes: () => AiScopeNode[]): ScopeFilter {
 
         const items: { uri: string; name: string }[] = [];
         const loadedIds: string[] = [];
+        const pending = [this.rootId];
 
-        for (const node of options.getNodes()) {
-          if (!isScopeObject(node)) {
-            continue;
-          }
+        while (pending.length) {
+          for (const node of this.getChildren(pending.pop()!)) {
+            loadedIds.push(node.id);
+            const leaf = isScopeLeaf(node);
 
-          loadedIds.push(node.id);
+            if (!leaf) {
+              pending.push(node.id);
+            }
 
-          if (isScopeLeaf(node) ? this.objects : this.containers) {
-            items.push({ uri: node.id, name: node.name || node.id });
+            if (isScopeObject(node) && (leaf ? this.objects : this.containers)) {
+              items.push({ uri: node.id, name: node.name || node.id });
+            }
           }
         }
 
         return getScopeFilterResult(this.query.trim(), items, loadedIds, getPathParents);
       },
     }),
-    { query: observable.ref, containers: observable.ref, objects: observable.ref, result: computed },
-    false,
+    {
+      query: observable.ref,
+      containers: observable.ref,
+      objects: observable.ref,
+      result: computed,
+      rootId: observable.ref,
+      getChildren: observable.ref,
+    },
+    { rootId, getChildren },
   );
 }

@@ -9,16 +9,7 @@
 import { forwardRef, use } from 'react';
 import { observer } from 'mobx-react-lite';
 
-import { clsx } from '@dbeaver/ui-kit';
-import {
-  TreeNodeSelect,
-  TreeNodeControl,
-  TreeNodeDescription,
-  TreeNodeExpand,
-  TreeNodeIcon,
-  TreeNodeName,
-  useTranslate,
-} from '@cloudbeaver/core-blocks';
+import { TreeNodeSelect, TreeNodeControl, TreeNodeExpand, TreeNodeIcon, TreeNodeName, useTranslate } from '@cloudbeaver/core-blocks';
 import { TreeContext, TreeDataContext, TreeSelectionContext, type NodeControlComponent } from '@cloudbeaver/plugin-navigation-tree';
 
 import type { IAiScopeSelection } from './useAiScopeSelection.js';
@@ -54,21 +45,8 @@ export const AiScopeNodeControl: NodeControlComponent = observer(
         />
         <TreeNodeExpand disabled={emptyFolder} leaf={node.leaf} />
         <TreeNodeIcon className="tw:w-4! tw:h-4! tw:mx-2!" icon={node.icon} />
-        <TreeNodeName
-          className="tw:grow tw:min-w-0 tw:gap-2"
-          title={node.name}
-          onDoubleClick={node.leaf || emptyFolder ? undefined : () => tree.expandNode(nodeId, !expanded)}
-        >
-          <span
-            className={clsx('tw:truncate tw:grow', { 'tw:font-bold': selected && !inherited, 'tw:text-(--theme-text-hint-on-light)': inherited })}
-          >
-            {node.name}
-          </span>
-          {node.tooltip && (
-            <TreeNodeDescription className="tw:basis-3/10 tw:shrink-0 tw:truncate" title={node.tooltip}>
-              {node.tooltip}
-            </TreeNodeDescription>
-          )}
+        <TreeNodeName className="tw:justify-between tw:grow" title={node.name}>
+          <div className="tw:truncate tw:grow">{node.name}</div>
         </TreeNodeName>
       </TreeNodeControl>
     );

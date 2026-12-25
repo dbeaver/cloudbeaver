@@ -6,9 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { observable } from 'mobx';
 import { observer } from 'mobx-react-lite';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import {
   Button,
@@ -18,31 +17,29 @@ import {
   CommonDialogWrapper,
   Filter,
   Translate,
-  useResource,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import type { DialogComponent } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { NavTreeSettingsService } from '@cloudbeaver/core-navigation-tree';
 import { AiScopeObjectType } from '@cloudbeaver/core-sdk';
-import { getPathParents } from '@cloudbeaver/core-utils';
-import { Tree, useTreeData, type INodeRenderer } from '@cloudbeaver/plugin-navigation-tree';
+import { getPathParents, MetadataMap } from '@cloudbeaver/core-utils';
+import { Tree, useTreeData, type INodeRenderer, type ITreeNodeState } from '@cloudbeaver/plugin-navigation-tree';
 
 import { useAiScopeSelection } from './useAiScopeSelection.js';
 import { AiScopeNode } from './AiScopeNode.js';
-import { AiScopeMoreNode } from './AiScopeMoreNode.js';
 import { isScopeLeaf } from './isScopeLeaf.js';
 import { isScopeObject } from './isScopeObject.js';
-import { MORE_PREFIX } from './MORE_PREFIX.js';
 import { useScopeFilter } from './useScopeFilter.js';
 import { AiScopeFilterMenu } from './AiScopeFilterMenu.js';
 import { AiScopeResource, type AiScopeNode as ScopeNode } from './AiScopeResource.js';
 import type { IAiScopeDialogPayload } from './IAiScopeDialogPayload.js';
 import { getScopeSelectionRoots } from './getScopeSelectionRoots.js';
 
+const renderers: INodeRenderer[] = [() => AiScopeNode];
 const nameOrder = new Intl.Collator(undefined, { sensitivity: 'accent' });
 const icons = {
+  [AiScopeObjectType.Folder]: 'folder',
   [AiScopeObjectType.Catalog]: 'database',
   [AiScopeObjectType.Schema]: 'schema',
   [AiScopeObjectType.Table]: 'table',
@@ -55,11 +52,9 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, string[]> = o
   rejectDialog,
 }) {
   const translate = useTranslate();
-  const navTreeSettingsService = useService(NavTreeSettingsService);
+  const aiScopeResource = useService(AiScopeResource);
   const notificationService = useService(NotificationService);
   const { rootId, dataSourceId, conversationId, allowedIds } = payload;
-  const root = useResource(AiScopeDialog, AiScopeResource, allowedIds?.length === 0 ? null : getKey(rootId), { active: false });
-  const { resource } = root;
 
   function isAllowed(id: string) {
     return allowedIds == null || allowedIds.some(parent => id === parent || id.startsWith(parent + '/'));
@@ -73,37 +68,32 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, string[]> = o
     return { dataSourceId, conversationId, parentId: id === rootId ? undefined : id };
   }
 
-  function getObject(id: string): ScopeNode | undefined {
-    return resource.getNode(dataSourceId, id, conversationId);
+  function getObject(id: string) {
+    return aiScopeResource.getNode(dataSourceId, id, conversationId);
+  }
+
+  function getDirectChildren(id: string) {
+    const children = aiScopeResource.get(getKey(id));
+    return children ? [...children.values()].filter(node => isVisible(node.id)) : [];
+  }
+
+  async function loadBranch(id: string): Promise<void> {
+    const key = getKey(id);
+
+    if (aiScopeResource.getException(key)) {
+      await aiScopeResource.refresh(key);
+    } else {
+      await aiScopeResource.load(key);
+    }
+
+    const folders = getDirectChildren(id).filter(node => node.type === AiScopeObjectType.Folder);
+    await Promise.all(folders.map(folder => loadBranch(folder.id)));
   }
 
   // Keep the original URIs, but skip folder levels in the picker.
-  async function loadBranch(id: string): Promise<ScopeNode[]> {
-    const key = getKey(id);
-
-    if (id === rootId) {
-      await root.reload();
-
-      if (resource.getException(key)) {
-        return [];
-      }
-    } else {
-      await resource.refresh(key);
-    }
-
-    const children = resource.get(key);
-    const nodes = children ? [...children.values()].filter(node => isVisible(node.id)) : [];
-
-    if (!nodes.some(node => node.type === AiScopeObjectType.Folder)) {
-      return nodes;
-    }
-
-    const groups = await Promise.all(nodes.map(node => (node.type === AiScopeObjectType.Folder ? loadBranch(node.id) : node)));
-
-    return groups.flat();
+  function getChildren(id: string): ScopeNode[] {
+    return getDirectChildren(id).flatMap(node => (node.type === AiScopeObjectType.Folder ? getChildren(node.id) : node));
   }
-
-  const [branches] = useState(() => observable.map<string, { objects: ScopeNode[]; visibleCount?: number }>());
 
   const selection = useAiScopeSelection({
     selectedIds: payload.selectedIds.filter(isAllowed),
@@ -111,91 +101,46 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, string[]> = o
     canSelect: id => isAllowed(id) && isScopeObject(getObject(id)),
   });
 
-  const filter = useScopeFilter(() => Array.from(branches.values()).flatMap(branch => branch.objects));
-  const renderers: INodeRenderer[] = useMemo(
-    () => [
-      id => {
-        if (id.startsWith(MORE_PREFIX)) {
-          return AiScopeMoreNode;
-        }
+  const [treeState] = useState(() => {
+    const parents = selection.parents;
+    return new MetadataMap<string, ITreeNodeState>(id => ({
+      expanded: parents.has(id) || id === rootId,
+      selected: false,
+      showInFilter: false,
+    }));
+  });
 
-        return AiScopeNode;
-      },
-    ],
-    [],
-  );
-
+  const filter = useScopeFilter(rootId, getChildren);
   const data = useTreeData({
-    rootId: payload.rootId,
+    rootId,
+    externalState: treeState,
     getNode(id) {
-      if (id.startsWith(MORE_PREFIX)) {
-        return { name: translate('ui_load_more'), leaf: true };
-      }
-
       const node = getObject(id);
 
-      if (!node || node.type === AiScopeObjectType.Folder) {
-        return { name: id };
-      }
-
       return {
-        name: node.name || id,
-        tooltip: node.description?.replace(/[\r\n]+/g, ' '),
-        icon: `platform:/plugin/org.jkiss.dbeaver.model/icons/tree/${icons[node.type]}.svg`,
-        leaf: isScopeLeaf(node),
+        name: node?.name || id,
+        icon: node && `platform:/plugin/org.jkiss.dbeaver.model/icons/tree/${icons[node.type]}.svg`,
+        leaf: node && isScopeLeaf(node),
       };
     },
-    getParent: id =>
-      id.startsWith(MORE_PREFIX)
-        ? id.slice(MORE_PREFIX.length)
-        : (getPathParents(id).findLast(parent => parent === rootId || isScopeObject(getObject(parent))) ?? null),
-    getChildren: id => branches.get(id)?.objects.map(node => node.id) ?? [],
+    getChildren: id =>
+      getChildren(id)
+        .sort((a, b) => nameOrder.compare(a.name, b.name))
+        .map(node => node.id),
     childrenTransformers: [
       (_, id, children) => {
         const { result } = filter;
-        const visible = result ? children.filter(child => result.visible.has(child)) : children;
-        const limit = branches.get(id)?.visibleCount ?? navTreeSettingsService.childrenLimit;
-
-        if (visible.length <= limit) {
-          return visible;
-        }
-
-        // Keep saved selections visible when their parent is opened.
-        const { selectedIds, parents } = selection;
-        const lastSelected = visible.findLastIndex(child => selectedIds.has(child) || parents.has(child));
-        const count = Math.max(limit, lastSelected + 1);
-
-        return count < visible.length ? [...visible.slice(0, count), MORE_PREFIX + id] : visible;
+        return result ? children.filter(child => result.visible.has(child)) : children;
       },
     ],
     stateTransformers: [(_, id, state) => (filter.result?.expanded.has(id) ? { ...state, expanded: true } : state)],
     async load(id) {
-      if (id.startsWith(MORE_PREFIX)) {
-        const parent = id.slice(MORE_PREFIX.length);
-        const branch = branches.get(parent);
-
-        if (branch) {
-          const shown = data.getChildren(parent).length - 1; // Exclude the Load More row.
-          branch.visibleCount = shown + navTreeSettingsService.childrenLimit;
-        }
-
-        return;
-      }
-
-      const node = getObject(id);
-
-      if (branches.has(id) || (id !== rootId && (!node || isScopeLeaf(node) || !isVisible(id)))) {
+      if (allowedIds?.length === 0) {
         return;
       }
 
       try {
-        const objects = await loadBranch(id);
-
-        if (!resource.has(getKey(id))) {
-          return;
-        }
-
-        branches.set(id, { objects: objects.sort((a, b) => nameOrder.compare(a.name, b.name)) });
+        await loadBranch(id);
       } catch (exception: any) {
         data.updateState(id, { expanded: false });
         notificationService.logException(exception, 'plugin_ai_scope_load_error');
