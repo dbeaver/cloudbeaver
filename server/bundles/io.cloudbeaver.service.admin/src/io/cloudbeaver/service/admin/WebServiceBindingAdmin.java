@@ -52,7 +52,11 @@ public class WebServiceBindingAdmin extends WebServiceBindingBase<DBWServiceAdmi
                 "listUsers",
                 env -> getService(env).listUsers(
                     getWebSession(env),
-                    new AdminUserInfoFilter(getArgumentVal(env, "filter"), getArgumentVal(env, "page"))
+                    new AdminUserInfoFilter(
+                        getArgumentVal(env, "filter"),
+                        getArgumentVal(env, "page"),
+                        getArgument(env, "order")
+                    )
                 )
             )
             .dataFetcher("listTeams",

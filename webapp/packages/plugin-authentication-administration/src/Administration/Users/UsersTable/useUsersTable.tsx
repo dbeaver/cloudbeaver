@@ -4,96 +4,102 @@
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
  */
-import { action, computed, observable } from 'mobx';
+import { computed, observable } from 'mobx';
+import { useCallback, useEffect, useMemo } from 'react';
 
-import { type AdminUser, compareUsersById, compareUsersByNewness, UsersResource, UsersResourceFilterKey } from '@cloudbeaver/core-authentication';
-import { TableState, useExecutor, useObservableRef, useOffsetPagination, useResource } from '@cloudbeaver/core-blocks';
+import { type AdminUser, UsersResource, UsersResourceFilterKey } from '@cloudbeaver/core-authentication';
+import { useExecutor, useObservableRef, useOffsetPagination, useResource } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { type ILoadableState, isArraysEqual } from '@cloudbeaver/core-utils';
+import { isResourceAlias, isResourceKeyList } from '@cloudbeaver/core-resource';
+import { isArraysEqual } from '@cloudbeaver/core-utils';
 import { isDefined } from '@dbeaver/js-helpers';
 
 import type { IUserFilters } from './Filters/useUsersTableFilters.js';
+import type { IUsersTableSort } from './useUsersTableSort.js';
 
 interface State {
-  readonly hasMore: boolean;
-  users: AdminUser[];
-  loadableState: ILoadableState;
+  readonly users: AdminUser[];
+  readonly loading: boolean;
+  readonly viewKey: string;
   loadMore(): void;
-  update: () => void;
+  update(): Promise<void>;
 }
 
-export function useUsersTable(filters: IUserFilters) {
-  const searchFilter = filters.search.trim().toLowerCase();
-  let enabledStateFilter: boolean | undefined;
-
-  if (filters.status === 'true') {
-    enabledStateFilter = true;
-  } else if (filters.status === 'false') {
-    enabledStateFilter = false;
-  }
-
-  const pagination = useOffsetPagination(UsersResource, {
-    key: UsersResourceFilterKey(searchFilter, enabledStateFilter),
-  });
-
-  const usersLoader = useResource(useUsersTable, UsersResource, pagination.currentPage);
+export function useUsersTable(filters: IUserFilters, sort: IUsersTableSort): State {
   const notificationService = useService(NotificationService);
 
+  const { searchFilter, enabledFilter, roleFilter } = filters;
+  const { field, order } = sort;
+
+  const key = useMemo(
+    () => UsersResourceFilterKey(searchFilter, enabledFilter, roleFilter, { field, ascending: order === 'asc' }),
+    [searchFilter, enabledFilter, roleFilter, field, order],
+  );
+
+  const pagination = useOffsetPagination(UsersResource, { key });
+  const loader = useResource(useUsersTable, UsersResource, pagination.currentPage);
+
+  const invalidate = useCallback(async () => {
+    if (loader.resource.isLoading(key)) {
+      await loader.resource.waitLoad();
+    }
+
+    loader.resource.markOutdated(key);
+  }, [loader.resource, key]);
+
+  useEffect(() => () => void invalidate(), [invalidate]);
+
+  useExecutor({ executor: loader.resource.onUserCreate, handlers: [invalidate] });
+  useExecutor({ executor: loader.resource.onItemDelete, handlers: [invalidate] });
+
   useExecutor({
-    executor: usersLoader.resource.onUserCreate,
+    executor: loader.resource.onDataOutdated,
     handlers: [
-      function handleUserCreation() {
-        pagination.refresh();
+      userKey => {
+        if (!isResourceKeyList(userKey) && !isResourceAlias(userKey)) {
+          void invalidate();
+        }
       },
     ],
   });
 
-  const state: State = useObservableRef(
+  const state = useObservableRef(
     () => ({
-      loading: false,
-      state: new TableState(),
-      get hasMore() {
-        return pagination.hasNextPage;
-      },
       get users() {
-        usersLoader.data; // triggers suspense, behaves differently than forceSuspense action cause used on the getter level
-
-        return filters.filterUsers(
-          Array.from(
-            new Set([
-              ...(this.searchFilter ? this.usersLoader.resource.get(UsersResourceFilterKey(this.searchFilter, this.enabledStateFilter)) : []),
-              ...usersLoader.resource.get(pagination.allPages),
-            ]),
-          )
-            .filter(isDefined)
-            .sort(compareUsersById)
-            .sort(compareUsersByNewness),
-        );
+        return this.loader.resource.get(this.pagination.allPages).filter(isDefined);
       },
-      update() {
-        try {
-          pagination.refresh();
-          notificationService.logSuccess({ title: 'authentication_administration_tools_refresh_success' });
-        } catch (exception: any) {
-          notificationService.logException(exception, 'authentication_administration_tools_refresh_fail');
-        }
+      get loading() {
+        return this.loader.isLoading();
       },
       loadMore() {
-        pagination.loadMore();
+        if (!this.loading && this.pagination.hasNextPage) {
+          this.pagination.loadMore();
+        }
+      },
+      async update() {
+        try {
+          this.pagination.refresh();
+          await this.loader.resource.load(this.pagination.currentPage);
+          this.notificationService.logSuccess({ title: 'authentication_administration_tools_refresh_success' });
+        } catch (exception: any) {
+          this.notificationService.logException(exception, 'authentication_administration_tools_refresh_fail');
+        }
       },
     }),
     {
-      searchFilter: observable.ref,
-      enabledStateFilter: observable.ref,
-      usersLoader: observable.ref,
-      loadableState: observable.ref,
+      pagination: observable.ref,
+      loader: observable.ref,
       users: computed<AdminUser[]>({ equals: (first, second) => isArraysEqual(first, second, undefined, true) }),
-      update: action.bound,
-      loadMore: action.bound,
+      loading: computed,
+      viewKey: observable.ref,
     },
-    { searchFilter, enabledStateFilter, usersLoader, loadableState: usersLoader },
+    { pagination, loader, notificationService, viewKey: key.toString() },
+    ['loadMore', 'update'],
   );
 
   return state;

@@ -41,18 +41,20 @@ import type { IAuthCredentials } from './IAuthCredentials.js';
 export type AdminUser = AdminUserInfoFragment;
 export type AdminUserOrigin = AdminUserInfoFragment['origins'][number];
 
-export type UserResourceIncludes = Omit<GetUsersListQueryVariables, 'userId' | 'page' | 'filter'>;
+export type UserResourceIncludes = Omit<GetUsersListQueryVariables, 'userId' | 'page' | 'filter' | 'order'>;
 
 interface IUserResourceFilterOptions {
   userId?: string;
   enabledState?: boolean;
+  authRoles?: string[];
+  order?: GetUsersListQueryVariables['order'];
 }
 
 export const UsersResourceFilterKey = resourceKeyListAliasFactory<
-  any,
-  [userId?: string, enabledState?: boolean],
+  string,
+  [userId?: string, enabledState?: boolean, authRoles?: string[], order?: GetUsersListQueryVariables['order']],
   Readonly<IUserResourceFilterOptions>
->('@users-resource/filter', (userId?: string, enabledState?: boolean) => ({ userId, enabledState }));
+>('@users-resource/filter', (userId, enabledState, authRoles, order) => ({ userId, enabledState, authRoles, order }));
 
 export const UsersResourceNewUsers = resourceKeyListAlias('@users-resource/new-users');
 
@@ -79,17 +81,23 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
 
     sessionPermissionsResource.require(this, EAdminPermission.admin);
     sessionPermissionsResource.onDataOutdated.addHandler(() => this.markOutdated());
-    this.aliases.add(UsersResourceFilterKey, key =>
-      resourceKeyList(
+    this.aliases.add(UsersResourceFilterKey, key => {
+      if (key.options.order) {
+        const pageInfo = key.parent && this.offsetPagination.getPageInfo(key.parent);
+        return resourceKeyList(pageInfo?.pages.flatMap(page => page.items) ?? []);
+      }
+
+      return resourceKeyList(
         this.entries
           .filter(
             ([userId, user]) =>
               userId.toLowerCase().includes((key.options.userId ?? '').toLowerCase()) &&
-              (key.options.enabledState === undefined || user.enabled === key.options.enabledState),
+              (key.options.enabledState === undefined || user.enabled === key.options.enabledState) &&
+              (!key.options.authRoles?.length || key.options.authRoles.includes(user.authRole ?? '')),
           )
           .map(([userId]) => userId),
-      ),
-    );
+      );
+    });
 
     this.aliases.add(UsersResourceNewUsers, () => {
       const orderedKeys = this.entries
@@ -200,6 +208,8 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
 
     if (!skipUpdate) {
       this.markOutdated(userId);
+    } else {
+      this.onDataOutdated.execute(userId);
     }
   }
 
@@ -294,7 +304,9 @@ export class UsersResource extends CachedMapResource<string, AdminUser, UserReso
           filter: {
             userIdMask,
             enabledState,
+            authRoles: filterKey?.options.authRoles,
           },
+          order: filterKey?.options.order,
           ...this.getIncludesMap(userId, includes),
         });
 

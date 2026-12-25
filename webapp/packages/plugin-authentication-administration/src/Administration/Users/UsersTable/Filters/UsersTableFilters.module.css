@@ -54,7 +54,7 @@
   width: min(var(--filters-panel-width), var(--popover-available-width, calc(100vw - 16px)));
 
   &:has(.groups > :nth-child(2)) {
-    --filters-panel-width: 26rem;
+    --filters-panel-width: 32rem;
   }
 }
 
@@ -70,7 +70,9 @@
     overflow-wrap: anywhere;
   }
 
-  & :global(.dbv-kit-radio-group__label) {
+  & :global(.dbv-kit-radio-group__label),
+  & .roles > legend {
+    padding-inline: var(--dbv-kit-select-label-padding-inline) 0;
     margin-block-end: 8px;
     color: var(--theme-on-secondary);
     font-size: 13px;
@@ -80,6 +82,17 @@
   & :global(.dbv-kit-radio-group.dbv-kit-radio-group--vertical) {
     gap: 4px;
   }
+}
+
+.roles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  max-block-size: min(18rem, 45vh);
+  overflow-y: auto;
 }
 
 .actions {
