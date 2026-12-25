@@ -9,7 +9,6 @@ import { observer } from 'mobx-react-lite';
 
 import { Cell, CellStyles, IconOrImage, Link, SContext, type StyleRegistry, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { WEBSITE_LINKS } from '@cloudbeaver/core-links';
 import { VersionResource, VersionService } from '@cloudbeaver/core-version';
 import { VersionUpdateService } from '@cloudbeaver/core-version-update';
 
@@ -31,6 +30,7 @@ export const VersionChecker = observer(function VersionChecker() {
   const versionService = useService(VersionService);
   const versionResource = useService(VersionResource);
 
+  const releaseNotesLink = versionUpdateService.releaseNotesLink;
   const icon = versionUpdateService.newVersionAvailable ? '/icons/preload/info_icon.svg' : '/icons/preload/success_icon.svg';
   const text = versionUpdateService.newVersionAvailable ? 'version_update_new_version_available' : 'version_update_version_is_up_to_date';
   const description =
@@ -43,9 +43,11 @@ export const VersionChecker = observer(function VersionChecker() {
       <Cell
         before={<IconOrImage icon={icon} width={32} />}
         after={
-          <Link className="tw:pr-3" href={WEBSITE_LINKS.ENTERPRISE_RELEASE_NOTES_PAGE} target="_blank" rel="noopener noreferrer" indicator>
-            {translate('plugin_version_update_administration_view_all_release_notes')}
-          </Link>
+          releaseNotesLink ? (
+            <Link className="tw:pr-3" href={releaseNotesLink} target="_blank" rel="noopener noreferrer" indicator>
+              {translate('plugin_version_update_administration_view_all_release_notes')}
+            </Link>
+          ) : undefined
         }
         description={versionUpdateService.newVersionAvailable ? description : undefined}
         ripple={false}

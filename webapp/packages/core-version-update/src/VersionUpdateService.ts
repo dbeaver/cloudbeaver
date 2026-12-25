@@ -24,6 +24,7 @@ export class VersionUpdateService {
   generalInstructionsGetter: (() => React.FC) | null = null;
   versionInstructionGetter: (() => InstructionComponent) | null;
   instructionLink: string | null;
+  releaseNotesLink: string | null;
 
   get newVersionAvailable(): boolean {
     if (!this.versionService.current || !this.versionResource.latest) {
@@ -61,17 +62,23 @@ export class VersionUpdateService {
   ) {
     this.versionInstructionGetter = null;
     this.instructionLink = null;
+    this.releaseNotesLink = null;
 
     makeObservable(this, {
       newVersionAvailable: computed,
       availableVersions: computed,
       latestPatch: computed,
       instructionLink: observable.ref,
+      releaseNotesLink: observable.ref,
     });
   }
 
   registerInstructionLink(link: string): void {
     this.instructionLink = link;
+  }
+
+  registerReleaseNotesLink(link: string): void {
+    this.releaseNotesLink = link;
   }
 
   registerVersionInstruction(componentGetter: () => InstructionComponent): void {
