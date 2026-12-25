@@ -650,7 +650,6 @@ public class WebServiceNavigatorTest {
         sibling.identity("alice", "sibling");
         other.identity("bob", "other");
         service.setUserNavigatorNodeFilter(origin.session, "node", List.of("alice_%"), null);
-        sibling.settings(); // Load the real BaseProjectSettings cache before a remote update.
         var remoteSettings = new SMObjectSettings(SMObjectType.datasource, "connection", Map.of(FILTER_KEY, origin.savedFilters()));
         when(sibling.security.getObjectSettings(eq("project"), eq(SMObjectType.datasource), eq("connection"), any()))
             .thenReturn(List.of(remoteSettings));
@@ -1172,11 +1171,11 @@ public class WebServiceNavigatorTest {
             dataSource = spy(new TestDataSource(registry, connectionId));
             when(registry.getDataSource(connectionId)).thenReturn(dataSource);
             sharedFilters = List.of(new FilterSerializer.FilterConfiguration(DBSTable.class.getName(), null, shared));
-            dataSource.loadFilters(sharedFilters);
-            // Model the registry's configuration reload: shared config first, then the actual saved personal JSON.
+            // DataSourceSerializerModern loads project settings on initial registration as well as refresh.
+            loadRegistryFilters();
+            clearInvocations(security);
             doAnswer(invocation -> {
-                dataSource.loadFilters(sharedFilters);
-                UserDBSObjectFilterUtils.setUserObjectFilters(dataSource, settings());
+                loadRegistryFilters();
                 return null;
             }).when(registry).refreshConfig(List.of(connectionId));
             when(session.getProjectById(projectId)).thenReturn(project);
@@ -1221,7 +1220,12 @@ public class WebServiceNavigatorTest {
 
         void connectionFilters(@NotNull List<Map<String, Object>> filters) {
             sharedFilters = filters.stream().map(serializer::deserializeObjectFilterConfig).toList();
+            loadRegistryFilters();
+        }
+
+        private void loadRegistryFilters() {
             dataSource.loadFilters(sharedFilters);
+            UserDBSObjectFilterUtils.setUserObjectFilters(dataSource, settings());
         }
 
         void localShared() {
@@ -1230,11 +1234,10 @@ public class WebServiceNavigatorTest {
                 new FilterSerializer.FilterConfiguration(DBSTable.class.getName(), null, shared),
                 serializer.deserializeObjectFilterConfig(filterConfig("unrelated_schema", "other_shared_%", null)),
                 new FilterSerializer.FilterConfiguration(DBSTable.class.getName(), "schema", shared));
-            dataSource.loadFilters(sharedFilters);
+            loadRegistryFilters();
         }
 
         void savePersonalFilters(List<Map<String, Object>> filters) throws Exception {
-            settings();
             project.getProjectSettings().setObjectSettings(SMObjectType.datasource, connectionId,
                 Map.of(FILTER_KEY, JSONUtils.GSON.toJson(filters)));
         }
@@ -1260,7 +1263,6 @@ public class WebServiceNavigatorTest {
         }
 
         void seedOtherSettings() throws Exception {
-            settings();
             dataSource.setObjectFilter(DBSSchema.class, null, filter("other_%", true));
             project.getProjectSettings().setObjectSettings(SMObjectType.datasource, connectionId,
                 Map.of("unrelated", "keep", FILTER_KEY, serializer.serializeCustomUserFilters(dataSource)));
