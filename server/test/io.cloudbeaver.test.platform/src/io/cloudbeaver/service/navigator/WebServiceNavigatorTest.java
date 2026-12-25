@@ -596,7 +596,7 @@ public class WebServiceNavigatorTest {
         }
         f.dataSource.setObjectFilter(DBSTable.class, f.parent, f.shared);
         assertSame(f.shared, f.node.getNodeFilter(f.meta, true));
-        assertFilter(f.info().getFilter(), false, "shared_%", null);
+        assertEquals(filter("shared_%", false), f.info().getFilter());
         f.dataSource.setObjectFilter(DBSTable.class, f.parent, null);
         assertNull(f.info().getFilter());
         assertNull(f.info().getUserFilter());
@@ -967,7 +967,7 @@ public class WebServiceNavigatorTest {
         clearInvocations(f.registry);
 
         WebNavigatorFilterUtils.setConnectionFilter(f.node, f.meta, filter("edited_%", false));
-        assertFilter(f.info().getFilter(), false, "edited_%", null);
+        assertEquals(filter("edited_%", false), f.info().getFilter());
         assertSame(personal, f.node.getNodeFilter(f.meta, true));
         WebNavigatorFilterUtils.setConnectionFilter(f.node, f.meta, null);
         assertNull(f.info().getFilter());
