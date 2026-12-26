@@ -10,25 +10,21 @@ import { forwardRef, use } from 'react';
 import { observer } from 'mobx-react-lite';
 
 import { TreeNodeSelect, TreeNodeControl, TreeNodeExpand, TreeNodeIcon, TreeNodeName, useTranslate } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
+import { getPathParents } from '@cloudbeaver/core-utils';
 import { TreeContext, TreeDataContext, TreeSelectionContext, type NodeControlComponent } from '@cloudbeaver/plugin-navigation-tree';
-
-import { isScopeObject } from './isScopeObject.js';
 
 export const AiScopeNodeControl: NodeControlComponent = observer(
   forwardRef(function AiScopeNodeControl({ nodeId }, ref) {
     const data = use(TreeDataContext)!;
     const tree = use(TreeContext)!;
     const selection = use(TreeSelectionContext)!;
-    const navNodeInfoResource = useService(NavNodeInfoResource);
     const translate = useTranslate();
-    const node = navNodeInfoResource.get(nodeId)!;
+    const node = data.getNode(nodeId);
     const { selected, indeterminate } = selection.getSelection(nodeId);
-    const inherited = navNodeInfoResource.getParents(nodeId).some(parent => selection.isSelected(parent));
-    const selectable = isScopeObject(node);
-    const emptyFolder = !data.getNode(nodeId).leaf && data.getState(nodeId).expanded && data.getUnfilteredChildren(nodeId).length === 0;
-    const disabled = !selectable || emptyFolder || inherited;
+    const inherited = getPathParents(nodeId).some(parent => selection.isSelected(parent));
+    const selectable = 'selectable' in node && node.selectable === true;
+    const emptyFolder = !node.leaf && data.getState(nodeId).expanded && data.getUnfilteredChildren(nodeId).length === 0;
+    const disabled = !selectable || (emptyFolder && !selected) || inherited;
 
     return (
       <TreeNodeControl
@@ -38,14 +34,14 @@ export const AiScopeNodeControl: NodeControlComponent = observer(
         tabIndex={-1}
       >
         <TreeNodeSelect
-          aria-label={node.name || node.uri}
-          selected={selectable && !emptyFolder && selected}
+          aria-label={node.name}
+          selected={selectable && selected}
           indeterminate={selectable && indeterminate}
           disabled={disabled}
           title={disabled ? translate(inherited ? 'plugin_ai_scope_inherited' : 'plugin_ai_scope_folder') : undefined}
           onSelect={() => (selection.type === 'checkbox' ? selection.select(nodeId) : undefined)}
         />
-        <TreeNodeExpand disabled={emptyFolder} leaf={data.getNode(nodeId).leaf} />
+        <TreeNodeExpand disabled={emptyFolder} leaf={node.leaf} />
         <TreeNodeIcon className="tw:w-4! tw:h-4! tw:mx-2!" icon={node.icon} />
         <TreeNodeName className="tw:justify-between tw:grow" title={node.name}>
           <div className="tw:truncate tw:grow">{node.name}</div>

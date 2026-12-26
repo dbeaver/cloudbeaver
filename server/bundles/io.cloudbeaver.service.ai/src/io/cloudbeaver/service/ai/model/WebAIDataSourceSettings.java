@@ -16,6 +16,7 @@
  */
 package io.cloudbeaver.service.ai.model;
 
+import io.cloudbeaver.DBWebException;
 import io.cloudbeaver.model.session.WebSession;
 import io.cloudbeaver.service.ai.WebAIUtils;
 import org.jkiss.code.NotNull;
@@ -60,14 +61,20 @@ public class WebAIDataSourceSettings {
 
     @NotNull
     @Property
-    public List<String> getCustomObjectIds() {
+    public List<String> getCustomObjectIds() throws DBWebException {
+        return getCustomObjects().stream().map(WebAIScopeObject::id).toList();
+    }
+
+    @NotNull
+    @Property
+    public List<WebAIScopeObject> getCustomObjects() throws DBWebException {
         String[] customObjectIds = settings.getCustomObjectIds();
         if (customObjectIds == null || customObjectIds.length == 0) {
             return List.of();
         }
-        return WebAIUtils.convertObjectIdsToNodePaths(
-            webSession.getProgressMonitor(),
-            settings.getDataSourceContainer().getProject(),
+        return WebAIUtils.resolveScopeObjects(
+            webSession,
+            settings.getDataSourceContainer(),
             customObjectIds
         );
     }

@@ -33,6 +33,7 @@ import io.cloudbeaver.server.events.WSEventHandlerWorkspaceConfigUpdateTest;
 import io.cloudbeaver.service.ai.AIProfileCopyTest;
 import io.cloudbeaver.service.ai.WebAIConfigurationProfileTest;
 import io.cloudbeaver.service.ai.WebAIProfileUtilsTest;
+import io.cloudbeaver.service.ai.WebAIScopeTest;
 import io.cloudbeaver.service.ai.WebServiceAIModelListTest;
 import io.cloudbeaver.test.platform.admin.AdminAuthProviderConfigurationTest;
 import io.cloudbeaver.test.platform.admin.AdminCreateUserTest;
@@ -90,6 +91,7 @@ import org.junit.platform.suite.api.Suite;
         AIProfileCopyTest.class,
         WebAIConfigurationProfileTest.class,
         WebAIProfileUtilsTest.class,
+        WebAIScopeTest.class,
         WebServiceAIModelListTest.class,
         AdminAuthProviderConfigurationTest.class,
         AdminCreateUserTest.class,

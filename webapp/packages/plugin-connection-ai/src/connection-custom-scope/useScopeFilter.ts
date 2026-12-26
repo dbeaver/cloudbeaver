@@ -9,12 +9,10 @@
 import { computed, observable } from 'mobx';
 
 import { useObjectRef, useObservableRef } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { EObjectFeature, NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
-import { NavigationTreeService } from '@cloudbeaver/plugin-navigation-tree';
+import type { NavNode } from '@cloudbeaver/core-navigation-tree';
+import { getPathParents } from '@cloudbeaver/core-utils';
 
 import { isScopeLeaf } from './isScopeLeaf.js';
-import { isScopeObject } from './isScopeObject.js';
 import { getScopeFilterResult } from './getScopeFilterResult.js';
 import type { IScopeFilterResult } from './IScopeFilterResult.js';
 
@@ -25,10 +23,8 @@ interface ScopeFilter {
   readonly result: IScopeFilterResult | null;
 }
 
-export function useScopeFilter(rootId: string, isAllowed: (id: string) => boolean): ScopeFilter {
-  const options = useObjectRef({ rootId, isAllowed });
-  const navNodeInfoResource = useService(NavNodeInfoResource);
-  const navigationTreeService = useService(NavigationTreeService);
+export function useScopeFilter(rootId: string, getChildren: (id: string) => Iterable<NavNode>): ScopeFilter {
+  const options = useObjectRef({ rootId, getChildren });
 
   return useObservableRef<ScopeFilter>(
     () => ({
@@ -41,35 +37,25 @@ export function useScopeFilter(rootId: string, isAllowed: (id: string) => boolea
         }
 
         const items: { uri: string; name: string }[] = [];
+        const loadedIds: string[] = [];
         const pending = [options.rootId];
-        const visited = new Set<string>();
 
         while (pending.length) {
-          const id = pending.pop()!;
+          for (const node of options.getChildren(pending.pop()!)) {
+            loadedIds.push(node.uri);
+            const leaf = isScopeLeaf(node);
 
-          if (visited.has(id) || !options.isAllowed(id)) {
-            continue;
-          }
+            if (!leaf) {
+              pending.push(node.uri);
+            }
 
-          visited.add(id);
-          const node = navNodeInfoResource.get(id);
-
-          if (!node) {
-            continue;
-          }
-
-          const container = node.objectFeatures.some(feature => feature === EObjectFeature.catalog || feature === EObjectFeature.schema);
-
-          if (id !== options.rootId && isScopeObject(node) && (container ? this.containers : this.objects)) {
-            items.push({ uri: id, name: node.name || node.uri });
-          }
-
-          if (!isScopeLeaf(node)) {
-            pending.push(...(navigationTreeService.getChildren(id) ?? []));
+            if (leaf ? this.objects : this.containers) {
+              items.push({ uri: node.uri, name: node.name || node.uri });
+            }
           }
         }
 
-        return getScopeFilterResult(this.query.trim(), items, visited, id => navNodeInfoResource.getParents(id));
+        return getScopeFilterResult(this.query.trim(), items, loadedIds, getPathParents);
       },
     }),
     { query: observable.ref, containers: observable.ref, objects: observable.ref, result: computed },

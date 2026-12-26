@@ -20,6 +20,7 @@ import io.cloudbeaver.DBWebException;
 import io.cloudbeaver.model.session.WebSession;
 import io.cloudbeaver.service.ai.model.WebAIChatConversation;
 import io.cloudbeaver.service.ai.model.WebAIMessage;
+import io.cloudbeaver.service.ai.model.WebAIScopeObject;
 import io.cloudbeaver.service.ai.model.WebAISendChatMessageInfo;
 import io.cloudbeaver.service.ai.model.WebAiChatResponseConsumer;
 import io.cloudbeaver.service.ai.model.events.WSAiChatMessageChunkEvent;
@@ -38,17 +39,21 @@ import org.jkiss.dbeaver.model.ai.qm.AIChatStorage;
 import org.jkiss.dbeaver.model.ai.quota.UserTokenQuotaService;
 import org.jkiss.dbeaver.model.ai.registry.AIAssistantRegistry;
 import org.jkiss.dbeaver.model.ai.registry.AISettingsManager;
-import org.jkiss.dbeaver.model.app.DBPProject;
+import org.jkiss.dbeaver.model.navigator.DBNDatabaseFolder;
+import org.jkiss.dbeaver.model.navigator.DBNDatabaseItem;
 import org.jkiss.dbeaver.model.navigator.DBNDatabaseNode;
+import org.jkiss.dbeaver.model.navigator.DBNDataSource;
 import org.jkiss.dbeaver.model.navigator.DBNNode;
-import org.jkiss.dbeaver.model.navigator.DBNUtils;
 import org.jkiss.dbeaver.model.runtime.AbstractJob;
 import org.jkiss.dbeaver.model.runtime.DBRProgressMonitor;
+import org.jkiss.dbeaver.model.runtime.UnfilteredMetadataMonitor;
 import org.jkiss.dbeaver.model.struct.DBSObject;
+import org.jkiss.dbeaver.registry.DataSourceNavigatorSettings;
 import org.jkiss.utils.CommonUtils;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -60,57 +65,172 @@ public class WebAIUtils {
     public static final String AI_CHAT_USER_ATTR = "ai_chat_user";
 
     @NotNull
-    public static List<String> convertObjectIdsToNodePaths(
-        @NotNull DBRProgressMonitor monitor,
-        @NotNull DBPProject project,
-        @NotNull String[] objectIds
-    ) {
-        List<String> customObjectIdList = new ArrayList<>();
-        for (String id : objectIds) {
-            if (id != null && !id.isEmpty()) {
-                try {
-                    DBSObject dbpObject = DBUtils.findObjectById(monitor, project, id);
-                    if (dbpObject != null) {
-                        DBNDatabaseNode dbNode = DBNUtils.getNodeByObject(monitor, dbpObject, false);
-                        if (dbNode != null) {
-                            customObjectIdList.add(dbNode.getNodeUri());
-                        }
-                    }
-                } catch (DBException e) {
-                    log.error("Error finding object by ID: " + id, e);
-                }
-            }
+    public static AIScopeNavigator getScopeNavigator(
+        @NotNull WebSession session,
+        @NotNull DBPDataSourceContainer connection
+    ) throws DBWebException {
+        if (connection.getDataSource() == null) {
+            throw new DBWebException("Database metadata is unavailable");
         }
-        return customObjectIdList;
+        var workspace = session.getWorkspace();
+        var project = connection.getProject();
+        if (workspace.getProjectById(project.getId()) != project) {
+            throw new DBWebException("AI scope project is unavailable");
+        }
+        return session.getAttribute(
+            AIScopeNavigator.class.getName(),
+            key -> {
+                var settings = new DataSourceNavigatorSettings(connection.getNavigatorSettings());
+                settings.setShowOnlyEntities(true);
+                settings.setHideFolders(true);
+                return new AIScopeNavigator(workspace, settings);
+            },
+            AIScopeNavigator::dispose
+        );
+    }
+
+    @NotNull
+    public static List<WebAIScopeObject> getScopePage(
+        @NotNull List<WebAIScopeObject> objects,
+        @Nullable Integer offset,
+        @Nullable Integer limit
+    ) throws DBWebException {
+        if ((offset != null && offset < 0) || (limit != null && limit < 0)) {
+            throw new DBWebException("AI scope offset and limit must be non-negative");
+        }
+        return objects.stream()
+            .sorted(Comparator.comparing(WebAIScopeObject::name, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(WebAIScopeObject::id))
+            .skip(offset == null ? 0 : offset)
+            .limit(limit == null ? objects.size() : limit)
+            .toList();
+    }
+
+    @NotNull
+    public static List<String> convertObjectIdsToNodePaths(
+        @NotNull WebSession session,
+        @NotNull DBPDataSourceContainer connection,
+        @NotNull String[] objectIds
+    ) throws DBWebException {
+        return resolveScopeObjects(session, connection, objectIds).stream().map(WebAIScopeObject::id).toList();
+    }
+
+    @NotNull
+    public static List<WebAIScopeObject> resolveScopeObjects(
+        @NotNull WebSession session,
+        @NotNull DBPDataSourceContainer connection,
+        @NotNull String[] objectIds
+    ) throws DBWebException {
+        try {
+            return getScopeNavigator(session, connection).withConnection(connection, null, root -> {
+                var monitor = new UnfilteredMetadataMonitor(session.getProgressMonitor());
+                List<WebAIScopeObject> objects = new ArrayList<>(objectIds.length);
+                for (String id : objectIds) {
+                    if (id == null || !id.startsWith(connection.getId() + "/")) {
+                        throw new DBWebException("Invalid AI scope connection");
+                    }
+                    DBSObject object = DBUtils.findObjectById(monitor, connection.getProject(), id);
+                    var type = getScopeType(connection, object);
+                    if (type == null) {
+                        throw new DBWebException("Cannot restore saved AI scope object: " + id);
+                    }
+                    DBNDatabaseNode node = root.getModel().getNodeByObject(monitor, object, false);
+                    if (node == null && !monitor.isCanceled()) {
+                        // Explorer can replace driver objects while the isolated AI tree still holds their old instances.
+                        root.cleanupNode();
+                        node = root.getModel().getNodeByObject(monitor, object, false);
+                    }
+                    if (node == null) {
+                        throw new DBWebException("Cannot resolve AI scope object: " + id);
+                    }
+                    objects.add(new WebAIScopeObject(node.getNodeUri(), object, type));
+                }
+                return objects;
+            });
+        } catch (DBException e) {
+            throw new DBWebException("Error restoring AI scope", e);
+        }
     }
 
     @NotNull
     public static String[] convertNodePathsToObjectIds(
         @NotNull WebSession session,
-        @NotNull DBPDataSourceContainer dataSource,
-        @NotNull String[] nodePaths
+        @NotNull DBPDataSourceContainer connection,
+        @NotNull String[] paths,
+        boolean chat
     ) throws DBWebException {
-        List<String> objectIds = new ArrayList<>();
-        for (String nodePath : nodePaths) {
-            if (nodePath != null && !nodePath.isEmpty()) {
-                try {
-                    DBNNode node = session.getNavigatorModelOrThrow().getNodeByPath(
-                        session.getProgressMonitor(),
-                        dataSource.getProject(),
-                        nodePath
-                    );
-                    if (!(node instanceof DBNDatabaseNode databaseNode) ||
-                        !(databaseNode.getValueObject() instanceof DBSObject object) ||
-                        DBUtils.getContainer(object) != dataSource) {
-                        throw new DBWebException("Invalid database object path: " + nodePath);
+        if (paths.length == 0) {
+            return new String[0];
+        }
+        try {
+            return getScopeNavigator(session, connection).withConnection(connection, null, root -> {
+                var monitor = new UnfilteredMetadataMonitor(session.getProgressMonitor());
+                var settings = chat ? new AIContextSettingsDataSource(connection) : null;
+                String[] ids = new String[paths.length];
+                for (int i = 0; i < paths.length; i++) {
+                    DBNDatabaseNode node = resolveScopeNode(monitor, root, paths[i]);
+                    if (!(node instanceof DBNDatabaseItem item)) {
+                        throw new DBWebException("AI scope folders cannot be selected");
                     }
-                    objectIds.add(DBUtils.getObjectFullId(object));
-                } catch (DBException e) {
-                    throw new DBWebException("Error resolving database object path: " + nodePath, e);
+                    ids[i] = DBUtils.getObjectFullId(item.getObject());
+                    if (settings != null && !isScopeObjectAllowed(settings, ids[i], false)) {
+                        throw new DBWebException("Object is outside the connection AI scope");
+                    }
                 }
+                return ids;
+            });
+        } catch (DBException e) {
+            throw new DBWebException("Error resolving AI scope", e);
+        }
+    }
+
+    @NotNull
+    public static DBNDatabaseNode resolveScopeNode(
+        @NotNull DBRProgressMonitor monitor,
+        @NotNull DBNDataSource root,
+        @Nullable String path
+    ) throws DBException {
+        if (path == null || !path.startsWith(root.getNodeUri() + "/")) {
+            throw new DBWebException("Invalid AI scope connection");
+        }
+        DBPDataSourceContainer connection = root.getDataSourceContainer();
+        DBNNode node = root.getModel().getNodeByPath(monitor, connection.getProject(), path);
+        if (node instanceof DBNDatabaseFolder folder && folder.getDataSourceContainer() == connection &&
+            AIScopeNavigator.isScopeFolder(folder)) {
+            return folder;
+        }
+        if (node instanceof DBNDatabaseItem item && getScopeType(connection, item.getObject()) != null) {
+            return item;
+        }
+        throw new DBWebException("Invalid database object path: " + path);
+    }
+
+    @Nullable
+    private static AIScopeNavigator.Type getScopeType(@NotNull DBPDataSourceContainer connection, @Nullable DBSObject object) {
+        return object != null && DBUtils.getContainer(object) == connection ? AIScopeNavigator.getType(object) : null;
+    }
+
+    public static boolean isScopeObjectAllowed(
+        @NotNull AIContextSettingsDataSource settings,
+        @NotNull String id,
+        boolean includeParents
+    ) {
+        if (settings.getScope() != AIDatabaseScope.CUSTOM) {
+            return true;
+        }
+        String[] allowed = settings.getCustomObjectIds();
+        if (allowed == null) {
+            return false;
+        }
+        for (String parent : allowed) {
+            if (parent == null || parent.isEmpty()) {
+                continue;
+            }
+            if (id.equals(parent) || id.startsWith(parent + "/") || (includeParents && parent.startsWith(id + "/"))) {
+                return true;
             }
         }
-        return objectIds.toArray(String[]::new);
+        return false;
     }
 
     @Nullable

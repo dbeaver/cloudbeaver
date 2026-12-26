@@ -16,6 +16,7 @@
  */
 package io.cloudbeaver.service.ai.gql;
 
+import io.cloudbeaver.WebServiceUtils;
 import io.cloudbeaver.server.CBApplication;
 import io.cloudbeaver.server.graphql.GraphQLEndpoint;
 import io.cloudbeaver.service.DBWBindingContext;
@@ -87,6 +88,17 @@ public class WebServiceBindingAI extends WebServiceBindingBase<DBWServiceAI> imp
                     getWebSession(env),
                     getArgumentVal(env, "conversationId"),
                     env.getArgument("loadMetrics")
+                )
+            ).dataFetcher(
+                "aiScopeObjects",
+                env -> getService(env).getScopeObjects(
+                    getWebSession(env),
+                    JSONUtils.deserializeObject(getArgumentVal(env, "dataSourceId"), DataSourceId.class),
+                    env.getArgument("parentId"),
+                    env.getArgument("conversationId"),
+                    WebServiceUtils.parseNavigatorSettings(env.getArgument("navigatorSettings")),
+                    env.getArgument("offset"),
+                    env.getArgument("limit")
                 )
             ).dataFetcher(
                 "aiDataSourceSettings",

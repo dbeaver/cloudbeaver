@@ -40,18 +40,26 @@ import org.jkiss.code.Nullable;
 import org.jkiss.dbeaver.DBException;
 import org.jkiss.dbeaver.Log;
 import org.jkiss.dbeaver.model.DBPDataSourceContainer;
+import org.jkiss.dbeaver.model.DBUtils;
 import org.jkiss.dbeaver.model.ai.*;
 import org.jkiss.dbeaver.model.ai.engine.*;
 import org.jkiss.dbeaver.model.ai.prompt.AIPromptGenerateSql;
 import org.jkiss.dbeaver.model.ai.registry.*;
 import org.jkiss.dbeaver.model.data.json.JSONUtils;
 import org.jkiss.dbeaver.model.logical.DBSLogicalDataSource;
+import org.jkiss.dbeaver.model.navigator.DBNBrowseSettings;
+import org.jkiss.dbeaver.model.navigator.DBNDatabaseNode;
+import org.jkiss.dbeaver.model.navigator.DBNDataSource;
 import org.jkiss.dbeaver.model.preferences.DBPPropertyDescriptor;
 import org.jkiss.dbeaver.model.runtime.AbstractJob;
 import org.jkiss.dbeaver.model.runtime.DBRProgressMonitor;
+import org.jkiss.dbeaver.model.runtime.UnfilteredMetadataMonitor;
+import org.jkiss.dbeaver.model.struct.DBSEntity;
+import org.jkiss.dbeaver.model.struct.DBSObject;
 import org.jkiss.dbeaver.model.websocket.event.WSWorkspaceConfigurationChangedEvent;
 import org.jkiss.dbeaver.runtime.DBWorkbench;
 import org.jkiss.dbeaver.runtime.properties.PropertySourceEditable;
+import org.jkiss.utils.ArrayUtils;
 import org.jkiss.utils.CommonUtils;
 
 import java.lang.reflect.InvocationTargetException;
@@ -472,6 +480,82 @@ public class WebServiceAI implements DBWServiceAI {
 
     @NotNull
     @Override
+    public List<WebAIScopeObject> getScopeObjects(
+        @NotNull WebSession webSession,
+        @NotNull DataSourceId dataSourceId,
+        @Nullable String parentId,
+        @Nullable String conversationId,
+        @Nullable DBNBrowseSettings navigatorSettings,
+        @Nullable Integer offset,
+        @Nullable Integer limit
+    ) throws DBWebException {
+        WebAIUtils.validateAiPluginEnabled();
+        var info = WebDataSourceUtils.getWebConnectionInfo(webSession, dataSourceId.projectId(), dataSourceId.connectionId());
+        DBPDataSourceContainer connection = info.getDataSourceContainer();
+        if (conversationId != null &&
+            WebAIUtils.getAiChatConversation(webSession, conversationId).getDataSource() != connection
+        ) {
+            throw new DBWebException("Invalid AI conversation connection");
+        }
+        try {
+            var monitor = new UnfilteredMetadataMonitor(webSession.getProgressMonitor());
+            var navigator = WebAIUtils.getScopeNavigator(webSession, connection);
+            return navigator.withConnection(connection, navigatorSettings, root -> {
+                var parent = resolveScopeParent(monitor, root, parentId);
+                var settings = conversationId != null || !info.isCanEdit() ? new AIContextSettingsDataSource(connection) : null;
+                var objects = filterScopeObjects(
+                    AIScopeNavigator.getScopeChildren(monitor, parent), connection, settings, navigator.isShowSystemObjects()
+                );
+                return WebAIUtils.getScopePage(objects, offset, limit);
+            });
+        } catch (DBException e) {
+            throw new DBWebException("Error loading AI scope objects", e);
+        }
+    }
+
+    @NotNull
+    private static DBNDatabaseNode resolveScopeParent(
+        @NotNull DBRProgressMonitor monitor,
+        @NotNull DBNDataSource root,
+        @Nullable String parentId
+    ) throws DBException {
+        if (parentId == null || parentId.equals(root.getNodeUri())) {
+            return root;
+        }
+        var parent = WebAIUtils.resolveScopeNode(monitor, root, parentId);
+        if (parent.getObject() instanceof DBSEntity) {
+            throw new DBWebException("Invalid AI scope container");
+        }
+        return parent;
+    }
+
+    @NotNull
+    private static List<WebAIScopeObject> filterScopeObjects(
+        @NotNull List<AIScopeNavigator.ScopeItem> children,
+        @NotNull DBPDataSourceContainer connection,
+        @Nullable AIContextSettingsDataSource settings,
+        boolean showSystemObjects
+    ) {
+        List<WebAIScopeObject> result = new ArrayList<>();
+        for (var item : children) {
+            DBSObject object = item.object();
+            if (DBUtils.getContainer(object) != connection) {
+                continue;
+            }
+            if (settings != null && item.type() != AIScopeNavigator.Type.FOLDER &&
+                !WebAIUtils.isScopeObjectAllowed(settings, DBUtils.getObjectFullId(object), true)) {
+                continue;
+            }
+            var entry = new WebAIScopeObject(item.node().getNodeUri(), object, item.type());
+            if (showSystemObjects || !entry.system()) {
+                result.add(entry);
+            }
+        }
+        return result;
+    }
+
+    @NotNull
+    @Override
     public WebAIDataSourceSettings getDataSourceAiSettings(
         @NotNull HttpServletRequest request,
         @NotNull WebSession webSession,
@@ -508,7 +592,8 @@ public class WebServiceAI implements DBWServiceAI {
                 WebAIUtils.convertNodePathsToObjectIds(
                     webSession,
                     dataSourceContainer,
-                    settingsInput.customObjectIds()
+                    settingsInput.customObjectIds(),
+                    false
                 )
             );
         }
@@ -819,11 +904,12 @@ public class WebServiceAI implements DBWServiceAI {
         if (settings == null) {
             return;
         }
-        if (settingsInput.metaTransferConfirmed() != null) {
-            settings.setMetaTransferConfirmed(settingsInput.metaTransferConfirmed());
-        }
-        if (settingsInput.scope() != null) {
-            settings.setScope(settingsInput.scope());
+        if (settingsInput.scope() != null || settingsInput.customObjectIds() != null) {
+            var scope = settingsInput.scope() != null ? settingsInput.scope() : settings.getScope();
+            var ids = settingsInput.customObjectIds() != null ? settingsInput.customObjectIds() : settings.getCustomObjectIds();
+            if (scope == AIDatabaseScope.CUSTOM && ArrayUtils.isEmpty(ids)) {
+                throw new DBWebException("AI chat scope requires at least one object");
+            }
         }
         if (settingsInput.customObjectIds() != null) {
             DBPDataSourceContainer dataSource = conversation.getDataSource();
@@ -831,9 +917,16 @@ public class WebServiceAI implements DBWServiceAI {
                 settings.setCustomObjectIds(WebAIUtils.convertNodePathsToObjectIds(
                     webSession,
                     dataSource,
-                    settingsInput.customObjectIds()
+                    settingsInput.customObjectIds(),
+                    true
                 ));
             }
+        }
+        if (settingsInput.metaTransferConfirmed() != null) {
+            settings.setMetaTransferConfirmed(settingsInput.metaTransferConfirmed());
+        }
+        if (settingsInput.scope() != null) {
+            settings.setScope(settingsInput.scope());
         }
         try {
             settings.saveSettings();
