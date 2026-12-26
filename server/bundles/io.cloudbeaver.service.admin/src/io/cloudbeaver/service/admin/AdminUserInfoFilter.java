@@ -17,9 +17,11 @@
 package io.cloudbeaver.service.admin;
 
 import org.jkiss.code.NotNull;
+import org.jkiss.code.Nullable;
 import org.jkiss.dbeaver.model.DBPPage;
 import org.jkiss.dbeaver.model.data.json.JSONUtils;
 import org.jkiss.dbeaver.model.security.user.SMUserFilter;
+import org.jkiss.dbeaver.model.security.user.SortOrder;
 
 import java.util.Map;
 
@@ -28,19 +30,30 @@ public class AdminUserInfoFilter {
     private final SMUserFilter filter;
 
     public AdminUserInfoFilter(@NotNull Map<String, Object> params, @NotNull Map<String, Object> pageParams) {
-        DBPPage page = new DBPPage(
-            JSONUtils.getInteger(pageParams, "offset", 0),
-            JSONUtils.getInteger(pageParams, "limit", Integer.MAX_VALUE)
-        );
-
-        Boolean enabledState = params.containsKey("enabledState") ? JSONUtils.getBoolean(params, "enabledState") : null;
         this.filter = new SMUserFilter(
             JSONUtils.getString(params, "userIdMask"),
-            enabledState,
-            page
+            params.containsKey("enabledState") ? JSONUtils.getBoolean(params, "enabledState") : null,
+            new DBPPage(
+                JSONUtils.getInteger(pageParams, "offset", 0),
+                JSONUtils.getInteger(pageParams, "limit", Integer.MAX_VALUE)
+            )
         );
     }
 
+    public AdminUserInfoFilter(
+        @Nullable Map<String, Object> params,
+        @Nullable SortOrder<SMUserFilter.SortField> sort,
+        @NotNull DBPPage page
+    ) {
+        this.filter = new SMUserFilter(
+            params == null ? null : JSONUtils.getString(params, "userIdMask"),
+            params == null ? null : (Boolean) params.get("enabledState"),
+            page
+        );
+        filter.setSort(sort);
+    }
+
+    @NotNull
     public SMUserFilter getFilter() {
         return filter;
     }

@@ -36,6 +36,7 @@ import org.jkiss.dbeaver.DBException;
 import org.jkiss.dbeaver.Log;
 import org.jkiss.dbeaver.model.DBConstants;
 import org.jkiss.dbeaver.model.DBPDataSourceContainer;
+import org.jkiss.dbeaver.model.DBPPage;
 import org.jkiss.dbeaver.model.access.DBAPermissionRealm;
 import org.jkiss.dbeaver.model.app.DBPDataSourceRegistry;
 import org.jkiss.dbeaver.model.app.DBPProject;
@@ -51,6 +52,7 @@ import org.jkiss.dbeaver.model.security.SMConstants;
 import org.jkiss.dbeaver.model.security.SMDataSourceGrant;
 import org.jkiss.dbeaver.model.security.SMSubjectType;
 import org.jkiss.dbeaver.model.security.user.SMTeam;
+import org.jkiss.dbeaver.model.security.user.SMTeamFilter;
 import org.jkiss.dbeaver.model.security.user.SMUser;
 import org.jkiss.dbeaver.model.security.user.SMUserTeam;
 import org.jkiss.dbeaver.utils.GeneralUtils;
@@ -117,18 +119,23 @@ public class WebServiceAdmin implements DBWServiceAdmin {
 
     @NotNull
     @Override
-    public List<AdminTeamInfo> listTeams(@NotNull WebSession webSession, String teamName) throws DBWebException {
+    public List<AdminTeamInfo> listTeams(
+        @NotNull WebSession webSession,
+        @Nullable String teamName
+    ) throws DBWebException {
+        return findTeams(webSession, new SMTeamFilter(teamName, null, new DBPPage(0, Integer.MAX_VALUE)));
+    }
+
+    @NotNull
+    @Override
+    public List<AdminTeamInfo> findTeams(
+        @NotNull WebSession webSession,
+        @NotNull SMTeamFilter filter
+    ) throws DBWebException {
         try {
             List<AdminTeamInfo> teams = new ArrayList<>();
-            if (CommonUtils.isEmpty(teamName)) {
-                for (SMTeam team : webSession.getAdminSecurityController().readAllTeams()) {
-                    teams.add(new AdminTeamInfo(webSession, team));
-                }
-            } else {
-                SMTeam team = webSession.getAdminSecurityController().findTeam(teamName);
-                if (team != null) {
-                    teams.add(new AdminTeamInfo(webSession, team));
-                }
+            for (SMTeam team : webSession.getAdminSecurityController().findTeams(filter)) {
+                teams.add(new AdminTeamInfo(webSession, team));
             }
             return teams;
         } catch (Exception e) {
