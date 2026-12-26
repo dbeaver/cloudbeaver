@@ -14,7 +14,7 @@ import { ConnectionInfoResource, ConnectionsManagerService } from '@cloudbeaver/
 import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { EObjectFeature, NodeManagerUtils } from '@cloudbeaver/core-navigation-tree';
+import { NodeManagerUtils } from '@cloudbeaver/core-navigation-tree';
 import { AiDatabaseScope } from '@cloudbeaver/core-sdk';
 import { getPathParents } from '@cloudbeaver/core-utils';
 import type { ConnectionFormAiContainerProps } from '../../connection-ai-settings/ConnectionFormAiService.js';
@@ -26,6 +26,7 @@ import { getScopeSelectionRoots } from '../getScopeSelectionRoots.js';
 import { getConnectionAiScopePart } from './getConnectionAiScopePart.js';
 import { SelectionSummary } from './SelectionSummary.js';
 import { ConnectionInfoAiResource } from '../../ConnectionInfoAiResource.js';
+import { ConnectionInfoAiScopeResource } from '../../ConnectionInfoAiScopeResource.js';
 
 export const ConnectionAiScope = observer<ConnectionFormAiContainerProps>(function ConnectionAiScope({ formState, metaTransferConfirmed = false }) {
   const translate = useTranslate();
@@ -34,6 +35,7 @@ export const ConnectionAiScope = observer<ConnectionFormAiContainerProps>(functi
   const connectionsManagerService = useService(ConnectionsManagerService);
   const connectionInfoResource = useService(ConnectionInfoResource);
   const connectionInfoAiResource = useService(ConnectionInfoAiResource);
+  const connectionInfoAiScopeResource = useService(ConnectionInfoAiScopeResource);
   const commonDialogService = useService(CommonDialogService);
   const notificationService = useService(NotificationService);
   const aiScopeResource = useService(AiScopeResource);
@@ -80,29 +82,12 @@ export const ConnectionAiScope = observer<ConnectionFormAiContainerProps>(functi
 
   function getObjectName(id: string): string {
     const key = options.connectionKey;
-    const node = key && aiScopeResource.getNode(key, id);
 
-    if (key && node?.name) {
-      if (node.objectFeatures.includes(EObjectFeature.entity)) {
-        const schema = getPathParents(id)
-          .map(parent => aiScopeResource.getNode(key, parent))
-          .find(parent => parent?.objectFeatures.includes(EObjectFeature.schema));
-
-        if (schema?.name) {
-          return `${schema.name}.${node.name}`;
-        }
-      }
-
-      return node.name;
+    if (!key) {
+      return '';
     }
 
-    const segment = id.split('/').pop() || id;
-
-    try {
-      return decodeURIComponent(segment);
-    } catch {
-      return segment;
-    }
+    return aiScopeResource.getNode(key, id)?.fullName ?? connectionInfoAiScopeResource.get(key)?.names.get(id) ?? '';
   }
 
   function clear() {

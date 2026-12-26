@@ -53,11 +53,13 @@ import org.jkiss.dbeaver.model.navigator.DBNDataSource;
 import org.jkiss.dbeaver.model.preferences.DBPPropertyDescriptor;
 import org.jkiss.dbeaver.model.runtime.AbstractJob;
 import org.jkiss.dbeaver.model.runtime.DBRProgressMonitor;
+import org.jkiss.dbeaver.model.runtime.UnfilteredMetadataMonitor;
 import org.jkiss.dbeaver.model.struct.DBSEntity;
 import org.jkiss.dbeaver.model.struct.DBSObject;
 import org.jkiss.dbeaver.model.websocket.event.WSWorkspaceConfigurationChangedEvent;
 import org.jkiss.dbeaver.runtime.DBWorkbench;
 import org.jkiss.dbeaver.runtime.properties.PropertySourceEditable;
+import org.jkiss.utils.ArrayUtils;
 import org.jkiss.utils.CommonUtils;
 
 import java.lang.reflect.InvocationTargetException;
@@ -496,7 +498,7 @@ public class WebServiceAI implements DBWServiceAI {
             throw new DBWebException("Invalid AI conversation connection");
         }
         try {
-            DBRProgressMonitor monitor = webSession.getProgressMonitor();
+            var monitor = new UnfilteredMetadataMonitor(webSession.getProgressMonitor());
             var navigator = WebAIUtils.getScopeNavigator(webSession, connection);
             return navigator.withConnection(connection, navigatorSettings, root -> {
                 var parent = resolveScopeParent(monitor, root, parentId);
@@ -901,6 +903,13 @@ public class WebServiceAI implements DBWServiceAI {
         AIContextSettingsChatConversation settings = WebAIUtils.getConversationSettings(session, conversation);
         if (settings == null) {
             return;
+        }
+        if (settingsInput.scope() != null || settingsInput.customObjectIds() != null) {
+            var scope = settingsInput.scope() != null ? settingsInput.scope() : settings.getScope();
+            var ids = settingsInput.customObjectIds() != null ? settingsInput.customObjectIds() : settings.getCustomObjectIds();
+            if (scope == AIDatabaseScope.CUSTOM && ArrayUtils.isEmpty(ids)) {
+                throw new DBWebException("AI chat scope requires at least one object");
+            }
         }
         if (settingsInput.customObjectIds() != null) {
             DBPDataSourceContainer dataSource = conversation.getDataSource();

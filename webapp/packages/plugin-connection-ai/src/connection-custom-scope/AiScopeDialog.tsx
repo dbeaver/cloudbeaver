@@ -178,7 +178,11 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, string[]> = o
         <Button type="button" variant="secondary" onClick={() => rejectDialog()}>
           {translate('ui_processing_cancel')}
         </Button>
-        <Button type="button" onClick={() => resolveDialog(getScopeSelectionRoots(selection.selectedIds, getPathParents).sort())}>
+        <Button
+          type="button"
+          disabled={conversationId != null && selection.selectedIds.size === 0}
+          onClick={() => resolveDialog(getScopeSelectionRoots(selection.selectedIds, getPathParents).sort())}
+        >
           {translate('ui_apply')}
         </Button>
       </CommonDialogFooter>

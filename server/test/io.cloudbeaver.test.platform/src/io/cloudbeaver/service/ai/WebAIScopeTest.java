@@ -22,6 +22,7 @@ import io.cloudbeaver.model.session.WebSession;
 import io.cloudbeaver.model.session.WebSessionWorkspace;
 import io.cloudbeaver.service.ai.model.WebAIScopeObject;
 import io.cloudbeaver.test.platform.CloudbeaverDBTest;
+import org.jkiss.dbeaver.DBException;
 import org.jkiss.dbeaver.model.DBPDataSource;
 import org.jkiss.dbeaver.model.DBPDataSourceContainer;
 import org.jkiss.dbeaver.model.DBPRefreshableObject;
@@ -45,6 +46,23 @@ import static org.mockito.Mockito.*;
 public class WebAIScopeTest {
     @Nested
     class ScopeQuery extends CloudbeaverDBTest {
+        @Test
+        void chatRejectsEmptyCustomSelection() throws Exception {
+            var source = Map.of("projectId", globalProject.getId(), "connectionId", databaseContainer.getId());
+            Map<String, String> chat = client.sendQuery("""
+                mutation create($source: DataSourceIdInput!) {
+                    result: aiCreateChatConversation(config: {dataSourceId: $source}) { id }
+                }""", Map.of("source", source));
+            String update = """
+                mutation update($id: ID!) {
+                    result: aiUpdateChatConversation(
+                        conversationId: $id, config: {settings: {scope: CUSTOM, customObjectIds: []}}
+                    ) { id }
+                }""";
+            var error = assertThrows(DBException.class, () -> client.sendQuery(update, Map.of("id", chat.get("id"))));
+            assertTrue(error.getMessage().contains("AI chat scope requires at least one object"), error.getMessage());
+        }
+
         @Test
         void pagesTablesAndViewsTogether() throws Exception {
             try (var statement = databaseSession.createStatement()) {
@@ -70,6 +88,13 @@ public class WebAIScopeTest {
             String path = next.getFirst().get("id");
             var ids = WebAIUtils.convertNodePathsToObjectIds(webSession, databaseContainer, new String[] {path}, false);
             assertEquals(List.of(path), WebAIUtils.convertObjectIdsToNodePaths(webSession, databaseContainer, ids));
+
+            // Refresh replaces the driver's metadata while the session keeps its AI navigator.
+            ((DBPRefreshableObject) databaseContainer.getDataSource()).refreshObject(monitor);
+            assertEquals(List.of(path), WebAIUtils.convertObjectIdsToNodePaths(webSession, databaseContainer, ids));
+            var selected = WebAIUtils.resolveScopeObjects(webSession, databaseContainer, ids).getFirst();
+            assertEquals("AI_SCOPE.B", selected.fullName());
+            assertEquals("B", selected.name());
         }
     }
 
@@ -152,9 +177,9 @@ public class WebAIScopeTest {
 
     @Test
     void scopePagesUseStableOrderAcrossTablesAndViews() throws DBWebException {
-        var a = new WebAIScopeObject("1", "Orders", null, AIScopeNavigator.Type.VIEW, false);
-        var b = new WebAIScopeObject("2", "orders", null, AIScopeNavigator.Type.TABLE, false);
-        var c = new WebAIScopeObject("3", "Users", null, AIScopeNavigator.Type.TABLE, false);
+        var a = new WebAIScopeObject("1", "Orders", "Orders", null, AIScopeNavigator.Type.VIEW, false);
+        var b = new WebAIScopeObject("2", "orders", "orders", null, AIScopeNavigator.Type.TABLE, false);
+        var c = new WebAIScopeObject("3", "Users", "Users", null, AIScopeNavigator.Type.TABLE, false);
         var items = List.of(c, b, a);
 
         assertEquals(List.of(a, b, c), WebAIUtils.getScopePage(items, null, null));

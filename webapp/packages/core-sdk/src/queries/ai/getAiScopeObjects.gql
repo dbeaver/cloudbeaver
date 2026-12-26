@@ -2,6 +2,7 @@ query getAiScopeObjects($dataSourceId: DataSourceIdInput!, $parentId: ID, $conve
   objects: aiScopeObjects(dataSourceId: $dataSourceId, parentId: $parentId, conversationId: $conversationId, offset: $offset, limit: $limit) {
     uri: id
     name
+    fullName
     type
   }
 }

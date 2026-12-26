@@ -47,12 +47,13 @@ const NODE_TYPES = {
 export function appendScopePage(children: AiScopeChildren, objects: ScopeObject[], limit: number): { ids: string[]; hasMore: boolean } {
   const ids: string[] = [];
 
-  for (const { uri, name, type } of objects.slice(0, limit)) {
+  for (const { uri, name, fullName, type } of objects.slice(0, limit)) {
     const { icon, features } = NODE_TYPES[type];
     ids.push(uri);
     children.set(uri, {
       uri,
       name,
+      fullName,
       icon: `platform:/plugin/org.jkiss.dbeaver.model/icons/tree/${icon}.svg`,
       objectFeatures: features,
       hasChildren: type !== AiScopeObjectType.Table && type !== AiScopeObjectType.View,

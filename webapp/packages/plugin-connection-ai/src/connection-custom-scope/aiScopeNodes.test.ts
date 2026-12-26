@@ -18,13 +18,19 @@ import { isScopeObject } from './isScopeObject.js';
 
 describe('AI scope nodes', () => {
   const root = 'node://project/datasources/db';
-  const catalog = { uri: root + '/db', name: 'db', type: AiScopeObjectType.Catalog };
-  const schema = { uri: catalog.uri + '/public', name: 'public', type: AiScopeObjectType.Schema };
-  const folder = { uri: schema.uri + '/tables', name: 'tables', type: AiScopeObjectType.Folder };
-  const table = { uri: schema.uri + '/orders', name: 'orders', type: AiScopeObjectType.Table };
-  const view = { uri: schema.uri + '/revenue', name: 'revenue', type: AiScopeObjectType.View };
+  const catalog = { uri: root + '/db', name: 'db', fullName: 'db', type: AiScopeObjectType.Catalog };
+  const schema = { uri: catalog.uri + '/public', name: 'public', fullName: 'public', type: AiScopeObjectType.Schema };
+  const folder = { uri: schema.uri + '/tables', name: 'tables', fullName: 'tables', type: AiScopeObjectType.Folder };
+  const table = { uri: schema.uri + '/orders_16389', name: 'orders', fullName: 'public.orders', type: AiScopeObjectType.Table };
+  const view = { uri: schema.uri + '/revenue', name: 'revenue', fullName: 'public.revenue', type: AiScopeObjectType.View };
 
   const getParents = (id: string) => (id === table.uri || id === view.uri ? [schema.uri] : []);
+
+  it('keeps the preview name without loading the schema or parsing the node id', () => {
+    const nodes: AiScopeChildren = new Map();
+    appendScopePage(nodes, [table], 1);
+    expect(nodes.get(table.uri)).toMatchObject({ name: 'orders', fullName: 'public.orders' });
+  });
 
   it('preserves server order and detects a full final page', () => {
     const nodes: AiScopeChildren = new Map();

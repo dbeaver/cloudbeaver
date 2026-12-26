@@ -20,17 +20,28 @@ import org.jkiss.code.NotNull;
 import org.jkiss.code.Nullable;
 import org.jkiss.dbeaver.model.DBUtils;
 import org.jkiss.dbeaver.model.ai.AIScopeNavigator.Type;
+import org.jkiss.dbeaver.model.struct.DBSEntity;
 import org.jkiss.dbeaver.model.struct.DBSObject;
+import org.jkiss.dbeaver.model.struct.rdb.DBSSchema;
 
 public record WebAIScopeObject(
     @NotNull String id,
     @NotNull String name,
+    @NotNull String fullName,
     @Nullable String description,
     @NotNull Type type,
     boolean system
 ) {
     public WebAIScopeObject(@NotNull String id, @NotNull DBSObject object, @NotNull Type type) {
-        this(id, object.getName(), object.getDescription(), type, isSystemObject(object));
+        this(id, object.getName(), getFullName(object), object.getDescription(), type, isSystemObject(object));
+    }
+
+    @NotNull
+    private static String getFullName(@NotNull DBSObject object) {
+        if (object instanceof DBSEntity && object.getParentObject() instanceof DBSSchema schema) {
+            return DBUtils.getSimpleQualifiedName(schema.getName(), object.getName());
+        }
+        return object.getName();
     }
 
     private static boolean isSystemObject(@NotNull DBSObject object) {

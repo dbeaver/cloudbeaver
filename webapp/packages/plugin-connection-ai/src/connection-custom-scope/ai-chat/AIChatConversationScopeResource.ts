@@ -35,14 +35,10 @@ export class AIChatConversationScopeResource extends CachedMapResource<string, I
     return result.settings?.customObjectIds ?? [];
   }
 
-  async updateScope(conversationId: string, scope: AiDatabaseScope): Promise<IAIChatConversationScope> {
+  async updateScope(conversationId: string, scope: AiDatabaseScope, customObjectIds?: string[]): Promise<IAIChatConversationScope> {
     const { conversation } = await this.graphQLService.sdk.updateChatConversation({
       conversationId,
-      config: {
-        settings: {
-          scope,
-        },
-      },
+      config: { settings: { scope, customObjectIds } },
     });
 
     this.set(conversation.id, { id: conversation.id, scope: conversation.settings?.scope ?? null });

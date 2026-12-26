@@ -18,7 +18,7 @@ import { NodeManagerUtils } from '@cloudbeaver/core-navigation-tree';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { AiDatabaseScope } from '@cloudbeaver/core-sdk';
 
-import { AIChatConversationsService, AIChatContext, type IAIChatConversationMenuProps } from '@cloudbeaver/plugin-ai-chat';
+import { AIChatContext, type IAIChatConversationMenuProps } from '@cloudbeaver/plugin-ai-chat';
 
 import { AIChatConversationScopeResource } from './AIChatConversationScopeResource.js';
 import { ConnectionInfoAiResource } from '../../ConnectionInfoAiResource.js';
@@ -40,7 +40,6 @@ export const AIChatConversationScope = observer<IAIChatConversationMenuProps>(fu
   const connectionInfoAiResource = useService(ConnectionInfoAiResource);
   const connectionInfoAiScopeResource = useService(ConnectionInfoAiScopeResource);
   const commonDialogService = useService(CommonDialogService);
-  const aiChatConversationsService = useService(AIChatConversationsService);
   const aiChatConversationScopeResource = useService(AIChatConversationScopeResource);
 
   const { data: container } = useResource(AIChatConversationScope, ContainerResource, conversation.dataSourceId ?? null);
@@ -52,6 +51,8 @@ export const AIChatConversationScope = observer<IAIChatConversationMenuProps>(fu
     }
 
     try {
+      let customObjectIds: string[] | undefined;
+
       if (scope === AiDatabaseScope.Custom) {
         const key = conversation.dataSourceId;
         const connection = await connectionsManagerService.requireConnection(key);
@@ -85,12 +86,10 @@ export const AIChatConversationScope = observer<IAIChatConversationMenuProps>(fu
           return;
         }
 
-        await aiChatConversationsService.updateConversation(conversation.id, {
-          settings: { customObjectIds: result },
-        });
+        customObjectIds = result;
       }
 
-      await aiChatConversationScopeResource.updateScope(conversation.id, scope);
+      await aiChatConversationScopeResource.updateScope(conversation.id, scope, customObjectIds);
     } catch (exception: any) {
       notificationService.logException(exception, 'plugin_ai_chat_scope_change_fail');
     }

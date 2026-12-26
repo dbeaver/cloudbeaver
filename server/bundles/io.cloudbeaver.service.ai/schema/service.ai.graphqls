@@ -142,6 +142,7 @@ enum AIScopeObjectType @since(version: "26.3.2") {
 type AIScopeObject @since(version: "26.3.2") {
     id: ID!
     name: String!
+    fullName: String! @since(version: "26.3.2")
     description: String
     type: AIScopeObjectType!
     system: Boolean!
@@ -154,6 +155,8 @@ type AIDataSourceSettingsInfo @since(version: "25.3.3") {
     scope: AIDatabaseScope
     "If the scope is set to CUSTOM, this field is required."
     customObjectIds: [ID!]
+    "Selected objects with display names, independent of the loaded tree pages."
+    customObjects: [AIScopeObject!]! @since(version: "26.3.2")
 }
 
 type DataSourceId @since(version: "25.1.1") {
