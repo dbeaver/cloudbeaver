@@ -10,42 +10,60 @@ import { describe, expect, it } from 'vitest';
 
 import { AiScopeObjectType } from '@cloudbeaver/core-sdk';
 
-import { appendScopePage, type AiScopeNode } from './AiScopeResource.js';
+import { appendScopePage, type AiScopeChildren } from './AiScopeResource.js';
+import { getScopeFilterResult } from './getScopeFilterResult.js';
 import { getScopeSelectionRoots } from './getScopeSelectionRoots.js';
 import { isScopeLeaf } from './isScopeLeaf.js';
 import { isScopeObject } from './isScopeObject.js';
 
 describe('AI scope nodes', () => {
   const root = 'node://project/datasources/db';
-  const schema = root + '/public';
-  const table = { id: schema + '/orders', name: 'orders', type: AiScopeObjectType.Table };
-  const view = { id: schema + '/revenue', name: 'revenue', type: AiScopeObjectType.View };
+  const catalog = { uri: root + '/db', name: 'db', type: AiScopeObjectType.Catalog };
+  const schema = { uri: catalog.uri + '/public', name: 'public', type: AiScopeObjectType.Schema };
+  const folder = { uri: schema.uri + '/tables', name: 'tables', type: AiScopeObjectType.Folder };
+  const table = { uri: schema.uri + '/orders', name: 'orders', type: AiScopeObjectType.Table };
+  const view = { uri: schema.uri + '/revenue', name: 'revenue', type: AiScopeObjectType.View };
 
-  it('uses the extra object only to detect the next page and stops at tables and views', () => {
-    const children = new Map<string, AiScopeNode>();
-    const first = appendScopePage(children, [table, view], 1);
-    expect(first.ids).toEqual([table.id]);
-    expect(children.has(view.id)).toBe(false);
+  const getParents = (id: string) => (id === table.uri || id === view.uri ? [schema.uri] : []);
+
+  it('preserves server order and detects a full final page', () => {
+    const nodes: AiScopeChildren = new Map();
+    const first = appendScopePage(nodes, [view, folder, table], 2);
+    expect(first.ids).toEqual([view.uri, folder.uri]);
+    expect(nodes.has(table.uri)).toBe(false);
     expect(first.hasMore).toBe(true);
 
-    const last = appendScopePage(children, [view], 1);
-    expect(last.ids).toEqual([view.id]);
-    expect([...children.keys()]).toEqual([table.id, view.id]);
+    const last = appendScopePage(nodes, [table, schema], 2);
+    expect(last.ids).toEqual([table.uri, schema.uri]);
+    expect([...nodes.keys()]).toEqual([view.uri, folder.uri, table.uri, schema.uri]);
     expect(last.hasMore).toBe(false);
-    expect(isScopeLeaf(table)).toBe(true);
-    expect(isScopeLeaf(view)).toBe(true);
   });
 
-  it('keeps folders for navigation and restores unloaded selections by path', () => {
-    const folder = { id: root + '/folder', name: 'folder', type: AiScopeObjectType.Folder };
-    const container = { id: schema, name: 'public', type: AiScopeObjectType.Schema };
+  it('allows navigating folders but only selecting database objects', () => {
+    const nodes: AiScopeChildren = new Map();
+    appendScopePage(nodes, [catalog, schema, folder, table, view], 5);
+    expect([...nodes.values()].map(isScopeObject)).toEqual([true, true, false, true, true]);
+    expect([...nodes.values()].map(isScopeLeaf)).toEqual([false, false, false, true, true]);
+  });
 
-    expect(isScopeObject(folder)).toBe(false);
-    expect(isScopeObject(container)).toBe(true);
-    expect(isScopeLeaf(container)).toBe(false);
+  it('preserves unloaded selections outside a selected schema', () => {
+    const other = catalog.uri + '/public%2Farchive/orders';
+    expect(getScopeSelectionRoots([schema.uri, table.uri, other], getParents)).toEqual([schema.uri, other]);
+  });
 
-    const other = root + '/public%2Farchive/orders';
-    const getParents = (id: string) => (id === table.id ? [root, schema] : [root]);
-    expect(getScopeSelectionRoots([schema, table.id, other], getParents)).toEqual([schema, other]);
+  it('expands the schema of a matching table and hides unrelated views during search', () => {
+    const result = getScopeFilterResult('orders', [table, view], [schema.uri, table.uri, view.uri], getParents);
+    expect(result.expanded.has(schema.uri)).toBe(true);
+    expect(result.visible).toEqual(new Set([schema.uri, table.uri]));
+  });
+
+  it('includes new pages under a matching schema during search', () => {
+    const nodes: AiScopeChildren = new Map();
+    appendScopePage(nodes, [table, view], 1);
+    const search = () => getScopeFilterResult('public', [schema], nodes.keys(), getParents);
+    expect(search().visible).toEqual(new Set([schema.uri, table.uri]));
+
+    appendScopePage(nodes, [view], 1);
+    expect(search().visible).toEqual(new Set([schema.uri, table.uri, view.uri]));
   });
 });

@@ -6,10 +6,8 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { AiScopeObjectType } from '@cloudbeaver/core-sdk';
+import { EObjectFeature, type NavNode } from '@cloudbeaver/core-navigation-tree';
 
-import type { AiScopeNode } from './AiScopeResource.js';
-
-export function isScopeLeaf(node: AiScopeNode): boolean {
-  return node.type === AiScopeObjectType.Table || node.type === AiScopeObjectType.View;
+export function isScopeLeaf(node: NavNode): boolean {
+  return node.objectFeatures.includes(EObjectFeature.entity) || !node.hasChildren;
 }

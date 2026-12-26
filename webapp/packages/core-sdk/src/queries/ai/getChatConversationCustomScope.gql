@@ -1,7 +1,0 @@
-query getChatConversationCustomScope($conversationId: ID!) {
-  result: aiChatConversationInfo(conversationId: $conversationId) {
-    settings {
-      customObjectIds
-    }
-  }
-}

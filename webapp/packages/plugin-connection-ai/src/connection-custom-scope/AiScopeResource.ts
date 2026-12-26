@@ -15,7 +15,7 @@ import {
   type IConnectionInfoParams,
 } from '@cloudbeaver/core-connections';
 import { injectable } from '@cloudbeaver/core-di';
-import { NavTreeSettingsService } from '@cloudbeaver/core-navigation-tree';
+import { ENodeFeature, EObjectFeature, NavTreeSettingsService, type NavNode } from '@cloudbeaver/core-navigation-tree';
 import {
   CachedMapResource,
   CachedResourceOffsetPageKey,
@@ -27,27 +27,51 @@ import {
   type ResourceKey,
   type ResourceKeySimple,
 } from '@cloudbeaver/core-resource';
-import { GraphQLService, type GetAiScopeObjectsQuery, type GetAiScopeObjectsQueryVariables } from '@cloudbeaver/core-sdk';
+import { AiScopeObjectType, GraphQLService, type GetAiScopeObjectsQuery, type GetAiScopeObjectsQueryVariables } from '@cloudbeaver/core-sdk';
 import { getPathParent } from '@cloudbeaver/core-utils';
 
 import { ConnectionInfoAiResource } from '../ConnectionInfoAiResource.js';
 
-export type AiScopeNode = GetAiScopeObjectsQuery['objects'][number];
+type ScopeObject = GetAiScopeObjectsQuery['objects'][number];
 type AiScopeKey = Omit<GetAiScopeObjectsQueryVariables, 'offset' | 'limit'>;
-type AiScopeChildren = Map<string, AiScopeNode>;
+export type AiScopeChildren = Map<string, NavNode>;
 
-export function appendScopePage(children: AiScopeChildren, objects: AiScopeNode[], limit: number): { ids: string[]; hasMore: boolean } {
-  const page = objects.slice(0, limit);
+const NODE_TYPES = {
+  [AiScopeObjectType.Folder]: { icon: 'folder', features: [] },
+  [AiScopeObjectType.Catalog]: { icon: 'database', features: [ENodeFeature.objectContainer, EObjectFeature.catalog] },
+  [AiScopeObjectType.Schema]: { icon: 'schema', features: [ENodeFeature.objectContainer, EObjectFeature.schema] },
+  [AiScopeObjectType.Table]: { icon: 'table', features: [EObjectFeature.entity] },
+  [AiScopeObjectType.View]: { icon: 'view', features: [EObjectFeature.entity] },
+};
 
-  for (const node of page) {
-    children.set(node.id, node);
+export function appendScopePage(children: AiScopeChildren, objects: ScopeObject[], limit: number): { ids: string[]; hasMore: boolean } {
+  const ids: string[] = [];
+
+  for (const { uri, name, type } of objects.slice(0, limit)) {
+    const { icon, features } = NODE_TYPES[type];
+    ids.push(uri);
+    children.set(uri, {
+      uri,
+      name,
+      icon: `platform:/plugin/org.jkiss.dbeaver.model/icons/tree/${icon}.svg`,
+      objectFeatures: features,
+      hasChildren: type !== AiScopeObjectType.Table && type !== AiScopeObjectType.View,
+      folder: type === AiScopeObjectType.Folder,
+      inline: false,
+      navigable: true,
+      filtered: false,
+    });
   }
 
-  return { ids: page.map(node => node.id), hasMore: objects.length > limit };
+  return { ids, hasMore: objects.length > limit };
 }
 
 @injectable(() => [GraphQLService, ConnectionInfoResource, NavTreeSettingsService, ConnectionInfoAiResource])
 export class AiScopeResource extends CachedMapResource<AiScopeKey, AiScopeChildren> {
+  get childrenLimit(): number {
+    return this.navTreeSettingsService.childrenLimit;
+  }
+
   constructor(
     private readonly graphQLService: GraphQLService,
     private readonly connectionInfoResource: ConnectionInfoResource,
@@ -68,14 +92,14 @@ export class AiScopeResource extends CachedMapResource<AiScopeKey, AiScopeChildr
     });
   }
 
-  getNode(dataSourceId: IConnectionInfoParams, id: string, conversationId?: string): AiScopeNode | undefined {
+  getNode(dataSourceId: IConnectionInfoParams, id: string, conversationId?: string): NavNode | undefined {
     return this.get({ dataSourceId, conversationId, parentId: getPathParent(id) })?.get(id);
   }
 
-  async loadPage(key: AiScopeKey, more: boolean): Promise<void> {
+  async loadChildren(key: AiScopeKey, more: boolean): Promise<void> {
     const target = CachedResourceOffsetPageTargetKey(key);
     const info = more && this.offsetPagination.getPageInfo(CachedResourceOffsetPageKey(0, 0).setParent(target));
-    const page = info ? CachedResourceOffsetPageKey(getNextPageOffset(info), this.navTreeSettingsService.childrenLimit).setParent(target) : key;
+    const page = info ? CachedResourceOffsetPageKey(getNextPageOffset(info), this.childrenLimit).setParent(target) : key;
 
     if (this.getException(page)) {
       await this.refresh(page);
@@ -94,7 +118,7 @@ export class AiScopeResource extends CachedMapResource<AiScopeKey, AiScopeChildr
   }
 
   protected async loader(key: ResourceKey<AiScopeKey>): Promise<Map<AiScopeKey, AiScopeChildren>> {
-    const { offset, limit } = getOffsetPageKeyInfo(this, key, undefined, this.navTreeSettingsService.childrenLimit);
+    const { offset, limit } = getOffsetPageKeyInfo(this, key, undefined, this.childrenLimit);
 
     await ResourceKeyUtils.forEachAsync(this.aliases.transformToKey(key), async params => {
       // One extra object tells us whether to show Load More on a full page.
@@ -105,7 +129,7 @@ export class AiScopeResource extends CachedMapResource<AiScopeKey, AiScopeChildr
       }
 
       const target = CachedResourceOffsetPageTargetKey(params);
-      const children = this.get(params) ?? new Map<string, AiScopeNode>();
+      const children = this.get(params) ?? new Map<string, NavNode>();
 
       runInAction(() => {
         if (!offset) {

@@ -30,7 +30,7 @@ export class AIChatConversationScopeResource extends CachedMapResource<string, I
   }
 
   async loadCustomObjectIds(conversationId: string): Promise<string[]> {
-    const { result } = await this.graphQLService.sdk.getChatConversationCustomScope({ conversationId });
+    const { result } = await this.graphQLService.sdk.getChatConversationScope({ conversationId, withCustomObjectIds: true });
 
     return result.settings?.customObjectIds ?? [];
   }

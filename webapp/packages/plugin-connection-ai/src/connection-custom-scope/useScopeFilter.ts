@@ -9,11 +9,10 @@
 import { computed, observable } from 'mobx';
 
 import { useObjectRef, useObservableRef } from '@cloudbeaver/core-blocks';
+import type { NavNode } from '@cloudbeaver/core-navigation-tree';
 import { getPathParents } from '@cloudbeaver/core-utils';
 
-import type { AiScopeNode } from './AiScopeResource.js';
 import { isScopeLeaf } from './isScopeLeaf.js';
-import { isScopeObject } from './isScopeObject.js';
 import { getScopeFilterResult } from './getScopeFilterResult.js';
 import type { IScopeFilterResult } from './IScopeFilterResult.js';
 
@@ -24,7 +23,7 @@ interface ScopeFilter {
   readonly result: IScopeFilterResult | null;
 }
 
-export function useScopeFilter(rootId: string, getChildren: (id: string) => Iterable<AiScopeNode>): ScopeFilter {
+export function useScopeFilter(rootId: string, getChildren: (id: string) => Iterable<NavNode>): ScopeFilter {
   const options = useObjectRef({ rootId, getChildren });
 
   return useObservableRef<ScopeFilter>(
@@ -43,15 +42,15 @@ export function useScopeFilter(rootId: string, getChildren: (id: string) => Iter
 
         while (pending.length) {
           for (const node of options.getChildren(pending.pop()!)) {
-            loadedIds.push(node.id);
+            loadedIds.push(node.uri);
             const leaf = isScopeLeaf(node);
 
             if (!leaf) {
-              pending.push(node.id);
+              pending.push(node.uri);
             }
 
-            if (isScopeObject(node) && (leaf ? this.objects : this.containers)) {
-              items.push({ uri: node.id, name: node.name || node.id });
+            if (leaf ? this.objects : this.containers) {
+              items.push({ uri: node.uri, name: node.name || node.uri });
             }
           }
         }

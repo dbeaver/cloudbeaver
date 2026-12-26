@@ -14,13 +14,12 @@ import { ConnectionInfoResource, ConnectionsManagerService } from '@cloudbeaver/
 import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { NodeManagerUtils } from '@cloudbeaver/core-navigation-tree';
-import { AiDatabaseScope, AiScopeObjectType } from '@cloudbeaver/core-sdk';
+import { EObjectFeature, NodeManagerUtils } from '@cloudbeaver/core-navigation-tree';
+import { AiDatabaseScope } from '@cloudbeaver/core-sdk';
 import { getPathParents } from '@cloudbeaver/core-utils';
 import type { ConnectionFormAiContainerProps } from '../../connection-ai-settings/ConnectionFormAiService.js';
 import { getConnectionFormOptionsPart } from '@cloudbeaver/plugin-connections';
 import { AiScopeResource } from '../AiScopeResource.js';
-import { isScopeLeaf } from '../isScopeLeaf.js';
 import { AiScopeDialog } from '../AiScopeDialogLazy.js';
 import { getScopeSelectionRoots } from '../getScopeSelectionRoots.js';
 
@@ -84,10 +83,10 @@ export const ConnectionAiScope = observer<ConnectionFormAiContainerProps>(functi
     const node = key && aiScopeResource.getNode(key, id);
 
     if (key && node?.name) {
-      if (isScopeLeaf(node)) {
+      if (node.objectFeatures.includes(EObjectFeature.entity)) {
         const schema = getPathParents(id)
           .map(parent => aiScopeResource.getNode(key, parent))
-          .find(parent => parent?.type === AiScopeObjectType.Schema);
+          .find(parent => parent?.objectFeatures.includes(EObjectFeature.schema));
 
         if (schema?.name) {
           return `${schema.name}.${node.name}`;
