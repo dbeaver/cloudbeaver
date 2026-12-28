@@ -32,13 +32,11 @@ export class FilesPanelBootstrap extends Bootstrap {
   }
 
   override register(): void {
-    const getLoader = () => [getCachedDataResourceLoaderState(this.userInfoResource, () => undefined)];
-
     const tab: ITabInfoOptions = {
       key: FILES_TAB_ID,
       order: 0,
       name: 'plugin_navigation_tree_rm_files',
-      getLoader,
+      getLoader: () => [getCachedDataResourceLoaderState(this.userInfoResource, () => undefined)],
       onClose: () => this.filesPanelService.close(),
       panel: () => FilesPanel,
     };
@@ -59,7 +57,7 @@ export class FilesPanelBootstrap extends Bootstrap {
       actions: [ACTION_FILES],
       isHidden: () => !this.filesPanelService.enabled,
       isChecked: () => this.filesPanelService.active,
-      getLoader,
+      getLoader: () => [getCachedDataResourceLoaderState(this.userInfoResource, () => undefined)],
       handler: () => (this.filesPanelService.active ? this.filesPanelService.close() : this.filesPanelService.open()),
     });
   }
