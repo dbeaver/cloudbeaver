@@ -5,8 +5,12 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { Temporal } from '@js-temporal/polyfill';
+import { Decimal } from 'decimal.js';
+
 import { EOrder, type IGridRowKey, type IResultSetValue, isResultSetGeometryValue } from '@cloudbeaver/plugin-data-viewer';
-import { isResultSetComplexValue, isResultSetContentValue } from '@dbeaver/result-set-api';
+import { DatabaseDataType } from '@dbeaver/database-commons';
+import { isResultSetComplexValue, isResultSetContentValue, ResultSetApi } from '@dbeaver/result-set-api';
 
 interface IColumnOrder {
   index: number;
@@ -14,18 +18,7 @@ interface IColumnOrder {
   dataKind?: string | null;
 }
 
-interface IDecimal {
-  sign: number;
-  exponent: number;
-  digits: string;
-}
-
-interface ITimestamp {
-  milliseconds: number;
-  remainder: string;
-}
-
-type SortValue = string | number | IDecimal | ITimestamp | null;
+type SortValue = string | number | bigint | Decimal | null;
 
 const collator = new Intl.Collator();
 
@@ -34,16 +27,16 @@ export function sortResultSetRows(
   orders: readonly IColumnOrder[],
   getRow: (key: IGridRowKey) => IResultSetValue[],
 ): IGridRowKey[] {
-  const columns = orders.map(({ index, order, dataKind }) => ({
-    index,
-    direction: order === EOrder.asc ? 1 : -1,
-    kind: dataKind?.toUpperCase(),
+  const columns = orders.map(column => ({
+    index: column.index,
+    direction: column.order === EOrder.asc ? 1 : -1,
+    type: ResultSetApi.getColumnDataType(column),
   }));
 
   // Read the edited values once per row, outside the comparison loop.
   const entries = rows.map(key => {
     const row = getRow(key);
-    return { key, values: columns.map(({ index, kind }) => getSortValue(row[index], kind)) };
+    return { key, values: columns.map(({ index, type }) => getSortValue(row[index], type)) };
   });
 
   entries.sort((left, right) => {
@@ -72,7 +65,7 @@ export function sortResultSetRows(
   return entries.map(entry => entry.key);
 }
 
-function getSortValue(cell: IResultSetValue | undefined, kind: string | undefined): SortValue {
+function getSortValue(cell: IResultSetValue | undefined, type: DatabaseDataType): SortValue {
   let value: unknown = cell;
 
   if (isResultSetContentValue(cell)) {
@@ -87,106 +80,66 @@ function getSortValue(cell: IResultSetValue | undefined, kind: string | undefine
     return null;
   }
 
-  if (kind === 'NUMERIC') {
-    return parseDecimal(String(value));
+  try {
+    switch (type) {
+      case DatabaseDataType.Number: {
+        const text = String(value).trim();
+        const decimal = new Decimal(text);
+
+        return decimal.isNaN() ? text : decimal;
+      }
+      case DatabaseDataType.Date:
+      case DatabaseDataType.Time:
+      case DatabaseDataType.DateTime:
+        return getTimestamp(value);
+    }
+  } catch {
+    // Keep unrecognized driver formats sortable as text.
+    return String(value);
   }
 
-  if (kind === 'DATE' || kind === 'DATETIME') {
-    if (typeof value === 'number' && !Number.isNaN(value)) {
-      return { milliseconds: value, remainder: '' };
-    }
-
-    return parseTimestamp(String(value));
+  if (type === DatabaseDataType.Boolean || typeof value === 'boolean') {
+    return Number(ResultSetApi.getBooleanValue(value));
   }
 
   if (typeof value === 'number' && !Number.isNaN(value)) {
     return value;
   }
 
-  if (typeof value === 'boolean') {
-    return Number(value);
-  }
-
-  const text = typeof value === 'object' ? JSON.stringify(value) : String(value);
-
-  return kind === 'BOOLEAN' ? Number(text === '1' || text.toLowerCase() === 'true') : text;
+  return typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
 
-function parseTimestamp(text: string): ITimestamp | string {
-  // Let Date.parse handle the time zone, keeping digits beyond milliseconds for ties.
-  const fraction = /(\d{2}:\d{2}:\d{2}\.\d{3})(\d+)/;
-  const match = fraction.exec(text);
-  const milliseconds = Date.parse(match ? text.replace(fraction, '$1') : text);
-
-  if (Number.isNaN(milliseconds)) {
-    return text;
+function getTimestamp(value: unknown): bigint {
+  if (typeof value === 'number') {
+    return Temporal.Instant.fromEpochMilliseconds(value).epochNanoseconds;
   }
 
-  return { milliseconds, remainder: match?.[2]?.replace(/0+$/, '') ?? '' };
-}
+  // DBeaver can separate the offset with a space and return TIME without a date.
+  const text = String(value)
+    .trim()
+    .replace(/ ([+-])/, '$1');
 
-// NUMERIC values can exceed JavaScript's precision. Compare the significant digits at equal exponents.
-function parseDecimal(text: string): IDecimal | string {
-  const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(text.trim());
+  const timestamp = /^\d{2}:/.test(text) ? `1970-01-01T${text}` : text;
 
-  if (!match || (!match[2] && !match[3])) {
-    return text;
+  if (/[T ]\d{2}:.*[Z+-]/i.test(timestamp)) {
+    return Temporal.Instant.from(timestamp).epochNanoseconds;
   }
 
-  const [, sign, whole = '', fraction = '', exponent = '0'] = match;
-  const raw = whole + fraction;
-  const start = raw.search(/[1-9]/);
-
-  if (start < 0) {
-    return { sign: 0, exponent: 0, digits: '' };
-  }
-
-  return {
-    sign: sign === '-' ? -1 : 1,
-    exponent: whole.length - start + Number(exponent),
-    digits: raw.slice(start).replace(/0+$/, ''),
-  };
+  // Use a fixed reference for local SQL values so browser DST rules never shift them.
+  return Temporal.PlainDateTime.from(timestamp).toZonedDateTime('UTC').epochNanoseconds;
 }
 
 function compareValues(a: Exclude<SortValue, null>, b: Exclude<SortValue, null>): number {
-  if (typeof a === 'string') {
-    return typeof b === 'string' ? collator.compare(a, b) : 1;
+  if (typeof a === 'string' && typeof b === 'string') {
+    return collator.compare(a, b);
   }
 
-  if (typeof b === 'string') {
-    return -1;
+  if (typeof a === 'string' || typeof b === 'string') {
+    return typeof a === 'string' ? 1 : -1;
   }
 
-  if (typeof a === 'number' && typeof b === 'number') {
-    return a - b;
-  }
-
-  if (typeof a === 'object' && typeof b === 'object') {
-    if ('milliseconds' in a && 'milliseconds' in b) {
-      return a.milliseconds - b.milliseconds || compareDigits(a.remainder, b.remainder);
-    }
-
-    if (!('sign' in a && 'sign' in b)) {
-      return 0;
-    }
-
-    if (a.sign !== b.sign) {
-      return a.sign - b.sign;
-    }
-
-    if (a.exponent !== b.exponent) {
-      return (a.exponent - b.exponent) * a.sign;
-    }
-
-    return compareDigits(a.digits, b.digits) * a.sign;
-  }
-
-  return 0;
-}
-
-function compareDigits(a: string, b: string): number {
-  if (a === b) {
-    return 0;
+  if (a instanceof Decimal && b instanceof Decimal) {
+    return a.comparedTo(b);
   }
 
   return a < b ? -1 : 1;

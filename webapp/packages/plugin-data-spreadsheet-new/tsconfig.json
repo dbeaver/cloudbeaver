@@ -17,6 +17,9 @@
       "path": "../../common-typescript/@dbeaver/cli"
     },
     {
+      "path": "../../common-typescript/@dbeaver/database-commons"
+    },
+    {
       "path": "../../common-typescript/@dbeaver/js-helpers"
     },
     {

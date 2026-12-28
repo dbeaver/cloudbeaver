@@ -163,7 +163,7 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
         if (selectedElements.length > 0) {
           key = selectedElements[0]!;
         } else {
-          key = { column: viewAction.columnKeys[0], row: tableData.rows[0] };
+          key = { column: viewAction.columnKeys[0], row: viewAction.rowKeys[0] };
         }
 
         selectionAction.focus(key as IGridDataKey);
@@ -301,33 +301,8 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
 
     return () => {
       tableData.editor?.action.removeHandler(syncEditor);
-      selectionAction.actions.removeHandler(syncFocus);
     };
-  }, [tableData.editor, selectionAction, handlers, tableData, simple]);
-
-  const orderedRows = tableData.order?.active ? tableData.rows : undefined;
-
-  useLayoutEffect(() => {
-    const key = selectionAction.getFocusedElement();
-    const position = focusedCell.current;
-
-    if (!key || !position || position.rowIdx < 0) {
-      return;
-    }
-
-    const row = (orderedRows ?? tableData.rows)[position.rowIdx];
-
-    if (row && GridDataKeysUtils.isEqual(row, key.row)) {
-      return;
-    }
-
-    // Reconcile the grid's numeric position after rendering the new rows without scrolling to the cell.
-    const rowIdx = tableData.getRowIndexFromKey(key.row);
-
-    if (rowIdx >= 0) {
-      handlers.selectCell({ rowIdx, colIdx: position.colIdx });
-    }
-  }, [orderedRows, tableData, selectionAction, handlers]);
+  }, [tableData.editor, selectionAction, handlers, tableData]);
 
   useLayoutEffect(() => {
     if (!historyAction) {
