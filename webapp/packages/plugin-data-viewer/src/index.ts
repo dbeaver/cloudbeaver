@@ -45,7 +45,6 @@ export * from './DatabaseDataModel/Actions/ResultSet/ResultSetEditAction.js';
 export * from './DatabaseDataModel/Actions/ResultSet/ResultSetFormatAction.js';
 export * from './DatabaseDataModel/Actions/ResultSet/ResultSetSelectAction.js';
 export * from './DatabaseDataModel/Actions/ResultSet/ResultSetViewAction.js';
-export * from './DatabaseDataModel/Actions/ResultSet/ResultSetOrderAction.js';
 export * from './DatabaseDataModel/Actions/ResultSet/ResultSetDataContentAction.js';
 export * from './DatabaseDataModel/Actions/ResultSet/ResultSetReferencesAction.js';
 export * from './DatabaseDataModel/Actions/DatabaseDataResultAction.js';
@@ -95,7 +94,6 @@ export * from './TableViewer/TableHeader/TableHeaderService.js';
 
 export * from './ContainerDataSource.js';
 export * from './ResultSet/ResultSetDataSource.js';
-export * from './ResultSet/resultSetFilters.js';
 export * from './ResultSet/isResultSetDataModel.js';
 export * from './DataPresentationService.js';
 export * from './DataViewerDataChangeConfirmationService.js';

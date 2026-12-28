@@ -19,8 +19,7 @@ import {
   DATA_CONTEXT_DV_SIMPLE,
   DatabaseDataFeature,
   DataPresentationService,
-  hasFiltersOrOrder,
-  resetFiltersAndOrder,
+  IDatabaseDataConstraintAction,
   IDatabaseDataSelectAction,
   type IGridDataKey,
   isResultSetDataSource,
@@ -29,7 +28,7 @@ import {
 
 import { DataGridContextMenuCellEditingService } from './DataGrid/DataGridContextMenu/DataGridContextMenuCellEditingService.js';
 import { DataGridContextMenuFilterService } from './DataGrid/DataGridContextMenu/DataGridContextMenuFilter/DataGridContextMenuFilterService.js';
-import { DataGridContextMenuOrderService } from './DataGrid/DataGridContextMenu/DataGridContextMenuOrderService.js';
+import { DataGridContextMenuSortService } from './DataGrid/DataGridContextMenu/DataGridContextMenuSortService.js';
 import { DataGridContextMenuSaveContentService } from './DataGrid/DataGridContextMenu/DataGridContextMenuSaveContentService.js';
 import { DataGridSettingsService } from './DataGridSettingsService.js';
 import { ACTION_DATA_GRID_PIN_COLUMN } from './DataGrid/Actions/Pin/ACTION_DATA_GRID_PIN_COLUMN.js';
@@ -45,7 +44,7 @@ const SpreadsheetGrid = importLazyComponent(() => import('./SpreadsheetGrid.js')
 @injectable(() => [
   DataPresentationService,
   DataGridSettingsService,
-  DataGridContextMenuOrderService,
+  DataGridContextMenuSortService,
   DataGridContextMenuFilterService,
   DataGridContextMenuCellEditingService,
   DataGridContextMenuSaveContentService,
@@ -57,7 +56,7 @@ export class SpreadsheetBootstrap extends Bootstrap {
   constructor(
     private readonly dataPresentationService: DataPresentationService,
     private readonly dataGridSettingsService: DataGridSettingsService,
-    private readonly dataGridContextMenuOrderService: DataGridContextMenuOrderService,
+    private readonly dataGridContextMenuSortService: DataGridContextMenuSortService,
     private readonly dataGridContextMenuFilterService: DataGridContextMenuFilterService,
     private readonly dataGridContextMenuCellEditingService: DataGridContextMenuCellEditingService,
     private readonly dataGridContextMenuSaveContentService: DataGridContextMenuSaveContentService,
@@ -80,7 +79,7 @@ export class SpreadsheetBootstrap extends Bootstrap {
       icon: 'table-icon-sm',
     });
 
-    this.dataGridContextMenuOrderService.register();
+    this.dataGridContextMenuSortService.register();
     this.dataGridContextMenuFilterService.register();
     this.dataGridContextMenuCellEditingService.register();
     this.dataGridContextMenuSaveContentService.register();
@@ -176,7 +175,9 @@ export class SpreadsheetBootstrap extends Bootstrap {
             return false;
           }
 
-          return hasFiltersOrOrder(model, resultIndex);
+          const constraints = model.source.getAction(resultIndex, IDatabaseDataConstraintAction);
+
+          return constraints.orderConstraints.length > 0 || constraints.filterConstraints.length > 0;
         }
 
         return [
@@ -200,7 +201,11 @@ export class SpreadsheetBootstrap extends Bootstrap {
           const model = context.get(DATA_CONTEXT_DV_DDM)!;
           const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
 
-          await resetFiltersAndOrder(model, resultIndex);
+          const constraints = model.source.getAction(resultIndex, IDatabaseDataConstraintAction);
+
+          await model.request(() => {
+            constraints.deleteData();
+          });
         }
 
         if (action === ACTION_DATA_GRID_PIN_COLUMN) {

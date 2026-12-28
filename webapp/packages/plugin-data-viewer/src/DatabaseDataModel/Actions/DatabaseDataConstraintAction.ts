@@ -17,7 +17,6 @@ import { EOrder, type Order } from '../Order.js';
 import type { IDatabaseDataConstraintAction } from './IDatabaseDataConstraintAction.js';
 import { injectable } from '@cloudbeaver/core-di';
 import { IDatabaseDataResult } from '../IDatabaseDataResult.js';
-import { ROW_ORDER_KEY, splitStoredConstraints } from './ResultSet/resultSetOrderState.js';
 
 export const IS_NULL_ID = 'IS_NULL';
 export const IS_NOT_NULL_ID = 'IS_NOT_NULL';
@@ -53,13 +52,7 @@ export function applyPersistedDataFilterConstraints<TOptions extends IDatabaseDa
   }
 
   runInAction(() => {
-    const { filters, orders } = splitStoredConstraints(constraints);
-
-    if (orders.length) {
-      source.persistedState.set(ROW_ORDER_KEY, orders);
-    }
-
-    options.constraints = filters;
+    options.constraints = constraints.map(constraint => ({ ...constraint }));
     options.whereFilter = whereFilter;
   });
 }

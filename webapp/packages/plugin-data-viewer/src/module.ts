@@ -43,7 +43,6 @@ import { IDatabaseDataViewAction } from './DatabaseDataModel/Actions/IDatabaseDa
 import { IDatabaseReferencesAction } from './DatabaseDataModel/Actions/IDatabaseReferencesAction.js';
 import { ResultSetDataAction } from './DatabaseDataModel/Actions/ResultSet/ResultSetDataAction.js';
 import { ResultSetEditAction } from './DatabaseDataModel/Actions/ResultSet/ResultSetEditAction.js';
-import { ResultSetOrderAction } from './DatabaseDataModel/Actions/ResultSet/ResultSetOrderAction.js';
 import { ResultSetViewAction } from './DatabaseDataModel/Actions/ResultSet/ResultSetViewAction.js';
 import { ResultSetSelectAction } from './DatabaseDataModel/Actions/ResultSet/ResultSetSelectAction.js';
 import { IDatabaseDataFormatAction } from './DatabaseDataModel/Actions/IDatabaseDataFormatAction.js';
@@ -103,7 +102,6 @@ export default ModuleRegistry.add({
       .addScoped(ResultSetDataAction)
       .addScoped(ResultSetEditAction)
       .addScoped(ResultSetViewAction)
-      .addScoped(ResultSetOrderAction)
       .addScoped(ResultSetSelectAction)
       .addScoped(ResultSetFormatAction)
       .addScoped(ResultSetCacheAction)

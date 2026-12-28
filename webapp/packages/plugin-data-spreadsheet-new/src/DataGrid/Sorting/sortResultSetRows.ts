@@ -5,16 +5,14 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { type IGridRowKey, type IResultSetValue, isResultSetGeometryValue } from '@cloudbeaver/plugin-data-viewer';
 import { isResultSetComplexValue, isResultSetContentValue } from '@dbeaver/result-set-api';
 
-import { EOrder } from '../../Order.js';
-import type { IGridRowKey } from '../Grid/IGridDataKey.js';
-import { isResultSetGeometryValue } from './isResultSetGeometryValue.js';
-import type { IResultSetValue } from './ResultSetFormatAction.js';
+export type SortDirection = 'asc' | 'desc';
 
-interface IColumnOrder {
+interface ISortKey {
   index: number;
-  order: EOrder;
+  direction: SortDirection;
   dataKind?: string | null;
 }
 
@@ -35,12 +33,12 @@ const collator = new Intl.Collator();
 
 export function sortResultSetRows(
   rows: readonly IGridRowKey[],
-  orders: readonly IColumnOrder[],
+  sortKeys: readonly ISortKey[],
   getRow: (key: IGridRowKey) => IResultSetValue[],
 ): IGridRowKey[] {
-  const columns = orders.map(({ index, order, dataKind }) => ({
+  const columns = sortKeys.map(({ index, direction, dataKind }) => ({
     index,
-    direction: order === EOrder.asc ? 1 : -1,
+    multiplier: direction === 'asc' ? 1 : -1,
     kind: dataKind?.toUpperCase(),
   }));
 
@@ -66,7 +64,7 @@ export function sortResultSetRows(
       const comparison = compareValues(a, b);
 
       if (comparison !== 0) {
-        return comparison * columns[i]!.direction;
+        return comparison * columns[i]!.multiplier;
       }
     }
 

@@ -7,19 +7,14 @@
  */
 import { injectable } from '@cloudbeaver/core-di';
 import { ActionService, MenuRadioItem, MenuService } from '@cloudbeaver/core-view';
-import {
-  DATA_CONTEXT_DV_DDM,
-  DATA_CONTEXT_DV_DDM_RESULT_INDEX,
-  DATA_CONTEXT_DV_RESULT_KEY,
-  EOrder,
-  getResultSetOrder,
-} from '@cloudbeaver/plugin-data-viewer';
+import { DATA_CONTEXT_DV_DDM, DATA_CONTEXT_DV_DDM_RESULT_INDEX, DATA_CONTEXT_DV_RESULT_KEY } from '@cloudbeaver/plugin-data-viewer';
 
-import { ACTION_DATA_GRID_ORDERING_DISABLE_ALL } from '../Actions/Ordering/ACTION_DATA_GRID_ORDERING_DISABLE_ALL.js';
-import { MENU_DATA_GRID_ORDERING } from './MENU_DATA_GRID_ORDERING.js';
+import { getResultSetSorting } from '../Sorting/ResultSetSortAction.js';
+import { ACTION_DATA_GRID_SORTING_CLEAR } from '../Actions/Sorting/ACTION_DATA_GRID_SORTING_CLEAR.js';
+import { MENU_DATA_GRID_SORTING } from './MENU_DATA_GRID_SORTING.js';
 
 @injectable(() => [ActionService, MenuService])
-export class DataGridContextMenuOrderService {
+export class DataGridContextMenuSortService {
   constructor(
     private readonly actionService: ActionService,
     private readonly menuService: MenuService,
@@ -33,19 +28,19 @@ export class DataGridContextMenuOrderService {
         const model = context.get(DATA_CONTEXT_DV_DDM)!;
         const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
 
-        return !model.isDisabled(resultIndex) && !!getResultSetOrder(model, resultIndex);
+        return !model.isDisabled(resultIndex) && !!getResultSetSorting(model, resultIndex);
       },
-      getItems: (context, items) => [...items, MENU_DATA_GRID_ORDERING],
+      getItems: (context, items) => [...items, MENU_DATA_GRID_SORTING],
     });
 
     this.menuService.addCreator({
-      menus: [MENU_DATA_GRID_ORDERING],
+      menus: [MENU_DATA_GRID_SORTING],
       getItems: (context, items) => {
         const model = context.get(DATA_CONTEXT_DV_DDM)!;
         const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
         const key = context.get(DATA_CONTEXT_DV_RESULT_KEY)!;
 
-        const sorting = getResultSetOrder(model, resultIndex);
+        const sorting = getResultSetSorting(model, resultIndex);
 
         if (!sorting) {
           return items;
@@ -53,32 +48,32 @@ export class DataGridContextMenuOrderService {
 
         const result = [...items];
 
-        for (const order of [EOrder.asc, EOrder.desc, null]) {
+        for (const direction of ['asc', 'desc', null] as const) {
           result.push(
             new MenuRadioItem(
               {
-                id: `data-grid-ordering-${order ? order : 'disable'}`,
-                label: order ? order.toUpperCase() : 'data_grid_table_disable_order',
+                id: `data-grid-ordering-${direction ?? 'disable'}`,
+                label: direction ? direction.toUpperCase() : 'data_grid_table_disable_order',
               },
-              { onSelect: () => sorting.setOrder(key.column, order, true) },
-              { isChecked: () => sorting.getOrder(key.column) === order, isDisabled: () => model.isLoading() },
+              { onSelect: () => sorting.setDirection(key.column, direction, true) },
+              { isChecked: () => sorting.getDirection(key.column) === direction, isDisabled: () => model.isLoading() },
             ),
           );
         }
 
-        return [...result, ACTION_DATA_GRID_ORDERING_DISABLE_ALL];
+        return [...result, ACTION_DATA_GRID_SORTING_CLEAR];
       },
     });
 
     this.actionService.addHandler({
       id: 'data-grid-ordering-handler',
-      actions: [ACTION_DATA_GRID_ORDERING_DISABLE_ALL],
+      actions: [ACTION_DATA_GRID_SORTING_CLEAR],
       contexts: [DATA_CONTEXT_DV_DDM, DATA_CONTEXT_DV_DDM_RESULT_INDEX, DATA_CONTEXT_DV_RESULT_KEY],
       isHidden(context) {
         const model = context.get(DATA_CONTEXT_DV_DDM)!;
         const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
 
-        return !getResultSetOrder(model, resultIndex)?.active;
+        return !getResultSetSorting(model, resultIndex)?.active;
       },
       isDisabled: context => {
         const model = context.get(DATA_CONTEXT_DV_DDM)!;
@@ -87,7 +82,7 @@ export class DataGridContextMenuOrderService {
       handler: context => {
         const model = context.get(DATA_CONTEXT_DV_DDM)!;
         const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
-        getResultSetOrder(model, resultIndex)?.clear();
+        getResultSetSorting(model, resultIndex)?.clear();
       },
     });
   }

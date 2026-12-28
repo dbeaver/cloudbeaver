@@ -27,7 +27,7 @@ import type { IDatabaseDataModel } from '../../DatabaseDataModel/IDatabaseDataMo
 import { DataViewerService } from '../../DataViewerService.js';
 import { isResultSetDataSource, ResultSetDataSource } from '../../ResultSet/ResultSetDataSource.js';
 import { DATA_VIEWER_DATA_MODEL_TOOLS_MENU } from './DATA_VIEWER_DATA_MODEL_TOOLS_MENU.js';
-import { hasFiltersOrOrder, resetFiltersAndOrder } from '../../ResultSet/resultSetFilters.js';
+import { IDatabaseDataConstraintAction } from '../../DatabaseDataModel/Actions/IDatabaseDataConstraintAction.js';
 import { GridHistoryAction } from '../../DatabaseDataModel/Actions/Grid/GridHistoryAction.js';
 
 export const TableWhereFilter = importLazyComponent(() => import('./TableWhereFilter.js').then(module => module.TableWhereFilter));
@@ -61,6 +61,16 @@ export class TableHeaderService extends Bootstrap {
     );
   }
 
+  private hasActiveFilters({ source }: IDatabaseDataModel, resultIndex: number): boolean {
+    if (isResultSetDataSource(source) && source.options?.whereFilter) {
+      return true;
+    }
+
+    const constraints = source.tryGetAction(resultIndex, IDatabaseDataConstraintAction);
+
+    return !!constraints?.filterConstraints.length || !!constraints?.orderConstraints.length;
+  }
+
   override register(): void {
     this.tableHeaderPlaceholder.add(TableWhereFilter, 1, props => this.isSqlFilterHidden(props.model));
 
@@ -73,7 +83,7 @@ export class TableHeaderService extends Bootstrap {
         const model = context.get(DATA_CONTEXT_DV_DDM)!;
 
         if (action === DATA_VIEWER_CONSTRAINTS_DELETE_ACTION) {
-          return this.isSqlFilterHidden(model) && !hasFiltersOrOrder(model, context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!);
+          return this.isSqlFilterHidden(model) && !this.hasActiveFilters(model, context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!);
         }
 
         const allowedFeatures = [DatabaseDataFeature.DataEditor, DatabaseDataFeature.QueryResult];
@@ -104,9 +114,26 @@ export class TableHeaderService extends Bootstrap {
       handler: async (context, action) => {
         switch (action) {
           case DATA_VIEWER_CONSTRAINTS_DELETE_ACTION: {
-            const model = context.get(DATA_CONTEXT_DV_DDM)!;
+            const model = context.get(DATA_CONTEXT_DV_DDM)! as unknown as IDatabaseDataModel<ResultSetDataSource>;
             const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
-            await resetFiltersAndOrder(model, resultIndex);
+            const constraints = model.source.tryGetAction(resultIndex, IDatabaseDataConstraintAction);
+
+            let updated = false;
+
+            if (constraints) {
+              constraints.deleteData();
+              updated = true;
+            }
+
+            if (!updated && model.source.options) {
+              model.source.options.whereFilter = '';
+              updated = true;
+            }
+
+            if (updated) {
+              await model.request();
+            }
+
             break;
           }
           case ACTION_UNDO: {
@@ -134,7 +161,7 @@ export class TableHeaderService extends Bootstrap {
         }
 
         if (action === DATA_VIEWER_CONSTRAINTS_DELETE_ACTION) {
-          return !hasFiltersOrOrder(model, resultIndex);
+          return !this.hasActiveFilters(model, resultIndex);
         }
 
         if (action === ACTION_UNDO) {

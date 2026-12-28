@@ -12,7 +12,6 @@ import {
   DatabaseEditChangeType,
   type IDatabaseDataModel,
   ResultSetDataContentAction,
-  getResultSetOrder,
   GridDataKeysUtils,
   IDatabaseDataResultAction,
   IDatabaseDataEditAction,
@@ -29,6 +28,7 @@ import {
   isResultSetDataSource,
 } from '@cloudbeaver/plugin-data-viewer';
 
+import { getResultSetSorting } from './Sorting/ResultSetSortAction.js';
 import { type IColumnInfo, type ITableData } from './TableDataContext.js';
 import { useService } from '@cloudbeaver/core-di';
 import { DataGridSettingsService } from '../DataGridSettingsService.js';
@@ -46,7 +46,7 @@ export function useTableData(model: IDatabaseDataModel, resultIndex: number, gri
   const data = model.source.getAction(resultIndex, IDatabaseDataResultAction, GridDataResultAction);
   const editor = model.source.tryGetAction(resultIndex, IDatabaseDataEditAction, GridEditAction);
   const view = model.source.getAction(resultIndex, IDatabaseDataViewAction, GridViewAction);
-  const order = getResultSetOrder(model, resultIndex);
+  const sorting = getResultSetSorting(model, resultIndex);
   const dataContent = model.source.getAction(resultIndex, ResultSetDataContentAction);
   const dataGridSettingsService = useService(DataGridSettingsService);
 
@@ -62,7 +62,7 @@ export function useTableData(model: IDatabaseDataModel, resultIndex: number, gri
         return this.view.visualColumnKeys;
       },
       get rows(): IGridRowKey[] {
-        return this.order?.rowKeys ?? this.view.rowKeys;
+        return this.sorting?.sortedRowKeys ?? this.view.rowKeys;
       },
       get columns() {
         return getColumns(this.columnKeys);
@@ -177,7 +177,7 @@ export function useTableData(model: IDatabaseDataModel, resultIndex: number, gri
       data: observable.ref,
       editor: observable.ref,
       view: observable.ref,
-      order: observable.ref,
+      sorting: observable.ref,
       gridDIVElement: observable.ref,
     },
     {
@@ -187,7 +187,7 @@ export function useTableData(model: IDatabaseDataModel, resultIndex: number, gri
       data,
       editor,
       view,
-      order,
+      sorting,
       gridDIVElement,
       dataGridSettingsService,
     },
