@@ -5,13 +5,14 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { computed, makeObservable } from 'mobx';
+import { action, computed, makeObservable, observable } from 'mobx';
 
 import { UserConfigurationStorage, UserDataService } from '@cloudbeaver/core-authentication';
 import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
+import { RESOURCES_NODE_PATH } from '@cloudbeaver/core-resource-manager';
 import { LeftBarPanelService, SideBarPanelService } from '@cloudbeaver/core-ui';
 import { getPathParent } from '@cloudbeaver/core-utils';
-import { NavigationTreeService } from '@cloudbeaver/plugin-navigation-tree';
+import type { IElementsTree } from '@cloudbeaver/plugin-navigation-tree';
 import { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
 
 import { getResourceNodeId } from '../NavNodes/getResourceNodeId.js';
@@ -19,16 +20,9 @@ import { IFilesResourceType } from './IFilesResourceType.js';
 
 export const FILES_TAB_ID = 'resource-manager-files-tab';
 
-@injectable(() => [
-  IServiceProvider,
-  UserDataService,
-  UserConfigurationStorage,
-  ResourceManagerService,
-  SideBarPanelService,
-  LeftBarPanelService,
-  NavigationTreeService,
-])
+@injectable(() => [IServiceProvider, UserDataService, UserConfigurationStorage, ResourceManagerService, SideBarPanelService, LeftBarPanelService])
 export class FilesPanelService {
+  pendingNodeId: string | undefined = undefined;
   private readonly types: IFilesResourceType[];
 
   constructor(
@@ -38,10 +32,18 @@ export class FilesPanelService {
     private readonly resourceManagerService: ResourceManagerService,
     private readonly sideBarPanelService: SideBarPanelService,
     private readonly leftBarPanelService: LeftBarPanelService,
-    private readonly navigationTreeService: NavigationTreeService,
   ) {
     this.types = [...serviceProvider.getServices(IFilesResourceType)];
-    makeObservable(this, { enabledTypes: computed, active: computed, enabled: computed, side: computed });
+    makeObservable(this, {
+      enabledTypes: computed,
+      active: computed,
+      enabled: computed,
+      side: computed,
+      pendingNodeId: observable,
+      open: action,
+      close: action,
+      revealPendingNode: action,
+    });
   }
 
   get enabledTypes(): IFilesResourceType[] {
@@ -71,7 +73,28 @@ export class FilesPanelService {
   }
 
   close(): void {
+    this.pendingNodeId = undefined;
     this.settings.active = false;
+  }
+
+  revealPendingNode(tree: IElementsTree): void {
+    const nodeId = this.pendingNodeId;
+
+    if (!nodeId || tree.baseRoot !== RESOURCES_NODE_PATH) {
+      return;
+    }
+
+    this.pendingNodeId = undefined;
+
+    for (const id of tree.getSelected()) {
+      tree.getNodeState(id).selected = false;
+    }
+
+    for (let parent = getPathParent(nodeId); parent.startsWith(`${tree.baseRoot}/`); parent = getPathParent(parent)) {
+      tree.getNodeState(parent).expanded = true;
+    }
+
+    tree.getNodeState(nodeId).selected = true;
   }
 
   open(resourceKey?: string): void {
@@ -83,13 +106,6 @@ export class FilesPanelService {
     const panel = this.side === 'left' ? this.leftBarPanelService : this.sideBarPanelService;
     panel.tabsContainer.select(FILES_TAB_ID);
 
-    if (resourceKey) {
-      const nodeId = getResourceNodeId(resourceKey);
-      this.navigationTreeService.expandNode(getPathParent(nodeId), true);
-
-      if (!this.navigationTreeService.isNodeSelected(nodeId)) {
-        this.navigationTreeService.selectNode(nodeId);
-      }
-    }
+    this.pendingNodeId = resourceKey ? getResourceNodeId(resourceKey) : undefined;
   }
 }

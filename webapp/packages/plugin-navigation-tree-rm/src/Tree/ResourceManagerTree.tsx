@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { getComputed, s, useResource, useS, useUserData } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
@@ -20,6 +20,7 @@ import {
   createElementsTreeSettings,
   ElementsTreeLoader,
   getNavigationTreeUserSettingsId,
+  type IElementsTree,
   type IElementsTreeSettings,
   NavigationTreeService,
   validateElementsTreeSettings,
@@ -51,6 +52,15 @@ export const ResourceManagerTree: React.FC<Props> = observer(function ResourceMa
   const projectsService = useService(ProjectsService);
   const navNodeInfoResource = useService(NavNodeInfoResource);
   const filesPanelService = useService(FilesPanelService);
+  const [tree, setTree] = useState<IElementsTree | null>(null);
+  const pendingNodeId = filesPanelService.pendingNodeId;
+
+  useEffect(() => {
+    if (tree && !resourceTypeId && pendingNodeId) {
+      filesPanelService.revealPendingNode(tree);
+    }
+  }, [tree, resourceTypeId, pendingNodeId, filesPanelService]);
+
   const navigationTreeService = useService(NavigationTreeService);
   const resourceManagerService = useService(ResourceManagerService);
   const navTreeResource = useService(NavTreeResource);
@@ -122,6 +132,7 @@ export const ResourceManagerTree: React.FC<Props> = observer(function ResourceMa
     <CaptureView view={navigationTreeService} className={s(styles, { captureView: true })}>
       <ResourceManagerTreeCaptureViewContext resourceTypeId={resourceTypeId} />
       <ElementsTreeLoader
+        ref={setTree}
         root={root}
         getChildren={navigationTreeService.getChildren}
         loadChildren={loadChildren}
