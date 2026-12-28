@@ -7,13 +7,9 @@
  */
 import { action, computed, makeObservable, observable } from 'mobx';
 
-import { schema, uuid } from '@cloudbeaver/core-utils';
+import { schema } from '@cloudbeaver/core-utils';
 
-const cellSchema = schema.looseObject({
-  cell_type: schema.string(),
-  source: schema.union([schema.string(), schema.array(schema.string())]),
-  metadata: schema.looseObject({ language: schema.unknown().optional() }).nullish(),
-});
+import { cellSchema, type INotebookCell, readCell, writeCell } from './notebookCells.js';
 
 const notebookSchema = schema.looseObject({
   nbformat: schema.literal(4),
@@ -23,41 +19,6 @@ const notebookSchema = schema.looseObject({
     kernelspec: schema.looseObject({ language: schema.unknown().optional() }).nullish(),
   }),
 });
-
-type CellKind = 'sql' | 'markdown' | 'other';
-type JupyterCell = schema.infer<typeof cellSchema>;
-
-export interface INotebookCell {
-  readonly key: string;
-  readonly kind: CellKind;
-  readonly source: string;
-  readonly original: JupyterCell;
-}
-
-function readSource(source: string | string[]): string {
-  return Array.isArray(source) ? source.join('') : source;
-}
-
-function getCellKind(type: string, language: unknown): CellKind {
-  if (type === 'markdown') {
-    return 'markdown';
-  }
-
-  if (type === 'code' && typeof language === 'string' && language.toLowerCase() === 'sql') {
-    return 'sql';
-  }
-
-  return 'other';
-}
-
-function readCell(cell: JupyterCell, defaultLanguage: unknown): INotebookCell {
-  return {
-    key: uuid(),
-    kind: getCellKind(cell.cell_type, cell.metadata?.language ?? defaultLanguage),
-    source: readSource(cell.source),
-    original: cell,
-  };
-}
 
 export class NotebookDocument {
   readonly cells: INotebookCell[];
@@ -94,13 +55,8 @@ export class NotebookDocument {
     return this.savedRevision !== this.revision;
   }
 
-  add(kind: 'sql' | 'markdown'): void {
-    const cell =
-      kind === 'sql'
-        ? { cell_type: 'code', metadata: { language: 'sql' }, execution_count: null, outputs: [] }
-        : { cell_type: 'markdown', metadata: {} };
-
-    this.cells.push(readCell({ ...cell, id: uuid(), source: '' }, 'sql'));
+  add(cell: INotebookCell): void {
+    this.cells.push(cell);
     this.revision++;
   }
 
@@ -132,15 +88,7 @@ export class NotebookDocument {
   }
 
   snapshot(): { text: string; revision: number } {
-    const cells = this.cells.map(({ original, source }) => {
-      const originalSource = readSource(original.source);
-
-      if (source === originalSource) {
-        return original;
-      }
-
-      return { ...original, source };
-    });
+    const cells = this.cells.map(writeCell);
 
     return { text: JSON.stringify({ ...this.original, cells }, null, 2), revision: this.revision };
   }

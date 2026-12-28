@@ -13,7 +13,7 @@ import { s, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { Button } from '@dbeaver/ui-kit';
 
 import { type INotebookCellProps, NotebookCell } from './NotebookCell.js';
-import { NotebookCellSource } from './NotebookCellSource.js';
+import { NotebookCellTextEditor } from './NotebookCellTextEditor.js';
 import style from './NotebookPanel.module.css';
 
 export const NotebookMarkdownCell = observer(function NotebookMarkdownCell(props: INotebookCellProps) {
@@ -38,7 +38,7 @@ export const NotebookMarkdownCell = observer(function NotebookMarkdownCell(props
   if (!preview && !props.readOnly) {
     return (
       <NotebookCell {...props} label={label} actions={<Button onClick={togglePreview}>{toggleLabel}</Button>}>
-        <NotebookCellSource {...props} label={label} spellCheck />
+        <NotebookCellTextEditor {...props} label={label} spellCheck />
       </NotebookCell>
     );
   }

@@ -7,4 +7,5 @@
  */
 import './module.js';
 
+export { createMarkdownCell, createSqlCell, type INotebookCell } from './notebookCells.js';
 export * from './NotebookDocument.js';

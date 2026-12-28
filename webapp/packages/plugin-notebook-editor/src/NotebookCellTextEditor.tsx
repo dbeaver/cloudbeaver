@@ -17,7 +17,7 @@ interface Props extends INotebookCellProps {
   spellCheck?: boolean;
 }
 
-export const NotebookCellSource = observer(function NotebookCellSource({ document, index, label, readOnly, spellCheck = false }: Props) {
+export const NotebookCellTextEditor = observer(function NotebookCellTextEditor({ document, index, label, readOnly, spellCheck = false }: Props) {
   const styles = useS(style);
 
   const cell = document.cells[index];

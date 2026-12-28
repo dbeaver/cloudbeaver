@@ -10,7 +10,7 @@ import { observer } from 'mobx-react-lite';
 import { useTranslate } from '@cloudbeaver/core-blocks';
 
 import { type INotebookCellProps, NotebookCell } from './NotebookCell.js';
-import { NotebookCellSource } from './NotebookCellSource.js';
+import { NotebookCellTextEditor } from './NotebookCellTextEditor.js';
 
 export const NotebookSqlCell = observer(function NotebookSqlCell(props: INotebookCellProps) {
   const translate = useTranslate();
@@ -19,7 +19,7 @@ export const NotebookSqlCell = observer(function NotebookSqlCell(props: INoteboo
 
   return (
     <NotebookCell {...props} label={label}>
-      <NotebookCellSource {...props} label={label} />
+      <NotebookCellTextEditor {...props} label={label} />
     </NotebookCell>
   );
 });

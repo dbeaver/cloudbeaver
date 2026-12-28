@@ -22,6 +22,7 @@ import type { IElementsTree } from '@cloudbeaver/plugin-navigation-tree';
 import { getResourceKeyFromNodeId, ResourceManagerPanelService } from '@cloudbeaver/plugin-navigation-tree-rm';
 import { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
 
+import { createSqlCell } from './notebookCells.js';
 import { NotebookDocument } from './NotebookDocument.js';
 
 export const NOTEBOOK_TYPE_ID = 'notebook';
@@ -186,7 +187,7 @@ export class NotebookEditorService {
     const key = createPath(parent, this.projectInfoResource.getNameWithExtension(target.id, type.id, result.name));
 
     const document = NotebookDocument.create();
-    document.add('sql');
+    document.add(createSqlCell());
 
     const snapshot = document.snapshot();
 

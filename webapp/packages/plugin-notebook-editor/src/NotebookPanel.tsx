@@ -14,7 +14,8 @@ import type { TabHandlerPanelComponent } from '@cloudbeaver/plugin-navigation-ta
 import { Button } from '@dbeaver/ui-kit';
 
 import { NotebookCell } from './NotebookCell.js';
-import { NotebookCellSource } from './NotebookCellSource.js';
+import { createMarkdownCell, createSqlCell } from './notebookCells.js';
+import { NotebookCellTextEditor } from './NotebookCellTextEditor.js';
 import { type INotebookTabState, NotebookEditorService } from './NotebookEditorService.js';
 import { NotebookMarkdownCell } from './NotebookMarkdownCell.js';
 import { NotebookSqlCell } from './NotebookSqlCell.js';
@@ -59,8 +60,8 @@ export const NotebookPanel: TabHandlerPanelComponent<INotebookTabState> = observ
     <section ref={panelRef} className={s(styles, { panel: true })} aria-label={tab.handlerState.resourceKey}>
       {!readOnly && (
         <div className={s(styles, { toolbar: true })}>
-          <Button onClick={() => document.add('sql')}>{translate('plugin_notebook_add_sql')}</Button>
-          <Button onClick={() => document.add('markdown')}>{translate('plugin_notebook_add_markdown')}</Button>
+          <Button onClick={() => document.add(createSqlCell())}>{translate('plugin_notebook_add_sql')}</Button>
+          <Button onClick={() => document.add(createMarkdownCell())}>{translate('plugin_notebook_add_markdown')}</Button>
           <Button disabled={!document.dirty || saving} onClick={() => notebookEditorService.save(tab)}>
             {translate('ui_processing_save')}
           </Button>
@@ -87,7 +88,7 @@ export const NotebookPanel: TabHandlerPanelComponent<INotebookTabState> = observ
 
               return (
                 <NotebookCell key={cell.key} {...props} label={label}>
-                  <NotebookCellSource {...props} label={label} readOnly />
+                  <NotebookCellTextEditor {...props} label={label} readOnly />
                 </NotebookCell>
               );
             }
