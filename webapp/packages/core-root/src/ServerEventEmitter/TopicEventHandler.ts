@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { type Connectable, connectable, filter, map, merge, Observable, Subject } from 'rxjs';
+import { type Connectable, connectable, filter, map, merge, Observable, Subject, Subscription } from 'rxjs';
 
 import { type ISyncExecutor, SyncExecutor } from '@cloudbeaver/core-executor';
 import type { IResource } from '@cloudbeaver/core-resource';
@@ -15,7 +15,8 @@ import type { IBaseServerEvent, IServerEventCallback, IServerEventEmitter, Unsub
 
 interface ISubscribedResourceInfo {
   listeners: number;
-  disposeSubscription: Unsubscribe;
+  onUse: () => void;
+  subscription?: Subscription;
 }
 
 export abstract class TopicEventHandler<
@@ -23,13 +24,12 @@ export abstract class TopicEventHandler<
   SourceEvent extends IBaseServerEvent<TEventID, TTopic>,
   TEventID extends string = string,
   TTopic extends string = string,
-> implements IServerEventEmitter<TEvent, SourceEvent, TEventID, TTopic>
-{
+> implements IServerEventEmitter<TEvent, SourceEvent, TEventID, TTopic> {
   readonly onInit: ISyncExecutor;
   readonly eventsSubject: Connectable<TEvent>;
 
-  private disposeSubscription: Unsubscribe | null;
-  private readonly activeResources: Array<IResource<any, any, any, any, any>>;
+  private connection?: Subscription;
+  private owners = 0;
   private readonly subscribedResources: Map<IResource<any, any, any, any, any>, ISubscribedResourceInfo>;
   private readonly serverSubject?: Observable<TEvent>;
   private readonly subject: Subject<TEvent>;
@@ -39,9 +39,7 @@ export abstract class TopicEventHandler<
   ) {
     this.onInit = new SyncExecutor();
     this.subject = new Subject();
-    this.activeResources = [];
     this.subscribedResources = new Map();
-    this.disposeSubscription = null;
     this.serverSubject = this.emitter.multiplex(topic, this.map);
     this.eventsSubject = connectable(merge(this.subject, this.serverSubject), {
       connector: () => new Subject(),
@@ -107,33 +105,40 @@ export abstract class TopicEventHandler<
     return this;
   }
 
-  private resourceUseHandler(resource: IResource<any, any, any, any, any>) {
-    const index = this.activeResources.indexOf(resource);
+  /** Keep the topic open once a consumer connects. */
+  holdSubscription(): Subscription {
+    this.owners++;
 
-    if (index !== -1) {
-      if (!resource.useTracker.isResourceInUse) {
-        this.removeActiveResource(resource);
+    return new Subscription(() => {
+      if (--this.owners === 0) {
+        const connection = this.connection;
+        this.connection = undefined;
+        connection?.unsubscribe();
       }
-    } else {
-      if (resource.useTracker.isResourceInUse) {
-        this.activeResources.push(resource);
-
-        if (!this.disposeSubscription) {
-          // console.log('Subscribe: ', resource.getName());
-          const sub = this.eventsSubject.connect();
-          this.disposeSubscription = () => sub.unsubscribe();
-        }
-      }
-    }
+    });
   }
 
-  private removeActiveResource(resource: IResource<any, any, any, any, any>) {
-    this.activeResources.splice(this.activeResources.indexOf(resource), 1);
+  /** Start receiving topic events and keep the topic open until released. */
+  acquireSubscription(): Subscription {
+    if (!this.connection || this.connection.closed) {
+      this.connection = this.eventsSubject.connect();
+    }
 
-    if (this.activeResources.length === 0) {
-      // console.log('Unsubscribe: ', resource.getName());
-      this.disposeSubscription?.();
-      this.disposeSubscription = null;
+    return this.holdSubscription();
+  }
+
+  private resourceUseHandler(resource: IResource<any, any, any, any, any>): void {
+    const info = this.subscribedResources.get(resource);
+
+    if (!info) {
+      return;
+    }
+
+    if (resource.useTracker.isResourceInUse) {
+      info.subscription ??= this.acquireSubscription();
+    } else {
+      info.subscription?.unsubscribe();
+      info.subscription = undefined;
     }
   }
 
@@ -143,11 +148,11 @@ export abstract class TopicEventHandler<
     if (!info) {
       info = {
         listeners: 0,
-        disposeSubscription: this.resourceUseHandler.bind(this, resource),
+        onUse: this.resourceUseHandler.bind(this, resource),
       };
 
       this.subscribedResources.set(resource, info);
-      resource.useTracker.onUse.addHandler(info.disposeSubscription);
+      resource.useTracker.onUse.addHandler(info.onUse);
       // console.log('Register: ', resource.getName());
     }
 
@@ -161,8 +166,8 @@ export abstract class TopicEventHandler<
       info.listeners--;
 
       if (info.listeners === 0) {
-        this.removeActiveResource(resource);
-        resource.useTracker.onUse.removeHandler(info.disposeSubscription);
+        info.subscription?.unsubscribe();
+        resource.useTracker.onUse.removeHandler(info.onUse);
         this.subscribedResources.delete(resource);
         // console.log('Unregister: ', resource.getName());
       }

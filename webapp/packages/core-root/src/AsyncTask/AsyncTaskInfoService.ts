@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import type { Subscription } from 'rxjs';
+import { Subscription } from 'rxjs';
 
 import { Disposable, injectable } from '@cloudbeaver/core-di';
 import { type AsyncTaskInfo, GraphQLService, type WsAsyncTaskInfo } from '@cloudbeaver/core-sdk';
@@ -29,8 +29,8 @@ export class AsyncTaskInfoService extends Disposable {
   private readonly tasks: Map<string, AsyncTask>;
   private readonly taskIdAliases: Map<string, string>;
   private readonly pendingEvents: Map<string, IBaseAsyncTaskEvent[]>;
-  private connection: Subscription | null;
-  private onEventUnsubscribe: Unsubscribe | null;
+  private readonly subscriptions = new Subscription();
+  private taskSubscription?: Subscription;
 
   constructor(
     private readonly graphQLService: GraphQLService,
@@ -40,12 +40,11 @@ export class AsyncTaskInfoService extends Disposable {
     this.tasks = new Map();
     this.taskIdAliases = new Map();
     this.pendingEvents = new Map();
-    this.connection = null;
     this.onExecuteEvent = new Executor();
     this.onTaskUpdated = new SyncExecutor();
     this.handleEvent = this.handleEvent.bind(this);
 
-    this.onEventUnsubscribe = asyncTaskInfoEventHandler.on<IBaseAsyncTaskEvent>(this.handleEvent);
+    this.subscriptions.add(asyncTaskInfoEventHandler.on<IBaseAsyncTaskEvent>(this.handleEvent));
   }
 
   private async updateTask(task: AsyncTask, data: WsAsyncTaskInfo) {
@@ -64,6 +63,10 @@ export class AsyncTaskInfoService extends Disposable {
   }
 
   private async handleEvent(data: IBaseAsyncTaskEvent) {
+    if (this.tasks.size === 0) {
+      return;
+    }
+
     const task = this.getTask(data.taskId);
 
     if (!task) {
@@ -82,8 +85,15 @@ export class AsyncTaskInfoService extends Disposable {
   }
 
   override dispose(): void {
-    this.connection?.unsubscribe();
-    this.onEventUnsubscribe?.();
+    this.pendingEvents.clear();
+    this.subscriptions.unsubscribe();
+  }
+
+  holdSubscription(): Unsubscribe {
+    const hold = this.asyncTaskInfoEventHandler.holdSubscription();
+    this.subscriptions.add(hold);
+
+    return () => hold.unsubscribe();
   }
 
   create(getter: () => Promise<AsyncTaskInfo>): AsyncTask {
@@ -111,7 +121,8 @@ export class AsyncTaskInfoService extends Disposable {
     });
 
     if (this.tasks.size === 1) {
-      this.connection = this.asyncTaskInfoEventHandler.eventsSubject.connect();
+      this.taskSubscription = this.asyncTaskInfoEventHandler.acquireSubscription();
+      this.subscriptions.add(this.taskSubscription);
     }
 
     return task;
@@ -169,8 +180,9 @@ export class AsyncTaskInfoService extends Disposable {
     }
 
     if (this.tasks.size === 0) {
-      this.connection?.unsubscribe();
-      this.connection = null;
+      this.pendingEvents.clear();
+      this.taskSubscription?.unsubscribe();
+      this.taskSubscription = undefined;
     }
 
     if (task.info !== null) {
