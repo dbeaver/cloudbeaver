@@ -9,8 +9,8 @@
 import './module.js';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 
-export * from './FilesPanel/FilesPanelService.js';
-export * from './FilesPanel/IFilesResourceType.js';
+export * from './ResourceManagerPanel/ResourceManagerPanelService.js';
+export * from './ResourceManagerPanel/IResourceManagerPanelType.js';
 
 export * from './NavNodes/getResourceKeyFromNodeId.js';
 export * from './NavNodes/getResourceNodeId.js';

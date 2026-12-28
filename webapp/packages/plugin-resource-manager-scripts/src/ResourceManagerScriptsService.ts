@@ -11,7 +11,7 @@ import { type IConnectionExecutionContextInfo, NOT_INITIALIZED_CONTEXT_ID } from
 import { injectable } from '@cloudbeaver/core-di';
 import type { ProjectInfo } from '@cloudbeaver/core-projects';
 import { getRmResourceKey, ResourceManagerResource } from '@cloudbeaver/core-resource-manager';
-import { FilesPanelService } from '@cloudbeaver/plugin-navigation-tree-rm';
+import { ResourceManagerPanelService } from '@cloudbeaver/plugin-navigation-tree-rm';
 import { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
 
 import { ResourceManagerScriptsSettingsService } from './ResourceManagerScriptsSettingsService.js';
@@ -24,7 +24,7 @@ interface IResourceProperties {
   'default-schema'?: string;
 }
 
-@injectable(() => [ResourceManagerService, ResourceManagerResource, ResourceManagerScriptsSettingsService, FilesPanelService])
+@injectable(() => [ResourceManagerService, ResourceManagerResource, ResourceManagerScriptsSettingsService, ResourceManagerPanelService])
 export class ResourceManagerScriptsService {
   get enabled(): boolean {
     return this.resourceManagerService.enabled && !this.resourceManagerScriptsSettingsService.disabled;
@@ -34,14 +34,14 @@ export class ResourceManagerScriptsService {
     private readonly resourceManagerService: ResourceManagerService,
     private readonly resourceManagerResource: ResourceManagerResource,
     private readonly resourceManagerScriptsSettingsService: ResourceManagerScriptsSettingsService,
-    private readonly filesPanelService: FilesPanelService,
+    private readonly resourceManagerPanelService: ResourceManagerPanelService,
   ) {
     makeObservable(this, { enabled: computed });
   }
 
   openPanel(resourceKey?: string): void {
     if (this.enabled) {
-      this.filesPanelService.open(resourceKey);
+      this.resourceManagerPanelService.open(resourceKey);
     }
   }
 

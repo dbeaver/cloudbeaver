@@ -6,22 +6,22 @@
  * you may not use this file except in compliance with the License.
  */
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { FilesPanelService } from '@cloudbeaver/plugin-navigation-tree-rm';
+import { ResourceManagerPanelService } from '@cloudbeaver/plugin-navigation-tree-rm';
 
 import { ResourceManagerScriptsSettingsService } from './ResourceManagerScriptsSettingsService.js';
 import { SCRIPTS_TYPE_ID } from './SCRIPTS_TYPE_ID.js';
 
-@injectable(() => [FilesPanelService, ResourceManagerScriptsSettingsService])
+@injectable(() => [ResourceManagerPanelService, ResourceManagerScriptsSettingsService])
 export class PluginBootstrap extends Bootstrap {
   constructor(
-    private readonly filesPanelService: FilesPanelService,
+    private readonly resourceManagerPanelService: ResourceManagerPanelService,
     private readonly resourceManagerScriptsSettingsService: ResourceManagerScriptsSettingsService,
   ) {
     super();
   }
 
   override register(): void {
-    this.filesPanelService.registerResourceType({
+    this.resourceManagerPanelService.registerResourceType({
       id: SCRIPTS_TYPE_ID,
       legacyPanelKey: 'resource-manager-scripts',
       isEnabled: () => !this.resourceManagerScriptsSettingsService.disabled,

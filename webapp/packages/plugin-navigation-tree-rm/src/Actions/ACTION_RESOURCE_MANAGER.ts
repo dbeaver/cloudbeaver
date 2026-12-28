@@ -5,11 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { createAction } from '@cloudbeaver/core-view';
 
-export interface IFilesResourceType {
-  readonly id: string;
-  readonly legacyPanelKey?: string;
-  isEnabled(): boolean;
-  isOpenByDefault?(): boolean;
-  getSide?(): 'left' | 'right';
-}
+export const ACTION_RESOURCE_MANAGER = createAction('resource-manager-files-enable', {
+  label: 'plugin_navigation_tree_rm_show_files',
+  type: 'checkbox',
+});

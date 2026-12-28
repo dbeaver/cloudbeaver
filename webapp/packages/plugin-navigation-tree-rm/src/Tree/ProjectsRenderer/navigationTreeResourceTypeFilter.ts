@@ -11,13 +11,13 @@ import { resourceKeyList } from '@cloudbeaver/core-resource';
 import { isRMResourceNode } from '@cloudbeaver/core-resource-manager';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 import type { IElementsTreeFilter } from '@cloudbeaver/plugin-navigation-tree';
-import type { IFilesResourceType } from '../../FilesPanel/IFilesResourceType.js';
+import type { IResourceManagerPanelType } from '../../ResourceManagerPanel/IResourceManagerPanelType.js';
 import { getResourceRootType } from '../../NavNodes/getResourceRootType.js';
 
 export function navigationTreeResourceTypeFilter(
   navNodeInfoResource: NavNodeInfoResource,
   projectsNavNodeService: ProjectsNavNodeService,
-  enabledTypes: readonly IFilesResourceType[],
+  enabledTypes: readonly IResourceManagerPanelType[],
   resourceTypeId?: string,
 ): IElementsTreeFilter {
   const allowed = enabledTypes.map(type => type.id).filter(id => !resourceTypeId || id === resourceTypeId);

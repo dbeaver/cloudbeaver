@@ -17,12 +17,12 @@ import { ActionService, MenuService } from '@cloudbeaver/core-view';
 import { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
 import { MENU_TOOLS } from '@cloudbeaver/plugin-tools-panel';
 
-import { ACTION_FILES } from '../Actions/ACTION_FILES.js';
+import { ACTION_RESOURCE_MANAGER } from '../Actions/ACTION_RESOURCE_MANAGER.js';
 import { getResourceNodeId } from '../NavNodes/getResourceNodeId.js';
-import type { IFilesResourceType } from './IFilesResourceType.js';
+import type { IResourceManagerPanelType } from './IResourceManagerPanelType.js';
 
-export const FILES_TAB_ID = 'resource-manager-files-tab';
-const FilesPanel = importLazyComponent(() => import('./FilesPanel.js').then(m => m.FilesPanel));
+export const RESOURCE_MANAGER_TAB_ID = 'resource-manager-files-tab';
+const ResourceManagerPanel = importLazyComponent(() => import('./ResourceManagerPanel.js').then(m => m.ResourceManagerPanel));
 
 @injectable(() => [
   UserDataService,
@@ -34,9 +34,9 @@ const FilesPanel = importLazyComponent(() => import('./FilesPanel.js').then(m =>
   MenuService,
   ActionService,
 ])
-export class FilesPanelService {
+export class ResourceManagerPanelService {
   readonly showNodeExecutor = new Executor<string>();
-  private readonly types: IFilesResourceType[] = [];
+  private readonly types: IResourceManagerPanelType[] = [];
 
   constructor(
     private readonly userDataService: UserDataService,
@@ -60,7 +60,7 @@ export class FilesPanelService {
     });
   }
 
-  get enabledTypes(): IFilesResourceType[] {
+  get enabledTypes(): IResourceManagerPanelType[] {
     return this.types.filter(type => type.isEnabled());
   }
 
@@ -86,18 +86,18 @@ export class FilesPanelService {
     return this.enabled && this.settings.active;
   }
 
-  registerResourceType(type: IFilesResourceType): void {
+  registerResourceType(type: IResourceManagerPanelType): void {
     this.types.push(type);
   }
 
   register(): void {
     const tab: ITabInfoOptions = {
-      key: FILES_TAB_ID,
+      key: RESOURCE_MANAGER_TAB_ID,
       order: 0,
       name: 'plugin_navigation_tree_rm_files',
       getLoader: () => [getCachedDataResourceLoaderState(this.userInfoResource, () => undefined)],
       onClose: () => this.close(),
-      panel: () => FilesPanel,
+      panel: () => ResourceManagerPanel,
     };
 
     this.sideBarPanelService.tabsContainer.add({
@@ -110,10 +110,10 @@ export class FilesPanelService {
       isHidden: () => !this.active || this.side === 'right',
     });
 
-    this.menuService.addCreator({ menus: [MENU_TOOLS], getItems: (context, items) => [ACTION_FILES, ...items] });
+    this.menuService.addCreator({ menus: [MENU_TOOLS], getItems: (context, items) => [ACTION_RESOURCE_MANAGER, ...items] });
     this.actionService.addHandler({
       id: 'resource-manager-files',
-      actions: [ACTION_FILES],
+      actions: [ACTION_RESOURCE_MANAGER],
       isHidden: () => !this.enabled,
       isChecked: () => this.active,
       getLoader: () => [getCachedDataResourceLoaderState(this.userInfoResource, () => undefined)],
@@ -132,7 +132,7 @@ export class FilesPanelService {
 
     this.settings.active = true;
     const panel = this.side === 'left' ? this.leftBarPanelService : this.sideBarPanelService;
-    panel.tabsContainer.select(FILES_TAB_ID);
+    panel.tabsContainer.select(RESOURCE_MANAGER_TAB_ID);
 
     if (resourceKey) {
       when(

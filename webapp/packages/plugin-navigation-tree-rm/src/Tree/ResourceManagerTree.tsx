@@ -28,7 +28,7 @@ import {
 import { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
 import { UserConfigurationStorage, UserInfoResource } from '@cloudbeaver/core-authentication';
 
-import { FilesPanelService } from '../FilesPanel/FilesPanelService.js';
+import { ResourceManagerPanelService } from '../ResourceManagerPanel/ResourceManagerPanelService.js';
 import { navigationTreeProjectFilter } from './ProjectsRenderer/navigationTreeProjectFilter.js';
 import { navigationTreeProjectSearchCompare } from './ProjectsRenderer/navigationTreeProjectSearchCompare.js';
 import { navigationTreeProjectsExpandStateGetter } from './ProjectsRenderer/navigationTreeProjectsExpandStateGetter.js';
@@ -52,11 +52,11 @@ export const ResourceManagerTree: React.FC<Props> = observer(function ResourceMa
   const projectsService = useService(ProjectsService);
   const navNodeInfoResource = useService(NavNodeInfoResource);
   const projectInfoResource = useService(ProjectInfoResource);
-  const filesPanelService = useService(FilesPanelService);
+  const resourceManagerPanelService = useService(ResourceManagerPanelService);
   const [tree, setTree] = useState<IElementsTree | null>(null);
 
   useExecutor({
-    executor: tree && !resourceTypeId ? filesPanelService.showNodeExecutor : undefined,
+    executor: tree && !resourceTypeId ? resourceManagerPanelService.showNodeExecutor : undefined,
     handlers: [nodeId => tree?.show(nodeId, getPathParents(nodeId))],
   });
 
@@ -111,8 +111,8 @@ export const ResourceManagerTree: React.FC<Props> = observer(function ResourceMa
   );
 
   const resourceTypeFilter = useMemo(
-    () => navigationTreeResourceTypeFilter(navNodeInfoResource, projectsNavNodeService, filesPanelService.enabledTypes, resourceTypeId),
-    [navNodeInfoResource, projectsNavNodeService, filesPanelService.enabledTypes, resourceTypeId],
+    () => navigationTreeResourceTypeFilter(navNodeInfoResource, projectsNavNodeService, resourceManagerPanelService.enabledTypes, resourceTypeId),
+    [navNodeInfoResource, projectsNavNodeService, resourceManagerPanelService.enabledTypes, resourceTypeId],
   );
 
   const settingsElements = useMemo(() => [ProjectsSettingsPlaceholderElement], []);

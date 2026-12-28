@@ -7,14 +7,14 @@
  */
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 
-import { FilesPanelService } from './FilesPanel/FilesPanelService.js';
+import { ResourceManagerPanelService } from './ResourceManagerPanel/ResourceManagerPanelService.js';
 import { ResourceFoldersBootstrap } from './NavNodes/ResourceFoldersBootstrap.js';
 import { NavTreeRMContextMenuBootstrap } from './NavTreeRMContextMenuBootstrap.js';
 
-@injectable(() => [FilesPanelService, ResourceFoldersBootstrap, NavTreeRMContextMenuBootstrap])
+@injectable(() => [ResourceManagerPanelService, ResourceFoldersBootstrap, NavTreeRMContextMenuBootstrap])
 export class PluginBootstrap extends Bootstrap {
   constructor(
-    private readonly filesPanelService: FilesPanelService,
+    private readonly resourceManagerPanelService: ResourceManagerPanelService,
     private readonly resourceFoldersBootstrap: ResourceFoldersBootstrap,
     private readonly navTreeRMContextMenuBootstrap: NavTreeRMContextMenuBootstrap,
   ) {
@@ -22,7 +22,7 @@ export class PluginBootstrap extends Bootstrap {
   }
 
   override register(): void {
-    this.filesPanelService.register();
+    this.resourceManagerPanelService.register();
     this.resourceFoldersBootstrap.register();
     this.navTreeRMContextMenuBootstrap.register();
   }

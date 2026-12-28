@@ -12,7 +12,7 @@ import type { TabContainerPanelComponent } from '@cloudbeaver/core-ui';
 
 import { ResourceManagerTree } from '../Tree/ResourceManagerTree.js';
 
-export const FilesPanel: TabContainerPanelComponent = observer(function FilesPanel() {
+export const ResourceManagerPanel: TabContainerPanelComponent = observer(function ResourceManagerPanel() {
   const translate = useTranslate();
 
   return (
