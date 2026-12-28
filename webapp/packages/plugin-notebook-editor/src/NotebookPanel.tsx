@@ -7,7 +7,7 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { s, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { s, TextPlaceholder, Translate, useHotkeys, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { ProjectInfoResource } from '@cloudbeaver/core-projects';
 import type { TabHandlerPanelComponent } from '@cloudbeaver/plugin-navigation-tabs';
@@ -29,31 +29,34 @@ export const NotebookPanel: TabHandlerPanelComponent<INotebookTabState> = observ
 
   const document = notebookEditorService.documents.get(tab.id);
   const project = tab.projectId && projectInfoResource.get(tab.projectId);
+  const readOnly = !project || !notebookEditorService.canEdit(project);
+
+  const panelRef = useHotkeys<HTMLElement>(
+    ['ctrl+s', 'meta+s'],
+    event => {
+      event.stopPropagation();
+      void notebookEditorService.save(tab);
+    },
+    { enabled: !!document && !readOnly, enableOnFormTags: true, preventDefault: true },
+    [notebookEditorService, tab],
+  );
 
   if (!project || !project.canViewResources || !notebookEditorService.enabled) {
-    return <span>{translate('root_permission_denied')}</span>;
+    return (
+      <TextPlaceholder>
+        <Translate token="root_permission_denied" />
+      </TextPlaceholder>
+    );
   }
 
   if (!document) {
     return null;
   }
 
-  const readOnly = !notebookEditorService.canEdit(project);
   const saving = notebookEditorService.saving.has(tab.id);
 
   return (
-    <section
-      className={s(styles, { panel: true })}
-      aria-label={tab.handlerState.resourceKey}
-      onKeyDown={event => {
-        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
-          event.preventDefault();
-          event.stopPropagation();
-
-          void notebookEditorService.save(tab);
-        }
-      }}
-    >
+    <section ref={panelRef} className={s(styles, { panel: true })} aria-label={tab.handlerState.resourceKey}>
       {!readOnly && (
         <div className={s(styles, { toolbar: true })}>
           <Button onClick={() => document.add('sql')}>{translate('plugin_notebook_add_sql')}</Button>
@@ -65,7 +68,12 @@ export const NotebookPanel: TabHandlerPanelComponent<INotebookTabState> = observ
       )}
 
       <div className={s(styles, { cells: true })}>
-        {document.cells.length === 0 && <p>{translate('plugin_notebook_empty')}</p>}
+        {document.cells.length === 0 && (
+          <TextPlaceholder>
+            <Translate token="plugin_notebook_empty" />
+          </TextPlaceholder>
+        )}
+
         {document.cells.map((cell, index) => {
           const props = { document, index, readOnly };
 
