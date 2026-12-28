@@ -9,7 +9,7 @@ import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { getCachedDataResourceLoaderState } from '@cloudbeaver/core-resource';
-import { LeftBarPanelService, SideBarPanelService } from '@cloudbeaver/core-ui';
+import { type ITabInfoOptions, LeftBarPanelService, SideBarPanelService } from '@cloudbeaver/core-ui';
 import { ActionService, createAction, MenuService } from '@cloudbeaver/core-view';
 import { MENU_TOOLS } from '@cloudbeaver/plugin-tools-panel';
 
@@ -34,20 +34,24 @@ export class FilesPanelBootstrap extends Bootstrap {
   override register(): void {
     const getLoader = () => [getCachedDataResourceLoaderState(this.userInfoResource, () => undefined)];
 
-    for (const [side, panel] of [
-      ['left', this.leftBarPanelService],
-      ['right', this.sideBarPanelService],
-    ] as const) {
-      panel.tabsContainer.add({
-        key: FILES_TAB_ID,
-        order: 0,
-        name: 'plugin_navigation_tree_rm_files',
-        isHidden: () => !this.filesPanelService.active || this.filesPanelService.side !== side,
-        getLoader,
-        onClose: () => this.filesPanelService.close(),
-        panel: () => FilesPanel,
-      });
-    }
+    const tab: ITabInfoOptions = {
+      key: FILES_TAB_ID,
+      order: 0,
+      name: 'plugin_navigation_tree_rm_files',
+      getLoader,
+      onClose: () => this.filesPanelService.close(),
+      panel: () => FilesPanel,
+    };
+
+    this.sideBarPanelService.tabsContainer.add({
+      ...tab,
+      isHidden: () => !this.filesPanelService.active || this.filesPanelService.side === 'left',
+    });
+
+    this.leftBarPanelService.tabsContainer.add({
+      ...tab,
+      isHidden: () => !this.filesPanelService.active || this.filesPanelService.side === 'right',
+    });
 
     this.menuService.addCreator({ menus: [MENU_TOOLS], getItems: (context, items) => [ACTION_FILES, ...items] });
     this.actionService.addHandler({

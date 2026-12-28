@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { getComputed, s, useResource, useS, useUserData } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NavNodeInfoResource, NavTreeResource, ProjectsNavNodeService } from '@cloudbeaver/core-navigation-tree';
-import { ProjectsService } from '@cloudbeaver/core-projects';
+import { ProjectInfoResource, ProjectsService } from '@cloudbeaver/core-projects';
 import { resourceKeyList } from '@cloudbeaver/core-resource';
 import { getRmResourcePath, ResourceManagerResource, RESOURCES_NODE_PATH } from '@cloudbeaver/core-resource-manager';
 import { isArraysEqual } from '@cloudbeaver/core-utils';
@@ -51,6 +51,7 @@ export const ResourceManagerTree: React.FC<Props> = observer(function ResourceMa
   const projectsNavNodeService = useService(ProjectsNavNodeService);
   const projectsService = useService(ProjectsService);
   const navNodeInfoResource = useService(NavNodeInfoResource);
+  const projectInfoResource = useService(ProjectInfoResource);
   const filesPanelService = useService(FilesPanelService);
   const [tree, setTree] = useState<IElementsTree | null>(null);
   const pendingNodeId = filesPanelService.pendingNodeId;
@@ -94,8 +95,8 @@ export const ResourceManagerTree: React.FC<Props> = observer(function ResourceMa
   );
 
   const transformResourceNode = useMemo(
-    () => transformResourceNodeInfo(projectsNavNodeService, navNodeInfoResource, resourceTypeId),
-    [projectsNavNodeService, navNodeInfoResource, resourceTypeId],
+    () => transformResourceNodeInfo(projectInfoResource, projectsNavNodeService, navNodeInfoResource, resourceTypeId),
+    [projectInfoResource, projectsNavNodeService, navNodeInfoResource, resourceTypeId],
   );
 
   const projectFilter = useMemo(

@@ -11,7 +11,7 @@ import { UserConfigurationStorage, UserDataService } from '@cloudbeaver/core-aut
 import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
 import { RESOURCES_NODE_PATH } from '@cloudbeaver/core-resource-manager';
 import { LeftBarPanelService, SideBarPanelService } from '@cloudbeaver/core-ui';
-import { getPathParent } from '@cloudbeaver/core-utils';
+import { getPathParents } from '@cloudbeaver/core-utils';
 import type { IElementsTree } from '@cloudbeaver/plugin-navigation-tree';
 import { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
 
@@ -33,7 +33,7 @@ export class FilesPanelService {
     private readonly sideBarPanelService: SideBarPanelService,
     private readonly leftBarPanelService: LeftBarPanelService,
   ) {
-    this.types = [...serviceProvider.getServices(IFilesResourceType)];
+    this.types = serviceProvider.getServices(IFilesResourceType);
     makeObservable(this, {
       enabledTypes: computed,
       active: computed,
@@ -86,15 +86,7 @@ export class FilesPanelService {
 
     this.pendingNodeId = undefined;
 
-    for (const id of tree.getSelected()) {
-      tree.getNodeState(id).selected = false;
-    }
-
-    for (let parent = getPathParent(nodeId); parent.startsWith(`${tree.baseRoot}/`); parent = getPathParent(parent)) {
-      tree.getNodeState(parent).expanded = true;
-    }
-
-    tree.getNodeState(nodeId).selected = true;
+    void tree.show(nodeId, getPathParents(nodeId));
   }
 
   open(resourceKey?: string): void {
