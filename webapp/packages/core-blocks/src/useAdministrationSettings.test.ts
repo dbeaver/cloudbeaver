@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2026 DBeaver Corp and others
+ * Copyright (C) 2020-2025 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -8,23 +8,41 @@
 import { afterEach, beforeEach, describe, expect, test, vitest } from 'vitest';
 import { renderHook } from '@testing-library/react';
 
-import { EAdminPermission, ServerConfigResource } from '@cloudbeaver/core-root';
+import { EAdminPermission, type ServerConfigResource } from '@cloudbeaver/core-root';
 
-import * as resourceModule from './ResourcesHooks/useResource.js';
 import { useAdministrationSettings } from './useAdministrationSettings.js';
-import * as permissionModule from './usePermission.js';
+
+vitest.mock('./ResourcesHooks/useResource', () => ({
+  useResource: vitest.fn(),
+}));
+
+vitest.mock('./usePermission', () => ({
+  usePermission: vitest.fn(),
+}));
+
+vitest.mock('@cloudbeaver/core-root', async importOriginal => {
+  const actual = (await importOriginal()) as object;
+
+  return {
+    ...actual,
+    ServerConfigResource: vitest.fn(),
+  };
+});
 
 describe('useAdministrationSettings', () => {
   let mockUsePermission: ReturnType<typeof vitest.fn>;
   let mockUseResource: ReturnType<typeof vitest.fn>;
 
-  beforeEach(() => {
-    mockUsePermission = vitest.spyOn(permissionModule, 'usePermission');
-    mockUseResource = vitest.spyOn(resourceModule, 'useResource');
+  beforeEach(async () => {
+    const { usePermission } = await import('./usePermission.js');
+    const { useResource } = await import('./ResourcesHooks/useResource.js');
+
+    mockUsePermission = usePermission as ReturnType<typeof vitest.fn>;
+    mockUseResource = useResource as ReturnType<typeof vitest.fn>;
   });
 
   afterEach(() => {
-    vitest.restoreAllMocks();
+    vitest.clearAllMocks();
   });
 
   test('should return credentialsSavingEnabled as true for admin users with admin save enabled', () => {
@@ -117,7 +135,9 @@ describe('useAdministrationSettings', () => {
     expect(mockUsePermission).toHaveBeenCalledWith(EAdminPermission.admin);
   });
 
-  test('should call useResource with ServerConfigResource', () => {
+  test('should call useResource with ServerConfigResource', async () => {
+    const { ServerConfigResource } = await import('@cloudbeaver/core-root');
+
     mockUsePermission.mockReturnValue(false);
     mockUseResource.mockReturnValue({
       resource: {

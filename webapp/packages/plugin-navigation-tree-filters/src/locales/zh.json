@@ -1,6 +1,5 @@
 {
   "plugin_navigation_tree_filters_title": "过滤器",
-  "plugin_navigation_tree_filters_navigator": "导航器筛选器",
   "plugin_navigation_tree_filters_info": "在匹配模式中，% 和 * 匹配任意数量的字符，_ 匹配单个字符。",
   "plugin_navigation_tree_filters_invalid": "请输入非空且不在此列表中的模式。",
   "plugin_navigation_tree_filters_placeholder": "名称或模式",
@@ -20,7 +19,7 @@
   "plugin_navigation_tree_filters_applied": "已应用过滤器",
   "plugin_navigation_tree_filters_reset_user": "重置当前用户的筛选器",
   "plugin_navigation_tree_filters_reset_all_users": "重置所有用户的共用筛选器",
-  "plugin_navigation_tree_filters_hint": "过滤器决定用户在导航器、对象列表和 SQL 补全建议中看到哪些对象。数据库权限保持不变。",
+  "plugin_navigation_tree_filters_hint": "过滤器决定用户在导航器和 SQL 补全建议中看到哪些对象。数据库权限保持不变。",
   "plugin_navigation_tree_filters_ai_hint": "这些过滤器不会影响 AI 的访问范围。要更改 AI 的过滤条件，请使用 AI Custom Scope。",
   "plugin_navigation_tree_filters_load_fail": "无法加载筛选器"
 }

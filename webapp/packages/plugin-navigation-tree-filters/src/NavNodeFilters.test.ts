@@ -7,49 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { DataContext } from '@cloudbeaver/core-data-context';
-import { DATA_CONTEXT_NAV_FILTER_NODE, DATA_CONTEXT_NAV_NODE, ENodeFeature, type NavNode } from '@cloudbeaver/core-navigation-tree';
-import { DATA_CONTEXT_MENU } from '@cloudbeaver/core-view';
-import { DATA_CONTEXT_NAV_NODE_ACTIONS, MENU_NAV_TREE_FILTERS_RESET } from '@cloudbeaver/plugin-navigation-tree';
-
-import { getNavFilterDraft, getNavFilterMasks, getNavFilterNode, hasNavFilters, updateNavFilterMask } from './NavNodeFilters.js';
-
-describe('Navigator filter target', () => {
-  const folder: NavNode = {
-    uri: 'node://project/databases',
-    folder: true,
-    features: [ENodeFeature.canFilter],
-    hasChildren: true,
-    navigable: true,
-    filtered: false,
-    inline: false,
-    objectFeatures: [],
-  };
-
-  it('offers the folder filter from the tree menu and both table footers, including nested menus', () => {
-    const tree = new DataContext().set(DATA_CONTEXT_NAV_NODE, folder, 'tree').set(DATA_CONTEXT_NAV_NODE_ACTIONS, {}, 'tree');
-    const footer = new DataContext().set(DATA_CONTEXT_NAV_FILTER_NODE, folder, 'footer');
-
-    expect(getNavFilterNode(tree)).toBe(folder);
-    expect(getNavFilterNode(footer)).toBe(folder);
-    expect(getNavFilterNode(new DataContext(footer))).toBe(folder);
-  });
-
-  it('resets the folder in the empty table even when the parent menu has a different target', () => {
-    const parent = new DataContext().set(DATA_CONTEXT_NAV_FILTER_NODE, { ...folder, uri: 'node://other' }, 'footer');
-    const reset = new DataContext(parent).set(DATA_CONTEXT_MENU, MENU_NAV_TREE_FILTERS_RESET, 'reset').set(DATA_CONTEXT_NAV_NODE, folder, 'reset');
-
-    expect(getNavFilterNode(reset)).toBe(folder);
-  });
-
-  it('does not offer navigator filters in cell menus or for unsupported folders', () => {
-    const cell = new DataContext().set(DATA_CONTEXT_NAV_NODE, folder, 'cell');
-    const footer = new DataContext().set(DATA_CONTEXT_NAV_FILTER_NODE, { ...folder, features: [] }, 'footer');
-
-    expect(getNavFilterNode(cell)).toBeUndefined();
-    expect(getNavFilterNode(footer)).toBeUndefined();
-  });
-});
+import { getNavFilterDraft, getNavFilterMasks, hasNavFilters, updateNavFilterMask } from './NavNodeFilters.js';
 
 describe('Navigator filters', () => {
   it('starts with empty masks when the selected scope has no saved filter', () => {

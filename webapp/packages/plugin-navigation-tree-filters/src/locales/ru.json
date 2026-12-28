@@ -1,6 +1,5 @@
 {
   "plugin_navigation_tree_filters_title": "Фильтры",
-  "plugin_navigation_tree_filters_navigator": "Фильтры навигатора",
   "plugin_navigation_tree_filters_info": "В маске % и * заменяют любое число символов, а _ — один символ.",
   "plugin_navigation_tree_filters_invalid": "Введите непустую маску, которой ещё нет в этом списке.",
   "plugin_navigation_tree_filters_placeholder": "Имя или маска",
@@ -20,7 +19,7 @@
   "plugin_navigation_tree_filters_applied": "Фильтры применены",
   "plugin_navigation_tree_filters_reset_user": "Сбросить фильтры текущего пользователя",
   "plugin_navigation_tree_filters_reset_all_users": "Сбросить фильтры для всех пользователей",
-  "plugin_navigation_tree_filters_hint": "Фильтры действуют в навигаторе, списках объектов и подсказках SQL. Права доступа не меняются.",
+  "plugin_navigation_tree_filters_hint": "Фильтры действуют в навигаторе и подсказках SQL. Права доступа не меняются.",
   "plugin_navigation_tree_filters_ai_hint": "Эти фильтры не влияют на доступ AI. Чтобы настроить фильтры для AI, используйте AI Custom Scope.",
   "plugin_navigation_tree_filters_load_fail": "Не удалось загрузить фильтры"
 }

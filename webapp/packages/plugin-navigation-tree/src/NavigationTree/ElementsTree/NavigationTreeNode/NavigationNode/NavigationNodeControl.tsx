@@ -11,7 +11,6 @@ import React, { forwardRef, useContext } from 'react';
 
 import {
   getComputed,
-  Icon,
   Loader,
   s,
   TreeNodeContext,
@@ -25,7 +24,6 @@ import {
   useObjectRef,
   useObservableRef,
   useS,
-  useTranslate,
 } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { EventContext, EventStopPropagationFlag } from '@cloudbeaver/core-events';
@@ -56,7 +54,6 @@ interface IEditingState {
 export const NavigationNodeControl: NavTreeControlComponent = observer(
   forwardRef(function NavigationNodeControl({ node, nodeInfo, dndElement, dndPlaceholder, className, onClick }, ref) {
     const styles = useS(style);
-    const translate = useTranslate();
     const contextMenuPosition = useContextMenuPosition();
     const treeNodeContext = useContext(TreeNodeContext);
     const elementsTreeContext = useContext(ElementsTreeContext);
@@ -122,9 +119,7 @@ export const NavigationNodeControl: NavTreeControlComponent = observer(
     let icon = nodeInfo.icon;
     const name = nodeInfo.name;
     const description = nodeInfo.description;
-    const filtered = node.filtered && !editingState.editing;
-    const filterLabel = translate('plugin_navigation_tree_filtered');
-    const title = filtered ? `${nodeInfo.tooltip ?? name} · ${filterLabel}` : nodeInfo.tooltip;
+    const title = nodeInfo.tooltip;
 
     if (error) {
       icon = '/icons/preload/error_icon_sm.svg';
@@ -175,12 +170,6 @@ export const NavigationNodeControl: NavTreeControlComponent = observer(
             )}
           </Loader>
         </TreeNodeName>
-        {filtered && (
-          <span className={styles['filtered']} title={title}>
-            <Icon name="filter" viewBox="0 0 32 32" width={14} height={14} />
-            {filterLabel}
-          </span>
-        )}
         {mountMenu && (
           <div className={s(styles, { portal: true })} onClick={handlePortalClick}>
             <TreeNodeMenuLoader contextMenuPosition={contextMenuPosition} node={node} actions={nodeActions} selected={selected} />

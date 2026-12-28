@@ -1,6 +1,5 @@
 {
   "plugin_navigation_tree_filters_title": "عوامل التصفية",
-  "plugin_navigation_tree_filters_navigator": "عوامل تصفية المستكشف",
   "plugin_navigation_tree_filters_info": "في النمط، يطابق الرمزان % و * أي عدد من الأحرف، ويطابق الرمز _ حرفًا واحدًا.",
   "plugin_navigation_tree_filters_invalid": "أدخل نمطًا غير فارغ وغير موجود في هذه القائمة.",
   "plugin_navigation_tree_filters_placeholder": "الاسم أو النمط",
@@ -20,7 +19,7 @@
   "plugin_navigation_tree_filters_applied": "تم تطبيق عوامل التصفية",
   "plugin_navigation_tree_filters_reset_user": "إعادة تعيين عوامل تصفية المستخدم الحالي",
   "plugin_navigation_tree_filters_reset_all_users": "إعادة تعيين عوامل التصفية لجميع المستخدمين",
-  "plugin_navigation_tree_filters_hint": "تحدد عوامل التصفية ما يراه المستخدمون في المستكشف وقوائم الكائنات واقتراحات SQL. لا تتغير أذونات قاعدة البيانات.",
+  "plugin_navigation_tree_filters_hint": "تحدد عوامل التصفية ما يراه المستخدمون في المستكشف واقتراحات SQL. لا تتغير أذونات قاعدة البيانات.",
   "plugin_navigation_tree_filters_ai_hint": "لا تؤثر هذه الفلاتر على صلاحيات وصول الذكاء الاصطناعي. لتغيير فلاتر الذكاء الاصطناعي، استخدم AI Custom Scope.",
   "plugin_navigation_tree_filters_load_fail": "تعذر تحميل عوامل التصفية"
 }

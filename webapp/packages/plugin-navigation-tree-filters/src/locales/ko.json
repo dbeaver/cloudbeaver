@@ -1,6 +1,5 @@
 {
   "plugin_navigation_tree_filters_title": "필터",
-  "plugin_navigation_tree_filters_navigator": "탐색기 필터",
   "plugin_navigation_tree_filters_info": "패턴에서 %와 *는 0개 이상의 문자와 일치하고 _는 한 문자와 일치합니다.",
   "plugin_navigation_tree_filters_invalid": "이 목록에 없는 패턴을 입력하세요. 빈 값은 사용할 수 없습니다.",
   "plugin_navigation_tree_filters_placeholder": "이름 또는 패턴",
@@ -20,7 +19,7 @@
   "plugin_navigation_tree_filters_applied": "필터가 적용되었습니다",
   "plugin_navigation_tree_filters_reset_user": "현재 사용자 필터 초기화",
   "plugin_navigation_tree_filters_reset_all_users": "모든 사용자의 공통 필터 초기화",
-  "plugin_navigation_tree_filters_hint": "필터는 탐색기, 객체 목록, SQL 자동 완성에 표시할 객체를 결정합니다. 데이터베이스 권한은 변경되지 않습니다.",
+  "plugin_navigation_tree_filters_hint": "필터는 탐색기와 SQL 자동 완성에 표시할 객체를 결정합니다. 데이터베이스 권한은 변경되지 않습니다.",
   "plugin_navigation_tree_filters_ai_hint": "이 필터는 AI의 접근 범위에 영향을 주지 않습니다. AI용 필터를 변경하려면 AI Custom Scope를 사용하세요.",
   "plugin_navigation_tree_filters_load_fail": "필터를 불러오지 못했습니다"
 }

@@ -1,6 +1,5 @@
 {
   "plugin_navigation_tree_filters_title": "Filters",
-  "plugin_navigation_tree_filters_navigator": "Navigator filters",
   "plugin_navigation_tree_filters_info": "Use % or * to match any number of characters and _ to match one.",
   "plugin_navigation_tree_filters_invalid": "Enter a nonempty pattern that isn’t already in this list.",
   "plugin_navigation_tree_filters_placeholder": "Name or pattern",
@@ -20,7 +19,7 @@
   "plugin_navigation_tree_filters_applied": "Filters applied",
   "plugin_navigation_tree_filters_reset_user": "Reset current user filters",
   "plugin_navigation_tree_filters_reset_all_users": "Reset filters for all users",
-  "plugin_navigation_tree_filters_hint": "Filters apply to the Navigator, Object Viewer and SQL suggestions. Database permissions stay the same.",
+  "plugin_navigation_tree_filters_hint": "Filters apply to the Navigator and SQL suggestions. Database permissions stay the same.",
   "plugin_navigation_tree_filters_ai_hint": "These filters don’t affect AI access. To change filters for AI, use AI Custom Scope.",
   "plugin_navigation_tree_filters_load_fail": "Failed to load filters"
 }
