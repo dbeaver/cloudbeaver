@@ -301,8 +301,33 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
 
     return () => {
       tableData.editor?.action.removeHandler(syncEditor);
+      selectionAction.actions.removeHandler(syncFocus);
     };
-  }, [tableData.editor, selectionAction, handlers, tableData]);
+  }, [tableData.editor, selectionAction, handlers, tableData, simple]);
+
+  const orderedRows = tableData.order?.active ? tableData.rows : undefined;
+
+  useLayoutEffect(() => {
+    const key = selectionAction.getFocusedElement();
+    const position = focusedCell.current;
+
+    if (!key || !position || position.rowIdx < 0) {
+      return;
+    }
+
+    const row = (orderedRows ?? tableData.rows)[position.rowIdx];
+
+    if (row && GridDataKeysUtils.isEqual(row, key.row)) {
+      return;
+    }
+
+    // Reconcile the grid's numeric position after rendering the new rows without scrolling to the cell.
+    const rowIdx = tableData.getRowIndexFromKey(key.row);
+
+    if (rowIdx >= 0) {
+      handlers.selectCell({ rowIdx, colIdx: position.colIdx });
+    }
+  }, [orderedRows, tableData, selectionAction, handlers]);
 
   useLayoutEffect(() => {
     if (!historyAction) {

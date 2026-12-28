@@ -24,7 +24,12 @@ interface IDecimal {
   digits: string;
 }
 
-type SortValue = string | number | IDecimal | null;
+interface ITimestamp {
+  milliseconds: number;
+  remainder: string;
+}
+
+type SortValue = string | number | IDecimal | ITimestamp | null;
 
 const collator = new Intl.Collator();
 
@@ -90,6 +95,14 @@ function getSortValue(cell: IResultSetValue | undefined, kind: string | undefine
     return parseDecimal(String(value));
   }
 
+  if (kind === 'DATE' || kind === 'DATETIME') {
+    if (typeof value === 'number' && !Number.isNaN(value)) {
+      return { milliseconds: value, remainder: '' };
+    }
+
+    return parseTimestamp(String(value));
+  }
+
   if (typeof value === 'number' && !Number.isNaN(value)) {
     return value;
   }
@@ -100,17 +113,20 @@ function getSortValue(cell: IResultSetValue | undefined, kind: string | undefine
 
   const text = typeof value === 'object' ? JSON.stringify(value) : String(value);
 
-  switch (kind) {
-    case 'BOOLEAN':
-      return Number(text === '1' || text.toLowerCase() === 'true');
-    case 'DATE':
-    case 'DATETIME': {
-      const time = Date.parse(text);
-      return Number.isNaN(time) ? text : time;
-    }
-    default:
-      return text;
+  return kind === 'BOOLEAN' ? Number(text === '1' || text.toLowerCase() === 'true') : text;
+}
+
+function parseTimestamp(text: string): ITimestamp | string {
+  // Let Date.parse handle the time zone, keeping digits beyond milliseconds for ties.
+  const fraction = /(\d{2}:\d{2}:\d{2}\.\d{3})(\d+)/;
+  const match = fraction.exec(text);
+  const milliseconds = Date.parse(match ? text.replace(fraction, '$1') : text);
+
+  if (Number.isNaN(milliseconds)) {
+    return text;
   }
+
+  return { milliseconds, remainder: match?.[2]?.replace(/0+$/, '') ?? '' };
 }
 
 // NUMERIC values can exceed JavaScript's precision. Compare the significant digits at equal exponents.
@@ -150,6 +166,14 @@ function compareValues(a: Exclude<SortValue, null>, b: Exclude<SortValue, null>)
   }
 
   if (typeof a === 'object' && typeof b === 'object') {
+    if ('milliseconds' in a && 'milliseconds' in b) {
+      return a.milliseconds - b.milliseconds || compareDigits(a.remainder, b.remainder);
+    }
+
+    if (!('sign' in a && 'sign' in b)) {
+      return 0;
+    }
+
     if (a.sign !== b.sign) {
       return a.sign - b.sign;
     }
@@ -158,12 +182,16 @@ function compareValues(a: Exclude<SortValue, null>, b: Exclude<SortValue, null>)
       return (a.exponent - b.exponent) * a.sign;
     }
 
-    if (a.digits === b.digits) {
-      return 0;
-    }
-
-    return a.digits < b.digits ? -a.sign : a.sign;
+    return compareDigits(a.digits, b.digits) * a.sign;
   }
 
   return 0;
+}
+
+function compareDigits(a: string, b: string): number {
+  if (a === b) {
+    return 0;
+  }
+
+  return a < b ? -1 : 1;
 }
