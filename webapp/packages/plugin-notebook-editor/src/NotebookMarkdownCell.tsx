@@ -29,18 +29,22 @@ export const NotebookMarkdownCell = observer(function NotebookMarkdownCell(props
   }
 
   const label = translate('plugin_notebook_cell_markdown');
-  const toggle = <Button onClick={() => setPreview(value => !value)}>{preview ? translate('ui_edit') : translate('plugin_notebook_preview')}</Button>;
+  const toggleLabel = preview ? translate('ui_edit') : translate('plugin_notebook_preview');
+
+  function togglePreview() {
+    setPreview(value => !value);
+  }
 
   if (!preview && !props.readOnly) {
     return (
-      <NotebookCell {...props} label={label} actions={toggle}>
+      <NotebookCell {...props} label={label} actions={<Button onClick={togglePreview}>{toggleLabel}</Button>}>
         <NotebookCellSource {...props} label={label} spellCheck />
       </NotebookCell>
     );
   }
 
   return (
-    <NotebookCell {...props} label={label} actions={toggle}>
+    <NotebookCell {...props} label={label} actions={<Button onClick={togglePreview}>{toggleLabel}</Button>}>
       <div className={s(styles, { preview: true })}>
         <Markdown skipHtml disallowedElements={['img', 'a']} unwrapDisallowed>
           {cell.source}
