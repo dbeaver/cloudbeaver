@@ -14,7 +14,7 @@ import { Executor } from '@cloudbeaver/core-executor';
 import { getCachedDataResourceLoaderState } from '@cloudbeaver/core-resource';
 import { type ITabInfoOptions, LeftBarPanelService, SideBarPanelService } from '@cloudbeaver/core-ui';
 import { ActionService, MenuService } from '@cloudbeaver/core-view';
-import { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
+import { ResourceManagerService, ResourceManagerSettingsService } from '@cloudbeaver/plugin-resource-manager';
 import { MENU_TOOLS } from '@cloudbeaver/plugin-tools-panel';
 
 import { ACTION_RESOURCE_MANAGER } from '../Actions/ACTION_RESOURCE_MANAGER.js';
@@ -28,6 +28,7 @@ const ResourceManagerPanel = importLazyComponent(() => import('./ResourceManager
   UserDataService,
   UserConfigurationStorage,
   ResourceManagerService,
+  ResourceManagerSettingsService,
   SideBarPanelService,
   LeftBarPanelService,
   UserInfoResource,
@@ -42,6 +43,7 @@ export class ResourceManagerPanelService {
     private readonly userDataService: UserDataService,
     private readonly userConfigurationStorage: UserConfigurationStorage,
     private readonly resourceManagerService: ResourceManagerService,
+    private readonly resourceManagerSettingsService: ResourceManagerSettingsService,
     private readonly sideBarPanelService: SideBarPanelService,
     private readonly leftBarPanelService: LeftBarPanelService,
     private readonly userInfoResource: UserInfoResource,
@@ -69,17 +71,17 @@ export class ResourceManagerPanelService {
   }
 
   get side(): 'left' | 'right' {
-    return this.enabledTypes.find(type => type.getSide)?.getSide?.() ?? 'right';
+    return this.resourceManagerSettingsService.side;
   }
 
   private get settings() {
     const store = this.userDataService.withStorage(this.userConfigurationStorage);
-    return store.getUserData('resource-manager-files', () => ({
-      active: this.enabledTypes.some(type => {
-        const active = type.isOpenByDefault?.() ?? false;
-        return type.legacyPanelKey ? store.getUserData(type.legacyPanelKey, () => ({ active })).active : active;
-      }),
-    }));
+    return store.getUserData('resource-manager-files', () => {
+      const scripts = store.getUserData('resource-manager-scripts', () => ({ active: false }));
+      const datasets = store.getUserData('resource-manager-dataset', () => ({ active: this.resourceManagerSettingsService.isOpenByDefault }));
+
+      return { active: scripts.active || datasets.active };
+    });
   }
 
   get active(): boolean {

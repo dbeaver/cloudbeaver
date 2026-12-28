@@ -9,7 +9,13 @@ import { injectable } from '@cloudbeaver/core-di';
 import { SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema, schemaExtra } from '@cloudbeaver/core-utils';
 
-const defaultSettings = schema.object({
+// Keep the persisted keys used by existing clients and role overrides.
+export const resourceManagerPanelSettings = schema.object({
+  'plugin.resource-manager-dataset.isOpenByDefault': schemaExtra.stringedBoolean().default(false),
+  'plugin.resource-manager-dataset.side': schema.union([schema.literal('right'), schema.literal('left')]).default('right'),
+});
+
+const defaultSettings = resourceManagerPanelSettings.extend({
   'plugin.resource-manager.disabled': schemaExtra.stringedBoolean().default(false), //! use resourceManagerEnabled in server config instead
 });
 
@@ -21,6 +27,15 @@ export class ResourceManagerSettingsService {
   get disabled(): boolean {
     return this.settings.getValue('plugin.resource-manager.disabled');
   }
+
+  get isOpenByDefault(): boolean {
+    return this.settings.getValue('plugin.resource-manager-dataset.isOpenByDefault');
+  }
+
+  get side(): 'left' | 'right' {
+    return this.settings.getValue('plugin.resource-manager-dataset.side');
+  }
+
   readonly settings: SettingsProvider<ResourceManagerSettingsSchema>;
 
   constructor(private readonly settingsProviderService: SettingsProviderService) {

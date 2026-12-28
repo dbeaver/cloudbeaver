@@ -23,7 +23,6 @@ export class PluginBootstrap extends Bootstrap {
   override register(): void {
     this.resourceManagerPanelService.registerResourceType({
       id: SCRIPTS_TYPE_ID,
-      legacyPanelKey: 'resource-manager-scripts',
       isEnabled: () => !this.resourceManagerScriptsSettingsService.disabled,
     });
   }

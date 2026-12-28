@@ -8,8 +8,5 @@
 
 export interface IResourceManagerPanelType {
   readonly id: string;
-  readonly legacyPanelKey?: string;
   isEnabled(): boolean;
-  isOpenByDefault?(): boolean;
-  getSide?(): 'left' | 'right';
 }
