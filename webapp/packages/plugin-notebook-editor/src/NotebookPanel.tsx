@@ -20,8 +20,10 @@ import style from './NotebookPanel.module.css';
 export const NotebookPanel: TabHandlerPanelComponent<INotebookTabState> = observer(function NotebookPanel({ tab }) {
   const styles = useS(style);
   const translate = useTranslate();
+
   const notebookEditorService = useService(NotebookEditorService);
   const projectInfoResource = useService(ProjectInfoResource);
+
   const document = notebookEditorService.documents.get(tab.id);
   const project = tab.projectId && projectInfoResource.get(tab.projectId);
 
@@ -44,6 +46,7 @@ export const NotebookPanel: TabHandlerPanelComponent<INotebookTabState> = observ
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
           event.preventDefault();
           event.stopPropagation();
+
           void notebookEditorService.save(tab);
         }
       }}
@@ -57,6 +60,7 @@ export const NotebookPanel: TabHandlerPanelComponent<INotebookTabState> = observ
           </Button>
         </div>
       )}
+
       <div className={s(styles, { cells: true })}>
         {document.cells.length === 0 && <p>{translate('plugin_notebook_empty')}</p>}
         {document.cells.map((cell, index) => (

@@ -33,6 +33,7 @@ export class NotebookEditorBootstrap extends Bootstrap {
     });
 
     this.notebookEditorService.register();
+
     this.menuService.addCreator({
       menus: [MENU_TOOLS],
       getItems: (context, items) => [...items, ACTION_NEW_NOTEBOOK],

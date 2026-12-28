@@ -65,12 +65,6 @@
       "path": "../plugin-tools-panel"
     },
     {
-      "path": "../../common-typescript/@dbeaver/cli"
-    },
-    {
-      "path": "../../common-react/@dbeaver/react-tests"
-    },
-    {
       "path": "../../common-react/@dbeaver/ui-kit"
     }
   ],

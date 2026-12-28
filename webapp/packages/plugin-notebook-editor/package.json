@@ -17,7 +17,6 @@
     "build": "tsc -b",
     "clean": "rimraf --glob lib",
     "lint": "oxlint ./src/",
-    "test": "dbeaver-test",
     "validate-dependencies": "core-cli-validate-dependencies"
   },
   "dependencies": {
@@ -50,12 +49,9 @@
   "devDependencies": {
     "@cloudbeaver/core-cli": "workspace:*",
     "@cloudbeaver/tsconfig": "workspace:*",
-    "@dbeaver/cli": "workspace:*",
-    "@dbeaver/react-tests": "workspace:*",
     "@types/react": "^19",
     "rimraf": "^6",
     "typescript": "^5",
-    "typescript-plugin-css-modules": "^5",
-    "vitest": "^5"
+    "typescript-plugin-css-modules": "^5"
   }
 }

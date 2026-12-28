@@ -16,6 +16,7 @@ import { type INotebookTabState, NotebookEditorService } from './NotebookEditorS
 
 export const NotebookTab: TabHandlerTabComponent<INotebookTabState> = observer(function NotebookTab({ tab, onSelect, onClose }) {
   const notebookEditorService = useService(NotebookEditorService);
+
   const document = notebookEditorService.documents.get(tab.id);
   const key = tab.handlerState.resourceKey;
 

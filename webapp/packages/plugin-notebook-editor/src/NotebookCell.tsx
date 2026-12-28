@@ -24,7 +24,9 @@ interface Props {
 export const NotebookCell = observer(function NotebookCell({ document, index, readOnly }: Props) {
   const styles = useS(style);
   const translate = useTranslate();
+
   const [preview, setPreview] = useState(false);
+
   const cell = document.cells[index]!;
   const title = `${index + 1} · ${translate(`plugin_notebook_cell_${cell.kind}`)}`;
 
@@ -47,6 +49,7 @@ export const NotebookCell = observer(function NotebookCell({ document, index, re
           </>
         )}
       </div>
+
       {cell.kind === 'markdown' && (preview || readOnly) ? (
         <div className={s(styles, { preview: true })}>
           <Markdown skipHtml disallowedElements={['img', 'a']} unwrapDisallowed>

@@ -44,6 +44,7 @@ export const NewNotebookDialog: DialogComponent<{ projectId: string }, IResult> 
   const translate = useTranslate();
   const notebookEditorService = useService(NotebookEditorService);
   const [ref] = useFocus<HTMLFormElement>({ focusFirstChild: true });
+
   const state = useObservableRef(
     () => ({ name: '', projectId: payload.projectId as string | null }),
     { name: observable.ref, projectId: observable.ref },

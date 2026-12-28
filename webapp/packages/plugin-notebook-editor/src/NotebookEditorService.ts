@@ -26,6 +26,7 @@ import { NotebookDocument } from './NotebookDocument.js';
 
 export const NOTEBOOK_TYPE_ID = 'notebook';
 const handlerId = 'notebook-editor';
+
 const NotebookTab = importLazyComponent(() => import('./NotebookTab.js').then(m => m.NotebookTab));
 const NotebookPanel = importLazyComponent(() => import('./NotebookPanel.js').then(m => m.NotebookPanel));
 const NewNotebookDialog = importLazyComponent(() => import('./NewNotebookDialog.js').then(m => m.NewNotebookDialog));
@@ -52,7 +53,6 @@ function isNotebookTab(tab: ITab): tab is ITab<INotebookTabState> {
   NotificationService,
 ])
 export class NotebookEditorService {
-  // Only the resource key belongs in persisted tab state. Documents can contain sensitive outputs.
   readonly documents = observable.map<string, NotebookDocument>();
   readonly saving = observable.set<string>();
 
@@ -139,6 +139,7 @@ export class NotebookEditorService {
   async create(tree?: IElementsTree): Promise<void> {
     const selected = tree?.getSelected()[0];
     const node = selected ? this.navNodeInfoResource.get(selected) : undefined;
+
     const project =
       this.projectsService.activeProjects.find(p => p.id === node?.projectId && this.canEdit(p)) ??
       this.projectsService.activeProjects.find(p => this.canEdit(p));
@@ -161,17 +162,21 @@ export class NotebookEditorService {
 
     const type = this.projectInfoResource.getResourceType(target, NOTEBOOK_TYPE_ID)!;
     const root = getRmResourcePath(target.id, type.rootFolder);
+
     const selectedKey = node && getResourceKeyFromNodeId(node.uri);
     const folder = selectedKey && node?.folder ? selectedKey : selectedKey && getPathParent(selectedKey);
     const parent = folder?.startsWith(`${root}/`) ? folder : root;
     const key = createPath(parent, this.projectInfoResource.getNameWithExtension(target.id, type.id, result.name));
+
     const document = NotebookDocument.create();
     document.add('sql');
+
     const snapshot = document.snapshot();
 
     try {
       await this.resourceManagerResource.writeText(key, snapshot.text, false);
       document.markSaved(snapshot.revision);
+
       this.resourceManagerPanelService.open(key);
       await this.open(key, new TabNavigationContext(this.navigationTabsService, this.userInfoResource), document);
     } catch (error) {
@@ -188,6 +193,7 @@ export class NotebookEditorService {
     }
 
     const snapshot = document.snapshot();
+
     runInAction(() => this.saving.add(tab.id));
 
     try {
@@ -231,6 +237,7 @@ export class NotebookEditorService {
       }
 
       const document = created ?? new NotebookDocument(await this.resourceManagerResource.readText(key));
+
       const tab = context.openNewTab<INotebookTabState>({
         handlerId,
         projectId: getRmResourceKey(key).projectId,
@@ -252,6 +259,7 @@ export class NotebookEditorService {
 
     try {
       const document = new NotebookDocument(await this.resourceManagerResource.readText(key));
+
       runInAction(() => this.documents.set(tab.id, document));
 
       return true;

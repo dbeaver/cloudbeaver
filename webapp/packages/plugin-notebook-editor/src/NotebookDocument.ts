@@ -23,32 +23,49 @@ function isObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function readCell(cell: unknown, language: unknown): INotebookCell {
+function readSource(source: unknown): string {
+  if (typeof source === 'string') {
+    return source;
+  }
+
+  if (Array.isArray(source) && source.every(line => typeof line === 'string')) {
+    return source.join('');
+  }
+
+  throw new Error('Invalid notebook cell source');
+}
+
+function getCellKind(type: string, language: unknown): CellKind {
+  if (type === 'markdown') {
+    return 'markdown';
+  }
+
+  if (type === 'code' && typeof language === 'string' && language.toLowerCase() === 'sql') {
+    return 'sql';
+  }
+
+  return 'other';
+}
+
+function readCell(cell: unknown, defaultLanguage: unknown): INotebookCell {
   if (!isObject(cell) || typeof cell['cell_type'] !== 'string') {
     throw new Error('Invalid notebook cell');
   }
 
-  const source = cell['source'];
   const metadata = cell['metadata'];
-  const cellLanguage = isObject(metadata) && metadata['language'] != null ? metadata['language'] : language;
+  const language = isObject(metadata) ? metadata['language'] : undefined;
 
-  if (typeof source !== 'string' && !(Array.isArray(source) && source.every(line => typeof line === 'string'))) {
-    throw new Error('Invalid notebook cell source');
-  }
-
-  let kind: CellKind = 'other';
-
-  if (cell['cell_type'] === 'markdown') {
-    kind = 'markdown';
-  } else if (cell['cell_type'] === 'code' && typeof cellLanguage === 'string' && cellLanguage.toLowerCase() === 'sql') {
-    kind = 'sql';
-  }
-
-  return { key: uuid(), kind, source: typeof source === 'string' ? source : source.join(''), original: cell };
+  return {
+    key: uuid(),
+    kind: getCellKind(cell['cell_type'], language ?? defaultLanguage),
+    source: readSource(cell['source']),
+    original: cell,
+  };
 }
 
 export class NotebookDocument {
   readonly cells: INotebookCell[];
+
   private readonly original: JsonObject;
   private revision = 0;
   private savedRevision = 0;
@@ -63,6 +80,7 @@ export class NotebookDocument {
     const info = data['metadata']['language_info'];
     const kernel = data['metadata']['kernelspec'];
     const language = (isObject(info) ? info['name'] : undefined) ?? (isObject(kernel) ? kernel['language'] : undefined);
+
     this.original = data;
     this.cells = data['cells'].map(cell => readCell(cell, language));
 
@@ -125,11 +143,7 @@ export class NotebookDocument {
   }
 
   snapshot(): { text: string; revision: number } {
-    // Keep unedited sources, outputs, attachments and vendor-specific fields intact.
-    const cells = this.cells.map(({ original, source }) => {
-      const previous = original['source'];
-      return source === (Array.isArray(previous) ? previous.join('') : previous) ? original : { ...original, source };
-    });
+    const cells = this.cells.map(({ original, source }) => (source === readSource(original['source']) ? original : { ...original, source }));
 
     return { text: JSON.stringify({ ...this.original, cells }, null, 2), revision: this.revision };
   }
