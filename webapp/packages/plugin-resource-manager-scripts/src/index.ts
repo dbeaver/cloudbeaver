@@ -11,8 +11,10 @@ import { importLazyComponent } from '@cloudbeaver/core-blocks';
 
 export * from './ResourceManagerScriptsService.js';
 export type { ISaveScriptDialogResult } from './SaveScriptDialog.js';
+
 export const SaveScriptDialog: typeof import('./SaveScriptDialog.js').SaveScriptDialog = importLazyComponent(() =>
   import('./SaveScriptDialog.js').then(m => m.SaveScriptDialog),
 );
+
 export * from './SCRIPTS_TYPE_ID.js';
 export * from './ResourceManagerScriptsSettingsService.js';

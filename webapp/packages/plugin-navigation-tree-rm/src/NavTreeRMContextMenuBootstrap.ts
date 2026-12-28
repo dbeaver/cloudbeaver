@@ -192,6 +192,7 @@ export class NavTreeRMContextMenuBootstrap extends Bootstrap {
 
   private isRoot(node: NavNode) {
     const project = node.projectId ? this.projectInfoResource.get(node.projectId) : undefined;
+
     return !!(node.folder && project && getResourceRootType(project, node.uri));
   }
 }

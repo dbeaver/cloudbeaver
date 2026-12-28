@@ -22,6 +22,7 @@ import { getResourceNodeId } from '../NavNodes/getResourceNodeId.js';
 import type { IResourceManagerPanelType } from './IResourceManagerPanelType.js';
 
 export const RESOURCE_MANAGER_TAB_ID = 'resource-manager-files-tab';
+
 const ResourceManagerPanel = importLazyComponent(() => import('./ResourceManagerPanel.js').then(m => m.ResourceManagerPanel));
 
 @injectable(() => [
@@ -37,6 +38,7 @@ const ResourceManagerPanel = importLazyComponent(() => import('./ResourceManager
 ])
 export class ResourceManagerPanelService {
   readonly showNodeExecutor = new Executor<string>();
+
   private readonly types: IResourceManagerPanelType[] = [];
 
   constructor(
@@ -76,6 +78,7 @@ export class ResourceManagerPanelService {
 
   private get settings() {
     const store = this.userDataService.withStorage(this.userConfigurationStorage);
+
     return store.getUserData('resource-manager-files', () => {
       const scripts = store.getUserData('resource-manager-scripts', () => ({ active: false }));
       const datasets = store.getUserData('resource-manager-dataset', () => ({ active: this.resourceManagerSettingsService.isOpenByDefault }));
@@ -113,6 +116,7 @@ export class ResourceManagerPanelService {
     });
 
     this.menuService.addCreator({ menus: [MENU_TOOLS], getItems: (context, items) => [ACTION_RESOURCE_MANAGER, ...items] });
+
     this.actionService.addHandler({
       id: 'resource-manager-files',
       actions: [ACTION_RESOURCE_MANAGER],
@@ -133,6 +137,7 @@ export class ResourceManagerPanelService {
     }
 
     this.settings.active = true;
+
     const panel = this.side === 'left' ? this.leftBarPanelService : this.sideBarPanelService;
     panel.tabsContainer.select(RESOURCE_MANAGER_TAB_ID);
 

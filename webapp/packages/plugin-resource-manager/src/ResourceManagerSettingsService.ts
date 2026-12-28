@@ -9,7 +9,6 @@ import { injectable } from '@cloudbeaver/core-di';
 import { SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema, schemaExtra } from '@cloudbeaver/core-utils';
 
-// Keep the persisted keys used by existing clients and role overrides.
 export const resourceManagerPanelSettings = schema.object({
   'plugin.resource-manager-dataset.isOpenByDefault': schemaExtra.stringedBoolean().default(false),
   'plugin.resource-manager-dataset.side': schema.union([schema.literal('right'), schema.literal('left')]).default('right'),

@@ -21,6 +21,7 @@ export function navigationTreeResourceTypeFilter(
   resourceTypeId?: string,
 ): IElementsTreeFilter {
   const allowed = enabledTypes.map(type => type.id).filter(id => !resourceTypeId || id === resourceTypeId);
+
   return (tree, filter, node, children) => {
     const nodes = navNodeInfoResource
       .get(resourceKeyList(children))
@@ -35,6 +36,7 @@ export function navigationTreeResourceTypeFilter(
 
           if (node.folder) {
             const root = getResourceRootType(project, node.uri);
+
             return !root || allowed.includes(root.id);
           }
 

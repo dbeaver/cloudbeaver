@@ -150,6 +150,7 @@ export class ResourceFoldersBootstrap extends Bootstrap {
     }
 
     const targetPath = [...getPathParents(targetNode.uri), targetNode.uri];
+
     const supported = nodes.every(node => {
       if (!isRMResourceNode(node) || this.projectsNavNodeService.getProject(node.uri) !== targetProject) {
         return false;
