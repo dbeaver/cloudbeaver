@@ -10,79 +10,81 @@ import { action, computed, makeObservable, observable } from 'mobx';
 import { injectable } from '@cloudbeaver/core-di';
 import { ResultDataFormat } from '@cloudbeaver/core-sdk';
 import {
+  type EOrder,
   type IDatabaseDataModel,
   type IGridColumnKey,
   type IGridRowKey,
+  type Order,
   isResultSetDataSource,
   ResultSetViewAction,
 } from '@cloudbeaver/plugin-data-viewer';
 
-import { type SortDirection, sortResultSetRows } from './sortResultSetRows.js';
+import { sortResultSetRows } from './sortResultSetRows.js';
 
 @injectable(() => [ResultSetViewAction])
-export class ResultSetSortAction {
-  private readonly directions = observable.map<number, { name: string | undefined; direction: SortDirection }>();
+export class ResultSetOrderAction {
+  private readonly orders = observable.map<number, { name: string | undefined; order: EOrder }>();
 
   constructor(private readonly view: Pick<ResultSetViewAction, 'rowKeys' | 'getRow' | 'getColumn' | 'hasColumn' | 'getColumnName'>) {
     makeObservable(this, {
       active: computed,
-      sortedRowKeys: computed,
-      setDirection: action,
+      rowKeys: computed,
+      setOrder: action,
       clear: action,
     });
   }
 
   get active(): boolean {
     // A new query can reuse the same grid with different columns.
-    for (const [index, { name }] of this.directions) {
+    for (const [index, { name }] of this.orders) {
       if (!this.view.hasColumn({ index }) || this.view.getColumnName({ index }) !== name) {
         return false;
       }
     }
 
-    return this.directions.size > 0;
+    return this.orders.size > 0;
   }
 
-  get sortedRowKeys(): IGridRowKey[] {
+  get rowKeys(): IGridRowKey[] {
     const rows = this.view.rowKeys;
 
     if (!this.active) {
       return rows;
     }
 
-    const sortKeys = Array.from(this.directions, ([index, { direction }]) => ({
+    const orders = Array.from(this.orders, ([index, { order }]) => ({
       index,
-      direction,
+      order,
       dataKind: this.view.getColumn({ index })?.dataKind,
     }));
 
-    return sortResultSetRows(rows, sortKeys, key => this.view.getRow(key));
+    return sortResultSetRows(rows, orders, key => this.view.getRow(key));
   }
 
-  getDirection(column: IGridColumnKey): SortDirection | null {
-    return this.active ? (this.directions.get(column.index)?.direction ?? null) : null;
+  getOrder(column: IGridColumnKey): Order {
+    return this.active ? (this.orders.get(column.index)?.order ?? null) : null;
   }
 
-  setDirection(column: IGridColumnKey, direction: SortDirection | null, multiple: boolean): void {
+  setOrder(column: IGridColumnKey, order: Order, multiple: boolean): void {
     if (!multiple || !this.active) {
-      this.directions.clear();
+      this.orders.clear();
     }
 
-    if (direction === null) {
-      this.directions.delete(column.index);
+    if (order === null) {
+      this.orders.delete(column.index);
     } else {
-      this.directions.set(column.index, { name: this.view.getColumnName(column), direction });
+      this.orders.set(column.index, { name: this.view.getColumnName(column), order });
     }
   }
 
   clear(): void {
-    this.directions.clear();
+    this.orders.clear();
   }
 }
 
-export function getResultSetSorting({ source }: IDatabaseDataModel, resultIndex: number): ResultSetSortAction | undefined {
+export function getResultSetOrder({ source }: IDatabaseDataModel, resultIndex: number): ResultSetOrderAction | undefined {
   if (isResultSetDataSource(source) && source.getResult(resultIndex)?.dataFormat === ResultDataFormat.Resultset) {
-    return source.getAction(resultIndex, ResultSetSortAction);
+    return source.getAction(resultIndex, ResultSetOrderAction);
   }
 
   return undefined;

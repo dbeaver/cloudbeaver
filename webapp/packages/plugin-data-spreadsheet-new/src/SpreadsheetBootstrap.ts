@@ -28,7 +28,7 @@ import {
 
 import { DataGridContextMenuCellEditingService } from './DataGrid/DataGridContextMenu/DataGridContextMenuCellEditingService.js';
 import { DataGridContextMenuFilterService } from './DataGrid/DataGridContextMenu/DataGridContextMenuFilter/DataGridContextMenuFilterService.js';
-import { DataGridContextMenuSortService } from './DataGrid/DataGridContextMenu/DataGridContextMenuSortService.js';
+import { DataGridContextMenuOrderService } from './DataGrid/DataGridContextMenu/DataGridContextMenuOrderService.js';
 import { DataGridContextMenuSaveContentService } from './DataGrid/DataGridContextMenu/DataGridContextMenuSaveContentService.js';
 import { DataGridSettingsService } from './DataGridSettingsService.js';
 import { ACTION_DATA_GRID_PIN_COLUMN } from './DataGrid/Actions/Pin/ACTION_DATA_GRID_PIN_COLUMN.js';
@@ -44,7 +44,7 @@ const SpreadsheetGrid = importLazyComponent(() => import('./SpreadsheetGrid.js')
 @injectable(() => [
   DataPresentationService,
   DataGridSettingsService,
-  DataGridContextMenuSortService,
+  DataGridContextMenuOrderService,
   DataGridContextMenuFilterService,
   DataGridContextMenuCellEditingService,
   DataGridContextMenuSaveContentService,
@@ -56,7 +56,7 @@ export class SpreadsheetBootstrap extends Bootstrap {
   constructor(
     private readonly dataPresentationService: DataPresentationService,
     private readonly dataGridSettingsService: DataGridSettingsService,
-    private readonly dataGridContextMenuSortService: DataGridContextMenuSortService,
+    private readonly dataGridContextMenuOrderService: DataGridContextMenuOrderService,
     private readonly dataGridContextMenuFilterService: DataGridContextMenuFilterService,
     private readonly dataGridContextMenuCellEditingService: DataGridContextMenuCellEditingService,
     private readonly dataGridContextMenuSaveContentService: DataGridContextMenuSaveContentService,
@@ -79,7 +79,7 @@ export class SpreadsheetBootstrap extends Bootstrap {
       icon: 'table-icon-sm',
     });
 
-    this.dataGridContextMenuSortService.register();
+    this.dataGridContextMenuOrderService.register();
     this.dataGridContextMenuFilterService.register();
     this.dataGridContextMenuCellEditingService.register();
     this.dataGridContextMenuSaveContentService.register();

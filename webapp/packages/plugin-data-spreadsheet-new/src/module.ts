@@ -7,11 +7,11 @@
  */
 
 import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
-import { ResultSetSortAction } from './DataGrid/Sorting/ResultSetSortAction.js';
+import { ResultSetOrderAction } from './DataGrid/Ordering/ResultSetOrderAction.js';
 import { SpreadsheetBootstrap } from './SpreadsheetBootstrap.js';
 import { DataGridSettingsService } from './DataGridSettingsService.js';
 import { DataGridContextMenuSaveContentService } from './DataGrid/DataGridContextMenu/DataGridContextMenuSaveContentService.js';
-import { DataGridContextMenuSortService } from './DataGrid/DataGridContextMenu/DataGridContextMenuSortService.js';
+import { DataGridContextMenuOrderService } from './DataGrid/DataGridContextMenu/DataGridContextMenuOrderService.js';
 import { DataGridContextMenuFilterService } from './DataGrid/DataGridContextMenu/DataGridContextMenuFilter/DataGridContextMenuFilterService.js';
 import { DataGridContextMenuCellEditingService } from './DataGrid/DataGridContextMenu/DataGridContextMenuCellEditingService.js';
 
@@ -25,8 +25,8 @@ export default ModuleRegistry.add({
       .addSingleton(DataGridContextMenuCellEditingService)
       .addSingleton(DataGridSettingsService)
       .addSingleton(DataGridContextMenuSaveContentService)
-      .addScoped(ResultSetSortAction)
-      .addSingleton(DataGridContextMenuSortService)
+      .addScoped(ResultSetOrderAction)
+      .addSingleton(DataGridContextMenuOrderService)
       .addSingleton(DataGridContextMenuFilterService);
   },
 });

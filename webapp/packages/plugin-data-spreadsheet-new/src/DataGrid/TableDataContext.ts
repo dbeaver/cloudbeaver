@@ -24,7 +24,7 @@ import type {
 } from '@cloudbeaver/plugin-data-viewer';
 import type { GridConditionalFormattingAction } from '@cloudbeaver/plugin-data-viewer-conditional-formatting';
 
-import type { ResultSetSortAction } from './Sorting/ResultSetSortAction.js';
+import type { ResultSetOrderAction } from './Ordering/ResultSetOrderAction.js';
 
 export interface IColumnInfo {
   key: IGridColumnKey | null;
@@ -37,7 +37,7 @@ export interface ITableData {
   data: GridDataResultAction;
   editor: GridEditAction | undefined;
   view: GridViewAction;
-  sorting: ResultSetSortAction | undefined;
+  order: ResultSetOrderAction | undefined;
   hasDescription: boolean;
   columns: Array<IColumnInfo>;
   columnKeys: IGridColumnKey[];

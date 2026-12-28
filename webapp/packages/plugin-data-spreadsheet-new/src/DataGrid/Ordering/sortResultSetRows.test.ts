@@ -7,13 +7,13 @@
  */
 import { describe, expect, test } from 'vitest';
 
-import type { IGridRowKey, IResultSetValue } from '@cloudbeaver/plugin-data-viewer';
+import { EOrder, type IGridRowKey, type IResultSetValue } from '@cloudbeaver/plugin-data-viewer';
 
-import { type SortDirection, sortResultSetRows } from './sortResultSetRows.js';
+import { sortResultSetRows } from './sortResultSetRows.js';
 
-function sortColumn(values: IResultSetValue[], dataKind: string, direction: SortDirection = 'asc') {
+function sortColumn(values: IResultSetValue[], dataKind: string, order = EOrder.asc) {
   const rows = values.map((_, index) => ({ index, subIndex: 0 }));
-  const sorted = sortResultSetRows(rows, [{ index: 0, dataKind, direction }], key => [values[key.index]!]);
+  const sorted = sortResultSetRows(rows, [{ index: 0, dataKind, order }], key => [values[key.index]!]);
 
   return sorted.map(key => key.index);
 }
@@ -26,7 +26,7 @@ describe('sortResultSetRows', () => {
 
     values.push('1', '20');
     expect(sortColumn(values, 'NUMERIC')).toEqual([3, 1, 0, 4, 2]);
-    expect(sortColumn(values, 'NUMERIC', 'desc')).toEqual([2, 4, 0, 1, 3]);
+    expect(sortColumn(values, 'NUMERIC', EOrder.desc)).toEqual([2, 4, 0, 1, 3]);
   });
 
   test('keeps the source keys and the original order of ties, including inserted rows', () => {
@@ -45,8 +45,8 @@ describe('sortResultSetRows', () => {
     const sorted = sortResultSetRows(
       rows,
       [
-        { index: 1, direction: 'asc' },
-        { index: 0, direction: 'desc' },
+        { index: 1, order: EOrder.asc },
+        { index: 0, order: EOrder.desc },
       ],
       key => data.get(key)!,
     );
@@ -60,20 +60,20 @@ describe('sortResultSetRows', () => {
     const values = [null, '9007199254740993', '9007199254740992', '-1.5', 2];
 
     expect(sortColumn(values, 'numeric')).toEqual([3, 4, 2, 1, 0]);
-    expect(sortColumn(values, 'numeric', 'desc')).toEqual([1, 2, 4, 3, 0]);
+    expect(sortColumn(values, 'numeric', EOrder.desc)).toEqual([1, 2, 4, 3, 0]);
   });
 
-  test('does not lose precision when sorting decimal strings', () => {
+  test('does not lose precision when ordering decimal strings', () => {
     const values = ['1.0000000000000002', '1.00000000000000001', '1', '-1.00000000000000001', '-1.00000000000000002', '1e-18'];
 
     expect(sortColumn(values, 'NUMERIC')).toEqual([4, 3, 5, 2, 1, 0]);
   });
 
-  test('sorts timestamps within the same millisecond in both directions', () => {
+  test('orders timestamps within the same millisecond in both directions', () => {
     const values = ['2026-12-28 10:00:00.000002', '2026-12-28 10:00:00.000001', '2026-12-28 10:00:00.000001001', '2026-12-28 10:00:00'];
 
     expect(sortColumn(values, 'DATETIME')).toEqual([3, 1, 2, 0]);
-    expect(sortColumn(values, 'DATETIME', 'desc')).toEqual([0, 2, 1, 3]);
+    expect(sortColumn(values, 'DATETIME', EOrder.desc)).toEqual([0, 2, 1, 3]);
   });
 
   test('compares instants across offsets and preserves ties with different fractional widths', () => {
@@ -85,7 +85,7 @@ describe('sortResultSetRows', () => {
     ];
 
     expect(sortColumn(values, 'DATETIME')).toEqual([3, 2, 0, 1]);
-    expect(sortColumn(values, 'DATETIME', 'desc')).toEqual([0, 1, 2, 3]);
+    expect(sortColumn(values, 'DATETIME', EOrder.desc)).toEqual([0, 1, 2, 3]);
   });
 
   test('uses typed values and loaded content text', () => {

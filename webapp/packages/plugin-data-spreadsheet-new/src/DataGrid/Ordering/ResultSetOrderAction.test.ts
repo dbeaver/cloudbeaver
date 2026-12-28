@@ -8,7 +8,9 @@
 import { autorun, observable, runInAction } from 'mobx';
 import { expect, test } from 'vitest';
 
-import { ResultSetSortAction } from './ResultSetSortAction.js';
+import { EOrder } from '@cloudbeaver/plugin-data-viewer';
+
+import { ResultSetOrderAction } from './ResultSetOrderAction.js';
 
 function createGrid() {
   const rows = observable.array([
@@ -19,7 +21,7 @@ function createGrid() {
 
   const columns = observable.array(['group', 'score']);
 
-  const sorting = new ResultSetSortAction({
+  const sorting = new ResultSetOrderAction({
     get rowKeys() {
       return rows.map((_, index) => ({ index, subIndex: 0 }));
     },
@@ -34,12 +36,12 @@ function createGrid() {
 
 test('reapplies both sort keys to all loaded rows and clears back to the original positions', () => {
   const { sorting, rows } = createGrid();
-  sorting.setDirection({ index: 0 }, 'asc', false);
-  sorting.setDirection({ index: 1 }, 'desc', true);
+  sorting.setOrder({ index: 0 }, EOrder.asc, false);
+  sorting.setOrder({ index: 1 }, EOrder.desc, true);
 
   let indices: number[] = [];
   const dispose = autorun(() => {
-    indices = sorting.sortedRowKeys.map(key => key.index);
+    indices = sorting.rowKeys.map(key => key.index);
   });
 
   try {
@@ -56,11 +58,11 @@ test('reapplies both sort keys to all loaded rows and clears back to the origina
 test('switches between ascending, descending and the original rows without mutating the data', () => {
   const { sorting, rows } = createGrid();
   const column = { index: 1 };
-  const indices = () => sorting.sortedRowKeys.map(key => key.index);
+  const indices = () => sorting.rowKeys.map(key => key.index);
 
-  sorting.setDirection(column, 'asc', false);
+  sorting.setOrder(column, EOrder.asc, false);
   expect(indices()).toEqual([1, 2, 0]);
-  sorting.setDirection(column, 'desc', false);
+  sorting.setOrder(column, EOrder.desc, false);
   expect(indices()).toEqual([0, 2, 1]);
   expect(rows.slice()).toEqual([
     [2, 7],
@@ -68,17 +70,17 @@ test('switches between ascending, descending and the original rows without mutat
     [1, 5],
   ]);
 
-  sorting.setDirection(column, null, false);
-  expect(sorting.getDirection(column)).toBeNull();
+  sorting.setOrder(column, null, false);
+  expect(sorting.getOrder(column)).toBeNull();
   expect(indices()).toEqual([0, 1, 2]);
 });
 
 test('ignores a sort key when a new query replaces its column', () => {
   const { sorting, columns } = createGrid();
   const column = { index: 1 };
-  sorting.setDirection(column, 'asc', false);
+  sorting.setOrder(column, EOrder.asc, false);
   runInAction(() => columns.replace(['group', 'price']));
 
-  expect(sorting.getDirection(column)).toBeNull();
-  expect(sorting.sortedRowKeys.map(key => key.index)).toEqual([0, 1, 2]);
+  expect(sorting.getOrder(column)).toBeNull();
+  expect(sorting.rowKeys.map(key => key.index)).toEqual([0, 1, 2]);
 });

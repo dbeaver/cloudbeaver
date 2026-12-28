@@ -31,6 +31,7 @@ import {
   type IDataPresentationProps,
   GridDataKeysUtils,
   ResultSetSelectAction,
+  EOrder,
   isResultSetDataSource,
   IDatabaseDataCacheAction,
   IDatabaseDataSelectAction,
@@ -74,7 +75,6 @@ import { useTableData } from './useTableData.js';
 import { TableColumnHeader } from './TableColumnHeader/TableColumnHeader.js';
 import { TableIndexColumnHeader } from './TableColumnHeader/TableIndexColumnHeader.js';
 import { clsx } from '@dbeaver/ui-kit';
-import type { SortDirection } from './Sorting/sortResultSetRows.js';
 import type { ColumnDropSide } from './getDropSide.js';
 
 const ROW_HEIGHT = 24;
@@ -305,7 +305,7 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
     };
   }, [tableData.editor, selectionAction, handlers, tableData, simple]);
 
-  const sortedRows = tableData.sorting?.active ? tableData.rows : undefined;
+  const orderedRows = tableData.order?.active ? tableData.rows : undefined;
 
   useLayoutEffect(() => {
     const key = selectionAction.getFocusedElement();
@@ -315,7 +315,7 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
       return;
     }
 
-    const row = (sortedRows ?? tableData.rows)[position.rowIdx];
+    const row = (orderedRows ?? tableData.rows)[position.rowIdx];
 
     if (row && GridDataKeysUtils.isEqual(row, key.row)) {
       return;
@@ -327,7 +327,7 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
     if (rowIdx >= 0) {
       handlers.selectCell({ rowIdx, colIdx: position.colIdx });
     }
-  }, [sortedRows, tableData, selectionAction, handlers]);
+  }, [orderedRows, tableData, selectionAction, handlers]);
 
   useLayoutEffect(() => {
     if (!historyAction) {
@@ -518,7 +518,7 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
   );
 
   function getColumnSortable(colIdx: number) {
-    return Boolean(tableData.sorting && tableData.getColumn(colIdx)?.key && !model.isDisabled(resultIndex));
+    return Boolean(tableData.order && tableData.getColumn(colIdx)?.key && !model.isDisabled(resultIndex));
   }
 
   const columnSortable = useCreateGridReactiveValue(
@@ -529,7 +529,7 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
 
   function getColumnSortingState(colIdx: number) {
     const column = tableData.getColumn(colIdx)?.key;
-    return column && tableData.sorting ? tableData.sorting.getDirection(column) : null;
+    return column && tableData.order ? tableData.order.getOrder(column) : null;
   }
 
   const columnSortingState = useCreateGridReactiveValue(
@@ -549,11 +549,11 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
     [],
   );
 
-  function handleSort(colIdx: number, direction: SortDirection | null, isMultiple: boolean) {
+  function handleSort(colIdx: number, order: 'asc' | 'desc' | null, isMultiple: boolean) {
     const column = tableData.getColumn(colIdx)?.key;
 
     if (column && !model.isLoading()) {
-      tableData.sorting?.setDirection(column, direction, isMultiple);
+      tableData.order?.setOrder(column, order === null ? null : EOrder[order], isMultiple);
     }
   }
 
