@@ -7,32 +7,35 @@
  */
 import { action, computed, makeObservable, observable } from 'mobx';
 
-import { uuid } from '@cloudbeaver/core-utils';
+import { schema, uuid } from '@cloudbeaver/core-utils';
+
+const cellSchema = schema.looseObject({
+  cell_type: schema.string(),
+  source: schema.union([schema.string(), schema.array(schema.string())]),
+  metadata: schema.looseObject({ language: schema.unknown().optional() }).nullish(),
+});
+
+const notebookSchema = schema.looseObject({
+  nbformat: schema.literal(4),
+  cells: schema.array(cellSchema),
+  metadata: schema.looseObject({
+    language_info: schema.looseObject({ name: schema.unknown().optional() }).nullish(),
+    kernelspec: schema.looseObject({ language: schema.unknown().optional() }).nullish(),
+  }),
+});
 
 type CellKind = 'sql' | 'markdown' | 'other';
-type JsonObject = Record<string, unknown>;
+type JupyterCell = schema.infer<typeof cellSchema>;
 
 export interface INotebookCell {
   readonly key: string;
   readonly kind: CellKind;
   readonly source: string;
-  readonly original: JsonObject;
+  readonly original: JupyterCell;
 }
 
-function isObject(value: unknown): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function readSource(source: unknown): string {
-  if (typeof source === 'string') {
-    return source;
-  }
-
-  if (Array.isArray(source) && source.every(line => typeof line === 'string')) {
-    return source.join('');
-  }
-
-  throw new Error('Invalid notebook cell source');
+function readSource(source: string | string[]): string {
+  return Array.isArray(source) ? source.join('') : source;
 }
 
 function getCellKind(type: string, language: unknown): CellKind {
@@ -47,18 +50,11 @@ function getCellKind(type: string, language: unknown): CellKind {
   return 'other';
 }
 
-function readCell(cell: unknown, defaultLanguage: unknown): INotebookCell {
-  if (!isObject(cell) || typeof cell['cell_type'] !== 'string') {
-    throw new Error('Invalid notebook cell');
-  }
-
-  const metadata = cell['metadata'];
-  const language = isObject(metadata) ? metadata['language'] : undefined;
-
+function readCell(cell: JupyterCell, defaultLanguage: unknown): INotebookCell {
   return {
     key: uuid(),
-    kind: getCellKind(cell['cell_type'], language ?? defaultLanguage),
-    source: readSource(cell['source']),
+    kind: getCellKind(cell.cell_type, cell.metadata?.language ?? defaultLanguage),
+    source: readSource(cell.source),
     original: cell,
   };
 }
@@ -66,23 +62,16 @@ function readCell(cell: unknown, defaultLanguage: unknown): INotebookCell {
 export class NotebookDocument {
   readonly cells: INotebookCell[];
 
-  private readonly original: JsonObject;
+  private readonly original: schema.infer<typeof notebookSchema>;
   private revision = 0;
   private savedRevision = 0;
 
   constructor(text: string) {
-    const data: unknown = JSON.parse(text);
-
-    if (!isObject(data) || data['nbformat'] !== 4 || !Array.isArray(data['cells']) || !isObject(data['metadata'])) {
-      throw new Error('Expected a Jupyter v4 notebook');
-    }
-
-    const info = data['metadata']['language_info'];
-    const kernel = data['metadata']['kernelspec'];
-    const language = (isObject(info) ? info['name'] : undefined) ?? (isObject(kernel) ? kernel['language'] : undefined);
+    const data = notebookSchema.parse(JSON.parse(text));
+    const language = data.metadata.language_info?.name ?? data.metadata.kernelspec?.language;
 
     this.original = data;
-    this.cells = data['cells'].map(cell => readCell(cell, language));
+    this.cells = data.cells.map(cell => readCell(cell, language));
 
     makeObservable<this, 'revision' | 'savedRevision'>(this, {
       cells: observable.shallow,
@@ -143,7 +132,7 @@ export class NotebookDocument {
   }
 
   snapshot(): { text: string; revision: number } {
-    const cells = this.cells.map(({ original, source }) => (source === readSource(original['source']) ? original : { ...original, source }));
+    const cells = this.cells.map(({ original, source }) => (source === readSource(original.source) ? original : { ...original, source }));
 
     return { text: JSON.stringify({ ...this.original, cells }, null, 2), revision: this.revision };
   }

@@ -6,29 +6,32 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import { useState } from 'react';
-import Markdown from 'react-markdown';
+import type { ReactNode } from 'react';
 
 import { s, useS, useTranslate } from '@cloudbeaver/core-blocks';
+
 import { Button } from '@dbeaver/ui-kit';
 
 import type { NotebookDocument } from './NotebookDocument.js';
 import style from './NotebookPanel.module.css';
 
-interface Props {
+export interface INotebookCellProps {
   document: NotebookDocument;
   index: number;
   readOnly: boolean;
 }
 
-export const NotebookCell = observer(function NotebookCell({ document, index, readOnly }: Props) {
+interface Props extends INotebookCellProps {
+  label: string;
+  actions?: ReactNode;
+  children: ReactNode;
+}
+
+export const NotebookCell = observer(function NotebookCell({ document, index, readOnly, label, actions, children }: Props) {
   const styles = useS(style);
   const translate = useTranslate();
 
-  const [preview, setPreview] = useState(false);
-
-  const cell = document.cells[index]!;
-  const title = `${index + 1} · ${translate(`plugin_notebook_cell_${cell.kind}`)}`;
+  const title = `${index + 1} · ${label}`;
 
   return (
     <section className={s(styles, { cell: true })} aria-label={title}>
@@ -36,9 +39,7 @@ export const NotebookCell = observer(function NotebookCell({ document, index, re
         <strong>{title}</strong>
         {!readOnly && (
           <>
-            {cell.kind === 'markdown' && (
-              <Button onClick={() => setPreview(!preview)}>{translate(preview ? 'ui_edit' : 'plugin_notebook_preview')}</Button>
-            )}
+            {actions}
             <Button disabled={index === 0} onClick={() => document.move(index, -1)}>
               {translate('plugin_notebook_up')}
             </Button>
@@ -50,23 +51,7 @@ export const NotebookCell = observer(function NotebookCell({ document, index, re
         )}
       </div>
 
-      {cell.kind === 'markdown' && (preview || readOnly) ? (
-        <div className={s(styles, { preview: true })}>
-          <Markdown skipHtml disallowedElements={['img', 'a']} unwrapDisallowed>
-            {cell.source}
-          </Markdown>
-        </div>
-      ) : (
-        <textarea
-          className={s(styles, { source: true })}
-          aria-label={title}
-          value={cell.source}
-          readOnly={readOnly || cell.kind === 'other'}
-          spellCheck={cell.kind === 'markdown'}
-          rows={Math.min(24, Math.max(3, cell.source.split('\n').length + 1))}
-          onChange={event => document.edit(index, event.target.value)}
-        />
-      )}
+      {children}
     </section>
   );
 });

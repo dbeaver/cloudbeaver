@@ -14,7 +14,10 @@ import type { TabHandlerPanelComponent } from '@cloudbeaver/plugin-navigation-ta
 import { Button } from '@dbeaver/ui-kit';
 
 import { NotebookCell } from './NotebookCell.js';
+import { NotebookCellSource } from './NotebookCellSource.js';
 import { type INotebookTabState, NotebookEditorService } from './NotebookEditorService.js';
+import { NotebookMarkdownCell } from './NotebookMarkdownCell.js';
+import { NotebookSqlCell } from './NotebookSqlCell.js';
 import style from './NotebookPanel.module.css';
 
 export const NotebookPanel: TabHandlerPanelComponent<INotebookTabState> = observer(function NotebookPanel({ tab }) {
@@ -63,9 +66,25 @@ export const NotebookPanel: TabHandlerPanelComponent<INotebookTabState> = observ
 
       <div className={s(styles, { cells: true })}>
         {document.cells.length === 0 && <p>{translate('plugin_notebook_empty')}</p>}
-        {document.cells.map((cell, index) => (
-          <NotebookCell key={cell.key} document={document} index={index} readOnly={readOnly} />
-        ))}
+        {document.cells.map((cell, index) => {
+          const props = { document, index, readOnly };
+
+          switch (cell.kind) {
+            case 'sql':
+              return <NotebookSqlCell key={cell.key} {...props} />;
+            case 'markdown':
+              return <NotebookMarkdownCell key={cell.key} {...props} />;
+            case 'other': {
+              const label = translate('plugin_notebook_cell_other');
+
+              return (
+                <NotebookCell key={cell.key} {...props} label={label}>
+                  <NotebookCellSource {...props} label={label} readOnly />
+                </NotebookCell>
+              );
+            }
+          }
+        })}
       </div>
     </section>
   );
