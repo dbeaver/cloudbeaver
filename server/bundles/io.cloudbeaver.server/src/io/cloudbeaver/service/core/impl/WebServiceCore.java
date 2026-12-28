@@ -314,11 +314,20 @@ public class WebServiceCore implements DBWServiceCore {
         WebSessionProjectImpl project = getProjectById(webSession, projectId);
         WebConnectionConfig configInput = project.getConnectionConfigInput(connectionConfig);
 
-        configInput.setSaveCredentials(true); // It is used in createConnectionFromConfig
-
         DataSourceDescriptor dataSource = (DataSourceDescriptor) WebDataSourceUtils.getLocalOrGlobalDataSource(
             webSession, projectId, configInput.getConnectionId());
         try {
+            // A saved connection keeps its own driver when the input is applied to a copy.
+            if (dataSource == null && CommonUtils.isEmpty(configInput.getDriverId())) {
+                return new WebPropertyInfo[0];
+            }
+            DBPDriver driver = dataSource == null
+                ? WebDataSourceUtils.getDriverById(configInput.getDriverId())
+                : dataSource.getDriver();
+            if (!WebServiceUtils.isDriverEnabled(driver)) {
+                return new WebPropertyInfo[0];
+            }
+            configInput.setSaveCredentials(true);
             DataSourceDescriptor testDataSource = getDataSourceDescriptor(webSession, dataSource, configInput, project, false);
             DBPConnectionConfiguration connectionConfiguration
                 = new DBPConnectionConfiguration(testDataSource.getConnectionConfiguration());

@@ -28,7 +28,6 @@ import io.cloudbeaver.model.app.ServletSystemInformationCollector;
 import io.cloudbeaver.model.cli.CloudBeaverInstanceServer;
 import io.cloudbeaver.model.config.CBAppConfig;
 import io.cloudbeaver.model.config.CBServerConfig;
-import io.cloudbeaver.registry.WebDriverRegistry;
 import io.cloudbeaver.registry.WebServiceRegistry;
 import io.cloudbeaver.server.graphql.GraphQLEndpoint;
 import io.cloudbeaver.server.jetty.CBJettyServer;
@@ -691,11 +690,6 @@ public abstract class CBApplication<T extends CBServerConfig>
     @NotNull
     public GraphQLEndpoint createGraphQLEndpoint(@NotNull Instrumentation instrumentation) {
         return new GraphQLEndpoint(instrumentation);
-    }
-
-    @NotNull
-    public WebDriverRegistry getDriverRegistry() {
-        return WebDriverRegistry.getInstance();
     }
 
     public List<String> getAvailableAuthRoles() {

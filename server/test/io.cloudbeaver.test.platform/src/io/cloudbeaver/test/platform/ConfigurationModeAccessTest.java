@@ -21,11 +21,23 @@ import graphql.schema.DataFetchingEnvironment;
 import io.cloudbeaver.DBWebException;
 import io.cloudbeaver.DBWebExceptionAccessDenied;
 import io.cloudbeaver.DBWebExceptionServerNotInitialized;
+import io.cloudbeaver.WebServiceUtils;
+import io.cloudbeaver.WebSessionProjectImpl;
+import io.cloudbeaver.model.WebConnectionConfig;
+import io.cloudbeaver.model.cli.CloudbeaverCliConstants;
+import io.cloudbeaver.model.session.WebSession;
+import io.cloudbeaver.server.WebAppUtils;
 import io.cloudbeaver.server.WebApplication;
 import io.cloudbeaver.service.DBWBindingContext;
 import io.cloudbeaver.service.WebServiceBindingBase;
 import io.cloudbeaver.service.core.DBWServiceCore;
+import io.cloudbeaver.service.core.WebServiceBindingCore;
+import io.cloudbeaver.utils.ServletAppUtils;
+import io.cloudbeaver.utils.WebDataSourceUtils;
 import org.jkiss.code.NotNull;
+import org.jkiss.dbeaver.model.connection.DBPConnectionConfiguration;
+import org.jkiss.dbeaver.model.connection.DBPDriver;
+import org.jkiss.dbeaver.registry.DataSourceDescriptor;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -33,6 +45,93 @@ import org.mockito.Mockito;
 import java.util.Map;
 
 public class ConfigurationModeAccessTest {
+
+    @Test
+    public void disabledDriverStopsBeforePreparingNewOrSavedConnections() throws Exception {
+        WebSession session = Mockito.mock(WebSession.class);
+        WebSessionProjectImpl project = Mockito.mock(WebSessionProjectImpl.class);
+        Mockito.when(session.getProjectById("project")).thenReturn(project);
+        Mockito.when(project.getConnectionConfigInput(Mockito.anyMap())).thenCallRealMethod();
+        DBPDriver driver = Mockito.mock(DBPDriver.class);
+        Mockito.when(driver.getFullId()).thenReturn("test:disabled");
+        DataSourceDescriptor saved = Mockito.mock(DataSourceDescriptor.class);
+        Mockito.when(saved.getDriver()).thenReturn(driver);
+        WebApplication application = Mockito.mock(WebApplication.class, Mockito.RETURNS_DEEP_STUBS);
+        Mockito.when(application.getAppConfiguration().getDisabledDrivers()).thenReturn(new String[] {"test:disabled"});
+        class CoreBinding extends WebServiceBindingCore {
+            @NotNull
+            @Override
+            public DBWServiceCore getServiceImpl() {
+                return super.getServiceImpl();
+            }
+        }
+        DBWServiceCore service = new CoreBinding().getServiceImpl();
+        try (var apps = Mockito.mockStatic(WebAppUtils.class, Mockito.withSettings().mockMaker("mock-maker-inline"));
+             var sources = Mockito.mockStatic(WebDataSourceUtils.class, Mockito.withSettings().mockMaker("mock-maker-inline"))) {
+            apps.when(WebAppUtils::getWebApplication).thenReturn(application);
+            sources.when(() -> WebDataSourceUtils.getDriverById("test:disabled")).thenReturn(driver);
+            sources.when(() -> WebDataSourceUtils.getLocalOrGlobalDataSource(session, "project", "saved")).thenReturn(saved);
+            Assertions.assertEquals(0, service.getDriverProperties(session, "project", Map.of("driverId", "test:disabled")).length);
+            Assertions.assertEquals(0, service.getDriverProperties(session, "project", Map.of("connectionId", "saved")).length);
+            sources.verify(() -> WebDataSourceUtils.getDriverById("test:disabled"));
+            Mockito.verify(saved).getDriver();
+            Mockito.verify(project, Mockito.never()).getDataSourceContainerFromInput(Mockito.any(WebConnectionConfig.class));
+            Mockito.verify(saved, Mockito.never()).isCredentialsSaved();
+            Mockito.verify(session, Mockito.never()).provideAuthParameters(Mockito.any(), Mockito.any(), Mockito.any());
+        }
+    }
+
+    @Test
+    public void disabledDriverPropertiesDoNotLoadProvider() throws Exception {
+        DBPDriver driver = Mockito.mock(DBPDriver.class);
+        Mockito.when(driver.getFullId()).thenReturn("test:disabled");
+        WebApplication application = Mockito.mock(WebApplication.class, Mockito.RETURNS_DEEP_STUBS);
+        Mockito.when(application.getAppConfiguration().getDisabledDrivers()).thenReturn(new String[] {"test:disabled"});
+        try (var apps = Mockito.mockStatic(WebAppUtils.class, Mockito.withSettings().mockMaker("mock-maker-inline"))) {
+            apps.when(WebAppUtils::getWebApplication).thenReturn(application);
+            var properties = WebServiceUtils.getDriverProperties(
+                Mockito.mock(WebSession.class), driver, null, new DBPConnectionConfiguration()
+            );
+            Assertions.assertEquals(0, properties.length);
+            Mockito.verify(driver, Mockito.never()).getDataSourceProvider();
+        }
+    }
+
+    @Test
+    public void unauthorizedSessionCannotRefreshConnectionsOrReadDriverProperties() {
+        WebSession session = Mockito.mock(WebSession.class);
+        DBWServiceCore delegate = Mockito.mock(DBWServiceCore.class);
+        DBWServiceCore service = createSessionService(session, delegate);
+
+        Assertions.assertThrows(DBWebExceptionAccessDenied.class, () -> service.refreshSessionConnections(null, null));
+        Assertions.assertThrows(DBWebExceptionAccessDenied.class, () -> service.getDriverProperties(session, "project", Map.of()));
+        Mockito.verifyNoInteractions(delegate);
+    }
+
+    @Test
+    public void readingDriverPropertiesRequiresProjectEditPermission() throws Exception {
+        WebSession session = Mockito.mock(WebSession.class, Mockito.RETURNS_DEEP_STUBS);
+        Mockito.when(session.isAuthorizedInSecurityManager()).thenReturn(true);
+        DBWServiceCore delegate = Mockito.mock(DBWServiceCore.class);
+        DBWServiceCore service = createSessionService(session, delegate);
+        WebApplication application = Mockito.mock(WebApplication.class, Mockito.RETURNS_DEEP_STUBS);
+        try (var apps = Mockito.mockStatic(ServletAppUtils.class, Mockito.withSettings().mockMaker("mock-maker-inline"))) {
+            apps.when(ServletAppUtils::getServletApplication).thenReturn(application);
+            Assertions.assertThrows(DBWebExceptionAccessDenied.class, () -> service.getDriverProperties(session, "project", Map.of()));
+            Mockito.verify(session).getProjectById("project");
+            Mockito.verifyNoInteractions(delegate);
+        }
+    }
+
+    @NotNull
+    private static DBWServiceCore createSessionService(@NotNull WebSession session, @NotNull DBWServiceCore delegate) {
+        DataFetchingEnvironment environment = Mockito.mock(DataFetchingEnvironment.class);
+        Mockito.when(environment.getGraphQlContext()).thenReturn(GraphQLContext.newContext()
+            .of(CloudbeaverCliConstants.CLI_MODE, true)
+            .of(WebSession.class.getName(), session)
+            .build());
+        return new TestBinding(delegate, Mockito.mock(WebApplication.class)).getServiceProxy(environment);
+    }
 
     @Test
     public void configurationModeAccessIsDeniedByDefault() {

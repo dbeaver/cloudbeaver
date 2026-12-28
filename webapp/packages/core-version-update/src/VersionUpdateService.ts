@@ -24,6 +24,7 @@ export class VersionUpdateService {
   generalInstructionsGetter: (() => React.FC) | null = null;
   versionInstructionGetter: (() => InstructionComponent) | null;
   instructionLink: string | null;
+  releaseNotesLink: string | null;
 
   get currentVersion(): string {
     return this.versionService.getProductVersion(true).backendVersion;
@@ -65,6 +66,7 @@ export class VersionUpdateService {
   ) {
     this.versionInstructionGetter = null;
     this.instructionLink = null;
+    this.releaseNotesLink = null;
 
     makeObservable(this, {
       currentVersion: computed,
@@ -72,11 +74,16 @@ export class VersionUpdateService {
       availableVersions: computed,
       latestPatch: computed,
       instructionLink: observable.ref,
+      releaseNotesLink: observable.ref,
     });
   }
 
   registerInstructionLink(link: string): void {
     this.instructionLink = link;
+  }
+
+  registerReleaseNotesLink(link: string): void {
+    this.releaseNotesLink = link;
   }
 
   registerVersionInstruction(componentGetter: () => InstructionComponent): void {

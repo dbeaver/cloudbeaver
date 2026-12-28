@@ -410,8 +410,10 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         try (Connection dbCon = database.openConnection();
             JDBCTransaction txn = new JDBCTransaction(dbCon)) {
             try {
-                List<SMUserProvisioning> importedUsers = importUsers(dbCon, userImportList);
+                Set<String> updatedUsers = new HashSet<>();
+                List<SMUserProvisioning> importedUsers = importUsers(dbCon, userImportList, updatedUsers);
                 txn.commit();
+                updatedUsers.forEach(id -> addSubjectPermissionsUpdateEvent(id, SMSubjectType.user));
                 return importedUsers;
             } catch (Exception e) {
                 txn.rollback();
@@ -426,6 +428,16 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
     @NotNull
     protected List<SMUserProvisioning> importUsers(@NotNull Connection connection, @NotNull SMUserImportList userImportList)
         throws DBException, SQLException {
+        return importUsers(connection, userImportList, new HashSet<>());
+    }
+
+    @NotNull
+    private List<SMUserProvisioning> importUsers(
+        @NotNull Connection connection,
+        @NotNull SMUserImportList userImportList,
+        @NotNull Set<String> updatedUsers
+    ) throws DBException, SQLException {
+        Set<String> mappedTeamIds = getProvisioningTeamIds(userImportList);
         List<SMUserProvisioning> users = userImportList.getUsers();
         List<SMUserProvisioning> importedUsers = new ArrayList<>();
         Set<String> seen = new HashSet<>();
@@ -458,16 +470,53 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
             if (subjectConflict) {
                 continue;
             }
-            if (targetUserId == null) {
+            boolean created = targetUserId == null;
+            if (created) {
                 targetUserId = effectiveUserId.toLowerCase();
                 insertUser(connection, targetUserId, user.getMetaParameters(), true, authRole);
                 importedUsers.add(user);
             }
             if (CommonUtils.isNotEmpty(userImportList.getAuthProviderId())) {
-                linkProvisionedAuthProvider(connection, targetUserId, userImportList.getAuthProviderId());
+                String providerId = userImportList.getAuthProviderId();
+                linkProvisionedAuthProvider(connection, targetUserId, providerId);
+                if (assignProvisionedTeams(connection, targetUserId, providerId, user, mappedTeamIds) && !created) {
+                    updatedUsers.add(targetUserId);
+                }
             }
         }
         return importedUsers;
+    }
+
+    @NotNull
+    private Set<String> getProvisioningTeamIds(@NotNull SMUserImportList importList) throws DBCException {
+        String providerId = importList.getAuthProviderId();
+        if (CommonUtils.isEmpty(providerId) || importList.getUsers().stream().allMatch(user -> user.getTeamIds().isEmpty())) {
+            return Set.of();
+        }
+        WebAuthProviderDescriptor provider = WebAuthProviderRegistry.getInstance().getAuthProvider(providerId);
+        if (provider == null || !(provider.getInstance() instanceof SMAuthProviderAssigner assigner)) {
+            return Set.of();
+        }
+        String field = assigner.getExternalTeamIdMetadataFieldName();
+        if (CommonUtils.isEmpty(field)) {
+            return Set.of();
+        }
+        return Arrays.stream(readAllTeams())
+            .filter(team -> CommonUtils.isNotEmpty(team.getMetaParameters().get(field)))
+            .map(SMTeam::getTeamId)
+            .collect(Collectors.toSet());
+    }
+
+    private boolean assignProvisionedTeams(
+        @NotNull Connection connection,
+        @NotNull String userId,
+        @NotNull String providerId,
+        @NotNull SMUserProvisioning user,
+        @NotNull Set<String> mappedTeamIds
+    ) throws DBCException, SQLException {
+        String[] teamIds = user.getTeamIds().stream().filter(mappedTeamIds::contains).toArray(String[]::new);
+        // Provisioning only reports confirmed memberships. A partial list must not revoke existing grants.
+        return teamIds.length > 0 && syncAuthProviderTeams(connection, userId, providerId, teamIds, false);
     }
 
     protected void linkProvisionedAuthProvider(
@@ -513,6 +562,8 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         }
         try (Connection connection = database.openConnection();
              JDBCTransaction transaction = new JDBCTransaction(connection)) {
+            Set<String> mappedTeamIds = getProvisioningTeamIds(userImportList);
+            Set<String> updatedUsers = new HashSet<>();
             for (SMUserProvisioning user : userImportList.getUsers()) {
                 String userId = extractUserId(user);
                 String existingUserId = null;
@@ -526,8 +577,12 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                     throw new DBException("Imported user '" + userId + "' not found");
                 }
                 linkProvisionedAuthProvider(connection, existingUserId, authProviderId);
+                if (assignProvisionedTeams(connection, existingUserId, authProviderId, user, mappedTeamIds)) {
+                    updatedUsers.add(existingUserId);
+                }
             }
             transaction.commit();
+            updatedUsers.forEach(id -> addSubjectPermissionsUpdateEvent(id, SMSubjectType.user));
         } catch (SQLException e) {
             throw new DBCException("Error linking provisioned auth provider", e);
         }
@@ -1518,7 +1573,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         @NotNull String authProviderId,
         @NotNull Map<String, Object> credentials
     ) throws DBException {
-        saveUserCredentials(userId, authProviderId, credentials, null);
+        saveUserCredentials(userId, authProviderId, credentials, null, true);
     }
 
     @Override
@@ -1528,14 +1583,25 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         @NotNull Map<String, Object> expectedCredentials,
         @NotNull Map<String, Object> newCredentials
     ) throws DBException {
-        return saveUserCredentials(userId, providerId, newCredentials, expectedCredentials);
+        return saveUserCredentials(userId, providerId, newCredentials, expectedCredentials, false);
+    }
+
+    @Override
+    public boolean changePasswordIfUnchanged(
+        @NotNull String userId,
+        @NotNull String providerId,
+        @NotNull Map<String, Object> expectedCredentials,
+        @NotNull Map<String, Object> newCredentials
+    ) throws DBException {
+        return saveUserCredentials(userId, providerId, newCredentials, expectedCredentials, true);
     }
 
     private boolean saveUserCredentials(
         @NotNull String userId,
         @NotNull String authProviderId,
         @NotNull Map<String, Object> credentials,
-        @Nullable Map<String, Object> expectedCredentials
+        @Nullable Map<String, Object> expectedCredentials,
+        boolean passwordChange
     ) throws DBException {
         WebAuthProviderDescriptor authProvider = getAuthProvider(authProviderId);
         String resolvedId = resolveCredentialsUserId(authProvider, userId);
@@ -1545,6 +1611,10 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         }
         // Do not hold a database connection while waiting for password hashing.
         var encodedCredentials = encodeCredentials(profile, resolvedId, credentials);
+        // Linking an external identity to the active user must preserve their sessions.
+        boolean revokeSessions = passwordChange && !(authProvider.getInstance() instanceof SMAuthProviderExternal<?>);
+        var current = revokeSessions ? credentialsProvider.getActiveUserCredentials() : null;
+        List<String> sessionIds = List.of();
         try (Connection dbCon = database.openConnection(); JDBCTransaction txn = new JDBCTransaction(dbCon)) {
             try {
                 lockUserRow(dbCon, resolvedId);
@@ -1552,13 +1622,22 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                     txn.rollback();
                     return false;
                 }
+                if (revokeSessions) {
+                    validateSelfServiceSession(dbCon, resolvedId, current);
+                }
                 var existingUser = findUserByCredentials(dbCon, authProvider, credentials, false);
                 if (existingUser != null && !existingUser.equals(resolvedId)) {
                     throw new DBException("Another user is already linked to the specified credentials");
                 }
                 writeUserCredentials(dbCon, resolvedId, authProvider, encodedCredentials);
+                if (revokeSessions) {
+                    // Include expired access tokens whose refresh tokens may still be valid.
+                    sessionIds = JDBCUtils.queryStrings(
+                        dbCon, "SELECT DISTINCT SESSION_ID FROM {table_prefix}CB_AUTH_TOKEN WHERE USER_ID=?", resolvedId
+                    );
+                    invalidateAllUserTokens(dbCon, resolvedId);
+                }
                 txn.commit();
-                return true;
             } catch (DBException | SQLException | RuntimeException e) {
                 try {
                     txn.rollback();
@@ -1569,6 +1648,30 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
             }
         } catch (SQLException e) {
             throw new DBCException("Error saving user credentials in database", e);
+        }
+        // An empty list would close every user's sessions.
+        if (!sessionIds.isEmpty()) {
+            application.getEventController().addEvent(new WSUserCloseSessionsEvent(sessionIds, getSmSessionId(), resolvedId));
+        }
+        return true;
+    }
+
+    private void validateSelfServiceSession(
+        @NotNull Connection dbCon,
+        @NotNull String userId,
+        @Nullable SMCredentials current
+    ) throws SQLException, SMException {
+        if (current == null || !userId.equals(current.getUserId())) {
+            return;
+        }
+        // Another password change may have revoked this token while we waited for the user lock.
+        String sessionId = JDBCUtils.queryString(
+            dbCon,
+            "SELECT SESSION_ID FROM {table_prefix}CB_AUTH_TOKEN WHERE TOKEN_ID=? AND USER_ID=?",
+            current.getSmAccessToken(), userId
+        );
+        if (CommonUtils.isEmpty(sessionId)) {
+            throw new SMException("Session has been revoked");
         }
     }
 
@@ -2951,6 +3054,11 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
             }
         }
 
+        // Serialize token replacement with password changes before consuming the old pair.
+        String updatedAuthRole = preserveAuthRole ? authRole : updateUserAuthRoleIfNeeded(userId, null);
+        if (userId != null) {
+            lockUserRow(dbCon, userId);
+        }
         // Only the request that consumes the old token pair may create its replacement.
         try (PreparedStatement dbStat = dbCon.prepareStatement(
             "DELETE FROM {table_prefix}CB_AUTH_TOKEN " +
@@ -2962,10 +3070,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                 throw new SMException("Invalid or expired refresh token");
             }
         }
-        return generateNewSessionToken(
-            sessionId, userId,
-            preserveAuthRole ? authRole : updateUserAuthRoleIfNeeded(userId, null), dbCon, isServiceToken
-        );
+        return generateNewSessionToken(sessionId, userId, updatedAuthRole, dbCon, isServiceToken);
     }
 
     private void invalidateUserTokens(String smToken) throws DBCException {
@@ -2990,11 +3095,14 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
 
     private void invalidateAllUserTokens(@NotNull String userId) throws DBCException {
         try (Connection dbCon = database.openConnection()) {
-            JDBCUtils.executeStatement(
-                dbCon, "DELETE FROM {table_prefix}CB_AUTH_TOKEN WHERE USER_ID=?", userId);
+            invalidateAllUserTokens(dbCon, userId);
         } catch (SQLException e) {
             throw new DBCException("Session invalidation failed", e);
         }
+    }
+
+    private void invalidateAllUserTokens(@NotNull Connection dbCon, @NotNull String userId) throws SQLException {
+        JDBCUtils.executeStatement(dbCon, "DELETE FROM {table_prefix}CB_AUTH_TOKEN WHERE USER_ID=?", userId);
     }
 
     @NotNull
@@ -3297,22 +3405,8 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         @NotNull SMTeam[] allTeams,
         boolean publishPermissionUpdate
     ) throws DBException {
-        if (!(authProvider.getInstance() instanceof SMAuthProviderAssigner authProviderAssigner)) {
-            return;
-        }
-
-        String externalTeamIdMetadataFieldName = authProviderAssigner.getExternalTeamIdMetadataFieldName();
-        if (!CommonUtils.isEmpty(externalTeamIdMetadataFieldName)) {
-            String[] newTeamIds = autoAssign.getExternalTeamIds()
-                .stream()
-                .flatMap(externalTeamId -> findTeamByExternalTeamId(
-                    allTeams,
-                    externalTeamIdMetadataFieldName,
-                    externalTeamId,
-                    authProvider.isCaseInsensitive()
-                ).stream())
-                .map(SMTeam::getTeamId)
-                .toArray(String[]::new);
+        String[] newTeamIds = resolveMappedTeams(authProvider, autoAssign.getExternalTeamIds(), allTeams);
+        if (newTeamIds != null) {
             syncAuthProviderTeams(
                 userId,
                 authProvider.getId(),
@@ -3323,6 +3417,25 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         }
     }
 
+    @Nullable
+    private String[] resolveMappedTeams(
+        @NotNull WebAuthProviderDescriptor authProvider,
+        @NotNull List<String> externalTeamIds,
+        @NotNull SMTeam[] allTeams
+    ) throws DBException {
+        if (!(authProvider.getInstance() instanceof SMAuthProviderAssigner assigner)) {
+            return null;
+        }
+        String field = assigner.getExternalTeamIdMetadataFieldName();
+        if (CommonUtils.isEmpty(field)) {
+            return null;
+        }
+        return externalTeamIds.stream()
+            .flatMap(id -> findTeamByExternalTeamId(allTeams, field, id, authProvider.isCaseInsensitive()).stream())
+            .map(SMTeam::getTeamId)
+            .toArray(String[]::new);
+    }
+
     private void syncAuthProviderTeams(
         @NotNull String userId,
         @NotNull String authProviderId,
@@ -3330,58 +3443,10 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         boolean authoritative,
         boolean publishPermissionUpdate
     ) throws DBCException {
-        boolean changed = false;
+        boolean changed;
         try (Connection dbCon = database.openConnection()) {
             try (JDBCTransaction txn = new JDBCTransaction(dbCon)) {
-                lockUserTeamGrants(dbCon, userId);
-                Set<String> mappedTeamIds = new LinkedHashSet<>(Arrays.asList(teamIds));
-                Map<String, UserTeamGrant> currentGrants = getCurrentUserTeamGrants(dbCon, userId);
-
-                if (authoritative) {
-                    String deleteSql = "DELETE FROM {table_prefix}CB_USER_TEAM " +
-                        "WHERE USER_ID=? AND GRANT_TYPE=? AND GRANTED_BY=?";
-                    if (!mappedTeamIds.isEmpty()) {
-                        deleteSql += " AND TEAM_ID NOT IN (" + SQLUtils.generateParamList(mappedTeamIds.size()) + ")";
-                    }
-                    try (PreparedStatement dbStat = dbCon.prepareStatement(deleteSql)) {
-                        int index = 1;
-                        dbStat.setString(index++, userId);
-                        dbStat.setString(index++, SMTeamGrantType.AUTH_PROVIDER.name());
-                        dbStat.setString(index++, authProviderId);
-                        for (String teamId : mappedTeamIds) {
-                            dbStat.setString(index++, teamId);
-                        }
-                        changed = dbStat.executeUpdate() > 0;
-                    }
-                }
-
-                String defaultUserTeam = getDefaultUserTeam();
-                for (String teamId : mappedTeamIds) {
-                    UserTeamGrant currentGrant = currentGrants.get(teamId);
-                    if (currentGrant == null) {
-                        insertUserTeamGrant(
-                            dbCon,
-                            userId,
-                            teamId,
-                            authProviderId,
-                            SMTeamGrantType.AUTH_PROVIDER
-                        );
-                        changed = true;
-                    } else if (!teamId.equals(defaultUserTeam)
-                        // Only confirmed legacy memberships and provider-owned grants may change ownership.
-                        && (currentGrant.grantType() == SMTeamGrantType.UNKNOWN
-                            || (currentGrant.grantType() == SMTeamGrantType.AUTH_PROVIDER
-                                && !authProviderId.equals(currentGrant.grantedBy())))) {
-                        updateUserTeamGrant(
-                            dbCon,
-                            userId,
-                            teamId,
-                            authProviderId,
-                            SMTeamGrantType.AUTH_PROVIDER
-                        );
-                        changed = true;
-                    }
-                }
+                changed = syncAuthProviderTeams(dbCon, userId, authProviderId, teamIds, authoritative);
                 txn.commit();
             }
         } catch (SQLException e) {
@@ -3390,6 +3455,66 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         if (changed && publishPermissionUpdate) {
             addSubjectPermissionsUpdateEvent(userId, SMSubjectType.user);
         }
+    }
+
+    private boolean syncAuthProviderTeams(
+        @NotNull Connection dbCon,
+        @NotNull String userId,
+        @NotNull String authProviderId,
+        @NotNull String[] teamIds,
+        boolean authoritative
+    ) throws SQLException, DBCException {
+        boolean changed = false;
+        lockUserTeamGrants(dbCon, userId);
+        Set<String> mappedTeamIds = new LinkedHashSet<>(Arrays.asList(teamIds));
+        Map<String, UserTeamGrant> currentGrants = getCurrentUserTeamGrants(dbCon, userId);
+
+        if (authoritative) {
+            String deleteSql = "DELETE FROM {table_prefix}CB_USER_TEAM " +
+                "WHERE USER_ID=? AND GRANT_TYPE=? AND GRANTED_BY=?";
+            if (!mappedTeamIds.isEmpty()) {
+                deleteSql += " AND TEAM_ID NOT IN (" + SQLUtils.generateParamList(mappedTeamIds.size()) + ")";
+            }
+            try (PreparedStatement dbStat = dbCon.prepareStatement(deleteSql)) {
+                int index = 1;
+                dbStat.setString(index++, userId);
+                dbStat.setString(index++, SMTeamGrantType.AUTH_PROVIDER.name());
+                dbStat.setString(index++, authProviderId);
+                for (String teamId : mappedTeamIds) {
+                    dbStat.setString(index++, teamId);
+                }
+                changed = dbStat.executeUpdate() > 0;
+            }
+        }
+
+        String defaultUserTeam = getDefaultUserTeam();
+        for (String teamId : mappedTeamIds) {
+            UserTeamGrant currentGrant = currentGrants.get(teamId);
+            if (currentGrant == null) {
+                insertUserTeamGrant(
+                    dbCon,
+                    userId,
+                    teamId,
+                    authProviderId,
+                    SMTeamGrantType.AUTH_PROVIDER
+                );
+                changed = true;
+            } else if (!teamId.equals(defaultUserTeam)
+                // Only confirmed legacy memberships and provider-owned grants may change ownership.
+                && (currentGrant.grantType() == SMTeamGrantType.UNKNOWN
+                    || (currentGrant.grantType() == SMTeamGrantType.AUTH_PROVIDER
+                        && !authProviderId.equals(currentGrant.grantedBy())))) {
+                updateUserTeamGrant(
+                    dbCon,
+                    userId,
+                    teamId,
+                    authProviderId,
+                    SMTeamGrantType.AUTH_PROVIDER
+                );
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     @Nullable

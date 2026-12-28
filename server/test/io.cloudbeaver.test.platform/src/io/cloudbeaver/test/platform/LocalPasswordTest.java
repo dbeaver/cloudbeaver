@@ -62,7 +62,7 @@ public class LocalPasswordTest extends CloudbeaverMockTest {
     public void createUser() throws DBException {
         controller = new CBEmbeddedSecurityController<>(
             CEAppStarter.getTestApp(), EmbeddedSecurityControllerFactory.getDbInstance(),
-            () -> new SMCredentials("token", userId, "session", Set.of()), new SMControllerConfiguration()
+            () -> null, new SMControllerConfiguration()
         );
         controller.createUser(userId, Map.of(), true, null);
         setPassword(password);
@@ -123,6 +123,7 @@ public class LocalPasswordTest extends CloudbeaverMockTest {
 
     @Test
     public void onlySuccessfulLegacyLoginUpgradesPassword() throws Exception {
+        var existingSession = authenticatedController(password);
         useLegacyPassword();
         var legacy = credentials();
         assertEquals(0, legacy.get("version"));
@@ -130,6 +131,7 @@ public class LocalPasswordTest extends CloudbeaverMockTest {
         assertEquals(legacy, credentials());
         assertStoredVersion(0);
         login(password);
+        existingSession.getTokenPermissions();
         var upgraded = credentials();
         assertEquals(1, upgraded.get("version"));
         assertStoredVersion(1);
@@ -184,7 +186,7 @@ public class LocalPasswordTest extends CloudbeaverMockTest {
     @Test
     public void profileChangeCannotOverwriteResetAtSameVersion() throws DBException {
         var session = Mockito.mock(WebSession.class);
-        var staleController = Mockito.spy(controller);
+        var staleController = Mockito.spy(authenticatedController(password));
         Mockito.when(session.getUser()).thenReturn(new WebUser(controller.getUserById(userId)));
         Mockito.when(session.getSecurityController()).thenReturn(staleController);
         Mockito.doReturn(credentials()).when(staleController).getCurrentUserCredentials(LocalAuthProvider.PROVIDER_ID);
@@ -207,10 +209,11 @@ public class LocalPasswordTest extends CloudbeaverMockTest {
 
     @Test
     public void profileChangeAcceptsLowerCaseLegacySalt() throws Exception {
+        var current = authenticatedController(password);
         useLegacyPassword();
         var session = Mockito.mock(WebSession.class);
         Mockito.when(session.getUser()).thenReturn(new WebUser(new SMUser(userId.toUpperCase(), true, null)));
-        Mockito.when(session.getSecurityController()).thenReturn(controller);
+        Mockito.when(session.getSecurityController()).thenReturn(current);
         assertTrue(LocalAuthProvider.changeUserPassword(session, password, replacement));
         assertStoredVersion(1);
         login(replacement);
@@ -218,10 +221,11 @@ public class LocalPasswordTest extends CloudbeaverMockTest {
     }
 
     @Test
-    public void profileChangeChecksBothVersions() throws Exception {
+    public void profileChangeChecksLegacyPasswordAndRevokesSession() throws Exception {
+        var current = authenticatedController(password);
         var session = Mockito.mock(WebSession.class);
         Mockito.when(session.getUser()).thenReturn(new WebUser(controller.getUserById(userId)));
-        Mockito.when(session.getSecurityController()).thenReturn(controller);
+        Mockito.when(session.getSecurityController()).thenReturn(current);
         useLegacyPassword();
         assertThrows(DBException.class, () -> LocalAuthProvider.changeUserPassword(session, replacement, password));
         assertEquals(0, credentials().get("version"));
@@ -229,8 +233,19 @@ public class LocalPasswordTest extends CloudbeaverMockTest {
         assertEquals(1, credentials().get("version"));
         assertStoredVersion(1);
         assertThrows(DBException.class, () -> LocalAuthProvider.changeUserPassword(session, password, replacement));
-        assertTrue(LocalAuthProvider.changeUserPassword(session, replacement, password));
-        login(password);
+        assertThrows(DBException.class, () -> LocalAuthProvider.changeUserPassword(session, replacement, password));
+        login(replacement);
+    }
+
+    @Test
+    public void profileChangeChecksCurrentPassword() throws DBException {
+        var current = authenticatedController(password);
+        var session = Mockito.mock(WebSession.class);
+        Mockito.when(session.getUser()).thenReturn(new WebUser(controller.getUserById(userId)));
+        Mockito.when(session.getSecurityController()).thenReturn(current);
+        assertThrows(DBException.class, () -> LocalAuthProvider.changeUserPassword(session, replacement, password));
+        assertTrue(LocalAuthProvider.changeUserPassword(session, password, replacement));
+        login(replacement);
     }
 
     @Test
@@ -336,6 +351,20 @@ public class LocalPasswordTest extends CloudbeaverMockTest {
         controller.setUserCredentials(userId, LocalAuthProvider.PROVIDER_ID, Map.of(
             LocalAuthProvider.CRED_USER, userId, LocalAuthProvider.CRED_PASSWORD, value
         ));
+    }
+
+    @NotNull
+    private CBEmbeddedSecurityController<?> authenticatedController(@NotNull String value) throws DBException {
+        String sessionId = UUID.randomUUID().toString();
+        var auth = controller.authenticate(
+            sessionId, null, Map.of(), WebSession.CB_SESSION_TYPE, LocalAuthProvider.PROVIDER_ID, null,
+            Map.of(LocalAuthProvider.CRED_USER, userId, LocalAuthProvider.CRED_PASSWORD, value), false
+        );
+        assertEquals(SMAuthStatus.SUCCESS, auth.getAuthStatus());
+        return new CBEmbeddedSecurityController<>(
+            CEAppStarter.getTestApp(), EmbeddedSecurityControllerFactory.getDbInstance(),
+            () -> new SMCredentials(auth.getSmAccessToken(), userId, sessionId, Set.of()), new SMControllerConfiguration()
+        );
     }
 
     private void login(@NotNull String value) throws DBException {
