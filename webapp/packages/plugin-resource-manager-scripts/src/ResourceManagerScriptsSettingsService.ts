@@ -9,7 +9,6 @@ import { injectable } from '@cloudbeaver/core-di';
 import { RESOURCE_MANAGER_SETTINGS_GROUP } from '@cloudbeaver/core-resource-manager';
 import { ESettingsValueType, SettingsManagerService, SettingsProvider, SettingsProviderService } from '@cloudbeaver/core-settings';
 import { schema, schemaExtra } from '@cloudbeaver/core-utils';
-import { SCRIPTS_TYPE_ID } from './SCRIPTS_TYPE_ID.js';
 
 const settingsSchema = schema.object({
   'plugin.resource-manager-scripts.disabled': schemaExtra.stringedBoolean().default(false),
@@ -19,8 +18,6 @@ type Settings = typeof settingsSchema;
 
 @injectable(() => [SettingsProviderService, SettingsManagerService])
 export class ResourceManagerScriptsSettingsService {
-  readonly resourceTypeId = SCRIPTS_TYPE_ID;
-  readonly legacyPanelKey = 'resource-manager-scripts';
   readonly settings: SettingsProvider<Settings>;
 
   get disabled(): boolean {

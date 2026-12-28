@@ -5,11 +5,11 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, computed, makeObservable, when } from 'mobx';
+import { action, computed, makeObservable, observable, when } from 'mobx';
 
 import { UserConfigurationStorage, UserDataService, UserInfoResource } from '@cloudbeaver/core-authentication';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
-import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
+import { injectable } from '@cloudbeaver/core-di';
 import { Executor } from '@cloudbeaver/core-executor';
 import { getCachedDataResourceLoaderState } from '@cloudbeaver/core-resource';
 import { type ITabInfoOptions, LeftBarPanelService, SideBarPanelService } from '@cloudbeaver/core-ui';
@@ -19,13 +19,12 @@ import { MENU_TOOLS } from '@cloudbeaver/plugin-tools-panel';
 
 import { ACTION_FILES } from '../Actions/ACTION_FILES.js';
 import { getResourceNodeId } from '../NavNodes/getResourceNodeId.js';
-import { IFilesResourceType } from './IFilesResourceType.js';
+import type { IFilesResourceType } from './IFilesResourceType.js';
 
 export const FILES_TAB_ID = 'resource-manager-files-tab';
 const FilesPanel = importLazyComponent(() => import('./FilesPanel.js').then(m => m.FilesPanel));
 
 @injectable(() => [
-  IServiceProvider,
   UserDataService,
   UserConfigurationStorage,
   ResourceManagerService,
@@ -37,10 +36,9 @@ const FilesPanel = importLazyComponent(() => import('./FilesPanel.js').then(m =>
 ])
 export class FilesPanelService {
   readonly showNodeExecutor = new Executor<string>();
-  private readonly types: IFilesResourceType[];
+  private readonly types: IFilesResourceType[] = [];
 
   constructor(
-    serviceProvider: IServiceProvider,
     private readonly userDataService: UserDataService,
     private readonly userConfigurationStorage: UserConfigurationStorage,
     private readonly resourceManagerService: ResourceManagerService,
@@ -50,8 +48,9 @@ export class FilesPanelService {
     private readonly menuService: MenuService,
     private readonly actionService: ActionService,
   ) {
-    this.types = serviceProvider.getServices(IFilesResourceType);
-    makeObservable(this, {
+    makeObservable<this, 'types'>(this, {
+      types: observable.shallow,
+      registerResourceType: action,
       enabledTypes: computed,
       active: computed,
       enabled: computed,
@@ -62,7 +61,7 @@ export class FilesPanelService {
   }
 
   get enabledTypes(): IFilesResourceType[] {
-    return this.types.filter(type => !type.disabled);
+    return this.types.filter(type => type.isEnabled());
   }
 
   get enabled(): boolean {
@@ -70,14 +69,14 @@ export class FilesPanelService {
   }
 
   get side(): 'left' | 'right' {
-    return this.enabledTypes.find(type => type.side)?.side ?? 'right';
+    return this.enabledTypes.find(type => type.getSide)?.getSide?.() ?? 'right';
   }
 
   private get settings() {
     const store = this.userDataService.withStorage(this.userConfigurationStorage);
     return store.getUserData('resource-manager-files', () => ({
       active: this.enabledTypes.some(type => {
-        const active = type.isOpenByDefault ?? false;
+        const active = type.isOpenByDefault?.() ?? false;
         return type.legacyPanelKey ? store.getUserData(type.legacyPanelKey, () => ({ active })).active : active;
       }),
     }));
@@ -85,6 +84,10 @@ export class FilesPanelService {
 
   get active(): boolean {
     return this.enabled && this.settings.active;
+  }
+
+  registerResourceType(type: IFilesResourceType): void {
+    this.types.push(type);
   }
 
   register(): void {

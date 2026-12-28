@@ -6,9 +6,9 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
-import { IFilesResourceType } from '@cloudbeaver/plugin-navigation-tree-rm';
+import { Bootstrap, Dependency, ModuleRegistry, proxy } from '@cloudbeaver/core-di';
 import { ResourceManagerScriptsSettingsService } from './ResourceManagerScriptsSettingsService.js';
+import { PluginBootstrap } from './PluginBootstrap.js';
 import { ResourceManagerScriptsService } from './ResourceManagerScriptsService.js';
 
 export default ModuleRegistry.add({
@@ -17,7 +17,7 @@ export default ModuleRegistry.add({
   configure: serviceCollection => {
     serviceCollection
       .addSingleton(Dependency, proxy(ResourceManagerScriptsSettingsService))
-      .addSingleton(IFilesResourceType, proxy(ResourceManagerScriptsSettingsService))
+      .addSingleton(Bootstrap, PluginBootstrap)
       .addSingleton(ResourceManagerScriptsService)
       .addSingleton(ResourceManagerScriptsSettingsService);
   },
