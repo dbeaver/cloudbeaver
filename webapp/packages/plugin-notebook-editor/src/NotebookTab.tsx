@@ -12,12 +12,12 @@ import { Tab, TabTitle } from '@cloudbeaver/core-ui';
 import { getPathName } from '@cloudbeaver/core-utils';
 import type { TabHandlerTabComponent } from '@cloudbeaver/plugin-navigation-tabs';
 
-import { type INotebookTabState, NotebookEditorService } from './NotebookEditorService.js';
+import { type INotebookTabState, NotebookTabService } from './NotebookTabService.js';
 
 export const NotebookTab: TabHandlerTabComponent<INotebookTabState> = observer(function NotebookTab({ tab, onSelect, onClose }) {
-  const notebookEditorService = useService(NotebookEditorService);
+  const notebookTabService = useService(NotebookTabService);
 
-  const document = notebookEditorService.documents.get(tab.id);
+  const document = notebookTabService.documents.get(tab.id);
   const key = tab.handlerState.resourceKey;
 
   return (

@@ -16,9 +16,10 @@ import { Button } from '@dbeaver/ui-kit';
 import { NotebookCell } from './NotebookCell.js';
 import { createMarkdownCell, createSqlCell } from './notebookCells.js';
 import { NotebookCellTextEditor } from './NotebookCellTextEditor.js';
-import { type INotebookTabState, NotebookEditorService } from './NotebookEditorService.js';
+import { NotebookEditorService } from './NotebookEditorService.js';
 import { NotebookMarkdownCell } from './NotebookMarkdownCell.js';
 import { NotebookSqlCell } from './NotebookSqlCell.js';
+import { type INotebookTabState, NotebookTabService } from './NotebookTabService.js';
 import style from './NotebookPanel.module.css';
 
 export const NotebookPanel: TabHandlerPanelComponent<INotebookTabState> = observer(function NotebookPanel({ tab }) {
@@ -26,9 +27,11 @@ export const NotebookPanel: TabHandlerPanelComponent<INotebookTabState> = observ
   const translate = useTranslate();
 
   const notebookEditorService = useService(NotebookEditorService);
+  const notebookTabService = useService(NotebookTabService);
   const projectInfoResource = useService(ProjectInfoResource);
 
-  const document = notebookEditorService.documents.get(tab.id);
+  const document = notebookTabService.documents.get(tab.id);
+  const { resourceKey } = tab.handlerState;
   const project = tab.projectId && projectInfoResource.get(tab.projectId);
   const readOnly = !project || !notebookEditorService.canEdit(project);
 
@@ -36,10 +39,13 @@ export const NotebookPanel: TabHandlerPanelComponent<INotebookTabState> = observ
     ['ctrl+s', 'meta+s'],
     event => {
       event.stopPropagation();
-      void notebookEditorService.save(tab);
+
+      if (document) {
+        void notebookEditorService.save(resourceKey, document);
+      }
     },
     { enabled: !!document && !readOnly, enableOnFormTags: true, preventDefault: true },
-    [notebookEditorService, tab],
+    [notebookEditorService, resourceKey, document],
   );
 
   if (!project || !project.canViewResources || !notebookEditorService.enabled) {
@@ -54,15 +60,13 @@ export const NotebookPanel: TabHandlerPanelComponent<INotebookTabState> = observ
     return null;
   }
 
-  const saving = notebookEditorService.saving.has(tab.id);
-
   return (
-    <section ref={panelRef} className={s(styles, { panel: true })} aria-label={tab.handlerState.resourceKey}>
+    <section ref={panelRef} className={s(styles, { panel: true })} aria-label={resourceKey}>
       {!readOnly && (
         <div className={s(styles, { toolbar: true })}>
           <Button onClick={() => document.add(createSqlCell())}>{translate('plugin_notebook_add_sql')}</Button>
           <Button onClick={() => document.add(createMarkdownCell())}>{translate('plugin_notebook_add_markdown')}</Button>
-          <Button disabled={!document.dirty || saving} onClick={() => notebookEditorService.save(tab)}>
+          <Button disabled={!document.dirty || document.saving} onClick={() => notebookEditorService.save(resourceKey, document)}>
             {translate('ui_processing_save')}
           </Button>
         </div>

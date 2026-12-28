@@ -9,10 +9,11 @@ import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
 
 import { NotebookEditorBootstrap } from './NotebookEditorBootstrap.js';
 import { NotebookEditorService } from './NotebookEditorService.js';
+import { NotebookTabService } from './NotebookTabService.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-notebook-editor',
   configure: serviceCollection => {
-    serviceCollection.addSingleton(Bootstrap, NotebookEditorBootstrap).addSingleton(NotebookEditorService);
+    serviceCollection.addSingleton(Bootstrap, NotebookEditorBootstrap).addSingleton(NotebookEditorService).addSingleton(NotebookTabService);
   },
 });

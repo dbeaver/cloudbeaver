@@ -22,6 +22,7 @@ const notebookSchema = schema.looseObject({
 
 export class NotebookDocument {
   readonly cells: INotebookCell[];
+  saving = false;
 
   private readonly original: schema.infer<typeof notebookSchema>;
   private revision = 0;
@@ -36,8 +37,9 @@ export class NotebookDocument {
 
     makeObservable<this, 'revision' | 'savedRevision'>(this, {
       cells: observable.shallow,
-      revision: observable,
-      savedRevision: observable,
+      saving: observable.ref,
+      revision: observable.ref,
+      savedRevision: observable.ref,
       dirty: computed,
       add: action,
       edit: action,

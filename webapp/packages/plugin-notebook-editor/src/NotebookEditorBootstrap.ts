@@ -14,12 +14,14 @@ import { RESOURCES_NODE_PATH } from '@cloudbeaver/core-resource-manager';
 
 import { ACTION_NEW_NOTEBOOK } from './Actions/ACTION_NEW_NOTEBOOK.js';
 import { NOTEBOOK_TYPE_ID, NotebookEditorService } from './NotebookEditorService.js';
+import { NotebookTabService } from './NotebookTabService.js';
 
-@injectable(() => [ResourceManagerPanelService, NotebookEditorService, ActionService, MenuService])
+@injectable(() => [ResourceManagerPanelService, NotebookEditorService, NotebookTabService, ActionService, MenuService])
 export class NotebookEditorBootstrap extends Bootstrap {
   constructor(
     private readonly resourceManagerPanelService: ResourceManagerPanelService,
     private readonly notebookEditorService: NotebookEditorService,
+    private readonly notebookTabService: NotebookTabService,
     private readonly actionService: ActionService,
     private readonly menuService: MenuService,
   ) {
@@ -32,7 +34,7 @@ export class NotebookEditorBootstrap extends Bootstrap {
       isEnabled: () => this.notebookEditorService.enabled,
     });
 
-    this.notebookEditorService.register();
+    this.notebookTabService.registerTabHandler();
 
     this.menuService.addCreator({
       menus: [MENU_TOOLS],
@@ -50,7 +52,7 @@ export class NotebookEditorBootstrap extends Bootstrap {
       id: 'notebook-create',
       actions: [ACTION_NEW_NOTEBOOK],
       isHidden: () => !this.notebookEditorService.canCreate,
-      handler: context => this.notebookEditorService.create(context.get(DATA_CONTEXT_ELEMENTS_TREE)),
+      handler: context => this.notebookTabService.create(context.get(DATA_CONTEXT_ELEMENTS_TREE)),
     });
   }
 }
