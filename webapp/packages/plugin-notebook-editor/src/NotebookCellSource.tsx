@@ -20,7 +20,13 @@ interface Props extends INotebookCellProps {
 export const NotebookCellSource = observer(function NotebookCellSource({ document, index, label, readOnly, spellCheck = false }: Props) {
   const styles = useS(style);
 
-  const source = document.cells[index]!.source;
+  const cell = document.cells[index];
+
+  if (!cell) {
+    return null;
+  }
+
+  const { source } = cell;
   const rows = Math.min(24, Math.max(3, source.split('\n').length + 1));
 
   return (

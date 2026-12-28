@@ -132,7 +132,15 @@ export class NotebookDocument {
   }
 
   snapshot(): { text: string; revision: number } {
-    const cells = this.cells.map(({ original, source }) => (source === readSource(original.source) ? original : { ...original, source }));
+    const cells = this.cells.map(({ original, source }) => {
+      const originalSource = readSource(original.source);
+
+      if (source === originalSource) {
+        return original;
+      }
+
+      return { ...original, source };
+    });
 
     return { text: JSON.stringify({ ...this.original, cells }, null, 2), revision: this.revision };
   }

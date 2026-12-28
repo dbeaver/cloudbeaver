@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observable, runInAction } from 'mobx';
+import { observable } from 'mobx';
 
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
@@ -16,7 +16,7 @@ import { NavNodeInfoResource, NavNodeManagerService } from '@cloudbeaver/core-na
 import { isResourceOfType, type ProjectInfo, ProjectInfoResource, ProjectsService } from '@cloudbeaver/core-projects';
 import { ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { getRmResourceKey, getRmResourcePath, isRMResourceNode, ResourceManagerResource } from '@cloudbeaver/core-resource-manager';
-import { createPath, getPathName, getPathParent } from '@cloudbeaver/core-utils';
+import { createPath, getPathName, getPathParent, getPathParents, getPathParts } from '@cloudbeaver/core-utils';
 import { type ITab, NavigationTabsService, TabNavigationContext } from '@cloudbeaver/plugin-navigation-tabs';
 import type { IElementsTree } from '@cloudbeaver/plugin-navigation-tree';
 import { getResourceKeyFromNodeId, ResourceManagerPanelService } from '@cloudbeaver/plugin-navigation-tree-rm';
@@ -37,6 +37,10 @@ export interface INotebookTabState {
 
 function isNotebookTab(tab: ITab): tab is ITab<INotebookTabState> {
   return tab.handlerId === handlerId;
+}
+
+function isSameOrDescendant(key: string, root: string): boolean {
+  return key === root || getPathParents(key).includes(root);
 }
 
 @injectable(() => [
@@ -79,9 +83,15 @@ export class NotebookEditorService {
   }
 
   canEdit(project: ProjectInfo): boolean {
-    return (
-      this.enabled && project.canViewResources && project.canEditResources && !!this.projectInfoResource.getResourceType(project, NOTEBOOK_TYPE_ID)
-    );
+    return !!this.getEditableNotebookType(project);
+  }
+
+  private getEditableNotebookType(project: ProjectInfo) {
+    if (!this.enabled || !project.canViewResources || !project.canEditResources) {
+      return;
+    }
+
+    return this.projectInfoResource.getResourceType(project, NOTEBOOK_TYPE_ID);
   }
 
   register(): void {
@@ -114,11 +124,15 @@ export class NotebookEditorService {
     });
 
     this.resourceManagerResource.onMove.addHandler(({ from, to }) => {
+      const sourceDepth = getPathParts(from).length;
+
       for (const tab of this.navigationTabsService.findTabs(isNotebookTab)) {
         const key = tab.handlerState.resourceKey;
 
-        if (key === from || key.startsWith(`${from}/`)) {
-          this.navigationTabsService.updateHandlerState(tab.id, { resourceKey: to + key.slice(from.length) });
+        if (isSameOrDescendant(key, from)) {
+          const relativePath = getPathParts(key).slice(sourceDepth);
+
+          this.navigationTabsService.updateHandlerState(tab.id, { resourceKey: createPath(to, ...relativePath) });
         }
       }
     });
@@ -128,7 +142,7 @@ export class NotebookEditorService {
         for (const tab of this.navigationTabsService.findTabs(isNotebookTab)) {
           const current = tab.handlerState.resourceKey;
 
-          if (current === key || current.startsWith(`${key}/`)) {
+          if (isSameOrDescendant(current, key)) {
             this.navigationTabsService.closeTabSilent(tab.id, true);
           }
         }
@@ -155,17 +169,20 @@ export class NotebookEditorService {
     }
 
     const target = this.projectInfoResource.get(result.projectId);
+    const type = target && this.getEditableNotebookType(target);
 
-    if (!target || !this.canEdit(target)) {
+    if (!target || !type) {
       return;
     }
 
-    const type = this.projectInfoResource.getResourceType(target, NOTEBOOK_TYPE_ID)!;
     const root = getRmResourcePath(target.id, type.rootFolder);
-
     const selectedKey = node && getResourceKeyFromNodeId(node.uri);
-    const folder = selectedKey && node?.folder ? selectedKey : selectedKey && getPathParent(selectedKey);
-    const parent = folder?.startsWith(`${root}/`) ? folder : root;
+    let parent = root;
+
+    if (selectedKey && getPathParents(selectedKey).includes(root)) {
+      parent = node?.folder ? selectedKey : getPathParent(selectedKey);
+    }
+
     const key = createPath(parent, this.projectInfoResource.getNameWithExtension(target.id, type.id, result.name));
 
     const document = NotebookDocument.create();
@@ -194,7 +211,7 @@ export class NotebookEditorService {
 
     const snapshot = document.snapshot();
 
-    runInAction(() => this.saving.add(tab.id));
+    this.saving.add(tab.id);
 
     try {
       await this.resourceManagerResource.writeText(tab.handlerState.resourceKey, snapshot.text, true);
@@ -202,7 +219,7 @@ export class NotebookEditorService {
     } catch (error) {
       this.notificationService.logException(error as Error, 'plugin_notebook_save_error');
     } finally {
-      runInAction(() => this.saving.delete(tab.id));
+      this.saving.delete(tab.id);
     }
   }
 
@@ -244,7 +261,7 @@ export class NotebookEditorService {
         handlerState: { resourceKey: key },
       });
 
-      runInAction(() => this.documents.set(tab.id, document));
+      this.documents.set(tab.id, document);
     } catch (error) {
       this.notificationService.logException(error as Error, 'plugin_notebook_open_error');
     }
@@ -260,7 +277,7 @@ export class NotebookEditorService {
     try {
       const document = new NotebookDocument(await this.resourceManagerResource.readText(key));
 
-      runInAction(() => this.documents.set(tab.id, document));
+      this.documents.set(tab.id, document);
 
       return true;
     } catch {
