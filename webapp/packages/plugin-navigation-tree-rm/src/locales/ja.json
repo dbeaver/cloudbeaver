@@ -1,4 +1,7 @@
 {
+  "plugin_navigation_tree_rm_files": "ファイル",
+  "plugin_navigation_tree_rm_show_files": "ファイルを表示",
+  "plugin_navigation_tree_rm_no_files": "ファイルはまだありません",
   "plugin_navigation_tree_rm_delete_resource": "リソース",
   "plugin_navigation_tree_rm_delete_folder_warning": "選択したフォルダー内のスクリプトを含むすべてのファイルとサブフォルダーも削除されます。",
   "plugin_navigation_tree_rm_delete_confirmation_message": "リソース「{name}」を削除します。よろしいですか？"

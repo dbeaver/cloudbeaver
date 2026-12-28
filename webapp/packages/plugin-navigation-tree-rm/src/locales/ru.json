@@ -1,4 +1,7 @@
 {
+  "plugin_navigation_tree_rm_files": "Файлы",
+  "plugin_navigation_tree_rm_show_files": "Показывать файлы",
+  "plugin_navigation_tree_rm_no_files": "Файлов пока нет",
   "plugin_navigation_tree_rm_delete_resource": "Ресурс",
   "plugin_navigation_tree_rm_delete_folder_warning": "Все файлы, включая скрипты, и вложенные папки внутри выбранных папок также будут удалены.",
   "plugin_navigation_tree_rm_delete_confirmation_message": "Вы собираетесь удалить \"{name}\" ресурс. Вы уверены?"

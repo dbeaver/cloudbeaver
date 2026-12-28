@@ -8,9 +8,6 @@
   },
   "references": [
     {
-      "path": "../core-authentication"
-    },
-    {
       "path": "../core-blocks"
     },
     {
@@ -29,25 +26,13 @@
       "path": "../core-projects"
     },
     {
-      "path": "../core-resource"
-    },
-    {
       "path": "../core-resource-manager"
-    },
-    {
-      "path": "../core-root"
     },
     {
       "path": "../core-settings"
     },
     {
-      "path": "../core-ui"
-    },
-    {
       "path": "../core-utils"
-    },
-    {
-      "path": "../core-view"
     },
     {
       "path": "../plugin-navigation-tree-rm"
@@ -57,9 +42,6 @@
     },
     {
       "path": "../plugin-resource-manager"
-    },
-    {
-      "path": "../plugin-tools-panel"
     }
   ],
   "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],

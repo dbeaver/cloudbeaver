@@ -1,7 +1,4 @@
 {
-  "plugin_resource_manager_scripts_action_enable_label": "顯示指令碼",
-  "plugin_resource_manager_scripts_title": "指令碼",
-  "plugin_resource_manager_scripts_no_resources_placeholder": "尚無指令碼",
   "plugin_resource_manager_scripts_save_script": "儲存指令碼",
   "plugin_resource_manager_scripts_script_name_invalid_characters_message": "指令碼名稱不可包含 / : \" \\ '' <> | ? * 符號，且不可用點開頭",
   "plugin_resource_manager_scripts_save_script_project_restriction_descripion": "指令碼的專案必須與連線的專案相同",

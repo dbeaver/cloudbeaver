@@ -235,7 +235,7 @@ export class PluginBootstrap extends Bootstrap {
           message: nameWithoutExtension,
         });
 
-        this.resourceManagerScriptsService.openPanel();
+        this.resourceManagerScriptsService.openPanel(resourceKey);
       } catch (exception) {
         this.notificationService.logException(exception as any, 'plugin_sql_editor_navigation_tab_resource_save_script_error');
       }

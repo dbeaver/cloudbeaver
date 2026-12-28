@@ -11,7 +11,7 @@ import { useMemo } from 'react';
 import { getComputed, s, useResource, useS, useUserData } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NavNodeInfoResource, NavTreeResource, ProjectsNavNodeService } from '@cloudbeaver/core-navigation-tree';
-import { ProjectInfoResource, ProjectsService } from '@cloudbeaver/core-projects';
+import { ProjectsService } from '@cloudbeaver/core-projects';
 import { resourceKeyList } from '@cloudbeaver/core-resource';
 import { getRmResourcePath, ResourceManagerResource, RESOURCES_NODE_PATH } from '@cloudbeaver/core-resource-manager';
 import { isArraysEqual } from '@cloudbeaver/core-utils';
@@ -27,6 +27,7 @@ import {
 import { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
 import { UserConfigurationStorage, UserInfoResource } from '@cloudbeaver/core-authentication';
 
+import { FilesPanelService } from '../FilesPanel/FilesPanelService.js';
 import { navigationTreeProjectFilter } from './ProjectsRenderer/navigationTreeProjectFilter.js';
 import { navigationTreeProjectSearchCompare } from './ProjectsRenderer/navigationTreeProjectSearchCompare.js';
 import { navigationTreeProjectsExpandStateGetter } from './ProjectsRenderer/navigationTreeProjectsExpandStateGetter.js';
@@ -49,7 +50,7 @@ export const ResourceManagerTree: React.FC<Props> = observer(function ResourceMa
   const projectsNavNodeService = useService(ProjectsNavNodeService);
   const projectsService = useService(ProjectsService);
   const navNodeInfoResource = useService(NavNodeInfoResource);
-  const projectInfoResource = useService(ProjectInfoResource);
+  const filesPanelService = useService(FilesPanelService);
   const navigationTreeService = useService(NavigationTreeService);
   const resourceManagerService = useService(ResourceManagerService);
   const navTreeResource = useService(NavTreeResource);
@@ -83,8 +84,8 @@ export const ResourceManagerTree: React.FC<Props> = observer(function ResourceMa
   );
 
   const transformResourceNode = useMemo(
-    () => transformResourceNodeInfo(projectInfoResource, projectsNavNodeService, navNodeInfoResource, resourceTypeId),
-    [projectInfoResource, projectsNavNodeService, navNodeInfoResource, resourceTypeId],
+    () => transformResourceNodeInfo(projectsNavNodeService, navNodeInfoResource, resourceTypeId),
+    [projectsNavNodeService, navNodeInfoResource, resourceTypeId],
   );
 
   const projectFilter = useMemo(
@@ -101,8 +102,8 @@ export const ResourceManagerTree: React.FC<Props> = observer(function ResourceMa
   );
 
   const resourceTypeFilter = useMemo(
-    () => navigationTreeResourceTypeFilter(navNodeInfoResource, projectsNavNodeService, projectInfoResource, resourceTypeId),
-    [navNodeInfoResource, projectsNavNodeService, projectInfoResource, resourceTypeId],
+    () => navigationTreeResourceTypeFilter(navNodeInfoResource, projectsNavNodeService, filesPanelService.enabledTypes, resourceTypeId),
+    [navNodeInfoResource, projectsNavNodeService, filesPanelService.enabledTypes, resourceTypeId],
   );
 
   const settingsElements = useMemo(() => [ProjectsSettingsPlaceholderElement], []);

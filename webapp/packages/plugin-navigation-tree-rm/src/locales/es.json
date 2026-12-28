@@ -1,4 +1,7 @@
 {
+  "plugin_navigation_tree_rm_files": "Archivos",
+  "plugin_navigation_tree_rm_show_files": "Mostrar archivos",
+  "plugin_navigation_tree_rm_no_files": "Aún no hay archivos",
   "plugin_navigation_tree_rm_delete_resource": "Recurso",
   "plugin_navigation_tree_rm_delete_folder_warning": "También se eliminarán todos los archivos, incluidos los scripts, y las subcarpetas de las carpetas seleccionadas.",
   "plugin_navigation_tree_rm_delete_confirmation_message": "Va a eliminar el recurso \"{name}\". ¿Está seguro?"

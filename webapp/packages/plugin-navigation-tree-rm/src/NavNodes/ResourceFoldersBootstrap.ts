@@ -55,6 +55,7 @@ import { NavResourceNodeService } from '../NavResourceNodeService.js';
 import { DATA_CONTEXT_RESOURCE_MANAGER_TREE_RESOURCE_TYPE_ID } from '../Tree/DATA_CONTEXT_RESOURCE_MANAGER_TREE_RESOURCE_TYPE_ID.js';
 import { getResourceKeyFromNodeId } from './getResourceKeyFromNodeId.js';
 import { getResourceNodeId } from './getResourceNodeId.js';
+import { getResourceRootType } from './getResourceRootType.js';
 import { getRmProjectNodeId } from './getRmProjectNodeId.js';
 
 @injectable(() => [
@@ -152,7 +153,9 @@ export class ResourceFoldersBootstrap extends Bootstrap {
 
     const supported = nodes.every(node => {
       if (
-        ![NAV_NODE_TYPE_RM_PROJECT, NAV_NODE_TYPE_RM_RESOURCE].includes(node.nodeType!) ||
+        node.nodeType !== NAV_NODE_TYPE_RM_RESOURCE ||
+        (node.folder && getResourceRootType(targetProject, node.uri)) ||
+        targetNode.uri.startsWith(`${node.uri}/`) ||
         targetProject !== this.projectsNavNodeService.getProject(node.uri) ||
         children.includes(node.uri) ||
         targetNode.uri === node.uri
