@@ -25,17 +25,20 @@ import org.osgi.framework.Version;
 
 public class WebServerConfigTest {
     @Test
-    public void serverVersionIncludesInstalledPatchBeforeBuildQualifier() {
+    public void serverAndProductVersionsIncludeInstalledPatchBeforeBuildQualifier() {
         var config = new WebServerConfig(Mockito.mock(WebApplication.class));
         try (var product = Mockito.mockStatic(GeneralUtils.class, Mockito.withSettings().mockMaker("mock-maker-inline"))) {
             product.when(GeneralUtils::getProductVersion).thenReturn(new Version("26.3.0.202612220925"));
             Assertions.assertEquals("26.3.0.202612220925", config.getVersion());
+            Assertions.assertEquals("26.3.0.202612220925", config.getProductInfo().getVersion());
 
             product.when(GeneralUtils::getProductPatchNumber).thenReturn(1);
             Assertions.assertEquals("26.3.0.1.202612220925", config.getVersion());
+            Assertions.assertEquals("26.3.0.1.202612220925", config.getProductInfo().getVersion());
 
             product.when(GeneralUtils::getProductVersion).thenReturn(new Version("26.3.0"));
             Assertions.assertEquals("26.3.0.1", config.getVersion());
+            Assertions.assertEquals("26.3.0.1", config.getProductInfo().getVersion());
         }
     }
 }

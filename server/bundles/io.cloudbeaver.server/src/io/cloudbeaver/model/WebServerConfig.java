@@ -27,7 +27,6 @@ import org.jkiss.dbeaver.model.navigator.DBNBrowseSettings;
 import org.jkiss.dbeaver.registry.language.PlatformLanguageDescriptor;
 import org.jkiss.dbeaver.registry.language.PlatformLanguageRegistry;
 import org.jkiss.dbeaver.runtime.DBWorkbench;
-import org.jkiss.dbeaver.utils.GeneralUtils;
 import org.jkiss.utils.CommonUtils;
 
 import java.util.ArrayList;
@@ -55,13 +54,7 @@ public class WebServerConfig {
     @Property
     @NotNull
     public String getVersion() {
-        var version = GeneralUtils.getProductVersion();
-        int patch = GeneralUtils.getProductPatchNumber();
-        if (patch == 0) {
-            return version.toString();
-        }
-        String release = version.getMajor() + "." + version.getMinor() + "." + version.getMicro() + "." + patch;
-        return version.getQualifier().isEmpty() ? release : release + "." + version.getQualifier();
+        return getProductInfo().getVersion();
     }
 
     @Property
