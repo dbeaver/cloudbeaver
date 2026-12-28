@@ -20,6 +20,7 @@ package io.cloudbeaver.test.platform;
 import io.cloudbeaver.WebConnectionConfigInputHandlerTest;
 import io.cloudbeaver.app.CEAppStarter;
 import io.cloudbeaver.model.WebConnectionInfoTest;
+import io.cloudbeaver.model.WebServerConfigTest;
 import io.cloudbeaver.model.navigator.WebDatabaseObjectInfoTest;
 import io.cloudbeaver.model.navigator.WebNavigatorNodeInfoTest;
 import io.cloudbeaver.model.rm.RMNIOTest;
@@ -70,6 +71,7 @@ import org.junit.platform.suite.api.Suite;
         WebSessionProjectTest.class,
         WebConnectionConfigInputHandlerTest.class,
         WebConnectionInfoTest.class,
+        WebServerConfigTest.class,
         WebDataSourceUtilsTest.class,
         WSEventHandlerWorkspaceConfigUpdateTest.class,
         WebNavigatorNodeInfoTest.class,
