@@ -6,15 +6,15 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
-import { getComputed, s, useResource, useS, useUserData } from '@cloudbeaver/core-blocks';
+import { getComputed, s, useExecutor, useResource, useS, useUserData } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NavNodeInfoResource, NavTreeResource, ProjectsNavNodeService } from '@cloudbeaver/core-navigation-tree';
 import { ProjectInfoResource, ProjectsService } from '@cloudbeaver/core-projects';
 import { resourceKeyList } from '@cloudbeaver/core-resource';
 import { getRmResourcePath, ResourceManagerResource, RESOURCES_NODE_PATH } from '@cloudbeaver/core-resource-manager';
-import { isArraysEqual } from '@cloudbeaver/core-utils';
+import { getPathParents, isArraysEqual } from '@cloudbeaver/core-utils';
 import { CaptureView } from '@cloudbeaver/core-view';
 import {
   createElementsTreeSettings,
@@ -54,13 +54,11 @@ export const ResourceManagerTree: React.FC<Props> = observer(function ResourceMa
   const projectInfoResource = useService(ProjectInfoResource);
   const filesPanelService = useService(FilesPanelService);
   const [tree, setTree] = useState<IElementsTree | null>(null);
-  const pendingNodeId = filesPanelService.pendingNodeId;
 
-  useEffect(() => {
-    if (tree && !resourceTypeId && pendingNodeId) {
-      filesPanelService.revealPendingNode(tree);
-    }
-  }, [tree, resourceTypeId, pendingNodeId, filesPanelService]);
+  useExecutor({
+    executor: tree && !resourceTypeId ? filesPanelService.showNodeExecutor : undefined,
+    handlers: [nodeId => tree?.show(nodeId, getPathParents(nodeId))],
+  });
 
   const navigationTreeService = useService(NavigationTreeService);
   const resourceManagerService = useService(ResourceManagerService);

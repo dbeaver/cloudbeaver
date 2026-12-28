@@ -5,26 +5,24 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, computed, makeObservable, observable } from 'mobx';
+import { action, computed, makeObservable, when } from 'mobx';
 
 import { UserConfigurationStorage, UserDataService, UserInfoResource } from '@cloudbeaver/core-authentication';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
+import { Executor } from '@cloudbeaver/core-executor';
 import { getCachedDataResourceLoaderState } from '@cloudbeaver/core-resource';
-import { RESOURCES_NODE_PATH } from '@cloudbeaver/core-resource-manager';
 import { type ITabInfoOptions, LeftBarPanelService, SideBarPanelService } from '@cloudbeaver/core-ui';
-import { getPathParents } from '@cloudbeaver/core-utils';
-import { ActionService, createAction, MenuService } from '@cloudbeaver/core-view';
-import type { IElementsTree } from '@cloudbeaver/plugin-navigation-tree';
+import { ActionService, MenuService } from '@cloudbeaver/core-view';
 import { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
 import { MENU_TOOLS } from '@cloudbeaver/plugin-tools-panel';
 
+import { ACTION_FILES } from '../Actions/ACTION_FILES.js';
 import { getResourceNodeId } from '../NavNodes/getResourceNodeId.js';
 import { IFilesResourceType } from './IFilesResourceType.js';
 
 export const FILES_TAB_ID = 'resource-manager-files-tab';
 const FilesPanel = importLazyComponent(() => import('./FilesPanel.js').then(m => m.FilesPanel));
-const ACTION_FILES = createAction('resource-manager-files-enable', { label: 'plugin_navigation_tree_rm_show_files', type: 'checkbox' });
 
 @injectable(() => [
   IServiceProvider,
@@ -38,7 +36,7 @@ const ACTION_FILES = createAction('resource-manager-files-enable', { label: 'plu
   ActionService,
 ])
 export class FilesPanelService {
-  pendingNodeId: string | undefined = undefined;
+  readonly showNodeExecutor = new Executor<string>();
   private readonly types: IFilesResourceType[];
 
   constructor(
@@ -58,10 +56,8 @@ export class FilesPanelService {
       active: computed,
       enabled: computed,
       side: computed,
-      pendingNodeId: observable,
       open: action,
       close: action,
-      revealPendingNode: action,
     });
   }
 
@@ -123,20 +119,7 @@ export class FilesPanelService {
   }
 
   close(): void {
-    this.pendingNodeId = undefined;
     this.settings.active = false;
-  }
-
-  revealPendingNode(tree: IElementsTree): void {
-    const nodeId = this.pendingNodeId;
-
-    if (!nodeId || tree.baseRoot !== RESOURCES_NODE_PATH) {
-      return;
-    }
-
-    this.pendingNodeId = undefined;
-
-    void tree.show(nodeId, getPathParents(nodeId));
   }
 
   open(resourceKey?: string): void {
@@ -148,6 +131,15 @@ export class FilesPanelService {
     const panel = this.side === 'left' ? this.leftBarPanelService : this.sideBarPanelService;
     panel.tabsContainer.select(FILES_TAB_ID);
 
-    this.pendingNodeId = resourceKey ? getResourceNodeId(resourceKey) : undefined;
+    if (resourceKey) {
+      when(
+        () => !this.active || !this.showNodeExecutor.isEmpty,
+        () => {
+          if (this.active) {
+            void this.showNodeExecutor.execute(getResourceNodeId(resourceKey));
+          }
+        },
+      );
+    }
   }
 }
