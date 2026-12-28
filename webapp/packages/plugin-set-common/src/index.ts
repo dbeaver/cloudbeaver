@@ -78,6 +78,7 @@ import pluginNavigationTabs from '@cloudbeaver/plugin-navigation-tabs/module';
 import pluginNavigationTree from '@cloudbeaver/plugin-navigation-tree/module';
 import pluginNavigationTreeFilters from '@cloudbeaver/plugin-navigation-tree-filters/module';
 import pluginNavigationTreeRm from '@cloudbeaver/plugin-navigation-tree-rm/module';
+import pluginNotebookEditor from '@cloudbeaver/plugin-notebook-editor/module';
 import pluginObjectViewer from '@cloudbeaver/plugin-object-viewer/module';
 import pluginProduct from '@cloudbeaver/plugin-product/module';
 import pluginProductInformationAdministration from '@cloudbeaver/plugin-product-information-administration/module';
@@ -214,6 +215,7 @@ export const commonSet = [
   pluginLogViewer,
   pluginNavigationTree,
   pluginNavigationTreeRm,
+  pluginNotebookEditor,
   pluginDatasourceContextSwitch,
   pluginTopAppBar,
   pluginTopAppBarAdministration,

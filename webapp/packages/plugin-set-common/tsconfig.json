@@ -260,6 +260,9 @@
       "path": "../plugin-navigation-tree-rm"
     },
     {
+      "path": "../plugin-notebook-editor"
+    },
+    {
       "path": "../plugin-network-handlers"
     },
     {
@@ -371,14 +374,6 @@
       "path": "../plugin-version-update-administration"
     }
   ],
-  "include": [
-    "__custom_mocks__/**/*",
-    "src/**/*",
-    "src/**/*.json",
-    "src/**/*.css"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "lib/**/*"
-  ]
+  "include": ["__custom_mocks__/**/*", "src/**/*", "src/**/*.json", "src/**/*.css"],
+  "exclude": ["**/node_modules", "lib/**/*"]
 }

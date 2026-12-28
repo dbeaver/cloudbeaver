@@ -6750,6 +6750,112 @@ importers:
         specifier: '>=5.1.2 <6'
         version: 5.1.2(@types/node@24.19.4)(happy-dom@21.0.4)(msw@3.0.10(@types/node@24.19.4)(graphql@16.15.0)(supports-color@11.0.0)(typescript@5.9.3)(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@11.0.0))(sass@1.109.0)(stylus@0.62.0(supports-color@11.0.0))(terser@5.51.4)(yaml@2.9.1)))(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@11.0.0))(sass@1.109.0)(stylus@0.62.0(supports-color@11.0.0))(terser@5.51.4)(yaml@2.9.1))
 
+  packages/plugin-notebook-editor:
+    dependencies:
+      '@cloudbeaver/core-authentication':
+        specifier: workspace:*
+        version: link:../core-authentication
+      '@cloudbeaver/core-blocks':
+        specifier: workspace:*
+        version: link:../core-blocks
+      '@cloudbeaver/core-di':
+        specifier: workspace:*
+        version: link:../core-di
+      '@cloudbeaver/core-dialogs':
+        specifier: workspace:*
+        version: link:../core-dialogs
+      '@cloudbeaver/core-events':
+        specifier: workspace:*
+        version: link:../core-events
+      '@cloudbeaver/core-navigation-tree':
+        specifier: workspace:*
+        version: link:../core-navigation-tree
+      '@cloudbeaver/core-projects':
+        specifier: workspace:*
+        version: link:../core-projects
+      '@cloudbeaver/core-resource':
+        specifier: workspace:*
+        version: link:../core-resource
+      '@cloudbeaver/core-resource-manager':
+        specifier: workspace:*
+        version: link:../core-resource-manager
+      '@cloudbeaver/core-ui':
+        specifier: workspace:*
+        version: link:../core-ui
+      '@cloudbeaver/core-utils':
+        specifier: workspace:*
+        version: link:../core-utils
+      '@cloudbeaver/core-view':
+        specifier: workspace:*
+        version: link:../core-view
+      '@cloudbeaver/plugin-navigation-tabs':
+        specifier: workspace:*
+        version: link:../plugin-navigation-tabs
+      '@cloudbeaver/plugin-navigation-tree':
+        specifier: workspace:*
+        version: link:../plugin-navigation-tree
+      '@cloudbeaver/plugin-navigation-tree-rm':
+        specifier: workspace:*
+        version: link:../plugin-navigation-tree-rm
+      '@cloudbeaver/plugin-projects':
+        specifier: workspace:*
+        version: link:../plugin-projects
+      '@cloudbeaver/plugin-resource-manager':
+        specifier: workspace:*
+        version: link:../plugin-resource-manager
+      '@cloudbeaver/plugin-tools-panel':
+        specifier: workspace:*
+        version: link:../plugin-tools-panel
+      '@dbeaver/ui-kit':
+        specifier: workspace:*
+        version: link:../../common-react/@dbeaver/ui-kit
+      mobx:
+        specifier: ^6.16.1
+        version: 6.16.1
+      mobx-react-lite:
+        specifier: ^4.1.1
+        version: 4.1.1(mobx@6.16.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
+      react-markdown:
+        specifier: ^10.1.0
+        version: 10.1.0(@types/react@19.3.3)(react@19.3.1)(supports-color@11.0.0)
+      tslib:
+        specifier: ^2.9.1
+        version: 2.9.1
+    devDependencies:
+      '@cloudbeaver/core-cli':
+        specifier: workspace:*
+        version: link:../core-cli
+      '@cloudbeaver/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@dbeaver/cli':
+        specifier: workspace:*
+        version: link:../../common-typescript/@dbeaver/cli
+      '@dbeaver/react-tests':
+        specifier: workspace:*
+        version: link:../../common-react/@dbeaver/react-tests
+      '@types/react':
+        specifier: ^19
+        version: 19.3.3
+      rimraf:
+        specifier: ^6
+        version: 6.1.4
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      typescript-plugin-css-modules:
+        specifier: ^5
+        version: 5.3.1(supports-color@11.0.0)(typescript@5.9.3)
+      vitest:
+        specifier: '>=5.1.2 <6'
+        version: 5.1.2(@types/node@24.19.4)(happy-dom@21.0.4)(msw@3.0.10(@types/node@24.19.4)(graphql@16.15.0)(supports-color@11.0.0)(typescript@5.9.3)(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@11.0.0))(sass@1.109.0)(stylus@0.62.0(supports-color@11.0.0))(terser@5.51.4)(yaml@2.9.1)))(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.1)(jiti@2.7.0)(less@4.9.1(supports-color@11.0.0))(sass@1.109.0)(stylus@0.62.0(supports-color@11.0.0))(terser@5.51.4)(yaml@2.9.1))
+
   packages/plugin-object-viewer:
     dependencies:
       '@cloudbeaver/core-blocks':
@@ -7730,6 +7836,9 @@ importers:
       '@cloudbeaver/plugin-network-handlers':
         specifier: workspace:*
         version: link:../plugin-network-handlers
+      '@cloudbeaver/plugin-notebook-editor':
+        specifier: workspace:*
+        version: link:../plugin-notebook-editor
       '@cloudbeaver/plugin-object-viewer':
         specifier: workspace:*
         version: link:../plugin-object-viewer

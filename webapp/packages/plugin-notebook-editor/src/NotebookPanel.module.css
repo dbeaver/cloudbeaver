@@ -1,0 +1,63 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+.toolbar,
+.controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--theme-group-border-color);
+}
+
+.toolbar > :last-child,
+.controls > strong {
+  margin-inline-start: auto;
+}
+
+.controls > strong {
+  margin-inline: 0 auto;
+}
+
+.cells {
+  overflow: auto;
+  flex: 1;
+  padding: 20px;
+}
+
+.cell {
+  max-width: 1000px;
+  margin: 0 auto 16px;
+  border: 1px solid var(--theme-group-border-color);
+  border-radius: 4px;
+}
+
+.source,
+.preview {
+  box-sizing: border-box;
+  padding: 12px;
+  width: 100%;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.source {
+  display: block;
+  resize: vertical;
+  font-family: monospace;
+  color: inherit;
+  background: transparent;
+  border: none;
+}
+
+.source:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}

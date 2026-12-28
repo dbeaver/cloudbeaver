@@ -116,6 +116,7 @@
     "@cloudbeaver/plugin-navigation-tree-filters": "workspace:*",
     "@cloudbeaver/plugin-navigation-tree-rm": "workspace:*",
     "@cloudbeaver/plugin-network-handlers": "workspace:*",
+    "@cloudbeaver/plugin-notebook-editor": "workspace:*",
     "@cloudbeaver/plugin-object-viewer": "workspace:*",
     "@cloudbeaver/plugin-object-viewer-nav-tree-link": "workspace:*",
     "@cloudbeaver/plugin-product": "workspace:*",

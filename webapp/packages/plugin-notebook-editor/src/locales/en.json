@@ -1,0 +1,17 @@
+{
+  "plugin_notebook_new": "New notebook",
+  "plugin_notebook_create_error": "Could not create the notebook",
+  "plugin_notebook_open_error": "Could not open the notebook",
+  "plugin_notebook_save_error": "Could not save the notebook",
+  "plugin_notebook_discard_message": "Discard unsaved changes to this notebook?",
+  "plugin_notebook_discard": "Discard changes",
+  "plugin_notebook_add_sql": "Add SQL",
+  "plugin_notebook_add_markdown": "Add Markdown",
+  "plugin_notebook_cell_sql": "SQL",
+  "plugin_notebook_cell_markdown": "Markdown",
+  "plugin_notebook_cell_other": "Unsupported cell (read-only)",
+  "plugin_notebook_preview": "Preview",
+  "plugin_notebook_up": "Move up",
+  "plugin_notebook_down": "Move down",
+  "plugin_notebook_empty": "This notebook has no cells."
+}
