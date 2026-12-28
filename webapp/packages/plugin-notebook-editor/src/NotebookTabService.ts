@@ -157,7 +157,7 @@ export class NotebookTabService {
         return;
       }
 
-      const document = created ?? (await this.notebookEditorService.load(key));
+      const document = created ?? (await this.notebookEditorService.read(key));
 
       const tab = context.openNewTab<INotebookTabState>({
         handlerId,
@@ -179,7 +179,7 @@ export class NotebookTabService {
     }
 
     try {
-      const document = await this.notebookEditorService.load(key);
+      const document = await this.notebookEditorService.read(key);
 
       this.documents.set(tab.id, document);
 

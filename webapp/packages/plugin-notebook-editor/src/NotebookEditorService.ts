@@ -120,7 +120,7 @@ export class NotebookEditorService {
     }
   }
 
-  async load(key: string): Promise<NotebookDocument> {
+  async read(key: string): Promise<NotebookDocument> {
     const text = await this.resourceManagerResource.readText(key);
 
     return new NotebookDocument(text);
