@@ -20,7 +20,7 @@ export function navigationTreeResourceTypeFilter(
   enabledTypes: readonly IFilesResourceType[],
   resourceTypeId?: string,
 ): IElementsTreeFilter {
-  const allowed = new Set(enabledTypes.map(type => type.id).filter(id => !resourceTypeId || id === resourceTypeId));
+  const allowed = enabledTypes.map(type => type.id).filter(id => !resourceTypeId || id === resourceTypeId);
   return (tree, filter, node, children) => {
     const nodes = navNodeInfoResource
       .get(resourceKeyList(children))
@@ -35,10 +35,10 @@ export function navigationTreeResourceTypeFilter(
 
           if (node.folder) {
             const root = getResourceRootType(project, node.uri);
-            return !root || allowed.has(root.id);
+            return !root || allowed.includes(root.id);
           }
 
-          return project.resourceTypes.some(type => allowed.has(type.id) && isResourceOfType(type, node.uri));
+          return project.resourceTypes.some(type => allowed.includes(type.id) && isResourceOfType(type, node.uri));
         }
 
         return true;
