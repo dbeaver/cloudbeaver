@@ -21,6 +21,7 @@ import type {
   IResultSetValue,
   IDatabaseValueHolder,
   ResultSetDataContentAction,
+  ResultSetOrderAction,
 } from '@cloudbeaver/plugin-data-viewer';
 import type { GridConditionalFormattingAction } from '@cloudbeaver/plugin-data-viewer-conditional-formatting';
 
@@ -35,6 +36,7 @@ export interface ITableData {
   data: GridDataResultAction;
   editor: GridEditAction | undefined;
   view: GridViewAction;
+  order: ResultSetOrderAction | undefined;
   hasDescription: boolean;
   columns: Array<IColumnInfo>;
   columnKeys: IGridColumnKey[];

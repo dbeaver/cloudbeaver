@@ -12,8 +12,8 @@ import {
   DatabaseEditChangeType,
   type IDatabaseDataModel,
   ResultSetDataContentAction,
+  getResultSetOrder,
   GridDataKeysUtils,
-  ResultSetDataSource,
   IDatabaseDataResultAction,
   IDatabaseDataEditAction,
   IDatabaseDataViewAction,
@@ -40,16 +40,13 @@ interface ITableDataPrivate extends ITableData {
   gridDIVElement: React.RefObject<HTMLDivElement | null>;
 }
 
-export function useTableData(
-  model: IDatabaseDataModel<ResultSetDataSource>,
-  resultIndex: number,
-  gridDIVElement: React.RefObject<HTMLDivElement | null>,
-): ITableData {
+export function useTableData(model: IDatabaseDataModel, resultIndex: number, gridDIVElement: React.RefObject<HTMLDivElement | null>): ITableData {
   const formatting = model.source.tryGetAction(resultIndex, GridConditionalFormattingAction);
   const format = model.source.getAction(resultIndex, IDatabaseDataFormatAction);
   const data = model.source.getAction(resultIndex, IDatabaseDataResultAction, GridDataResultAction);
   const editor = model.source.tryGetAction(resultIndex, IDatabaseDataEditAction, GridEditAction);
   const view = model.source.getAction(resultIndex, IDatabaseDataViewAction, GridViewAction);
+  const order = getResultSetOrder(model, resultIndex);
   const dataContent = model.source.getAction(resultIndex, ResultSetDataContentAction);
   const dataGridSettingsService = useService(DataGridSettingsService);
 
@@ -65,7 +62,7 @@ export function useTableData(
         return this.view.visualColumnKeys;
       },
       get rows(): IGridRowKey[] {
-        return this.view.rowKeys;
+        return this.order?.rowKeys ?? this.view.rowKeys;
       },
       get columns() {
         return getColumns(this.columnKeys);
@@ -180,6 +177,7 @@ export function useTableData(
       data: observable.ref,
       editor: observable.ref,
       view: observable.ref,
+      order: observable.ref,
       gridDIVElement: observable.ref,
     },
     {
@@ -189,6 +187,7 @@ export function useTableData(
       data,
       editor,
       view,
+      order,
       gridDIVElement,
       dataGridSettingsService,
     },

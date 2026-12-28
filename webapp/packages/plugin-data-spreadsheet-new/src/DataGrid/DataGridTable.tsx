@@ -28,18 +28,14 @@ import {
   type DatabaseDataSelectActionsData,
   DatabaseEditChangeType,
   DataViewerPresentationType,
-  type IDatabaseDataModel,
   type IDataPresentationProps,
   GridDataKeysUtils,
-  ResultSetDataSource,
   ResultSetSelectAction,
-  getNextOrder,
-  isResultSetDataModel,
+  EOrder,
   isResultSetDataSource,
   IDatabaseDataCacheAction,
   IDatabaseDataSelectAction,
   IDatabaseDataViewAction,
-  IDatabaseDataConstraintAction,
   GridSelectAction,
   GridViewAction,
   ResultSetCacheAction,
@@ -98,7 +94,7 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
   const cacheAction = model.source.getAction(resultIndex, IDatabaseDataCacheAction, ResultSetCacheAction);
   const historyAction = model.source.tryGetAction(resultIndex, GridHistoryAction);
 
-  const tableData = useTableData(model as unknown as IDatabaseDataModel<ResultSetDataSource>, resultIndex, dataGridDivRef);
+  const tableData = useTableData(model, resultIndex, dataGridDivRef);
   const formatting = useFormatting(tableData, cacheAction);
   const searchResultsCache = useSearchResultsCache(cacheAction);
   const getHeaderOrder = useCallback(() => (dataGridRef.current?.getColumnsOrdered() ?? []).map(col => col.key), [dataGridRef]);
@@ -167,7 +163,7 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
         if (selectedElements.length > 0) {
           key = selectedElements[0]!;
         } else {
-          key = { column: viewAction.columnKeys[0], row: viewAction.rowKeys[0] };
+          key = { column: viewAction.columnKeys[0], row: tableData.rows[0] };
         }
 
         selectionAction.focus(key as IGridDataKey);
@@ -413,11 +409,10 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
     );
   }
 
-  const cell = useCreateGridReactiveValue(
-    getCell,
-    (onValueChange, rowIdx, colIdx) => reaction(() => getCell(rowIdx, colIdx), onValueChange),
-    [tableData, formatting],
-  );
+  const cell = useCreateGridReactiveValue(getCell, (onValueChange, rowIdx, colIdx) => reaction(() => getCell(rowIdx, colIdx), onValueChange), [
+    tableData,
+    formatting,
+  ]);
 
   function getCellText(rowIdx: number, colIdx: number) {
     const row = tableData.rows[rowIdx];
@@ -498,45 +493,24 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
   );
 
   function getColumnSortable(colIdx: number) {
-    if (!isResultSetDataModel(model)) {
-      return false;
-    }
-
-    const constraintsAction = model.source.tryGetAction(resultIndex, IDatabaseDataConstraintAction);
-
-    return (
-      Boolean(tableData.getColumn(colIdx) && constraintsAction?.supported && isResultSetDataModel(model) && !model.isDisabled(resultIndex)) &&
-      colIdx !== 0
-    );
+    return Boolean(tableData.order && tableData.getColumn(colIdx)?.key && !model.isDisabled(resultIndex));
   }
 
   const columnSortable = useCreateGridReactiveValue(
     getColumnSortable,
     (onValueChange, colIdx) => reaction(() => getColumnSortable(colIdx), onValueChange),
-    [tableData, model],
+    [tableData, model, resultIndex],
   );
 
   function getColumnSortingState(colIdx: number) {
-    if (!isResultSetDataModel(model)) {
-      return null;
-    }
-
-    const constraintsAction = model.source.tryGetAction(resultIndex, IDatabaseDataConstraintAction);
     const column = tableData.getColumn(colIdx)?.key;
-
-    if (!column || !constraintsAction?.supported) {
-      return null;
-    }
-
-    const resultColumn = tableData.getColumnInfo(column);
-
-    return resultColumn ? constraintsAction?.getOrder(resultColumn.position) : null;
+    return column && tableData.order ? tableData.order.getOrder(column) : null;
   }
 
   const columnSortingState = useCreateGridReactiveValue(
     getColumnSortingState,
     (onValueChange, colIdx) => reaction(() => getColumnSortingState(colIdx), onValueChange),
-    [tableData, model],
+    [tableData],
   );
 
   function getRowElement(rowIdx: number, props: HTMLAttributes<HTMLDivElement>, renderDefaultRow: IDataGridRowRenderer) {
@@ -550,25 +524,12 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
     [],
   );
 
-  async function handleSort(colIdx: number, order: 'asc' | 'desc' | null, isMultiple: boolean) {
+  function handleSort(colIdx: number, order: 'asc' | 'desc' | null, isMultiple: boolean) {
     const column = tableData.getColumn(colIdx)?.key;
 
-    if (!column) {
-      return;
+    if (column && !model.isLoading()) {
+      tableData.order?.setOrder(column, order === null ? null : EOrder[order], isMultiple);
     }
-
-    const resultColumn = tableData.getColumnInfo(column);
-
-    if (!resultColumn || model.isLoading()) {
-      return;
-    }
-
-    const constraintsAction = model.source.tryGetAction(resultIndex, IDatabaseDataConstraintAction);
-    const currentOrder = constraintsAction!.getOrder(resultColumn.position);
-    const nextOrder = getNextOrder(currentOrder);
-    await model.request(() => {
-      constraintsAction!.setOrder(resultColumn.position, nextOrder, isMultiple);
-    });
   }
 
   function handleCellChange(rowIdx: number, colIdx: number, value: string) {

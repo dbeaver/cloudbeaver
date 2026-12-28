@@ -12,20 +12,11 @@ import {
   DATA_CONTEXT_DV_DDM_RESULT_INDEX,
   DATA_CONTEXT_DV_RESULT_KEY,
   EOrder,
-  GridDataResultAction,
-  IDatabaseDataConstraintAction,
-  type IDatabaseDataModel,
-  type IDatabaseDataOptions,
-  IDatabaseDataResultAction,
-  type IGridColumnKey,
-  isResultSetDataModel,
-  isResultSetDataSource,
-  type Order,
+  getResultSetOrder,
 } from '@cloudbeaver/plugin-data-viewer';
 
 import { ACTION_DATA_GRID_ORDERING_DISABLE_ALL } from '../Actions/Ordering/ACTION_DATA_GRID_ORDERING_DISABLE_ALL.js';
 import { MENU_DATA_GRID_ORDERING } from './MENU_DATA_GRID_ORDERING.js';
-import type { SqlResultColumn } from '@cloudbeaver/core-sdk';
 
 @injectable(() => [ActionService, MenuService])
 export class DataGridContextMenuOrderService {
@@ -33,27 +24,6 @@ export class DataGridContextMenuOrderService {
     private readonly actionService: ActionService,
     private readonly menuService: MenuService,
   ) {}
-
-  private async changeOrder(unknownModel: IDatabaseDataModel, resultIndex: number, column: IGridColumnKey, order: Order) {
-    const model = unknownModel as any;
-
-    if (!isResultSetDataModel<IDatabaseDataOptions>(model)) {
-      throw new Error('Unsupported data model');
-    }
-
-    const data = model.source.getAction(resultIndex, IDatabaseDataResultAction, GridDataResultAction);
-    const constraints = model.source.getAction(resultIndex, IDatabaseDataConstraintAction);
-    // TODO: fix column abstraction
-    const resultColumn = data.getColumn(column) as SqlResultColumn | undefined;
-
-    if (!resultColumn) {
-      throw new Error(`Failed to get result column info for the following column index: "${column.index}"`);
-    }
-
-    await model.request(() => {
-      constraints.setOrder(resultColumn.position, order, true);
-    });
-  }
 
   register(): void {
     this.menuService.addCreator({
@@ -63,13 +33,7 @@ export class DataGridContextMenuOrderService {
         const model = context.get(DATA_CONTEXT_DV_DDM)!;
         const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
 
-        if (!isResultSetDataSource(model.source)) {
-          return false;
-        }
-
-        const constraints = model.source.getAction(resultIndex, IDatabaseDataConstraintAction);
-
-        return constraints.supported && !model.isDisabled(resultIndex);
+        return !model.isDisabled(resultIndex) && !!getResultSetOrder(model, resultIndex);
       },
       getItems: (context, items) => [...items, MENU_DATA_GRID_ORDERING],
     });
@@ -81,30 +45,25 @@ export class DataGridContextMenuOrderService {
         const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
         const key = context.get(DATA_CONTEXT_DV_RESULT_KEY)!;
 
-        const data = model.source.getAction(resultIndex, IDatabaseDataResultAction, GridDataResultAction);
-        const constraints = model.source.getAction(resultIndex, IDatabaseDataConstraintAction);
-        // TODO: fix column abstraction
-        const resultColumn = data.getColumn(key.column) as SqlResultColumn | undefined;
+        const sorting = getResultSetOrder(model, resultIndex);
+
+        if (!sorting) {
+          return items;
+        }
 
         const result = [...items];
 
-        if (resultColumn) {
-          for (const order of [EOrder.asc, EOrder.desc, null]) {
-            result.push(
-              new MenuRadioItem(
-                {
-                  id: `data-grid-ordering-${order ? order : 'disable'}`,
-                  label: order ? order.toUpperCase() : 'data_grid_table_disable_order',
-                },
-                {
-                  onSelect: async () => {
-                    await this.changeOrder(model, resultIndex, key.column, order);
-                  },
-                },
-                { isChecked: () => constraints.getOrder(resultColumn.position) === order, isDisabled: () => model.isLoading() },
-              ),
-            );
-          }
+        for (const order of [EOrder.asc, EOrder.desc, null]) {
+          result.push(
+            new MenuRadioItem(
+              {
+                id: `data-grid-ordering-${order ? order : 'disable'}`,
+                label: order ? order.toUpperCase() : 'data_grid_table_disable_order',
+              },
+              { onSelect: () => sorting.setOrder(key.column, order, true) },
+              { isChecked: () => sorting.getOrder(key.column) === order, isDisabled: () => model.isLoading() },
+            ),
+          );
         }
 
         return [...result, ACTION_DATA_GRID_ORDERING_DISABLE_ALL];
@@ -115,36 +74,20 @@ export class DataGridContextMenuOrderService {
       id: 'data-grid-ordering-handler',
       actions: [ACTION_DATA_GRID_ORDERING_DISABLE_ALL],
       contexts: [DATA_CONTEXT_DV_DDM, DATA_CONTEXT_DV_DDM_RESULT_INDEX, DATA_CONTEXT_DV_RESULT_KEY],
-      isHidden(context, action) {
+      isHidden(context) {
         const model = context.get(DATA_CONTEXT_DV_DDM)!;
         const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
 
-        if (action === ACTION_DATA_GRID_ORDERING_DISABLE_ALL) {
-          const constraints = model.source.getAction(resultIndex, IDatabaseDataConstraintAction);
-          return !constraints.orderConstraints.length;
-        }
-
-        return false;
+        return !getResultSetOrder(model, resultIndex)?.active;
       },
       isDisabled: context => {
         const model = context.get(DATA_CONTEXT_DV_DDM)!;
         return model.isLoading();
       },
-      handler: async (context, action) => {
+      handler: context => {
         const model = context.get(DATA_CONTEXT_DV_DDM)!;
         const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
-
-        switch (action) {
-          case ACTION_DATA_GRID_ORDERING_DISABLE_ALL: {
-            const constraints = model.source.getAction(resultIndex, IDatabaseDataConstraintAction);
-
-            await model.request(() => {
-              constraints.deleteOrders();
-            });
-
-            break;
-          }
-        }
+        getResultSetOrder(model, resultIndex)?.clear();
       },
     });
   }

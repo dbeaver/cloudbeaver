@@ -19,7 +19,8 @@ import {
   DATA_CONTEXT_DV_SIMPLE,
   DatabaseDataFeature,
   DataPresentationService,
-  IDatabaseDataConstraintAction,
+  hasFiltersOrOrder,
+  resetFiltersAndOrder,
   IDatabaseDataSelectAction,
   type IGridDataKey,
   isResultSetDataSource,
@@ -175,9 +176,7 @@ export class SpreadsheetBootstrap extends Bootstrap {
             return false;
           }
 
-          const constraints = model.source.getAction(resultIndex, IDatabaseDataConstraintAction);
-
-          return constraints.orderConstraints.length > 0 || constraints.filterConstraints.length > 0;
+          return hasFiltersOrOrder(model, resultIndex);
         }
 
         return [
@@ -201,11 +200,7 @@ export class SpreadsheetBootstrap extends Bootstrap {
           const model = context.get(DATA_CONTEXT_DV_DDM)!;
           const resultIndex = context.get(DATA_CONTEXT_DV_DDM_RESULT_INDEX)!;
 
-          const constraints = model.source.getAction(resultIndex, IDatabaseDataConstraintAction);
-
-          await model.request(() => {
-            constraints.deleteData();
-          });
+          await resetFiltersAndOrder(model, resultIndex);
         }
 
         if (action === ACTION_DATA_GRID_PIN_COLUMN) {
