@@ -53,6 +53,7 @@ export const ResourceManagerTree: React.FC<Props> = observer(function ResourceMa
   const navNodeInfoResource = useService(NavNodeInfoResource);
   const projectInfoResource = useService(ProjectInfoResource);
   const resourceManagerPanelService = useService(ResourceManagerPanelService);
+
   const [tree, setTree] = useState<IElementsTree | null>(null);
 
   useExecutor({
