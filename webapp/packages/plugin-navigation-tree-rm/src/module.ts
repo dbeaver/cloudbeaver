@@ -7,7 +7,7 @@
  */
 
 import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
-import { PluginBootstrap } from './PluginBootstrap.js';
+import { NavigationTreeRMBootstrap } from './NavigationTreeRMBootstrap.js';
 import { ResourceManagerPanelService } from './ResourceManagerPanel/ResourceManagerPanelService.js';
 import { ResourceFoldersBootstrap } from './NavNodes/ResourceFoldersBootstrap.js';
 import { NavTreeRMContextMenuBootstrap } from './NavTreeRMContextMenuBootstrap.js';
@@ -18,7 +18,7 @@ export default ModuleRegistry.add({
 
   configure: serviceCollection => {
     serviceCollection
-      .addSingleton(Bootstrap, PluginBootstrap)
+      .addSingleton(Bootstrap, NavigationTreeRMBootstrap)
       .addSingleton(ResourceManagerPanelService)
       .addSingleton(ResourceFoldersBootstrap)
       .addSingleton(NavTreeRMContextMenuBootstrap)

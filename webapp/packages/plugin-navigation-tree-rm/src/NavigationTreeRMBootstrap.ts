@@ -12,7 +12,7 @@ import { ResourceFoldersBootstrap } from './NavNodes/ResourceFoldersBootstrap.js
 import { NavTreeRMContextMenuBootstrap } from './NavTreeRMContextMenuBootstrap.js';
 
 @injectable(() => [ResourceManagerPanelService, ResourceFoldersBootstrap, NavTreeRMContextMenuBootstrap])
-export class PluginBootstrap extends Bootstrap {
+export class NavigationTreeRMBootstrap extends Bootstrap {
   constructor(
     private readonly resourceManagerPanelService: ResourceManagerPanelService,
     private readonly resourceFoldersBootstrap: ResourceFoldersBootstrap,
