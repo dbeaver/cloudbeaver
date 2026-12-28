@@ -12,7 +12,7 @@ import { NavNodeInfoResource, NavTreeResource } from '@cloudbeaver/core-navigati
 import type { NavigatorNodeFilter } from '@cloudbeaver/core-sdk';
 
 import type { NavFilterMasks } from './NavNodeFilters.js';
-import { NavNodeFiltersResource } from './NavUserFiltersResource.js';
+import { NavNodeFiltersResource } from './NavNodeFiltersResource.js';
 
 @injectable(() => [NavNodeInfoResource, NavTreeResource, UserInfoResource, ConnectionInfoResource])
 export class NavAllUsersFiltersResource extends NavNodeFiltersResource {

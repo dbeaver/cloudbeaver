@@ -14,7 +14,8 @@ import { ActionService } from '@cloudbeaver/core-view';
 import { ACTION_RESET_ALL_USERS_FILTERS, ACTION_RESET_USER_FILTERS } from './ACTION_RESET_FILTERS.js';
 import { MENU_NAVIGATION_TREE_FILTERS } from './MENU_NAVIGATION_TREE_FILTERS.js';
 import { NavAllUsersFiltersResource } from './NavAllUsersFiltersResource.js';
-import { type NavNodeFiltersResource, NavUserFiltersResource } from './NavUserFiltersResource.js';
+import type { NavNodeFiltersResource } from './NavNodeFiltersResource.js';
+import { NavUserFiltersResource } from './NavUserFiltersResource.js';
 
 @injectable(() => [ActionService, NavUserFiltersResource, NavAllUsersFiltersResource, NotificationService])
 export class NavFiltersResetService {
