@@ -238,6 +238,22 @@ describe('result set ordering', () => {
     expect(sortRows({ ...context, orders: [] })).toBe(context.keys);
   });
 
+  test('orders timestamps within one millisecond before applying the secondary column', async () => {
+    const sortRows = await getRowSorter(new ClientOrderingHandler(new DataValueComparatorService()));
+    const context = createContext();
+    const rows = [
+      ['2026-01-01T12:00:00.123999Z', 'c'],
+      ['2026-01-01T12:00:00.123001Z', 'a'],
+      ['2026-01-01T15:00:00.123001000+03:00', 'b'],
+    ];
+
+    context.columns = [{ ...column(3, 'DATETIME'), typeName: 'TIMESTAMP' }, column(7, 'STRING')];
+    context.keys = context.keys.slice(0, rows.length);
+    context.getRow = key => rows[key.index]!;
+
+    expect(sortRows(context).map(key => key.index)).toEqual([2, 1, 0]);
+  });
+
   test('uses the SQL type name to distinguish DATE from other DATETIME columns', async () => {
     const service = new DataValueComparatorService();
     const client = new ClientOrderingHandler(service);
@@ -354,6 +370,17 @@ describe('data value comparators', () => {
       expect(compare(null, 0)).toBeLessThan(0);
       expect(compare('null', null)).toBeGreaterThan(0);
     }
+  });
+
+  test('preserves fractional seconds beyond milliseconds for TIME and TIMESTAMP', () => {
+    const service = new DataValueComparatorService();
+    const time = service.getComparator(DatabaseDataType.Time);
+    const timestamp = service.getComparator(DatabaseDataType.DateTime);
+
+    expect(time('12:00:00.123000001', '12:00:00.123000002')).toBeLessThan(0);
+    expect(time('12:00:00.1234', '12:00:00.123400')).toBe(0);
+    expect(time('12:00:00', '12:00:00.000001')).toBeLessThan(0);
+    expect(timestamp('2026-01-01 12:00:00.123999', '2026-01-01 12:00:00.123001')).toBeGreaterThan(0);
   });
 
   test('compares dates, timestamps and times independently', () => {

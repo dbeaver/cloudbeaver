@@ -68,11 +68,32 @@ function compareNumbers(left: DataValue, right: DataValue): number {
   return order === 0 ? 0 : x.sign * order;
 }
 
-function compareDates(left: DataValue, right: DataValue): number {
-  const a = Date.parse(String(left));
-  const b = Date.parse(String(right));
+function parseDate(value: DataValue) {
+  const text = String(value);
+  // Date.parse only preserves milliseconds. Keep finer digits separate from the timezone offset.
+  const match = /(:\d{2}\.\d{3})(\d+)/.exec(text);
 
-  return Number.isNaN(a) || Number.isNaN(b) ? compareText(left, right) : a - b;
+  return {
+    milliseconds: Date.parse(match ? text.replace(match[0], match[1]!) : text),
+    remainder: match?.[2] ?? '',
+  };
+}
+
+function compareDates(left: DataValue, right: DataValue): number {
+  const a = parseDate(left);
+  const b = parseDate(right);
+
+  if (Number.isNaN(a.milliseconds) || Number.isNaN(b.milliseconds)) {
+    return compareText(left, right);
+  }
+
+  if (a.milliseconds !== b.milliseconds) {
+    return a.milliseconds - b.milliseconds;
+  }
+
+  const length = Math.max(a.remainder.length, b.remainder.length);
+
+  return compareLexicographically(a.remainder.padEnd(length, '0'), b.remainder.padEnd(length, '0'));
 }
 
 function compareTimes(left: DataValue, right: DataValue): number {
