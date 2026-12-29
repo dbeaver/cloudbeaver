@@ -170,6 +170,7 @@ export class AIChatMessageService {
 
           conversation.time = data.conversation.time;
           conversation.waitingForResponse = data.conversation.waitingForResponse;
+          conversation.canUseNotebook = data.conversation.canUseNotebook;
         });
       }
     }

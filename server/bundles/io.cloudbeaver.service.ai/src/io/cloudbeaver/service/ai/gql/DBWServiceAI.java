@@ -121,6 +121,13 @@ public interface DBWServiceAI extends DBWService {
     @WebAction
     boolean deleteChatConversation(@NotNull WebSession webSession, @NotNull String conversationId) throws DBWebException;
 
+    @WebAction
+    boolean saveChatNotebook(
+        @NotNull WebSession webSession,
+        @NotNull String conversationId,
+        @WebParameterSecure @NotNull String content
+    ) throws DBWebException;
+
     @NotNull
     @WebAction
     List<WebAIChatConversation> getChatConversations(

@@ -121,6 +121,19 @@ public class WebAIChatConversation {
         return webSession.getAttribute(WebServiceAI.AI_WAITING_ATTR + conversation.getId()) != null;
     }
 
+    public boolean getCanUseNotebook() throws DBException {
+        return webSession.getUserId() != null && webSession.isAuthorizedInSecurityManager()
+            && WebAIUtils.getAiChatSession(webSession).canUseNotebook(conversation);
+    }
+
+    @Nullable
+    public String getNotebook() throws DBException {
+        if (!getCanUseNotebook()) {
+            throw new DBException("Conversation notebook is unavailable");
+        }
+        return WebAIUtils.getAiChatSession(webSession).readNotebook(webSession.getProgressMonitor(), conversation);
+    }
+
     @Nullable
     public WebAIChatConversationMetrics getMetrics() {
         return metrics;

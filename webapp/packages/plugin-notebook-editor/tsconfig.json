@@ -38,6 +38,9 @@
       "path": "../core-resource-manager"
     },
     {
+      "path": "../core-sdk"
+    },
+    {
       "path": "../core-ui"
     },
     {
@@ -45,6 +48,9 @@
     },
     {
       "path": "../core-view"
+    },
+    {
+      "path": "../plugin-ai-chat"
     },
     {
       "path": "../plugin-navigation-tabs"

@@ -9,21 +9,22 @@ import { observer } from 'mobx-react-lite';
 
 import { useService } from '@cloudbeaver/core-di';
 import { Tab, TabTitle } from '@cloudbeaver/core-ui';
-import { getPathName } from '@cloudbeaver/core-utils';
 import type { TabHandlerTabComponent } from '@cloudbeaver/plugin-navigation-tabs';
 
-import { type INotebookTabState, NotebookTabService } from './NotebookTabService.js';
+import type { NotebookSource } from './NotebookEditorService.js';
+import { NotebookTabService } from './NotebookTabService.js';
 
-export const NotebookTab: TabHandlerTabComponent<INotebookTabState> = observer(function NotebookTab({ tab, onSelect, onClose }) {
+export const NotebookTab: TabHandlerTabComponent<NotebookSource> = observer(function NotebookTab({ tab, onSelect, onClose }) {
   const notebookTabService = useService(NotebookTabService);
 
   const document = notebookTabService.documents.get(tab.id);
-  const key = tab.handlerState.resourceKey;
+  const title = notebookTabService.getTitle(tab.handlerState);
+  const tooltip = 'resourceKey' in tab.handlerState ? tab.handlerState.resourceKey : title;
 
   return (
-    <Tab tabId={tab.id} title={key} onOpen={() => onSelect(tab.id)} onClose={onClose ? () => onClose(tab.id) : undefined}>
+    <Tab tabId={tab.id} title={tooltip} onOpen={() => onSelect(tab.id)} onClose={onClose ? () => onClose(tab.id) : undefined}>
       <TabTitle>
-        {getPathName(key)}
+        {title}
         {document?.dirty ? ' *' : ''}
       </TabTitle>
     </Tab>

@@ -12,7 +12,9 @@ import { NotificationService } from '@cloudbeaver/core-events';
 import { NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
 import { isResourceOfType, type ProjectInfo, ProjectInfoResource, ProjectsService } from '@cloudbeaver/core-projects';
 import { getRmResourceKey, getRmResourcePath, ResourceManagerResource } from '@cloudbeaver/core-resource-manager';
+import { GraphQLService } from '@cloudbeaver/core-sdk';
 import { createPath, getPathParent, getPathParents } from '@cloudbeaver/core-utils';
+import { AIChatConversationsResource } from '@cloudbeaver/plugin-ai-chat';
 import type { IElementsTree } from '@cloudbeaver/plugin-navigation-tree';
 import { getResourceKeyFromNodeId, ResourceManagerPanelService } from '@cloudbeaver/plugin-navigation-tree-rm';
 import { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
@@ -21,6 +23,8 @@ import { createSqlCell } from './notebookCells.js';
 import { NotebookDocument } from './NotebookDocument.js';
 
 export const NOTEBOOK_TYPE_ID = 'notebook';
+
+export type NotebookSource = { resourceKey: string } | { conversationId: string };
 
 const NewNotebookDialog = importLazyComponent(() => import('./NewNotebookDialog.js').then(m => m.NewNotebookDialog));
 
@@ -33,6 +37,8 @@ const NewNotebookDialog = importLazyComponent(() => import('./NewNotebookDialog.
   NavNodeInfoResource,
   CommonDialogService,
   NotificationService,
+  GraphQLService,
+  AIChatConversationsResource,
 ])
 export class NotebookEditorService {
   constructor(
@@ -44,6 +50,8 @@ export class NotebookEditorService {
     private readonly navNodeInfoResource: NavNodeInfoResource,
     private readonly commonDialogService: CommonDialogService,
     private readonly notificationService: NotificationService,
+    private readonly graphQLService: GraphQLService,
+    private readonly aiChatConversationsResource: AIChatConversationsResource,
   ) {}
 
   get enabled(): boolean {
@@ -120,16 +128,30 @@ export class NotebookEditorService {
     }
   }
 
-  async read(key: string): Promise<NotebookDocument> {
-    const text = await this.resourceManagerResource.readText(key);
+  async read(source: NotebookSource): Promise<NotebookDocument> {
+    if ('conversationId' in source) {
+      const { conversation } = await this.graphQLService.sdk.getChatNotebook(source);
+
+      return conversation.notebook == null ? NotebookDocument.create() : new NotebookDocument(conversation.notebook);
+    }
+
+    const text = await this.resourceManagerResource.readText(source.resourceKey);
 
     return new NotebookDocument(text);
   }
 
-  async save(key: string, document: NotebookDocument): Promise<void> {
-    const project = this.projectInfoResource.get(getRmResourceKey(key).projectId);
+  canSave(source: NotebookSource): boolean {
+    if ('conversationId' in source) {
+      return !!this.aiChatConversationsResource.get(source.conversationId)?.canUseNotebook;
+    }
 
-    if (!document.dirty || document.saving || !project || !this.canEdit(project)) {
+    const project = this.projectInfoResource.get(getRmResourceKey(source.resourceKey).projectId);
+
+    return !!project && this.canEdit(project);
+  }
+
+  async save(source: NotebookSource, document: NotebookDocument): Promise<void> {
+    if (!document.dirty || document.saving || !this.canSave(source)) {
       return;
     }
 
@@ -138,7 +160,12 @@ export class NotebookEditorService {
     document.saving = true;
 
     try {
-      await this.resourceManagerResource.writeText(key, snapshot.text, true);
+      if ('conversationId' in source) {
+        await this.graphQLService.sdk.saveChatNotebook({ conversationId: source.conversationId, content: snapshot.text });
+      } else {
+        await this.resourceManagerResource.writeText(source.resourceKey, snapshot.text, true);
+      }
+
       document.markSaved(snapshot.revision);
     } catch (error) {
       this.notificationService.logException(error as Error, 'plugin_notebook_save_error');
@@ -147,7 +174,12 @@ export class NotebookEditorService {
     }
   }
 
-  canRead(key: string): boolean {
+  canRead(source: NotebookSource): boolean {
+    if ('conversationId' in source) {
+      return this.canSave(source);
+    }
+
+    const key = source.resourceKey;
     const project = this.projectInfoResource.get(getRmResourceKey(key).projectId);
     const type = project && this.projectInfoResource.getResourceType(project, NOTEBOOK_TYPE_ID);
 
