@@ -9,7 +9,7 @@ import { action, computed, makeObservable, observable } from 'mobx';
 
 import { schema } from '@cloudbeaver/core-utils';
 
-import { cellSchema, type INotebookCell, readCell, writeCell } from './notebookCells.js';
+import { cellSchema, type INotebookCell, NotebookCellModel } from './NotebookCellModel.js';
 
 const notebookSchema = schema.looseObject({
   nbformat: schema.literal(4),
@@ -21,7 +21,7 @@ const notebookSchema = schema.looseObject({
 });
 
 export class NotebookDocument {
-  readonly cells: INotebookCell[];
+  readonly cells: NotebookCellModel[];
   saving = false;
 
   private readonly original: schema.infer<typeof notebookSchema>;
@@ -33,7 +33,7 @@ export class NotebookDocument {
     const language = data.metadata.language_info?.name ?? data.metadata.kernelspec?.language;
 
     this.original = data;
-    this.cells = data.cells.map(cell => readCell(cell, language));
+    this.cells = data.cells.map(cell => NotebookCellModel.fromJupyter(cell, language));
 
     makeObservable<this, 'revision' | 'savedRevision'>(this, {
       cells: observable.shallow,
@@ -58,7 +58,9 @@ export class NotebookDocument {
   }
 
   add(cell: INotebookCell, index = this.cells.length): void {
-    this.cells.splice(index, 0, cell);
+    const model = cell instanceof NotebookCellModel ? cell : new NotebookCellModel(cell.original, cell.kind, cell.source, cell.key);
+
+    this.cells.splice(index, 0, model);
     this.revision++;
   }
 
@@ -66,7 +68,7 @@ export class NotebookDocument {
     const cell = this.cells[index];
 
     if (cell && cell.kind !== 'other' && cell.source !== source) {
-      this.cells[index] = { ...cell, source };
+      this.cells[index] = cell.withSource(source);
       this.revision++;
     }
   }
@@ -89,7 +91,7 @@ export class NotebookDocument {
   }
 
   snapshot(): { text: string; revision: number } {
-    const cells = this.cells.map(writeCell);
+    const cells = this.cells.map(cell => cell.toJupyter());
 
     return { text: JSON.stringify({ ...this.original, cells }, null, 2), revision: this.revision };
   }
