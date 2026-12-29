@@ -10,7 +10,7 @@ import { observer } from 'mobx-react-lite';
 import { Cell, IconOrImage, s, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { Button } from '@dbeaver/ui-kit';
 
-import { createMarkdownCell, createSqlCell } from './notebookCells.js';
+import { NotebookCellModel } from './NotebookCellModel.js';
 import type { NotebookDocument } from './NotebookDocument.js';
 import { useNotebookDrop } from './useNotebookDrop.js';
 import style from './NotebookPanel.module.css';
@@ -30,11 +30,11 @@ export const NotebookInsert = observer(function NotebookInsert({ document, index
   const sqlLabel = translate('plugin_notebook_add_sql');
 
   function addMarkdown() {
-    document.add(createMarkdownCell(), index);
+    document.add(NotebookCellModel.createMarkdown(), index);
   }
 
   function addSql() {
-    document.add(createSqlCell(), index);
+    document.add(NotebookCellModel.createSql(), index);
   }
 
   if (document.cells.length === 0) {
