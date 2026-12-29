@@ -61,12 +61,6 @@ export const NotebookSqlCell = observer(function NotebookSqlCell({ tabId, ...pro
   const canRun = context && notebookExecutionService.canExecute(context) && !model?.isLoading() && !disabled;
   const executeLabel = translate('sql_editor_sql_execution_button_tooltip');
 
-  function execute() {
-    if (cell && canRun) {
-      notebookExecutionService.execute(tabId, cell);
-    }
-  }
-
   return (
     <NotebookCell {...props} label={label}>
       <header className={s(styles, { codeHeader: true })}>
@@ -75,10 +69,9 @@ export const NotebookSqlCell = observer(function NotebookSqlCell({ tabId, ...pro
           name="/icons/sql_exec.svg"
           title={connectionKey ? executeLabel : translate('plugin_notebook_select_connection')}
           aria-label={executeLabel}
-          aria-keyshortcuts="Control+Enter Meta+Enter"
           disabled={!canRun}
           img
-          onClick={execute}
+          onClick={() => notebookExecutionService.execute(tabId, cell)}
         />
         <ActionIconButton
           name="/icons/ai_insert_query.svg"
@@ -104,31 +97,18 @@ export const NotebookSqlCell = observer(function NotebookSqlCell({ tabId, ...pro
           onClick={() => copy(cell.source, true)}
         />
       </header>
-      <div
-        onKeyDownCapture={event => {
-          if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
-            event.preventDefault();
-            event.stopPropagation();
-
-            if (!event.repeat) {
-              execute();
-            }
-          }
-        }}
-      >
-        <SQLCodeEditor
-          className={s(styles, { sql: true })}
-          value={cell.source}
-          extensions={extensions}
-          readonly={readOnly}
-          tabIndentation={false}
-          foldGutter={false}
-          highlightActiveLine
-          lineWrapping
-          syntaxHighlighting
-          onChange={value => document.edit(index, value)}
-        />
-      </div>
+      <SQLCodeEditor
+        className={s(styles, { sql: true })}
+        value={cell.source}
+        extensions={extensions}
+        readonly={readOnly}
+        tabIndentation={false}
+        foldGutter={false}
+        highlightActiveLine
+        lineWrapping
+        syntaxHighlighting
+        onChange={value => document.edit(index, value)}
+      />
       {model && <NotebookCellResult key={model.id} model={model} />}
     </NotebookCell>
   );
