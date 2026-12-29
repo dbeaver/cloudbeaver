@@ -6764,6 +6764,9 @@ importers:
       '@cloudbeaver/core-executor':
         specifier: workspace:*
         version: link:../core-executor
+      '@cloudbeaver/core-localization':
+        specifier: workspace:*
+        version: link:../core-localization
       '@cloudbeaver/core-navigation-tree':
         specifier: workspace:*
         version: link:../core-navigation-tree
