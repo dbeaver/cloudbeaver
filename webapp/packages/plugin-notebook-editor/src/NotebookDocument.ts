@@ -9,31 +9,49 @@ import { action, computed, makeObservable, observable } from 'mobx';
 
 import { schema } from '@cloudbeaver/core-utils';
 
-import { cellSchema, type INotebookCell, NotebookCellModel } from './NotebookCellModel.js';
+import { CELL_SCHEMA } from './CELL_SCHEMA.js';
+import { type INotebookCell, NotebookCellModel } from './NotebookCellModel.js';
+import { NOTEBOOK_CELL_PRESETS } from './notebookCellPresets.js';
 
-const notebookSchema = schema.looseObject({
+const NOTEBOOK_SCHEMA = schema.looseObject({
   nbformat: schema.literal(4),
-  cells: schema.array(cellSchema),
+  cells: schema.array(CELL_SCHEMA),
   metadata: schema.looseObject({
     language_info: schema.looseObject({ name: schema.unknown().optional() }).nullish(),
     kernelspec: schema.looseObject({ language: schema.unknown().optional() }).nullish(),
   }),
 });
 
+const DEFAULT_NOTEBOOK_DOCUMENT_DATA = {
+  nbformat: 4,
+  nbformat_minor: 5,
+  metadata: { language_info: { name: NOTEBOOK_CELL_PRESETS.SQL.language } },
+  cells: [],
+} satisfies schema.infer<typeof NOTEBOOK_SCHEMA>;
+
 export class NotebookDocument {
   readonly cells: NotebookCellModel[];
+  readonly defaultLanguage?: string;
   saving = false;
 
-  private readonly original: schema.infer<typeof notebookSchema>;
+  private readonly original: schema.infer<typeof NOTEBOOK_SCHEMA>;
   private revision = 0;
   private savedRevision = 0;
 
   constructor(text: string) {
-    const data = notebookSchema.parse(JSON.parse(text));
-    const language = data.metadata.language_info?.name ?? data.metadata.kernelspec?.language;
+    const data = NOTEBOOK_SCHEMA.parse(JSON.parse(text));
+    const language = data.metadata.language_info?.name;
+    const kernelLanguage = data.metadata.kernelspec?.language;
 
     this.original = data;
-    this.cells = data.cells.map(cell => NotebookCellModel.fromJupyter(cell, language));
+
+    if (typeof language === 'string') {
+      this.defaultLanguage = language;
+    } else if (typeof kernelLanguage === 'string') {
+      this.defaultLanguage = kernelLanguage;
+    }
+
+    this.cells = data.cells.map(cell => NotebookCellModel.fromJupyter(cell, this.defaultLanguage));
 
     makeObservable<this, 'revision' | 'savedRevision'>(this, {
       cells: observable.shallow,
@@ -50,15 +68,19 @@ export class NotebookDocument {
   }
 
   static create(): NotebookDocument {
-    return new NotebookDocument(JSON.stringify({ nbformat: 4, nbformat_minor: 5, metadata: { language_info: { name: 'sql' } }, cells: [] }));
+    return new NotebookDocument(JSON.stringify(DEFAULT_NOTEBOOK_DOCUMENT_DATA));
   }
 
   get dirty(): boolean {
     return this.savedRevision !== this.revision;
   }
 
+  get isSqlNotebook(): boolean {
+    return this.defaultLanguage?.toLowerCase() === NOTEBOOK_CELL_PRESETS.SQL.language;
+  }
+
   add(cell: INotebookCell, index = this.cells.length): void {
-    const model = cell instanceof NotebookCellModel ? cell : new NotebookCellModel(cell.original, cell.kind, cell.source, cell.key);
+    const model = new NotebookCellModel(cell.original, this.defaultLanguage, cell.source, cell.key);
 
     this.cells.splice(index, 0, model);
     this.revision++;
@@ -67,7 +89,7 @@ export class NotebookDocument {
   edit(index: number, source: string): void {
     const cell = this.cells[index];
 
-    if (cell && cell.kind !== 'other' && cell.source !== source) {
+    if (cell && (cell.isMarkdown || cell.isCode) && cell.source !== source) {
       this.cells[index] = cell.withSource(source);
       this.revision++;
     }

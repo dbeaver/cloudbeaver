@@ -45,8 +45,8 @@ export const NotebookSqlCell = observer(function NotebookSqlCell(props: INoteboo
 
   return (
     <NotebookCell {...props} label={label}>
-      <header className={s(styles, { sqlHeader: true })}>
-        <code>{cell.kind}</code>
+      <header className={s(styles, { codeHeader: true })}>
+        <code>{cell.language?.toLowerCase()}</code>
         <ActionIconButton
           name="/icons/ai_insert_query.svg"
           title={openLabel}

@@ -14,8 +14,9 @@ import { DATA_CONTEXT_ELEMENTS_TREE, MENU_ELEMENTS_TREE_TOOLS, MENU_NAVIGATION_T
 import { DATA_CONTEXT_RESOURCE_MANAGER_TREE_RESOURCE_TYPE_ID, ResourceManagerPanelService } from '@cloudbeaver/plugin-navigation-tree-rm';
 
 import { ACTION_NEW_NOTEBOOK } from './Actions/ACTION_NEW_NOTEBOOK.js';
+import { DATA_CONTEXT_NOTEBOOK } from './DATA_CONTEXT_NOTEBOOK.js';
+import { MENU_NOTEBOOK_FOOTER } from './MENU_NOTEBOOK_FOOTER.js';
 import { NOTEBOOK_TYPE_ID, NotebookEditorService } from './NotebookEditorService.js';
-import { DATA_CONTEXT_NOTEBOOK, MENU_NOTEBOOK_FOOTER } from './notebookContext.js';
 import { NotebookTabService } from './NotebookTabService.js';
 
 const ConversationNotebookMenuItem = importLazyComponent(() => import('./ConversationNotebookMenuItem.js').then(m => m.ConversationNotebookMenuItem));
