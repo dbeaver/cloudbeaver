@@ -11,6 +11,7 @@ import { useCallback, useId } from 'react';
 import {
   Card,
   CardHeader,
+  CardSection,
   CardTitle,
   Combobox,
   ConfirmationDialog,
@@ -99,22 +100,24 @@ export const ServerConfigurationDriversForm = observer<Props>(function ServerCon
       <CardHeader>
         <CardTitle id={titleId}>{translate('administration_disabled_drivers_title')}</CardTitle>
       </CardHeader>
-      <Container maximum gap parent>
-        <Combobox
-          keySelector={item => item.id}
-          valueSelector={value => value.name || value.id}
-          iconSelector={value => value.icon}
-          isDisabled={item => serverConfig.disabledDrivers?.includes(item.id) ?? false}
-          items={drivers}
-          placeholder={translate('administration_disabled_drivers_search_placeholder')}
-          onSelect={handleSelect}
-        />
-        <Tags className={s(styles, { wrapper: true })}>
-          {tags.map(tag => (
-            <Tag key={tag.id} id={tag.id} label={tag.label} icon={tag.icon} onRemove={handleRemove} />
-          ))}
-        </Tags>
-      </Container>
+      <CardSection>
+        <Container maximum gap compact>
+          <Combobox
+            keySelector={item => item.id}
+            valueSelector={value => value.name || value.id}
+            iconSelector={value => value.icon}
+            isDisabled={item => serverConfig.disabledDrivers?.includes(item.id) ?? false}
+            items={drivers}
+            placeholder={translate('administration_disabled_drivers_search_placeholder')}
+            onSelect={handleSelect}
+          />
+          <Tags className={s(styles, { wrapper: true })}>
+            {tags.map(tag => (
+              <Tag key={tag.id} id={tag.id} label={tag.label} icon={tag.icon} onRemove={handleRemove} />
+            ))}
+          </Tags>
+        </Container>
+      </CardSection>
     </Card>
   );
 });
