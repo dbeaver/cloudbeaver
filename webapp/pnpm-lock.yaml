@@ -5110,6 +5110,9 @@ importers:
       '@cloudbeaver/plugin-object-viewer':
         specifier: workspace:*
         version: link:../plugin-object-viewer
+      '@dbeaver/database-commons':
+        specifier: workspace:*
+        version: link:../../common-typescript/@dbeaver/database-commons
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers

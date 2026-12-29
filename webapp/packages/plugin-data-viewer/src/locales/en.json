@@ -63,6 +63,10 @@
   "settings_data_editor_fetch_max_description": "Maximum number of rows to fetch",
   "settings_data_editor_fetch_default_name": "Default fetch size",
   "settings_data_editor_fetch_default_description": "Default number of rows to fetch",
+  "settings_data_editor_ordering_mode": "Ordering mode",
+  "settings_data_editor_ordering_mode_description": "The client sorts only the loaded rows. Server sorting can rerun the query.",
+  "settings_data_editor_ordering_server": "Always on server",
+  "settings_data_editor_ordering_client": "Always on client",
   "plugin_data_viewer_no_available_presentation": "No available presentation",
   "plugin_data_viewer_result_set_save_success": "Saved successfully",
   "plugin_data_viewer_fetch_size": "Fetch size"

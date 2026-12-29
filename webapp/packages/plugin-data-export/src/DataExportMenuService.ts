@@ -90,23 +90,25 @@ export class DataExportMenuService {
             throw new Error('Result must be provided');
           }
 
-          if (!source.options) {
+          const options = source.getRequestOptions();
+
+          if (!options) {
             throw new Error('Source options must be provided');
           }
 
           this.commonDialogService.open(DataExportDialog, {
-            connectionKey: source.options.connectionKey,
+            connectionKey: options.connectionKey,
             contextId: source.executionContext?.context?.id,
-            containerNodePath: source.options.containerNodePath,
+            containerNodePath: options.containerNodePath,
             resultId: result.id,
             name: model.name ?? undefined,
             fileName: withTimestamp(model.name ?? this.localizationService.translate('data_transfer_dialog_title')),
-            query: source.options.query,
+            query: options.query,
             filter: {
-              constraints: source.options.constraints,
-              where: source.options.whereFilter,
-              anyConstraint: source.options.anyConstraint,
-              shouldUseDisjunctive: source.options.shouldUseDisjunctive,
+              constraints: options.constraints,
+              where: options.whereFilter,
+              anyConstraint: options.anyConstraint,
+              shouldUseDisjunctive: options.shouldUseDisjunctive,
             },
           });
         }

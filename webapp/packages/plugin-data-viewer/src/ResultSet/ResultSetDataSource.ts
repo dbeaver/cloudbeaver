@@ -14,6 +14,8 @@ import { AsyncTaskInfoService } from '@cloudbeaver/core-root';
 import type { GraphQLService, SqlRowIdentifier, SqlRowIdentifierState } from '@cloudbeaver/core-sdk';
 
 import { DatabaseDataSource } from '../DatabaseDataModel/DatabaseDataSource.js';
+import type { DataOrderingService } from '../DatabaseDataModel/Ordering/DataOrderingService.js';
+import { withOrdering } from '../DatabaseDataModel/Ordering/orderConstraints.js';
 import { type IDatabaseDataOptions } from '../DatabaseDataModel/IDatabaseDataOptions.js';
 import type { IDatabaseResultSet } from '../DatabaseDataModel/IDatabaseResultSet.js';
 import {
@@ -40,6 +42,8 @@ import { DatabaseDataFeature } from '../DatabaseDataModel/IDatabaseDataSource.js
 import { IDatabaseReferencesAction } from '../DatabaseDataModel/Actions/IDatabaseReferencesAction.js';
 import { ResultSetReferencesAction } from '../DatabaseDataModel/Actions/ResultSet/ResultSetReferencesAction.js';
 
+type ResultInitializer = (result: IDatabaseResultSet) => void;
+
 export interface IRowIdentifierInfo {
   state: SqlRowIdentifierState | null;
   identifier: SqlRowIdentifier | null;
@@ -59,6 +63,7 @@ export abstract class ResultSetDataSource<TOptions extends IDatabaseDataOptions 
     override readonly serviceProvider: IServiceProvider,
     protected graphQLService: GraphQLService,
     protected asyncTaskInfoService: AsyncTaskInfoService,
+    private readonly dataOrderingService: DataOrderingService,
   ) {
     super(serviceProvider);
     this.totalCountRequestTask = null;
@@ -89,6 +94,49 @@ export abstract class ResultSetDataSource<TOptions extends IDatabaseDataOptions 
 
   protected override onPersistedStateLoaded(): void {
     applyPersistedDataFilterConstraints(this);
+  }
+
+  protected override getRefreshOptions(previous: Readonly<TOptions>): TOptions {
+    const options = super.getRefreshOptions(previous);
+
+    if (this.options && this.results[0]?.rowSorter) {
+      // Refresh the applied filters with the current order, leaving draft filters out.
+      options.constraints = withOrdering(options.constraints, this.options.constraints);
+    }
+
+    return options;
+  }
+
+  getRequestOptions(onResult?: (callback: ResultInitializer) => void): TOptions | null {
+    if (!this.options) {
+      return null;
+    }
+
+    const options = { ...this.options, constraints: this.options.constraints.map(constraint => ({ ...constraint })) };
+
+    // Requests without a local result (e.g. export) need the full ordering on the server.
+    if (onResult) {
+      this.dataOrderingService.prepareRequest({ source: this, options, onResult });
+    }
+
+    return options;
+  }
+
+  protected async requestWithOrdering(
+    prevResults: IDatabaseResultSet[],
+    request: (options: TOptions | null) => Promise<IDatabaseResultSet[]>,
+  ): Promise<IDatabaseResultSet[]> {
+    const callbacks: ResultInitializer[] = [];
+    const options = this.getRequestOptions(callback => callbacks.push(callback));
+    const results = await request(options);
+
+    if (results !== prevResults) {
+      for (const callback of callbacks) {
+        results.forEach(callback);
+      }
+    }
+
+    return results;
   }
 
   override isReadonly(resultIndex: number): boolean {

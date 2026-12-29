@@ -63,6 +63,10 @@
   "settings_data_editor_fetch_max_description": "Número máximo de filas que recuperar",
   "settings_data_editor_fetch_default_name": "Tamaño de recuperación predeterminado",
   "settings_data_editor_fetch_default_description": "Número predeterminado de filas que recuperar",
+  "settings_data_editor_ordering_mode": "Modo de ordenación",
+  "settings_data_editor_ordering_mode_description": "El cliente solo ordena las filas cargadas. La ordenación en el servidor puede volver a ejecutar la consulta.",
+  "settings_data_editor_ordering_server": "Siempre en el servidor",
+  "settings_data_editor_ordering_client": "Siempre en el cliente",
   "plugin_data_viewer_no_available_presentation": "No hay presentación disponible",
   "plugin_data_viewer_result_set_save_success": "Guardado correctamente",
   "plugin_data_viewer_fetch_size": "Tamaño de recuperación"

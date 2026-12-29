@@ -14,6 +14,7 @@ import { GraphQLService } from '@cloudbeaver/core-sdk';
 import { ContainerDataSource } from './ContainerDataSource.js';
 import { DatabaseDataModel } from './DatabaseDataModel/DatabaseDataModel.js';
 import type { IDatabaseDataModel } from './DatabaseDataModel/IDatabaseDataModel.js';
+import { DataOrderingService } from './DatabaseDataModel/Ordering/DataOrderingService.js';
 import { DataViewerService } from './DataViewerService.js';
 import { DataViewerSettingsService } from './DataViewerSettingsService.js';
 import { TableViewerStorageService } from './TableViewer/TableViewerStorageService.js';
@@ -24,6 +25,7 @@ import { TableViewerStorageService } from './TableViewer/TableViewerStorageServi
   TableViewerStorageService,
   GraphQLService,
   AsyncTaskInfoService,
+  DataOrderingService,
   ConnectionExecutionContextService,
   DataViewerService,
   DataViewerSettingsService,
@@ -35,6 +37,7 @@ export class DataViewerTableService {
     private readonly tableViewerStorageService: TableViewerStorageService,
     private readonly graphQLService: GraphQLService,
     private readonly asyncTaskInfoService: AsyncTaskInfoService,
+    private readonly dataOrderingService: DataOrderingService,
     private readonly connectionExecutionContextService: ConnectionExecutionContextService,
     private readonly dataViewerService: DataViewerService,
     private readonly dataViewerSettingsService: DataViewerSettingsService,
@@ -47,6 +50,7 @@ export class DataViewerTableService {
       this.serviceProvider,
       this.graphQLService,
       this.asyncTaskInfoService,
+      this.dataOrderingService,
       this.connectionExecutionContextService,
     );
 

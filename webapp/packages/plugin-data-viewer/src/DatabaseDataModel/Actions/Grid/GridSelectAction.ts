@@ -90,7 +90,7 @@ export class GridSelectAction<
             return;
           }
 
-          if (!current.some(key => GridDataKeysUtils.isEqual(key, focus.row))) {
+          if (currentIndex < 0) {
             for (let index = focusIndex; index >= 0; index--) {
               const previousElement = previous[index]!;
               const row = current.find(key => GridDataKeysUtils.isEqual(key, previousElement));
@@ -112,6 +112,9 @@ export class GridSelectAction<
             }
 
             this.focus({ ...this.focusedElement, row: current[current.length - 1]! });
+          } else if (currentIndex !== focusIndex) {
+            // The grid tracks a visual index even when the focused row key stays the same.
+            this.notifyFocus();
           }
         }
       },
@@ -292,11 +295,7 @@ export class GridSelectAction<
     }
 
     this.focusedElement = key;
-    this.actions.execute({
-      type: 'focus',
-      resultId: this.result.id,
-      key,
-    });
+    this.notifyFocus();
   }
 
   clear(): void {
@@ -313,6 +312,10 @@ export class GridSelectAction<
 
   override dispose(): void {
     this.validationDisposer();
+  }
+
+  private notifyFocus(): void {
+    this.actions.execute({ type: 'focus', resultId: this.result.id, key: this.focusedElement });
   }
 
   private validateSelection() {

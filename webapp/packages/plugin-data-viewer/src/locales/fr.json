@@ -63,6 +63,10 @@
   "settings_data_editor_fetch_max_description": "Nombre maximal de lignes à récupérer",
   "settings_data_editor_fetch_default_name": "Taille de récupération par défaut",
   "settings_data_editor_fetch_default_description": "Nombre par défaut de lignes à récupérer",
+  "settings_data_editor_ordering_mode": "Mode de tri",
+  "settings_data_editor_ordering_mode_description": "Le client trie uniquement les lignes chargées. Le tri sur le serveur peut relancer la requête.",
+  "settings_data_editor_ordering_server": "Toujours sur le serveur",
+  "settings_data_editor_ordering_client": "Toujours sur le client",
   "plugin_data_viewer_no_available_presentation": "Aucune présentation disponible",
   "plugin_data_viewer_result_set_save_success": "Enregistré avec succès",
   "plugin_data_viewer_fetch_size": "Taille de récupération"

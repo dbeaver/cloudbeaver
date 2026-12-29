@@ -25,6 +25,7 @@ import type { IResultSetBlobValue } from './DatabaseDataModel/Actions/ResultSet/
 import { ResultSetEditAction } from './DatabaseDataModel/Actions/ResultSet/ResultSetEditAction.js';
 import type { IDatabaseDataOptions } from './DatabaseDataModel/IDatabaseDataOptions.js';
 import type { IDatabaseResultSet } from './DatabaseDataModel/IDatabaseResultSet.js';
+import type { DataOrderingService } from './DatabaseDataModel/Ordering/DataOrderingService.js';
 import { ResultSetDataSource } from './ResultSet/ResultSetDataSource.js';
 import { DatabaseDataFeature } from './DatabaseDataModel/IDatabaseDataSource.js';
 
@@ -47,9 +48,10 @@ export class ContainerDataSource<TOptions extends IDataContainerOptions = IDataC
     serviceProvider: IServiceProvider,
     graphQLService: GraphQLService,
     asyncTaskInfoService: AsyncTaskInfoService,
+    dataOrderingService: DataOrderingService,
     protected connectionExecutionContextService: ConnectionExecutionContextService,
   ) {
-    super(serviceProvider, graphQLService, asyncTaskInfoService);
+    super(serviceProvider, graphQLService, asyncTaskInfoService, dataOrderingService);
 
     this.currentTask = null;
     this.executionContext = null;
@@ -70,11 +72,15 @@ export class ContainerDataSource<TOptions extends IDataContainerOptions = IDataC
     await this.currentTask?.cancel();
   }
 
-  async request(prevResults: IDatabaseResultSet[]): Promise<IDatabaseResultSet[]> {
-    const executionContext = await this.ensureContextCreated();
+  request(prevResults: IDatabaseResultSet[]): Promise<IDatabaseResultSet[]> {
+    return this.requestWithOrdering(prevResults, options => this.requestResults(prevResults, options));
+  }
+
+  private async requestResults(prevResults: IDatabaseResultSet[], options: TOptions | null): Promise<IDatabaseResultSet[]> {
+    const executionContext = await this.ensureContextCreated(options);
     const context = executionContext.context!;
-    const limit = this.count;
-    const task = await this.getRequestTask(prevResults, context);
+    const config = this.getConfig(prevResults, context, options);
+    const task = await this.getRequestTask(prevResults, context, config);
 
     this.currentTask = executionContext.run(
       async () => {
@@ -101,7 +107,7 @@ export class ContainerDataSource<TOptions extends IDataContainerOptions = IDataC
 
       this.clearError();
 
-      return this.transformResults(executionContext.context!, response.results, limit);
+      return this.transformResults(context, response.results, config.filter.limit);
     } catch (exception: any) {
       this.error = exception;
       throw exception;
@@ -197,9 +203,7 @@ export class ContainerDataSource<TOptions extends IDataContainerOptions = IDataC
     return prevResults;
   }
 
-  protected getConfig(prevResults: IDatabaseResultSet[], context: IConnectionExecutionContextInfo) {
-    const options = this.options;
-
+  protected getConfig(prevResults: IDatabaseResultSet[], context: IConnectionExecutionContextInfo, options = this.getRequestOptions()) {
     if (!options) {
       throw new Error('Options must be provided');
     }
@@ -226,9 +230,12 @@ export class ContainerDataSource<TOptions extends IDataContainerOptions = IDataC
     };
   }
 
-  protected async getRequestTask(prevResults: IDatabaseResultSet[], context: IConnectionExecutionContextInfo): Promise<AsyncTask> {
+  protected async getRequestTask(
+    prevResults: IDatabaseResultSet[],
+    context: IConnectionExecutionContextInfo,
+    config = this.getConfig(prevResults, context),
+  ): Promise<AsyncTask> {
     const task = this.asyncTaskInfoService.create(async () => {
-      const config = this.getConfig(prevResults, context);
       const { taskInfo } = await this.graphQLService.sdk.asyncReadDataFromContainer(config);
 
       return taskInfo;
@@ -263,19 +270,15 @@ export class ContainerDataSource<TOptions extends IDataContainerOptions = IDataC
     }));
   }
 
-  private async ensureContextCreated(): Promise<IConnectionExecutionContext> {
+  private async ensureContextCreated(options = this.options): Promise<IConnectionExecutionContext> {
     const currentContext = this.executionContext?.context;
 
     if (!currentContext) {
-      if (!this.options) {
+      if (!options) {
         throw new Error('Options must be provided');
       }
 
-      const executionContext = await this.connectionExecutionContextService.create(
-        this.options.connectionKey,
-        this.options.catalog,
-        this.options.schema,
-      );
+      const executionContext = await this.connectionExecutionContextService.create(options.connectionKey, options.catalog, options.schema);
 
       this.setExecutionContext(executionContext);
     }
