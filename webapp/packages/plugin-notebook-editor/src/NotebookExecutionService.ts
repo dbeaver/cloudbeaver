@@ -91,7 +91,7 @@ export class NotebookExecutionService {
       return;
     }
 
-    const context = new NotebookExecutionContext(document, executionContext, this.connectionExecutionContextService, async modelId => {
+    const disposeResult = async (modelId: string) => {
       const model = this.tableViewerStorageService.get(modelId);
 
       this.tableViewerStorageService.remove(modelId);
@@ -101,8 +101,9 @@ export class NotebookExecutionService {
       } catch (error) {
         this.notificationService.logException(error as Error, 'plugin_notebook_dispose_error');
       }
-    });
+    };
 
+    const context = new NotebookExecutionContext(document, disposeResult, executionContext, this.connectionExecutionContextService);
     this.contexts.set(tab.id, context);
   }
 

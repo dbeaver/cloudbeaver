@@ -26,9 +26,9 @@ export class NotebookExecutionContext {
 
   constructor(
     readonly document: NotebookDocument,
+    readonly disposeResult: (modelId: string) => Promise<void>,
     public executionContext: IConnectionExecutionContextInfo | undefined,
     private readonly connectionExecutionContextService: ConnectionExecutionContextService,
-    readonly disposeResult: (modelId: string) => Promise<void>,
   ) {
     makeObservable(this, {
       modelIds: observable.shallow,
