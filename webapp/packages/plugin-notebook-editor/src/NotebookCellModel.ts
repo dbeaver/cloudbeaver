@@ -14,20 +14,21 @@ type CellKind = 'sql' | 'markdown' | 'other';
 
 export interface INotebookCell {
   readonly key: string;
-  readonly kind: CellKind;
-  readonly source: string;
   readonly original: JupyterCell;
+  readonly source: string;
+  readonly kind: CellKind;
 }
 
 export class NotebookCellModel implements INotebookCell {
+  readonly key: string;
+  readonly original: JupyterCell;
+  readonly source: string;
   readonly language?: string;
 
-  constructor(
-    readonly original: JupyterCell,
-    defaultLanguage?: string,
-    readonly source = readSource(original.source),
-    readonly key: string = uuid(),
-  ) {
+  constructor(original: JupyterCell, defaultLanguage?: string, source?: string, key?: string) {
+    this.key = key ?? uuid();
+    this.original = original;
+    this.source = source ?? readSource(original.source);
     this.language = resolveCellLanguage(original, defaultLanguage);
   }
 
