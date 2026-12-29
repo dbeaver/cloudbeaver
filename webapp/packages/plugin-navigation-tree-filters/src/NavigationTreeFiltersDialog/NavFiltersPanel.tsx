@@ -7,29 +7,24 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { useAutoLoad, useS, useTranslate } from '@cloudbeaver/core-blocks';
-import { type TabContainerPanelComponent, useTab } from '@cloudbeaver/core-ui';
+import { useS, useTranslate } from '@cloudbeaver/core-blocks';
 
-import type { INavFiltersFormProps } from '../NavFiltersFormService.js';
 import { FiltersTable } from './FiltersTable.js';
 import styles from './NavigationTreeFiltersDialog.module.css';
+import type { IFilterEditor } from './useFilterEditor.js';
 
-export const NavFiltersPanel: TabContainerPanelComponent<INavFiltersFormProps> = observer(function NavFiltersPanel({ filtersByScope, tabId }) {
+interface Props {
+  editor: IFilterEditor;
+}
+
+export const NavFiltersPanel = observer<Props>(function NavFiltersPanel({ editor }) {
   const translate = useTranslate();
   const style = useS(styles);
-  const tab = useTab(tabId);
-  const model = filtersByScope[tabId];
-
-  useAutoLoad(NavFiltersPanel, model?.part ?? [], tab.selected);
-
-  if (!model) {
-    return null;
-  }
 
   return (
     <div className={style['tablesContainer']}>
-      <FiltersTable title={translate('plugin_navigation_tree_filters_include')} model={model} list="include" />
-      <FiltersTable title={translate('plugin_navigation_tree_filters_exclude')} model={model} list="exclude" />
+      <FiltersTable title={translate('plugin_navigation_tree_filters_include')} editor={editor} state={editor.include} />
+      <FiltersTable title={translate('plugin_navigation_tree_filters_exclude')} editor={editor} state={editor.exclude} />
     </div>
   );
 });

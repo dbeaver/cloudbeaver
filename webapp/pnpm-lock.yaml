@@ -6518,9 +6518,6 @@ importers:
       '@cloudbeaver/core-connections':
         specifier: workspace:*
         version: link:../core-connections
-      '@cloudbeaver/core-data-context':
-        specifier: workspace:*
-        version: link:../core-data-context
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di

@@ -6,6 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
+import { useState } from 'react';
 
 import {
   Button,
@@ -13,27 +14,64 @@ import {
   CommonDialogFooter,
   CommonDialogHeader,
   CommonDialogWrapper,
+  ConfirmationDialog,
   InfoItem,
   StatusMessage,
   useS,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import type { DialogComponentProps } from '@cloudbeaver/core-dialogs';
-import { TabList, TabPanelList, TabsState } from '@cloudbeaver/core-ui';
+import { CommonDialogService, type DialogComponent, DialogueStateResult } from '@cloudbeaver/core-dialogs';
+import type { NavNode } from '@cloudbeaver/core-navigation-tree';
+import { Tab, TabList, TabPanel, TabsState, TabTitle, TabUnsavedMark } from '@cloudbeaver/core-ui';
+import { getFirstException } from '@cloudbeaver/core-utils';
 
-import { NavFiltersFormService } from '../NavFiltersFormService.js';
+import type { NavFilterScope } from '../NavNodeFilters.js';
+import { NavSharedFiltersResource } from '../NavSharedFiltersResource.js';
+import { NavFiltersPanel } from './NavFiltersPanel.js';
 import styles from './NavigationTreeFiltersDialog.module.css';
-import { type INavFiltersPayload, useNavFiltersDialog } from './useNavFiltersDialog.js';
+import { useNavFiltersDialog } from './useNavFiltersDialog.js';
 
-export const NavigationTreeFiltersDialog = observer<DialogComponentProps<INavFiltersPayload>>(function NavigationTreeFiltersDialog(props) {
+interface IPayload {
+  node: NavNode;
+  onClose(): void;
+}
+
+export const NavigationTreeFiltersDialog: DialogComponent<IPayload> = observer(function NavigationTreeFiltersDialog({ payload }) {
+  const { node, onClose } = payload;
   const translate = useTranslate();
   const style = useS(styles);
-  const navFiltersFormService = useService(NavFiltersFormService);
-  const { filtersByScope, model, scope, path, disabled, canApply, select, close, submit } = useNavFiltersDialog(props);
-  const { form, part } = model;
-  const title = translate('plugin_navigation_tree_filters_configuration', undefined, { name: props.payload.node.name });
-  const applyLabel = scope === 'allUsers' ? 'plugin_navigation_tree_filters_apply_all_users' : 'plugin_navigation_tree_filters_apply_user';
+  const commonDialogService = useService(CommonDialogService);
+  const canEditShared = useService(NavSharedFiltersResource).canEdit(node.uri);
+  const [selected, setSelected] = useState<NavFilterScope>('private');
+  const scope = canEditShared ? selected : 'private';
+  const { privateFilters, sharedFilters, active, path, submit } = useNavFiltersDialog(node, scope, canEditShared);
+  const disabled = active.source.isLoading();
+  const loadError = getFirstException(active.source.exception);
+  const title = translate('plugin_navigation_tree_filters_configuration', undefined, { name: node.name });
+  const privateLabel = translate('plugin_navigation_tree_filters_user');
+  const sharedLabel = translate('plugin_navigation_tree_filters_all_users');
+  const applyLabel = scope === 'shared' ? 'plugin_navigation_tree_filters_apply_all_users' : 'plugin_navigation_tree_filters_apply_user';
+
+  async function close() {
+    const unsaved = [!privateFilters.isSaved && privateLabel, canEditShared && !sharedFilters.isSaved && sharedLabel].filter(Boolean);
+
+    if (unsaved.length) {
+      const { status } = await commonDialogService.open(ConfirmationDialog, {
+        title: 'ui_discard_changes',
+        subTitle: unsaved.join(' · '),
+        message: 'ui_discard_changes_message',
+        confirmActionText: 'ui_discard',
+        cancelActionText: 'ui_keep_editing',
+      });
+
+      if (status !== DialogueStateResult.Resolved) {
+        return;
+      }
+    }
+
+    onClose();
+  }
 
   return (
     <CommonDialogWrapper size="large" aria-label={title} className={style['dialog']}>
@@ -49,22 +87,31 @@ export const NavigationTreeFiltersDialog = observer<DialogComponentProps<INavFil
         onReject={disabled ? undefined : close}
       />
       <CommonDialogBody noOverflow>
-        {part.exception && (
-          <StatusMessage
-            exception={part.exception}
-            message={
-              part.isLoaded() && !part.isOutdated() ? 'plugin_navigation_tree_filters_submit_fail' : 'plugin_navigation_tree_filters_load_fail'
-            }
-          />
-        )}
-        <div className={style['content']} inert={disabled || !part.isLoaded()}>
-          <TabsState container={navFiltersFormService.parts} formState={form} filtersByScope={filtersByScope} currentTabId={scope} onChange={select}>
-            <TabList aria-label="plugin_navigation_tree_filters_scope" underline />
-            <TabPanelList contents />
+        <div className={style['content']} inert={disabled}>
+          <TabsState currentTabId={scope} onChange={({ tabId }) => setSelected(tabId === 'shared' ? 'shared' : 'private')}>
+            <TabList aria-label="plugin_navigation_tree_filters_scope" underline>
+              <Tab tabId="private">
+                <TabTitle>{privateLabel}</TabTitle>
+                <TabUnsavedMark saved={privateFilters.isSaved} />
+              </Tab>
+              {canEditShared && (
+                <Tab tabId="shared">
+                  <TabTitle>{sharedLabel}</TabTitle>
+                  <TabUnsavedMark saved={sharedFilters.isSaved} />
+                </Tab>
+              )}
+            </TabList>
+            <TabPanel key={scope} tabId={scope} contents>
+              {loadError ? (
+                <StatusMessage exception={loadError} message="plugin_navigation_tree_filters_load_fail" />
+              ) : (
+                <NavFiltersPanel editor={active.editor} />
+              )}
+            </TabPanel>
           </TabsState>
           <div className={style['hints']}>
             <div aria-live="polite">
-              {model.editValid ? (
+              {active.editor.draft ? (
                 <InfoItem info="plugin_navigation_tree_filters_info" icon="/icons/preload/info_icon_sm.svg" compact />
               ) : (
                 <InfoItem className={style['error']} info="plugin_navigation_tree_filters_invalid" icon="/icons/preload/error_icon_sm.svg" compact />
@@ -80,8 +127,8 @@ export const NavigationTreeFiltersDialog = observer<DialogComponentProps<INavFil
           <Button variant="secondary" disabled={disabled} onClick={close}>
             {translate('ui_close')}
           </Button>
-          <Button disabled={!canApply} loader onClick={submit}>
-            {translate(filtersByScope['allUsers'] ? applyLabel : 'ui_apply')}
+          <Button disabled={!active.canApply} loader onClick={submit}>
+            {translate(canEditShared ? applyLabel : 'ui_apply')}
           </Button>
         </div>
       </CommonDialogFooter>

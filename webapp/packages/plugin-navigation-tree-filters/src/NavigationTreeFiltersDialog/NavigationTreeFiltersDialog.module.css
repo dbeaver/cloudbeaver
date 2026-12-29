@@ -35,19 +35,6 @@
   min-height: 0;
 }
 
-.tabTitle:only-child {
-  margin-inline: 7px;
-}
-
-.marker {
-  flex-shrink: 0;
-  width: 6px;
-  height: 6px;
-  margin-inline-end: 8px;
-  border-radius: 50%;
-  background: var(--theme-primary);
-}
-
 .tablesContainer {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 264px), 1fr));

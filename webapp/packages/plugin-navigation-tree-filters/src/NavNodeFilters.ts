@@ -7,7 +7,7 @@
  */
 import type { NavigatorNodeFilter } from '@cloudbeaver/core-sdk';
 
-export type NavFilterScope = 'user' | 'allUsers';
+export type NavFilterScope = 'private' | 'shared';
 export type NavFilterMasks = Required<NavigatorNodeFilter>;
 
 export interface INavFilterEdit {

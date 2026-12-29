@@ -10,24 +10,34 @@ import { observer } from 'mobx-react-lite';
 import { ActionIconButton, Icon, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { InlineEditor } from '@cloudbeaver/core-ui';
 
-import type { NavFilterMasks } from '../NavNodeFilters.js';
 import styles from './FiltersTableItem.module.css';
-import type { IFilters } from './useFilters.js';
+import type { IFilterEditor } from './useFilterEditor.js';
+import type { IFilterList } from './useFilterList.js';
 
 interface Props {
   name: string;
-  list: keyof NavFilterMasks;
-  model: IFilters;
+  state: IFilterList;
+  editor: IFilterEditor;
 }
 
-export const FiltersTableItem = observer<Props>(function FiltersTableItem({ name, list, model }) {
+export const FiltersTableItem = observer<Props>(function FiltersTableItem({ name, state, editor }) {
   const style = useS(styles);
   const translate = useTranslate();
   const editLabel = `${translate('ui_edit')} · ${name}`;
   const removeLabel = `${translate('ui_remove')} · ${name}`;
-  const editing = model.editing;
+  const editing = editor.editing;
 
-  if (editing?.list === list && editing.mask === name) {
+  function startEdit() {
+    if (editor.finishEdit()) {
+      editor.editing = { list: state.name, mask: name, value: name };
+    }
+  }
+
+  function remove() {
+    state.changes = state.list.filter(mask => mask !== name);
+  }
+
+  if (editing?.list === state.name && editing.mask === name) {
     return (
       <li
         className={style['item']}
@@ -41,12 +51,16 @@ export const FiltersTableItem = observer<Props>(function FiltersTableItem({ name
           className={style['input']}
           aria-label={editLabel}
           value={editing.value}
-          aria-invalid={!model.editValid}
-          disableSave={!model.editValid}
+          aria-invalid={!editor.draft}
+          disableSave={!editor.draft}
           controlsPosition="inside"
-          onChange={model.changeEdit}
-          onSave={model.finishEdit}
-          onReject={model.cancelEdit}
+          onChange={value => {
+            editing.value = value;
+          }}
+          onSave={editor.finishEdit}
+          onReject={() => {
+            editor.editing = null;
+          }}
           simple
           autofocus
         />
@@ -56,18 +70,11 @@ export const FiltersTableItem = observer<Props>(function FiltersTableItem({ name
 
   return (
     <li className={style['item']}>
-      <button
-        type="button"
-        className={style['edit']}
-        aria-label={editLabel}
-        title={editLabel}
-        disabled={!model.editValid}
-        onClick={() => model.startEdit(list, name)}
-      >
+      <button type="button" className={style['edit']} aria-label={editLabel} title={editLabel} disabled={!editor.draft} onClick={startEdit}>
         <span className={style['mask']}>{name}</span>
         <Icon name="edit" viewBox="0 0 13 13" width={16} height={16} />
       </button>
-      <ActionIconButton name="cross" viewBox="0 0 24 24" aria-label={removeLabel} title={removeLabel} onClick={() => model.remove(list, name)} />
+      <ActionIconButton name="cross" viewBox="0 0 24 24" aria-label={removeLabel} title={removeLabel} onClick={remove} />
     </li>
   );
 });

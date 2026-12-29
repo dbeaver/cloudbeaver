@@ -43,6 +43,14 @@ describe('Navigator filters', () => {
     expect(getNavFilterDraft(filters, null)).toEqual({ include: ['sales%'], exclude: ['hr%', 'tmp%'] });
   });
 
+  it('edits only the selected list when both lists contain the same mask', () => {
+    const saved = { include: ['sales%'], exclude: ['sales%'] };
+    const draft = getNavFilterDraft(saved, { list: 'exclude', mask: 'sales%', value: 'sales_old%' });
+
+    expect(draft).toEqual({ include: ['sales%'], exclude: ['sales_old%'] });
+    expect(saved.exclude).toEqual(['sales%']);
+  });
+
   it('blocks applying a duplicate inline edit even after the other list has changed', () => {
     const filters = { include: ['sales%', 'hr%'], exclude: ['tmp%'] };
 
