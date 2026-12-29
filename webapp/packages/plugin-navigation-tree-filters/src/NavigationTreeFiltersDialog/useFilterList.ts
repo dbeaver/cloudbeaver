@@ -12,39 +12,39 @@ import { useObservableRef } from '@cloudbeaver/core-blocks';
 import { type NavFilterMasks, updateNavFilterMask } from '../NavNodeFilters.js';
 
 export interface IFilterList {
-  readonly name: keyof NavFilterMasks;
-  readonly list: string[];
-  pending: string;
-  changes: string[] | null;
-  add(): void;
+  readonly listType: keyof NavFilterMasks;
+  readonly masks: string[];
+  newMask: string;
+  draftMasks: string[] | null;
+  addMask(): void;
 }
 
-export function useFilterList(name: keyof NavFilterMasks, saved?: string[]): IFilterList {
+export function useFilterList(listType: keyof NavFilterMasks, savedMasks?: string[]): IFilterList {
   return useObservableRef(
     () => ({
-      pending: '',
-      changes: null as string[] | null,
+      newMask: '',
+      draftMasks: null as string[] | null,
 
-      get list(): string[] {
-        return this.changes ?? this.saved ?? [];
+      get masks(): string[] {
+        return this.draftMasks ?? this.savedMasks ?? [];
       },
 
-      add() {
-        const masks = updateNavFilterMask(this.list, this.pending);
+      addMask() {
+        const masks = updateNavFilterMask(this.masks, this.newMask);
 
         if (masks) {
-          this.changes = masks;
-          this.pending = '';
+          this.draftMasks = masks;
+          this.newMask = '';
         }
       },
     }),
     {
-      pending: observable.ref,
-      changes: observable.ref,
-      saved: observable.ref,
-      list: computed,
-      add: action.bound,
+      newMask: observable.ref,
+      draftMasks: observable.ref,
+      savedMasks: observable.ref,
+      masks: computed,
+      addMask: action.bound,
     },
-    { name, saved },
+    { listType, savedMasks },
   );
 }

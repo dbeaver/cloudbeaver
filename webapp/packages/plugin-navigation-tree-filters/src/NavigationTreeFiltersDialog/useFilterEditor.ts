@@ -9,51 +9,51 @@ import { action, computed, observable } from 'mobx';
 
 import { useObservableRef } from '@cloudbeaver/core-blocks';
 
-import { getNavFilterDraft, type INavFilterEdit, type NavFilterMasks } from '../NavNodeFilters.js';
+import { getNavFilterDraft, type IMaskEdit, type NavFilterMasks } from '../NavNodeFilters.js';
 import { type IFilterList, useFilterList } from './useFilterList.js';
 
 export interface IFilterEditor {
   readonly include: IFilterList;
   readonly exclude: IFilterList;
   readonly draft: NavFilterMasks | null;
-  editing: INavFilterEdit | null;
-  finishEdit(): boolean;
+  activeEdit: IMaskEdit | null;
+  finishMaskEdit(): boolean;
 }
 
-export function useFilterEditor(saved?: NavFilterMasks): IFilterEditor {
-  const include = useFilterList('include', saved?.include);
-  const exclude = useFilterList('exclude', saved?.exclude);
+export function useFilterEditor(savedMasks?: NavFilterMasks): IFilterEditor {
+  const include = useFilterList('include', savedMasks?.include);
+  const exclude = useFilterList('exclude', savedMasks?.exclude);
 
   return useObservableRef(
     () => ({
-      editing: null as INavFilterEdit | null,
+      activeEdit: null as IMaskEdit | null,
 
       get draft(): NavFilterMasks | null {
-        return getNavFilterDraft({ include: this.include.list, exclude: this.exclude.list }, this.editing);
+        return getNavFilterDraft({ include: this.include.masks, exclude: this.exclude.masks }, this.activeEdit);
       },
 
-      finishEdit(): boolean {
+      finishMaskEdit(): boolean {
         const draft = this.draft;
 
         if (!draft) {
           return false;
         }
 
-        if (this.editing?.list === 'include') {
-          this.include.changes = draft.include;
-        } else if (this.editing?.list === 'exclude') {
-          this.exclude.changes = draft.exclude;
+        if (this.activeEdit?.listType === 'include') {
+          this.include.draftMasks = draft.include;
+        } else if (this.activeEdit?.listType === 'exclude') {
+          this.exclude.draftMasks = draft.exclude;
         }
 
-        this.editing = null;
+        this.activeEdit = null;
 
         return true;
       },
     }),
     {
-      editing: observable.deep,
+      activeEdit: observable.deep,
       draft: computed,
-      finishEdit: action.bound,
+      finishMaskEdit: action.bound,
     },
     { include, exclude },
   );

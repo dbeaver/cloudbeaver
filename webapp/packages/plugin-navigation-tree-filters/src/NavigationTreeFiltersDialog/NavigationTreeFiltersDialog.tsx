@@ -43,23 +43,27 @@ export const NavigationTreeFiltersDialog: DialogComponent<IPayload> = observer(f
   const style = useS(styles);
   const commonDialogService = useService(CommonDialogService);
   const canEditShared = useService(NavSharedFiltersResource).canEdit(node.uri);
-  const [selected, setSelected] = useState<NavFilterScope>('private');
-  const scope = canEditShared ? selected : 'private';
-  const { privateFilters, sharedFilters, active, path, submit } = useNavFiltersDialog(node, scope, canEditShared);
-  const disabled = active.source.isLoading();
-  const loadError = getFirstException(active.source.exception);
+  const [selectedScope, setSelectedScope] = useState<NavFilterScope>('private');
+  const scope = canEditShared ? selectedScope : 'private';
+  const { privateFilters, sharedFilters, activeFilters, displayPath, applyFilters } = useNavFiltersDialog(node, scope, canEditShared);
+  const isLoading = activeFilters.loadState.isLoading();
+  const loadError = getFirstException(activeFilters.loadState.exception);
   const title = translate('plugin_navigation_tree_filters_configuration', undefined, { name: node.name });
-  const privateLabel = translate('plugin_navigation_tree_filters_user');
-  const sharedLabel = translate('plugin_navigation_tree_filters_all_users');
+  const privateTabLabel = translate('plugin_navigation_tree_filters_user');
+  const sharedTabLabel = translate('plugin_navigation_tree_filters_all_users');
   const applyLabel = scope === 'shared' ? 'plugin_navigation_tree_filters_apply_all_users' : 'plugin_navigation_tree_filters_apply_user';
 
   async function close() {
-    const unsaved = [!privateFilters.isSaved && privateLabel, canEditShared && !sharedFilters.isSaved && sharedLabel].filter(Boolean);
+    const hasPrivateChanges = !privateFilters.isSaved;
+    const hasSharedChanges = canEditShared && !sharedFilters.isSaved;
 
-    if (unsaved.length) {
+    if (hasPrivateChanges || hasSharedChanges) {
+      const changedTab = hasPrivateChanges ? privateTabLabel : sharedTabLabel;
+      const subTitle = hasPrivateChanges && hasSharedChanges ? `${privateTabLabel} · ${sharedTabLabel}` : changedTab;
+
       const { status } = await commonDialogService.open(ConfirmationDialog, {
         title: 'ui_discard_changes',
-        subTitle: unsaved.join(' · '),
+        subTitle,
         message: 'ui_discard_changes_message',
         confirmActionText: 'ui_discard',
         cancelActionText: 'ui_keep_editing',
@@ -79,24 +83,24 @@ export const NavigationTreeFiltersDialog: DialogComponent<IPayload> = observer(f
         className={style['header']}
         title={title}
         subTitle={
-          <span className={style['path']} title={path}>
-            {path}
+          <span className={style['path']} title={displayPath}>
+            {displayPath}
           </span>
         }
         icon="filter"
-        onReject={disabled ? undefined : close}
+        onReject={isLoading ? undefined : close}
       />
       <CommonDialogBody noOverflow>
-        <div className={style['content']} inert={disabled}>
-          <TabsState currentTabId={scope} onChange={({ tabId }) => setSelected(tabId === 'shared' ? 'shared' : 'private')}>
+        <div className={style['content']} inert={isLoading}>
+          <TabsState currentTabId={scope} onChange={({ tabId }) => setSelectedScope(tabId === 'shared' ? 'shared' : 'private')}>
             <TabList aria-label="plugin_navigation_tree_filters_scope" underline>
               <Tab tabId="private">
-                <TabTitle>{privateLabel}</TabTitle>
+                <TabTitle>{privateTabLabel}</TabTitle>
                 <TabUnsavedMark saved={privateFilters.isSaved} />
               </Tab>
               {canEditShared && (
                 <Tab tabId="shared">
-                  <TabTitle>{sharedLabel}</TabTitle>
+                  <TabTitle>{sharedTabLabel}</TabTitle>
                   <TabUnsavedMark saved={sharedFilters.isSaved} />
                 </Tab>
               )}
@@ -105,13 +109,13 @@ export const NavigationTreeFiltersDialog: DialogComponent<IPayload> = observer(f
               {loadError ? (
                 <StatusMessage exception={loadError} message="plugin_navigation_tree_filters_load_fail" />
               ) : (
-                <NavFiltersPanel editor={active.editor} />
+                <NavFiltersPanel editor={activeFilters.editor} />
               )}
             </TabPanel>
           </TabsState>
           <div className={style['hints']}>
             <div aria-live="polite">
-              {active.editor.draft ? (
+              {activeFilters.editor.draft !== null ? (
                 <InfoItem info="plugin_navigation_tree_filters_info" icon="/icons/preload/info_icon_sm.svg" compact />
               ) : (
                 <InfoItem className={style['error']} info="plugin_navigation_tree_filters_invalid" icon="/icons/preload/error_icon_sm.svg" compact />
@@ -124,10 +128,10 @@ export const NavigationTreeFiltersDialog: DialogComponent<IPayload> = observer(f
       </CommonDialogBody>
       <CommonDialogFooter>
         <div className={style['footerContainer']}>
-          <Button variant="secondary" disabled={disabled} onClick={close}>
+          <Button variant="secondary" disabled={isLoading} onClick={close}>
             {translate('ui_close')}
           </Button>
-          <Button disabled={!active.canApply} loader onClick={submit}>
+          <Button disabled={!activeFilters.canApply} loader onClick={applyFilters}>
             {translate(canEditShared ? applyLabel : 'ui_apply')}
           </Button>
         </div>

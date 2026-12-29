@@ -37,7 +37,7 @@ describe('Navigator filters', () => {
 
   it('previews an unfinished edit only in the selected list and drops it on cancel', () => {
     const filters = { include: ['sales%'], exclude: ['hr%', 'tmp%'] };
-    const draft = getNavFilterDraft(filters, { list: 'exclude', mask: 'hr%', value: ' private% ' });
+    const draft = getNavFilterDraft(filters, { listType: 'exclude', originalMask: 'hr%', editedMask: ' private% ' });
 
     expect(draft).toEqual({ include: ['sales%'], exclude: ['private%', 'tmp%'] });
     expect(getNavFilterDraft(filters, null)).toEqual({ include: ['sales%'], exclude: ['hr%', 'tmp%'] });
@@ -45,7 +45,7 @@ describe('Navigator filters', () => {
 
   it('edits only the selected list when both lists contain the same mask', () => {
     const saved = { include: ['sales%'], exclude: ['sales%'] };
-    const draft = getNavFilterDraft(saved, { list: 'exclude', mask: 'sales%', value: 'sales_old%' });
+    const draft = getNavFilterDraft(saved, { listType: 'exclude', originalMask: 'sales%', editedMask: 'sales_old%' });
 
     expect(draft).toEqual({ include: ['sales%'], exclude: ['sales_old%'] });
     expect(saved.exclude).toEqual(['sales%']);
@@ -54,7 +54,7 @@ describe('Navigator filters', () => {
   it('blocks applying a duplicate inline edit even after the other list has changed', () => {
     const filters = { include: ['sales%', 'hr%'], exclude: ['tmp%'] };
 
-    expect(getNavFilterDraft(filters, { list: 'include', mask: 'sales%', value: ' hr% ' })).toBeNull();
+    expect(getNavFilterDraft(filters, { listType: 'include', originalMask: 'sales%', editedMask: ' hr% ' })).toBeNull();
     expect(filters).toEqual({ include: ['sales%', 'hr%'], exclude: ['tmp%'] });
   });
 

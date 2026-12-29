@@ -13,19 +13,19 @@ import { getNodeDisplayName, type NavNode, NavNodeInfoResource, ROOT_NODE_PATH }
 import type { NavFilterScope } from '../NavNodeFilters.js';
 import { type IFilters, useFilters } from './useFilters.js';
 
-interface IDialog {
+interface INavFiltersDialog {
   privateFilters: IFilters;
   sharedFilters: IFilters;
-  active: IFilters;
-  path: string;
-  submit(): Promise<void>;
+  activeFilters: IFilters;
+  displayPath: string;
+  applyFilters(): Promise<void>;
 }
 
-export function useNavFiltersDialog(node: NavNode, scope: NavFilterScope, canEditShared: boolean): IDialog {
+export function useNavFiltersDialog(node: NavNode, scope: NavFilterScope, canEditShared: boolean): INavFiltersDialog {
   const translate = useTranslate();
   const notificationService = useService(NotificationService);
   const navNodeInfoResource = useService(NavNodeInfoResource);
-  const path = [...navNodeInfoResource.getParents(node.uri), node.uri]
+  const displayPath = [...navNodeInfoResource.getParents(node.uri), node.uri]
     .filter(id => id !== ROOT_NODE_PATH)
     .map(id => navNodeInfoResource.get(id)?.name)
     .filter(Boolean)
@@ -33,25 +33,25 @@ export function useNavFiltersDialog(node: NavNode, scope: NavFilterScope, canEdi
 
   const privateFilters = useFilters(node.uri, 'private');
   const sharedFilters = useFilters(canEditShared ? node.uri : null, 'shared');
-  const active = scope === 'private' ? privateFilters : sharedFilters;
+  const activeFilters = scope === 'private' ? privateFilters : sharedFilters;
 
-  async function submit() {
-    if (!active.canApply) {
+  async function applyFilters() {
+    if (!activeFilters.canApply) {
       return;
     }
 
     try {
-      await active.apply();
-      const label = translate(scope === 'private' ? 'plugin_navigation_tree_filters_user' : 'plugin_navigation_tree_filters_all_users');
+      await activeFilters.apply();
+      const scopeLabel = translate(scope === 'private' ? 'plugin_navigation_tree_filters_user' : 'plugin_navigation_tree_filters_all_users');
 
       notificationService.logSuccess({
         title: 'plugin_navigation_tree_filters_applied',
-        message: `${getNodeDisplayName(node)} · ${label}`,
+        message: `${getNodeDisplayName(node)} · ${scopeLabel}`,
       });
     } catch (exception: any) {
       notificationService.logException(exception, 'plugin_navigation_tree_filters_submit_fail');
     }
   }
 
-  return { privateFilters, sharedFilters, active, path, submit };
+  return { privateFilters, sharedFilters, activeFilters, displayPath, applyFilters };
 }

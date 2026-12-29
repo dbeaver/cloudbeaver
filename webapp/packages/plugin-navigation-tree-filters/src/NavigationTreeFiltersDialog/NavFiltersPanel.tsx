@@ -23,8 +23,8 @@ export const NavFiltersPanel = observer<Props>(function NavFiltersPanel({ editor
 
   return (
     <div className={style['tablesContainer']}>
-      <FiltersTable title={translate('plugin_navigation_tree_filters_include')} editor={editor} state={editor.include} />
-      <FiltersTable title={translate('plugin_navigation_tree_filters_exclude')} editor={editor} state={editor.exclude} />
+      <FiltersTable title={translate('plugin_navigation_tree_filters_include')} editor={editor} filterList={editor.include} />
+      <FiltersTable title={translate('plugin_navigation_tree_filters_exclude')} editor={editor} filterList={editor.exclude} />
     </div>
   );
 });

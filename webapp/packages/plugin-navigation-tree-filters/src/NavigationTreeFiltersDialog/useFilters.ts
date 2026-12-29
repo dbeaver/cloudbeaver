@@ -18,7 +18,7 @@ import { type IFilterEditor, useFilterEditor } from './useFilterEditor.js';
 
 export interface IFilters {
   editor: IFilterEditor;
-  source: ILoadableState;
+  loadState: ILoadableState;
   isSaved: boolean;
   canApply: boolean;
   apply(): Promise<void>;
@@ -28,26 +28,26 @@ export function useFilters(nodePath: string | null, scope: NavFilterScope): IFil
   const resource: IServiceConstructor<NavPrivateFiltersResource | NavSharedFiltersResource> =
     scope === 'private' ? NavPrivateFiltersResource : NavSharedFiltersResource;
 
-  const source = useResource(useFilters, resource, nodePath, { silent: true });
-  const saved = source.tryGetData;
-  const editor = useFilterEditor(saved);
-  const changed = !!saved && !isObjectsEqual(saved, editor.draft);
-  const canApply = changed && !!editor.draft && !source.isLoading() && !source.isOutdated() && !source.isError();
+  const loadState = useResource(useFilters, resource, nodePath, { silent: true });
+  const savedMasks = loadState.tryGetData;
+  const editor = useFilterEditor(savedMasks);
+  const masksChanged = !!savedMasks && !isObjectsEqual(savedMasks, editor.draft);
+  const hasPendingInput = !!editor.include.newMask.trim() || !!editor.exclude.newMask.trim();
+  const isSaved = !masksChanged && !hasPendingInput;
+  const canApply = masksChanged && editor.draft !== null && !loadState.isLoading() && !loadState.isOutdated() && !loadState.isError();
 
   async function apply() {
     if (!nodePath || !canApply || !editor.draft) {
       return;
     }
 
-    await source.resource.applyFilters(nodePath, editor.draft);
+    await loadState.resource.applyFilters(nodePath, editor.draft);
     runInAction(() => {
-      editor.include.changes = null;
-      editor.exclude.changes = null;
-      editor.editing = null;
+      editor.include.draftMasks = null;
+      editor.exclude.draftMasks = null;
+      editor.activeEdit = null;
     });
   }
 
-  const isSaved = !changed && !editor.include.pending.trim() && !editor.exclude.pending.trim();
-
-  return { editor, source, isSaved, canApply, apply };
+  return { editor, loadState, isSaved, canApply, apply };
 }

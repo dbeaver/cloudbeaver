@@ -15,29 +15,31 @@ import type { IFilterEditor } from './useFilterEditor.js';
 import type { IFilterList } from './useFilterList.js';
 
 interface Props {
-  name: string;
-  state: IFilterList;
+  mask: string;
+  filterList: IFilterList;
   editor: IFilterEditor;
 }
 
-export const FiltersTableItem = observer<Props>(function FiltersTableItem({ name, state, editor }) {
+export const FiltersTableItem = observer<Props>(function FiltersTableItem({ mask, filterList, editor }) {
   const style = useS(styles);
   const translate = useTranslate();
-  const editLabel = `${translate('ui_edit')} · ${name}`;
-  const removeLabel = `${translate('ui_remove')} · ${name}`;
-  const editing = editor.editing;
+  const editLabel = `${translate('ui_edit')} · ${mask}`;
+  const removeLabel = `${translate('ui_remove')} · ${mask}`;
+  const { activeEdit } = editor;
+  const isEditingMask = activeEdit?.listType === filterList.listType && activeEdit.originalMask === mask;
+  const hasInvalidEdit = editor.draft === null;
 
-  function startEdit() {
-    if (editor.finishEdit()) {
-      editor.editing = { list: state.name, mask: name, value: name };
+  function startMaskEdit() {
+    if (editor.finishMaskEdit()) {
+      editor.activeEdit = { listType: filterList.listType, originalMask: mask, editedMask: mask };
     }
   }
 
-  function remove() {
-    state.changes = state.list.filter(mask => mask !== name);
+  function removeMask() {
+    filterList.draftMasks = filterList.masks.filter(item => item !== mask);
   }
 
-  if (editing?.list === state.name && editing.mask === name) {
+  if (isEditingMask) {
     return (
       <li
         className={style['item']}
@@ -50,16 +52,16 @@ export const FiltersTableItem = observer<Props>(function FiltersTableItem({ name
         <InlineEditor
           className={style['input']}
           aria-label={editLabel}
-          value={editing.value}
-          aria-invalid={!editor.draft}
-          disableSave={!editor.draft}
+          value={activeEdit.editedMask}
+          aria-invalid={hasInvalidEdit}
+          disableSave={hasInvalidEdit}
           controlsPosition="inside"
           onChange={value => {
-            editing.value = value;
+            activeEdit.editedMask = value;
           }}
-          onSave={editor.finishEdit}
+          onSave={editor.finishMaskEdit}
           onReject={() => {
-            editor.editing = null;
+            editor.activeEdit = null;
           }}
           simple
           autofocus
@@ -70,11 +72,11 @@ export const FiltersTableItem = observer<Props>(function FiltersTableItem({ name
 
   return (
     <li className={style['item']}>
-      <button type="button" className={style['edit']} aria-label={editLabel} title={editLabel} disabled={!editor.draft} onClick={startEdit}>
-        <span className={style['mask']}>{name}</span>
+      <button type="button" className={style['edit']} aria-label={editLabel} title={editLabel} disabled={hasInvalidEdit} onClick={startMaskEdit}>
+        <span className={style['mask']}>{mask}</span>
         <Icon name="edit" viewBox="0 0 13 13" width={16} height={16} />
       </button>
-      <ActionIconButton name="cross" viewBox="0 0 24 24" aria-label={removeLabel} title={removeLabel} onClick={remove} />
+      <ActionIconButton name="cross" viewBox="0 0 24 24" aria-label={removeLabel} title={removeLabel} onClick={removeMask} />
     </li>
   );
 });

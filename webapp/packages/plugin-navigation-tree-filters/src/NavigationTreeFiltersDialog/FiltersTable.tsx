@@ -19,35 +19,35 @@ import type { IFilterList } from './useFilterList.js';
 interface Props {
   title: string;
   editor: IFilterEditor;
-  state: IFilterList;
+  filterList: IFilterList;
 }
 
-export const FiltersTable = observer<Props>(function FiltersTable({ title, editor, state }) {
+export const FiltersTable = observer<Props>(function FiltersTable({ title, editor, filterList }) {
   const translate = useTranslate();
   const style = useS(styles);
   const titleId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const canAdd = getValidMask(state.list, state.pending) !== null;
+  const canAdd = getValidMask(filterList.masks, filterList.newMask) !== null;
   const addLabel = `${translate('ui_add')} · ${title}`;
   const clearLabel = translate('ui_clear');
 
-  function clear() {
-    if (editor.editing?.list === state.name) {
-      editor.editing = null;
+  function clearMasks() {
+    if (editor.activeEdit?.listType === filterList.listType) {
+      editor.activeEdit = null;
     }
 
-    state.changes = [];
+    filterList.draftMasks = [];
     inputRef.current?.focus();
   }
 
   return (
     <section className={style['panel']} aria-labelledby={titleId}>
-      <Form onSubmit={state.add}>
+      <Form onSubmit={filterList.addMask}>
         <div className={style['heading']}>
           <span id={titleId}>{title}</span>
-          {state.list.length > 0 && (
-            <Button variant="ghost" size="small" aria-label={`${clearLabel} · ${title}`} onClick={clear}>
+          {filterList.masks.length > 0 && (
+            <Button variant="ghost" size="small" aria-label={`${clearLabel} · ${title}`} onClick={clearMasks}>
               {clearLabel}
             </Button>
           )}
@@ -58,9 +58,9 @@ export const FiltersTable = observer<Props>(function FiltersTable({ title, edito
             className={style['inputField']}
             aria-labelledby={titleId}
             placeholder={translate('plugin_navigation_tree_filters_placeholder')}
-            name="pending"
-            state={state}
-            error={!!state.pending.trim() && !canAdd}
+            name="newMask"
+            state={filterList}
+            error={!!filterList.newMask.trim() && !canAdd}
           />
           <Button
             className={style['add']}
@@ -74,10 +74,10 @@ export const FiltersTable = observer<Props>(function FiltersTable({ title, edito
           />
         </div>
       </Form>
-      {state.list.length ? (
+      {filterList.masks.length ? (
         <ul className={style['list']}>
-          {state.list.map(mask => (
-            <FiltersTableItem key={mask} name={mask} editor={editor} state={state} />
+          {filterList.masks.map(mask => (
+            <FiltersTableItem key={mask} mask={mask} editor={editor} filterList={filterList} />
           ))}
         </ul>
       ) : (
