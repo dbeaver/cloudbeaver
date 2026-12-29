@@ -8,4 +8,4 @@
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
 
 export const TabTitle = importLazyComponent(() => import('./TabTitle.js').then(m => m.TabTitle));
-export const TabUnsavedMark = importLazyComponent(() => import('./TabUnsavedMark.js').then(m => m.TabUnsavedMark));
+export const TabStatusDot = importLazyComponent(() => import('./TabStatusDot.js').then(m => m.TabStatusDot));

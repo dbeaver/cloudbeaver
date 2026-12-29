@@ -5,9 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { runInAction } from 'mobx';
+import { computed, observable, runInAction } from 'mobx';
 
-import { useResource } from '@cloudbeaver/core-blocks';
+import { useObservableRef, useResource } from '@cloudbeaver/core-blocks';
 import type { IServiceConstructor } from '@cloudbeaver/core-di';
 import { type ILoadableState, isObjectsEqual } from '@cloudbeaver/core-utils';
 
@@ -17,11 +17,11 @@ import { NavSharedFiltersResource } from '../NavSharedFiltersResource.js';
 import { type IFilterEditor, useFilterEditor } from './useFilterEditor.js';
 
 export interface IFilters {
-  editor: IFilterEditor;
-  loadState: ILoadableState;
-  isSaved: boolean;
-  canApply: boolean;
-  apply(): Promise<void>;
+  readonly editor: IFilterEditor;
+  readonly loadState: ILoadableState;
+  readonly isSaved: boolean;
+  readonly canApply: boolean;
+  apply(): Promise<boolean>;
 }
 
 export function useFilters(nodePath: string | null, scope: NavFilterScope): IFilters {
@@ -29,25 +29,49 @@ export function useFilters(nodePath: string | null, scope: NavFilterScope): IFil
     scope === 'private' ? NavPrivateFiltersResource : NavSharedFiltersResource;
 
   const loadState = useResource(useFilters, resource, nodePath, { silent: true });
-  const savedMasks = loadState.tryGetData;
-  const editor = useFilterEditor(savedMasks);
-  const masksChanged = !!savedMasks && !isObjectsEqual(savedMasks, editor.draft);
-  const hasPendingInput = !!editor.include.newMask.trim() || !!editor.exclude.newMask.trim();
-  const isSaved = !masksChanged && !hasPendingInput;
-  const canApply = masksChanged && editor.draft !== null && !loadState.isLoading() && !loadState.isOutdated() && !loadState.isError();
+  const editor = useFilterEditor(loadState.tryGetData);
 
-  async function apply() {
-    if (!nodePath || !canApply || !editor.draft) {
-      return;
-    }
+  return useObservableRef(
+    () => ({
+      get masksChanged(): boolean {
+        const savedMasks = this.loadState.tryGetData;
+        return !!savedMasks && !isObjectsEqual(savedMasks, this.editor.draft);
+      },
 
-    await loadState.resource.applyFilters(nodePath, editor.draft);
-    runInAction(() => {
-      editor.include.draftMasks = null;
-      editor.exclude.draftMasks = null;
-      editor.activeEdit = null;
-    });
-  }
+      get isSaved(): boolean {
+        return !this.masksChanged && !this.editor.include.newMask.trim() && !this.editor.exclude.newMask.trim();
+      },
 
-  return { editor, loadState, isSaved, canApply, apply };
+      get canApply(): boolean {
+        const { loadState } = this;
+        return this.masksChanged && this.editor.draft !== null && !loadState.isLoading() && !loadState.isOutdated() && !loadState.isError();
+      },
+
+      async apply(): Promise<boolean> {
+        const { nodePath, editor, loadState } = this;
+
+        if (!nodePath || !this.canApply || !editor.draft) {
+          return false;
+        }
+
+        await loadState.resource.applyFilters(nodePath, editor.draft);
+        runInAction(() => {
+          editor.include.draftMasks = null;
+          editor.exclude.draftMasks = null;
+          editor.activeEdit = null;
+        });
+
+        return true;
+      },
+    }),
+    {
+      nodePath: observable.ref,
+      loadState: observable.ref,
+      masksChanged: computed,
+      isSaved: computed,
+      canApply: computed,
+    },
+    { nodePath, loadState, editor },
+    ['apply'],
+  );
 }

@@ -294,13 +294,13 @@ export class NavTreeResource extends CachedMapResource<string, string[], Record<
     await this.onNodeMove.execute({ key, target });
   }
 
-  async setUserFilter(nodePath: string, include?: string[], exclude?: string[]): Promise<void> {
-    await this.graphQLService.sdk.navSetUserFolderFilter({ nodePath, include, exclude });
-    await this.refreshNode(nodePath);
-  }
+  async setFilter(nodePath: string, include?: string[], exclude?: string[]): Promise<void> {
+    await this.graphQLService.sdk.navSetFolderFilter({
+      nodePath,
+      exclude,
+      include,
+    });
 
-  async setAllUsersFilter(nodePath: string, include?: string[], exclude?: string[]): Promise<void> {
-    await this.graphQLService.sdk.navSetFolderFilter({ nodePath, include, exclude });
     await this.refreshNode(nodePath);
   }
 

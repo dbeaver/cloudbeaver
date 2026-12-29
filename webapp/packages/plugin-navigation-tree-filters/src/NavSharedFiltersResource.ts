@@ -10,13 +10,15 @@ import { ConnectionInfoResource } from '@cloudbeaver/core-connections';
 import { injectable } from '@cloudbeaver/core-di';
 import { NavNodeInfoResource, NavTreeResource } from '@cloudbeaver/core-navigation-tree';
 import { CachedMapResource, type ResourceKey, ResourceKeyUtils } from '@cloudbeaver/core-resource';
+import { GraphQLService } from '@cloudbeaver/core-sdk';
 
 import { getNavFilterMasks, type NavFilterMasks } from './NavNodeFilters.js';
 
-@injectable(() => [NavNodeInfoResource, NavTreeResource, UserInfoResource, ConnectionInfoResource])
+@injectable(() => [GraphQLService, NavNodeInfoResource, NavTreeResource, UserInfoResource, ConnectionInfoResource])
 export class NavSharedFiltersResource extends CachedMapResource<string, NavFilterMasks> {
   constructor(
-    private readonly navNodeInfoResource: NavNodeInfoResource,
+    private readonly graphQLService: GraphQLService,
+    navNodeInfoResource: NavNodeInfoResource,
     private readonly navTreeResource: NavTreeResource,
     userInfoResource: UserInfoResource,
     private readonly connectionInfoResource: ConnectionInfoResource,
@@ -37,13 +39,21 @@ export class NavSharedFiltersResource extends CachedMapResource<string, NavFilte
       throw new Error('Connection edit access is required to change navigator filters for all users');
     }
 
-    await this.performUpdate(nodePath, undefined, () => this.navTreeResource.setAllUsersFilter(nodePath, include, exclude));
+    await this.performUpdate(nodePath, undefined, async () => {
+      await this.graphQLService.sdk.setNavSharedFolderFilter({ nodePath, include, exclude });
+      await this.navTreeResource.refreshNode(nodePath);
+    });
   }
 
   protected async loader(key: ResourceKey<string>): Promise<Map<string, NavFilterMasks>> {
     await ResourceKeyUtils.forEachAsync(this.aliases.transformToKey(key), async nodePath => {
-      const filter = this.canEdit(nodePath) ? await this.navNodeInfoResource.loadAllUsersFilter(nodePath) : undefined;
-      this.set(nodePath, getNavFilterMasks(filter));
+      if (!this.canEdit(nodePath)) {
+        this.set(nodePath, getNavFilterMasks());
+        return;
+      }
+
+      const { navNodeInfo } = await this.graphQLService.sdk.getNavNodeSharedFilter({ nodePath });
+      this.set(nodePath, getNavFilterMasks(navNodeInfo.filter));
     });
 
     return this.data;

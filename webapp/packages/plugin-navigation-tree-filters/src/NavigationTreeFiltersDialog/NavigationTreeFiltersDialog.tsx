@@ -14,16 +14,15 @@ import {
   CommonDialogFooter,
   CommonDialogHeader,
   CommonDialogWrapper,
-  ConfirmationDialog,
   InfoItem,
   StatusMessage,
   useS,
   useTranslate,
 } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { CommonDialogService, type DialogComponent, DialogueStateResult } from '@cloudbeaver/core-dialogs';
-import type { NavNode } from '@cloudbeaver/core-navigation-tree';
-import { Tab, TabList, TabPanel, TabsState, TabTitle, TabUnsavedMark } from '@cloudbeaver/core-ui';
+import type { DialogComponent } from '@cloudbeaver/core-dialogs';
+import { type NavNode, NavNodeInfoResource, ROOT_NODE_PATH } from '@cloudbeaver/core-navigation-tree';
+import { Tab, TabList, TabPanel, TabsState, TabStatusDot, TabTitle } from '@cloudbeaver/core-ui';
 import { getFirstException } from '@cloudbeaver/core-utils';
 
 import type { NavFilterScope } from '../NavNodeFilters.js';
@@ -41,41 +40,28 @@ export const NavigationTreeFiltersDialog: DialogComponent<IPayload> = observer(f
   const { node, onClose } = payload;
   const translate = useTranslate();
   const style = useS(styles);
-  const commonDialogService = useService(CommonDialogService);
+  const navNodeInfoResource = useService(NavNodeInfoResource);
   const canEditShared = useService(NavSharedFiltersResource).canEdit(node.uri);
+
   const [selectedScope, setSelectedScope] = useState<NavFilterScope>('private');
   const scope = canEditShared ? selectedScope : 'private';
-  const { privateFilters, sharedFilters, activeFilters, displayPath, applyFilters } = useNavFiltersDialog(node, scope, canEditShared);
+
+  const { privateFilters, sharedFilters, activeFilters, applyFilters, close } = useNavFiltersDialog(node, scope, canEditShared, onClose);
+
   const isLoading = activeFilters.loadState.isLoading();
   const loadError = getFirstException(activeFilters.loadState.exception);
+
+  const displayPath = [...navNodeInfoResource.getParents(node.uri), node.uri]
+    .filter(id => id !== ROOT_NODE_PATH)
+    .map(id => navNodeInfoResource.get(id)?.name)
+    .filter(Boolean)
+    .join(' › ');
+
   const title = translate('plugin_navigation_tree_filters_configuration', undefined, { name: node.name });
-  const privateTabLabel = translate('plugin_navigation_tree_filters_user');
-  const sharedTabLabel = translate('plugin_navigation_tree_filters_all_users');
-  const applyLabel = scope === 'shared' ? 'plugin_navigation_tree_filters_apply_all_users' : 'plugin_navigation_tree_filters_apply_user';
-
-  async function close() {
-    const hasPrivateChanges = !privateFilters.isSaved;
-    const hasSharedChanges = canEditShared && !sharedFilters.isSaved;
-
-    if (hasPrivateChanges || hasSharedChanges) {
-      const changedTab = hasPrivateChanges ? privateTabLabel : sharedTabLabel;
-      const subTitle = hasPrivateChanges && hasSharedChanges ? `${privateTabLabel} · ${sharedTabLabel}` : changedTab;
-
-      const { status } = await commonDialogService.open(ConfirmationDialog, {
-        title: 'ui_discard_changes',
-        subTitle,
-        message: 'ui_discard_changes_message',
-        confirmActionText: 'ui_discard',
-        cancelActionText: 'ui_keep_editing',
-      });
-
-      if (status !== DialogueStateResult.Resolved) {
-        return;
-      }
-    }
-
-    onClose();
-  }
+  const privateTabLabel = translate('plugin_navigation_tree_filters_private');
+  const sharedTabLabel = translate('plugin_navigation_tree_filters_shared');
+  const applyLabel = scope === 'shared' ? 'plugin_navigation_tree_filters_apply_shared' : 'plugin_navigation_tree_filters_apply_private';
+  const unsavedLabel = translate('ui_save_reminder');
 
   return (
     <CommonDialogWrapper size="large" aria-label={title} className={style['dialog']}>
@@ -96,12 +82,12 @@ export const NavigationTreeFiltersDialog: DialogComponent<IPayload> = observer(f
             <TabList aria-label="plugin_navigation_tree_filters_scope" underline>
               <Tab tabId="private">
                 <TabTitle>{privateTabLabel}</TabTitle>
-                <TabUnsavedMark saved={privateFilters.isSaved} />
+                {!privateFilters.isSaved && <TabStatusDot label={unsavedLabel} />}
               </Tab>
               {canEditShared && (
                 <Tab tabId="shared">
                   <TabTitle>{sharedTabLabel}</TabTitle>
-                  <TabUnsavedMark saved={sharedFilters.isSaved} />
+                  {!sharedFilters.isSaved && <TabStatusDot label={unsavedLabel} />}
                 </Tab>
               )}
             </TabList>

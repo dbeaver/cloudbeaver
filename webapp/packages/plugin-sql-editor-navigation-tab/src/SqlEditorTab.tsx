@@ -13,7 +13,7 @@ import { ConnectionInfoResource, createConnectionParam, useConnectionTypeColor }
 import { useDataContext, useDataContextLink } from '@cloudbeaver/core-data-context';
 import { useService } from '@cloudbeaver/core-di';
 import { ProjectInfoResource } from '@cloudbeaver/core-projects';
-import { type ITabData, Tab, TabIcon, TabTitle, TabUnsavedMark, useTab } from '@cloudbeaver/core-ui';
+import { type ITabData, Tab, TabIcon, TabStatusDot, TabTitle, useTab } from '@cloudbeaver/core-ui';
 import { CaptureViewContext } from '@cloudbeaver/core-view';
 import type { TabHandlerTabComponent } from '@cloudbeaver/plugin-navigation-tabs';
 import {
@@ -81,7 +81,7 @@ export const SqlEditorTab: TabHandlerTabComponent<ISqlEditorTabState> = observer
       {isReadonly && isScript && (
         <IconOrImage title={translate('ui_readonly')} icon="/icons/lock.png" className={s(sqlEditorTabStyles, { readonlyIcon: true })} />
       )}
-      <TabUnsavedMark saved={dataSource?.isSaved} readOnly={isReadonly} />
+      {dataSource?.isSaved === false && !isReadonly && <TabStatusDot label={translate('ui_save_reminder')} />}
     </Tab>
   );
 });

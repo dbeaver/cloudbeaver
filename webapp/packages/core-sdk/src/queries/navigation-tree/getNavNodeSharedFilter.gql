@@ -1,6 +1,6 @@
-query getNavNodeUserFilter($nodePath: ID!) {
+query getNavNodeSharedFilter($nodePath: ID!) {
   navNodeInfo(nodePath: $nodePath) {
-    userFilter {
+    filter {
       include
       exclude
     }

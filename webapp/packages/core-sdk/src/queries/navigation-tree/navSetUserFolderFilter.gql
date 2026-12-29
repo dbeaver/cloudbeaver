@@ -1,3 +1,0 @@
-mutation navSetUserFolderFilter($nodePath: ID!, $include: [String!], $exclude: [String!]) {
-  navSetUserFolderFilter(nodePath: $nodePath, include: $include, exclude: $exclude)
-}
