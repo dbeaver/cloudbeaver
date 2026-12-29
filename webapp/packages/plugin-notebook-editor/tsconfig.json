@@ -14,6 +14,9 @@
       "path": "../core-blocks"
     },
     {
+      "path": "../core-connections"
+    },
+    {
       "path": "../core-data-context"
     },
     {
@@ -41,6 +44,12 @@
       "path": "../core-resource-manager"
     },
     {
+      "path": "../core-root"
+    },
+    {
+      "path": "../core-sdk"
+    },
+    {
       "path": "../core-ui"
     },
     {
@@ -51,6 +60,9 @@
     },
     {
       "path": "../plugin-codemirror6"
+    },
+    {
+      "path": "../plugin-data-viewer"
     },
     {
       "path": "../plugin-navigation-tabs"
@@ -68,10 +80,19 @@
       "path": "../plugin-resource-manager"
     },
     {
+      "path": "../plugin-resource-manager-scripts"
+    },
+    {
+      "path": "../plugin-sql-editor"
+    },
+    {
       "path": "../plugin-sql-editor-codemirror"
     },
     {
       "path": "../plugin-sql-editor-navigation-tab"
+    },
+    {
+      "path": "../../common-typescript/@dbeaver/js-helpers"
     },
     {
       "path": "../../common-react/@dbeaver/react-dnd"

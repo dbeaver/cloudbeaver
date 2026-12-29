@@ -6758,6 +6758,9 @@ importers:
       '@cloudbeaver/core-blocks':
         specifier: workspace:*
         version: link:../core-blocks
+      '@cloudbeaver/core-connections':
+        specifier: workspace:*
+        version: link:../core-connections
       '@cloudbeaver/core-data-context':
         specifier: workspace:*
         version: link:../core-data-context
@@ -6782,6 +6785,12 @@ importers:
       '@cloudbeaver/core-resource-manager':
         specifier: workspace:*
         version: link:../core-resource-manager
+      '@cloudbeaver/core-root':
+        specifier: workspace:*
+        version: link:../core-root
+      '@cloudbeaver/core-sdk':
+        specifier: workspace:*
+        version: link:../core-sdk
       '@cloudbeaver/core-ui':
         specifier: workspace:*
         version: link:../core-ui
@@ -6794,6 +6803,9 @@ importers:
       '@cloudbeaver/plugin-codemirror6':
         specifier: workspace:*
         version: link:../plugin-codemirror6
+      '@cloudbeaver/plugin-data-viewer':
+        specifier: workspace:*
+        version: link:../plugin-data-viewer
       '@cloudbeaver/plugin-navigation-tabs':
         specifier: workspace:*
         version: link:../plugin-navigation-tabs
@@ -6809,12 +6821,21 @@ importers:
       '@cloudbeaver/plugin-resource-manager':
         specifier: workspace:*
         version: link:../plugin-resource-manager
+      '@cloudbeaver/plugin-resource-manager-scripts':
+        specifier: workspace:*
+        version: link:../plugin-resource-manager-scripts
+      '@cloudbeaver/plugin-sql-editor':
+        specifier: workspace:*
+        version: link:../plugin-sql-editor
       '@cloudbeaver/plugin-sql-editor-codemirror':
         specifier: workspace:*
         version: link:../plugin-sql-editor-codemirror
       '@cloudbeaver/plugin-sql-editor-navigation-tab':
         specifier: workspace:*
         version: link:../plugin-sql-editor-navigation-tab
+      '@dbeaver/js-helpers':
+        specifier: workspace:*
+        version: link:../../common-typescript/@dbeaver/js-helpers
       '@dbeaver/react-dnd':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/react-dnd

@@ -10,6 +10,7 @@ import { Bootstrap, ModuleRegistry } from '@cloudbeaver/core-di';
 import { NotebookEditorBootstrap } from './NotebookEditorBootstrap.js';
 import { NotebookEditorService } from './NotebookEditorService.js';
 import { NotebookEditorView } from './NotebookEditorView.js';
+import { NotebookExecutionService } from './NotebookExecutionService.js';
 import { NotebookTabService } from './NotebookTabService.js';
 
 export default ModuleRegistry.add({
@@ -19,6 +20,7 @@ export default ModuleRegistry.add({
       .addSingleton(Bootstrap, NotebookEditorBootstrap)
       .addSingleton(NotebookEditorService)
       .addSingleton(NotebookEditorView)
+      .addSingleton(NotebookExecutionService)
       .addSingleton(NotebookTabService);
   },
 });

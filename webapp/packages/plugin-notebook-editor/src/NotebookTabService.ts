@@ -7,10 +7,19 @@
  */
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
 import { importLazyComponent } from '@cloudbeaver/core-blocks';
+import {
+  connectionProvider,
+  connectionSetter,
+  executionContextProvider,
+  objectCatalogProvider,
+  objectCatalogSetter,
+  objectSchemaProvider,
+  objectSchemaSetter,
+} from '@cloudbeaver/core-connections';
 import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { NavNodeInfoResource, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
-import { ProjectInfoResource } from '@cloudbeaver/core-projects';
+import { ProjectInfoResource, projectProvider } from '@cloudbeaver/core-projects';
 import { CachedMapAllKey, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { getRmResourceKey, isRMResourceNode, ResourceManagerResource } from '@cloudbeaver/core-resource-manager';
 import { createPath, getPathParents, getPathParts } from '@cloudbeaver/core-utils';
@@ -20,6 +29,7 @@ import { getResourceKeyFromNodeId } from '@cloudbeaver/plugin-navigation-tree-rm
 
 import type { NotebookDocument } from './NotebookDocument.js';
 import { NotebookEditorService } from './NotebookEditorService.js';
+import { NotebookExecutionService } from './NotebookExecutionService.js';
 
 const handlerId = 'notebook-editor';
 
@@ -40,6 +50,7 @@ function isSameOrDescendant(key: string, root: string): boolean {
 
 @injectable(() => [
   NotebookEditorService,
+  NotebookExecutionService,
   UserInfoResource,
   ProjectInfoResource,
   ResourceManagerResource,
@@ -51,6 +62,7 @@ function isSameOrDescendant(key: string, root: string): boolean {
 export class NotebookTabService {
   constructor(
     private readonly notebookEditorService: NotebookEditorService,
+    private readonly notebookExecutionService: NotebookExecutionService,
     private readonly userInfoResource: UserInfoResource,
     private readonly projectInfoResource: ProjectInfoResource,
     private readonly resourceManagerResource: ResourceManagerResource,
@@ -61,14 +73,26 @@ export class NotebookTabService {
   ) {}
 
   registerTabHandler(): void {
+    const execution = this.notebookExecutionService;
+
     this.navigationTabsService.registerTabHandler<INotebookTabState>({
       key: handlerId,
       getTabComponent: () => NotebookTab,
       getPanelComponent: () => NotebookPanel,
       onRestore: tab => this.restore(tab),
       canClose: tab => this.notebookEditorService.canCloseDocument(tab.id, tab.handlerState.resourceKey),
-      onCloseSilent: tab => this.notebookEditorService.closeDocument(tab.id),
-      onUnload: tab => this.notebookEditorService.closeDocument(tab.id),
+      onCloseSilent: tab => this.close(tab.id),
+      onUnload: tab => this.close(tab.id),
+      extensions: [
+        projectProvider(tab => tab.projectId ?? undefined),
+        connectionProvider(tab => execution.getContext(tab.id)?.connectionKey),
+        connectionSetter((key, tab) => execution.setConnection(tab, key)),
+        executionContextProvider(tab => execution.getContext(tab.id)?.info),
+        objectCatalogProvider(tab => execution.getContext(tab.id)?.info?.defaultCatalog),
+        objectSchemaProvider(tab => execution.getContext(tab.id)?.info?.defaultSchema),
+        objectCatalogSetter((catalog, tab) => execution.updateContainer(tab, catalog, execution.getContext(tab.id)?.info?.defaultSchema)),
+        objectSchemaSetter((schema, tab) => execution.updateContainer(tab, execution.getContext(tab.id)?.info?.defaultCatalog, schema)),
+      ],
     });
 
     this.navNodeManagerService.onCanOpen.addHandler((data, contexts) => {
@@ -153,7 +177,7 @@ export class NotebookTabService {
         handlerState: { resourceKey: key },
       });
 
-      this.notebookEditorService.openDocument(tab.id, document);
+      await this.openDocument(tab, document);
     } catch (error) {
       this.notificationService.logException(error as Error, 'plugin_notebook_open_error');
     }
@@ -175,11 +199,21 @@ export class NotebookTabService {
 
       const document = await this.notebookEditorService.read(key);
 
-      this.notebookEditorService.openDocument(tab.id, document);
+      await this.openDocument(tab, document);
 
       return true;
     } catch {
       return false;
     }
+  }
+
+  private async openDocument(tab: ITab<INotebookTabState>, document: NotebookDocument): Promise<void> {
+    this.notebookEditorService.openDocument(tab.id, document);
+    await this.notebookExecutionService.open(tab, document);
+  }
+
+  private close(tabId: string): Promise<void> {
+    this.notebookEditorService.closeDocument(tabId);
+    return this.notebookExecutionService.dispose(tabId);
   }
 }

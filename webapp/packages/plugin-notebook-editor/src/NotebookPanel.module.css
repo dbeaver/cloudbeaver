@@ -214,7 +214,17 @@
 }
 
 .cell:has(.sql) .controls {
-  inset-inline-end: 80px;
+  inset-inline-end: 112px;
+}
+
+.result {
+  display: flex;
+  position: relative;
+  height: 300px;
+  min-height: 160px;
+  resize: vertical;
+  overflow: hidden;
+  border-top: 1px solid var(--theme-background);
 }
 
 .sql {
