@@ -13,6 +13,7 @@ import { type ITab, NavigationTabsService } from '@cloudbeaver/plugin-navigation
 export class NotebookEditorView extends View<ITab> {
   constructor(private readonly navigationTabsService: NavigationTabsService) {
     super();
+
     this.registerAction(ACTION_SAVE);
   }
 

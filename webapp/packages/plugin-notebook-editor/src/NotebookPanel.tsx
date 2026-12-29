@@ -27,14 +27,15 @@ import style from './NotebookPanel.module.css';
 export const NotebookPanel: TabHandlerPanelComponent<NotebookSource> = observer(function NotebookPanel({ tab }) {
   const styles = useS(style);
   const translate = useTranslate();
-  const notebookEditorView = useService(NotebookEditorView);
 
+  const notebookEditorView = useService(NotebookEditorView);
   const notebookEditorService = useService(NotebookEditorService);
   const notebookTabService = useService(NotebookTabService);
 
   const document = notebookTabService.documents.get(tab.id);
   const source = tab.handlerState;
   const readOnly = !notebookEditorService.canSave(source);
+
   const otherLabel = translate('plugin_notebook_cell_other');
 
   if (!notebookEditorService.canRead(source)) {

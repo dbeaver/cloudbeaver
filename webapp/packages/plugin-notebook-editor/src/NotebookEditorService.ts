@@ -108,6 +108,7 @@ export class NotebookEditorService {
 
     const root = getRmResourcePath(target.id, type.rootFolder);
     const selectedKey = node && getResourceKeyFromNodeId(node.uri);
+
     let parent = root;
 
     if (selectedKey && getPathParents(selectedKey).includes(root)) {

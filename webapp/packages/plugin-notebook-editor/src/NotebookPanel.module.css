@@ -133,15 +133,6 @@
   height: 32px;
   opacity: 0;
 
-  &:last-child {
-    height: 40px;
-
-    &::before,
-    &::after {
-      height: 0;
-    }
-  }
-
   &::before,
   &::after {
     content: '';
@@ -155,8 +146,7 @@
   }
 
   &:hover,
-  &:has(:focus-visible),
-  &:last-child {
+  &:has(:focus-visible) {
     opacity: 1;
 
     & button {

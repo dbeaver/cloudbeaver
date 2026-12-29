@@ -39,7 +39,9 @@ export const NotebookCell = observer(function NotebookCell({ document, index, re
   const up = translate('plugin_notebook_up');
   const down = translate('plugin_notebook_down');
   const remove = translate('ui_delete');
+
   const { props: dropProps, position } = useNotebookDrop(document, index, 'cell');
+
   const { isDragging, props } = useDrag({
     draggable: !readOnly && document.cells.length > 1,
     onDragStart: (event, store) => store.setData(DRAG_NOTEBOOK_CELL, document.cells[index]?.key),

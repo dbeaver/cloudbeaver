@@ -19,6 +19,7 @@ import style from './NotebookPanel.module.css';
 export const NotebookSqlCell = observer(function NotebookSqlCell(props: INotebookCellProps) {
   const translate = useTranslate();
   const styles = useS(style);
+
   const copy = useClipboard();
   const sqlEditorNavigatorService = useService(SqlEditorNavigatorService);
 
@@ -28,6 +29,7 @@ export const NotebookSqlCell = observer(function NotebookSqlCell(props: INoteboo
   const label = translate('plugin_notebook_cell_sql');
   const openLabel = translate('plugin_notebook_open_sql_editor');
   const copyLabel = translate('ui_copy_to_clipboard');
+
   const dialect = useSqlDialectExtension();
   const extensions = useCodemirrorExtensions(undefined, EditorView.contentAttributes.of({ 'aria-label': `${index + 1} · ${label}` }));
 
