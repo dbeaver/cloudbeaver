@@ -1,0 +1,61 @@
+{
+  "name": "@cloudbeaver/plugin-notebook-editor",
+  "type": "module",
+  "sideEffects": [
+    "./lib/module.js",
+    "./lib/index.js",
+    "src/**/*.css",
+    "public/**/*"
+  ],
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./lib/index.js",
+    "./module": "./lib/module.js"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "clean": "rimraf --glob lib",
+    "lint": "oxlint ./src/",
+    "validate-dependencies": "core-cli-validate-dependencies"
+  },
+  "dependencies": {
+    "@cloudbeaver/core-authentication": "workspace:*",
+    "@cloudbeaver/core-blocks": "workspace:*",
+    "@cloudbeaver/core-data-context": "workspace:*",
+    "@cloudbeaver/core-di": "workspace:*",
+    "@cloudbeaver/core-dialogs": "workspace:*",
+    "@cloudbeaver/core-events": "workspace:*",
+    "@cloudbeaver/core-navigation-tree": "workspace:*",
+    "@cloudbeaver/core-projects": "workspace:*",
+    "@cloudbeaver/core-resource": "workspace:*",
+    "@cloudbeaver/core-resource-manager": "workspace:*",
+    "@cloudbeaver/core-ui": "workspace:*",
+    "@cloudbeaver/core-utils": "workspace:*",
+    "@cloudbeaver/core-view": "workspace:*",
+    "@cloudbeaver/plugin-codemirror6": "workspace:*",
+    "@cloudbeaver/plugin-navigation-tabs": "workspace:*",
+    "@cloudbeaver/plugin-navigation-tree": "workspace:*",
+    "@cloudbeaver/plugin-navigation-tree-rm": "workspace:*",
+    "@cloudbeaver/plugin-projects": "workspace:*",
+    "@cloudbeaver/plugin-resource-manager": "workspace:*",
+    "@cloudbeaver/plugin-sql-editor-codemirror": "workspace:*",
+    "@cloudbeaver/plugin-sql-editor-navigation-tab": "workspace:*",
+    "@dbeaver/react-dnd": "workspace:*",
+    "@dbeaver/ui-kit": "workspace:*",
+    "mobx": "^6.16.1",
+    "mobx-react-lite": "^4.1.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "tslib": "^2.9.1"
+  },
+  "devDependencies": {
+    "@cloudbeaver/core-cli": "workspace:*",
+    "@cloudbeaver/tsconfig": "workspace:*",
+    "@types/react": "^19",
+    "rimraf": "^6",
+    "typescript": "^5",
+    "typescript-plugin-css-modules": "^5"
+  }
+}

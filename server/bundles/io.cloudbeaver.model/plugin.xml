@@ -11,6 +11,18 @@
     <extension-point id="io.cloudbeaver.rm.file.handler" name="RM file operations handler"
                      schema="schema/io.cloudbeaver.rmFileHandler.exsd"/>
 
+    <extension point="org.eclipse.core.contenttype.contentTypes">
+        <content-type id="io.cloudbeaver.model.ipynb" name="%resource.notebook"
+                      base-type="org.eclipse.core.runtime.text" default-charset="UTF-8" file-extensions="ipynb"/>
+    </extension>
+
+    <extension point="org.jkiss.dbeaver.resourceType">
+        <type id="notebook" name="%resource.notebooks" icon="icons/notebook.svg" managable="true">
+            <root folder="Notebooks" label="%resource.notebooks"/>
+            <contentTypeBinding contentTypeId="io.cloudbeaver.model.ipynb"/>
+        </type>
+    </extension>
+
     <extension point="io.cloudbeaver.metaParameters">
         <metaParameters type="user">
             <propertyGroup label="Main">
