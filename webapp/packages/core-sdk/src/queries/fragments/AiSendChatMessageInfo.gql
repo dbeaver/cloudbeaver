@@ -8,6 +8,7 @@ fragment AiSendChatMessageInfo on AISendChatMessageInfo {
     caption
     time
     waitingForResponse
+    canUseNotebook
     promptGeneratorId
   }
 

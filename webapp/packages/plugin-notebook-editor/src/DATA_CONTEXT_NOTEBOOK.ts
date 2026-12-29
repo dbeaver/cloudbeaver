@@ -8,10 +8,11 @@
 import { createDataContext } from '@cloudbeaver/core-data-context';
 
 import type { NotebookDocument } from './NotebookDocument.js';
+import type { NotebookSource } from './NotebookEditorService.js';
 
 export interface INotebookContext {
   document: NotebookDocument;
-  resourceKey: string;
+  source: NotebookSource;
 }
 
 export const DATA_CONTEXT_NOTEBOOK = createDataContext<INotebookContext>('notebook-editor');

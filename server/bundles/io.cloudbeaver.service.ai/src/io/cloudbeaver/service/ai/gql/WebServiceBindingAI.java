@@ -161,6 +161,13 @@ public class WebServiceBindingAI extends WebServiceBindingBase<DBWServiceAI> imp
                     getArgumentVal(env, "conversationId")
                 )
             ).dataFetcher(
+                "aiSaveChatNotebook",
+                env -> getService(env).saveChatNotebook(
+                    getWebSession(env),
+                    getArgumentVal(env, "conversationId"),
+                    getArgumentVal(env, "content")
+                )
+            ).dataFetcher(
                 "aiSendChatMessage",
                 env -> getService(env).asyncSendChatMessage(
                     getWebSession(env),

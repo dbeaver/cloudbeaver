@@ -1,0 +1,5 @@
+query getChatNotebook($conversationId: ID!) {
+  conversation: aiChatConversationInfo(conversationId: $conversationId) {
+    notebook
+  }
+}

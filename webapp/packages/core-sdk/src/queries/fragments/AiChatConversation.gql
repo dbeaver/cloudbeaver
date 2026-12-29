@@ -11,6 +11,7 @@ fragment AiChatConversation on AIChatConversationInfo {
     customObjectIds
   }
   waitingForResponse
+  canUseNotebook
   promptGeneratorId
   profile
 }

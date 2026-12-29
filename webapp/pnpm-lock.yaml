@@ -6782,6 +6782,9 @@ importers:
       '@cloudbeaver/core-resource-manager':
         specifier: workspace:*
         version: link:../core-resource-manager
+      '@cloudbeaver/core-sdk':
+        specifier: workspace:*
+        version: link:../core-sdk
       '@cloudbeaver/core-ui':
         specifier: workspace:*
         version: link:../core-ui
@@ -6791,6 +6794,9 @@ importers:
       '@cloudbeaver/core-view':
         specifier: workspace:*
         version: link:../core-view
+      '@cloudbeaver/plugin-ai-chat':
+        specifier: workspace:*
+        version: link:../plugin-ai-chat
       '@cloudbeaver/plugin-codemirror6':
         specifier: workspace:*
         version: link:../plugin-codemirror6

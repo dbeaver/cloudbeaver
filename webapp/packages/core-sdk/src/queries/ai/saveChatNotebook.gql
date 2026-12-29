@@ -1,0 +1,3 @@
+mutation saveChatNotebook($conversationId: ID!, $content: String!) {
+  result: aiSaveChatNotebook(conversationId: $conversationId, content: $content)
+}

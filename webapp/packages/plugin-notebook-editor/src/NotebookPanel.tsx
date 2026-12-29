@@ -10,39 +10,34 @@ import { Fragment } from 'react';
 
 import { s, TextPlaceholder, Translate, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { ProjectInfoResource } from '@cloudbeaver/core-projects';
 import { CaptureView } from '@cloudbeaver/core-view';
 import type { TabHandlerPanelComponent } from '@cloudbeaver/plugin-navigation-tabs';
 
 import { NotebookCell } from './NotebookCell.js';
 import { NotebookCellTextEditor } from './NotebookCellTextEditor.js';
-import { NotebookEditorService } from './NotebookEditorService.js';
+import { NotebookEditorService, type NotebookSource } from './NotebookEditorService.js';
 import { NotebookEditorView } from './NotebookEditorView.js';
 import { NotebookFooter } from './NotebookFooter.js';
 import { NotebookInsert } from './NotebookInsert.js';
 import { NotebookMarkdownCell } from './NotebookMarkdownCell.js';
 import { NotebookSqlCell } from './NotebookSqlCell.js';
-import type { INotebookTabState } from './NotebookTabService.js';
 import style from './NotebookPanel.module.css';
 
-export const NotebookPanel: TabHandlerPanelComponent<INotebookTabState> = observer(function NotebookPanel({ tab }) {
+export const NotebookPanel: TabHandlerPanelComponent<NotebookSource> = observer(function NotebookPanel({ tab }) {
   const styles = useS(style);
   const translate = useTranslate();
 
   const notebookEditorView = useService(NotebookEditorView);
   const notebookEditorService = useService(NotebookEditorService);
-  const projectInfoResource = useService(ProjectInfoResource);
 
   const document = notebookEditorService.getDocument(tab.id);
-  const { resourceKey } = tab.handlerState;
-
-  const project = tab.projectId && projectInfoResource.get(tab.projectId);
-  const readOnly = !project || !notebookEditorService.canEdit(project);
+  const source = tab.handlerState;
+  const readOnly = !notebookEditorService.canSave(source);
 
   const codeLabel = translate('plugin_notebook_cell_code');
   const otherLabel = translate('plugin_notebook_cell_other');
 
-  if (!project || !project.canViewResources || !notebookEditorService.enabled) {
+  if (!notebookEditorService.canRead(source)) {
     return (
       <TextPlaceholder>
         <Translate token="root_permission_denied" />
@@ -56,7 +51,7 @@ export const NotebookPanel: TabHandlerPanelComponent<INotebookTabState> = observ
 
   return (
     <CaptureView view={notebookEditorView} className={s(styles, { panel: true })}>
-      <section className={s(styles, { cells: true })} aria-label={resourceKey}>
+      <section className={s(styles, { cells: true })} aria-label={notebookEditorService.getTitle(source)}>
         {readOnly && document.cells.length === 0 && (
           <TextPlaceholder>
             <Translate token="plugin_notebook_empty" />
@@ -89,7 +84,7 @@ export const NotebookPanel: TabHandlerPanelComponent<INotebookTabState> = observ
         {!readOnly && <NotebookInsert document={document} index={document.cells.length} />}
       </section>
 
-      {!readOnly && <NotebookFooter document={document} resourceKey={resourceKey} />}
+      {!readOnly && <NotebookFooter document={document} source={source} />}
     </CaptureView>
   );
 });

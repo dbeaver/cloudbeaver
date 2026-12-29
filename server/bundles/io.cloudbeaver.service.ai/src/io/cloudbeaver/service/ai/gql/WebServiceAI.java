@@ -360,6 +360,24 @@ public class WebServiceAI implements DBWServiceAI {
     }
 
     @Override
+    public boolean saveChatNotebook(
+        @NotNull WebSession webSession,
+        @NotNull String conversationId,
+        @NotNull String content
+    ) throws DBWebException {
+        if (webSession.getUserId() == null || !webSession.isAuthorizedInSecurityManager()) {
+            throw new DBWebException("User authentication is required");
+        }
+        AIChatConversation conversation = WebAIUtils.getAiChatConversation(webSession, conversationId);
+        try {
+            WebAIUtils.getAiChatSession(webSession).saveNotebook(webSession.getProgressMonitor(), conversation, content);
+            return true;
+        } catch (DBException e) {
+            throw new DBWebException("Error saving conversation notebook", e);
+        }
+    }
+
+    @Override
     public boolean deleteChatConversation(@NotNull WebSession webSession, @NotNull String conversationId) throws DBWebException {
         try {
             AIChatSession aiChatSession = WebAIUtils.getAiChatSession(webSession);

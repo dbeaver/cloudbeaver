@@ -5,9 +5,11 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 import { ACTION_SAVE, ActionService, KEY_BINDING_SAVE, KeyBindingService, MenuService } from '@cloudbeaver/core-view';
+import { AIChatConversationsService } from '@cloudbeaver/plugin-ai-chat';
 import { DATA_CONTEXT_ELEMENTS_TREE, MENU_ELEMENTS_TREE_TOOLS, MENU_NAVIGATION_TREE_CREATE } from '@cloudbeaver/plugin-navigation-tree';
 import { DATA_CONTEXT_RESOURCE_MANAGER_TREE_RESOURCE_TYPE_ID, ResourceManagerPanelService } from '@cloudbeaver/plugin-navigation-tree-rm';
 
@@ -17,12 +19,23 @@ import { MENU_NOTEBOOK_FOOTER } from './MENU_NOTEBOOK_FOOTER.js';
 import { NOTEBOOK_TYPE_ID, NotebookEditorService } from './NotebookEditorService.js';
 import { NotebookTabService } from './NotebookTabService.js';
 
-@injectable(() => [ResourceManagerPanelService, NotebookEditorService, NotebookTabService, ActionService, MenuService, KeyBindingService])
+const ConversationNotebookMenuItem = importLazyComponent(() => import('./ConversationNotebookMenuItem.js').then(m => m.ConversationNotebookMenuItem));
+
+@injectable(() => [
+  ResourceManagerPanelService,
+  NotebookEditorService,
+  NotebookTabService,
+  AIChatConversationsService,
+  ActionService,
+  MenuService,
+  KeyBindingService,
+])
 export class NotebookEditorBootstrap extends Bootstrap {
   constructor(
     private readonly resourceManagerPanelService: ResourceManagerPanelService,
     private readonly notebookEditorService: NotebookEditorService,
     private readonly notebookTabService: NotebookTabService,
+    private readonly aiChatConversationsService: AIChatConversationsService,
     private readonly actionService: ActionService,
     private readonly menuService: MenuService,
     private readonly keyBindingService: KeyBindingService,
@@ -38,6 +51,8 @@ export class NotebookEditorBootstrap extends Bootstrap {
 
     this.notebookTabService.registerTabHandler();
 
+    this.aiChatConversationsService.menuSections.add(ConversationNotebookMenuItem, 2, ({ conversation }) => !conversation.canUseNotebook);
+
     this.menuService.addCreator({
       menus: [MENU_NOTEBOOK_FOOTER],
       contexts: [DATA_CONTEXT_NOTEBOOK],
@@ -52,7 +67,7 @@ export class NotebookEditorBootstrap extends Bootstrap {
         const notebook = context.get(DATA_CONTEXT_NOTEBOOK);
 
         if (notebook) {
-          await this.notebookEditorService.save(notebook.resourceKey, notebook.document);
+          await this.notebookEditorService.save(notebook.source, notebook.document);
         }
       },
     };

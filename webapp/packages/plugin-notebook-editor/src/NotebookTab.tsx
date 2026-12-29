@@ -10,24 +10,24 @@ import { observer } from 'mobx-react-lite';
 import { useService } from '@cloudbeaver/core-di';
 import { ProjectInfoResource } from '@cloudbeaver/core-projects';
 import { Tab, TabIcon, TabTitle } from '@cloudbeaver/core-ui';
-import { getPathName } from '@cloudbeaver/core-utils';
 import type { TabHandlerTabComponent } from '@cloudbeaver/plugin-navigation-tabs';
 
-import { NOTEBOOK_TYPE_ID } from './NotebookEditorService.js';
-import type { INotebookTabState } from './NotebookTabService.js';
+import { NOTEBOOK_TYPE_ID, NotebookEditorService, type NotebookSource } from './NotebookEditorService.js';
 
-export const NotebookTab: TabHandlerTabComponent<INotebookTabState> = observer(function NotebookTab({ tab, onSelect, onClose }) {
+export const NotebookTab: TabHandlerTabComponent<NotebookSource> = observer(function NotebookTab({ tab, onSelect, onClose }) {
+  const notebookEditorService = useService(NotebookEditorService);
   const projectInfoResource = useService(ProjectInfoResource);
 
-  const key = tab.handlerState.resourceKey;
+  const title = notebookEditorService.getTitle(tab.handlerState);
+  const tooltip = 'resourceKey' in tab.handlerState ? tab.handlerState.resourceKey : title;
 
   const project = tab.projectId && projectInfoResource.get(tab.projectId);
   const icon = project && projectInfoResource.getResourceType(project, NOTEBOOK_TYPE_ID)?.icon;
 
   return (
-    <Tab tabId={tab.id} title={key} onOpen={() => onSelect(tab.id)} onClose={onClose ? () => onClose(tab.id) : undefined}>
+    <Tab tabId={tab.id} title={tooltip} onOpen={() => onSelect(tab.id)} onClose={onClose ? () => onClose(tab.id) : undefined}>
       {icon && <TabIcon icon={icon} />}
-      <TabTitle>{getPathName(key)}</TabTitle>
+      <TabTitle>{title}</TabTitle>
     </Tab>
   );
 });
