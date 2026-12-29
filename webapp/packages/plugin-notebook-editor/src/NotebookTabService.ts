@@ -13,7 +13,8 @@ import { injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { NavNodeInfoResource, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
-import { ResourceKeyUtils } from '@cloudbeaver/core-resource';
+import { ProjectInfoResource } from '@cloudbeaver/core-projects';
+import { CachedMapAllKey, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { getRmResourceKey, isRMResourceNode, ResourceManagerResource } from '@cloudbeaver/core-resource-manager';
 import { createPath, getPathName, getPathParents, getPathParts } from '@cloudbeaver/core-utils';
 import { AIChatConversationsResource } from '@cloudbeaver/plugin-ai-chat';
@@ -44,6 +45,7 @@ function isSameOrDescendant(key: string, root: string): boolean {
 @injectable(() => [
   NotebookEditorService,
   UserInfoResource,
+  ProjectInfoResource,
   ResourceManagerResource,
   NavNodeInfoResource,
   NavNodeManagerService,
@@ -58,6 +60,7 @@ export class NotebookTabService {
   constructor(
     private readonly notebookEditorService: NotebookEditorService,
     private readonly userInfoResource: UserInfoResource,
+    private readonly projectInfoResource: ProjectInfoResource,
     private readonly resourceManagerResource: ResourceManagerResource,
     private readonly navNodeInfoResource: NavNodeInfoResource,
     private readonly navNodeManagerService: NavNodeManagerService,
@@ -216,8 +219,12 @@ export class NotebookTabService {
     try {
       if ('conversationId' in source) {
         await this.aiChatConversationsResource.load(source.conversationId);
-      } else if (!source.resourceKey || getRmResourceKey(source.resourceKey).projectId !== tab.projectId) {
-        return false;
+      } else {
+        if (!source.resourceKey || !tab.projectId || getRmResourceKey(source.resourceKey).projectId !== tab.projectId) {
+          return false;
+        }
+
+        await this.projectInfoResource.load(CachedMapAllKey);
       }
 
       if (!this.notebookEditorService.canRead(source)) {

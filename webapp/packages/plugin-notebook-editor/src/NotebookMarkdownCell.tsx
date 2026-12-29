@@ -9,8 +9,8 @@ import { observer } from 'mobx-react-lite';
 import { useState } from 'react';
 import Markdown from 'react-markdown';
 
-import { s, useS, useTranslate } from '@cloudbeaver/core-blocks';
-import { Button } from '@dbeaver/ui-kit';
+import { Icon, s, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { IconButton } from '@dbeaver/ui-kit';
 
 import { type INotebookCellProps, NotebookCell } from './NotebookCell.js';
 import { NotebookCellTextEditor } from './NotebookCellTextEditor.js';
@@ -20,9 +20,8 @@ export const NotebookMarkdownCell = observer(function NotebookMarkdownCell(props
   const styles = useS(style);
   const translate = useTranslate();
 
-  const [preview, setPreview] = useState(false);
-
   const cell = props.document.cells[props.index];
+  const [preview, setPreview] = useState(!!cell?.source);
 
   if (!cell) {
     return null;
@@ -35,21 +34,23 @@ export const NotebookMarkdownCell = observer(function NotebookMarkdownCell(props
     setPreview(value => !value);
   }
 
-  if (!preview && !props.readOnly) {
-    return (
-      <NotebookCell {...props} label={label} actions={<Button onClick={togglePreview}>{toggleLabel}</Button>}>
-        <NotebookCellTextEditor {...props} label={label} spellCheck />
-      </NotebookCell>
-    );
-  }
+  const toggle = (
+    <IconButton size="small" variant="secondary" title={toggleLabel} aria-label={toggleLabel} onClick={togglePreview}>
+      {preview ? <Icon name="edit" viewBox="0 0 13 13" /> : <Icon name="apply" viewBox="0 0 12 10" />}
+    </IconButton>
+  );
 
   return (
-    <NotebookCell {...props} label={label} actions={<Button onClick={togglePreview}>{toggleLabel}</Button>}>
-      <div className={s(styles, { preview: true })}>
-        <Markdown skipHtml disallowedElements={['img', 'a']} unwrapDisallowed>
-          {cell.source}
-        </Markdown>
-      </div>
+    <NotebookCell {...props} label={label} actions={toggle}>
+      {preview || props.readOnly ? (
+        <div className={s(styles, { preview: true })}>
+          <Markdown skipHtml disallowedElements={['img', 'a']} unwrapDisallowed>
+            {cell.source}
+          </Markdown>
+        </div>
+      ) : (
+        <NotebookCellTextEditor {...props} label={label} spellCheck />
+      )}
     </NotebookCell>
   );
 });

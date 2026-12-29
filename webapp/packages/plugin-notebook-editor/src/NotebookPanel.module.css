@@ -7,45 +7,271 @@
   overflow: hidden;
 }
 
-.toolbar,
-.controls {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 6px 12px;
-  border-bottom: 1px solid var(--theme-group-border-color);
-}
-
-.toolbar > :last-child,
-.controls > strong {
-  margin-inline-start: auto;
-}
-
-.controls > strong {
-  margin-inline: 0 auto;
+.footer {
+  flex-shrink: 0;
+  border-top: 1px solid var(--theme-background);
 }
 
 .cells {
   overflow: auto;
   flex: 1;
-  padding: 20px;
+  padding: 4px 24px 48px 44px;
+  background: var(--theme-surface);
+  color: var(--theme-on-surface);
+
+  &:has(.empty) {
+    display: grid;
+    place-items: center;
+    padding: 24px;
+  }
+}
+
+.cell,
+.insert {
+  max-width: 800px;
+  margin-inline: auto;
 }
 
 .cell {
-  max-width: 1000px;
-  margin: 0 auto 16px;
-  border: 1px solid var(--theme-group-border-color);
-  border-radius: 4px;
+  position: relative;
+  border: 1px solid transparent;
+  border-radius: 7px;
+
+  &:has(.source) {
+    border-color: var(--theme-group-border-color);
+  }
+
+  &:has(.sql) {
+    border-color: var(--theme-background);
+    border-radius: 0;
+  }
+
+  &:hover,
+  &:focus-within {
+    border-color: var(--theme-primary);
+  }
+
+  &:first-child,
+  & + .cell {
+    margin-top: 32px;
+  }
+}
+
+.controls {
+  position: absolute;
+  z-index: 2;
+  inset-inline-end: 12px;
+  top: -24px;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 6px;
+  background: var(--theme-surface);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--theme-on-surface) 16%, transparent);
+  opacity: 0;
+  pointer-events: none;
+
+  & svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+.cell:hover .controls,
+.cell:focus-within .controls {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.handle {
+  position: absolute;
+  inset-inline-end: 100%;
+  top: 8px;
+  width: 36px;
+  height: 32px;
+  cursor: grab;
+  display: grid;
+  place-items: center;
+  opacity: 0.45;
+
+  &::before {
+    content: '';
+    width: 10px;
+    height: 15px;
+    background: radial-gradient(circle, currentColor 1.2px, transparent 1.5px) 0 0 / 5px 5px;
+  }
+}
+
+.cell:hover .handle,
+.cell:focus-within .handle {
+  opacity: 1;
+  color: var(--theme-primary);
+}
+
+.dragging {
+  opacity: 0.5;
+}
+
+.cells:has(.dragging) {
+  & .cell > :not(.handle),
+  & .insert button {
+    pointer-events: none;
+  }
+
+  & .controls {
+    opacity: 0;
+  }
+}
+
+.insert {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  opacity: 0;
+
+  &:last-child {
+    height: 40px;
+
+    &::before,
+    &::after {
+      height: 0;
+    }
+  }
+
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--theme-primary);
+  }
+
+  & button {
+    pointer-events: none;
+  }
+
+  &:hover,
+  &:has(:focus-visible),
+  &:last-child {
+    opacity: 1;
+
+    & button {
+      pointer-events: auto;
+    }
+  }
+
+  &.dropping,
+  &:has(+ .before),
+  .after + & {
+    opacity: 1;
+    gap: 0;
+
+    &::before,
+    &::after {
+      height: 2px;
+    }
+
+    & button {
+      display: none;
+    }
+  }
+
+  &:has(button:hover, button:focus-visible) + .cell .controls {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.empty {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  width: min(100%, 520px);
+  gap: 8px;
+}
+
+@media (hover: none) {
+  .insert {
+    height: 36px;
+  }
+
+  .insert,
+  .controls,
+  .insert button {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.sqlHeader {
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  background: var(--theme-surface);
+  border-bottom: 1px solid var(--theme-background);
+
+  & code {
+    margin-inline-end: auto;
+    color: var(--theme-text-hint-on-light);
+  }
+}
+
+.cell:has(.sql) .controls {
+  inset-inline-end: 80px;
+}
+
+.sql {
+  box-sizing: border-box;
+  min-height: 80px;
+  max-height: 32rem;
+  overflow: auto;
 }
 
 .source,
 .preview {
   box-sizing: border-box;
-  padding: 12px;
+  padding: 8px 20px;
   width: 100%;
-  line-height: 1.5;
+  line-height: 1.55;
   overflow-wrap: anywhere;
+}
+
+.preview {
+  min-height: 40px;
+  font-size: 16px;
+
+  & > * + * {
+    margin-top: 0.75em;
+  }
+
+  & :is(h1, h2, h3, h4, h5, h6) {
+    font-weight: 650;
+    line-height: 1.25;
+  }
+
+  & h1 {
+    font-size: 2em;
+  }
+
+  & h2 {
+    font-size: 1.75em;
+  }
+
+  & h3 {
+    font-size: 1.35em;
+  }
+
+  & :is(ul, ol) {
+    list-style: revert;
+    padding-inline-start: 1.5em;
+  }
+
+  & pre {
+    overflow: auto;
+  }
 }
 
 .source {

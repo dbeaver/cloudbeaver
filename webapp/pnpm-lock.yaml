@@ -6758,6 +6758,9 @@ importers:
       '@cloudbeaver/core-blocks':
         specifier: workspace:*
         version: link:../core-blocks
+      '@cloudbeaver/core-data-context':
+        specifier: workspace:*
+        version: link:../core-data-context
       '@cloudbeaver/core-di':
         specifier: workspace:*
         version: link:../core-di
@@ -6794,6 +6797,9 @@ importers:
       '@cloudbeaver/plugin-ai-chat':
         specifier: workspace:*
         version: link:../plugin-ai-chat
+      '@cloudbeaver/plugin-codemirror6':
+        specifier: workspace:*
+        version: link:../plugin-codemirror6
       '@cloudbeaver/plugin-navigation-tabs':
         specifier: workspace:*
         version: link:../plugin-navigation-tabs
@@ -6809,9 +6815,15 @@ importers:
       '@cloudbeaver/plugin-resource-manager':
         specifier: workspace:*
         version: link:../plugin-resource-manager
-      '@cloudbeaver/plugin-tools-panel':
+      '@cloudbeaver/plugin-sql-editor-codemirror':
         specifier: workspace:*
-        version: link:../plugin-tools-panel
+        version: link:../plugin-sql-editor-codemirror
+      '@cloudbeaver/plugin-sql-editor-navigation-tab':
+        specifier: workspace:*
+        version: link:../plugin-sql-editor-navigation-tab
+      '@dbeaver/react-dnd':
+        specifier: workspace:*
+        version: link:../../common-react/@dbeaver/react-dnd
       '@dbeaver/ui-kit':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/ui-kit

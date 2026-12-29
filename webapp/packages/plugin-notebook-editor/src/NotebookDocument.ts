@@ -57,8 +57,8 @@ export class NotebookDocument {
     return this.savedRevision !== this.revision;
   }
 
-  add(cell: INotebookCell): void {
-    this.cells.push(cell);
+  add(cell: INotebookCell, index = this.cells.length): void {
+    this.cells.splice(index, 0, cell);
     this.revision++;
   }
 
@@ -71,11 +71,10 @@ export class NotebookDocument {
     }
   }
 
-  move(index: number, offset: -1 | 1): void {
-    const target = index + offset;
+  move(index: number, target: number): void {
     const cell = this.cells[index];
 
-    if (cell && this.cells[target]) {
+    if (cell && index !== target && this.cells[target]) {
       this.cells.splice(index, 1);
       this.cells.splice(target, 0, cell);
       this.revision++;

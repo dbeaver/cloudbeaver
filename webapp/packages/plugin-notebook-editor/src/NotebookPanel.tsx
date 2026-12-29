@@ -6,16 +6,19 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
+import { Fragment } from 'react';
 
-import { s, TextPlaceholder, Translate, useHotkeys, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { s, TextPlaceholder, Translate, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
+import { CaptureView } from '@cloudbeaver/core-view';
 import type { TabHandlerPanelComponent } from '@cloudbeaver/plugin-navigation-tabs';
-import { Button } from '@dbeaver/ui-kit';
 
 import { NotebookCell } from './NotebookCell.js';
-import { createMarkdownCell, createSqlCell } from './notebookCells.js';
 import { NotebookCellTextEditor } from './NotebookCellTextEditor.js';
 import { NotebookEditorService, type NotebookSource } from './NotebookEditorService.js';
+import { NotebookEditorView } from './NotebookEditorView.js';
+import { NotebookFooter } from './NotebookFooter.js';
+import { NotebookInsert } from './NotebookInsert.js';
 import { NotebookMarkdownCell } from './NotebookMarkdownCell.js';
 import { NotebookSqlCell } from './NotebookSqlCell.js';
 import { NotebookTabService } from './NotebookTabService.js';
@@ -24,6 +27,7 @@ import style from './NotebookPanel.module.css';
 export const NotebookPanel: TabHandlerPanelComponent<NotebookSource> = observer(function NotebookPanel({ tab }) {
   const styles = useS(style);
   const translate = useTranslate();
+  const notebookEditorView = useService(NotebookEditorView);
 
   const notebookEditorService = useService(NotebookEditorService);
   const notebookTabService = useService(NotebookTabService);
@@ -31,19 +35,7 @@ export const NotebookPanel: TabHandlerPanelComponent<NotebookSource> = observer(
   const document = notebookTabService.documents.get(tab.id);
   const source = tab.handlerState;
   const readOnly = !notebookEditorService.canSave(source);
-
-  const panelRef = useHotkeys<HTMLElement>(
-    ['ctrl+s', 'meta+s'],
-    event => {
-      event.stopPropagation();
-
-      if (document) {
-        void notebookEditorService.save(source, document);
-      }
-    },
-    { enabled: !!document && !readOnly, enableOnFormTags: true, preventDefault: true },
-    [notebookEditorService, source, document],
-  );
+  const otherLabel = translate('plugin_notebook_cell_other');
 
   if (!notebookEditorService.canRead(source)) {
     return (
@@ -58,19 +50,9 @@ export const NotebookPanel: TabHandlerPanelComponent<NotebookSource> = observer(
   }
 
   return (
-    <section ref={panelRef} className={s(styles, { panel: true })} aria-label={notebookTabService.getTitle(source)}>
-      {!readOnly && (
-        <div className={s(styles, { toolbar: true })}>
-          <Button onClick={() => document.add(createSqlCell())}>{translate('plugin_notebook_add_sql')}</Button>
-          <Button onClick={() => document.add(createMarkdownCell())}>{translate('plugin_notebook_add_markdown')}</Button>
-          <Button disabled={!document.dirty || document.saving} onClick={() => notebookEditorService.save(source, document)}>
-            {translate('ui_processing_save')}
-          </Button>
-        </div>
-      )}
-
-      <div className={s(styles, { cells: true })}>
-        {document.cells.length === 0 && (
+    <CaptureView view={notebookEditorView} className={s(styles, { panel: true })}>
+      <section className={s(styles, { cells: true })} aria-label={notebookTabService.getTitle(source)}>
+        {readOnly && document.cells.length === 0 && (
           <TextPlaceholder>
             <Translate token="plugin_notebook_empty" />
           </TextPlaceholder>
@@ -79,23 +61,24 @@ export const NotebookPanel: TabHandlerPanelComponent<NotebookSource> = observer(
         {document.cells.map((cell, index) => {
           const props = { document, index, readOnly };
 
-          switch (cell.kind) {
-            case 'sql':
-              return <NotebookSqlCell key={cell.key} {...props} />;
-            case 'markdown':
-              return <NotebookMarkdownCell key={cell.key} {...props} />;
-            case 'other': {
-              const label = translate('plugin_notebook_cell_other');
-
-              return (
-                <NotebookCell key={cell.key} {...props} label={label}>
-                  <NotebookCellTextEditor {...props} label={label} readOnly />
+          return (
+            <Fragment key={cell.key}>
+              {!readOnly && <NotebookInsert document={document} index={index} />}
+              {cell.kind === 'sql' && <NotebookSqlCell {...props} />}
+              {cell.kind === 'markdown' && <NotebookMarkdownCell {...props} />}
+              {cell.kind === 'other' && (
+                <NotebookCell {...props} label={otherLabel}>
+                  <NotebookCellTextEditor {...props} label={otherLabel} readOnly />
                 </NotebookCell>
-              );
-            }
-          }
+              )}
+            </Fragment>
+          );
         })}
-      </div>
-    </section>
+
+        {!readOnly && <NotebookInsert document={document} index={document.cells.length} />}
+      </section>
+
+      {!readOnly && <NotebookFooter document={document} source={source} />}
+    </CaptureView>
   );
 });
