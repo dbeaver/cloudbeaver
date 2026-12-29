@@ -34,14 +34,16 @@ export const NotebookMarkdownCell = observer(function NotebookMarkdownCell(props
     setPreview(value => !value);
   }
 
-  const toggle = (
-    <IconButton size="small" variant="secondary" title={toggleLabel} aria-label={toggleLabel} onClick={togglePreview}>
-      {preview ? <Icon name="edit" viewBox="0 0 13 13" /> : <Icon name="apply" viewBox="0 0 12 10" />}
-    </IconButton>
-  );
-
   return (
-    <NotebookCell {...props} label={label} actions={toggle}>
+    <NotebookCell
+      {...props}
+      label={label}
+      actions={
+        <IconButton size="small" variant="secondary" title={toggleLabel} aria-label={toggleLabel} onClick={togglePreview}>
+          {preview ? <Icon name="edit" viewBox="0 0 13 13" /> : <Icon name="apply" viewBox="0 0 12 10" />}
+        </IconButton>
+      }
+    >
       {preview || props.readOnly ? (
         <div className={s(styles, { preview: true })}>
           <Markdown skipHtml disallowedElements={['img', 'a']} unwrapDisallowed>

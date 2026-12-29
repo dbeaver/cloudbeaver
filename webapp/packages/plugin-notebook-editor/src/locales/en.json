@@ -2,6 +2,7 @@
   "plugin_notebook_new": "New notebook",
   "plugin_notebook_create_error": "Could not create the notebook",
   "plugin_notebook_open_error": "Could not open the notebook",
+  "plugin_notebook_save_success": "Notebook saved",
   "plugin_notebook_save_error": "Could not save the notebook",
   "plugin_notebook_discard_message": "Discard unsaved changes to this notebook?",
   "plugin_notebook_discard": "Discard changes",

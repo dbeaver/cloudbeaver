@@ -22,7 +22,7 @@ import { NotebookFooter } from './NotebookFooter.js';
 import { NotebookInsert } from './NotebookInsert.js';
 import { NotebookMarkdownCell } from './NotebookMarkdownCell.js';
 import { NotebookSqlCell } from './NotebookSqlCell.js';
-import { type INotebookTabState, NotebookTabService } from './NotebookTabService.js';
+import type { INotebookTabState } from './NotebookTabService.js';
 import style from './NotebookPanel.module.css';
 
 export const NotebookPanel: TabHandlerPanelComponent<INotebookTabState> = observer(function NotebookPanel({ tab }) {
@@ -31,10 +31,9 @@ export const NotebookPanel: TabHandlerPanelComponent<INotebookTabState> = observ
 
   const notebookEditorView = useService(NotebookEditorView);
   const notebookEditorService = useService(NotebookEditorService);
-  const notebookTabService = useService(NotebookTabService);
   const projectInfoResource = useService(ProjectInfoResource);
 
-  const document = notebookTabService.documents.get(tab.id);
+  const document = notebookEditorService.getDocument(tab.id);
   const { resourceKey } = tab.handlerState;
 
   const project = tab.projectId && projectInfoResource.get(tab.projectId);
