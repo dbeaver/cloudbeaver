@@ -26,17 +26,21 @@ export class VersionUpdateService {
   instructionLink: string | null;
   releaseNotesLink: string | null;
 
+  get currentVersion(): string {
+    return this.versionService.getProductVersion(true).backendVersion;
+  }
+
   get newVersionAvailable(): boolean {
-    if (!this.versionService.current || !this.versionResource.latest) {
+    if (!this.currentVersion || !this.versionResource.latest) {
       return false;
     }
 
-    return this.versionService.compareVersions(this.versionResource.latest.number, this.versionService.current) === 1;
+    return this.versionService.compareVersions(this.versionResource.latest.number, this.currentVersion) === 1;
   }
 
   get availableVersions(): IVersion[] {
     return this.versionResource.values
-      .filter(version => this.versionService.greaterOrEqual(version.number, this.versionService.current))
+      .filter(version => this.versionService.greaterOrEqual(version.number, this.currentVersion))
       .sort((a, b) => this.versionService.compareVersions(b.number, a.number));
   }
 
@@ -51,7 +55,7 @@ export class VersionUpdateService {
     return this.availableVersions.find(
       version =>
         this.versionService.isPatch(version.number) &&
-        this.versionService.compareVersions(version.number, this.versionService.current) > 0 &&
+        this.versionService.compareVersions(version.number, this.currentVersion) > 0 &&
         this.versionService.greaterOrEqual(latest.number, version.number),
     );
   }
@@ -65,6 +69,7 @@ export class VersionUpdateService {
     this.releaseNotesLink = null;
 
     makeObservable(this, {
+      currentVersion: computed,
       newVersionAvailable: computed,
       availableVersions: computed,
       latestPatch: computed,
