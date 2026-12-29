@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -12,13 +12,10 @@ import { ESettingsValueType, SettingsManagerService, SettingsProvider, SettingsP
 import { schema, schemaExtra } from '@cloudbeaver/core-utils';
 import { NAVIGATION_TREE_SETTINGS_GROUP } from '@cloudbeaver/core-navigation-tree';
 
-import { createElementsTreeSettings } from './NavigationTree/ElementsTree/ElementsTreeTools/NavigationTreeSettings/createElementsTreeSettings.js';
-import type { IElementsTreeSettings } from './NavigationTree/ElementsTree/useElementsTree.js';
-
 const defaultSettings = schema.object({
   'plugin.navigation-tree.disabled': schemaExtra.stringedBoolean().default(false),
-  'plugin.navigation-tree.filter': schemaExtra.stringedBoolean().default(false),
-  'plugin.navigation-tree.groupByProject': schemaExtra.stringedBoolean().default(true),
+  'plugin.navigation-tree.defaultFilter': schemaExtra.stringedBoolean().default(false),
+  'plugin.navigation-tree.defaultGroupByProject': schemaExtra.stringedBoolean().default(true),
 });
 
 export type NavigationTreeSettings = schema.infer<typeof defaultSettings>;
@@ -29,12 +26,12 @@ export class NavigationTreeSettingsService {
     return this.settings.getValue('plugin.navigation-tree.disabled');
   }
 
-  get filter(): boolean {
-    return this.settings.getValue('plugin.navigation-tree.filter');
+  get defaultFilter(): boolean {
+    return this.settings.getValue('plugin.navigation-tree.defaultFilter');
   }
 
-  get groupByProject(): boolean {
-    return this.settings.getValue('plugin.navigation-tree.groupByProject');
+  get defaultGroupByProject(): boolean {
+    return this.settings.getValue('plugin.navigation-tree.defaultGroupByProject');
   }
 
   readonly settings: SettingsProvider<typeof defaultSettings>;
@@ -49,13 +46,9 @@ export class NavigationTreeSettingsService {
 
     makeObservable(this, {
       disabled: computed,
-      filter: computed,
-      groupByProject: computed,
+      defaultFilter: computed,
+      defaultGroupByProject: computed,
     });
-  }
-
-  createTreeSettings(): IElementsTreeSettings {
-    return createElementsTreeSettings({ filter: this.filter, projects: this.groupByProject });
   }
 
   private registerSettings() {
