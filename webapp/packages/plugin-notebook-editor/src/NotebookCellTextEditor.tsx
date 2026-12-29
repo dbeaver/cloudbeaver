@@ -27,7 +27,7 @@ export const NotebookCellTextEditor = observer(function NotebookCellTextEditor({
   }
 
   const { source } = cell;
-  const rows = Math.min(24, Math.max(3, source.split('\n').length + 1));
+  const rows = Math.min(24, Math.max(3, source.split('\n').length));
 
   return (
     <textarea

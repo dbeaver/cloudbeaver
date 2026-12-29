@@ -10,14 +10,13 @@ import { injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
-import { isResourceOfType, type ProjectInfo, ProjectInfoResource, ProjectsService } from '@cloudbeaver/core-projects';
+import { isResourceOfType, type ProjectInfo, ProjectInfoResource, type ProjectInfoResourceType, ProjectsService } from '@cloudbeaver/core-projects';
 import { getRmResourceKey, getRmResourcePath, ResourceManagerResource } from '@cloudbeaver/core-resource-manager';
 import { createPath, getPathParent, getPathParents } from '@cloudbeaver/core-utils';
 import type { IElementsTree } from '@cloudbeaver/plugin-navigation-tree';
-import { getResourceKeyFromNodeId, ResourceManagerPanelService } from '@cloudbeaver/plugin-navigation-tree-rm';
+import { getResourceKeyFromNodeId, getResourceNodeId, ResourceManagerPanelService } from '@cloudbeaver/plugin-navigation-tree-rm';
 import { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
 
-import { createSqlCell } from './notebookCells.js';
 import { NotebookDocument } from './NotebookDocument.js';
 
 export const NOTEBOOK_TYPE_ID = 'notebook';
@@ -50,8 +49,16 @@ export class NotebookEditorService {
     return this.resourceManagerService.enabled;
   }
 
-  get canCreate(): boolean {
-    return this.enabled && this.projectsService.activeProjects.some(project => this.canEdit(project));
+  get creatableType(): ProjectInfoResourceType | undefined {
+    for (const project of this.projectsService.activeProjects) {
+      const type = this.getEditableNotebookType(project);
+
+      if (type) {
+        return type;
+      }
+    }
+
+    return undefined;
   }
 
   canEdit(project: ProjectInfo): boolean {
@@ -102,22 +109,27 @@ export class NotebookEditorService {
     const key = createPath(parent, this.projectInfoResource.getNameWithExtension(target.id, type.id, result.name));
 
     const document = NotebookDocument.create();
-    document.add(createSqlCell());
-
     const snapshot = document.snapshot();
 
     try {
       await this.resourceManagerResource.writeText(key, snapshot.text, false);
-      document.markSaved(snapshot.revision);
-
-      this.resourceManagerPanelService.open(key);
-
-      return { key, document };
     } catch (error) {
       this.notificationService.logException(error as Error, 'plugin_notebook_create_error');
 
       return;
     }
+
+    if (tree) {
+      const ancestor = getPathParents(getResourceNodeId(key))
+        .reverse()
+        .find(id => this.navNodeInfoResource.has(id));
+
+      await tree.refresh(ancestor ?? tree.baseRoot);
+    }
+
+    this.resourceManagerPanelService.open(key);
+
+    return { key, document };
   }
 
   async read(key: string): Promise<NotebookDocument> {
@@ -140,6 +152,8 @@ export class NotebookEditorService {
     try {
       await this.resourceManagerResource.writeText(key, snapshot.text, true);
       document.markSaved(snapshot.revision);
+
+      this.notificationService.logSuccess({ title: 'ui_processing_saved' });
     } catch (error) {
       this.notificationService.logException(error as Error, 'plugin_notebook_save_error');
     } finally {

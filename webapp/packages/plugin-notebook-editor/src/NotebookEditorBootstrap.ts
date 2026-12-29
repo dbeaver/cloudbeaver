@@ -5,18 +5,18 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
-import { ActionService, MenuService } from '@cloudbeaver/core-view';
+import { ACTION_SAVE, ActionService, KEY_BINDING_SAVE, KeyBindingService, MenuService } from '@cloudbeaver/core-view';
 import { DATA_CONTEXT_ELEMENTS_TREE, MENU_ELEMENTS_TREE_TOOLS, MENU_NAVIGATION_TREE_CREATE } from '@cloudbeaver/plugin-navigation-tree';
-import { ResourceManagerPanelService } from '@cloudbeaver/plugin-navigation-tree-rm';
-import { MENU_TOOLS } from '@cloudbeaver/plugin-tools-panel';
-import { RESOURCES_NODE_PATH } from '@cloudbeaver/core-resource-manager';
+import { DATA_CONTEXT_RESOURCE_MANAGER_TREE_RESOURCE_TYPE_ID, ResourceManagerPanelService } from '@cloudbeaver/plugin-navigation-tree-rm';
 
 import { ACTION_NEW_NOTEBOOK } from './Actions/ACTION_NEW_NOTEBOOK.js';
 import { NOTEBOOK_TYPE_ID, NotebookEditorService } from './NotebookEditorService.js';
+import { DATA_CONTEXT_NOTEBOOK, MENU_NOTEBOOK_FOOTER } from './notebookContext.js';
 import { NotebookTabService } from './NotebookTabService.js';
 
-@injectable(() => [ResourceManagerPanelService, NotebookEditorService, NotebookTabService, ActionService, MenuService])
+@injectable(() => [ResourceManagerPanelService, NotebookEditorService, NotebookTabService, ActionService, MenuService, KeyBindingService])
 export class NotebookEditorBootstrap extends Bootstrap {
   constructor(
     private readonly resourceManagerPanelService: ResourceManagerPanelService,
@@ -24,6 +24,7 @@ export class NotebookEditorBootstrap extends Bootstrap {
     private readonly notebookTabService: NotebookTabService,
     private readonly actionService: ActionService,
     private readonly menuService: MenuService,
+    private readonly keyBindingService: KeyBindingService,
   ) {
     super();
   }
@@ -37,21 +38,56 @@ export class NotebookEditorBootstrap extends Bootstrap {
     this.notebookTabService.registerTabHandler();
 
     this.menuService.addCreator({
-      menus: [MENU_TOOLS],
-      getItems: (context, items) => [...items, ACTION_NEW_NOTEBOOK],
+      menus: [MENU_NOTEBOOK_FOOTER],
+      contexts: [DATA_CONTEXT_NOTEBOOK],
+      getItems: (context, items) => [ACTION_SAVE, ...items],
     });
 
+    const save = {
+      id: 'notebook-save',
+      contexts: [DATA_CONTEXT_NOTEBOOK],
+      actions: [ACTION_SAVE],
+      handler: async (context: IDataContextProvider) => {
+        const notebook = context.get(DATA_CONTEXT_NOTEBOOK);
+
+        if (notebook) {
+          await this.notebookEditorService.save(notebook.resourceKey, notebook.document);
+        }
+      },
+    };
+
+    this.actionService.addHandler({
+      ...save,
+      isDisabled: context => {
+        const document = context.get(DATA_CONTEXT_NOTEBOOK)?.document;
+
+        return !document?.dirty || document.saving;
+      },
+    });
+
+    this.keyBindingService.addKeyBindingHandler({ ...save, binding: KEY_BINDING_SAVE });
+
+    const menus = [MENU_ELEMENTS_TREE_TOOLS, MENU_NAVIGATION_TREE_CREATE];
+    const contexts = [DATA_CONTEXT_ELEMENTS_TREE, DATA_CONTEXT_RESOURCE_MANAGER_TREE_RESOURCE_TYPE_ID];
+
     this.menuService.addCreator({
-      menus: [MENU_ELEMENTS_TREE_TOOLS, MENU_NAVIGATION_TREE_CREATE],
-      contexts: [DATA_CONTEXT_ELEMENTS_TREE],
-      getItems: (context, items) =>
-        context.get(DATA_CONTEXT_ELEMENTS_TREE)?.baseRoot === RESOURCES_NODE_PATH ? [...items, ACTION_NEW_NOTEBOOK] : items,
+      menus,
+      contexts,
+      isApplicable: context => {
+        const type = context.get(DATA_CONTEXT_RESOURCE_MANAGER_TREE_RESOURCE_TYPE_ID);
+
+        return type === undefined || type === NOTEBOOK_TYPE_ID;
+      },
+      getItems: (context, items) => [...items, ACTION_NEW_NOTEBOOK],
     });
 
     this.actionService.addHandler({
       id: 'notebook-create',
+      menus,
+      contexts,
       actions: [ACTION_NEW_NOTEBOOK],
-      isHidden: () => !this.notebookEditorService.canCreate,
+      isHidden: () => !this.notebookEditorService.creatableType,
+      getActionInfo: (context, action) => ({ ...action.info, icon: this.notebookEditorService.creatableType?.icon }),
       handler: context => this.notebookTabService.create(context.get(DATA_CONTEXT_ELEMENTS_TREE)),
     });
   }

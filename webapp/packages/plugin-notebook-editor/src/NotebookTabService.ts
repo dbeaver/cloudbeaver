@@ -13,7 +13,8 @@ import { injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { NavNodeInfoResource, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
-import { ResourceKeyUtils } from '@cloudbeaver/core-resource';
+import { ProjectInfoResource } from '@cloudbeaver/core-projects';
+import { CachedMapAllKey, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { getRmResourceKey, isRMResourceNode, ResourceManagerResource } from '@cloudbeaver/core-resource-manager';
 import { createPath, getPathName, getPathParents, getPathParts } from '@cloudbeaver/core-utils';
 import { type ITab, type ITabNavigationContext, NavigationTabsService, TabNavigationContext } from '@cloudbeaver/plugin-navigation-tabs';
@@ -43,6 +44,7 @@ function isSameOrDescendant(key: string, root: string): boolean {
 @injectable(() => [
   NotebookEditorService,
   UserInfoResource,
+  ProjectInfoResource,
   ResourceManagerResource,
   NavNodeInfoResource,
   NavNodeManagerService,
@@ -56,6 +58,7 @@ export class NotebookTabService {
   constructor(
     private readonly notebookEditorService: NotebookEditorService,
     private readonly userInfoResource: UserInfoResource,
+    private readonly projectInfoResource: ProjectInfoResource,
     private readonly resourceManagerResource: ResourceManagerResource,
     private readonly navNodeInfoResource: NavNodeInfoResource,
     private readonly navNodeManagerService: NavNodeManagerService,
@@ -174,11 +177,17 @@ export class NotebookTabService {
   private async restore(tab: ITab<INotebookTabState>): Promise<boolean> {
     const key = tab.handlerState.resourceKey;
 
-    if (!key || getRmResourceKey(key).projectId !== tab.projectId || !this.notebookEditorService.canRead(key)) {
+    if (!key || !tab.projectId || getRmResourceKey(key).projectId !== tab.projectId) {
       return false;
     }
 
     try {
+      await this.projectInfoResource.load(CachedMapAllKey);
+
+      if (!this.notebookEditorService.canRead(key)) {
+        return false;
+      }
+
       const document = await this.notebookEditorService.read(key);
 
       this.documents.set(tab.id, document);
