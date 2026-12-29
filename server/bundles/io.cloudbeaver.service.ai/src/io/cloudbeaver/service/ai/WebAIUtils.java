@@ -46,7 +46,6 @@ import org.jkiss.dbeaver.model.navigator.DBNDataSource;
 import org.jkiss.dbeaver.model.navigator.DBNNode;
 import org.jkiss.dbeaver.model.runtime.AbstractJob;
 import org.jkiss.dbeaver.model.runtime.DBRProgressMonitor;
-import org.jkiss.dbeaver.model.runtime.UnfilteredMetadataMonitor;
 import org.jkiss.dbeaver.model.struct.DBSObject;
 import org.jkiss.dbeaver.registry.DataSourceNavigatorSettings;
 import org.jkiss.utils.CommonUtils;
@@ -123,7 +122,7 @@ public class WebAIUtils {
     ) throws DBWebException {
         try {
             return getScopeNavigator(session, connection).withConnection(connection, null, root -> {
-                var monitor = new UnfilteredMetadataMonitor(session.getProgressMonitor());
+                var monitor = session.getProgressMonitor();
                 List<WebAIScopeObject> objects = new ArrayList<>(objectIds.length);
                 for (String id : objectIds) {
                     if (id == null || !id.startsWith(connection.getId() + "/")) {
@@ -164,7 +163,7 @@ public class WebAIUtils {
         }
         try {
             return getScopeNavigator(session, connection).withConnection(connection, null, root -> {
-                var monitor = new UnfilteredMetadataMonitor(session.getProgressMonitor());
+                var monitor = session.getProgressMonitor();
                 var settings = chat ? new AIContextSettingsDataSource(connection) : null;
                 String[] ids = new String[paths.length];
                 for (int i = 0; i < paths.length; i++) {

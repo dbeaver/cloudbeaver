@@ -53,7 +53,6 @@ import org.jkiss.dbeaver.model.navigator.DBNDataSource;
 import org.jkiss.dbeaver.model.preferences.DBPPropertyDescriptor;
 import org.jkiss.dbeaver.model.runtime.AbstractJob;
 import org.jkiss.dbeaver.model.runtime.DBRProgressMonitor;
-import org.jkiss.dbeaver.model.runtime.UnfilteredMetadataMonitor;
 import org.jkiss.dbeaver.model.struct.DBSEntity;
 import org.jkiss.dbeaver.model.struct.DBSObject;
 import org.jkiss.dbeaver.model.websocket.event.WSWorkspaceConfigurationChangedEvent;
@@ -498,7 +497,7 @@ public class WebServiceAI implements DBWServiceAI {
             throw new DBWebException("Invalid AI conversation connection");
         }
         try {
-            var monitor = new UnfilteredMetadataMonitor(webSession.getProgressMonitor());
+            var monitor = webSession.getProgressMonitor();
             var navigator = WebAIUtils.getScopeNavigator(webSession, connection);
             return navigator.withConnection(connection, navigatorSettings, root -> {
                 var parent = resolveScopeParent(monitor, root, parentId);
