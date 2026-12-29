@@ -23,7 +23,7 @@ import {
   tooltips,
 } from '@codemirror/view';
 import { classHighlighter } from '@lezer/highlight';
-import { useState } from 'react';
+import { useRef } from 'react';
 
 import { GlobalConstants, isObjectsEqual } from '@cloudbeaver/core-utils';
 import { clsx } from '@dbeaver/ui-kit';
@@ -122,16 +122,16 @@ const DEFAULT_EXTENSIONS_COMPARTMENT = new Compartment();
 
 /** Provides the necessary extensions to establish a basic editor */
 export function useEditorDefaultExtensions(options?: IDefaultExtensions): [Compartment, Extension] {
-  const [cached, setCached] = useState(() => ({ options, extensions: createExtensions(options) }));
+  const previousOptions = useRef(options);
+  const isOptionsChanged = !isObjectsEqual(options, previousOptions.current);
+  const extensions = useRef<[Compartment, Extension] | null>(null);
 
-  if (!isObjectsEqual(options, cached.options)) {
-    const extensions = createExtensions(options);
-    setCached({ options, extensions });
-
-    return extensions;
+  if (isOptionsChanged || extensions.current === null) {
+    previousOptions.current = options;
+    extensions.current = createExtensions(options);
   }
 
-  return cached.extensions;
+  return extensions.current;
 }
 
 function createExtensions(options?: IDefaultExtensions): [Compartment, Extension] {
