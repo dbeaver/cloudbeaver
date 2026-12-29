@@ -20,7 +20,6 @@ import io.cloudbeaver.model.WebServerConfig;
 import io.cloudbeaver.model.app.ServletApplication;
 import io.cloudbeaver.model.app.WebAppConfiguration;
 import io.cloudbeaver.model.app.WebServerConfiguration;
-import io.cloudbeaver.registry.WebDriverRegistry;
 import org.jkiss.code.NotNull;
 import org.jkiss.code.Nullable;
 
@@ -37,9 +36,6 @@ public interface WebApplication extends ServletApplication {
 
     @NotNull
     WebAppSessionManager getSessionManager();
-
-    @NotNull
-    WebDriverRegistry getDriverRegistry();
 
     @NotNull
     WebAppConfiguration getAppConfiguration();
