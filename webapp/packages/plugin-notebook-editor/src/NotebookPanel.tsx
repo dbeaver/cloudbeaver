@@ -40,6 +40,7 @@ export const NotebookPanel: TabHandlerPanelComponent<INotebookTabState> = observ
   const project = tab.projectId && projectInfoResource.get(tab.projectId);
   const readOnly = !project || !notebookEditorService.canEdit(project);
 
+  const codeLabel = translate('plugin_notebook_cell_code');
   const otherLabel = translate('plugin_notebook_cell_other');
 
   if (!project || !project.canViewResources || !notebookEditorService.enabled) {
@@ -65,15 +66,21 @@ export const NotebookPanel: TabHandlerPanelComponent<INotebookTabState> = observ
 
         {document.cells.map((cell, index) => {
           const props = { document, index, readOnly };
+          const label = cell.isCode ? cell.language || codeLabel : otherLabel;
 
           return (
             <Fragment key={cell.key}>
               {!readOnly && <NotebookInsert document={document} index={index} />}
-              {cell.kind === 'sql' && <NotebookSqlCell {...props} />}
-              {cell.kind === 'markdown' && <NotebookMarkdownCell {...props} />}
-              {cell.kind === 'other' && (
-                <NotebookCell {...props} label={otherLabel}>
-                  <NotebookCellTextEditor {...props} label={otherLabel} readOnly />
+              {cell.isSql && <NotebookSqlCell {...props} />}
+              {cell.isMarkdown && <NotebookMarkdownCell {...props} />}
+              {!cell.isSql && !cell.isMarkdown && (
+                <NotebookCell {...props} label={label}>
+                  {cell.isCode && (
+                    <header className={s(styles, { codeHeader: true })}>
+                      <code>{label}</code>
+                    </header>
+                  )}
+                  <NotebookCellTextEditor {...props} label={label} readOnly={readOnly || !cell.isCode} />
                 </NotebookCell>
               )}
             </Fragment>

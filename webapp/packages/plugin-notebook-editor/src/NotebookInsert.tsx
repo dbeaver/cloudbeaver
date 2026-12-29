@@ -20,60 +20,71 @@ interface Props {
   index: number;
 }
 
+interface IInsertAction {
+  label: string;
+  description: string;
+  icon: string;
+  onClick: () => void;
+}
+
 export const NotebookInsert = observer(function NotebookInsert({ document, index }: Props) {
   const styles = useS(style);
   const translate = useTranslate();
 
   const { props, position } = useNotebookDrop(document, index, 'gap');
 
-  const markdownLabel = translate('plugin_notebook_add_markdown');
-  const sqlLabel = translate('plugin_notebook_add_sql');
+  const actions: IInsertAction[] = [
+    {
+      label: translate('plugin_notebook_add_markdown'),
+      description: translate('plugin_notebook_add_markdown_description'),
+      icon: '/icons/notebook_markdown.svg',
+      onClick: () => document.add(NotebookCellModel.createMarkdown(), index),
+    },
+    {
+      label: translate('plugin_notebook_add_sql'),
+      description: translate('plugin_notebook_add_sql_description'),
+      icon: '/icons/sql_script.svg',
+      onClick: () => document.add(NotebookCellModel.createSql(), index),
+    },
+  ];
 
-  function addMarkdown() {
-    document.add(NotebookCellModel.createMarkdown(), index);
-  }
-
-  function addSql() {
-    document.add(NotebookCellModel.createSql(), index);
+  if (!document.isSqlNotebook) {
+    actions.push({
+      label: translate('plugin_notebook_add_code'),
+      description: translate('plugin_notebook_add_code_description'),
+      icon: '/icons/notebook_code.svg',
+      onClick: () => document.add(NotebookCellModel.createCode(), index),
+    });
   }
 
   if (document.cells.length === 0) {
     return (
       <div className={s(styles, { empty: true })}>
-        <Cell
-          before={<IconOrImage icon="/icons/notebook_markdown.svg" />}
-          description={translate('plugin_notebook_add_markdown_description')}
-          className="tw:cursor-pointer tw:rounded-sm tw:overflow-hidden"
-          aria-label={markdownLabel}
-          role="button"
-          big
-          onClick={addMarkdown}
-        >
-          {markdownLabel}
-        </Cell>
-        <Cell
-          before={<IconOrImage icon="/icons/sql_script.svg" />}
-          description={translate('plugin_notebook_add_sql_description')}
-          className="tw:cursor-pointer tw:rounded-sm tw:overflow-hidden"
-          aria-label={sqlLabel}
-          role="button"
-          big
-          onClick={addSql}
-        >
-          {sqlLabel}
-        </Cell>
+        {actions.map(({ label, description, icon, onClick }) => (
+          <Cell
+            key={icon}
+            before={<IconOrImage icon={icon} />}
+            description={description}
+            className="tw:cursor-pointer tw:rounded-sm tw:overflow-hidden"
+            aria-label={label}
+            role="button"
+            big
+            onClick={onClick}
+          >
+            {label}
+          </Cell>
+        ))}
       </div>
     );
   }
 
   return (
     <div {...props} className={s(styles, { insert: true, dropping: !!position })}>
-      <Button variant="ghost" size="small" onClick={addMarkdown}>
-        <span aria-hidden>+</span> {markdownLabel}
-      </Button>
-      <Button variant="ghost" size="small" onClick={addSql}>
-        <span aria-hidden>+</span> {sqlLabel}
-      </Button>
+      {actions.map(({ label, icon, onClick }) => (
+        <Button key={icon} variant="ghost" size="small" onClick={onClick}>
+          <span aria-hidden>+</span> {label}
+        </Button>
+      ))}
     </div>
   );
 });

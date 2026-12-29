@@ -41,7 +41,7 @@
     border-color: var(--theme-group-border-color);
   }
 
-  &:has(.sql) {
+  &:has(.codeHeader) {
     border-color: var(--theme-background);
     border-radius: 0;
   }
@@ -196,15 +196,19 @@
   }
 }
 
-.sqlHeader {
+.codeHeader {
   display: flex;
   align-items: center;
+  min-height: 28px;
   padding: 0 8px;
   background: var(--theme-surface);
   border-bottom: 1px solid var(--theme-background);
 
   & code {
     margin-inline-end: auto;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     color: var(--theme-text-hint-on-light);
   }
 }

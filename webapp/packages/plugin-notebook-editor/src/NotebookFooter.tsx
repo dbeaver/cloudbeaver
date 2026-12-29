@@ -11,7 +11,8 @@ import { s, useS } from '@cloudbeaver/core-blocks';
 import { MenuBar, MenuBarGroupStyles, MenuBarItemStyles, MenuBarStyles } from '@cloudbeaver/core-ui';
 import { useCaptureViewContext, useMenu } from '@cloudbeaver/core-view';
 
-import { DATA_CONTEXT_NOTEBOOK, type INotebookContext, MENU_NOTEBOOK_FOOTER } from './notebookContext.js';
+import { DATA_CONTEXT_NOTEBOOK, type INotebookContext } from './DATA_CONTEXT_NOTEBOOK.js';
+import { MENU_NOTEBOOK_FOOTER } from './MENU_NOTEBOOK_FOOTER.js';
 import style from './NotebookPanel.module.css';
 
 export const NotebookFooter = observer(function NotebookFooter(props: INotebookContext) {

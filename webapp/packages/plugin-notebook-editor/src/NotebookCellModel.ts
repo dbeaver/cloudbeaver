@@ -5,16 +5,12 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { schema, uuid } from '@cloudbeaver/core-utils';
+import { uuid } from '@cloudbeaver/core-utils';
 
-export const cellSchema = schema.looseObject({
-  cell_type: schema.string(),
-  source: schema.union([schema.string(), schema.array(schema.string())]),
-  metadata: schema.looseObject({ language: schema.unknown().optional() }).nullish(),
-});
+import type { JupyterCell } from './CELL_SCHEMA.js';
+import { createCellData, NOTEBOOK_CELL_PRESETS, resolveCellLanguage } from './notebookCellPresets.js';
 
 type CellKind = 'sql' | 'markdown' | 'other';
-type JupyterCell = schema.infer<typeof cellSchema>;
 
 export interface INotebookCell {
   readonly key: string;
@@ -24,41 +20,59 @@ export interface INotebookCell {
 }
 
 export class NotebookCellModel implements INotebookCell {
+  readonly language?: string;
+
   constructor(
     readonly original: JupyterCell,
-    readonly kind: CellKind,
+    defaultLanguage?: string,
     readonly source = readSource(original.source),
     readonly key: string = uuid(),
-  ) {}
+  ) {
+    this.language = resolveCellLanguage(original, defaultLanguage);
+  }
+
+  get type(): string {
+    return this.original.cell_type;
+  }
+
+  get isCode(): boolean {
+    return this.type === NOTEBOOK_CELL_PRESETS.CODE.type;
+  }
+
+  get isSql(): boolean {
+    return this.language?.toLowerCase() === NOTEBOOK_CELL_PRESETS.SQL.language;
+  }
+
+  get isMarkdown(): boolean {
+    return this.type === NOTEBOOK_CELL_PRESETS.MARKDOWN.type;
+  }
+
+  get kind(): CellKind {
+    if (this.isMarkdown) {
+      return 'markdown';
+    }
+
+    return this.isSql ? 'sql' : 'other';
+  }
 
   static createSql(): NotebookCellModel {
-    return NotebookCellModel.fromJupyter({
-      id: uuid(),
-      cell_type: 'code',
-      metadata: { language: 'sql' },
-      execution_count: null,
-      outputs: [],
-      source: '',
-    });
+    return NotebookCellModel.fromJupyter(createCellData(NOTEBOOK_CELL_PRESETS.SQL));
+  }
+
+  static createCode(language?: string): NotebookCellModel {
+    return NotebookCellModel.fromJupyter(createCellData({ ...NOTEBOOK_CELL_PRESETS.CODE, language }));
   }
 
   static createMarkdown(): NotebookCellModel {
-    return NotebookCellModel.fromJupyter({
-      id: uuid(),
-      cell_type: 'markdown',
-      metadata: {},
-      source: '',
-    });
+    return NotebookCellModel.fromJupyter(createCellData(NOTEBOOK_CELL_PRESETS.MARKDOWN));
   }
 
-  static fromJupyter(cell: JupyterCell, defaultLanguage?: unknown): NotebookCellModel {
-    const language = cell.metadata?.language ?? defaultLanguage;
-
-    return new NotebookCellModel(cell, getCellKind(cell.cell_type, language));
+  static fromJupyter(cell: JupyterCell, defaultLanguage?: string): NotebookCellModel {
+    return new NotebookCellModel(cell, defaultLanguage);
   }
 
   withSource(source: string): NotebookCellModel {
-    return new NotebookCellModel(this.original, this.kind, source, this.key);
+    return new NotebookCellModel(this.original, this.language, source, this.key);
   }
 
   toJupyter(): JupyterCell {
@@ -75,16 +89,4 @@ export const createMarkdownCell = NotebookCellModel.createMarkdown;
 
 function readSource(source: string | string[]): string {
   return Array.isArray(source) ? source.join('') : source;
-}
-
-function getCellKind(type: string, language: unknown): CellKind {
-  if (type === 'markdown') {
-    return 'markdown';
-  }
-
-  if (type === 'code' && typeof language === 'string' && language.toLowerCase() === 'sql') {
-    return 'sql';
-  }
-
-  return 'other';
 }
