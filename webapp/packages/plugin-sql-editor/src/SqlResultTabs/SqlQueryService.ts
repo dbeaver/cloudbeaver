@@ -10,7 +10,7 @@ import { makeObservable, observable } from 'mobx';
 import { ConnectionExecutionContextService, ConnectionInfoResource, createConnectionParam } from '@cloudbeaver/core-connections';
 import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { AsyncTaskInfoEventHandler, AsyncTaskInfoService, type Unsubscribe } from '@cloudbeaver/core-root';
+import { AsyncTaskInfoEventHandler, AsyncTaskInfoService } from '@cloudbeaver/core-root';
 import { GraphQLService } from '@cloudbeaver/core-sdk';
 import {
   DatabaseDataModel,
@@ -250,9 +250,10 @@ export class SqlQueryService {
 
   async executeQueries(editorState: ISqlEditorTabState, queries: string[], options?: IQueryExecutionOptions): Promise<void> {
     await this.onQueryExecution.execute(editorState);
+    await this.asyncTaskInfoService.runTaskSequence(() => this.executeScript(editorState, queries, options));
+  }
 
-    let releaseSubscription: Unsubscribe | undefined;
-
+  private async executeScript(editorState: ISqlEditorTabState, queries: string[], options?: IQueryExecutionOptions): Promise<void> {
     try {
       const dataSource = this.sqlDataSourceService.get(editorState.editorId);
 
@@ -292,8 +293,6 @@ export class SqlQueryService {
       let model: IDatabaseDataModel<QueryDataSource> | undefined;
       let resultCount = 0;
       let skipErrors = false;
-
-      releaseSubscription = this.asyncTaskInfoService.holdSubscription();
 
       for (let i = 0; i < queries.length; i++) {
         const query = queries[i]!;
@@ -396,8 +395,6 @@ export class SqlQueryService {
     } catch (exception: any) {
       this.notificationService.logException(exception, 'Query execution Error', exception.message);
       throw exception;
-    } finally {
-      releaseSubscription?.();
     }
   }
 

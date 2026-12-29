@@ -63,16 +63,18 @@ describe('AsyncTaskInfoService subscriptions', () => {
 
   it('keeps one subscription across a long sequence and reconnects for the next operation', async () => {
     const { service, subscribe, unsubscribe, runTask } = fixture;
-    const release = service.holdSubscription();
-    expect(subscribe).not.toHaveBeenCalled();
 
-    for (let i = 0; i < 3_980; i++) {
-      await runTask(String(i));
-    }
+    await service.runTaskSequence(async () => {
+      expect(subscribe).not.toHaveBeenCalled();
 
-    expect(subscribe).toHaveBeenCalledOnce();
-    expect(unsubscribe).not.toHaveBeenCalled();
-    release();
+      for (let i = 0; i < 3_980; i++) {
+        await runTask(String(i));
+      }
+
+      expect(subscribe).toHaveBeenCalledOnce();
+      expect(unsubscribe).not.toHaveBeenCalled();
+    });
+
     expect(unsubscribe).toHaveBeenCalledOnce();
 
     await runTask('standalone');
@@ -80,29 +82,30 @@ describe('AsyncTaskInfoService subscriptions', () => {
     expect(unsubscribe).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps overlapping scripts independent even when the same release is called twice', async () => {
+  it('keeps an overlapping sequence subscribed when the first sequence fails', async () => {
     const { service, runTask, subscribe, unsubscribe } = fixture;
-    const releaseFirst = service.holdSubscription();
-    await runTask('first');
-    const releaseSecond = service.holdSubscription();
+    const first = service.runTaskSequence(async () => {
+      await runTask('first');
+      throw new Error('Interrupted');
+    });
 
-    releaseFirst();
-    releaseFirst();
-    await runTask('second');
+    await service.runTaskSequence(async () => {
+      await expect(first).rejects.toThrow('Interrupted');
+      expect(unsubscribe).not.toHaveBeenCalled();
 
-    expect(subscribe).toHaveBeenCalledOnce();
-    expect(unsubscribe).not.toHaveBeenCalled();
-    releaseSecond();
+      await runTask('second');
+      expect(subscribe).toHaveBeenCalledOnce();
+      expect(unsubscribe).not.toHaveBeenCalled();
+    });
+
     expect(unsubscribe).toHaveBeenCalledOnce();
   });
 
   it('continues receiving completion events for an unrelated task after the script ends', async () => {
     const { service, runTask, subscribe, unsubscribe, finish } = fixture;
-    const release = service.holdSubscription();
     const other = service.create(() => Promise.resolve({ id: 'other', running: true }));
     await other.run();
-    await runTask('script');
-    release();
+    await service.runTaskSequence(() => runTask('script'));
 
     expect(unsubscribe).not.toHaveBeenCalled();
     finish('other');
@@ -115,74 +118,83 @@ describe('AsyncTaskInfoService subscriptions', () => {
   it('handles an early completion while the next task is still initializing', async () => {
     vi.useFakeTimers();
     const { service, finish, runTask, getInfo } = fixture;
-    const release = service.holdSubscription();
-    await runTask('first');
-    const task = service.create(() => {
-      finish('second');
-      return Promise.resolve({ id: 'second', running: true });
+
+    await service.runTaskSequence(async () => {
+      await runTask('first');
+      const task = service.create(() => {
+        finish('second');
+        return Promise.resolve({ id: 'second', running: true });
+      });
+
+      const result = service.run(task);
+      await vi.runAllTimersAsync();
+
+      expect(getInfo).toHaveBeenCalledWith({ taskId: 'second', removeOnFinish: false });
+      await expect(result).resolves.toMatchObject({ id: 'second', running: false });
+      await service.remove(task.id);
     });
-
-    const result = service.run(task);
-    await vi.runAllTimersAsync();
-
-    expect(getInfo).toHaveBeenCalledWith({ taskId: 'second', removeOnFinish: false });
-    await expect(result).resolves.toMatchObject({ id: 'second', running: false });
-    await service.remove(task.id);
-    release();
   });
 
   it.each(['before', 'after'])('discards unmatched events received %s the last task is removed', async timing => {
     const { service, events } = fixture;
-    const release = service.holdSubscription();
-    const first = service.create(() => Promise.resolve({ id: 'first', running: false }));
-    const progress = () => events.next({ id: ServerEventId.CbSessionTaskInfoUpdated, taskId: 'next', running: true, statusName: 'stale' });
 
-    if (timing === 'before') {
-      progress();
-    }
+    await service.runTaskSequence(async () => {
+      const first = service.create(() => Promise.resolve({ id: 'first', running: false }));
+      const progress = () => events.next({ id: ServerEventId.CbSessionTaskInfoUpdated, taskId: 'next', running: true, statusName: 'stale' });
 
-    await service.run(first);
-    await service.remove(first.id);
+      if (timing === 'before') {
+        progress();
+      }
 
-    if (timing === 'after') {
-      progress();
-    }
+      await service.run(first);
+      await service.remove(first.id);
 
-    const next = service.create(() => Promise.resolve({ id: 'next', running: false, status: 'done' }));
-    await service.run(next);
-    expect(next.info?.status).toBe('done');
-    await service.remove(next.id);
-    release();
+      if (timing === 'after') {
+        progress();
+      }
+
+      const next = service.create(() => Promise.resolve({ id: 'next', running: false, status: 'done' }));
+      await service.run(next);
+      expect(next.info?.status).toBe('done');
+      await service.remove(next.id);
+    });
   });
 
   it('waits for a delayed completion without polling or resubmitting the task', async () => {
     vi.useFakeTimers();
     const { service, finish, getInfo } = fixture;
-    const release = service.holdSubscription();
-    const start = vi.fn().mockResolvedValue({ id: 'slow', running: true });
-    const task = service.create(start);
-    const result = service.run(task);
 
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(task.pending).toBe(true);
-    expect(getInfo).not.toHaveBeenCalled();
-    expect(start).toHaveBeenCalledOnce();
+    const info = await service.runTaskSequence(async () => {
+      const start = vi.fn().mockResolvedValue({ id: 'slow', running: true });
+      const task = service.create(start);
+      const result = service.run(task);
 
-    finish('slow');
-    await result;
-    expect(getInfo).toHaveBeenCalledOnce();
-    await service.remove(task.id);
-    release();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(task.pending).toBe(true);
+      expect(getInfo).not.toHaveBeenCalled();
+      expect(start).toHaveBeenCalledOnce();
+
+      finish('slow');
+      const taskInfo = await result;
+      expect(getInfo).toHaveBeenCalledOnce();
+      await service.remove(task.id);
+
+      return taskInfo;
+    });
+
+    expect(info).toMatchObject({ id: 'slow', running: false });
   });
 
   it('disconnects on disposal even if a script still holds the subscription', async () => {
     const { service, unsubscribe, runTask } = fixture;
-    const release = service.holdSubscription();
-    await runTask('first');
 
-    service.dispose();
-    expect(unsubscribe).toHaveBeenCalledOnce();
-    release();
+    await service.runTaskSequence(async () => {
+      await runTask('first');
+
+      service.dispose();
+      expect(unsubscribe).toHaveBeenCalledOnce();
+    });
+
     expect(unsubscribe).toHaveBeenCalledOnce();
   });
 });

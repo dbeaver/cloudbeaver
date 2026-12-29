@@ -93,8 +93,18 @@ export class AsyncTaskInfoService extends Disposable {
     this.onEventUnsubscribe?.();
   }
 
-  /** Keep the subscription opened by the first task until the caller releases it. */
-  holdSubscription(): Unsubscribe {
+  /** Keep the task subscription open between tasks until the action settles. */
+  async runTaskSequence<T>(action: () => Promise<T>): Promise<T> {
+    const release = this.holdSubscription();
+
+    try {
+      return await action();
+    } finally {
+      release();
+    }
+  }
+
+  private holdSubscription(): Unsubscribe {
     const id = Symbol();
     this.subscriptionHolds.add(id);
 
