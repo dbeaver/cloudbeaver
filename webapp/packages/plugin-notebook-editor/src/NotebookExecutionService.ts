@@ -7,7 +7,7 @@
  */
 import { makeObservable, observable } from 'mobx';
 
-import { ConnectionInfoResource, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
+import { ConnectionExecutionContextService, ConnectionInfoResource, type IConnectionInfoParams } from '@cloudbeaver/core-connections';
 import { injectable, IServiceProvider } from '@cloudbeaver/core-di';
 import { CommonDialogService } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
@@ -41,6 +41,7 @@ import type { INotebookTabState } from './NotebookTabService.js';
   DataViewerSettingsService,
   SqlEditorService,
   SqlEditorPermissionService,
+  ConnectionExecutionContextService,
   ConnectionInfoResource,
   ResourceManagerScriptsService,
   ProjectInfoResource,
@@ -60,6 +61,7 @@ export class NotebookExecutionService {
     private readonly dataViewerSettingsService: DataViewerSettingsService,
     private readonly sqlEditorService: SqlEditorService,
     private readonly sqlEditorPermissionService: SqlEditorPermissionService,
+    private readonly connectionExecutionContextService: ConnectionExecutionContextService,
     private readonly connectionInfoResource: ConnectionInfoResource,
     private readonly resourceManagerScriptsService: ResourceManagerScriptsService,
     private readonly projectInfoResource: ProjectInfoResource,
@@ -80,7 +82,7 @@ export class NotebookExecutionService {
   }
 
   async open(tab: ITab<INotebookTabState>, document: NotebookDocument): Promise<void> {
-    const association = await this.resourceManagerScriptsService.getExecutionContextInfo(tab.handlerState.resourceKey).catch(error => {
+    const executionContext = await this.resourceManagerScriptsService.getExecutionContextInfo(tab.handlerState.resourceKey).catch(error => {
       this.notificationService.logException(error, 'plugin_notebook_connection_error');
       return undefined;
     });
@@ -89,7 +91,7 @@ export class NotebookExecutionService {
       return;
     }
 
-    const context = new NotebookExecutionContext(document, association, async modelId => {
+    const context = new NotebookExecutionContext(document, executionContext, this.connectionExecutionContextService, async modelId => {
       const model = this.tableViewerStorageService.get(modelId);
 
       this.tableViewerStorageService.remove(modelId);
@@ -135,9 +137,9 @@ export class NotebookExecutionService {
         return false;
       }
 
-      const previous = context.execution;
+      const previous = context.getLiveContext();
 
-      context.setConnection(next ?? undefined);
+      context.executionContext = next?.context;
       await context.clearResults();
       await previous?.destroy();
       await this.saveConnection(tab, context);
@@ -156,13 +158,20 @@ export class NotebookExecutionService {
       return false;
     }
 
-    if (!context.execution?.context) {
+    const execution = context.getLiveContext();
+
+    if (!execution) {
       return this.setConnection(tab, context.connectionKey, catalog, schema);
     }
 
     try {
-      await context.execution.update(catalog, schema);
-      context.setConnection(context.execution);
+      const info = await execution.update(catalog, schema);
+
+      if (this.getContext(tab.id) !== context || context.getLiveContext() !== execution) {
+        return false;
+      }
+
+      context.executionContext = info;
       await context.clearResults();
       await this.saveConnection(tab, context);
 
@@ -190,19 +199,19 @@ export class NotebookExecutionService {
     let model: IDatabaseDataModel<QueryDataSource> | undefined;
 
     try {
-      if (!context.execution?.context) {
+      if (!context.getLiveContext()) {
         await context.initialize(async () => {
           const execution = await this.sqlEditorService.initContext(connectionKey, info?.defaultCatalog, info?.defaultSchema);
 
           if (this.getContext(tabId) !== context || context.info !== info) {
             await execution?.destroy();
           } else if (execution?.context) {
-            context.setConnection(execution);
+            context.executionContext = execution.context;
           }
         });
       }
 
-      const execution = context.execution;
+      const execution = context.getLiveContext();
       const current = execution?.context;
 
       if (!current || current.connectionId !== connectionKey.connectionId || current.projectId !== connectionKey.projectId) {
@@ -215,7 +224,7 @@ export class NotebookExecutionService {
 
       if (
         this.getContext(tabId) !== context ||
-        context.execution?.context !== current ||
+        context.getLiveContext()?.context !== current ||
         !context.document.cells.includes(cell) ||
         context.modelIds.get(cell.key) !== previousModelId ||
         !this.canExecute(context)

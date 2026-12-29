@@ -8,6 +8,7 @@
 import { action, comparer, computed, makeObservable, observable, reaction } from 'mobx';
 
 import {
+  type ConnectionExecutionContextService,
   createConnectionParam,
   type IConnectionExecutionContext,
   type IConnectionExecutionContextInfo,
@@ -18,27 +19,25 @@ import type { NotebookDocument } from './NotebookDocument.js';
 
 export class NotebookExecutionContext {
   readonly modelIds = new Map<string, string>();
-  execution: IConnectionExecutionContext | undefined = undefined;
 
   private initialization?: Promise<void>;
   private readonly stopTracking: () => void;
 
   constructor(
     readonly document: NotebookDocument,
-    private association: IConnectionExecutionContextInfo | undefined,
+    public executionContext: IConnectionExecutionContextInfo | undefined,
+    private readonly connectionExecutionContextService: ConnectionExecutionContextService,
     readonly disposeResult: (modelId: string) => Promise<void>,
   ) {
-    makeObservable<this, 'association'>(this, {
+    makeObservable(this, {
       modelIds: observable.shallow,
-      execution: observable.ref,
-      association: observable.ref,
+      executionContext: observable.ref,
       connectionKey: computed,
-      setConnection: action,
       replaceResult: action,
     });
 
     this.stopTracking = reaction(
-      () => (this.execution?.context ? document.cells.map(cell => cell.key) : []),
+      () => (this.getLiveContext() ? document.cells.map(cell => cell.key) : []),
       keys => {
         const active = new Set(keys);
 
@@ -53,7 +52,7 @@ export class NotebookExecutionContext {
   }
 
   get info(): IConnectionExecutionContextInfo | undefined {
-    return this.execution?.context ?? this.association;
+    return this.getLiveContext()?.context ?? this.executionContext;
   }
 
   get connectionKey(): IConnectionInfoParams | undefined {
@@ -70,9 +69,8 @@ export class NotebookExecutionContext {
     return this.initialization;
   }
 
-  setConnection(execution?: IConnectionExecutionContext): void {
-    this.execution = execution;
-    this.association = execution?.context && { ...execution.context };
+  getLiveContext(): IConnectionExecutionContext | undefined {
+    return this.executionContext && this.connectionExecutionContextService.get(this.executionContext.id);
   }
 
   replaceResult(key: string, modelId?: string): Promise<void> | undefined {
@@ -94,6 +92,6 @@ export class NotebookExecutionContext {
   async dispose(): Promise<void> {
     this.stopTracking();
     await this.clearResults();
-    await this.execution?.destroy();
+    await this.getLiveContext()?.destroy();
   }
 }
