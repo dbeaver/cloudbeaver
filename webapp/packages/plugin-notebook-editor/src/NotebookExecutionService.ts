@@ -223,13 +223,12 @@ export class NotebookExecutionService {
       const { queries } = await this.sqlEditorService.parseSQLScript(connectionKey.projectId, connectionKey.connectionId, cell.source);
       const query = queries[0];
 
-      if (
-        this.getContext(tabId) !== context ||
-        context.getLiveContext()?.context !== current ||
-        !context.document.cells.includes(cell) ||
-        context.modelIds.get(cell.key) !== previousModelId ||
-        !this.canExecute(context)
-      ) {
+      const notebookContextChanged = this.getContext(tabId) !== context;
+      const executionContextChanged = context.getLiveContext()?.context !== current;
+      const cellRemoved = !context.document.cells.includes(cell);
+      const cellResultChanged = context.modelIds.get(cell.key) !== previousModelId;
+
+      if (notebookContextChanged || executionContextChanged || cellRemoved || cellResultChanged || !this.canExecute(context)) {
         return;
       }
 
