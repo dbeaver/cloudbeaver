@@ -24,6 +24,7 @@ import org.jkiss.dbeaver.model.access.DBAAuthCredentials;
 import org.jkiss.dbeaver.model.access.DBAAuthModel;
 import org.jkiss.dbeaver.model.app.DBPDataSourceRegistry;
 import org.jkiss.dbeaver.model.connection.DBPConnectionConfiguration;
+import org.jkiss.dbeaver.model.connection.DBPDriver;
 import org.jkiss.dbeaver.model.meta.Property;
 import org.jkiss.dbeaver.model.net.DBWHandlerConfiguration;
 import org.jkiss.dbeaver.model.net.DBWHandlerDescriptor;
@@ -35,9 +36,25 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
+import java.util.List;
 import java.util.Map;
 
 public class WebConnectionConfigInputHandlerTest {
+    @Test
+    public void rejectsDriverOutsideWebDriverList() {
+        WebSession session = Mockito.mock(WebSession.class, Mockito.RETURNS_DEEP_STUBS);
+        DBPDriver driver = Mockito.mock(DBPDriver.class);
+        Mockito.when(driver.getFullId()).thenReturn("other:server");
+        Mockito.when(session.getApplication().getDriverRegistry().getApplicableDrivers()).thenReturn(List.of(driver));
+        DBPDataSourceRegistry registry = Mockito.mock(DBPDataSourceRegistry.class);
+        var handler = new WebConnectionConfigInputHandler<>(
+            session, registry, new WebConnectionConfig(Map.of("driverId", "test:server"))
+        );
+
+        Assertions.assertThrows(DBWebException.class, handler::createDataSourceContainer);
+        Mockito.verifyNoInteractions(registry);
+    }
+
     @Test
     public void clearsServerSideSecretReferences() {
         WebConnectionConfig config = new WebConnectionConfig(Map.of(

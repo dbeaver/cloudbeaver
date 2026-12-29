@@ -106,7 +106,7 @@ public interface DBWServiceCore extends DBWService {
     WebSession updateSession(@NotNull HttpServletRequest request, @NotNull HttpServletResponse response)
         throws DBWebException;
 
-    @WebAction(authRequired = false)
+    @WebAction
     boolean refreshSessionConnections(@NotNull HttpServletRequest request, @NotNull HttpServletResponse response) throws DBWebException;
 
     @WebAction(configurationModeAllowed = true)
@@ -115,9 +115,11 @@ public interface DBWServiceCore extends DBWService {
     ///////////////////////////////////////////
     // Connections
     @NotNull
+    @WebAction
+    @WebProjectAction(requireProjectPermissions = {RMConstants.PERMISSION_PROJECT_DATASOURCES_EDIT})
     WebPropertyInfo[] getDriverProperties(
         @NotNull WebSession webSession,
-        @NotNull String projectId,
+        @NotNull @WebObjectId String projectId,
         @NotNull Map<String, Object> connectionConfig
     ) throws DBWebException;
 

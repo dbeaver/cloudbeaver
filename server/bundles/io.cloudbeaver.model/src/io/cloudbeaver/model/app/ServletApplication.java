@@ -16,6 +16,7 @@
  */
 package io.cloudbeaver.model.app;
 
+import io.cloudbeaver.registry.WebDriverRegistry;
 import io.cloudbeaver.registry.WebFeatureRegistry;
 import org.jkiss.code.NotNull;
 import org.jkiss.code.Nullable;
@@ -111,6 +112,9 @@ public interface ServletApplication extends DBPApplication {
     }
 
     boolean isAnonymousAccessEnabled();
+
+    @NotNull
+    WebDriverRegistry getDriverRegistry();
 
     /**
      * Web feature registry
