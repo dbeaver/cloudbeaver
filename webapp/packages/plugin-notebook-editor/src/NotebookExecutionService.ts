@@ -186,15 +186,10 @@ export class NotebookExecutionService {
     }
 
     const info = context.info;
+    const previousModelId = context.modelIds.get(cell.key);
     let model: IDatabaseDataModel<QueryDataSource> | undefined;
 
     try {
-      await context.clearResult(cell.key);
-
-      if (this.getContext(tabId) !== context || context.info !== info || !context.document.cells.includes(cell)) {
-        return;
-      }
-
       if (!context.execution?.context) {
         await context.initialize(async () => {
           const execution = await this.sqlEditorService.initContext(connectionKey, info?.defaultCatalog, info?.defaultSchema);
@@ -222,7 +217,7 @@ export class NotebookExecutionService {
         this.getContext(tabId) !== context ||
         context.execution?.context !== current ||
         !context.document.cells.includes(cell) ||
-        context.modelIds.has(cell.key) ||
+        context.modelIds.get(cell.key) !== previousModelId ||
         !this.canExecute(context)
       ) {
         return;
@@ -254,15 +249,23 @@ export class NotebookExecutionService {
 
       await model.setCountGain(this.dataViewerSettingsService.getDefaultRowsCount()).setSlice(0).request();
     } catch (error) {
-      if (model && context.modelIds.get(cell.key) !== model.id) {
+      const active = !model || context.modelIds.get(cell.key) === model.id;
+
+      if (active && !model?.source.cancelled && this.getContext(tabId) === context && context.document.cells.includes(cell)) {
+        this.notificationService.logException(error as Error, 'plugin_notebook_execute_error');
+      }
+
+      if (!model) {
         return;
       }
 
-      if (model?.source.cancelled) {
-        await context.clearResult(cell.key);
-      } else if (!model?.source.error && this.getContext(tabId) === context && context.document.cells.includes(cell)) {
-        this.notificationService.logException(error as Error, 'plugin_notebook_execute_error');
+      if (active) {
+        return context.replaceResult(cell.key, previousModelId);
       }
+    }
+
+    if (previousModelId) {
+      await context.disposeResult(previousModelId);
     }
   }
 

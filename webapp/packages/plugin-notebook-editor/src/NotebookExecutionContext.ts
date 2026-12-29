@@ -26,7 +26,7 @@ export class NotebookExecutionContext {
   constructor(
     readonly document: NotebookDocument,
     private association: IConnectionExecutionContextInfo | undefined,
-    private readonly disposeResult: (modelId: string) => Promise<void>,
+    readonly disposeResult: (modelId: string) => Promise<void>,
   ) {
     makeObservable<this, 'association'>(this, {
       modelIds: observable.shallow,
@@ -34,7 +34,7 @@ export class NotebookExecutionContext {
       association: observable.ref,
       connectionKey: computed,
       setConnection: action,
-      clearResult: action,
+      replaceResult: action,
     });
 
     this.stopTracking = reaction(
@@ -44,7 +44,7 @@ export class NotebookExecutionContext {
 
         for (const key of this.modelIds.keys()) {
           if (!active.has(key)) {
-            this.clearResult(key);
+            this.replaceResult(key);
           }
         }
       },
@@ -75,20 +75,20 @@ export class NotebookExecutionContext {
     this.association = execution?.context && { ...execution.context };
   }
 
-  clearResult(key: string): Promise<void> | undefined {
-    const modelId = this.modelIds.get(key);
+  replaceResult(key: string, modelId?: string): Promise<void> | undefined {
+    const previous = this.modelIds.get(key);
 
     if (modelId) {
+      this.modelIds.set(key, modelId);
+    } else {
       this.modelIds.delete(key);
-
-      return this.disposeResult(modelId);
     }
 
-    return undefined;
+    return previous ? this.disposeResult(previous) : undefined;
   }
 
   async clearResults(): Promise<void> {
-    await Promise.all(Array.from(this.modelIds.keys(), key => this.clearResult(key)));
+    await Promise.all(Array.from(this.modelIds.keys(), key => this.replaceResult(key)));
   }
 
   async dispose(): Promise<void> {

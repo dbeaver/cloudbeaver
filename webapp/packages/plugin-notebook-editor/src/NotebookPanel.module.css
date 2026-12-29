@@ -227,14 +227,6 @@
   border-top: 1px solid var(--theme-background);
 }
 
-.error {
-  padding: 12px;
-  border-top: 1px solid var(--theme-background);
-  color: var(--theme-error);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 .sql {
   box-sizing: border-box;
   min-height: 80px;

@@ -23,14 +23,6 @@ export const NotebookCellResult = observer(function NotebookCellResult({ model }
   const [presentation, setPresentation] = useState<string>();
   const [valuePresentation, setValuePresentation] = useState<string | null>();
 
-  if (model.source.error && !model.source.hasResult(0)) {
-    return (
-      <div role="alert" className={s(styles, { error: true })}>
-        {model.source.error.message}
-      </div>
-    );
-  }
-
   return (
     <div className={s(styles, { result: true })} aria-busy={model.isLoading()}>
       <Suspense fallback={<Loader />}>
