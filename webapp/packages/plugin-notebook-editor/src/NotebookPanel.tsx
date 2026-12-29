@@ -21,7 +21,6 @@ import { NotebookFooter } from './NotebookFooter.js';
 import { NotebookInsert } from './NotebookInsert.js';
 import { NotebookMarkdownCell } from './NotebookMarkdownCell.js';
 import { NotebookSqlCell } from './NotebookSqlCell.js';
-import { NotebookTabService } from './NotebookTabService.js';
 import style from './NotebookPanel.module.css';
 
 export const NotebookPanel: TabHandlerPanelComponent<NotebookSource> = observer(function NotebookPanel({ tab }) {
@@ -30,9 +29,8 @@ export const NotebookPanel: TabHandlerPanelComponent<NotebookSource> = observer(
 
   const notebookEditorView = useService(NotebookEditorView);
   const notebookEditorService = useService(NotebookEditorService);
-  const notebookTabService = useService(NotebookTabService);
 
-  const document = notebookTabService.documents.get(tab.id);
+  const document = notebookEditorService.getDocument(tab.id);
   const source = tab.handlerState;
   const readOnly = !notebookEditorService.canSave(source);
 
@@ -53,7 +51,7 @@ export const NotebookPanel: TabHandlerPanelComponent<NotebookSource> = observer(
 
   return (
     <CaptureView view={notebookEditorView} className={s(styles, { panel: true })}>
-      <section className={s(styles, { cells: true })} aria-label={notebookTabService.getTitle(source)}>
+      <section className={s(styles, { cells: true })} aria-label={notebookEditorService.getTitle(source)}>
         {readOnly && document.cells.length === 0 && (
           <TextPlaceholder>
             <Translate token="plugin_notebook_empty" />

@@ -5,7 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { importLazyComponent } from '@cloudbeaver/core-blocks';
+import { action, makeObservable, observable } from 'mobx';
+
+import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
 import { injectable } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
@@ -13,7 +15,7 @@ import { NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
 import { isResourceOfType, type ProjectInfo, ProjectInfoResource, type ProjectInfoResourceType, ProjectsService } from '@cloudbeaver/core-projects';
 import { getRmResourceKey, getRmResourcePath, ResourceManagerResource } from '@cloudbeaver/core-resource-manager';
 import { GraphQLService } from '@cloudbeaver/core-sdk';
-import { createPath, getPathParent, getPathParents } from '@cloudbeaver/core-utils';
+import { createPath, getPathName, getPathParent, getPathParents } from '@cloudbeaver/core-utils';
 import { AIChatConversationsResource } from '@cloudbeaver/plugin-ai-chat';
 import type { IElementsTree } from '@cloudbeaver/plugin-navigation-tree';
 import { getResourceKeyFromNodeId, getResourceNodeId, ResourceManagerPanelService } from '@cloudbeaver/plugin-navigation-tree-rm';
@@ -40,6 +42,8 @@ const NewNotebookDialog = importLazyComponent(() => import('./NewNotebookDialog.
   AIChatConversationsResource,
 ])
 export class NotebookEditorService {
+  private readonly documents = new Map<string, NotebookDocument>();
+
   constructor(
     private readonly projectsService: ProjectsService,
     private readonly projectInfoResource: ProjectInfoResource,
@@ -51,10 +55,56 @@ export class NotebookEditorService {
     private readonly notificationService: NotificationService,
     private readonly graphQLService: GraphQLService,
     private readonly aiChatConversationsResource: AIChatConversationsResource,
-  ) {}
+  ) {
+    makeObservable<this, 'documents'>(this, {
+      documents: observable.shallow,
+      openDocument: action,
+      closeDocument: action,
+    });
+  }
 
   get enabled(): boolean {
     return this.resourceManagerService.enabled;
+  }
+
+  getDocument(tabId: string): NotebookDocument | undefined {
+    return this.documents.get(tabId);
+  }
+
+  openDocument(tabId: string, document: NotebookDocument): void {
+    this.documents.set(tabId, document);
+  }
+
+  closeDocument(tabId: string): void {
+    this.documents.delete(tabId);
+  }
+
+  getTitle(source: NotebookSource): string {
+    if ('conversationId' in source) {
+      return this.aiChatConversationsResource.get(source.conversationId)?.caption ?? source.conversationId;
+    }
+
+    return getPathName(source.resourceKey);
+  }
+
+  async canCloseDocument(tabId: string, source: NotebookSource): Promise<boolean> {
+    const document = this.getDocument(tabId);
+
+    if (document?.saving) {
+      return false;
+    }
+
+    if (!document?.dirty) {
+      return true;
+    }
+
+    const { status } = await this.commonDialogService.open(ConfirmationDialog, {
+      title: this.getTitle(source),
+      message: 'plugin_notebook_discard_message',
+      confirmActionText: 'plugin_notebook_discard',
+    });
+
+    return status === DialogueStateResult.Resolved;
   }
 
   get creatableType(): ProjectInfoResourceType | undefined {
@@ -181,7 +231,7 @@ export class NotebookEditorService {
 
       document.markSaved(snapshot.revision);
 
-      this.notificationService.logSuccess({ title: 'ui_processing_saved' });
+      this.notificationService.logSuccess({ title: 'plugin_notebook_save_success', message: this.getTitle(source) });
     } catch (error) {
       this.notificationService.logException(error as Error, 'plugin_notebook_save_error');
     } finally {

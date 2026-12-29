@@ -12,14 +12,13 @@ import { ProjectInfoResource } from '@cloudbeaver/core-projects';
 import { Tab, TabIcon, TabTitle } from '@cloudbeaver/core-ui';
 import type { TabHandlerTabComponent } from '@cloudbeaver/plugin-navigation-tabs';
 
-import { NOTEBOOK_TYPE_ID, type NotebookSource } from './NotebookEditorService.js';
-import { NotebookTabService } from './NotebookTabService.js';
+import { NOTEBOOK_TYPE_ID, NotebookEditorService, type NotebookSource } from './NotebookEditorService.js';
 
 export const NotebookTab: TabHandlerTabComponent<NotebookSource> = observer(function NotebookTab({ tab, onSelect, onClose }) {
-  const notebookTabService = useService(NotebookTabService);
+  const notebookEditorService = useService(NotebookEditorService);
   const projectInfoResource = useService(ProjectInfoResource);
 
-  const title = notebookTabService.getTitle(tab.handlerState);
+  const title = notebookEditorService.getTitle(tab.handlerState);
   const tooltip = 'resourceKey' in tab.handlerState ? tab.handlerState.resourceKey : title;
 
   const project = tab.projectId && projectInfoResource.get(tab.projectId);

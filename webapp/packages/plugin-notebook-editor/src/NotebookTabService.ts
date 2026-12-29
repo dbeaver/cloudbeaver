@@ -5,18 +5,15 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { makeObservable, observable } from 'mobx';
-
 import { UserInfoResource } from '@cloudbeaver/core-authentication';
-import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
+import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { injectable } from '@cloudbeaver/core-di';
-import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { NavNodeInfoResource, NavNodeManagerService } from '@cloudbeaver/core-navigation-tree';
 import { ProjectInfoResource } from '@cloudbeaver/core-projects';
 import { CachedMapAllKey, ResourceKeyUtils } from '@cloudbeaver/core-resource';
 import { getRmResourceKey, isRMResourceNode, ResourceManagerResource } from '@cloudbeaver/core-resource-manager';
-import { createPath, getPathName, getPathParents, getPathParts } from '@cloudbeaver/core-utils';
+import { createPath, getPathParents, getPathParts } from '@cloudbeaver/core-utils';
 import { AIChatConversationsResource } from '@cloudbeaver/plugin-ai-chat';
 import { type ITab, type ITabNavigationContext, NavigationTabsService, TabNavigationContext } from '@cloudbeaver/plugin-navigation-tabs';
 import type { IElementsTree } from '@cloudbeaver/plugin-navigation-tree';
@@ -50,13 +47,10 @@ function isSameOrDescendant(key: string, root: string): boolean {
   NavNodeInfoResource,
   NavNodeManagerService,
   NavigationTabsService,
-  CommonDialogService,
   NotificationService,
   AIChatConversationsResource,
 ])
 export class NotebookTabService {
-  readonly documents = new Map<string, NotebookDocument>();
-
   constructor(
     private readonly notebookEditorService: NotebookEditorService,
     private readonly userInfoResource: UserInfoResource,
@@ -65,14 +59,9 @@ export class NotebookTabService {
     private readonly navNodeInfoResource: NavNodeInfoResource,
     private readonly navNodeManagerService: NavNodeManagerService,
     private readonly navigationTabsService: NavigationTabsService,
-    private readonly commonDialogService: CommonDialogService,
     private readonly notificationService: NotificationService,
     private readonly aiChatConversationsResource: AIChatConversationsResource,
-  ) {
-    makeObservable(this, {
-      documents: observable.shallow,
-    });
-  }
+  ) {}
 
   registerTabHandler(): void {
     this.navigationTabsService.registerTabHandler<NotebookSource>({
@@ -80,13 +69,9 @@ export class NotebookTabService {
       getTabComponent: () => NotebookTab,
       getPanelComponent: () => NotebookPanel,
       onRestore: tab => this.restore(tab),
-      canClose: tab => this.canClose(tab),
-      onCloseSilent: tab => {
-        this.documents.delete(tab.id);
-      },
-      onUnload: tab => {
-        this.documents.delete(tab.id);
-      },
+      canClose: tab => this.notebookEditorService.canCloseDocument(tab.id, tab.handlerState),
+      onCloseSilent: tab => this.notebookEditorService.closeDocument(tab.id),
+      onUnload: tab => this.notebookEditorService.closeDocument(tab.id),
     });
 
     this.navNodeManagerService.onCanOpen.addHandler((data, contexts) => {
@@ -138,14 +123,6 @@ export class NotebookTabService {
         }
       });
     });
-  }
-
-  getTitle(source: NotebookSource): string {
-    if ('conversationId' in source) {
-      return this.aiChatConversationsResource.get(source.conversationId)?.caption ?? source.conversationId;
-    }
-
-    return getPathName(source.resourceKey);
   }
 
   async openConversation(conversationId: string): Promise<void> {
@@ -207,7 +184,7 @@ export class NotebookTabService {
         handlerState: source,
       });
 
-      this.documents.set(tab.id, document);
+      this.notebookEditorService.openDocument(tab.id, document);
     } catch (error) {
       this.notificationService.logException(error as Error, 'plugin_notebook_open_error');
     }
@@ -233,31 +210,11 @@ export class NotebookTabService {
 
       const document = await this.notebookEditorService.read(source);
 
-      this.documents.set(tab.id, document);
+      this.notebookEditorService.openDocument(tab.id, document);
 
       return true;
     } catch {
       return false;
     }
-  }
-
-  private async canClose(tab: ITab<NotebookSource>): Promise<boolean> {
-    const document = this.documents.get(tab.id);
-
-    if (document?.saving) {
-      return false;
-    }
-
-    if (!document?.dirty) {
-      return true;
-    }
-
-    const { status } = await this.commonDialogService.open(ConfirmationDialog, {
-      title: this.getTitle(tab.handlerState),
-      message: 'plugin_notebook_discard_message',
-      confirmActionText: 'plugin_notebook_discard',
-    });
-
-    return status === DialogueStateResult.Resolved;
   }
 }
