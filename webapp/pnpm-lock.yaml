@@ -6833,6 +6833,9 @@ importers:
       '@cloudbeaver/plugin-sql-editor-navigation-tab':
         specifier: workspace:*
         version: link:../plugin-sql-editor-navigation-tab
+      '@dbeaver/js-helpers':
+        specifier: workspace:*
+        version: link:../../common-typescript/@dbeaver/js-helpers
       '@dbeaver/react-dnd':
         specifier: workspace:*
         version: link:../../common-react/@dbeaver/react-dnd

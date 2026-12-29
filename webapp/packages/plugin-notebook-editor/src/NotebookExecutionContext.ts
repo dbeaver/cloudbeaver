@@ -14,13 +14,14 @@ import {
   type IConnectionExecutionContextInfo,
   type IConnectionInfoParams,
 } from '@cloudbeaver/core-connections';
+import { debouncePromise } from '@dbeaver/js-helpers';
 
 import type { NotebookDocument } from './NotebookDocument.js';
 
 export class NotebookExecutionContext {
   readonly modelIds = new Map<string, string>();
+  readonly initialize = debouncePromise.promise((create: () => Promise<void>) => create());
 
-  private initialization?: Promise<void>;
   private readonly stopTracking: () => void;
 
   constructor(
@@ -59,14 +60,6 @@ export class NotebookExecutionContext {
     const info = this.info;
 
     return info && createConnectionParam(info.projectId, info.connectionId);
-  }
-
-  initialize(create: () => Promise<void>): Promise<void> {
-    this.initialization ??= create().finally(() => {
-      this.initialization = undefined;
-    });
-
-    return this.initialization;
   }
 
   getLiveContext(): IConnectionExecutionContext | undefined {
