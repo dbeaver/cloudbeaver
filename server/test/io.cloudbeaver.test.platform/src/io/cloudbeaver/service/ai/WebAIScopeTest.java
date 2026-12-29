@@ -17,6 +17,7 @@
 package io.cloudbeaver.service.ai;
 
 import io.cloudbeaver.DBWebException;
+import io.cloudbeaver.WebPage;
 import io.cloudbeaver.WebSessionProjectImpl;
 import io.cloudbeaver.model.session.WebSession;
 import io.cloudbeaver.model.session.WebSessionWorkspace;
@@ -72,8 +73,8 @@ public class WebAIScopeTest {
             }
             ((DBPRefreshableObject) databaseContainer.getDataSource()).refreshObject(monitor);
             String query = """
-                query scope($source: DataSourceIdInput!, $parent: ID, $offset: Int, $limit: Int) {
-                    result: aiScopeObjects(dataSourceId: $source, parentId: $parent, offset: $offset, limit: $limit) {
+                query scope($source: DataSourceIdInput!, $parent: ID, $page: PageInput! = {}) {
+                    result: aiScopeObjects(dataSourceId: $source, parentId: $parent, page: $page) {
                         id name type
                     }
                 }""";
@@ -81,8 +82,12 @@ public class WebAIScopeTest {
             List<Map<String, String>> schemas = client.sendQuery(query, Map.of("source", source));
             String parent = schemas.stream().filter(row -> "AI_SCOPE".equals(row.get("name")))
                 .findFirst().orElseThrow(() -> new AssertionError(schemas)).get("id");
-            List<Map<String, String>> first = client.sendQuery(query, Map.of("source", source, "parent", parent, "limit", 1));
-            List<Map<String, String>> next = client.sendQuery(query, Map.of("source", source, "parent", parent, "offset", 1, "limit", 1));
+            List<Map<String, String>> first = client.sendQuery(
+                query, Map.of("source", source, "parent", parent, "page", Map.of("limit", 1))
+            );
+            List<Map<String, String>> next = client.sendQuery(
+                query, Map.of("source", source, "parent", parent, "page", Map.of("offset", 1))
+            );
             assertEquals(List.of("VIEW"), first.stream().map(row -> row.get("type")).toList());
             assertEquals(List.of("TABLE"), next.stream().map(row -> row.get("type")).toList());
             String path = next.getFirst().get("id");
@@ -182,14 +187,14 @@ public class WebAIScopeTest {
         var c = new WebAIScopeObject("3", "Users", "Users", null, AIScopeNavigator.Type.TABLE, false);
         var items = List.of(c, b, a);
 
-        assertEquals(List.of(a, b, c), WebAIUtils.getScopePage(items, null, null));
-        assertEquals(List.of(a, b), WebAIUtils.getScopePage(items, null, 2));
-        assertEquals(List.of(c), WebAIUtils.getScopePage(items, 2, 2));
-        assertEquals(List.of(b, c), WebAIUtils.getScopePage(items, 1, null));
-        assertTrue(WebAIUtils.getScopePage(items, 4, Integer.MAX_VALUE).isEmpty());
-        assertTrue(WebAIUtils.getScopePage(items, 0, 0).isEmpty());
-        assertThrows(DBWebException.class, () -> WebAIUtils.getScopePage(items, -1, 2));
-        assertThrows(DBWebException.class, () -> WebAIUtils.getScopePage(items, 0, -1));
+        assertEquals(List.of(a, b, c), WebAIUtils.getScopePage(items, new WebPage(Map.of())));
+        assertEquals(List.of(a, b), WebAIUtils.getScopePage(items, new WebPage(Map.of("limit", 2))));
+        assertEquals(List.of(c), WebAIUtils.getScopePage(items, new WebPage(Map.of("offset", 2, "limit", 2))));
+        assertEquals(List.of(b, c), WebAIUtils.getScopePage(items, new WebPage(Map.of("offset", 1))));
+        assertTrue(WebAIUtils.getScopePage(items, new WebPage(Map.of("offset", 4))).isEmpty());
+        assertTrue(WebAIUtils.getScopePage(items, new WebPage(Map.of("limit", 0))).isEmpty());
+        assertThrows(DBWebException.class, () -> WebAIUtils.getScopePage(items, new WebPage(Map.of("offset", -1))));
+        assertThrows(DBWebException.class, () -> WebAIUtils.getScopePage(items, new WebPage(Map.of("limit", -1))));
     }
 
     @Test

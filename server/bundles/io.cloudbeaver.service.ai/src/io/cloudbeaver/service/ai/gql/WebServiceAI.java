@@ -40,6 +40,7 @@ import org.jkiss.code.Nullable;
 import org.jkiss.dbeaver.DBException;
 import org.jkiss.dbeaver.Log;
 import org.jkiss.dbeaver.model.DBPDataSourceContainer;
+import org.jkiss.dbeaver.model.DBPPage;
 import org.jkiss.dbeaver.model.DBUtils;
 import org.jkiss.dbeaver.model.ai.*;
 import org.jkiss.dbeaver.model.ai.engine.*;
@@ -485,8 +486,7 @@ public class WebServiceAI implements DBWServiceAI {
         @Nullable String parentId,
         @Nullable String conversationId,
         @Nullable DBNBrowseSettings navigatorSettings,
-        @Nullable Integer offset,
-        @Nullable Integer limit
+        @NotNull DBPPage page
     ) throws DBWebException {
         WebAIUtils.validateAiPluginEnabled();
         var info = WebDataSourceUtils.getWebConnectionInfo(webSession, dataSourceId.projectId(), dataSourceId.connectionId());
@@ -505,7 +505,7 @@ public class WebServiceAI implements DBWServiceAI {
                 var objects = filterScopeObjects(
                     AIScopeNavigator.getScopeChildren(monitor, parent), connection, settings, navigator.isShowSystemObjects()
                 );
-                return WebAIUtils.getScopePage(objects, offset, limit);
+                return WebAIUtils.getScopePage(objects, page);
             });
         } catch (DBException e) {
             throw new DBWebException("Error loading AI scope objects", e);

@@ -33,7 +33,7 @@ import { getPathParent } from '@cloudbeaver/core-utils';
 import { ConnectionInfoAiResource } from '../ConnectionInfoAiResource.js';
 
 type ScopeObject = GetAiScopeObjectsQuery['objects'][number];
-type AiScopeKey = Omit<GetAiScopeObjectsQueryVariables, 'offset' | 'limit'>;
+type AiScopeKey = Omit<GetAiScopeObjectsQueryVariables, 'page'>;
 export type AiScopeChildren = Map<string, NavNode>;
 
 const NODE_TYPES = {
@@ -123,7 +123,7 @@ export class AiScopeResource extends CachedMapResource<AiScopeKey, AiScopeChildr
 
     await ResourceKeyUtils.forEachAsync(this.aliases.transformToKey(key), async params => {
       // One extra object tells us whether to show Load More on a full page.
-      const { objects } = await this.graphQLService.sdk.getAiScopeObjects({ ...params, offset, limit: limit + 1 });
+      const { objects } = await this.graphQLService.sdk.getAiScopeObjects({ ...params, page: { offset, limit: limit + 1 } });
 
       if (!this.connectionInfoResource.isConnected(params.dataSourceId)) {
         return;

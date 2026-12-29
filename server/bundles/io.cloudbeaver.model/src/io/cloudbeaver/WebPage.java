@@ -1,6 +1,6 @@
 /*
  * DBeaver - Universal Database Manager
- * Copyright (C) 2010-2024 DBeaver Corp and others
+ * Copyright (C) 2010-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,13 +16,14 @@
  */
 package io.cloudbeaver;
 
+import org.jkiss.code.NotNull;
 import org.jkiss.dbeaver.model.DBPPage;
 import org.jkiss.dbeaver.model.data.json.JSONUtils;
 
 import java.util.Map;
 
 public class WebPage extends DBPPage {
-    public WebPage(Map<String, Object> params) {
-        super(JSONUtils.getInteger(params, "offset"), JSONUtils.getInteger(params, "limit"));
+    public WebPage(@NotNull Map<String, Object> params) {
+        super(JSONUtils.getInteger(params, "offset"), JSONUtils.getInteger(params, "limit", Integer.MAX_VALUE));
     }
 }

@@ -33,6 +33,7 @@ import org.jkiss.code.Nullable;
 import org.jkiss.dbeaver.DBException;
 import org.jkiss.dbeaver.Log;
 import org.jkiss.dbeaver.model.DBPDataSourceContainer;
+import org.jkiss.dbeaver.model.DBPPage;
 import org.jkiss.dbeaver.model.DBUtils;
 import org.jkiss.dbeaver.model.ai.*;
 import org.jkiss.dbeaver.model.ai.qm.AIChatStorage;
@@ -91,17 +92,16 @@ public class WebAIUtils {
     @NotNull
     public static List<WebAIScopeObject> getScopePage(
         @NotNull List<WebAIScopeObject> objects,
-        @Nullable Integer offset,
-        @Nullable Integer limit
+        @NotNull DBPPage page
     ) throws DBWebException {
-        if ((offset != null && offset < 0) || (limit != null && limit < 0)) {
+        if (page.getOffset() < 0 || page.getLimit() < 0) {
             throw new DBWebException("AI scope offset and limit must be non-negative");
         }
         return objects.stream()
             .sorted(Comparator.comparing(WebAIScopeObject::name, String.CASE_INSENSITIVE_ORDER)
                 .thenComparing(WebAIScopeObject::id))
-            .skip(offset == null ? 0 : offset)
-            .limit(limit == null ? objects.size() : limit)
+            .skip(page.getOffset())
+            .limit(page.getLimit())
             .toList();
     }
 

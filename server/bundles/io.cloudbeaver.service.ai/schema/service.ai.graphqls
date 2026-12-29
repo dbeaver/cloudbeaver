@@ -368,8 +368,7 @@ extend type Query @since(version: "23.2.2") {
         parentId: ID
         conversationId: ID
         navigatorSettings: NavigatorSettingsInput
-        offset: Int
-        limit: Int
+        page: PageInput! = {}
     ): [AIScopeObject!]! @since(version: "26.3.2")
 
     "Returns AI settings for the specified connection."

@@ -33,6 +33,7 @@ import io.cloudbeaver.service.sql.WebSQLContextInfo;
 import jakarta.servlet.http.HttpServletRequest;
 import org.jkiss.code.NotNull;
 import org.jkiss.code.Nullable;
+import org.jkiss.dbeaver.model.DBPPage;
 import org.jkiss.dbeaver.model.navigator.DBNBrowseSettings;
 import org.jkiss.dbeaver.model.rm.RMConstants;
 
@@ -167,8 +168,7 @@ public interface DBWServiceAI extends DBWService {
         @Nullable String parentId,
         @Nullable String conversationId,
         @Nullable DBNBrowseSettings navigatorSettings,
-        @Nullable Integer offset,
-        @Nullable Integer limit
+        @NotNull DBPPage page
     ) throws DBWebException;
 
     @NotNull
