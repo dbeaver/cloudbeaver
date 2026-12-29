@@ -35,6 +35,7 @@ public interface DBWServiceRM extends DBWService {
     RMProject[] listProjects(@NotNull WebSession webSession) throws DBWebException;
 
     @NotNull
+    @WebAction
     @WebProjectAction(
         requireProjectPermissions = RMConstants.PERMISSION_PROJECT_RESOURCE_VIEW
     )
@@ -57,6 +58,7 @@ public interface DBWServiceRM extends DBWService {
      * @return the resource property
      * @throws DBException the db exception
      */
+    @WebAction
     @WebProjectAction(requireProjectPermissions = RMConstants.PERMISSION_PROJECT_RESOURCE_EDIT)
     String setResourceProperty(
         @NotNull WebSession webSession,
@@ -65,6 +67,7 @@ public interface DBWServiceRM extends DBWService {
         @NotNull String propertyName,
         @Nullable String propertyValue) throws DBException;
 
+    @WebAction
     @WebProjectAction(
         requireProjectPermissions = RMConstants.PERMISSION_PROJECT_RESOURCE_VIEW
     )
@@ -73,6 +76,7 @@ public interface DBWServiceRM extends DBWService {
         @NotNull @WebObjectId String projectId,
         @NotNull String resourcePath) throws DBException;
 
+    @WebAction
     @WebProjectAction(
         requireProjectPermissions = RMConstants.PERMISSION_PROJECT_RESOURCE_EDIT
     )
@@ -82,6 +86,7 @@ public interface DBWServiceRM extends DBWService {
         @NotNull String resourcePath,
         boolean isFolder) throws DBException;
 
+    @WebAction
     @WebProjectAction(
         requireProjectPermissions = RMConstants.PERMISSION_PROJECT_RESOURCE_EDIT
     )
@@ -91,6 +96,7 @@ public interface DBWServiceRM extends DBWService {
         @NotNull String oldResourcePath,
         @NotNull String newResourcePath) throws DBException;
 
+    @WebAction
     @WebProjectAction(
         requireProjectPermissions = RMConstants.PERMISSION_PROJECT_RESOURCE_EDIT
     )
@@ -100,6 +106,7 @@ public interface DBWServiceRM extends DBWService {
         @NotNull String resourcePath) throws DBException;
 
     @NotNull
+    @WebAction
     @WebProjectAction(
         requireProjectPermissions = RMConstants.PERMISSION_PROJECT_RESOURCE_EDIT
     )
