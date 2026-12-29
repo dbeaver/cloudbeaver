@@ -259,26 +259,19 @@ input AdminUserFilterInput {
     userIdMask: String
     "Filter by enabled/disabled state"
     enabledState: Boolean
-}
-
-enum AdminUserSortField @since(version: "26.3.2") {
-    USER_ID
-    ENABLED
-    LAST_LOGIN
-}
-
-enum AdminTeamSortField @since(version: "26.3.2") {
-    TEAM_ID
-    TEAM_NAME
+    "Match any of the specified authentication roles. An empty list matches all roles."
+    authRoles: [String!] @since(version: "26.3.2")
 }
 
 input AdminUserSortInput @since(version: "26.3.2") {
-    field: AdminUserSortField!
+    "User field to sort by: userId, enabled or lastLoginTime."
+    field: String!
     desc: Boolean! = false
 }
 
 input AdminTeamSortInput @since(version: "26.3.2") {
-    field: AdminTeamSortField!
+    "Team field to sort by: teamId or teamName."
+    field: String!
     desc: Boolean! = false
 }
 

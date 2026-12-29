@@ -1,6 +1,6 @@
 /*
  * DBeaver - Universal Database Manager
- * Copyright (C) 2010-2024 DBeaver Corp and others
+ * Copyright (C) 2010-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,15 +24,16 @@ import org.jkiss.dbeaver.model.security.user.SMUserFilter;
 import org.jkiss.dbeaver.model.security.user.SortOrder;
 
 import java.util.Map;
+import java.util.Set;
 
 public class AdminUserInfoFilter {
     @NotNull
     private final SMUserFilter filter;
 
     public AdminUserInfoFilter(@NotNull Map<String, Object> params, @NotNull Map<String, Object> pageParams) {
-        this.filter = new SMUserFilter(
-            JSONUtils.getString(params, "userIdMask"),
-            params.containsKey("enabledState") ? JSONUtils.getBoolean(params, "enabledState") : null,
+        this(
+            params,
+            null,
             new DBPPage(
                 JSONUtils.getInteger(pageParams, "offset", 0),
                 JSONUtils.getInteger(pageParams, "limit", Integer.MAX_VALUE)
@@ -50,6 +51,9 @@ public class AdminUserInfoFilter {
             params == null ? null : (Boolean) params.get("enabledState"),
             page
         );
+        if (params != null) {
+            filter.setAuthRoles(Set.copyOf(JSONUtils.getStringList(params, "authRoles")));
+        }
         filter.setSort(sort);
     }
 

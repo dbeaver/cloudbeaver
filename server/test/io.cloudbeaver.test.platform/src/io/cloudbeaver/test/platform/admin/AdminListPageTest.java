@@ -19,6 +19,7 @@ package io.cloudbeaver.test.platform.admin;
 import io.cloudbeaver.CloudbeaverMockTest;
 import io.cloudbeaver.app.CEAppStarter;
 import io.cloudbeaver.test.WebGQLClient;
+import org.jkiss.dbeaver.DBException;
 import org.jkiss.dbeaver.model.data.json.JSONUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -36,20 +37,21 @@ public class AdminListPageTest extends CloudbeaverMockTest {
         List<String> ids = List.of("page-test-a", "page-test-b", "page-test-c");
         try {
             for (String id : ids) {
-                controller.createUser(id, Map.of(), !id.equals(ids.getFirst()), "user");
+                String role = id.equals(ids.getLast()) ? "admin" : "user";
+                controller.createUser(id, Map.of(), !id.equals(ids.getFirst()), role);
             }
             String query = """
                 query($page: PageInput) {
                     result: adminListUsersPage(
                         filter: {userIdMask: "page-test-"}
-                        sort: {field: ENABLED, desc: true}
+                        sort: {field: "enabled", desc: true}
                         page: $page
                     ) { hasMore objects { userId } }
                 }""";
             for (boolean desc : List.of(false, true)) {
                 Map<String, Object> users = client.sendQuery("""
                     query($desc: Boolean!) {
-                        result: adminListUsersPage(sort: {field: LAST_LOGIN, desc: $desc}) {
+                        result: adminListUsersPage(sort: {field: "lastLoginTime", desc: $desc}) {
                             hasMore objects { userId lastLoginTime }
                         }
                     }""", Map.of("desc", desc));
@@ -61,6 +63,23 @@ public class AdminListPageTest extends CloudbeaverMockTest {
             var a = Map.of("userId", ids.get(0));
             var b = Map.of("userId", ids.get(1));
             var c = Map.of("userId", ids.get(2));
+            Assertions.assertEquals(
+                Map.of("hasMore", false, "objects", List.of(b)),
+                client.sendQuery("""
+                    query {
+                        result: adminListUsersPage(
+                            filter: {userIdMask: "page-test-", enabledState: true, authRoles: ["user"]}
+                            page: {limit: 1}
+                        ) { hasMore objects { userId } }
+                    }""", Map.of())
+            );
+            Assertions.assertEquals(
+                List.of(c),
+                client.sendQuery("""
+                    query {
+                        result: listUsers(filter: {userIdMask: "page-test-", authRoles: ["admin"]}, page: {}) { userId }
+                    }""", Map.of())
+            );
             Assertions.assertEquals(
                 Map.of("hasMore", false, "objects", List.of(b, c, a)),
                 client.sendQuery(query, Map.of())
@@ -79,14 +98,14 @@ public class AdminListPageTest extends CloudbeaverMockTest {
                     query {
                         result: adminListUsersPage(
                             filter: {userIdMask: "page-test-", enabledState: true}
-                            sort: {field: USER_ID, desc: true}
+                            sort: {field: "userId", desc: true}
                         ) { hasMore objects { userId } }
                     }""", Map.of())
             );
             Assertions.assertEquals(
                 List.of(a, b, c),
                 client.sendQuery("""
-                    query { result: listUsers(filter: {userIdMask: "page-test-"}, page: {}) { userId } }
+                    query { result: listUsers(filter: {userIdMask: "page-test-", authRoles: []}, page: {}) { userId } }
                     """, Map.of())
             );
         } finally {
@@ -94,6 +113,17 @@ public class AdminListPageTest extends CloudbeaverMockTest {
                 controller.deleteUser(id);
             }
         }
+    }
+
+    @Test
+    public void testUnsupportedSortField() throws Exception {
+        WebGQLClient client = CEAppStarter.createClient();
+        CEAppStarter.authenticateTestUser(client);
+        DBException error = Assertions.assertThrows(DBException.class, () -> client.sendQuery("""
+            query($field: String!) {
+                result: adminListUsersPage(sort: {field: $field}) { hasMore }
+            }""", Map.of("field", "teamName")));
+        Assertions.assertTrue(error.getMessage().contains("Unsupported sort field: teamName"));
     }
 
     @Test
@@ -122,7 +152,7 @@ public class AdminListPageTest extends CloudbeaverMockTest {
             controller.createTeam(second, "Page A", null, "test");
             String query = """
                 query($page: PageInput, $id: ID) {
-                    result: adminListTeamsPage(teamId: $id, sort: {field: TEAM_NAME}, page: $page) {
+                    result: adminListTeamsPage(teamId: $id, sort: {field: "teamName"}, page: $page) {
                         hasMore objects { teamId }
                     }
                 }""";
@@ -138,7 +168,7 @@ public class AdminListPageTest extends CloudbeaverMockTest {
                 Map.of("hasMore", false, "objects", legacy.reversed()),
                 client.sendQuery("""
                     query {
-                        result: adminListTeamsPage(sort: {field: TEAM_ID, desc: true}) { hasMore objects { teamId } }
+                        result: adminListTeamsPage(sort: {field: "teamId", desc: true}) { hasMore objects { teamId } }
                     }
                     """, Map.of())
             );

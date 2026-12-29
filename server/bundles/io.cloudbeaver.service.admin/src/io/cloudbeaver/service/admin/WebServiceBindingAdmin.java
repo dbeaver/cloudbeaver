@@ -30,7 +30,9 @@ import io.cloudbeaver.service.admin.impl.WebServiceAdmin;
 import org.jkiss.code.NotNull;
 import org.jkiss.code.Nullable;
 import org.jkiss.dbeaver.DBException;
+import org.jkiss.dbeaver.model.DBPNamedObject;
 import org.jkiss.dbeaver.model.DBPPage;
+import org.jkiss.dbeaver.model.DBUtils;
 import org.jkiss.dbeaver.model.data.json.JSONUtils;
 import org.jkiss.dbeaver.model.security.user.SMTeamFilter;
 import org.jkiss.dbeaver.model.security.user.SMUserFilter;
@@ -69,15 +71,20 @@ public class WebServiceBindingAdmin extends WebServiceBindingBase<DBWServiceAdmi
     }
 
     @Nullable
-    private static <T extends Enum<T>> SortOrder<T> getSort(
+    private static <T extends Enum<T> & DBPNamedObject> SortOrder<T> getSort(
         @NotNull DataFetchingEnvironment env,
-        @NotNull Class<T> type
-    ) {
+        @NotNull T[] fields
+    ) throws DBWebException {
         Map<String, Object> sort = env.getArgument("sort");
-        return sort == null ? null : new SortOrder<>(
-            Enum.valueOf(type, JSONUtils.getString(sort, "field")),
-            JSONUtils.getBoolean(sort, "desc")
-        );
+        if (sort == null) {
+            return null;
+        }
+        String name = JSONUtils.getString(sort, "field");
+        T field = DBUtils.findObject(fields, name);
+        if (field == null) {
+            throw new DBWebException("Unsupported sort field: " + name);
+        }
+        return new SortOrder<>(field, JSONUtils.getBoolean(sort, "desc"));
     }
 
     @Override
@@ -91,7 +98,7 @@ public class WebServiceBindingAdmin extends WebServiceBindingBase<DBWServiceAdmi
                 DBPPage page = getPage(env);
                 var filter = new AdminUserInfoFilter(
                     getArgument(env, "filter"),
-                    getSort(env, SMUserFilter.SortField.class),
+                    getSort(env, SMUserFilter.SortField.values()),
                     withLookahead(page)
                 );
                 return WebListResponse.of(getService(env).listUsers(getWebSession(env), filter), page.getLimit());
@@ -100,7 +107,7 @@ public class WebServiceBindingAdmin extends WebServiceBindingBase<DBWServiceAdmi
                 DBPPage page = getPage(env);
                 var filter = new SMTeamFilter(
                     getArgument(env, "teamId"),
-                    getSort(env, SMTeamFilter.SortField.class),
+                    getSort(env, SMTeamFilter.SortField.values()),
                     withLookahead(page)
                 );
                 return WebListResponse.of(getService(env).findTeams(getWebSession(env), filter), page.getLimit());
