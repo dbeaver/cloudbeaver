@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, comparer, computed, makeObservable, observable, reaction } from 'mobx';
+import { action, comparer, computed, type IReactionDisposer, makeObservable, observable, reaction } from 'mobx';
 
 import {
   type ConnectionExecutionContextService,
@@ -22,7 +22,7 @@ export class NotebookExecutionContext {
   readonly modelIds = new Map<string, string>();
   readonly initialize = debouncePromise.promise((create: () => Promise<void>) => create());
 
-  private readonly stopTracking: () => void;
+  private readonly cellResultsDisposer: IReactionDisposer;
 
   constructor(
     readonly document: NotebookDocument,
@@ -37,7 +37,7 @@ export class NotebookExecutionContext {
       replaceResult: action,
     });
 
-    this.stopTracking = reaction(
+    this.cellResultsDisposer = reaction(
       () => (this.getLiveContext() ? document.cells.map(cell => cell.key) : []),
       keys => {
         const active = new Set(keys);
@@ -83,7 +83,7 @@ export class NotebookExecutionContext {
   }
 
   async dispose(): Promise<void> {
-    this.stopTracking();
+    this.cellResultsDisposer();
     await this.clearResults();
     await this.getLiveContext()?.destroy();
   }
