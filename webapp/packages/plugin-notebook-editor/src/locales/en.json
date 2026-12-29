@@ -18,7 +18,6 @@
   "plugin_notebook_connection_error": "Could not update the notebook connection",
   "plugin_notebook_single_statement": "Use one SQL statement per cell",
   "plugin_notebook_execute_error": "Could not execute the query",
-  "plugin_notebook_cancel_error": "Could not cancel the query",
   "plugin_notebook_dispose_error": "Could not close the notebook results",
   "plugin_notebook_open_sql_editor": "Open in SQL Editor",
   "plugin_notebook_cell_markdown": "Markdown",

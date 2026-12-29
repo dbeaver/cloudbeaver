@@ -57,10 +57,9 @@ export const NotebookSqlCell = observer(function NotebookSqlCell({ tabId, ...pro
   }
 
   const disabled = !cell.source.trim();
-  const model = context?.results.get(cell.key);
-  const running = context?.runningCell === cell.key;
-  const canRun = context && notebookExecutionService.canExecute(context) && !context.busy && !disabled;
-  const executeLabel = running ? translate('ui_cancel') : translate('sql_editor_sql_execution_button_tooltip');
+  const model = notebookExecutionService.getResult(tabId, cell.key);
+  const canRun = context && notebookExecutionService.canExecute(context) && !model?.isLoading() && !disabled;
+  const executeLabel = translate('sql_editor_sql_execution_button_tooltip');
 
   function execute() {
     if (cell && canRun) {
@@ -73,13 +72,13 @@ export const NotebookSqlCell = observer(function NotebookSqlCell({ tabId, ...pro
       <header className={s(styles, { codeHeader: true })}>
         <code>{cell.language?.toLowerCase()}</code>
         <ActionIconButton
-          name={running ? '/icons/timer_stop.svg' : '/icons/sql_exec.svg'}
+          name="/icons/sql_exec.svg"
           title={connectionKey ? executeLabel : translate('plugin_notebook_select_connection')}
           aria-label={executeLabel}
-          aria-keyshortcuts={running ? undefined : 'Control+Enter Meta+Enter'}
-          disabled={running ? !model?.source.canCancel : !canRun}
+          aria-keyshortcuts="Control+Enter Meta+Enter"
+          disabled={!canRun}
           img
-          onClick={running ? () => notebookExecutionService.cancel(tabId, cell.key) : execute}
+          onClick={execute}
         />
         <ActionIconButton
           name="/icons/ai_insert_query.svg"

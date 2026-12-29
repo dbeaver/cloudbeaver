@@ -14,7 +14,13 @@ import { NotificationService } from '@cloudbeaver/core-events';
 import { ProjectInfoResource } from '@cloudbeaver/core-projects';
 import { AsyncTaskInfoEventHandler, AsyncTaskInfoService } from '@cloudbeaver/core-root';
 import { GraphQLService } from '@cloudbeaver/core-sdk';
-import { DatabaseDataAccessMode, DatabaseDataModel, DataViewerSettingsService, TableViewerStorageService } from '@cloudbeaver/plugin-data-viewer';
+import {
+  DatabaseDataAccessMode,
+  DatabaseDataModel,
+  DataViewerSettingsService,
+  type IDatabaseDataModel,
+  TableViewerStorageService,
+} from '@cloudbeaver/plugin-data-viewer';
 import type { ITab } from '@cloudbeaver/plugin-navigation-tabs';
 import { ResourceManagerScriptsService } from '@cloudbeaver/plugin-resource-manager-scripts';
 import { QueryDataSource, SqlEditorPermissionService, SqlEditorService } from '@cloudbeaver/plugin-sql-editor';
@@ -67,6 +73,12 @@ export class NotebookExecutionService {
     return this.contexts.get(tabId);
   }
 
+  getResult(tabId: string, key: string): IDatabaseDataModel<QueryDataSource> | undefined {
+    const modelId = this.getContext(tabId)?.modelIds.get(key);
+
+    return modelId ? this.tableViewerStorageService.get<IDatabaseDataModel<QueryDataSource>>(modelId) : undefined;
+  }
+
   async open(tab: ITab<INotebookTabState>, document: NotebookDocument): Promise<void> {
     const association = await this.resourceManagerScriptsService.getExecutionContextInfo(tab.handlerState.resourceKey).catch(error => {
       this.notificationService.logException(error, 'plugin_notebook_connection_error');
@@ -77,11 +89,13 @@ export class NotebookExecutionService {
       return;
     }
 
-    const context = new NotebookExecutionContext(document, association, async model => {
-      this.tableViewerStorageService.remove(model.id);
+    const context = new NotebookExecutionContext(document, association, async modelId => {
+      const model = this.tableViewerStorageService.get(modelId);
+
+      this.tableViewerStorageService.remove(modelId);
 
       try {
-        await model.dispose();
+        await model?.dispose();
       } catch (error) {
         this.notificationService.logException(error as Error, 'plugin_notebook_dispose_error');
       }
@@ -105,14 +119,11 @@ export class NotebookExecutionService {
   async setConnection(tab: ITab<INotebookTabState>, key: IConnectionInfoParams | null, catalog?: string, schema?: string): Promise<boolean> {
     const context = this.getContext(tab.id);
 
-    if (!context || context.busy) {
+    if (!context) {
       return false;
     }
 
-    context.connecting = true;
-
     try {
-      const previous = context.execution;
       const next = key ? await this.sqlEditorService.initContext(key, catalog, schema) : undefined;
 
       if (key && !next?.context) {
@@ -124,6 +135,8 @@ export class NotebookExecutionService {
         return false;
       }
 
+      const previous = context.execution;
+
       context.setConnection(next ?? undefined);
       await context.clearResults();
       await previous?.destroy();
@@ -133,23 +146,19 @@ export class NotebookExecutionService {
     } catch (error) {
       this.notificationService.logException(error as Error, 'plugin_notebook_connection_error');
       return false;
-    } finally {
-      context.connecting = false;
     }
   }
 
   async updateContainer(tab: ITab<INotebookTabState>, catalog?: string, schema?: string): Promise<boolean> {
     const context = this.getContext(tab.id);
 
-    if (!context?.connectionKey || context.busy) {
+    if (!context?.connectionKey) {
       return false;
     }
 
     if (!context.execution?.context) {
       return this.setConnection(tab, context.connectionKey, catalog, schema);
     }
-
-    context.connecting = true;
 
     try {
       await context.execution.update(catalog, schema);
@@ -161,8 +170,6 @@ export class NotebookExecutionService {
     } catch (error) {
       this.notificationService.logException(error as Error, 'plugin_notebook_connection_error');
       return false;
-    } finally {
-      context.connecting = false;
     }
   }
 
@@ -174,39 +181,50 @@ export class NotebookExecutionService {
     const context = this.getContext(tabId);
     const connectionKey = context?.connectionKey;
 
-    if (!context || !connectionKey || context.busy || !this.canExecute(context) || !cell.source.trim()) {
+    if (!context || !connectionKey || !this.canExecute(context) || !cell.source.trim() || this.getResult(tabId, cell.key)?.isLoading()) {
       return;
     }
 
-    context.runningCell = cell.key;
+    const info = context.info;
+    let model: IDatabaseDataModel<QueryDataSource> | undefined;
 
     try {
       await context.clearResult(cell.key);
 
-      if (this.getContext(tabId) !== context || !context.document.cells.includes(cell)) {
+      if (this.getContext(tabId) !== context || context.info !== info || !context.document.cells.includes(cell)) {
         return;
       }
 
       if (!context.execution?.context) {
-        const execution = await this.sqlEditorService.initContext(connectionKey, context.info?.defaultCatalog, context.info?.defaultSchema);
+        await context.initialize(async () => {
+          const execution = await this.sqlEditorService.initContext(connectionKey, info?.defaultCatalog, info?.defaultSchema);
 
-        if (!execution?.context) {
-          return;
-        }
+          if (this.getContext(tabId) !== context || context.info !== info) {
+            await execution?.destroy();
+          } else if (execution?.context) {
+            context.setConnection(execution);
+          }
+        });
+      }
 
-        if (this.getContext(tabId) !== context) {
-          await execution.destroy();
-          return;
-        }
+      const execution = context.execution;
+      const current = execution?.context;
 
-        context.setConnection(execution);
+      if (!current || current.connectionId !== connectionKey.connectionId || current.projectId !== connectionKey.projectId) {
+        return;
       }
 
       const connection = await this.connectionInfoResource.load(connectionKey);
       const { queries } = await this.sqlEditorService.parseSQLScript(connectionKey.projectId, connectionKey.connectionId, cell.source);
       const query = queries[0];
 
-      if (this.getContext(tabId) !== context || !context.execution?.context || !context.document.cells.includes(cell) || !this.canExecute(context)) {
+      if (
+        this.getContext(tabId) !== context ||
+        context.execution?.context !== current ||
+        !context.document.cells.includes(cell) ||
+        context.modelIds.has(cell.key) ||
+        !this.canExecute(context)
+      ) {
         return;
       }
 
@@ -224,38 +242,26 @@ export class NotebookExecutionService {
       );
 
       source
-        .setExecutionContext(context.execution)
+        .setExecutionContext(execution)
         .setKeepExecutionContextOnDispose(true)
         .setSupportedDataFormats(connection.supportedDataFormats)
         .setAccess(DatabaseDataAccessMode.Readonly)
         .setOptions({ query: cell.source.substring(query.start, query.end), connectionKey, constraints: [], whereFilter: '', readLogs: false });
 
-      const model = this.tableViewerStorageService.add(new DatabaseDataModel(source));
+      model = this.tableViewerStorageService.add(new DatabaseDataModel(source));
 
-      context.results.set(cell.key, model);
+      context.modelIds.set(cell.key, model.id);
 
       await model.setCountGain(this.dataViewerSettingsService.getDefaultRowsCount()).setSlice(0).request();
     } catch (error) {
-      const model = context.results.get(cell.key);
+      if (model && context.modelIds.get(cell.key) !== model.id) {
+        return;
+      }
 
       if (model?.source.cancelled) {
         await context.clearResult(cell.key);
       } else if (!model?.source.error && this.getContext(tabId) === context && context.document.cells.includes(cell)) {
         this.notificationService.logException(error as Error, 'plugin_notebook_execute_error');
-      }
-    } finally {
-      context.runningCell = undefined;
-    }
-  }
-
-  async cancel(tabId: string, key: string): Promise<void> {
-    const model = this.getContext(tabId)?.results.get(key);
-
-    if (model?.source.canCancel) {
-      try {
-        await model.cancel();
-      } catch (error) {
-        this.notificationService.logException(error as Error, 'plugin_notebook_cancel_error');
       }
     }
   }

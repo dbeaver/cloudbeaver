@@ -13,28 +13,23 @@ import {
   type IConnectionExecutionContextInfo,
   type IConnectionInfoParams,
 } from '@cloudbeaver/core-connections';
-import type { IDatabaseDataModel } from '@cloudbeaver/plugin-data-viewer';
-import type { QueryDataSource } from '@cloudbeaver/plugin-sql-editor';
 
 import type { NotebookDocument } from './NotebookDocument.js';
 
 export class NotebookExecutionContext {
-  readonly results = new Map<string, IDatabaseDataModel<QueryDataSource>>();
-  runningCell: string | undefined = undefined;
-  connecting = false;
+  readonly modelIds = new Map<string, string>();
   execution: IConnectionExecutionContext | undefined = undefined;
 
+  private initialization?: Promise<void>;
   private readonly stopTracking: () => void;
 
   constructor(
     readonly document: NotebookDocument,
     private association: IConnectionExecutionContextInfo | undefined,
-    private readonly disposeResult: (model: IDatabaseDataModel<QueryDataSource>) => Promise<void>,
+    private readonly disposeResult: (modelId: string) => Promise<void>,
   ) {
     makeObservable<this, 'association'>(this, {
-      results: observable.shallow,
-      runningCell: observable.ref,
-      connecting: observable.ref,
+      modelIds: observable.shallow,
       execution: observable.ref,
       association: observable.ref,
       connectionKey: computed,
@@ -47,7 +42,7 @@ export class NotebookExecutionContext {
       keys => {
         const active = new Set(keys);
 
-        for (const key of this.results.keys()) {
+        for (const key of this.modelIds.keys()) {
           if (!active.has(key)) {
             this.clearResult(key);
           }
@@ -67,8 +62,12 @@ export class NotebookExecutionContext {
     return info && createConnectionParam(info.projectId, info.connectionId);
   }
 
-  get busy(): boolean {
-    return this.connecting || !!this.runningCell || !!this.execution?.executing;
+  initialize(create: () => Promise<void>): Promise<void> {
+    this.initialization ??= create().finally(() => {
+      this.initialization = undefined;
+    });
+
+    return this.initialization;
   }
 
   setConnection(execution?: IConnectionExecutionContext): void {
@@ -77,19 +76,19 @@ export class NotebookExecutionContext {
   }
 
   clearResult(key: string): Promise<void> | undefined {
-    const model = this.results.get(key);
+    const modelId = this.modelIds.get(key);
 
-    if (model) {
-      this.results.delete(key);
+    if (modelId) {
+      this.modelIds.delete(key);
 
-      return this.disposeResult(model);
+      return this.disposeResult(modelId);
     }
 
     return undefined;
   }
 
   async clearResults(): Promise<void> {
-    await Promise.all(Array.from(this.results.keys(), key => this.clearResult(key)));
+    await Promise.all(Array.from(this.modelIds.keys(), key => this.clearResult(key)));
   }
 
   async dispose(): Promise<void> {
