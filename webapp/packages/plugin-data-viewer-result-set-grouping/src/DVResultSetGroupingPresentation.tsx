@@ -5,8 +5,9 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { observable } from 'mobx';
+import { observable, runInAction } from 'mobx';
 import { observer } from 'mobx-react-lite';
+import { useLayoutEffect } from 'react';
 
 import { s, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { CaptureViewScope } from '@cloudbeaver/core-view';
@@ -52,6 +53,12 @@ export const DVResultSetGroupingPresentation: DataPresentationComponent = observ
   const translate = useTranslate();
   const model = useGroupingDataModel(originalModel, resultIndex, state);
   const dnd = useGroupingDnDColumns(state, originalModel, model);
+
+  useLayoutEffect(() => {
+    runInAction(() => {
+      state.modelId = model.model.id;
+    });
+  }, [state, model.model.id]);
 
   return (
     <CaptureViewScope>

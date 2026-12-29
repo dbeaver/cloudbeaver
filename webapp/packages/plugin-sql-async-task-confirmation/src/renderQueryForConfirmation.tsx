@@ -10,11 +10,7 @@ import { useCodemirrorExtensions } from '@cloudbeaver/plugin-codemirror6';
 import { SQLCodeEditor, useSqlDialectExtension } from '@cloudbeaver/plugin-sql-editor-codemirror';
 import { observer } from 'mobx-react-lite';
 
-export function renderQueryForConfirmation(query: string): React.ReactElement {
-  return <RenderQuery query={query} />;
-}
-
-const RenderQuery = observer(function RenderQuery({ query }: { query: string }) {
+export const RenderQuery = observer(function RenderQuery({ query }: { query: string }) {
   const sqlDialect = useSqlDialectExtension();
   const extensions = useCodemirrorExtensions();
 

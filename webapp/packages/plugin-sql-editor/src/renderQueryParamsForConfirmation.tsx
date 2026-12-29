@@ -32,16 +32,7 @@ function replaceQueryToken(query: string, pattern: string, value: string): strin
   return query.replace(new RegExp(pattern, 'g'), value);
 }
 
-export function renderQueryParamsForConfirmation(
-  connectionKey: IConnectionInfoParams | null,
-  parameters: Record<string, any>,
-  query: string,
-  orderedParameters: string[],
-): React.ReactElement {
-  return <RenderParametersForm parameters={parameters} query={query} connectionKey={connectionKey} orderedParameters={orderedParameters} />;
-}
-
-const RenderParametersForm = observer(function RenderParametersForm({
+export const RenderParametersForm = observer(function RenderParametersForm({
   parameters,
   query,
   connectionKey,

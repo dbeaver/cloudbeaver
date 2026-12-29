@@ -14,7 +14,6 @@ import { WindowsService } from '@cloudbeaver/core-routing';
 import { CbServerEventId, type WsOpenUrlEvent } from '@cloudbeaver/core-sdk';
 
 import { SessionActionsEventHandler } from './SessionActionsEventHandler.js';
-import { renderUrlConfirmationDetails } from './UrlConfirmationDetails.js';
 
 @injectable(() => [SessionActionsEventHandler, NotificationService, CommonDialogService, WindowsService, SessionResource])
 export class CoreSessionActionsBootstrap extends Bootstrap {
@@ -34,6 +33,7 @@ export class CoreSessionActionsBootstrap extends Bootstrap {
     const { url, timestamp, actionId } = event;
 
     try {
+      const { renderUrlConfirmationDetails } = await import('./UrlConfirmationDetails.js');
       const { status } = await this.commonDialogService.open(ConfirmationDialog, {
         title: 'core_session_actions_open_url_title',
         message: 'core_session_actions_open_url_message',

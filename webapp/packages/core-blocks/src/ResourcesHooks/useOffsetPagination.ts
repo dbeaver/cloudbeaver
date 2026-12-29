@@ -48,6 +48,7 @@ interface IOffsetPaginationPrivate<TKey extends ResourceKey<any>> extends IOffse
   resource: CachedMapResource<any, any, any, any>;
   _key: ResourceKeyAlias<any, Readonly<ICachedResourceOffsetPageOptions>> | ResourceKeyListAlias<any, Readonly<ICachedResourceOffsetPageOptions>>;
   _target: TKey | undefined;
+  resetTarget(target: TKey | undefined, offset: number, limit: number): void;
 }
 
 export function useOffsetPagination<TResource extends CachedMapResource<any, any, any, any>, TKey extends ResourceKey<any>>(
@@ -66,13 +67,14 @@ export function useOffsetPagination<TResource extends CachedMapResource<any, any
   const pagination = useObservableRef<IOffsetPaginationPrivate<TKey>>(
     () => ({
       offset,
+      resource,
       _key: createPageKey(offset, pageSize, targetKey),
       _target: targetKey,
       get currentPage() {
         for (let i = 0; i < this.offset; i += this._key.options.limit) {
           const key = createPageKey(i, this._key.options.limit, this._target);
 
-          if (resource.isOutdated(key)) {
+          if (this.resource.isOutdated(key)) {
             return key;
           }
         }
@@ -84,6 +86,10 @@ export function useOffsetPagination<TResource extends CachedMapResource<any, any
       },
       get hasNextPage(): boolean {
         return this.resource.offsetPagination.hasNextPage(this._key);
+      },
+      resetTarget(target: TKey | undefined, offset: number, limit: number) {
+        this._target = target;
+        this._key = createPageKey(offset, limit, target);
       },
       loadMore() {
         if (this.hasNextPage) {
@@ -100,6 +106,7 @@ export function useOffsetPagination<TResource extends CachedMapResource<any, any
       currentPage: computed,
       allPages: computed,
       hasNextPage: computed,
+      resetTarget: action.bound,
       loadMore: action.bound,
       refresh: action.bound,
     },
@@ -107,8 +114,7 @@ export function useOffsetPagination<TResource extends CachedMapResource<any, any
   );
 
   if (!resource.isIntersect(targetKey, pagination._target)) {
-    pagination._key = createPageKey(offset, pageSize, targetKey);
-    pagination._target = targetKey;
+    pagination.resetTarget(targetKey, offset, pageSize);
   }
 
   return pagination;

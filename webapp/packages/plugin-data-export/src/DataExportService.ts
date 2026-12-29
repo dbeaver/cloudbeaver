@@ -5,13 +5,15 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
+import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
 import type { DataTransferParameters } from '@cloudbeaver/core-sdk';
 
 import { DataExportProcessService } from './DataExportProcessService.js';
-import { ExportNotification } from './ExportNotification/ExportNotification.js';
 import type { IExportContext } from './IExportContext.js';
+
+const ExportNotification = importLazyComponent(() => import('./ExportNotification/ExportNotification.js').then(m => m.ExportNotification));
 
 @injectable(() => [NotificationService, DataExportProcessService])
 export class DataExportService {

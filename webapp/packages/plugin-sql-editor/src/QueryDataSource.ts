@@ -6,6 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import { makeObservable, observable } from 'mobx';
+import { createElement } from 'react';
 
 import { createConnectionParam, type IConnectionExecutionContextInfo } from '@cloudbeaver/core-connections';
 import type { IServiceProvider } from '@cloudbeaver/core-di';
@@ -40,8 +41,9 @@ import {
   ResultSetEditAction,
 } from '@cloudbeaver/plugin-data-viewer';
 import { DialogueStateResult, type CommonDialogService } from '@cloudbeaver/core-dialogs';
-import { ConfirmationDialog } from '@cloudbeaver/core-blocks';
-import { renderQueryParamsForConfirmation } from './renderQueryParamsForConfirmation.js';
+import { ConfirmationDialog, importLazyComponent } from '@cloudbeaver/core-blocks';
+
+const RenderParametersForm = importLazyComponent(() => import('./renderQueryParamsForConfirmation.js').then(m => m.RenderParametersForm));
 
 export interface IDataQueryOptions extends IDatabaseDataOptions {
   query: string;
@@ -339,7 +341,13 @@ export class QueryDataSource<TOptions extends IDataQueryOptions = IDataQueryOpti
         message: queryParamsEvent.message,
         size: 'large',
         noOverflow: true,
-        children: () => renderQueryParamsForConfirmation(connectionKey, parametersState, queryParamsEvent.query, paramNames),
+        children: () =>
+          createElement(RenderParametersForm, {
+            connectionKey,
+            parameters: parametersState,
+            query: queryParamsEvent.query,
+            orderedParameters: paramNames,
+          }),
       });
 
       const { status } = await dialogPromise;

@@ -6,10 +6,12 @@
  * you may not use this file except in compliance with the License.
  */
 
+import { importLazyComponent } from '@cloudbeaver/core-blocks';
 import { Bootstrap, injectable } from '@cloudbeaver/core-di';
 
 import { ProjectInfoFormService } from '../ProjectInfoFormService.js';
-import { ProjectInfoFormOptions } from './ProjectInfoFormOptions.js';
+
+const ProjectInfoFormOptions = importLazyComponent(() => import('./ProjectInfoFormOptions.js').then(m => m.ProjectInfoFormOptions));
 
 @injectable(() => [ProjectInfoFormService])
 export class ProjectInfoFormOptionsTabBootstrap extends Bootstrap {
