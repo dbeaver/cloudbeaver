@@ -70,7 +70,7 @@ export const NotebookPanel: TabHandlerPanelComponent<INotebookTabState> = observ
           return (
             <Fragment key={cell.key}>
               {!readOnly && <NotebookInsert document={document} index={index} />}
-              {cell.isSql && <NotebookSqlCell {...props} />}
+              {cell.isSql && <NotebookSqlCell {...props} tabId={tab.id} />}
               {cell.isMarkdown && <NotebookMarkdownCell {...props} />}
               {!cell.isSql && !cell.isMarkdown && (
                 <NotebookCell {...props} label={label}>
