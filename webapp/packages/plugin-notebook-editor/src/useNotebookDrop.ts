@@ -31,6 +31,7 @@ export function useNotebookDrop(document: NotebookDocument, index: number, targe
 
     const { top, height } = event.currentTarget.getBoundingClientRect();
     const after = target === 'cell' && event.clientY >= top + height / 2;
+
     const insertion = after ? index + 1 : index;
     const to = from < insertion ? insertion - 1 : insertion;
 
@@ -43,6 +44,7 @@ export function useNotebookDrop(document: NotebookDocument, index: number, targe
 
       if (!move) {
         setPosition(undefined);
+
         return false;
       }
 
@@ -60,6 +62,7 @@ export function useNotebookDrop(document: NotebookDocument, index: number, targe
       if (move) {
         event.preventDefault();
         event.stopPropagation();
+
         document.move(move.from, move.to);
       }
     },

@@ -23,7 +23,9 @@ interface Props {
 export const NotebookInsert = observer(function NotebookInsert({ document, index }: Props) {
   const styles = useS(style);
   const translate = useTranslate();
+
   const { props, position } = useNotebookDrop(document, index, 'gap');
+
   const markdownLabel = translate('plugin_notebook_add_markdown');
   const sqlLabel = translate('plugin_notebook_add_sql');
 

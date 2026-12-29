@@ -28,16 +28,18 @@ import style from './NotebookPanel.module.css';
 export const NotebookPanel: TabHandlerPanelComponent<INotebookTabState> = observer(function NotebookPanel({ tab }) {
   const styles = useS(style);
   const translate = useTranslate();
-  const notebookEditorView = useService(NotebookEditorView);
 
+  const notebookEditorView = useService(NotebookEditorView);
   const notebookEditorService = useService(NotebookEditorService);
   const notebookTabService = useService(NotebookTabService);
   const projectInfoResource = useService(ProjectInfoResource);
 
   const document = notebookTabService.documents.get(tab.id);
   const { resourceKey } = tab.handlerState;
+
   const project = tab.projectId && projectInfoResource.get(tab.projectId);
   const readOnly = !project || !notebookEditorService.canEdit(project);
+
   const otherLabel = translate('plugin_notebook_cell_other');
 
   if (!project || !project.canViewResources || !notebookEditorService.enabled) {

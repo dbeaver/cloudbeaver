@@ -100,6 +100,7 @@ export class NotebookEditorService {
 
     const root = getRmResourcePath(target.id, type.rootFolder);
     const selectedKey = node && getResourceKeyFromNodeId(node.uri);
+
     let parent = root;
 
     if (selectedKey && getPathParents(selectedKey).includes(root)) {
@@ -151,6 +152,7 @@ export class NotebookEditorService {
 
     try {
       await this.resourceManagerResource.writeText(key, snapshot.text, true);
+
       document.markSaved(snapshot.revision);
 
       this.notificationService.logSuccess({ title: 'ui_processing_saved' });
