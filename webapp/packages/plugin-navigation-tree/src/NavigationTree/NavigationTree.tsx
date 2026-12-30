@@ -8,8 +8,7 @@
 import { observer } from 'mobx-react-lite';
 import { useMemo, useRef } from 'react';
 
-import { UserConfigurationStorage } from '@cloudbeaver/core-authentication';
-import { s, SContext, type StyleRegistry, Translate, useExecutor, useS, useUserData } from '@cloudbeaver/core-blocks';
+import { s, SContext, type StyleRegistry, Translate, useExecutor, useS } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NavNodeInfoResource, NavTreeResource, ProjectsNavNodeService, ROOT_NODE_PATH } from '@cloudbeaver/core-navigation-tree';
 import { ProjectsService } from '@cloudbeaver/core-projects';
@@ -22,16 +21,11 @@ import { navigationTreeConnectionGroupFilter } from './ConnectionGroup/navigatio
 import { navigationTreeConnectionGroupRenderers } from './ConnectionGroup/navigationTreeConnectionGroupRenderer.js';
 import { navTreeConnectionRenderer } from './ConnectionsRenderer/navTreeConnectionRenderer.js';
 import { ElementsTree } from './ElementsTree/ElementsTree.js';
-import {
-  createElementsTreeSettings,
-  validateElementsTreeSettings,
-} from './ElementsTree/ElementsTreeTools/NavigationTreeSettings/createElementsTreeSettings.js';
 import { ObjectsDescriptionSettingsPlaceholderElement } from './ElementsTree/ElementsTreeTools/NavigationTreeSettings/ObjectsDescriptionSettingsForm.js';
 import { transformDescriptionNodeInfo } from './ElementsTree/transformDescriptionNodeInfo.js';
 import { transformFilteredNodeInfo } from './ElementsTree/transformFilteredNodeInfo.js';
-import type { IElementsTree, IElementsTreeSettings } from './ElementsTree/useElementsTree.js';
+import type { IElementsTree } from './ElementsTree/useElementsTree.js';
 import elementsTreeToolsStyles from './ElementsTreeTools.module.css';
-import { getNavigationTreeUserSettingsId } from './getNavigationTreeUserSettingsId.js';
 import style from './NavigationTree.module.css';
 import { navigationTreeDuplicateFilter } from './navigationTreeDuplicateIdFilter.js';
 import { navigationTreeNavigableFilter } from './navigationTreeNavigableFilter.js';
@@ -42,6 +36,7 @@ import { navigationTreeProjectsExpandStateGetter } from './ProjectsRenderer/navi
 import { navigationTreeProjectsRendererRenderer } from './ProjectsRenderer/navigationTreeProjectsRendererRenderer.js';
 import { ProjectsSettingsPlaceholderElement } from './ProjectsRenderer/ProjectsSettingsForm.js';
 import { useNavigationTree } from './useNavigationTree.js';
+import { useNavigationTreeSettings } from './useNavigationTreeSettings.js';
 import { TableContentsSettingsPlaceholderElement } from './ElementsTree/ElementsTreeTools/NavigationTreeSettings/TableContentsSettingsForm.js';
 
 const registry: StyleRegistry = [
@@ -63,23 +58,14 @@ export const NavigationTree = observer(function NavigationTree() {
   const navNodeInfoResource = useService(NavNodeInfoResource);
   const navTreeResource = useService(NavTreeResource);
   const navNodeViewService = useService(NavNodeViewService);
-  const userConfigurationStorage = useService(UserConfigurationStorage);
 
   useConnectionTypeLoader();
 
   const root = ROOT_NODE_PATH;
   const { handleOpen, handleSelect, handleSelectReset } = useNavigationTree();
+  const settings = useNavigationTreeSettings(root);
 
   const connectionGroupFilter = useMemo(() => navigationTreeConnectionGroupFilter(navNodeInfoResource), [navNodeInfoResource]);
-
-  const settings = useUserData<IElementsTreeSettings>(
-    getNavigationTreeUserSettingsId(root),
-    createElementsTreeSettings,
-    () => {},
-    validateElementsTreeSettings,
-    userConfigurationStorage,
-  );
-
   const duplicateFilter = useMemo(() => navigationTreeDuplicateFilter(navNodeViewService), [navNodeViewService]);
   const navigableFilter = useMemo(() => navigationTreeNavigableFilter(navNodeInfoResource), [navNodeInfoResource]);
   const connectionRenderer = useMemo(() => navTreeConnectionRenderer(navNodeInfoResource), [navNodeInfoResource]);
