@@ -59,10 +59,19 @@ export const ResourceManagerTree: React.FC<Props> = observer(function ResourceMa
   const key = getComputed<string[]>(() => projectsService.activeProjects.map(project => getRmResourcePath(project.id)), isArraysEqual);
   useResource(ResourceManagerTree, ResourceManagerResource, resourceKeyList(key));
 
-  const settings = useUserData<IElementsTreeSettings>(
-    getNavigationTreeUserSettingsId(root),
+  const settingsKey = getNavigationTreeUserSettingsId(root);
+  const sharedSettings = useUserData<IElementsTreeSettings>(
+    settingsKey,
     createElementsTreeSettings,
-    () => {},
+    undefined,
+    validateElementsTreeSettings,
+    userConfigurationStorage,
+  );
+
+  const settings = useUserData<IElementsTreeSettings>(
+    resourceTypeId ? `${settingsKey}:${resourceTypeId}` : settingsKey,
+    () => createElementsTreeSettings(sharedSettings),
+    undefined,
     validateElementsTreeSettings,
     userConfigurationStorage,
   );
