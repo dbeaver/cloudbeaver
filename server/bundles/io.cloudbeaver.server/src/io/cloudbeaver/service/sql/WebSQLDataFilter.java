@@ -16,14 +16,20 @@
  */
 package io.cloudbeaver.service.sql;
 
+import io.cloudbeaver.DBWConstants;
+import io.cloudbeaver.DBWebException;
+import io.cloudbeaver.model.session.WebSession;
 import org.jkiss.code.NotNull;
 import org.jkiss.code.Nullable;
 import org.jkiss.dbeaver.DBException;
+import org.jkiss.dbeaver.model.DBPDataSourceContainer;
+import org.jkiss.dbeaver.model.DBPDataSourcePermission;
 import org.jkiss.dbeaver.model.data.DBDAttributeConstraint;
 import org.jkiss.dbeaver.model.data.DBDDataFilter;
 import org.jkiss.dbeaver.model.exec.DBCLogicalOperator;
 import org.jkiss.dbeaver.model.runtime.DBRProgressMonitor;
 import org.jkiss.dbeaver.model.struct.DBSAttributeBase;
+import org.jkiss.dbeaver.runtime.DBWorkbench;
 import org.jkiss.utils.CommonUtils;
 
 import java.text.MessageFormat;
@@ -95,6 +101,21 @@ public class WebSQLDataFilter {
 
     public String getWhere() {
         return where;
+    }
+
+    public void checkSqlPermissions(
+        @NotNull WebSession session,
+        @NotNull DBPDataSourceContainer container
+    ) throws DBWebException {
+        if (CommonUtils.isEmpty(where) && constraints.stream()
+            .noneMatch(constraint -> CommonUtils.isNotEmpty(constraint.getCriteria()))) {
+            return;
+        }
+        if (!session.hasGlobalPermission(DBWConstants.GLOBAL_PERMISSION_SCRIPT_EXECUTE)
+            || DBWorkbench.isDistributed() && !session.hasPermission(DBWConstants.PERMISSION_SQL_EXECUTE_QUERY)
+            || !container.hasModifyPermission(DBPDataSourcePermission.PERMISSION_EXECUTE_SCRIPTS)) {
+            throw new DBWebException("SQL filters require script execution permission");
+        }
     }
 
     /**

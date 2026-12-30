@@ -1,6 +1,6 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
@@ -12,7 +12,6 @@ import { CachedMapAllKey } from '@cloudbeaver/core-resource';
 import type { DataTransferProcessorInfo } from '@cloudbeaver/core-sdk';
 
 import { DataImportProcessorsResource } from '../DataImportProcessorsResource.js';
-import classes from './ImportProcessorList.module.css';
 
 interface Props {
   onSelect: (processor: DataTransferProcessorInfo) => void;
@@ -27,7 +26,7 @@ export const ImportProcessorList = observer<Props>(function ImportProcessorList(
       {dataImportProcessorsResource.resource.values.map(processor => (
         <ListItem key={processor.id} onClick={() => onSelect(processor)}>
           <ListItemIcon>
-            <StaticImage className={classes['staticImage']} icon={processor.icon} />
+            <StaticImage icon={processor.icon} width={16} />
           </ListItemIcon>
           <ListItemName>{processor.name}</ListItemName>
           <ListItemDescription title={processor.description}>{processor.description}</ListItemDescription>

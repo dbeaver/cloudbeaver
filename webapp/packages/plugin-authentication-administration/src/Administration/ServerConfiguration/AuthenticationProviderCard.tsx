@@ -50,7 +50,7 @@ export const AuthenticationProviderCard = observer<Props>(function Authenticatio
       description={provider.description}
       disabled={disabled}
       title={tooltip}
-      iconSlot={<IconOrImage icon={provider.icon ?? '/icons/user.svg'} width={24} />}
+      iconSlot={<IconOrImage icon={provider.icon ?? '/icons/user.svg'} width={32} />}
       typeSlot={provider.id === AUTH_PROVIDER_LOCAL_ID ? translate('authentication_administration_providers_built_in') : provider.id}
       controlSlot={
         <Switch

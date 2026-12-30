@@ -114,6 +114,11 @@ public class WebServiceDataTransfer implements DBWServiceDataTransfer {
         if (!validateExportPermission(connectionInfo.getSession())) {
             throw new DBWebException("Data export was disabled by administrator");
         }
+        if (parameters.getFilter() != null) {
+            parameters.getFilter().checkSqlPermissions(
+                connectionInfo.getSession(), connectionInfo.getDataSourceContainer()
+            );
+        }
         WebSQLProcessor sqlProcessor = WebServiceBindingSQL.getSQLProcessor(connectionInfo);
         DBSDataContainer dataContainer;
         try {
@@ -159,6 +164,11 @@ public class WebServiceDataTransfer implements DBWServiceDataTransfer {
     ) throws DBWebException {
         if (!validateExportPermission(sqlContext.getProcessor().getWebSession())) {
             throw new DBWebException("Data export was disabled by administrator");
+        }
+        if (parameters.getFilter() != null) {
+            parameters.getFilter().checkSqlPermissions(
+                sqlContext.getWebSession(), sqlContext.getProcessor().getConnection().getDataSourceContainer()
+            );
         }
         WebSQLResultsInfo results = sqlContext.getResults(resultsId);
 

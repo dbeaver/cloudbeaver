@@ -12,17 +12,19 @@ import {
   AdministrationPageHeader,
   AdministrationPageLayout,
   AdministrationPageNavigation,
+  AdministrationTabContent,
   AdministrationTabList,
   type AdministrationItemContentComponent,
   ConfigurationWizardService,
 } from '@cloudbeaver/core-administration';
-import { Button, ConfirmationDialog, Form, Loader, useAutoLoad, useFocus, useForm, useFormValidator, useTranslate } from '@cloudbeaver/core-blocks';
+import { Button, ConfirmationDialog, Form, useAutoLoad, useFocus, useForm, useFormValidator, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { CommonDialogService, DialogueStateResult } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
 import { getFirstException } from '@cloudbeaver/core-utils';
 import { TabPanelList, TabsState } from '@cloudbeaver/core-ui';
 
+import { AdministrationPageSkeleton } from '../../Administration/AdministrationPageSkeleton.js';
 import { getServerConfigurationFormPart } from './getServerConfigurationFormPart.js';
 import { ServerConfigurationFormService } from './ServerConfigurationFormService.js';
 import { ServerConfigurationFormStateManager } from './ServerConfigurationFormStateManager.js';
@@ -97,7 +99,7 @@ export const ServerConfigurationPage: AdministrationItemContentComponent = obser
   });
 
   if (!formState || !part) {
-    return <Loader />;
+    return <AdministrationPageSkeleton />;
   }
 
   return (
@@ -136,7 +138,7 @@ export const ServerConfigurationPage: AdministrationItemContentComponent = obser
             <AdministrationTabList aria-label={translate('administration_configuration_wizard_configuration')} />
           </AdministrationPageNavigation>
           <AdministrationPageContent>
-            <TabPanelList contents />
+            <TabPanelList contents panelWrapper={AdministrationTabContent} />
           </AdministrationPageContent>
         </TabsState>
       </Form>

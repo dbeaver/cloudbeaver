@@ -139,6 +139,16 @@
                 </restriction>
              </simpleType>
           </attribute>
+         <attribute name="storageEncryption">
+            <annotation>
+               <documentation>Server-side credential storage only. If omitted, the existing encryption setting applies.</documentation>
+            </annotation>
+            <simpleType>
+               <restriction base="string">
+                  <enumeration value="argon2id"/>
+               </restriction>
+            </simpleType>
+         </attribute>
          <attribute name="identifying" type="boolean"/>
          <attribute name="admin" type="boolean"/>
          <attribute name="user" type="boolean"/>

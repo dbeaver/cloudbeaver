@@ -100,9 +100,7 @@ export function useGeneratedSql(source: IGeneratedSqlSource): IGeneratedSql {
             notificationService.logException(error, 'app_shared_sql_generators_error_title');
           }
         } finally {
-          runInAction(() => {
-            this.loading = false;
-          });
+          this.loading = false;
         }
       },
       async cancel(): Promise<void> {
@@ -113,13 +111,9 @@ export function useGeneratedSql(source: IGeneratedSqlSource): IGeneratedSql {
             await this.task.cancel();
           }
 
-          runInAction(() => {
-            this.closed = true;
-          });
+          this.closed = true;
         } finally {
-          runInAction(() => {
-            this.cancelling = false;
-          });
+          this.cancelling = false;
         }
       },
     }),

@@ -90,6 +90,8 @@ export const SQLCodeEditorPanel: TabContainerPanelComponent<ISqlEditorModeProps>
               changes: { from: pos, to: pos, insert: replacement },
               selection: { anchor: pos, head: pos + replacement.length },
             });
+
+            view.focus();
           }
         } catch (exception: any) {
           notificationService.logException(exception, 'sql_editor_alias_loading_error');

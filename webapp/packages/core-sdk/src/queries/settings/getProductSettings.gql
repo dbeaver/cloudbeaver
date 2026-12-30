@@ -6,6 +6,7 @@ query getProductSettings {
     }
     settings {
       ...ObjectPropertyInfo
+      groupId
       scopes
     }
   }

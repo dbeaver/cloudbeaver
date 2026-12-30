@@ -8,7 +8,6 @@
 
 import { observer } from 'mobx-react-lite';
 import { useMemo, useState } from 'react';
-import { runInAction } from 'mobx';
 
 import {
   Button,
@@ -148,11 +147,9 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, string[]> = o
                 placeholder={translate('plugin_ai_scope_search')}
                 aria-label={translate('plugin_ai_scope_search')}
                 value={filter.query}
-                onChange={value =>
-                  runInAction(() => {
-                    filter.query = value;
-                  })
-                }
+                onChange={value => {
+                  filter.query = value;
+                }}
               />
               <AiScopeFilterMenu filter={filter} />
             </div>

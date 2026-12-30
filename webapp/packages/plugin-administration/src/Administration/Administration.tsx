@@ -11,17 +11,18 @@ import { useLayoutEffect, useRef } from 'react';
 import {
   AdministrationItemService,
   AdministrationScreenService,
+  filterConfigurationWizard,
   filterOnlyActive,
   type IAdministrationItemRoute,
 } from '@cloudbeaver/core-administration';
 import { s, SContext, SlideDialog, type StyleRegistry, ToolsActionStyles, ToolsPanelStyles, useAutoLoad, useS } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
-import { OptionsPanelService, TabList, TabListStyles, TabsState, VerticalTabsStyleRegistry } from '@cloudbeaver/core-ui';
-import type { ILoadableState } from '@cloudbeaver/core-utils';
+import { OptionsPanelService, TabListStyles, TabsState, VerticalTabsStyleRegistry } from '@cloudbeaver/core-ui';
 import { CaptureView } from '@cloudbeaver/core-view';
 import { SupportService } from '@cloudbeaver/core-support';
 
 import { AdministrationCaptureViewContext } from './AdministrationCaptureViewContext.js';
+import { AdministrationDrawer } from './AdministrationDrawer.js';
 import { AdministrationViewService } from './AdministrationViewService.js';
 import { DrawerItem } from './DrawerItem.js';
 import { ItemContent } from './ItemContent.js';
@@ -80,7 +81,7 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
   const OptionsPanel = optionsPanelService.getPanelComponent();
   const visibleItems = administrationItemService.getActiveItems(configurationWizard);
   const onlyActiveItem = administrationItemService.items.find(filterOnlyActive(configurationWizard));
-  const loaders = administrationItemService.items.reduce<ILoadableState[]>((acc, item) => [...acc, item.getLoader?.() || []].flat(), []);
+  const loaders = administrationItemService.items.filter(filterConfigurationWizard(configurationWizard)).flatMap(item => item.getLoader?.() ?? []);
 
   useAutoLoad(Administration, loaders);
 
@@ -99,7 +100,7 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
       <AdministrationCaptureViewContext />
       <TabsState currentTabId={activeScreen?.item} localState={administrationScreenService.itemState} orientation="vertical">
         <SContext registry={tabsRegistry}>
-          <TabList aria-label="Administration items" data-dialog-persistent-element vertical>
+          <AdministrationDrawer>
             {visibleItems.map(item => (
               <DrawerItem
                 key={item.name}
@@ -115,7 +116,7 @@ export const Administration = observer<React.PropsWithChildren<Props>>(function 
                 <SupportInstruction />
               </div>
             )}
-          </TabList>
+          </AdministrationDrawer>
         </SContext>
         <div ref={contentRef} className={s(styles, { contentContainer: true })}>
           {children}

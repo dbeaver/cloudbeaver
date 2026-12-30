@@ -20,6 +20,17 @@
     "lint": "oxlint ./src/",
     "validate-dependencies": "core-cli-validate-dependencies"
   },
+  "platformIconModules": [
+    "dbeaver/plugins/org.jkiss.dbeaver.data.transfer",
+    "dbeaver/plugins/org.jkiss.dbeaver.ext.db2",
+    "dbeaver/plugins/org.jkiss.dbeaver.ext.exasol",
+    "dbeaver/plugins/org.jkiss.dbeaver.ext.oracle",
+    "dbeaver/plugins/org.jkiss.dbeaver.ext.tidblake",
+    "dbeaver/plugins/org.jkiss.dbeaver.model",
+    "dbeaver/plugins/org.jkiss.dbeaver.model.ai",
+    "dbeaver/plugins/org.jkiss.dbeaver.model.dashboard",
+    "dbeaver/plugins/org.jkiss.dbeaver.model.erd"
+  ],
   "dependencies": {
     "@cloudbeaver/core-administration": "workspace:*",
     "@cloudbeaver/core-app": "workspace:*",

@@ -23,11 +23,13 @@ import { Spinner } from '@dbeaver/ui-kit';
 
 import { useStateDelay } from '../useStateDelay.js';
 
+export { Skeleton, SkeletonGroup, type SkeletonProps, type SkeletonGroupProps } from '@dbeaver/ui-kit';
+
 type LoaderState =
   | ILoadableState
   | {
-    loading: boolean;
-  };
+      loading: boolean;
+    };
 
 interface Props {
   /** if false, nothing will be rendered, by default true */
@@ -44,6 +46,7 @@ interface Props {
   overlay?: boolean;
   /** render loader as suspense */
   suspense?: boolean;
+  fallback?: React.ReactNode;
   /** loader with white spinner */
   secondary?: boolean;
   /** smallest spinner icon and hide loading message */
@@ -61,6 +64,7 @@ export const Loader = observer<Props>(function Loader({
   cancelDisabled,
   overlay,
   suspense,
+  fallback,
   message,
   hideException,
   secondary,
@@ -200,18 +204,22 @@ export const Loader = observer<Props>(function Loader({
         <ErrorBoundary icon={small} inline={inline} remount>
           <Suspense
             fallback={
-              <Loader
-                message={message}
-                hideMessage={hideMessage}
-                hideException={hideException}
-                secondary={secondary}
-                small={small}
-                inline={inline}
-                fullSize={fullSize}
-                overlay={overlay}
-                className={className}
-                inlineException={inlineException}
-              />
+              fallback === undefined ? (
+                <Loader
+                  message={message}
+                  hideMessage={hideMessage}
+                  hideException={hideException}
+                  secondary={secondary}
+                  small={small}
+                  inline={inline}
+                  fullSize={fullSize}
+                  overlay={overlay}
+                  className={className}
+                  inlineException={inlineException}
+                />
+              ) : (
+                fallback
+              )
             }
           >
             {typeof children === 'function' ? children() : children}

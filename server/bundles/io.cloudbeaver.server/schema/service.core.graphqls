@@ -19,6 +19,8 @@ type ObjectPropertyInfo {
     hint: String @since(version: "23.2.3")
     "Property category (may be used if object has a lot of properties)"
     category: String
+    "Full ID of the containing ProductSettingsGroup, when returned as a grouped setting"
+    groupId: ID @since(version: "26.3.2")
     "Property data type (e.g., int, String)"
     dataType: String
     "Property value (can be resource-intensive for some properties, e.g., RowCount for tables)"
@@ -240,7 +242,7 @@ type ProductSettingsGroup @since(version: "24.0.1") {
 
 type ProductSettings @since(version: "24.0.1") {
     groups: [ProductSettingsGroup!]!
-    "each property is associated with a group by category"
+    "Each setting references its group by groupId"
     settings: [ObjectPropertyInfo!]!
 }
 

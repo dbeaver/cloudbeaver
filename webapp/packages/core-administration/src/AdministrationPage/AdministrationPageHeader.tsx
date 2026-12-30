@@ -9,7 +9,7 @@
 import { observer } from 'mobx-react-lite';
 import type { ComponentPropsWithRef, ReactNode } from 'react';
 
-import { Loader } from '@cloudbeaver/core-blocks';
+import { Loader, Skeleton } from '@cloudbeaver/core-blocks';
 import { clsx } from '@dbeaver/ui-kit';
 
 export interface IAdministrationPageHeaderProps extends ComponentPropsWithRef<'header'> {
@@ -33,7 +33,7 @@ export const AdministrationPageHeader = observer<IAdministrationPageHeaderProps>
       {children}
       {actionsSlot && (
         <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-3 tw:min-w-0">
-          <Loader suspense inline>
+          <Loader suspense inline fallback={<Skeleton className="tw:h-8 tw:w-24" />}>
             {actionsSlot}
           </Loader>
         </div>

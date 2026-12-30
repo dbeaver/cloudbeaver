@@ -148,6 +148,8 @@ type DatabaseDocument {
 type SQLResultSet {
     "Result set ID"
     id: ID!
+    "Additional metadata shared by all rows in the result"
+    metaData: Object @since(version: "26.3.1")
     "Returns list of columns in the result set"
     columns: [ SQLResultColumn ]
     "Returns list of rows in the result set. Each row is an array of column values"

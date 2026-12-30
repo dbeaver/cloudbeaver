@@ -33,7 +33,7 @@ export const AnonymousAccessCard = observer<Props>(function AnonymousAccessCard(
       label={translate('administration_configuration_wizard_configuration_anonymous_access')}
       description={translate('administration_configuration_wizard_configuration_anonymous_access_description')}
       disabled={disabled}
-      iconSlot={<IconOrImage icon="/icons/user.svg" width={24} />}
+      iconSlot={<IconOrImage icon="/icons/user.svg" width={32} />}
       typeSlot={translate('authentication_administration_providers_built_in')}
       controlSlot={
         <Switch

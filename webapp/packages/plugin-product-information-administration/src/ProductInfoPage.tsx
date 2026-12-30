@@ -10,6 +10,7 @@ import { observer } from 'mobx-react-lite';
 import {
   AdministrationPageLayout,
   AdministrationPageNavigation,
+  AdministrationTabContent,
   AdministrationTabList,
   type AdministrationItemContentComponent,
   type AdministrationItemContentProps,
@@ -43,7 +44,7 @@ export const ProductInfoPage: AdministrationItemContentComponent = observer(func
         <AdministrationPageNavigation>
           <AdministrationTabList aria-label={translate('administration_settings_menu_title')} />
         </AdministrationPageNavigation>
-        <TabPanelList contents />
+        <TabPanelList contents panelWrapper={AdministrationTabContent} />
       </TabsState>
     </AdministrationPageLayout>
   );

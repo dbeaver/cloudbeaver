@@ -1,5 +1,6 @@
 {
   "plugin_version_update_administration_release_notes": "Описание изменений",
+  "plugin_version_update_administration_view_all_release_notes": "Посмотреть все изменения",
   "plugin_version_update_administration_release_notes_description": "Включает изменения патчей до выбранной версии и изменения базового релиза.",
   "plugin_version_update_administration_base_release": "Базовый релиз",
   "plugin_version_update_administration_selected_version": "Выбранная версия",

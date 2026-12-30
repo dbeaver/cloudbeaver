@@ -6,11 +6,14 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
+import { Suspense } from 'react';
 
 import { AdministrationItemService, type IAdministrationItemRoute } from '@cloudbeaver/core-administration';
-import { Loader, TextPlaceholder, useTranslate } from '@cloudbeaver/core-blocks';
+import { TextPlaceholder, useTranslate } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { TabPanel } from '@cloudbeaver/core-ui';
+
+import { AdministrationPageSkeleton } from './AdministrationPageSkeleton.js';
 
 interface Props {
   activeScreen: IAdministrationItemRoute | null;
@@ -32,28 +35,23 @@ export const ItemContent = observer<Props>(function ItemContent({ activeScreen, 
   }
 
   if (administrationItemService.itemActivating) {
-    return <Loader />;
+    return <AdministrationPageSkeleton />;
   }
 
-  if (activeScreen.sub) {
-    const sub = administrationItemService.getItemSub(item, activeScreen.sub);
+  const sub = activeScreen.sub ? administrationItemService.getItemSub(item, activeScreen.sub) : null;
+  let content: React.ReactNode;
 
-    if (sub) {
-      const Component = sub.getComponent ? sub.getComponent() : item.getContentComponent();
-
-      return (
-        <TabPanel tabId={activeScreen.item} contents>
-          <Component item={item} sub={sub} param={activeScreen.param} configurationWizard={configurationWizard} />
-        </TabPanel>
-      );
-    }
+  if (sub) {
+    const Component = sub.getComponent?.() ?? item.getContentComponent();
+    content = <Component item={item} sub={sub} param={activeScreen.param} configurationWizard={configurationWizard} />;
+  } else {
+    const Component = item.getContentComponent();
+    content = <Component item={item} configurationWizard={configurationWizard} />;
   }
-
-  const Component = item.getContentComponent();
 
   return (
     <TabPanel tabId={activeScreen.item} contents>
-      <Component item={item} configurationWizard={configurationWizard} />
+      <Suspense fallback={<AdministrationPageSkeleton />}>{content}</Suspense>
     </TabPanel>
   );
 });

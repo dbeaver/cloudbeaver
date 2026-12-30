@@ -10,7 +10,7 @@ import { useMemo } from 'react';
 import { createLazyLoader, fuzzyMatch, useLazyImport, useObjectRef } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { LocalizationService } from '@cloudbeaver/core-localization';
-import { GlobalConstants } from '@cloudbeaver/core-utils';
+import { resolveIcon } from '@cloudbeaver/core-utils';
 import type { Compartment, Completion, CompletionConfig, CompletionContext, CompletionResult, Extension } from '@cloudbeaver/plugin-codemirror6';
 import type { ISQLEditorData, SQLProposal } from '@cloudbeaver/plugin-sql-editor';
 
@@ -162,13 +162,19 @@ export function useSqlDialectAutocompletion(data: ISQLEditorData): [Compartment,
       addToOptions: [
         {
           render(completion: SqlCompletion) {
-            const icon = document.createElement('img');
+            const { url, href } = resolveIcon(completion.icon);
+            const icon = href ? document.createElementNS('http://www.w3.org/2000/svg', 'svg') : document.createElement('img');
+
+            if (href) {
+              const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+              use.setAttribute('href', href);
+              icon.append(use);
+            } else if (url) {
+              icon.setAttribute('src', url);
+            }
+
             icon.classList.add('cm-completionIcon');
             icon.setAttribute('aria-hidden', 'true');
-
-            if (completion.icon) {
-              icon.setAttribute('src', GlobalConstants.absoluteUrl(completion.icon));
-            }
 
             return icon;
           },

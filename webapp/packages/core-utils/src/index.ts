@@ -48,6 +48,7 @@ export * from './MetadataMap.js';
 export * from './OrderedMap.js';
 export * from './parseJSONFlat.js';
 export * from './pathJoin.js';
+export * from './platformIcons.js';
 export * from './parseMIME.js';
 export * from './PriorityQueue.js';
 export * from './LoadingError.js';

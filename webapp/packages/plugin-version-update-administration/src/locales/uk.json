@@ -1,4 +1,5 @@
 {
+  "plugin_version_update_administration_view_all_release_notes": "Переглянути зміни в усіх версіях",
   "plugin_version_update_administration_version_selector_label": "Версія",
   "plugin_version_update_administration_recommendations_label": "Рекомендації",
   "plugin_version_update_administration_recommendations": "Наполегливо рекомендуємо уникати переходу на старішу версію продукту. Ми не можемо гарантувати належну роботу застосунку після цієї процедури.",

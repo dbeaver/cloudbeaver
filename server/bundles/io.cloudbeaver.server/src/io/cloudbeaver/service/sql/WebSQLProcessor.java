@@ -213,7 +213,13 @@ public class WebSQLProcessor implements WebSessionProvider {
 
         var parserConfiguration = getParserConfiguration();
         var syntaxManager = parserConfiguration.syntaxManager();
-        var dataContainer = new WebSQLQueryDataContainer(connection.getDataSource(), syntaxManager, sql, parametersProvider);
+        var queryDataSource = connection.getDataSource();
+        var document = new Document(sql);
+        var parserContext = new SQLParserContext(queryDataSource, syntaxManager, parserConfiguration.ruleManager(), document);
+        SQLScriptElement element = SQLScriptParser.extractActiveQuery(parserContext, 0, sql.length());
+        // Export reapplies filters and binds parameters, so keep the parsed SQL before either changes it.
+        String queryText = element instanceof SQLQuery query ? query.getText() : sql;
+        var dataContainer = new WebSQLQueryDataContainer(queryDataSource, syntaxManager, queryText, parametersProvider);
 
         DBCExecutionContext context = getExecutionContext(dataContainer);
         var metadataRefresh = contextInfo.metadataRefresh();
@@ -222,26 +228,15 @@ public class WebSQLProcessor implements WebSessionProvider {
         try {
             final DBDDataFilter dataFilter = filter.makeDataFilter(
                 monitor, (resultId == null ? null : contextInfo.getResults(resultId)));
-            if (dataFilter.hasFilters()) {
-                sql = context.getDataSource().getSQLDialect().addFiltersToQuery(
-                    monitor,
-                    context.getDataSource(),
-                    sql,
-                    dataFilter);
+            if (element instanceof SQLQuery && dataFilter.hasFilters()) {
+                var dataSource = context.getDataSource();
+                String filteredSql = dataSource.getSQLDialect().addFiltersToQuery(monitor, dataSource, queryText, dataFilter);
+                // Keep parameter offsets aligned with the SQL that will be executed.
+                document.set(filteredSql);
+                element = SQLScriptParser.extractActiveQuery(parserContext, 0, filteredSql.length());
             }
 
             final WebSQLDataFilter webDataFilter = filter;
-
-            Document document = new Document();
-            document.set(sql);
-
-            SQLParserContext parserContext = new SQLParserContext(
-                context.getDataSource(),
-                syntaxManager,
-                parserConfiguration.ruleManager(),
-                document);
-
-            SQLScriptElement element = SQLScriptParser.extractActiveQuery(parserContext, 0, sql.length());
 
             boolean isGenerated = false;
             if (element instanceof SQLControlCommand command) {

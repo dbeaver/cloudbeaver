@@ -49,12 +49,24 @@ public class WebPropertyInfo {
     private final DBPPropertyDescriptor property;
     @Nullable
     private final DBPPropertySource propertySource;
+    @Nullable
+    private final String groupId;
 
     public WebPropertyInfo(
         @NotNull WebSession session,
         @NotNull DBPPropertyDescriptor property,
         @Nullable DBPPropertySource propertySource
     ) {
+        this(session, property, propertySource, null);
+    }
+
+    public WebPropertyInfo(
+        @NotNull WebSession session,
+        @NotNull DBPPropertyDescriptor property,
+        @Nullable DBPPropertySource propertySource,
+        @Nullable String groupId
+    ) {
+        this.groupId = groupId;
         this.session = session;
         this.property = property;
         this.propertySource = propertySource;
@@ -112,6 +124,12 @@ public class WebPropertyInfo {
     @Property
     public int getOrder() {
         return property instanceof ObjectPropertyDescriptor ? ((ObjectPropertyDescriptor) property).getOrderNumber() : -1;
+    }
+
+    @Nullable
+    @Property
+    public String getGroupId() {
+        return groupId;
     }
 
     @Nullable

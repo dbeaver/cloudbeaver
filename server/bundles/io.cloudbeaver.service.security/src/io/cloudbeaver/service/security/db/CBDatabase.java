@@ -79,7 +79,7 @@ import javax.sql.DataSource;
 public class CBDatabase extends InternalDB<WebDatabaseConfig> {
     private static final Log log = Log.getLog(CBDatabase.class);
 
-    private static final int CURRENT_SCHEMA_VERSION = 33;
+    private static final int CURRENT_SCHEMA_VERSION = 34;
     private static final Pattern TEAM_LITERAL = Pattern.compile("'\\{(default_user_team|default_anonymous_user_team)\\}'");
     static final String SCHEMA_ID = "CB_CE";
     static final String INITIAL_DATA_GRANTOR = "initial-data-configuration";

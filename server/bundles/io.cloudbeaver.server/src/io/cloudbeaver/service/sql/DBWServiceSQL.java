@@ -224,7 +224,10 @@ public interface DBWServiceSQL extends DBWService {
     @WebAction
     WebSQLExecuteInfo asyncGetQueryResults(@NotNull WebSession webSession, @NotNull String taskId) throws DBWebException;
 
-    @WebAction(requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION)
+    @WebAction(
+        requirePermissions = DBWConstants.PERMISSION_READ_DATA_FROM_CONNECTION,
+        requireGlobalPermissions = DBWConstants.GLOBAL_PERMISSION_SCRIPT_EXECUTE
+    )
     WebAsyncTaskInfo asyncSqlExplainExecutionPlan(
         @NotNull WebSQLContextInfo contextInfo,
         @NotNull String sql,

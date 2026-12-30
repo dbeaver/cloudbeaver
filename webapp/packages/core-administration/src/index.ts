@@ -25,6 +25,9 @@ export { AdministrationPageLayout } from './AdministrationPage/AdministrationPag
 export { AdministrationPageHeader } from './AdministrationPage/AdministrationPageHeaderLazy.js';
 export { AdministrationPageNavigation } from './AdministrationPage/AdministrationPageNavigationLazy.js';
 export { AdministrationTabList } from './AdministrationPage/AdministrationTabListLazy.js';
+// The Suspense boundary must be available before the panel starts loading.
+// oxlint-disable-next-line @cloudbeaver/no-sync-component-import
+export { AdministrationTabContent } from './AdministrationPage/AdministrationTabContent.js';
 export type { AdministrationTabListProps } from './AdministrationPage/AdministrationTabList.js';
 export { AdministrationPageContent } from './AdministrationPage/AdministrationPageContentLazy.js';
 export type { AdministrationPageLayoutProps } from './AdministrationPage/AdministrationPageLayout.js';

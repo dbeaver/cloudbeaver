@@ -237,7 +237,7 @@ export class ConnectionSchemaManagerBootstrap extends Bootstrap {
       getInfo: (context, menu) => {
         const connectionSchemaManagerService = this.connectionSchemaManagerService;
 
-        let icon: string | undefined = '/icons/plugin_datasource_context_switch_database_m.svg';
+        let icon: string | undefined = '/icons/plugin_datasource_context_switch_database_sm.svg';
 
         let label = NodeManagerUtils.concatSchemaAndCatalog(
           connectionSchemaManagerService.currentObjectCatalogId,
@@ -254,9 +254,7 @@ export class ConnectionSchemaManagerBootstrap extends Bootstrap {
           icon = undefined;
         } else if (connectionSchemaManagerService.currentObjectSchema?.object?.features?.includes(EObjectFeature.schema)) {
           // TODO move such kind of icon paths to a set of constants
-          icon = '/icons/plugin_datasource_context_switch_schema_m.svg';
-        } else if (connectionSchemaManagerService.currentObjectCatalog?.object?.features?.includes(EObjectFeature.catalog)) {
-          icon = '/icons/plugin_datasource_context_switch_database_m.svg';
+          icon = '/icons/plugin_datasource_context_switch_schema_sm.svg';
         }
 
         const tooltip = this.localizationService.translate('plugin_datasource_context_switch_select_container_tooltip', undefined, {
