@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { catchError, EMPTY, Observable, shareReplay, Subject, Subscriber, Subscription, take, throwError } from 'rxjs';
+import { catchError, Observable, shareReplay, Subject, Subscriber, Subscription, take, throwError } from 'rxjs';
 
 import type { EnvironmentService } from '@cloudbeaver/core-sdk';
 import { GlobalConstants } from '@cloudbeaver/core-utils';
@@ -61,6 +61,14 @@ export class TransportSubject<T> extends Subject<T> {
     this.active.next(value);
   }
 
+  async send(value: T): Promise<void> {
+    if (this.active === this.poll) {
+      await this.poll.send(value);
+    } else {
+      this.ws.next(value);
+    }
+  }
+
   protected _subscribe(subscriber: Subscriber<T>): Subscription {
     if (this.output.isStopped) {
       this.output = new Subject();
@@ -86,9 +94,9 @@ export class TransportSubject<T> extends Subject<T> {
           if (this.active === this.ws) {
             console.warn('WebSocket failed, switching to polling');
 
-            this.switchToPolling();
+            this.active = this.poll;
 
-            return EMPTY;
+            return this.poll;
           }
 
           return throwError(() => err);
