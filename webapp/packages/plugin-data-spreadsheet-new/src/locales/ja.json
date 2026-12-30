@@ -44,6 +44,7 @@
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_os": "OS の書式を使用",
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_none": "なし",
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_description": "選択したロケールに応じた数値と日付の書式を使用します。(!) これはデータの表示のみに影響します。編集には元の値を使用してください。",
+  "plugin_data_spreadsheet_new_settings_max_fraction_digits": "小数点以下の最大桁数",
   "data_grid_table_generate_sql": "SQL を生成",
   "data_grid_table_generate_sql_insert": "INSERT",
   "data_grid_table_generate_sql_insert_tooltip": "INSERT 文を生成",

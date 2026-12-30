@@ -44,6 +44,7 @@
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_os": "使用作業系統格式",
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_none": "無",
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_description": "依所選地區設定格式化數字與日期。(!) 這只會影響資料顯示；編輯時應使用原始值。",
+  "plugin_data_spreadsheet_new_settings_max_fraction_digits": "最大小數位數",
   "data_grid_table_generate_sql": "產生 SQL",
   "data_grid_table_generate_sql_insert": "INSERT",
   "data_grid_table_generate_sql_insert_tooltip": "產生 INSERT 陳述式",

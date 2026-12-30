@@ -44,6 +44,7 @@
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_os": "Usar formatação do sistema operacional",
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_none": "Nenhum",
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_description": "Usar a formatação de números e datas conforme a localidade selecionada. (!) Isso afeta apenas a apresentação dos dados; valores brutos devem ser usados na edição.",
+  "plugin_data_spreadsheet_new_settings_max_fraction_digits": "Máximo de dígitos decimais",
   "data_grid_table_generate_sql": "Gerar SQL",
   "data_grid_table_generate_sql_insert": "INSERT",
   "data_grid_table_generate_sql_insert_tooltip": "Gerar instrução INSERT",

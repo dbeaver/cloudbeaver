@@ -44,6 +44,7 @@
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_os": "Użyj formatowania systemowego",
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_none": "Brak",
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_description": "Stosuj formatowanie liczb i dat zgodnie z wybranymi ustawieniami regionalnymi. (!) Wpływa to tylko na prezentację danych; do edycji należy używać wartości surowych.",
+  "plugin_data_spreadsheet_new_settings_max_fraction_digits": "Maksymalna liczba miejsc po przecinku",
   "data_grid_table_generate_sql": "Generuj SQL",
   "data_grid_table_generate_sql_insert": "INSERT",
   "data_grid_table_generate_sql_insert_tooltip": "Generuj instrukcję INSERT",

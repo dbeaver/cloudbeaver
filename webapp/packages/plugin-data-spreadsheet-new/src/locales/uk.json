@@ -44,6 +44,7 @@
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_os": "Використовувати формат ОС",
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_none": "Немає",
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_description": "Форматувати числа й дати відповідно до вибраних регіональних налаштувань. (!) Це впливає лише на відображення даних; для редагування слід використовувати необроблені значення.",
+  "plugin_data_spreadsheet_new_settings_max_fraction_digits": "Максимальна кількість знаків після коми",
   "data_grid_table_generate_sql": "Згенерувати SQL",
   "data_grid_table_generate_sql_insert": "INSERT",
   "data_grid_table_generate_sql_insert_tooltip": "Згенерувати інструкцію INSERT",

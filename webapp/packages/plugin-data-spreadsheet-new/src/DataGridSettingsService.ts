@@ -30,6 +30,10 @@ const defaultSettings = schema.object({
   'plugin.data-spreadsheet.hidden': schemaExtra.stringedBoolean().default(false),
   'plugin.data-spreadsheet.showDescriptionInHeader': schemaExtra.stringedBoolean().default(true),
   'plugin.data-spreadsheet.formatLocale': schema.string().default(NO_FORMAT),
+  'plugin.data-spreadsheet.maxFractionDigits': schema
+    .union([schema.number(), schema.string().trim().min(1)])
+    .pipe(schema.coerce.number<string | number>().int().min(0).max(100))
+    .default(10),
 });
 
 export type DataGridSettingsSchema = typeof defaultSettings;
@@ -47,6 +51,10 @@ export class DataGridSettingsService {
 
   get formatLocale(): string {
     return this.settings.getValue('plugin.data-spreadsheet.formatLocale');
+  }
+
+  get maxFractionDigits(): number {
+    return this.settings.getValue('plugin.data-spreadsheet.maxFractionDigits');
   }
 
   readonly settings: SettingsProvider<DataGridSettingsSchema>;
@@ -125,6 +133,15 @@ export class DataGridSettingsService {
         ],
         name: 'plugin_data_spreadsheet_new_settings_use_locale_formatting_title',
         description: 'plugin_data_spreadsheet_new_settings_use_locale_formatting_description',
+      },
+      {
+        group: DATA_EDITOR_SETTINGS_GROUP,
+        key: 'plugin.data-spreadsheet.maxFractionDigits',
+        access: {
+          scope: ['client'],
+        },
+        type: ESettingsValueType.Input,
+        name: 'plugin_data_spreadsheet_new_settings_max_fraction_digits',
       },
     ]);
   }

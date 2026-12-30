@@ -12,6 +12,7 @@ import { useService } from '@cloudbeaver/core-di';
 import type { IGridColumnKey, ResultSetCacheAction } from '@cloudbeaver/plugin-data-viewer';
 
 import { DataGridSettingsService } from '../DataGridSettingsService.js';
+import { createDataGridFormatters } from './helpers/createDataGridFormatters.js';
 import { detectDateTimeKind } from './helpers/detectDateTimeKind.js';
 import { DateTimeKind, type IDataGridFormatters, type IFormattingContext } from './FormattingContext.js';
 import type { ITableData } from './TableDataContext.js';
@@ -36,28 +37,7 @@ export function useFormatting(tableData: ITableData, cache: ResultSetCacheAction
           return null;
         }
 
-        return {
-          locale,
-          timeOnly: new Intl.DateTimeFormat(locale, {
-            hour: 'numeric',
-            minute: 'numeric',
-            second: 'numeric',
-          }),
-          dateTime: new Intl.DateTimeFormat(locale, {
-            year: 'numeric',
-            month: 'numeric',
-            day: 'numeric',
-            hour: 'numeric',
-            minute: 'numeric',
-            second: 'numeric',
-          }),
-          dateOnly: new Intl.DateTimeFormat(locale, {
-            year: 'numeric',
-            month: 'numeric',
-            day: 'numeric',
-          }),
-          number: new Intl.NumberFormat(locale),
-        };
+        return createDataGridFormatters(locale, this.dataGridSettingsService.maxFractionDigits);
       },
       getExtendedDateKind(columnKey: IGridColumnKey): DateTimeKind {
         const cached = this.cache.getColumn<DateTimeKind>(columnKey, EXTENDED_DATE_KIND_CACHE);

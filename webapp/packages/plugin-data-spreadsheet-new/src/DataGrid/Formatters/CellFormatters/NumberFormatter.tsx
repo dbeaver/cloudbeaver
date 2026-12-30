@@ -34,15 +34,8 @@ export const NumberFormatter = observer<ICellFormatterProps>(function NumberForm
     return <GridNullFormatter />;
   }
 
-  let value = displayValue;
-
-  if (formattingContext.formatters) {
-    const numberValue = Number(displayValue);
-
-    if (!isNaN(numberValue) && displayValue.trim() !== '') {
-      value = formattingContext.formatters.number.format(numberValue);
-    }
-  }
+  const scale = tableDataContext.getColumnInfo(cellContext.cell.column)?.scale;
+  const value = formattingContext.formatters?.formatNumber(displayValue, scale) ?? displayValue;
 
   return (
     <div className="tw:flex tw:items-center tw:overflow-hidden">
