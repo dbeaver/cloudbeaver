@@ -120,7 +120,7 @@ public interface DBWServiceCore extends DBWService {
     WebPropertyInfo[] getDriverProperties(
         @NotNull WebSession webSession,
         @NotNull @WebObjectId String projectId,
-        @NotNull Map<String, Object> connectionConfig
+        @WebParameterSecure @NotNull Map<String, Object> connectionConfig
     ) throws DBWebException;
 
     @NotNull
@@ -135,7 +135,7 @@ public interface DBWServiceCore extends DBWService {
         @Nullable String projectId,
         @NotNull String connectionId,
         @WebParameterSecure @Nullable Map<String, Object> authProperties,
-        @Nullable List<WebNetworkHandlerConfigInput> networkCredentials,
+        @WebParameterSecure @Nullable List<WebNetworkHandlerConfigInput> networkCredentials,
         boolean saveCredentials,
         boolean sharedCredentials,
         @Nullable String selectedCredentials
@@ -154,7 +154,7 @@ public interface DBWServiceCore extends DBWService {
     WebConnectionInfo updateConnection(
         @NotNull WebSession webSession,
         @Nullable @WebObjectId String projectId,
-        @NotNull Map<String, Object> connectionConfig
+        @WebParameterSecure @NotNull Map<String, Object> connectionConfig
     ) throws DBWebException;
 
     @WebAction
@@ -171,7 +171,7 @@ public interface DBWServiceCore extends DBWService {
         @NotNull WebSession webSession,
         @Nullable @WebObjectId String projectId,
         @NotNull String nodePath,
-        @NotNull Map<String, Object> connectionConfig
+        @WebParameterSecure @NotNull Map<String, Object> connectionConfig
     ) throws DBWebException;
 
     @WebAction
@@ -179,7 +179,7 @@ public interface DBWServiceCore extends DBWService {
     WebConnectionInfo testConnection(
         @NotNull WebSession webSession,
         @Nullable @WebObjectId String projectId,
-        @NotNull Map<String, Object> connectionConfig
+        @WebParameterSecure @NotNull Map<String, Object> connectionConfig
     ) throws DBWebException;
 
     @WebAction
@@ -198,7 +198,7 @@ public interface DBWServiceCore extends DBWService {
         @NotNull WebSession webSession,
         @Nullable @WebObjectId String projectId,
         @Nullable String connectionId,
-        @NotNull WebNetworkHandlerConfigInput nhConfig
+        @WebParameterSecure @NotNull WebNetworkHandlerConfigInput nhConfig
     ) throws DBWebException;
 
     @WebAction
