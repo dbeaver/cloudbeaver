@@ -259,17 +259,58 @@ input AdminUserFilterInput {
     userIdMask: String
     "Filter by enabled/disabled state"
     enabledState: Boolean
+    "Match any of the specified authentication roles. An empty list matches all roles."
+    authRoles: [String!] @since(version: "26.3.2")
+}
+
+input AdminUserSortInput @since(version: "26.3.2") {
+    "User field to sort by: userId, enabled or lastLoginTime."
+    field: String!
+    desc: Boolean! = false
+}
+
+input AdminTeamSortInput @since(version: "26.3.2") {
+    "Team field to sort by: teamId or teamName."
+    field: String!
+    desc: Boolean! = false
+}
+
+type AdminUserListResponse @since(version: "26.3.2") {
+    hasMore: Boolean!
+    objects: [AdminUserInfo!]!
+}
+
+type AdminTeamListResponse @since(version: "26.3.2") {
+    hasMore: Boolean!
+    objects: [AdminTeamInfo!]!
 }
 
 extend type Query {
     #### Users and teams
 
+    "Returns matching users ordered by ID by default. Omit page to return all matches."
+    adminListUsersPage(
+        filter: AdminUserFilterInput
+        sort: AdminUserSortInput
+        page: PageInput
+    ): AdminUserListResponse! @since(version: "26.3.2")
+
+    "Returns matching teams ordered by ID by default. Omit page to return all matches."
+    adminListTeamsPage(
+        teamId: ID
+        sort: AdminTeamSortInput
+        page: PageInput
+    ): AdminTeamListResponse! @since(version: "26.3.2")
+
+
     "Returns information about user by userId"
     adminUserInfo(userId: ID!): AdminUserInfo!
     "Returns all users with pagination and filter"
     listUsers(page: PageInput!, filter: AdminUserFilterInput!): [AdminUserInfo!]!
+        @deprecated(reason: "Since 26.3.2. Use adminListUsersPage instead.")
     "Returns information about team by teamId. If teamId is not provided, returns information about all teams"
     listTeams(teamId: ID): [AdminTeamInfo!]!
+        @deprecated(reason: "Since 26.3.2. Use adminListTeamsPage instead.")
     "Returns all permissions"
     listPermissions: [AdminPermissionInfo!]!
     "Returns all auth roles based on the license"
