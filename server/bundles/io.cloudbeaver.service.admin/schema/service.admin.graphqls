@@ -259,6 +259,15 @@ input AdminUserFilterInput {
     userIdMask: String
     "Filter by enabled/disabled state"
     enabledState: Boolean
+    "Filter by any of the specified authorization roles. An empty list includes all roles."
+    authRoles: [String!] @since(version: "26.3.2")
+}
+
+"Single-column user ordering. Equal values are ordered by user ID; missing values are last."
+input AdminUserOrderInput @since(version: "26.3.2") {
+    "User property to sort by: userId, authRole, enabled or lastLoginTime."
+    field: String!
+    ascending: Boolean = true
 }
 
 extend type Query {
@@ -267,7 +276,11 @@ extend type Query {
     "Returns information about user by userId"
     adminUserInfo(userId: ID!): AdminUserInfo!
     "Returns all users with pagination and filter"
-    listUsers(page: PageInput!, filter: AdminUserFilterInput!): [AdminUserInfo!]!
+    listUsers(
+        page: PageInput!,
+        filter: AdminUserFilterInput!,
+        order: AdminUserOrderInput @since(version: "26.3.2")
+    ): [AdminUserInfo!]!
     "Returns information about team by teamId. If teamId is not provided, returns information about all teams"
     listTeams(teamId: ID): [AdminTeamInfo!]!
     "Returns all permissions"

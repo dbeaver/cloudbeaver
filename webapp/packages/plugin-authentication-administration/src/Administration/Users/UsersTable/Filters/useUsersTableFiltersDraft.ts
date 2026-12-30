@@ -9,39 +9,45 @@ import { action, observable } from 'mobx';
 
 import { useObservableRef } from '@cloudbeaver/core-blocks';
 
-import { DEFAULT_USER_ROLE, DEFAULT_USER_STATUS, type IUserFilters } from './useUsersTableFilters.js';
+import { DEFAULT_USER_STATUS, type IUserFilters } from './useUsersTableFilters.js';
 
 export function useUsersTableFiltersDraft(filters: IUserFilters) {
   return useObservableRef(
     () => ({
       status: filters.status,
-      role: filters.role,
+      roles: filters.roles,
       syncFromFilters() {
         this.status = this.filters.status;
-        this.role = this.filters.role;
+        this.roles = this.filters.roles;
       },
       setStatus(status: IUserFilters['status']) {
         this.status = status;
       },
-      setRole(role: string) {
-        this.role = role;
+      addRole(role: string) {
+        if (!this.roles.includes(role)) {
+          this.roles = [...this.roles, role];
+        }
+      },
+      removeRole(role: string) {
+        this.roles = this.roles.filter(value => value !== role);
       },
       reset() {
         this.status = DEFAULT_USER_STATUS;
-        this.role = DEFAULT_USER_ROLE;
+        this.roles = [];
       },
       apply() {
         this.filters.setStatus(this.status);
-        this.filters.setRole(this.role);
+        this.filters.setRoles(this.roles);
       },
     }),
     {
       filters: observable.ref,
       status: observable.ref,
-      role: observable.ref,
+      roles: observable.ref,
       syncFromFilters: action.bound,
       setStatus: action.bound,
-      setRole: action.bound,
+      addRole: action.bound,
+      removeRole: action.bound,
       reset: action.bound,
       apply: action.bound,
     },

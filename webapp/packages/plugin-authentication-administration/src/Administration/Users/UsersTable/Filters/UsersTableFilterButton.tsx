@@ -7,11 +7,11 @@
  */
 import { observer } from 'mobx-react-lite';
 
-import { IconOrImage, s, ToolbarAction, ToolbarActions, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { Checkbox, IconOrImage, s, ToolbarAction, ToolbarActions, useS, useTranslate } from '@cloudbeaver/core-blocks';
 import { Button, Popover, Radio, RadioGroup, usePopoverStore } from '@dbeaver/ui-kit';
 
 import styles from './UsersTableFilters.module.css';
-import { DEFAULT_USER_ROLE, DEFAULT_USER_STATUS, type IUserFilters, USER_STATUSES } from './useUsersTableFilters.js';
+import { DEFAULT_USER_STATUS, type IUserFilters, USER_STATUSES } from './useUsersTableFilters.js';
 import { useUsersTableFiltersDraft } from './useUsersTableFiltersDraft.js';
 
 interface Props {
@@ -23,7 +23,7 @@ export const UsersTableFilterButton = observer<Props>(function UsersTableFilterB
   const translate = useTranslate();
   const style = useS(styles);
   const label = translate('ui_filter');
-  const activeCount = Number(filters.status !== DEFAULT_USER_STATUS) + Number(filters.role !== DEFAULT_USER_ROLE);
+  const activeCount = Number(filters.status !== DEFAULT_USER_STATUS) + Number(filters.roles.length > 0);
   const draft = useUsersTableFiltersDraft(filters);
   const popover = usePopoverStore({
     placement: 'bottom-start',
@@ -79,23 +79,18 @@ export const UsersTableFilterButton = observer<Props>(function UsersTableFilterB
             ))}
           </RadioGroup>
           {roles.length > 0 && (
-            <RadioGroup
-              label={translate('authentication_user_role')}
-              value={draft.role}
-              setValue={role => {
-                if (typeof role === 'string') {
-                  draft.setRole(role);
-                }
-              }}
-              vertical
-            >
-              <Radio value={DEFAULT_USER_ROLE}>{translate('authentication_administration_users_filters_status_all')}</Radio>
+            <fieldset className={s(style, { roles: true })}>
+              <legend>{translate('authentication_user_role')}</legend>
               {roles.map(role => (
-                <Radio key={role} value={role}>
-                  {role}
-                </Radio>
+                <Checkbox
+                  key={role}
+                  size="small"
+                  label={role}
+                  checked={draft.roles.includes(role)}
+                  onChange={checked => (checked ? draft.addRole(role) : draft.removeRole(role))}
+                />
               ))}
-            </RadioGroup>
+            </fieldset>
           )}
         </div>
         <div className={s(style, { actions: true })}>

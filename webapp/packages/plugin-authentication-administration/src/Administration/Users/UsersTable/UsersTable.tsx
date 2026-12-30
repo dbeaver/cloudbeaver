@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 
-import { useCallback, useMemo } from 'react';
+import { type Ref, useCallback, useMemo } from 'react';
 import { observer } from 'mobx-react-lite';
 import { reaction } from 'mobx';
 
@@ -23,30 +23,44 @@ import {
   AdministrationTableStyles,
   type IAdministrationTableColumn,
 } from '@cloudbeaver/core-administration';
-import { DataGrid, useCellCopy, useCreateGridReactiveValue } from '@cloudbeaver/plugin-data-grid';
+import { DataGrid, type DataGridRef, useCellCopy, useCreateGridReactiveValue } from '@cloudbeaver/plugin-data-grid';
 
 import { UsersTableOptionsPanelService } from './UsersTableOptionsPanelService.js';
 import { UsersAdministrationService } from '../UsersAdministrationService.js';
 import { Command } from '@dbeaver/ui-kit';
 import { UserTeamsCell } from './UserTeamsCell.js';
+import type { IUsersTableSort } from './useUsersTableSort.js';
 
 interface Props {
+  ref?: Ref<DataGridRef>;
   users: AdminUserInfoFragment[];
   isManageable: boolean;
   displayAuthRole: boolean;
+  sort: IUsersTableSort;
   onLoadMore?: () => void;
 }
 
-const ID_COLUMN = { key: 'id', label: 'authentication_user_name', width: ADMINISTRATION_TABLE_DEFAULT_NAME_COLUMN_WIDTH };
-const ROLE_COLUMN = { key: 'role', label: 'authentication_user_role' };
-const TEAM_COLUMN = { key: 'team', label: 'authentication_user_team' };
-const ENABLED_COLUMN = { key: 'enabled', label: 'authentication_user_enabled' };
-const AUTH_COLUMN = { key: 'auth', label: 'authentication_administration_user_auth_methods' };
-const LAST_LOGIN_COLUMN = { key: 'lastLogin', label: 'plugin_authentication_administration_user_last_login' };
+interface IUserColumn extends IAdministrationTableColumn {
+  key: keyof AdminUserInfoFragment;
+  sortable?: boolean;
+}
 
-const COLUMNS: IAdministrationTableColumn[] = [ID_COLUMN, TEAM_COLUMN, AUTH_COLUMN, LAST_LOGIN_COLUMN, ENABLED_COLUMN];
+const ID_COLUMN: IUserColumn = {
+  key: 'userId',
+  label: 'authentication_user_name',
+  width: ADMINISTRATION_TABLE_DEFAULT_NAME_COLUMN_WIDTH,
+  sortable: true,
+};
 
-export const UsersTable = observer<Props>(function UsersTable({ users, isManageable, displayAuthRole, onLoadMore }) {
+const ROLE_COLUMN: IUserColumn = { key: 'authRole', label: 'authentication_user_role', sortable: true };
+const TEAM_COLUMN: IUserColumn = { key: 'grantedTeams', label: 'authentication_user_team' };
+const ENABLED_COLUMN: IUserColumn = { key: 'enabled', label: 'authentication_user_enabled', sortable: true };
+const AUTH_COLUMN: IUserColumn = { key: 'linkedAuthProviders', label: 'authentication_administration_user_auth_methods' };
+const LAST_LOGIN_COLUMN: IUserColumn = { key: 'lastLoginTime', label: 'plugin_authentication_administration_user_last_login', sortable: true };
+
+const COLUMNS = [ID_COLUMN, TEAM_COLUMN, AUTH_COLUMN, LAST_LOGIN_COLUMN, ENABLED_COLUMN];
+
+export const UsersTable = observer<Props>(function UsersTable({ ref, users, isManageable, displayAuthRole, sort, onLoadMore }) {
   const translate = useTranslate();
   const styles = useS(AdministrationTableStyles);
   const cellCopy = useCellCopy();
@@ -185,9 +199,30 @@ export const UsersTable = observer<Props>(function UsersTable({ users, isManagea
     translate,
   ]);
 
+  const columnSortable = useCreateGridReactiveValue((colIdx: number) => columns[colIdx]?.sortable ?? false, null, [columns]);
+
+  function getColumnSortingState(colIdx: number) {
+    return columns[colIdx]?.key === sort.field ? sort.order : null;
+  }
+
+  const columnSortingState = useCreateGridReactiveValue(
+    getColumnSortingState,
+    (onValueChange, colIdx) => reaction(() => getColumnSortingState(colIdx), onValueChange),
+    [sort, columns],
+  );
+
+  function handleSort(colIdx: number, order: 'asc' | 'desc' | null) {
+    const column = columns[colIdx];
+
+    if (column?.sortable) {
+      sort.setSort(column.key, order);
+    }
+  }
+
   return (
     <AdministrationTable>
       <DataGrid
+        ref={ref}
         columnCount={columnsCount}
         rowCount={rowsCount}
         getHeaderResizable={() => true}
@@ -198,8 +233,11 @@ export const UsersTable = observer<Props>(function UsersTable({ users, isManagea
         headerText={headerText}
         headerElement={headerElement}
         cell={cell}
+        columnSortable={columnSortable}
+        columnSortingState={columnSortingState}
         className={s(styles, { table: true })}
         onScrollToBottom={onLoadMore}
+        onColumnSort={handleSort}
         onCellKeyDown={cellCopy.handleKeyDown}
       />
     </AdministrationTable>

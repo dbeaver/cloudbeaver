@@ -1110,7 +1110,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
             try (PreparedStatement dbStat = dbCon.prepareStatement(
                 "SELECT USER_ID,IS_ACTIVE,DEFAULT_AUTH_ROLE,CHANGE_DATE,DISABLED_BY,"
                     + "DISABLE_REASON,LAST_LOGIN_TIME FROM {table_prefix}CB_USER"
-                    + buildUsersFilter(filter) + "\nORDER BY USER_ID " + getOffsetLimitPart(filter))) {
+                    + buildUsersFilter(filter) + "\nORDER BY " + getUsersOrder(filter) + " " + getOffsetLimitPart(filter))) {
                 setUsersFilterValues(dbStat, filter, 1);
 
                 try (ResultSet dbResult = dbStat.executeQuery()) {
@@ -1183,11 +1183,29 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         return database.getDialect().getOffsetLimitQueryPart(filter.getPage().getOffset(), filter.getPage().getLimit());
     }
 
-    private String buildUsersFilter(SMUserFilter filter) {
+    @NotNull
+    private String getUsersOrder(@NotNull SMUserFilter filter) throws DBCException {
+        String direction = filter.isAscending() ? " ASC" : " DESC";
+        String field = filter.getOrderField();
+        if (field == null || "userId".equals(field)) {
+            return "USER_ID" + direction;
+        }
+        String column = switch (field) {
+            case "authRole" -> "DEFAULT_AUTH_ROLE";
+            case "enabled" -> "IS_ACTIVE";
+            case "lastLoginTime" -> "LAST_LOGIN_TIME";
+            default -> throw new DBCException("Unsupported user ordering field");
+        };
+        // CASE keeps missing values last on all supported database dialects.
+        return "CASE WHEN " + column + " IS NULL THEN 1 ELSE 0 END, " + column + direction + ", USER_ID ASC";
+    }
+
+    @NotNull
+    private String buildUsersFilter(@NotNull SMUserFilter filter) {
         StringBuilder where = new StringBuilder();
         List<String> whereParts = new ArrayList<>();
         if (!CommonUtils.isEmpty(filter.getUserIdMask())) {
-            whereParts.add("USER_ID LIKE ?");
+            whereParts.add("LOWER(USER_ID) LIKE LOWER(?)");
         }
         if (filter.getEnabledState() != null) {
             whereParts.add("IS_ACTIVE=?");
@@ -1201,7 +1219,7 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         return where.toString();
     }
 
-    private int setUsersFilterValues(PreparedStatement dbStat, SMUserFilter filter, int parameterIndex)
+    private int setUsersFilterValues(@NotNull PreparedStatement dbStat, @NotNull SMUserFilter filter, int parameterIndex)
             throws SQLException {
         if (!CommonUtils.isEmpty(filter.getUserIdMask())) {
             dbStat.setString(parameterIndex++, "%" + filter.getUserIdMask() + "%");
@@ -1245,14 +1263,18 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         }
     }
 
-    private void readSubjectsMetas(Connection dbCon, SMSubjectType subjectType, String userIdMask,
-                                   Map<String, ? extends SMSubject> result) throws SQLException {
+    private void readSubjectsMetas(
+        @NotNull Connection dbCon,
+        @NotNull SMSubjectType subjectType,
+        @Nullable String userIdMask,
+        @NotNull Map<String, ? extends SMSubject> result
+    ) throws SQLException {
         // Read metas
         try (PreparedStatement dbStat = dbCon.prepareStatement(
             "SELECT m.SUBJECT_ID,m.META_ID,m.META_VALUE FROM {table_prefix}CB_AUTH_SUBJECT s, " +
                 "{table_prefix}CB_SUBJECT_META m\n" +
                 "WHERE s.SUBJECT_TYPE=? AND s.SUBJECT_ID=m.SUBJECT_ID" +
-                (CommonUtils.isEmpty(userIdMask) ? "" : " AND s.SUBJECT_ID LIKE ?"))
+                (CommonUtils.isEmpty(userIdMask) ? "" : " AND LOWER(s.SUBJECT_ID) LIKE LOWER(?)"))
         ) {
             dbStat.setString(1, subjectType.getCode());
             if (!CommonUtils.isEmpty(userIdMask)) {

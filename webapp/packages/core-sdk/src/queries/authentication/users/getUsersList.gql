@@ -1,5 +1,5 @@
-query getUsersList($page: PageInput!, $filter: AdminUserFilterInput!) {
-  users: listUsers(page: $page, filter: $filter) {
+query getUsersList($page: PageInput!, $filter: AdminUserFilterInput!, $order: AdminUserOrderInput) {
+  users: listUsers(page: $page, filter: $filter, order: $order) {
     ...AdminUserInfo
   }
 }
