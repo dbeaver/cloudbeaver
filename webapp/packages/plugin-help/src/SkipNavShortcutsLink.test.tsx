@@ -5,58 +5,44 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import type { ComponentProps } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderInApp } from '@cloudbeaver/tests-runner';
+import { describe, expect, it, vi } from 'vitest';
+import { mock, renderInApp } from '@cloudbeaver/core-di/testing';
+import { CommonDialogService } from '@cloudbeaver/core-dialogs';
+import { LocalizationService } from '@cloudbeaver/core-localization';
 
 import { SkipNavShortcutsLink } from './SkipNavShortcutsLink.js';
 
-const mocks = vi.hoisted(() => ({
-  open: vi.fn(),
-  ShortcutsDialog: vi.fn(() => null),
+const ShortcutsDialog = vi.hoisted(() => vi.fn(() => null));
+vi.mock('@cloudbeaver/core-app', () => ({ skipNavStyles: { skipNavLink: 'skip-nav-link' } }));
+vi.mock('@cloudbeaver/core-blocks', async importOriginal => ({
+  ...(await importOriginal<typeof import('@cloudbeaver/core-blocks')>()),
+  importLazyComponent: () => ShortcutsDialog,
 }));
 
-vi.mock('@cloudbeaver/core-app', () => ({
-  skipNavStyles: { skipNavLink: 'skip-nav-link' },
-}));
+async function setup() {
+  const open = vi.fn();
+  const localization = new LocalizationService();
+  localization.addProvider(() => [['shortcuts_title', 'Keyboard shortcuts']]);
+  await localization.load();
+  const { getByRole, user } = renderInApp(<SkipNavShortcutsLink />, mock(CommonDialogService, { open }), mock(LocalizationService, localization));
 
-vi.mock('@cloudbeaver/core-blocks', () => ({
-  importLazyComponent: () => mocks.ShortcutsDialog,
-  useTranslate: () => (key: string) => (key === 'shortcuts_title' ? 'Keyboard shortcuts' : key),
-}));
-
-vi.mock('@cloudbeaver/core-di', () => ({
-  useService: () => ({ open: mocks.open }),
-}));
-
-vi.mock('@cloudbeaver/core-dialogs', () => ({
-  CommonDialogService: vi.fn(),
-}));
-
-vi.mock('@dbeaver/ui-kit', () => ({
-  UnstyledButton: (props: ComponentProps<'button'>) => <button {...props} />,
-}));
+  return { button: getByRole('button', { name: 'Keyboard shortcuts' }), open, user };
+}
 
 describe('SkipNavShortcutsLink', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
+  it('renders a skip navigation button for keyboard shortcuts', async () => {
+    const { button } = await setup();
 
-  it('renders a skip navigation button for keyboard shortcuts', () => {
-    const { getByRole } = renderInApp(<SkipNavShortcutsLink />);
-
-    const button = getByRole('button', { name: 'Keyboard shortcuts' });
-
-    expect(button).toHaveAttribute('type', 'button');
-    expect(button).toHaveClass('skip-nav-link');
+    expect(button.getAttribute('type')).toBe('button');
+    expect(button.classList.contains('skip-nav-link')).toBe(true);
   });
 
   it('opens the shortcuts dialog when clicked', async () => {
-    const { getByRole, user } = renderInApp(<SkipNavShortcutsLink />);
+    const { button, open, user } = await setup();
 
-    await user.click(getByRole('button', { name: 'Keyboard shortcuts' }));
+    await user.click(button);
 
-    expect(mocks.open).toHaveBeenCalledOnce();
-    expect(mocks.open).toHaveBeenCalledWith(mocks.ShortcutsDialog, undefined);
+    expect(open).toHaveBeenCalledOnce();
+    expect(open).toHaveBeenCalledWith(ShortcutsDialog, undefined);
   });
 });
