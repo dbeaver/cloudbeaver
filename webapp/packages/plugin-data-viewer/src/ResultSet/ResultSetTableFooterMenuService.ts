@@ -8,6 +8,7 @@
 import type { IDataContextProvider } from '@cloudbeaver/core-data-context';
 import { injectable } from '@cloudbeaver/core-di';
 import { NotificationService } from '@cloudbeaver/core-events';
+import { INTEGER_FORMATTER } from '@cloudbeaver/core-localization';
 import { ActionService, MenuService } from '@cloudbeaver/core-view';
 
 import { DATA_CONTEXT_DV_DDM } from '../DatabaseDataModel/DataContext/DATA_CONTEXT_DV_DDM.js';
@@ -130,8 +131,9 @@ export class ResultSetTableFooterMenuService {
               label = cancelling ? 'ui_processing_canceling' : 'ui_processing_cancel';
               icon = 'cross';
             } else {
-              const currentCount = result.loadedFully ? result.count : `${result.count}+`;
-              label = String(result.totalCount ?? currentCount);
+              const count = result.totalCount ?? result.count;
+              const hasMore = result.totalCount === null && !result.loadedFully;
+              label = INTEGER_FORMATTER.format(count) + (hasMore ? '+' : '');
             }
 
             return { ...action.info, label, icon };

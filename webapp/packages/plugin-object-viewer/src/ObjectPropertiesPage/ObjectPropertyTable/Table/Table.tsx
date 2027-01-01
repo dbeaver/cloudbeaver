@@ -19,6 +19,7 @@ import { CheckboxIndicator } from '@dbeaver/ui-kit';
 import { useNode } from '@cloudbeaver/plugin-navigation-tree';
 
 import { ObjectPropertyTableFooter } from '../ObjectPropertyTableFooter.js';
+import { formatObjectPropertyValue } from './formatObjectPropertyValue.js';
 import classes from './Table.module.css';
 import { ObjectMenuCell } from './ObjectMenuCell.js';
 import { SelectorFormatter } from './Columns/ColumnSelect/SelectorFormatter.js';
@@ -33,7 +34,18 @@ export interface ITableProps {
 
 export const Table = observer<ITableProps>(function Table({ objects, hasNextPage, objectId, loadMore }) {
   const styles = useS(classes);
-  const cellCopy = useCellCopy();
+  const cellCopy = useCellCopy({
+    getText({ rowIdx, colIdx }) {
+      const property = objects[rowIdx]?.object?.properties?.[colIdx - 1];
+
+      if (!property || getObjectPropertyType(property) === 'checkbox') {
+        return null;
+      }
+
+      return getObjectPropertyDisplayValue(property) || null;
+    },
+  });
+
   const navTreeResource = useService(NavTreeResource);
 
   const [tableContainer, setTableContainerRef] = useState<HTMLDivElement | null>(null);
@@ -96,7 +108,7 @@ export const Table = observer<ITableProps>(function Table({ objects, hasNextPage
         );
       }
 
-      return getObjectPropertyDisplayValue(property);
+      return formatObjectPropertyValue(property);
     }
 
     return '';
@@ -111,7 +123,7 @@ export const Table = observer<ITableProps>(function Table({ objects, hasNextPage
     colIdx--;
     const property = objects[rowIdx]?.object?.properties?.[colIdx];
 
-    return property ? getObjectPropertyDisplayValue(property) : '';
+    return property ? formatObjectPropertyValue(property) : '';
   }
 
   const cellTooltip = useCreateGridReactiveValue(
