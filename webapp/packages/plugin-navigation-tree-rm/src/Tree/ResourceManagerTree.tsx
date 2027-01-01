@@ -6,20 +6,21 @@
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
-import { getComputed, s, useResource, useS, useUserData } from '@cloudbeaver/core-blocks';
+import { getComputed, s, useExecutor, useResource, useS, useUserData } from '@cloudbeaver/core-blocks';
 import { useService } from '@cloudbeaver/core-di';
 import { NavNodeInfoResource, NavTreeResource, ProjectsNavNodeService } from '@cloudbeaver/core-navigation-tree';
 import { ProjectInfoResource, ProjectsService } from '@cloudbeaver/core-projects';
 import { resourceKeyList } from '@cloudbeaver/core-resource';
 import { getRmResourcePath, ResourceManagerResource, RESOURCES_NODE_PATH } from '@cloudbeaver/core-resource-manager';
-import { isArraysEqual } from '@cloudbeaver/core-utils';
+import { getPathParents, isArraysEqual } from '@cloudbeaver/core-utils';
 import { CaptureView } from '@cloudbeaver/core-view';
 import {
   createElementsTreeSettings,
   ElementsTreeLoader,
   getNavigationTreeUserSettingsId,
+  type IElementsTree,
   type IElementsTreeSettings,
   NavigationTreeService,
   validateElementsTreeSettings,
@@ -27,6 +28,7 @@ import {
 import { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
 import { UserConfigurationStorage, UserInfoResource } from '@cloudbeaver/core-authentication';
 
+import { ResourceManagerPanelService } from '../ResourceManagerPanel/ResourceManagerPanelService.js';
 import { navigationTreeProjectFilter } from './ProjectsRenderer/navigationTreeProjectFilter.js';
 import { navigationTreeProjectSearchCompare } from './ProjectsRenderer/navigationTreeProjectSearchCompare.js';
 import { navigationTreeProjectsExpandStateGetter } from './ProjectsRenderer/navigationTreeProjectsExpandStateGetter.js';
@@ -50,6 +52,15 @@ export const ResourceManagerTree: React.FC<Props> = observer(function ResourceMa
   const projectsService = useService(ProjectsService);
   const navNodeInfoResource = useService(NavNodeInfoResource);
   const projectInfoResource = useService(ProjectInfoResource);
+  const resourceManagerPanelService = useService(ResourceManagerPanelService);
+
+  const [tree, setTree] = useState<IElementsTree | null>(null);
+
+  useExecutor({
+    executor: tree && !resourceTypeId ? resourceManagerPanelService.showNodeExecutor : undefined,
+    handlers: [nodeId => tree?.show(nodeId, getPathParents(nodeId))],
+  });
+
   const navigationTreeService = useService(NavigationTreeService);
   const resourceManagerService = useService(ResourceManagerService);
   const navTreeResource = useService(NavTreeResource);
@@ -101,8 +112,8 @@ export const ResourceManagerTree: React.FC<Props> = observer(function ResourceMa
   );
 
   const resourceTypeFilter = useMemo(
-    () => navigationTreeResourceTypeFilter(navNodeInfoResource, projectsNavNodeService, projectInfoResource, resourceTypeId),
-    [navNodeInfoResource, projectsNavNodeService, projectInfoResource, resourceTypeId],
+    () => navigationTreeResourceTypeFilter(navNodeInfoResource, projectsNavNodeService, resourceManagerPanelService.enabledTypes, resourceTypeId),
+    [navNodeInfoResource, projectsNavNodeService, resourceManagerPanelService.enabledTypes, resourceTypeId],
   );
 
   const settingsElements = useMemo(() => [ProjectsSettingsPlaceholderElement], []);
@@ -121,6 +132,7 @@ export const ResourceManagerTree: React.FC<Props> = observer(function ResourceMa
     <CaptureView view={navigationTreeService} className={s(styles, { captureView: true })}>
       <ResourceManagerTreeCaptureViewContext resourceTypeId={resourceTypeId} />
       <ElementsTreeLoader
+        ref={setTree}
         root={root}
         getChildren={navigationTreeService.getChildren}
         loadChildren={loadChildren}

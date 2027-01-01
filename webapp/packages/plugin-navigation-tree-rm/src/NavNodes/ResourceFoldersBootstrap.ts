@@ -35,12 +35,10 @@ import {
   getRmResourcePath,
   isRMProjectNode,
   isRMResourceNode,
-  NAV_NODE_TYPE_RM_PROJECT,
-  NAV_NODE_TYPE_RM_RESOURCE,
   ResourceManagerResource,
   RESOURCES_NODE_PATH,
 } from '@cloudbeaver/core-resource-manager';
-import { createPath, getPathParent } from '@cloudbeaver/core-utils';
+import { createPath, getPathParent, getPathParents } from '@cloudbeaver/core-utils';
 import { ACTION_NEW_FOLDER, ActionService, type IAction, MenuService } from '@cloudbeaver/core-view';
 import {
   DATA_CONTEXT_ELEMENTS_TREE,
@@ -55,6 +53,7 @@ import { NavResourceNodeService } from '../NavResourceNodeService.js';
 import { DATA_CONTEXT_RESOURCE_MANAGER_TREE_RESOURCE_TYPE_ID } from '../Tree/DATA_CONTEXT_RESOURCE_MANAGER_TREE_RESOURCE_TYPE_ID.js';
 import { getResourceKeyFromNodeId } from './getResourceKeyFromNodeId.js';
 import { getResourceNodeId } from './getResourceNodeId.js';
+import { getResourceRootType } from './getResourceRootType.js';
 import { getRmProjectNodeId } from './getRmProjectNodeId.js';
 
 @injectable(() => [
@@ -146,21 +145,22 @@ export class ResourceFoldersBootstrap extends Bootstrap {
     const children = this.navTreeResource.get(targetNode.uri) ?? [];
     const targetProject = this.projectsNavNodeService.getProject(targetNode.uri);
 
-    if (!targetProject?.canEditResources || (!targetNode.folder && targetNode.nodeType !== NAV_NODE_TYPE_RM_PROJECT)) {
+    if (!targetProject?.canEditResources || (!targetNode.folder && !isRMProjectNode(targetNode))) {
       return;
     }
 
+    const targetPath = [...getPathParents(targetNode.uri), targetNode.uri];
+
     const supported = nodes.every(node => {
-      if (
-        ![NAV_NODE_TYPE_RM_PROJECT, NAV_NODE_TYPE_RM_RESOURCE].includes(node.nodeType!) ||
-        targetProject !== this.projectsNavNodeService.getProject(node.uri) ||
-        children.includes(node.uri) ||
-        targetNode.uri === node.uri
-      ) {
+      if (!isRMResourceNode(node) || this.projectsNavNodeService.getProject(node.uri) !== targetProject) {
         return false;
       }
 
-      return true;
+      if (node.folder && getResourceRootType(targetProject, node.uri)) {
+        return false;
+      }
+
+      return !children.includes(node.uri) && !targetPath.includes(node.uri);
     });
 
     if (!supported) {

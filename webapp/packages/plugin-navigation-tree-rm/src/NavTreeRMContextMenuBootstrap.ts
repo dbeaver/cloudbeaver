@@ -17,7 +17,6 @@ import {
   isRMResourceNode,
   NAV_NODE_TYPE_RM_FOLDER,
   NAV_NODE_TYPE_RM_RESOURCE,
-  RESOURCES_NODE_PATH,
   ResourceManagerResource,
 } from '@cloudbeaver/core-resource-manager';
 import { createPath, getPathParent } from '@cloudbeaver/core-utils';
@@ -28,9 +27,9 @@ import {
   nodeDeletionPlanContext,
   NodeDeletionService,
 } from '@cloudbeaver/plugin-navigation-tree';
-import { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
 
 import { getResourceKeyFromNodeId } from './NavNodes/getResourceKeyFromNodeId.js';
+import { getResourceRootType } from './NavNodes/getResourceRootType.js';
 import { NavResourceNodeService } from './NavResourceNodeService.js';
 
 @injectable(() => [
@@ -41,7 +40,6 @@ import { NavResourceNodeService } from './NavResourceNodeService.js';
   NavResourceNodeService,
   NodeDeletionService,
   ResourceManagerResource,
-  ResourceManagerService,
 ])
 export class NavTreeRMContextMenuBootstrap extends Bootstrap {
   constructor(
@@ -52,7 +50,6 @@ export class NavTreeRMContextMenuBootstrap extends Bootstrap {
     private readonly navResourceNodeService: NavResourceNodeService,
     private readonly nodeDeletionService: NodeDeletionService,
     private readonly resourceManagerResource: ResourceManagerResource,
-    private readonly resourceManagerService: ResourceManagerService,
   ) {
     super();
   }
@@ -109,7 +106,7 @@ export class NavTreeRMContextMenuBootstrap extends Bootstrap {
         }
 
         if (action === ACTION_RENAME) {
-          return node.features?.includes(ENodeFeature.canRename) ?? false;
+          return !this.isRoot(node) && !!node.features?.includes(ENodeFeature.canRename);
         }
 
         return false;
@@ -190,12 +187,12 @@ export class NavTreeRMContextMenuBootstrap extends Bootstrap {
       return false;
     }
 
-    const project = node.projectId ? this.projectInfoResource.get(node.projectId) : undefined;
-    const root = project?.resourceTypes.some(type => {
-      const root = this.resourceManagerService.getRootFolder(project, type.id);
-      return node.folder && root !== undefined && node.uri === createPath(RESOURCES_NODE_PATH, project.id, root);
-    });
+    return !this.isRoot(node) && !!node.features?.includes(ENodeFeature.canDelete) && !!getResourceKeyFromNodeId(node.uri);
+  }
 
-    return !root && !!node.features?.includes(ENodeFeature.canDelete) && !!getResourceKeyFromNodeId(node.uri);
+  private isRoot(node: NavNode) {
+    const project = node.projectId ? this.projectInfoResource.get(node.projectId) : undefined;
+
+    return !!(node.folder && project && getResourceRootType(project, node.uri));
   }
 }

@@ -6615,6 +6615,9 @@ importers:
       '@cloudbeaver/core-resource-manager':
         specifier: workspace:*
         version: link:../core-resource-manager
+      '@cloudbeaver/core-ui':
+        specifier: workspace:*
+        version: link:../core-ui
       '@cloudbeaver/core-utils':
         specifier: workspace:*
         version: link:../core-utils
@@ -6630,6 +6633,9 @@ importers:
       '@cloudbeaver/plugin-resource-manager':
         specifier: workspace:*
         version: link:../plugin-resource-manager
+      '@cloudbeaver/plugin-tools-panel':
+        specifier: workspace:*
+        version: link:../plugin-tools-panel
       '@dbeaver/js-helpers':
         specifier: workspace:*
         version: link:../../common-typescript/@dbeaver/js-helpers
@@ -7234,9 +7240,6 @@ importers:
 
   packages/plugin-resource-manager-scripts:
     dependencies:
-      '@cloudbeaver/core-authentication':
-        specifier: workspace:*
-        version: link:../core-authentication
       '@cloudbeaver/core-blocks':
         specifier: workspace:*
         version: link:../core-blocks
@@ -7252,27 +7255,15 @@ importers:
       '@cloudbeaver/core-projects':
         specifier: workspace:*
         version: link:../core-projects
-      '@cloudbeaver/core-resource':
-        specifier: workspace:*
-        version: link:../core-resource
       '@cloudbeaver/core-resource-manager':
         specifier: workspace:*
         version: link:../core-resource-manager
-      '@cloudbeaver/core-root':
-        specifier: workspace:*
-        version: link:../core-root
       '@cloudbeaver/core-settings':
         specifier: workspace:*
         version: link:../core-settings
-      '@cloudbeaver/core-ui':
-        specifier: workspace:*
-        version: link:../core-ui
       '@cloudbeaver/core-utils':
         specifier: workspace:*
         version: link:../core-utils
-      '@cloudbeaver/core-view':
-        specifier: workspace:*
-        version: link:../core-view
       '@cloudbeaver/plugin-navigation-tree-rm':
         specifier: workspace:*
         version: link:../plugin-navigation-tree-rm
@@ -7282,9 +7273,6 @@ importers:
       '@cloudbeaver/plugin-resource-manager':
         specifier: workspace:*
         version: link:../plugin-resource-manager
-      '@cloudbeaver/plugin-tools-panel':
-        specifier: workspace:*
-        version: link:../plugin-tools-panel
       mobx:
         specifier: ^6
         version: 6.16.1

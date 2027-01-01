@@ -1,4 +1,7 @@
 {
+  "plugin_navigation_tree_rm_files": "Файли",
+  "plugin_navigation_tree_rm_show_files": "Показати файли",
+  "plugin_navigation_tree_rm_no_files": "Файлів ще немає",
   "plugin_navigation_tree_rm_delete_resource": "Ресурс",
   "plugin_navigation_tree_rm_delete_folder_warning": "Усі файли, зокрема сценарії, і підтеки у вибраних теках також буде видалено.",
   "plugin_navigation_tree_rm_delete_confirmation_message": "Ви збираєтеся видалити ресурс \"{name}\". Ви впевнені?"

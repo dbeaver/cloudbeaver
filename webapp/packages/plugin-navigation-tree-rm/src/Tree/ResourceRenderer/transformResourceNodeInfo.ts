@@ -6,7 +6,7 @@
  * you may not use this file except in compliance with the License.
  */
 import type { NavNodeInfoResource, ProjectsNavNodeService } from '@cloudbeaver/core-navigation-tree';
-import type { ProjectInfoResource } from '@cloudbeaver/core-projects';
+import { isResourceOfType, type ProjectInfoResource } from '@cloudbeaver/core-projects';
 import { isRMResourceNode } from '@cloudbeaver/core-resource-manager';
 import type { IElementsTreeCustomNodeInfo } from '@cloudbeaver/plugin-navigation-tree';
 
@@ -19,13 +19,14 @@ export function transformResourceNodeInfo(
   return function transformResourceNodeInfo(nodeId, info) {
     const node = navNodeInfoResource.get(nodeId);
 
-    if (node && isRMResourceNode(node) && resourceTypeId) {
+    if (node && isRMResourceNode(node) && !node.folder) {
       const project = projectsNavNodeService.getProject(node.uri);
+      const typeId = resourceTypeId ?? project?.resourceTypes.find(type => isResourceOfType(type, info.name))?.id;
 
-      if (project) {
+      if (project && typeId) {
         return {
           ...info,
-          name: projectInfoResource.getNameWithoutExtension(project.id, resourceTypeId, info.name),
+          name: projectInfoResource.getNameWithoutExtension(project.id, typeId, info.name),
         };
       }
     }

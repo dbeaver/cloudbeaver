@@ -7,23 +7,15 @@
  */
 import { computed, makeObservable } from 'mobx';
 
-import { UserConfigurationStorage, UserDataService } from '@cloudbeaver/core-authentication';
 import { type IConnectionExecutionContextInfo, NOT_INITIALIZED_CONTEXT_ID } from '@cloudbeaver/core-connections';
 import { injectable } from '@cloudbeaver/core-di';
 import type { ProjectInfo } from '@cloudbeaver/core-projects';
 import { getRmResourceKey, ResourceManagerResource } from '@cloudbeaver/core-resource-manager';
-import { ServerConfigResource } from '@cloudbeaver/core-root';
+import { ResourceManagerPanelService } from '@cloudbeaver/plugin-navigation-tree-rm';
 import { ResourceManagerService } from '@cloudbeaver/plugin-resource-manager';
-import { SideBarPanelService } from '@cloudbeaver/core-ui';
 
 import { ResourceManagerScriptsSettingsService } from './ResourceManagerScriptsSettingsService.js';
 import { SCRIPTS_TYPE_ID } from './SCRIPTS_TYPE_ID.js';
-
-const queryResourceManagerScriptsSettingsKey = 'resource-manager-scripts';
-
-interface ISettings {
-  active: boolean;
-}
 
 interface IResourceProperties {
   'default-projectId'?: string;
@@ -32,86 +24,32 @@ interface IResourceProperties {
   'default-schema'?: string;
 }
 
-export const SCRIPTS_TAB_ID = 'resource-manager-scripts-tab';
-
-@injectable(() => [
-  UserDataService,
-  ServerConfigResource,
-  ResourceManagerService,
-  ResourceManagerResource,
-  ResourceManagerScriptsSettingsService,
-  SideBarPanelService,
-  UserConfigurationStorage,
-])
+@injectable(() => [ResourceManagerService, ResourceManagerResource, ResourceManagerScriptsSettingsService, ResourceManagerPanelService])
 export class ResourceManagerScriptsService {
-  get active() {
-    return this.enabled && this.settings.active;
-  }
-
-  get settings() {
-    return this.userDataService
-      .withStorage(this.userConfigurationStorage)
-      .getUserData(queryResourceManagerScriptsSettingsKey, getResourceManagerDefaultSettings);
-  }
-
-  get enabled() {
+  get enabled(): boolean {
     return this.resourceManagerService.enabled && !this.resourceManagerScriptsSettingsService.disabled;
   }
 
   constructor(
-    private readonly userDataService: UserDataService,
-    private readonly serverConfigResource: ServerConfigResource,
     private readonly resourceManagerService: ResourceManagerService,
     private readonly resourceManagerResource: ResourceManagerResource,
     private readonly resourceManagerScriptsSettingsService: ResourceManagerScriptsSettingsService,
-    private readonly sideBarPanelService: SideBarPanelService,
-    private readonly userConfigurationStorage: UserConfigurationStorage,
+    private readonly resourceManagerPanelService: ResourceManagerPanelService,
   ) {
-    this.togglePanel = this.togglePanel.bind(this);
-
-    makeObservable(this, {
-      settings: computed,
-      active: computed,
-      enabled: computed,
-    });
+    makeObservable(this, { enabled: computed });
   }
 
-  togglePanel() {
-    this.settings.active = !this.settings.active;
-  }
-
-  toggleTab(): void {
-    if (!this.enabled) {
-      return;
-    }
-
-    this.togglePanel();
-
-    if (this.active) {
-      this.selectTab();
+  openPanel(resourceKey?: string): void {
+    if (this.enabled) {
+      this.resourceManagerPanelService.open(resourceKey);
     }
   }
 
-  openPanel(): void {
-    if (!this.enabled) {
-      return;
-    }
-
-    this.settings.active = true;
-    this.selectTab();
+  getRootFolder(project: ProjectInfo): string | undefined {
+    return this.resourceManagerService.getRootFolder(project, SCRIPTS_TYPE_ID);
   }
 
-  selectTab(): void {
-    this.sideBarPanelService.tabsContainer.select(SCRIPTS_TAB_ID);
-  }
-
-  getRootFolder(project: ProjectInfo) {
-    const scriptType = project.resourceTypes.find(type => type.id === SCRIPTS_TYPE_ID);
-
-    return this.serverConfigResource.distributed ? scriptType?.rootFolder : undefined;
-  }
-
-  async createScript(resourceKey: string, executionContext?: IConnectionExecutionContextInfo, script = '') {
+  async createScript(resourceKey: string, executionContext?: IConnectionExecutionContextInfo, script = ''): Promise<void> {
     await this.resourceManagerResource.writeText(resourceKey, script, false);
 
     await this.setExecutionContextInfo(resourceKey, executionContext);
@@ -164,10 +102,4 @@ export class ResourceManagerScriptsService {
       defaultSchema: properties['default-schema'],
     };
   }
-}
-
-function getResourceManagerDefaultSettings(): ISettings {
-  return {
-    active: false,
-  };
 }

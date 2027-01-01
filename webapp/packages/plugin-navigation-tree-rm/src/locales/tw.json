@@ -1,4 +1,7 @@
 {
+  "plugin_navigation_tree_rm_files": "檔案",
+  "plugin_navigation_tree_rm_show_files": "顯示檔案",
+  "plugin_navigation_tree_rm_no_files": "尚無檔案",
   "plugin_navigation_tree_rm_delete_resource": "資源",
   "plugin_navigation_tree_rm_delete_folder_warning": "也將刪除所選資料夾內包含指令碼在內的所有檔案及子資料夾。",
   "plugin_navigation_tree_rm_delete_confirmation_message": "您即將刪除資源「{name}」。確定嗎？"

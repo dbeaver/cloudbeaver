@@ -1,4 +1,7 @@
 {
+  "plugin_navigation_tree_rm_files": "Files",
+  "plugin_navigation_tree_rm_show_files": "Show files",
+  "plugin_navigation_tree_rm_no_files": "No files yet",
   "plugin_navigation_tree_rm_delete_resource": "Resource",
   "plugin_navigation_tree_rm_delete_folder_warning": "All files, including scripts, and subfolders inside the selected folders will also be deleted.",
   "plugin_navigation_tree_rm_delete_confirmation_message": "You''re going to delete \"{name}\" resource. Are you sure?"

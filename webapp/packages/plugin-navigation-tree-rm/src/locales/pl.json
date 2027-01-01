@@ -1,4 +1,7 @@
 {
+  "plugin_navigation_tree_rm_files": "Pliki",
+  "plugin_navigation_tree_rm_show_files": "Pokaż pliki",
+  "plugin_navigation_tree_rm_no_files": "Brak plików",
   "plugin_navigation_tree_rm_delete_resource": "Zasób",
   "plugin_navigation_tree_rm_delete_folder_warning": "Wszystkie pliki, w tym skrypty, oraz podfoldery w wybranych folderach również zostaną usunięte.",
   "plugin_navigation_tree_rm_delete_confirmation_message": "Zamierzasz usunąć zasób \"{name}\". Czy na pewno?"

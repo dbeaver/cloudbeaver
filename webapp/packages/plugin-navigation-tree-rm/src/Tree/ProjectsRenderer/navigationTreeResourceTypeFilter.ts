@@ -6,43 +6,41 @@
  * you may not use this file except in compliance with the License.
  */
 import type { NavNode, NavNodeInfoResource, ProjectsNavNodeService } from '@cloudbeaver/core-navigation-tree';
-import { isResourceOfType, ProjectInfoResource } from '@cloudbeaver/core-projects';
+import { isResourceOfType } from '@cloudbeaver/core-projects';
 import { resourceKeyList } from '@cloudbeaver/core-resource';
 import { isRMResourceNode } from '@cloudbeaver/core-resource-manager';
 import { isNotNullDefined } from '@dbeaver/js-helpers';
 import type { IElementsTreeFilter } from '@cloudbeaver/plugin-navigation-tree';
+import type { IResourceManagerPanelType } from '../../ResourceManagerPanel/IResourceManagerPanelType.js';
+import { getResourceRootType } from '../../NavNodes/getResourceRootType.js';
 
 export function navigationTreeResourceTypeFilter(
   navNodeInfoResource: NavNodeInfoResource,
   projectsNavNodeService: ProjectsNavNodeService,
-  projectInfoResource: ProjectInfoResource,
+  enabledTypes: readonly IResourceManagerPanelType[],
   resourceTypeId?: string,
 ): IElementsTreeFilter {
-  return (tree, filter, node, children) => {
-    if (resourceTypeId === undefined) {
-      return children;
-    }
+  const allowed = enabledTypes.map(type => type.id).filter(id => !resourceTypeId || id === resourceTypeId);
 
+  return (tree, filter, node, children) => {
     const nodes = navNodeInfoResource
       .get(resourceKeyList(children))
       .filter<NavNode>(isNotNullDefined)
       .filter(node => {
         if (isRMResourceNode(node)) {
-          if (node.folder) {
-            return true;
-          }
-
           const project = projectsNavNodeService.getProject(node.uri);
 
-          if (project) {
-            const resourceType = projectInfoResource.getResourceType(project, resourceTypeId);
-
-            if (resourceType) {
-              return isResourceOfType(resourceType, node.uri);
-            }
+          if (!project?.canViewResources) {
+            return false;
           }
 
-          return false;
+          if (node.folder) {
+            const root = getResourceRootType(project, node.uri);
+
+            return !root || allowed.includes(root.id);
+          }
+
+          return project.resourceTypes.some(type => allowed.includes(type.id) && isResourceOfType(type, node.uri));
         }
 
         return true;
