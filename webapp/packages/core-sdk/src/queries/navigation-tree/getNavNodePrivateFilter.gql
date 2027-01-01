@@ -1,0 +1,8 @@
+query getNavNodePrivateFilter($nodePath: ID!) {
+  navNodeInfo(nodePath: $nodePath) {
+    userFilter {
+      include
+      exclude
+    }
+  }
+}

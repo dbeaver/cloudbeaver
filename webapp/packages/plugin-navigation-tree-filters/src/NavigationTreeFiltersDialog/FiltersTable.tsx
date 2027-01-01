@@ -1,68 +1,90 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2025 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
 import { observer } from 'mobx-react-lite';
-import { useState } from 'react';
+import { useId, useRef } from 'react';
 
-import { Button, Form, Group, InputField, s, Table, TableBody, useS, useTranslate } from '@cloudbeaver/core-blocks';
+import { Button, Form, InputField, useS, useTranslate } from '@cloudbeaver/core-blocks';
 
+import { getValidMask } from '../NavNodeFilters.js';
 import styles from './FiltersTable.module.css';
 import { FiltersTableItem } from './FiltersTableItem.js';
+import type { IFilterEditor } from './useFilterEditor.js';
+import type { IFilterList } from './useFilterList.js';
 
 interface Props {
   title: string;
-  filters: string[];
-  onAdd: (filter: string) => void;
-  onDelete: (filter: string) => void;
+  editor: IFilterEditor;
+  filterList: IFilterList;
 }
 
-export const FiltersTable = observer<Props>(function FiltersTable({ title, filters, onAdd, onDelete }) {
+export const FiltersTable = observer<Props>(function FiltersTable({ title, editor, filterList }) {
   const translate = useTranslate();
   const style = useS(styles);
-  const [filter, setFilter] = useState('');
+  const titleId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  function add() {
-    const value = filter.trim();
+  const canAdd = getValidMask(filterList.masks, filterList.newMask) !== null;
+  const addLabel = `${translate('ui_add')} · ${title}`;
+  const clearLabel = translate('ui_clear');
 
-    if (value) {
-      onAdd(value);
-      setFilter('');
+  function clearMasks() {
+    if (editor.activeEdit?.listType === filterList.listType) {
+      editor.activeEdit = null;
     }
+
+    filterList.draftMasks = [];
+    inputRef.current?.focus();
   }
 
   return (
-    <Group className={styles['group']} box medium overflow>
-      <div className={s(style, { container: true })}>
-        <header className={s(style, { header: true })}>
-          <h4 className={s(style, { headerTitle: true })}>{title}</h4>
-          <Form className={s(style, { submittingForm: true })} onSubmit={add}>
-            <div className={s(style, { headerActions: true })}>
-              <InputField
-                className={s(style, { inputField: true })}
-                placeholder={translate('plugin_navigation_tree_filters_info')}
-                value={filter}
-                onChange={v => setFilter(String(v))}
-              />
-              <Button className={style['button']} onClick={add}>
-                +
-              </Button>
-            </div>
-          </Form>
-        </header>
-        <div className={s(style, { tableContainer: true })}>
-          <Table className={s(style, { table: true })} keys={filters}>
-            <TableBody>
-              {filters.map(filter => (
-                <FiltersTableItem key={filter} id={filter} name={filter} onDelete={onDelete} />
-              ))}
-            </TableBody>
-          </Table>
+    <section className={style['panel']} aria-labelledby={titleId}>
+      <Form onSubmit={filterList.addMask}>
+        <div className={style['heading']}>
+          <span id={titleId}>{title}</span>
+          {filterList.masks.length > 0 && (
+            <Button variant="ghost" size="small" aria-label={`${clearLabel} · ${title}`} onClick={clearMasks}>
+              {clearLabel}
+            </Button>
+          )}
         </div>
-      </div>
-    </Group>
+        <div className={style['controls']}>
+          <InputField
+            ref={inputRef}
+            className={style['inputField']}
+            aria-labelledby={titleId}
+            placeholder={translate('plugin_navigation_tree_filters_placeholder')}
+            name="newMask"
+            state={filterList}
+            error={!!filterList.newMask.trim() && !canAdd}
+          />
+          <Button
+            className={style['add']}
+            type="submit"
+            icon="add"
+            iconSize={24}
+            viewBox="0 0 24 24"
+            aria-label={addLabel}
+            title={addLabel}
+            disabled={!canAdd}
+          />
+        </div>
+      </Form>
+      {filterList.masks.length ? (
+        <ul className={style['list']}>
+          {filterList.masks.map(mask => (
+            <FiltersTableItem key={mask} mask={mask} editor={editor} filterList={filterList} />
+          ))}
+        </ul>
+      ) : (
+        <div className={style['empty']} role="status">
+          {translate('plugin_navigation_tree_filters_empty')}
+        </div>
+      )}
+    </section>
   );
 });

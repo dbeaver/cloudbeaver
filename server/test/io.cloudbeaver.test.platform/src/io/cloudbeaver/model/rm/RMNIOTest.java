@@ -19,26 +19,37 @@ package io.cloudbeaver.model.rm;
 import io.cloudbeaver.CloudbeaverMockTest;
 import io.cloudbeaver.app.CEAppStarter;
 import io.cloudbeaver.model.session.WebSession;
+import io.cloudbeaver.service.navigator.WebNavigatorFilterUtils;
 import io.cloudbeaver.service.rm.nio.RMNIOFileSystem;
 import io.cloudbeaver.service.rm.nio.RMNIOFileSystemProvider;
 import io.cloudbeaver.service.rm.nio.RMPath;
 import io.cloudbeaver.test.WebGQLClient;
+import io.cloudbeaver.test.platform.util.DBTestConstants;
 import org.jkiss.dbeaver.DBException;
 import org.jkiss.dbeaver.model.auth.SMAuthStatus;
+import org.jkiss.dbeaver.model.connection.DBPConnectionConfiguration;
 import org.jkiss.dbeaver.model.data.json.JSONUtils;
+import org.jkiss.dbeaver.model.navigator.DBNDatabaseNode;
+import org.jkiss.dbeaver.model.navigator.meta.DBXTreeItem;
 import org.jkiss.dbeaver.model.rm.RMController;
 import org.jkiss.dbeaver.model.rm.RMProject;
 import org.jkiss.dbeaver.model.rm.RMProjectType;
+import org.jkiss.dbeaver.model.struct.DBSObjectFilter;
+import org.jkiss.dbeaver.model.struct.rdb.DBSSchema;
+import org.jkiss.dbeaver.model.struct.rdb.DBSTable;
+import org.jkiss.dbeaver.registry.DataSourceProviderRegistry;
 import org.jkiss.utils.SecurityUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -65,6 +76,47 @@ public class RMNIOTest extends CloudbeaverMockTest {
             .findFirst()
             .orElseThrow();
         rmFsProvider = new RMNIOFileSystemProvider(webSession.getRmController());
+    }
+
+    @Test
+    public void sharedFilterUpdatePreservesOtherSavedFiltersAndReappliesPersonalFilter() throws Exception {
+        var registry = webSession.getProjectById(testProject.getId()).getDataSourceRegistry();
+        var driver = DataSourceProviderRegistry.getInstance().findDriver(DBTestConstants.H2_EMBEDDED_DRIVER_ID);
+        Assertions.assertNotNull(driver);
+        var dataSource = registry.createDataSource(driver, new DBPConnectionConfiguration());
+        dataSource.setName("Shared filter persistence test");
+        registry.addDataSource(dataSource);
+        try {
+            registry.checkForErrors();
+            var node = Mockito.mock(DBNDatabaseNode.class);
+            var tables = Mockito.mock(DBXTreeItem.class);
+            var schemas = Mockito.mock(DBXTreeItem.class);
+            Mockito.when(node.getDataSourceContainer()).thenReturn(dataSource);
+            Mockito.doReturn(DBSTable.class).when(node).getChildrenOrFolderClass(tables);
+            Mockito.doReturn(DBSSchema.class).when(node).getChildrenOrFolderClass(schemas);
+
+            var shared = new DBSObjectFilter();
+            shared.setInclude(List.of("shared"));
+            var personal = new DBSObjectFilter();
+            personal.setInclude(List.of("personal"));
+            WebNavigatorFilterUtils.setConnectionFilter(node, tables, shared);
+            WebNavigatorFilterUtils.setUserFilter(node, tables, personal);
+            WebNavigatorFilterUtils.setConnectionFilter(node, schemas, shared);
+            Assertions.assertEquals(List.of("shared"), WebNavigatorFilterUtils.getConnectionFilter(node, tables).getInclude());
+            Assertions.assertEquals(List.of("personal"), dataSource.getObjectFilter(DBSTable.class, null, true).getInclude());
+
+            WebNavigatorFilterUtils.setUserFilter(node, tables, null);
+            Assertions.assertEquals(List.of("shared"), dataSource.getObjectFilter(DBSTable.class, null, true).getInclude());
+
+            WebNavigatorFilterUtils.setUserFilter(node, tables, personal);
+            WebNavigatorFilterUtils.setConnectionFilter(node, tables, null);
+            Assertions.assertNull(WebNavigatorFilterUtils.getConnectionFilter(node, tables));
+            Assertions.assertEquals(List.of("personal"), dataSource.getObjectFilter(DBSTable.class, null, true).getInclude());
+            Assertions.assertEquals(List.of("shared"), WebNavigatorFilterUtils.getConnectionFilter(node, schemas).getInclude());
+            WebNavigatorFilterUtils.setUserFilter(node, tables, null);
+        } finally {
+            registry.removeDataSource(dataSource);
+        }
     }
 
     @Test

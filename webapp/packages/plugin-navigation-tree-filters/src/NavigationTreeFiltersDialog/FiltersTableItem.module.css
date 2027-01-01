@@ -1,15 +1,60 @@
 /*
  * CloudBeaver - Cloud Database Manager
- * Copyright (C) 2020-2024 DBeaver Corp and others
+ * Copyright (C) 2020-2026 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-.deleteColumnCell {
-  opacity: 0;
-  justify-content: flex-end;
+.item {
+  composes: theme-typography--body2 from global;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 32px;
+  border-radius: 4px;
 }
 
-.tableItem:hover .deleteColumnCell {
-  opacity: 1;
+.item:hover,
+.item:focus-within {
+  background-color: color-mix(in srgb, var(--theme-primary) 6%, transparent);
+}
+
+.input,
+.edit {
+  flex: 1;
+  min-width: 0;
+}
+
+.edit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 7px 0 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.mask {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.edit svg {
+  flex-shrink: 0;
+}
+
+.item button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.item button:focus-visible {
+  outline: 2px solid var(--theme-primary);
+  outline-offset: -2px;
 }

@@ -5,108 +5,73 @@
  * Licensed under the Apache License, Version 2.0.
  * you may not use this file except in compliance with the License.
  */
-import { action, observable } from 'mobx';
+import { computed, observable, runInAction } from 'mobx';
 
-import { useObservableRef } from '@cloudbeaver/core-blocks';
-import { useService } from '@cloudbeaver/core-di';
-import { NavNodeInfoResource } from '@cloudbeaver/core-navigation-tree';
-import type { NavigatorNodeFilter } from '@cloudbeaver/core-sdk';
-import type { ILoadableState } from '@cloudbeaver/core-utils';
+import { useObservableRef, useResource } from '@cloudbeaver/core-blocks';
+import type { IServiceConstructor } from '@cloudbeaver/core-di';
+import { type ILoadableState, isObjectsEqual } from '@cloudbeaver/core-utils';
 
-interface State extends ILoadableState {
-  filters: Required<NavigatorNodeFilter>;
-  navNodeInfoResource: NavNodeInfoResource;
-  nodePath: string;
-  loading: boolean;
-  loaded: boolean;
-  exception: Error | null;
-  load: () => Promise<void>;
-  include: (value: string | string[]) => void;
-  exclude: (value: string | string[]) => void;
-  deleteInclude: (value: string) => void;
-  deleteExclude: (value: string) => void;
+import type { NavFilterScope } from '../NavNodeFilters.js';
+import { NavPrivateFiltersResource } from '../NavPrivateFiltersResource.js';
+import { NavSharedFiltersResource } from '../NavSharedFiltersResource.js';
+import { type IFilterEditor, useFilterEditor } from './useFilterEditor.js';
+
+export interface IFilters {
+  readonly editor: IFilterEditor;
+  readonly loadState: ILoadableState;
+  readonly isSaved: boolean;
+  readonly canApply: boolean;
+  apply(): Promise<boolean>;
 }
 
-export function useFilters(nodePath: string) {
-  const navNodeInfoResource = useService(NavNodeInfoResource);
+export function useFilters(nodePath: string | null, scope: NavFilterScope): IFilters {
+  const resource: IServiceConstructor<NavPrivateFiltersResource | NavSharedFiltersResource> =
+    scope === 'private' ? NavPrivateFiltersResource : NavSharedFiltersResource;
 
-  const state = useObservableRef<State>(
+  const loadState = useResource(useFilters, resource, nodePath, { silent: true });
+  const editor = useFilterEditor(loadState.tryGetData);
+
+  return useObservableRef(
     () => ({
-      filters: { exclude: [], include: [] },
-      loading: false,
-      loaded: false,
-      exception: null,
-      isLoading() {
-        return this.loading;
+      get masksChanged(): boolean {
+        const savedMasks = this.loadState.tryGetData;
+        return !!savedMasks && !isObjectsEqual(savedMasks, this.editor.draft);
       },
-      isLoaded() {
-        return this.loaded;
+
+      get isSaved(): boolean {
+        return !this.masksChanged && !this.editor.include.newMask.trim() && !this.editor.exclude.newMask.trim();
       },
-      isError() {
-        return !!this.exception;
+
+      get canApply(): boolean {
+        const { loadState } = this;
+        return this.masksChanged && this.editor.draft !== null && !loadState.isLoading() && !loadState.isOutdated() && !loadState.isError();
       },
-      async load() {
-        if (this.loaded || this.loading) {
-          return;
+
+      async apply(): Promise<boolean> {
+        const { nodePath, editor, loadState } = this;
+
+        if (!nodePath || !this.canApply || !editor.draft) {
+          return false;
         }
 
-        try {
-          this.loading = true;
-          const filters = await this.navNodeInfoResource.loadNodeFilter(this.nodePath);
+        await loadState.resource.applyFilters(nodePath, editor.draft);
+        runInAction(() => {
+          editor.include.draftMasks = null;
+          editor.exclude.draftMasks = null;
+          editor.activeEdit = null;
+        });
 
-          if (filters?.exclude) {
-            this.exclude(filters.exclude);
-          }
-
-          if (filters?.include) {
-            this.include(filters.include);
-          }
-
-          this.loaded = true;
-        } catch (exception: any) {
-          this.exception = exception;
-        } finally {
-          this.loading = false;
-        }
-      },
-      deleteInclude(value: string) {
-        this.filters.include = this.filters.include.filter(filter => filter !== value);
-      },
-      deleteExclude(value: string) {
-        this.filters.exclude = this.filters.exclude.filter(filter => filter !== value);
-      },
-      include(value) {
-        if (Array.isArray(value)) {
-          this.filters.include.push(...value);
-        } else {
-          if (!this.filters.include.includes(value)) {
-            this.filters.include.unshift(value);
-          }
-        }
-      },
-      exclude(value) {
-        if (Array.isArray(value)) {
-          this.filters.exclude.push(...value);
-        } else {
-          if (!this.filters.exclude.includes(value)) {
-            this.filters.exclude.unshift(value);
-          }
-        }
+        return true;
       },
     }),
     {
-      loading: observable.ref,
-      loaded: observable.ref,
-      exception: observable.ref,
-      filters: observable,
-      load: action.bound,
-      include: action.bound,
-      exclude: action.bound,
-      deleteInclude: action.bound,
-      deleteExclude: action.bound,
+      nodePath: observable.ref,
+      loadState: observable.ref,
+      masksChanged: computed,
+      isSaved: computed,
+      canApply: computed,
     },
-    { nodePath, navNodeInfoResource },
+    { nodePath, loadState, editor },
+    ['apply'],
   );
-
-  return state;
 }
