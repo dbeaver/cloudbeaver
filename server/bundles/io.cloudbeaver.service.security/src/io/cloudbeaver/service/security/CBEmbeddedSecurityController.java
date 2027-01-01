@@ -1,6 +1,6 @@
 /*
  * DBeaver - Universal Database Manager
- * Copyright (C) 2010-2026 DBeaver Corp and others
+ * Copyright (C) 2010-2027 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -1118,7 +1118,9 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                 result.keySet(),
                 row -> {
                     SMUser user = result.get(row.getString("USER_ID"));
-                    user.setUserTeams(ArrayUtils.add(String.class, user.getUserTeams(), row.getString("TEAM_ID")));
+                    if (user != null) {
+                        user.setUserTeams(ArrayUtils.add(String.class, user.getUserTeams(), row.getString("TEAM_ID")));
+                    }
                 }
             );
             if (filter.isIncludeLinkedProviders()) {
@@ -1128,9 +1130,11 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                     result.keySet(),
                     row -> {
                         SMUser user = result.get(row.getString("USER_ID"));
-                        user.setLinkedAuthProviders(
-                            ArrayUtils.add(String.class, user.getLinkedAuthProviders(), row.getString("PROVIDER_ID"))
-                        );
+                        if (user != null) {
+                            user.setLinkedAuthProviders(
+                                ArrayUtils.add(String.class, user.getLinkedAuthProviders(), row.getString("PROVIDER_ID"))
+                            );
+                        }
                     }
                 );
             }
@@ -1140,6 +1144,10 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
         }
     }
 
+    /**
+     * Database collation can match IDs that differ in case or padding.
+     * Readers must check for an exact match before attaching rows to a subject.
+     */
     private void readSubjectRows(
         @NotNull Connection connection,
         @NotNull String query,
@@ -1255,10 +1263,12 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
             connection,
             "SELECT SUBJECT_ID,META_ID,META_VALUE FROM {table_prefix}CB_SUBJECT_META WHERE SUBJECT_ID IN ",
             subjects.keySet(),
-            row -> subjects.get(row.getString("SUBJECT_ID")).setMetaParameter(
-                row.getString("META_ID"),
-                row.getString("META_VALUE")
-            )
+            row -> {
+                SMSubject subject = subjects.get(row.getString("SUBJECT_ID"));
+                if (subject != null) {
+                    subject.setMetaParameter(row.getString("META_ID"), row.getString("META_VALUE"));
+                }
+            }
         );
     }
 
@@ -2027,7 +2037,12 @@ public class CBEmbeddedSecurityController<T extends ServletAuthApplication>
                 dbCon,
                 "SELECT SUBJECT_ID,PERMISSION_ID FROM {table_prefix}CB_AUTH_PERMISSIONS WHERE SUBJECT_ID IN ",
                 teams.keySet(),
-                row -> teams.get(row.getString("SUBJECT_ID")).addPermission(row.getString("PERMISSION_ID"))
+                row -> {
+                    SMTeam team = teams.get(row.getString("SUBJECT_ID"));
+                    if (team != null) {
+                        team.addPermission(row.getString("PERMISSION_ID"));
+                    }
+                }
             );
             readSubjectsMetas(dbCon, teams);
             return teams.values().toArray(new SMTeam[0]);

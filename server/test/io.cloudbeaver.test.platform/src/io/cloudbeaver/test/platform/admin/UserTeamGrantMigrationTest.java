@@ -1,6 +1,6 @@
 /*
  * DBeaver - Universal Database Manager
- * Copyright (C) 2010-2026 DBeaver Corp and others
+ * Copyright (C) 2010-2027 DBeaver Corp and others
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,19 +18,25 @@ package io.cloudbeaver.test.platform.admin;
 
 import io.cloudbeaver.CloudbeaverMockTest;
 import io.cloudbeaver.DBWConstants;
+import io.cloudbeaver.app.CEAppStarter;
 import io.cloudbeaver.model.app.ServletAppConfiguration;
 import io.cloudbeaver.model.app.ServletApplication;
+import io.cloudbeaver.model.config.SMControllerConfiguration;
 import io.cloudbeaver.model.config.WebDatabaseConfig;
+import io.cloudbeaver.service.security.CBEmbeddedSecurityController;
 import io.cloudbeaver.service.security.db.CBDatabase;
 import org.jkiss.code.NotNull;
 import org.jkiss.dbeaver.DBException;
 import org.jkiss.dbeaver.ext.h2.model.H2SQLDialect;
+import org.jkiss.dbeaver.model.DBPPage;
 import org.jkiss.dbeaver.model.runtime.VoidProgressMonitor;
 import org.jkiss.dbeaver.model.security.SMAdminController;
 import org.jkiss.dbeaver.model.security.SMTeamGrantType;
 import org.jkiss.dbeaver.model.security.user.SMTeam;
+import org.jkiss.dbeaver.model.security.user.SMUserFilter;
 import org.jkiss.dbeaver.registry.DataSourceProviderRegistry;
 import org.jkiss.dbeaver.registry.storage.H2Migrator;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
@@ -42,11 +48,8 @@ import java.sql.Timestamp;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.UUID;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Runs the packaged migration scripts on private, connection-scoped H2 databases. */
 public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
@@ -55,6 +58,59 @@ public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
     private static final String ADMIN_TEAM = "admin";
     private static final String CUSTOM_ADMIN_TEAM = "custom-administrators";
     private static final Timestamp GRANT_TIME = Timestamp.valueOf("2025-01-02 03:04:05");
+
+    @Test
+    public void startupAndUserLookupsIgnoreInexactSubjectIds() throws Exception {
+        TestDatabase database = new TestDatabase(DEFAULT_TEAM);
+        var controller = new CBEmbeddedSecurityController<>(
+            CEAppStarter.getTestApp(), database, () -> null, new SMControllerConfiguration()
+        );
+        database.setAdminSecurityController(controller);
+        try (var connection = database.connect(); var statement = connection.createStatement()) {
+            // H2 applies IGNORECASE to VARCHAR columns created after this setting.
+            statement.execute("SET IGNORECASE TRUE");
+            database.migrate(connection);
+            statement.execute("""
+                INSERT INTO CB_AUTH_SUBJECT (SUBJECT_ID, SUBJECT_TYPE)
+                VALUES ('configured-default', 'team'), ('other-team', 'team'), ('alice', 'user')
+                """);
+            statement.execute("""
+                INSERT INTO CB_TEAM (TEAM_ID, TEAM_NAME, CREATE_TIME)
+                VALUES ('configured-default', 'Default', CURRENT_TIMESTAMP), ('other-team', 'Other', CURRENT_TIMESTAMP)
+                """);
+            statement.execute("INSERT INTO CB_USER (USER_ID, IS_ACTIVE, CREATE_TIME) VALUES ('alice', 'Y', CURRENT_TIMESTAMP)");
+            statement.execute("""
+                INSERT INTO CB_SUBJECT_META (SUBJECT_ID, META_ID, META_VALUE)
+                VALUES ('CONFIGURED-DEFAULT', 'ignored', 'x'), ('configured-default', 'color', 'green'),
+                       ('ALICE', 'ignored', 'x'), ('alice', 'color', 'blue')
+                """);
+            database.normalize(connection);
+
+            insertAdminPermission(connection, "CONFIGURED-DEFAULT");
+            statement.execute("""
+                INSERT INTO CB_AUTH_PERMISSIONS (SUBJECT_ID, PERMISSION_ID, GRANT_TIME, GRANTED_BY)
+                VALUES ('configured-default', 'public', CURRENT_TIMESTAMP, 'test')
+                """);
+            var team = controller.findTeam(DEFAULT_TEAM);
+            Assertions.assertNotNull(team);
+            Assertions.assertEquals(Map.of("color", "green"), team.getMetaParameters());
+            Assertions.assertEquals(Set.of("public"), team.getPermissions());
+
+            insertLegacyGrant(connection, "ALICE", OTHER_TEAM);
+            insertLegacyGrant(connection, "alice", DEFAULT_TEAM);
+            statement.execute("""
+                INSERT INTO CB_USER_CREDENTIALS (USER_ID, PROVIDER_ID, CRED_ID, CRED_VALUE)
+                VALUES ('ALICE', 'ignored', 'id', 'x'), ('alice', 'local', 'id', 'alice')
+                """);
+            var filter = new SMUserFilter(new DBPPage(0, Integer.MAX_VALUE));
+            filter.setIncludeLinkedProviders(true);
+            var users = controller.findUsers(filter);
+            Assertions.assertEquals(1, users.length);
+            Assertions.assertEquals(Map.of("color", "blue"), users[0].getMetaParameters());
+            Assertions.assertArrayEquals(new String[]{DEFAULT_TEAM}, users[0].getUserTeams());
+            Assertions.assertArrayEquals(new String[]{"local"}, users[0].getLinkedAuthProviders());
+        }
+    }
 
     @Test
     public void migrates29Through31ThenNormalizesDefaultGrants() throws Exception {
@@ -74,10 +130,10 @@ public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
             assertVersion34(connection);
             try (var statement = connection.createStatement();
                  var rows = statement.executeQuery("SELECT CRED_VERSION FROM CB_USER_CREDENTIALS WHERE CRED_VALUE='legacy'")) {
-                assertTrue(rows.next());
-                assertEquals(0, rows.getInt(1));
+                Assertions.assertTrue(rows.next());
+                Assertions.assertEquals(0, rows.getInt(1));
             }
-            assertEquals(Map.of(
+            Assertions.assertEquals(Map.of(
                 "legacy-user/" + DEFAULT_TEAM, SMTeamGrantType.UNKNOWN,
                 "legacy-user/" + OTHER_TEAM, SMTeamGrantType.UNKNOWN,
                 "legacy-user/" + ADMIN_TEAM, SMTeamGrantType.MANUAL,
@@ -85,7 +141,7 @@ public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
                 "manual-user/" + DEFAULT_TEAM, SMTeamGrantType.MANUAL,
                 "manual-user/" + OTHER_TEAM, SMTeamGrantType.MANUAL
             ), readGrantTypes(connection));
-            assertEquals(metadata, readGrantMetadata(connection));
+            Assertions.assertEquals(metadata, readGrantMetadata(connection));
 
             database.normalize(connection);
 
@@ -97,10 +153,10 @@ public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
                 "manual-user/" + DEFAULT_TEAM, SMTeamGrantType.DEFAULT,
                 "manual-user/" + OTHER_TEAM, SMTeamGrantType.MANUAL
             );
-            assertEquals(normalized, readGrantTypes(connection));
-            assertEquals(metadata, readGrantMetadata(connection));
+            Assertions.assertEquals(normalized, readGrantTypes(connection));
+            Assertions.assertEquals(metadata, readGrantMetadata(connection));
             database.restart(connection);
-            assertEquals(normalized, readGrantTypes(connection));
+            Assertions.assertEquals(normalized, readGrantTypes(connection));
         }
     }
 
@@ -130,13 +186,13 @@ public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
             database.migrate(connection);
 
             assertVersion34(connection);
-            assertEquals(migrated, readGrantTypes(connection));
-            assertEquals(metadata, readGrantMetadata(connection));
+            Assertions.assertEquals(migrated, readGrantTypes(connection));
+            Assertions.assertEquals(metadata, readGrantMetadata(connection));
 
             database.normalize(connection);
 
-            assertEquals(normalized, readGrantTypes(connection));
-            assertEquals(metadata, readGrantMetadata(connection));
+            Assertions.assertEquals(normalized, readGrantTypes(connection));
+            Assertions.assertEquals(metadata, readGrantMetadata(connection));
 
             // A later startup must not reapply migrations to new, genuinely manual grants.
             insertGrant(connection, "new-user", OTHER_TEAM, SMTeamGrantType.MANUAL);
@@ -144,8 +200,8 @@ public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
             metadata = readGrantMetadata(connection);
             database.restart(connection);
             assertVersion34(connection);
-            assertEquals(normalized, readGrantTypes(connection));
-            assertEquals(metadata, readGrantMetadata(connection));
+            Assertions.assertEquals(normalized, readGrantTypes(connection));
+            Assertions.assertEquals(metadata, readGrantMetadata(connection));
         }
     }
 
@@ -162,11 +218,11 @@ public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
             database.restart(connection);
 
             assertVersion34(connection);
-            assertEquals(Map.of(
+            Assertions.assertEquals(Map.of(
                 "legacy-user/" + DEFAULT_TEAM, SMTeamGrantType.UNKNOWN,
                 "legacy-user/" + OTHER_TEAM, SMTeamGrantType.AUTH_PROVIDER
             ), readGrantTypes(connection));
-            assertEquals(metadata, readGrantMetadata(connection));
+            Assertions.assertEquals(metadata, readGrantMetadata(connection));
         }
     }
 
@@ -194,11 +250,11 @@ public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
                 "default-user/" + DEFAULT_TEAM, SMTeamGrantType.DEFAULT
             );
             assertVersion34(connection);
-            assertEquals(expected, readGrantTypes(connection));
-            assertEquals(metadata, readGrantMetadata(connection));
+            Assertions.assertEquals(expected, readGrantTypes(connection));
+            Assertions.assertEquals(metadata, readGrantMetadata(connection));
 
             database.restart(connection);
-            assertEquals(expected, readGrantTypes(connection));
+            Assertions.assertEquals(expected, readGrantTypes(connection));
         }
     }
 
@@ -332,12 +388,14 @@ public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
     static void assertVersion34(@NotNull Connection connection) throws SQLException {
         try (var statement = connection.createStatement();
              ResultSet rows = statement.executeQuery("SELECT VERSION FROM CB_SCHEMA_INFO WHERE MODULE_ID='CB_CE'")) {
-            assertTrue(rows.next());
-            assertEquals(34, rows.getInt(1));
+            Assertions.assertTrue(rows.next());
+            Assertions.assertEquals(34, rows.getInt(1));
         }
     }
 
     static class TestDatabase extends CBDatabase {
+        private Driver jdbcDriver;
+
         TestDatabase(@NotNull String defaultTeam) throws DBException {
             this(defaultTeam, false);
         }
@@ -372,13 +430,19 @@ public class UserTeamGrantMigrationTest extends CloudbeaverMockTest {
         @NotNull
         Connection connect() throws DBException, SQLException {
             var driver = DataSourceProviderRegistry.getInstance().findDriver(H2Migrator.V2_DRIVER_NAME);
-            assertNotNull(driver, "Embedded H2 driver must be available in the test product");
-            Driver jdbcDriver = driver.getDefaultDriverLoader().getDriverInstance(new VoidProgressMonitor());
+            Assertions.assertNotNull(driver, "Embedded H2 driver must be available in the test product");
+            jdbcDriver = driver.getDefaultDriverLoader().getDriverInstance(new VoidProgressMonitor());
             // No pool, file URL, configured application database, or DB_CLOSE_DELAY: closing destroys this DB.
             String url = "jdbc:h2:mem:grant-migration-" + UUID.randomUUID();
             databaseConfig.setUrl(url);
-            Connection connection = jdbcDriver.connect(url, new Properties());
-            assertNotNull(connection);
+            return openConnection();
+        }
+
+        @NotNull
+        @Override
+        public Connection openConnection() throws SQLException {
+            Connection connection = jdbcDriver.connect(databaseConfig.getUrl(), new Properties());
+            Assertions.assertNotNull(connection);
             return wrapConnection(connection);
         }
 
