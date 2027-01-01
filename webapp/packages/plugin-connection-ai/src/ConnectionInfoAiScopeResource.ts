@@ -15,11 +15,14 @@ import {
 import { injectable } from '@cloudbeaver/core-di';
 import { ExecutorInterrupter } from '@cloudbeaver/core-executor';
 import { CachedMapResource, isResourceAlias, type ResourceKey, ResourceKeyUtils } from '@cloudbeaver/core-resource';
-import { GraphQLService, type GetUserConnectionAiScopeQuery } from '@cloudbeaver/core-sdk';
+import { GraphQLService } from '@cloudbeaver/core-sdk';
 
 import { ConnectionInfoAiResource } from './ConnectionInfoAiResource.js';
 
-export type ConnectionInfoAiScope = GetUserConnectionAiScopeQuery['scope'];
+export type ConnectionInfoAiScope = {
+  customObjectIds: string[];
+  names: Map<string, string>;
+};
 
 @injectable(() => [GraphQLService, ConnectionInfoResource, ConnectionInfoAiResource])
 export class ConnectionInfoAiScopeResource extends CachedMapResource<IConnectionInfoParams, ConnectionInfoAiScope> {
@@ -42,7 +45,8 @@ export class ConnectionInfoAiScopeResource extends CachedMapResource<IConnection
 
     await ResourceKeyUtils.forEachAsync(key, async dataSourceId => {
       const { scope } = await this.graphQLService.sdk.getUserConnectionAiScope({ dataSourceId });
-      this.set(dataSourceId, scope);
+      const names = new Map(scope.customObjects.map(object => [object.id, object.fullName]));
+      this.set(dataSourceId, { customObjectIds: [...names.keys()], names });
     });
 
     return this.data;

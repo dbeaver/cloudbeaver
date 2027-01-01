@@ -1,8 +1,9 @@
-query getChatConversationScope($conversationId: ID!) {
+query getChatConversationScope($conversationId: ID!, $withCustomObjectIds: Boolean! = false) {
   result: aiChatConversationInfo(conversationId: $conversationId) {
     id
     settings {
-        scope
+      scope
+      customObjectIds @include(if: $withCustomObjectIds)
     }
   }
 }

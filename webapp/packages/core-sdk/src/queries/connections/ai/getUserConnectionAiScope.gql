@@ -1,5 +1,8 @@
 query getUserConnectionAiScope($dataSourceId: DataSourceIdInput!) {
   scope: aiDataSourceSettings(dataSourceId: $dataSourceId) {
-    customObjectIds
+    customObjects {
+      id
+      fullName
+    }
   }
 }

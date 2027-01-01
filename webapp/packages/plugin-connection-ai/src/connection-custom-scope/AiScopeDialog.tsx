@@ -23,10 +23,9 @@ import {
 import { useService } from '@cloudbeaver/core-di';
 import type { DialogComponent } from '@cloudbeaver/core-dialogs';
 import { NotificationService } from '@cloudbeaver/core-events';
-import { NavNodeInfoResource, NavTreeResource } from '@cloudbeaver/core-navigation-tree';
 import { hasMorePagesForResourceKey } from '@cloudbeaver/core-resource';
-import { MetadataMap } from '@cloudbeaver/core-utils';
-import { NavigationTreeService, Tree, useTreeData, type INodeRenderer, type ITreeNodeState } from '@cloudbeaver/plugin-navigation-tree';
+import { getPathParent, getPathParents, MetadataMap } from '@cloudbeaver/core-utils';
+import { Tree, useTreeData, type INodeRenderer, type ITreeNodeState } from '@cloudbeaver/plugin-navigation-tree';
 
 import { useAiScopeSelection } from './useAiScopeSelection.js';
 import { AiScopeNode } from './AiScopeNode.js';
@@ -36,6 +35,7 @@ import { isScopeObject } from './isScopeObject.js';
 import { MORE_PREFIX } from './MORE_PREFIX.js';
 import { useScopeFilter } from './useScopeFilter.js';
 import { AiScopeFilterMenu } from './AiScopeFilterMenu.js';
+import { AiScopeResource } from './AiScopeResource.js';
 import type { IAiScopeDialogPayload } from './IAiScopeDialogPayload.js';
 import { getScopeSelectionRoots } from './getScopeSelectionRoots.js';
 
@@ -45,24 +45,30 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, string[]> = o
   rejectDialog,
 }) {
   const translate = useTranslate();
-  const navNodeInfoResource = useService(NavNodeInfoResource);
-  const navTreeResource = useService(NavTreeResource);
-  const navigationTreeService = useService(NavigationTreeService);
   const notificationService = useService(NotificationService);
+  const { dataSourceId, conversationId, allowedIds } = payload;
 
-  useResource(AiScopeDialog, navNodeInfoResource, payload.rootId, { forceSuspense: true });
-
-  function isAllowed(id: string) {
-    return (
-      payload.allowedIds == null ||
-      payload.allowedIds.some(
-        allowed => allowed === id || navNodeInfoResource.getParents(id).includes(allowed) || navNodeInfoResource.getParents(allowed).includes(id),
-      )
-    );
+  function getKey(parentId: string) {
+    return { dataSourceId, conversationId, parentId };
   }
 
+  const { resource: scope } = useResource(AiScopeDialog, AiScopeResource, getKey(payload.rootId), { forceSuspense: true });
+
+  function isAllowed(id: string) {
+    return allowedIds == null || allowedIds.some(parent => id === parent || id.startsWith(parent + '/'));
+  }
+
+  function getNode(id: string) {
+    return scope.getNode(dataSourceId, id, conversationId);
+  }
+
+  function canSelect(id: string, node = getNode(id)) {
+    return isAllowed(id) && isScopeObject(node);
+  }
+
+  const selectedIds = payload.selectedIds.filter(isAllowed);
   const [treeState] = useState(() => {
-    const parents = new Set(payload.selectedIds.filter(isAllowed).flatMap(id => navNodeInfoResource.getParents(id)));
+    const parents = new Set(selectedIds.flatMap(getPathParents));
     return new MetadataMap<string, ITreeNodeState>(id => ({
       expanded: parents.has(id) || id === payload.rootId,
       selected: false,
@@ -71,12 +77,12 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, string[]> = o
   });
 
   const selection = useAiScopeSelection({
-    selectedIds: payload.selectedIds.filter(isAllowed),
-    getParents: id => navNodeInfoResource.getParents(id),
-    canSelect: id => isAllowed(id) && isScopeObject(navNodeInfoResource.get(id)),
+    selectedIds,
+    getParents: getPathParents,
+    canSelect,
   });
 
-  const filter = useScopeFilter(payload.rootId, isAllowed);
+  const filter = useScopeFilter(payload.rootId, id => scope.get(getKey(id))?.values() ?? []);
   const renderers: INodeRenderer[] = useMemo(
     () => [
       id => {
@@ -98,39 +104,39 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, string[]> = o
         return { name: translate('ui_load_more'), leaf: true };
       }
 
-      const node = navNodeInfoResource.get(id)!;
+      const node = getNode(id);
 
-      return { name: node.name || node.uri, leaf: isScopeLeaf(node) };
+      return { name: node?.name || id, icon: node?.icon, leaf: !node || isScopeLeaf(node), selectable: canSelect(id, node) };
     },
-    getParent: id => (id.startsWith(MORE_PREFIX) ? id.slice(MORE_PREFIX.length) : (navNodeInfoResource.getParent(id) ?? null)),
+    getParent: id => (id.startsWith(MORE_PREFIX) ? id.slice(MORE_PREFIX.length) : getPathParent(id)),
     getChildren(id) {
-      const node = navNodeInfoResource.get(id);
+      const key = getKey(id);
+      const children = Array.from(scope.get(key)?.keys() ?? []);
 
-      if (!node || isScopeLeaf(node) || !isAllowed(id)) {
-        return [];
-      }
-
-      const children = (navigationTreeService.getChildren(id) ?? []).filter(isAllowed);
-
-      return hasMorePagesForResourceKey(navTreeResource, id) ? [...children, MORE_PREFIX + id] : children;
+      return hasMorePagesForResourceKey(scope, key) ? [...children, MORE_PREFIX + id] : children;
     },
     childrenTransformers: [
-      (_, id, children) => children.filter(child => child.startsWith(MORE_PREFIX) || !filter.result || filter.result.visible.has(child)),
+      (_, id, children) => {
+        const result = filter.result;
+        return result ? children.filter(child => child.startsWith(MORE_PREFIX) || result.visible.has(child)) : children;
+      },
     ],
     stateTransformers: [(_, id, state) => (filter.result?.expanded.has(id) ? { ...state, expanded: true } : state)],
     async load(id) {
-      const node = navNodeInfoResource.get(id);
+      const more = id.startsWith(MORE_PREFIX);
 
-      if (id.startsWith(MORE_PREFIX) || !isAllowed(id) || (node && isScopeLeaf(node))) {
+      if (id === payload.rootId || (!more && data.getNode(id).leaf)) {
         return;
       }
 
       try {
-        if (!(await navigationTreeService.loadNestedNodes(id))) {
-          notificationService.logException(new Error(translate('plugin_ai_scope_load_error')));
-        }
+        await scope.loadChildren(getKey(more ? data.getParent(id)! : id), more);
       } catch (exception: any) {
-        notificationService.logException(exception);
+        if (!more) {
+          data.updateState(id, { expanded: false });
+        }
+
+        notificationService.logException(exception, 'plugin_ai_scope_load_error');
       }
     },
   });
@@ -174,9 +180,8 @@ export const AiScopeDialog: DialogComponent<IAiScopeDialogPayload, string[]> = o
         </Button>
         <Button
           type="button"
-          onClick={() =>
-            resolveDialog(getScopeSelectionRoots([...selection.selectedIds].filter(isAllowed), id => navNodeInfoResource.getParents(id)).sort())
-          }
+          disabled={conversationId != null && selection.selectedIds.size === 0}
+          onClick={() => resolveDialog(getScopeSelectionRoots(selection.selectedIds, getPathParents).sort())}
         >
           {translate('ui_apply')}
         </Button>

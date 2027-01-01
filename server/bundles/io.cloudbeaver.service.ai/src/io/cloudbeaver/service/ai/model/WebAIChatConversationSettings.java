@@ -16,6 +16,7 @@
  */
 package io.cloudbeaver.service.ai.model;
 
+import io.cloudbeaver.DBWebException;
 import io.cloudbeaver.model.session.WebSession;
 import io.cloudbeaver.service.ai.WebAIUtils;
 import org.jkiss.code.NotNull;
@@ -24,7 +25,6 @@ import org.jkiss.dbeaver.Log;
 import org.jkiss.dbeaver.model.DBPDataSourceContainer;
 import org.jkiss.dbeaver.model.ai.AIContextSettingsChatConversation;
 import org.jkiss.dbeaver.model.ai.AIDatabaseScope;
-import org.jkiss.dbeaver.model.app.DBPProject;
 
 import java.util.List;
 
@@ -36,7 +36,7 @@ public class WebAIChatConversationSettings {
     @NotNull
     private final AIContextSettingsChatConversation settings;
     @Nullable
-    private final DBPProject project;
+    private final DBPDataSourceContainer container;
 
     public WebAIChatConversationSettings(
         @NotNull WebSession webSession,
@@ -45,7 +45,7 @@ public class WebAIChatConversationSettings {
     ) {
         this.webSession = webSession;
         this.settings = settings;
-        this.project = container == null ? null : container.getProject();
+        this.container = container;
     }
 
     public boolean isMetaTransferConfirmed() {
@@ -56,8 +56,8 @@ public class WebAIChatConversationSettings {
         return settings.getScope();
     }
 
-    public List<String> getCustomObjectIds() {
-        if (project == null) {
+    public List<String> getCustomObjectIds() throws DBWebException {
+        if (container == null) {
             return List.of();
         }
         String[] customObjectIds = settings.getCustomObjectIds();
@@ -65,8 +65,8 @@ public class WebAIChatConversationSettings {
             return List.of();
         }
         return WebAIUtils.convertObjectIdsToNodePaths(
-            webSession.getProgressMonitor(),
-            project,
+            webSession,
+            container,
             customObjectIds
         );
     }

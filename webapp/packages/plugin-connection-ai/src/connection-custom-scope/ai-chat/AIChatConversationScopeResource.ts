@@ -29,14 +29,16 @@ export class AIChatConversationScopeResource extends CachedMapResource<string, I
     this.aiChatConversationsResource.onItemDelete.addHandler(this.delete.bind(this));
   }
 
-  async updateScope(conversationId: string, scope: AiDatabaseScope): Promise<IAIChatConversationScope> {
+  async loadCustomObjectIds(conversationId: string): Promise<string[]> {
+    const { result } = await this.graphQLService.sdk.getChatConversationScope({ conversationId, withCustomObjectIds: true });
+
+    return result.settings?.customObjectIds ?? [];
+  }
+
+  async updateScope(conversationId: string, scope: AiDatabaseScope, customObjectIds?: string[]): Promise<IAIChatConversationScope> {
     const { conversation } = await this.graphQLService.sdk.updateChatConversation({
       conversationId,
-      config: {
-        settings: {
-          scope,
-        },
-      },
+      config: { settings: { scope, customObjectIds } },
     });
 
     this.set(conversation.id, { id: conversation.id, scope: conversation.settings?.scope ?? null });

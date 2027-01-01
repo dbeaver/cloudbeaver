@@ -33,6 +33,8 @@ import io.cloudbeaver.service.sql.WebSQLContextInfo;
 import jakarta.servlet.http.HttpServletRequest;
 import org.jkiss.code.NotNull;
 import org.jkiss.code.Nullable;
+import org.jkiss.dbeaver.model.DBPPage;
+import org.jkiss.dbeaver.model.navigator.DBNBrowseSettings;
 import org.jkiss.dbeaver.model.rm.RMConstants;
 
 import java.util.List;
@@ -156,6 +158,17 @@ public interface DBWServiceAI extends DBWService {
     boolean cancelChatMessage(
         @NotNull WebSession webSession,
         @NotNull String conversationId
+    ) throws DBWebException;
+
+    @NotNull
+    @WebAction
+    List<WebAIScopeObject> getScopeObjects(
+        @NotNull WebSession webSession,
+        @NotNull DataSourceId dataSourceId,
+        @Nullable String parentId,
+        @Nullable String conversationId,
+        @Nullable DBNBrowseSettings navigatorSettings,
+        @NotNull DBPPage page
     ) throws DBWebException;
 
     @NotNull
