@@ -250,7 +250,10 @@ export class SqlQueryService {
 
   async executeQueries(editorState: ISqlEditorTabState, queries: string[], options?: IQueryExecutionOptions): Promise<void> {
     await this.onQueryExecution.execute(editorState);
+    await this.asyncTaskInfoService.runTaskSequence(() => this.executeScript(editorState, queries, options));
+  }
 
+  private async executeScript(editorState: ISqlEditorTabState, queries: string[], options?: IQueryExecutionOptions): Promise<void> {
     try {
       const dataSource = this.sqlDataSourceService.get(editorState.editorId);
 

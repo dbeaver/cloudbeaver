@@ -29,6 +29,7 @@ export class AsyncTaskInfoService extends Disposable {
   private readonly tasks: Map<string, AsyncTask>;
   private readonly taskIdAliases: Map<string, string>;
   private readonly pendingEvents: Map<string, IBaseAsyncTaskEvent[]>;
+  private readonly subscriptionHolds = new Set<symbol>();
   private connection: Subscription | null;
   private onEventUnsubscribe: Unsubscribe | null;
 
@@ -64,6 +65,10 @@ export class AsyncTaskInfoService extends Disposable {
   }
 
   private async handleEvent(data: IBaseAsyncTaskEvent) {
+    if (this.tasks.size === 0) {
+      return;
+    }
+
     const task = this.getTask(data.taskId);
 
     if (!task) {
@@ -82,8 +87,41 @@ export class AsyncTaskInfoService extends Disposable {
   }
 
   override dispose(): void {
+    this.subscriptionHolds.clear();
+    this.pendingEvents.clear();
     this.connection?.unsubscribe();
     this.onEventUnsubscribe?.();
+  }
+
+  /** Keep the task subscription open between tasks until the action settles. */
+  async runTaskSequence<T>(action: () => Promise<T>): Promise<T> {
+    const release = this.holdSubscription();
+
+    try {
+      return await action();
+    } finally {
+      release();
+    }
+  }
+
+  private holdSubscription(): Unsubscribe {
+    const id = Symbol();
+    this.subscriptionHolds.add(id);
+
+    return () => {
+      if (this.subscriptionHolds.delete(id)) {
+        this.disconnectIfIdle();
+      }
+    };
+  }
+
+  private disconnectIfIdle(): void {
+    if (this.tasks.size > 0 || this.subscriptionHolds.size > 0) {
+      return;
+    }
+
+    this.connection?.unsubscribe();
+    this.connection = null;
   }
 
   create(getter: () => Promise<AsyncTaskInfo>): AsyncTask {
@@ -110,7 +148,7 @@ export class AsyncTaskInfoService extends Disposable {
       }
     });
 
-    if (this.tasks.size === 1) {
+    if (!this.connection || this.connection.closed) {
       this.connection = this.asyncTaskInfoEventHandler.eventsSubject.connect();
     }
 
@@ -169,9 +207,10 @@ export class AsyncTaskInfoService extends Disposable {
     }
 
     if (this.tasks.size === 0) {
-      this.connection?.unsubscribe();
-      this.connection = null;
+      this.pendingEvents.clear();
     }
+
+    this.disconnectIfIdle();
 
     if (task.info !== null) {
       await this.graphQLService.sdk.getAsyncTaskInfo({
