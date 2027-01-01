@@ -18,6 +18,7 @@ import { GraphQLService, type SqlDataFilterConstraint, type SqlReferenceColumnMa
 import { isObjectsEqual } from '@cloudbeaver/core-utils';
 import {
   DatabaseDataModel,
+  DataOrderingService,
   DataViewerService,
   DataViewerSettingsService,
   GridViewAction,
@@ -48,6 +49,7 @@ export function useReferencesDataModel(
   const serviceProvider = useService(IServiceProvider);
   const graphQLService = useService(GraphQLService);
   const asyncTaskInfoService = useService(AsyncTaskInfoService);
+  const dataOrderingService = useService(DataOrderingService);
   const dataViewerSettingsService = useService(DataViewerSettingsService);
   const connectionExecutionContextService = useService(ConnectionExecutionContextService);
   const dataViewerService = useService(DataViewerService);
@@ -78,7 +80,13 @@ export function useReferencesDataModel(
         };
       }
 
-      const source = new DataViewerReferencesDataSource(serviceProvider, connectionExecutionContextService, graphQLService, asyncTaskInfoService);
+      const source = new DataViewerReferencesDataSource(
+        serviceProvider,
+        connectionExecutionContextService,
+        graphQLService,
+        asyncTaskInfoService,
+        dataOrderingService,
+      );
 
       source.setKeepExecutionContextOnDispose(true);
 

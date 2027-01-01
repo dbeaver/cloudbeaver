@@ -17,6 +17,7 @@ import { isObjectsEqual } from '@cloudbeaver/core-utils';
 import {
   DatabaseDataAccessMode,
   DatabaseDataModel,
+  DataOrderingService,
   DataViewerSettingsService,
   type IDatabaseDataModel,
   ResultSetDataSource,
@@ -36,11 +37,13 @@ export function useGroupingDataModel(
   sourceModel: IDatabaseDataModel<ResultSetDataSource>,
   sourceResultIndex: number,
   state: IGroupingQueryState & IDVResultSetGroupingPresentationState,
+  onModelCreated: (modelId: string) => void,
 ): IGroupingDataModel {
   const tableViewerStorageService = useService(TableViewerStorageService);
   const serviceProvider = useService(IServiceProvider);
   const graphQLService = useService(GraphQLService);
   const asyncTaskInfoService = useService(AsyncTaskInfoService);
+  const dataOrderingService = useService(DataOrderingService);
   const dataViewerSettingsService = useService(DataViewerSettingsService);
   const commonDialogService = useService(CommonDialogService);
   const asyncTaskInfoEventHandler = useService(AsyncTaskInfoEventHandler);
@@ -66,11 +69,18 @@ export function useGroupingDataModel(
         };
       }
 
-      const source = new GroupingDataSource(serviceProvider, commonDialogService, asyncTaskInfoEventHandler, graphQLService, asyncTaskInfoService);
+      const source = new GroupingDataSource(
+        serviceProvider,
+        commonDialogService,
+        asyncTaskInfoEventHandler,
+        graphQLService,
+        asyncTaskInfoService,
+        dataOrderingService,
+      );
 
       source.setKeepExecutionContextOnDispose(true);
       const model = tableViewerStorageService.add(new DatabaseDataModel(source));
-      state.modelId = model.id;
+      onModelCreated(model.id);
 
       model.setAccess(DatabaseDataAccessMode.Readonly).setCountGain(dataViewerSettingsService.getDefaultRowsCount()).setSlice(0);
 

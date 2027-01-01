@@ -63,6 +63,10 @@
   "settings_data_editor_fetch_max_description": "最大查询数据行数",
   "settings_data_editor_fetch_default_name": "默认查询数量",
   "settings_data_editor_fetch_default_description": "默认查询数据行数",
+  "settings_data_editor_ordering_mode": "排序模式",
+  "settings_data_editor_ordering_mode_description": "客户端仅对已加载的行进行排序。在服务器上排序可能会重新执行查询。",
+  "settings_data_editor_ordering_server": "始终在服务器上排序",
+  "settings_data_editor_ordering_client": "始终在客户端排序",
   "plugin_data_viewer_no_available_presentation": "无可用展示项",
   "plugin_data_viewer_result_set_save_success": "保存成功",
   "plugin_data_viewer_fetch_size": "查询数量"

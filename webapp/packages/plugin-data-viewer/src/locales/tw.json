@@ -63,6 +63,10 @@
   "settings_data_editor_fetch_max_description": "可擷取的資料列數目上限",
   "settings_data_editor_fetch_default_name": "預設擷取筆數",
   "settings_data_editor_fetch_default_description": "預設擷取的資料列數目",
+  "settings_data_editor_ordering_mode": "排序模式",
+  "settings_data_editor_ordering_mode_description": "用戶端只會排序已載入的資料列。在伺服器上排序可能會重新執行查詢。",
+  "settings_data_editor_ordering_server": "一律在伺服器上排序",
+  "settings_data_editor_ordering_client": "一律在用戶端排序",
   "plugin_data_viewer_no_available_presentation": "沒有可用的呈現方式",
   "plugin_data_viewer_result_set_save_success": "已成功儲存",
   "plugin_data_viewer_fetch_size": "擷取筆數"

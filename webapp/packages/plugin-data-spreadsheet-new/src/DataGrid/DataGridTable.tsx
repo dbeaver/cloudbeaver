@@ -305,8 +305,9 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
 
     return () => {
       tableData.editor?.action.removeHandler(syncEditor);
+      selectionAction.actions.removeHandler(syncFocus);
     };
-  }, [tableData.editor, selectionAction, handlers, tableData]);
+  }, [tableData.editor, selectionAction, handlers, tableData, simple]);
 
   useLayoutEffect(() => {
     if (!historyAction) {
@@ -413,11 +414,10 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
     );
   }
 
-  const cell = useCreateGridReactiveValue(
-    getCell,
-    (onValueChange, rowIdx, colIdx) => reaction(() => getCell(rowIdx, colIdx), onValueChange),
-    [tableData, formatting],
-  );
+  const cell = useCreateGridReactiveValue(getCell, (onValueChange, rowIdx, colIdx) => reaction(() => getCell(rowIdx, colIdx), onValueChange), [
+    tableData,
+    formatting,
+  ]);
 
   function getCellText(rowIdx: number, colIdx: number) {
     const row = tableData.rows[rowIdx];
@@ -563,12 +563,9 @@ export const DataGridTable = observer<IDataPresentationProps>(function DataGridT
       return;
     }
 
-    const constraintsAction = model.source.tryGetAction(resultIndex, IDatabaseDataConstraintAction);
-    const currentOrder = constraintsAction!.getOrder(resultColumn.position);
-    const nextOrder = getNextOrder(currentOrder);
-    await model.request(() => {
-      constraintsAction!.setOrder(resultColumn.position, nextOrder, isMultiple);
-    });
+    const constraints = model.source.getAction(resultIndex, IDatabaseDataConstraintAction);
+    const nextOrder = getNextOrder(constraints.getOrder(resultColumn.position));
+    await constraints.applyColumnOrder(resultColumn.position, nextOrder, isMultiple);
   }
 
   function handleCellChange(rowIdx: number, colIdx: number, value: string) {

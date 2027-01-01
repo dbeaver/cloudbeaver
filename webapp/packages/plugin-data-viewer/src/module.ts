@@ -55,6 +55,11 @@ import { ResultSetCacheAction } from './DatabaseDataModel/Actions/ResultSet/Resu
 import { IDatabaseDataResult } from './DatabaseDataModel/IDatabaseDataResult.js';
 import { IDatabaseDataConstraintAction } from './DatabaseDataModel/Actions/IDatabaseDataConstraintAction.js';
 import { DatabaseDataConstraintAction } from './DatabaseDataModel/Actions/DatabaseDataConstraintAction.js';
+import { ClientOrderingHandler } from './DatabaseDataModel/Ordering/ClientOrderingHandler.js';
+import { DataOrderingService } from './DatabaseDataModel/Ordering/DataOrderingService.js';
+import { DataValueComparatorService } from './DatabaseDataModel/Ordering/DataValueComparatorService.js';
+import { IDataOrderingHandler } from './DatabaseDataModel/Ordering/IDataOrderingHandler.js';
+import { ServerOrderingHandler } from './DatabaseDataModel/Ordering/ServerOrderingHandler.js';
 
 export default ModuleRegistry.add({
   name: '@cloudbeaver/plugin-data-viewer',
@@ -86,6 +91,10 @@ export default ModuleRegistry.add({
       .addSingleton(DataViewerTabService)
       .addSingleton(DataViewerTableService)
       .addSingleton(DataViewerSettingsService)
+      .addSingleton(DataOrderingService)
+      .addSingleton(DataValueComparatorService)
+      .addSingleton(IDataOrderingHandler, ServerOrderingHandler)
+      .addSingleton(IDataOrderingHandler, ClientOrderingHandler)
       .addSingleton(DataViewerService)
       .addSingleton(DataViewerDataChangeConfirmationService)
       .addSingleton(DataViewerBootstrap)

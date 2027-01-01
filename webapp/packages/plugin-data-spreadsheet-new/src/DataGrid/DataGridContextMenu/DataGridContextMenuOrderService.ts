@@ -50,9 +50,7 @@ export class DataGridContextMenuOrderService {
       throw new Error(`Failed to get result column info for the following column index: "${column.index}"`);
     }
 
-    await model.request(() => {
-      constraints.setOrder(resultColumn.position, order, true);
-    });
+    await constraints.applyColumnOrder(resultColumn.position, order, true);
   }
 
   register(): void {
@@ -138,9 +136,7 @@ export class DataGridContextMenuOrderService {
           case ACTION_DATA_GRID_ORDERING_DISABLE_ALL: {
             const constraints = model.source.getAction(resultIndex, IDatabaseDataConstraintAction);
 
-            await model.request(() => {
-              constraints.deleteOrders();
-            });
+            await constraints.resetColumnOrders();
 
             break;
           }

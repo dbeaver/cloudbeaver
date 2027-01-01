@@ -203,9 +203,7 @@ export class SpreadsheetBootstrap extends Bootstrap {
 
           const constraints = model.source.getAction(resultIndex, IDatabaseDataConstraintAction);
 
-          await model.request(() => {
-            constraints.deleteData();
-          });
+          await constraints.resetDataConstraints();
         }
 
         if (action === ACTION_DATA_GRID_PIN_COLUMN) {

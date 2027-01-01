@@ -63,6 +63,10 @@
   "settings_data_editor_fetch_max_description": "Максимальна кількість рядків для отримання",
   "settings_data_editor_fetch_default_name": "Типовий обсяг вибірки",
   "settings_data_editor_fetch_default_description": "Типова кількість рядків для отримання",
+  "settings_data_editor_ordering_mode": "Режим сортування",
+  "settings_data_editor_ordering_mode_description": "Клієнт сортує лише завантажені рядки. Сортування на сервері може призвести до повторного виконання запиту.",
+  "settings_data_editor_ordering_server": "Завжди на сервері",
+  "settings_data_editor_ordering_client": "Завжди на клієнті",
   "plugin_data_viewer_no_available_presentation": "Немає доступного подання",
   "plugin_data_viewer_result_set_save_success": "Успішно збережено",
   "plugin_data_viewer_fetch_size": "Обсяг вибірки"

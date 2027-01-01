@@ -77,6 +77,9 @@ export * from './DatabaseDataModel/IDatabaseDataResult.js';
 export * from './DatabaseDataModel/IDatabaseDataSource.js';
 export * from './DatabaseDataModel/IDatabaseResultSet.js';
 export * from './DatabaseDataModel/Order.js';
+export * from './DatabaseDataModel/Ordering/IDataOrderingHandler.js';
+export * from './DatabaseDataModel/Ordering/DataOrderingService.js';
+export * from './DatabaseDataModel/Ordering/DataValueComparatorService.js';
 export * from './DataViewerService.js';
 export * from './useDataViewerModel.js';
 

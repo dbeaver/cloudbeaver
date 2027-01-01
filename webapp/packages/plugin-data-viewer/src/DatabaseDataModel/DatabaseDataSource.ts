@@ -327,11 +327,15 @@ export abstract class DatabaseDataSource<TOptions, TResult extends IDatabaseData
       this.lastAction = this.refreshData.bind(this);
 
       if (this.prevOptions) {
-        this._options = toJS(this.prevOptions);
+        this._options = this.getRefreshOptions(this.prevOptions);
       }
 
       return this.requestDataAction();
     });
+  }
+
+  protected getRefreshOptions(previous: Readonly<TOptions>): TOptions {
+    return toJS(previous);
   }
 
   async saveData(): Promise<void> {

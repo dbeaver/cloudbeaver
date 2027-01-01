@@ -63,6 +63,10 @@
   "settings_data_editor_fetch_max_description": "Maksymalna liczba wierszy do pobrania",
   "settings_data_editor_fetch_default_name": "Domyślny rozmiar pobierania",
   "settings_data_editor_fetch_default_description": "Domyślna liczba wierszy do pobrania",
+  "settings_data_editor_ordering_mode": "Tryb sortowania",
+  "settings_data_editor_ordering_mode_description": "Klient sortuje tylko wczytane wiersze. Sortowanie na serwerze może spowodować ponowne wykonanie zapytania.",
+  "settings_data_editor_ordering_server": "Zawsze na serwerze",
+  "settings_data_editor_ordering_client": "Zawsze po stronie klienta",
   "plugin_data_viewer_no_available_presentation": "Brak dostępnej prezentacji",
   "plugin_data_viewer_result_set_save_success": "Zapisano pomyślnie",
   "plugin_data_viewer_fetch_size": "Rozmiar pobierania"

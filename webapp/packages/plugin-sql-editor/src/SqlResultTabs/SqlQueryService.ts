@@ -14,6 +14,7 @@ import { AsyncTaskInfoEventHandler, AsyncTaskInfoService } from '@cloudbeaver/co
 import { GraphQLService } from '@cloudbeaver/core-sdk';
 import {
   DatabaseDataModel,
+  DataOrderingService,
   DataViewerDataChangeConfirmationService,
   DataViewerService,
   DataViewerSettingsService,
@@ -75,6 +76,7 @@ export function SqlScriptErrorContext(): ISqlScriptErrorContext {
   ConnectionExecutionContextService,
   SqlQueryResultService,
   AsyncTaskInfoService,
+  DataOrderingService,
   DataViewerDataChangeConfirmationService,
   DataViewerService,
   SqlDataSourceService,
@@ -97,6 +99,7 @@ export class SqlQueryService {
     private readonly connectionExecutionContextService: ConnectionExecutionContextService,
     private readonly sqlQueryResultService: SqlQueryResultService,
     private readonly asyncTaskInfoService: AsyncTaskInfoService,
+    private readonly dataOrderingService: DataOrderingService,
     private readonly dataViewerDataChangeConfirmationService: DataViewerDataChangeConfirmationService,
     private readonly dataViewerService: DataViewerService,
     private readonly sqlDataSourceService: SqlDataSourceService,
@@ -196,6 +199,7 @@ export class SqlQueryService {
           this.asyncTaskInfoEventHandler,
           this.graphQLService,
           this.asyncTaskInfoService,
+          this.dataOrderingService,
         );
 
         model = this.tableViewerStorageService.add(new DatabaseDataModel(source));
@@ -303,6 +307,7 @@ export class SqlQueryService {
             this.asyncTaskInfoEventHandler,
             this.graphQLService,
             this.asyncTaskInfoService,
+            this.dataOrderingService,
           );
 
           model = this.tableViewerStorageService.add(new DatabaseDataModel(source));

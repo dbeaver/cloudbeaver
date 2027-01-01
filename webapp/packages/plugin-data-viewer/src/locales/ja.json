@@ -63,6 +63,10 @@
   "settings_data_editor_fetch_max_description": "取得する行数の上限",
   "settings_data_editor_fetch_default_name": "既定の取得件数",
   "settings_data_editor_fetch_default_description": "取得する既定の行数",
+  "settings_data_editor_ordering_mode": "並べ替えモード",
+  "settings_data_editor_ordering_mode_description": "クライアントでは読み込み済みの行のみを並べ替えます。サーバーで並べ替えると、クエリが再実行されることがあります。",
+  "settings_data_editor_ordering_server": "常にサーバーで実行",
+  "settings_data_editor_ordering_client": "常にクライアントで実行",
   "plugin_data_viewer_no_available_presentation": "利用可能な表示形式がありません",
   "plugin_data_viewer_result_set_save_success": "保存しました",
   "plugin_data_viewer_fetch_size": "取得件数"

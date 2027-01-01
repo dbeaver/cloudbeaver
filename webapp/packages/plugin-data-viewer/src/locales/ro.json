@@ -63,6 +63,10 @@
   "settings_data_editor_fetch_max_description": "Numărul maxim de rânduri de preluat",
   "settings_data_editor_fetch_default_name": "Dimensiunea implicită a preluării",
   "settings_data_editor_fetch_default_description": "Numărul implicit de rânduri de preluat",
+  "settings_data_editor_ordering_mode": "Mod de sortare",
+  "settings_data_editor_ordering_mode_description": "Clientul sortează doar rândurile încărcate. Sortarea pe server poate executa din nou interogarea.",
+  "settings_data_editor_ordering_server": "Întotdeauna pe server",
+  "settings_data_editor_ordering_client": "Întotdeauna pe client",
   "plugin_data_viewer_no_available_presentation": "Nu există vizualizări disponibile",
   "plugin_data_viewer_result_set_save_success": "Salvat cu succes",
   "plugin_data_viewer_fetch_size": "Dimensiunea preluării"

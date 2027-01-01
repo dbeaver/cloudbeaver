@@ -14,9 +14,13 @@ import type { IDatabaseDataOptions } from '../IDatabaseDataOptions.js';
 import { IDatabaseDataSource } from '../IDatabaseDataSource.js';
 import type { IDatabaseResultSet } from '../IDatabaseResultSet.js';
 import { EOrder, type Order } from '../Order.js';
+import { DataOrderingService } from '../Ordering/DataOrderingService.js';
+import { deleteOrderFromConstraint, isFilterConstraint, isOrderConstraint } from '../Ordering/orderConstraints.js';
 import type { IDatabaseDataConstraintAction } from './IDatabaseDataConstraintAction.js';
 import { injectable } from '@cloudbeaver/core-di';
 import { IDatabaseDataResult } from '../IDatabaseDataResult.js';
+
+export { isFilterConstraint, isOrderConstraint } from '../Ordering/orderConstraints.js';
 
 export const IS_NULL_ID = 'IS_NULL';
 export const IS_NOT_NULL_ID = 'IS_NOT_NULL';
@@ -57,7 +61,7 @@ export function applyPersistedDataFilterConstraints<TOptions extends IDatabaseDa
   });
 }
 
-@injectable(() => [IDatabaseDataSource, IDatabaseDataResult])
+@injectable(() => [IDatabaseDataSource, IDatabaseDataResult, DataOrderingService])
 export class DatabaseDataConstraintAction
   extends DatabaseDataAction<IDatabaseDataOptions, IDatabaseResultSet>
   implements IDatabaseDataConstraintAction<IDatabaseResultSet>
@@ -84,24 +88,50 @@ export class DatabaseDataConstraintAction
     return this.source.options.constraints.filter(isFilterConstraint);
   }
 
-  constructor(source: IDatabaseDataSource, result: IDatabaseDataResult) {
+  constructor(
+    source: IDatabaseDataSource,
+    result: IDatabaseDataResult,
+    private readonly dataOrderingService: DataOrderingService,
+  ) {
     super(source as unknown as IDatabaseDataSource<any, IDatabaseResultSet>, result as IDatabaseResultSet);
     updateConstraintsForResult(source as unknown as IDatabaseDataSource<any, IDatabaseResultSet>, result as IDatabaseResultSet);
 
-    makeObservable(this, {
+    makeObservable<this, 'setOrder' | 'deleteOrders' | 'deleteData'>(this, {
       orderConstraints: computed,
       filterConstraints: computed,
       deleteAll: action,
       deleteFilter: action,
       deleteFilters: action,
       deleteOrders: action,
-      deleteOrder: action,
       deleteDataFilters: action,
       deleteData: action,
       setWhereFilter: action,
       setFilter: action,
       setOrder: action,
     });
+  }
+
+  applyColumnOrder(attributePosition: number, order: Order, multiple: boolean): Promise<void> {
+    return this.applyOrdering(() => this.setOrder(attributePosition, order, multiple));
+  }
+
+  resetColumnOrders(): Promise<void> {
+    return this.applyOrdering(() => this.deleteOrders());
+  }
+
+  resetDataConstraints(): Promise<void> {
+    const applied = this.source.prevOptions;
+    const reset = () => this.deleteData();
+
+    if (applied?.whereFilter || applied?.constraints.some(isFilterConstraint)) {
+      return this.source.requestData(reset);
+    }
+
+    return this.applyOrdering(reset);
+  }
+
+  private applyOrdering(change: () => void): Promise<void> {
+    return this.dataOrderingService.apply({ source: this.source, result: this.result, change });
   }
 
   private deleteConstraint(attributePosition: number) {
@@ -167,7 +197,7 @@ export class DatabaseDataConstraintAction
     this.source.options.constraints = newConstraints;
   }
 
-  deleteOrders(): void {
+  private deleteOrders(): void {
     if (!this.source.options) {
       throw new Error('Options must be provided');
     }
@@ -185,15 +215,6 @@ export class DatabaseDataConstraintAction
     this.source.options.constraints = newConstraints;
   }
 
-  deleteOrder(attributePosition: number): void {
-    const constraint = this.get(attributePosition);
-
-    if (constraint) {
-      deleteOrderFromConstraint(constraint);
-      this.deleteEmptyConstraint(attributePosition);
-    }
-  }
-
   deleteDataFilters(): void {
     if (!this.source.options) {
       throw new Error('Options must be provided');
@@ -203,7 +224,7 @@ export class DatabaseDataConstraintAction
     this.resetWhereFilter();
   }
 
-  deleteData(): void {
+  private deleteData(): void {
     if (!this.source.options) {
       throw new Error('Options must be provided');
     }
@@ -220,7 +241,7 @@ export class DatabaseDataConstraintAction
     this.source.options.whereFilter = value;
   }
 
-  resetWhereFilter(): void {
+  private resetWhereFilter(): void {
     this.setWhereFilter('');
   }
 
@@ -257,7 +278,7 @@ export class DatabaseDataConstraintAction
     this.source.options.constraints.push(constraint);
   }
 
-  setOrder(attributePosition: number, order: Order, multiple: boolean): void {
+  private setOrder(attributePosition: number, order: Order, multiple: boolean): void {
     if (!this.source.options) {
       throw new Error('Options must be provided');
     }
@@ -415,21 +436,6 @@ export function wrapOperationArgument(operationId: string, argument: unknown): s
   }
 
   return String(argument);
-}
-
-export function isFilterConstraint(constraint: SqlDataFilterConstraint): boolean {
-  return constraint.operator !== undefined;
-}
-
-export function isOrderConstraint(constraint: SqlDataFilterConstraint): boolean {
-  return constraint.orderAsc !== undefined;
-}
-
-function deleteOrderFromConstraint(constraint: SqlDataFilterConstraint) {
-  delete constraint.orderAsc;
-  delete constraint.orderPosition;
-
-  return constraint;
 }
 
 function deleteLogicalOperationFromConstraint(constraint: SqlDataFilterConstraint) {

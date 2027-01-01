@@ -63,6 +63,10 @@
   "settings_data_editor_fetch_max_description": "Numero massimo di righe da recuperare",
   "settings_data_editor_fetch_default_name": "Dimensione di recupero predefinita",
   "settings_data_editor_fetch_default_description": "Numero predefinito di righe da recuperare",
+  "settings_data_editor_ordering_mode": "Modalità di ordinamento",
+  "settings_data_editor_ordering_mode_description": "Il client ordina solo le righe caricate. L'ordinamento sul server può rieseguire la query.",
+  "settings_data_editor_ordering_server": "Sempre sul server",
+  "settings_data_editor_ordering_client": "Sempre sul client",
   "plugin_data_viewer_no_available_presentation": "Nessuna presentazione disponibile",
   "plugin_data_viewer_result_set_save_success": "Salvato correttamente",
   "plugin_data_viewer_fetch_size": "Dimensione di recupero"

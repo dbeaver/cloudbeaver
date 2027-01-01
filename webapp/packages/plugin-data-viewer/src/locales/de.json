@@ -63,6 +63,10 @@
   "settings_data_editor_fetch_max_description": "Maximale Anzahl von Zeilen zum Abrufen",
   "settings_data_editor_fetch_default_name": "Standard-Abrufgröße",
   "settings_data_editor_fetch_default_description": "Standardanzahl abzurufender Zeilen",
+  "settings_data_editor_ordering_mode": "Sortiermodus",
+  "settings_data_editor_ordering_mode_description": "Der Client sortiert nur die geladenen Zeilen. Beim Sortieren auf dem Server kann die Abfrage erneut ausgeführt werden.",
+  "settings_data_editor_ordering_server": "Immer auf dem Server",
+  "settings_data_editor_ordering_client": "Immer auf dem Client",
   "plugin_data_viewer_no_available_presentation": "Keine Darstellung verfügbar",
   "plugin_data_viewer_result_set_save_success": "Erfolgreich gespeichert",
   "plugin_data_viewer_fetch_size": "Abrufgröße"

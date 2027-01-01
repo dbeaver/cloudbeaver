@@ -22,12 +22,17 @@ import { DATA_EDITOR_SETTINGS_GROUP } from './DATA_EDITOR_SETTINGS_GROUP.js';
 const FETCH_MIN = 10;
 const FETCH_MAX = 5000;
 const DEFAULT_FETCH_SIZE = 200;
+const ORDERING_MODES = [
+  { value: 'CLIENT_SIDE', name: 'settings_data_editor_ordering_client' },
+  { value: 'SERVER_SIDE', name: 'settings_data_editor_ordering_server' },
+] as const;
 
 const defaultSettings = schema.object({
   'plugin.data-viewer.disableDataEditorRead': schemaExtra.stringedBoolean().default(false),
   'plugin.data-viewer.disableEdit': schemaExtra.stringedBoolean().default(false),
   'plugin.data-viewer.disableCopyData': schemaExtra.stringedBoolean().default(false),
   'plugin.data-viewer.fetchMax': schema.coerce.number().min(FETCH_MIN).default(FETCH_MAX),
+  'resultset.order.mode': schema.enum(ORDERING_MODES.map(option => option.value)).default('SERVER_SIDE'),
   'resultset.maxrows': schema.coerce.number().min(FETCH_MIN).max(FETCH_MAX).default(DEFAULT_FETCH_SIZE),
   'plugin.data-viewer.export.disabled': schemaExtra.stringedBoolean().default(false),
   'plugin.data-viewer.sqlFilterEnabled': schemaExtra.stringedBoolean().default(true),
@@ -35,6 +40,7 @@ const defaultSettings = schema.object({
 
 export type DataViewerSettingsSchema = typeof defaultSettings;
 export type DataViewerSettings = schema.infer<DataViewerSettingsSchema>;
+export type OrderingMode = DataViewerSettings['resultset.order.mode'];
 
 @injectable(() => [
   SettingsProviderService,
@@ -74,6 +80,10 @@ export class DataViewerSettingsService {
 
   get defaultFetchSize(): number {
     return this.settings.getValue('resultset.maxrows');
+  }
+
+  get orderingMode(): OrderingMode {
+    return this.settings.getValue('resultset.order.mode');
   }
 
   readonly settings: SettingsProvider<DataViewerSettingsSchema>;
@@ -139,6 +149,15 @@ export class DataViewerSettingsService {
 
     this.settingsManagerService.registerSettings<typeof defaultSettings>(() => {
       const settings: ISettingDescription<DataViewerSettings>[] = [
+        {
+          key: 'resultset.order.mode',
+          access: { scope: ['client'] },
+          type: ESettingsValueType.Select,
+          name: 'settings_data_editor_ordering_mode',
+          description: 'settings_data_editor_ordering_mode_description',
+          group: DATA_EDITOR_SETTINGS_GROUP,
+          options: [...ORDERING_MODES],
+        },
         {
           key: 'plugin.data-viewer.fetchMax',
           access: {

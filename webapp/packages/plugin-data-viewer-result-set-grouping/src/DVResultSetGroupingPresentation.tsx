@@ -50,7 +50,10 @@ export const DVResultSetGroupingPresentation: DataPresentationComponent = observ
   const style = useS(styles);
 
   const translate = useTranslate();
-  const model = useGroupingDataModel(originalModel, resultIndex, state);
+  const model = useGroupingDataModel(originalModel, resultIndex, state, modelId => {
+    state.modelId = modelId;
+  });
+
   const dnd = useGroupingDnDColumns(state, originalModel, model);
 
   return (

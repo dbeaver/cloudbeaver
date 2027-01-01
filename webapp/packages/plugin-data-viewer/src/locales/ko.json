@@ -63,6 +63,10 @@
   "settings_data_editor_fetch_max_description": "가져올 최대 행 수",
   "settings_data_editor_fetch_default_name": "기본 가져오기 크기",
   "settings_data_editor_fetch_default_description": "가져올 기본 행 수",
+  "settings_data_editor_ordering_mode": "정렬 모드",
+  "settings_data_editor_ordering_mode_description": "클라이언트는 불러온 행만 정렬합니다. 서버에서 정렬하면 쿼리가 다시 실행될 수 있습니다.",
+  "settings_data_editor_ordering_server": "항상 서버에서 정렬",
+  "settings_data_editor_ordering_client": "항상 클라이언트에서 정렬",
   "plugin_data_viewer_no_available_presentation": "사용 가능한 표시 형식이 없습니다",
   "plugin_data_viewer_result_set_save_success": "저장되었습니다",
   "plugin_data_viewer_fetch_size": "가져오기 크기"
