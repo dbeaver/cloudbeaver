@@ -41,12 +41,17 @@ jobs:
 
       - shell: bash
         env:
-          BASE_REF: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.sha }}
         run: |
           pnpm install --frozen-lockfile
-          git fetch --depth=1 origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
-          git diff --relative --name-only --diff-filter=ACMRT -z "origin/$BASE_REF" "$HEAD_SHA" -- packages/ > "$RUNNER_TEMP/lint-files"
+          # A branch creation push has no previous commit to compare against.
+          if [[ "$BASE_SHA" =~ ^0+$ ]]; then
+            pnpm exec oxlint packages/
+            exit 0
+          fi
+          git fetch --depth=1 origin "$BASE_SHA"
+          git diff --relative --name-only --diff-filter=ACMRT -z "$BASE_SHA" "$HEAD_SHA" -- packages/ > "$RUNNER_TEMP/lint-files"
           mapfile -d '' -t files < "$RUNNER_TEMP/lint-files"
           if (( ${#files[@]} )); then
             # Run Oxlint directly to keep file paths out of pnpm's lifecycle environment.
