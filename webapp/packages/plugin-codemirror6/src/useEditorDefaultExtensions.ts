@@ -8,9 +8,10 @@
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 import { bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit, syntaxHighlighting } from '@codemirror/language';
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
-import { Compartment, type Extension } from '@codemirror/state';
+import { Compartment, EditorState, type Extension } from '@codemirror/state';
 import {
   crosshairCursor,
+  drawSelection,
   dropCursor,
   EditorView,
   highlightActiveLine,
@@ -111,7 +112,7 @@ const extensionMap = {
   highlightActiveLineGutter,
   highlightActiveLine,
   indentOnInput,
-  rectangularSelection,
+  rectangularSelection: () => [rectangularSelection(), EditorState.allowMultipleSelections.of(true), drawSelection()],
   keymap: () => keymap.of(DEFAULT_KEY_MAP),
   lineWrapping: () => EditorView.lineWrapping,
   tabIndentation: () => indentUnit.of(EDITOR_INDENT_UNIT),
