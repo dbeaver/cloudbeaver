@@ -44,6 +44,7 @@
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_os": "OS 형식 사용",
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_none": "없음",
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_description": "선택한 로케일에 따라 숫자와 날짜 형식을 사용합니다. (!) 이는 데이터 표시에만 영향을 줍니다. 편집에는 원시 값을 사용해야 합니다.",
+  "plugin_data_spreadsheet_new_settings_max_fraction_digits": "최대 소수 자릿수",
   "data_grid_table_generate_sql": "SQL 생성",
   "data_grid_table_generate_sql_insert": "INSERT",
   "data_grid_table_generate_sql_insert_tooltip": "INSERT 문 생성",

@@ -44,6 +44,7 @@
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_os": "استخدام تنسيق نظام التشغيل",
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_none": "بلا",
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_description": "استخدام تنسيق الأرقام والتواريخ وفق الإعدادات المحلية المحددة. (!) يؤثر هذا في عرض البيانات فقط؛ يجب استخدام القيم الخام للتحرير.",
+  "plugin_data_spreadsheet_new_settings_max_fraction_digits": "أقصى عدد من المنازل العشرية",
   "data_grid_table_generate_sql": "توليد SQL",
   "data_grid_table_generate_sql_insert": "INSERT",
   "data_grid_table_generate_sql_insert_tooltip": "توليد عبارة INSERT",

@@ -44,6 +44,7 @@
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_os": "Folosește formatarea sistemului de operare",
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_none": "Niciuna",
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_description": "Folosește formatarea numerelor și datelor conform setărilor regionale selectate. (!) Aceasta afectează doar afișarea datelor; pentru editare trebuie folosite valorile brute.",
+  "plugin_data_spreadsheet_new_settings_max_fraction_digits": "Numărul maxim de zecimale",
   "data_grid_table_generate_sql": "Generează SQL",
   "data_grid_table_generate_sql_insert": "INSERT",
   "data_grid_table_generate_sql_insert_tooltip": "Generează instrucțiunea INSERT",

@@ -44,6 +44,7 @@
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_os": "OS-Formatierung verwenden",
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_none": "Keine",
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_description": "Zahlen und Datumsangaben gemäß dem ausgewählten Gebietsschema formatieren. (!) Dies betrifft nur die Darstellung; zum Bearbeiten sollten Rohwerte verwendet werden.",
+  "plugin_data_spreadsheet_new_settings_max_fraction_digits": "Maximale Anzahl an Nachkommastellen",
   "data_grid_table_generate_sql": "SQL generieren",
   "data_grid_table_generate_sql_insert": "INSERT",
   "data_grid_table_generate_sql_insert_tooltip": "INSERT-Anweisung generieren",

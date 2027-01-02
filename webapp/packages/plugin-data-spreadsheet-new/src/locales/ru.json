@@ -44,6 +44,7 @@
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_os": "Использовать системное форматирование",
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_none": "Нет",
   "plugin_data_spreadsheet_new_settings_use_locale_formatting_description": "Использовать форматирование для чисел и дат в соответствии с выбранной локалью. (!) Это влияет только на представление данных; для редактирования должны использоваться исходные значения.",
+  "plugin_data_spreadsheet_new_settings_max_fraction_digits": "Максимальное число знаков после запятой",
   "data_grid_table_generate_sql": "Сгенерировать SQL",
   "data_grid_table_generate_sql_insert": "INSERT",
   "data_grid_table_generate_sql_insert_tooltip": "Сгенерировать INSERT-запрос",

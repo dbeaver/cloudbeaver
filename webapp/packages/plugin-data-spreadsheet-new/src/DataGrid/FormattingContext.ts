@@ -20,7 +20,7 @@ export interface IDataGridFormatters {
   dateTime: Intl.DateTimeFormat;
   dateOnly: Intl.DateTimeFormat;
   timeOnly: Intl.DateTimeFormat;
-  number: Intl.NumberFormat;
+  formatNumber: (value: string, scale?: number) => string;
 }
 
 export interface IFormattingContext {
