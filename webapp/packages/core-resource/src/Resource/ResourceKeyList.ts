@@ -67,5 +67,11 @@ export function isResourceKeyList<T>(data: any): data is ResourceKeyList<T> {
 }
 
 export function resourceKeyList<T>(list: T[]): ResourceKeyList<T> {
-  return new ResourceKeyList(...list);
+  const keys = new ResourceKeyList<T>();
+
+  for (const key of list) {
+    keys.push(key);
+  }
+
+  return keys;
 }
